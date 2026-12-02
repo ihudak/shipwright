@@ -409,7 +409,7 @@ The batch's close task checks every count.
   - `compose.yml`, the composer's handoff;
   - `held.json`, its held return;
   - `spec.json` and `captures.json`;
-  - `a<k>.json`, an answer;
+  - `a<j>.json`, an answer, numbered by answer (R41);
   - `s<k>.json`, a step file (Task 3.2);
   - `role.json`, `roles.json` and `environment.json` (below);
   - `covers.json` (R20);
@@ -1149,6 +1149,21 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
     - the entries' steps, taken in entry order, the returned steps in order;
     - no `preconditions` or `captures` key;
     - every value held by `walk-check --record --covers`.
+
+- **R41 — Task 3.2's review, ruled** (Fable, 2026-12-02).
+  - **An ignored record is never reported as committed.**
+    - Phase 4's re-check item 4, in interactive mode, repeats test 7's directory test and `check-ignore` exit 1 on the run's branch. A failure stops before any question, with test 7's fresh-run `RECORD` line.
+    - *The record commit*'s "already committed" step counts only where R28's test prints nothing **and** `git -C '<top>' ls-files --error-unmatch -- ':(literal).dev-workflows/records/<id>.yml'` exits 0. Otherwise it goes on, and §6.3's ignore test names the rule.
+  - **`SCRATCH`'s tail is true in both modes.** Its namesake rule (plan :580) no longer requires DV's tail. The tail reads `nothing more is written<. | to the walkthrough, and the answers already given are kept by the record commit.>`, the second alternative where an interactive run's walk has begun. The route sentence names the record commit.
+    - DV:75's tail, beside DV's own record commit, is checked against DV. If it is false there too, it is corrected in the same commit and named in the PR as a truth edit to text `/docs-verify` executes.
+  - **An `align` that cannot read the record** (exit 3, `record-form` or `record-absent`) is `WALK_WRITE`, as S3-D11 lists it. Its other failures stay `BACKLOG_UNREADABLE`, with the record commit.
+  - **The pull-request draft of an interactive capture** names a `not done` step by its number, action and reason, and an unasked step by its number alone. The reconciliation's `right_unpaired` text is never pasted for those steps, so the draft publishes nothing the digest form keeps out of history.
+  - **`skeleton.json` is held.**
+    - The planner return test prints the SHA-256 of the `skeleton.json` it writes.
+    - The step-file program, given that hash, refuses a file whose bytes differ (`changed`).
+    - Before `align` reads it, the same hash test runs.
+    - A mismatch is `SCRATCH`'s last alternative, naming `skeleton.json`.
+  - ***Shared names*'s answer file is `a<j>.json`**, numbered by answer and not by step, so a rewritten answer file takes a new number.
 
 ## Review Focus
 
