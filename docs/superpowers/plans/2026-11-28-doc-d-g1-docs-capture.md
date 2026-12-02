@@ -1188,6 +1188,15 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - ***Lost answers* on an uncommitted record.** On that stop, on a resume, the run keeps `<walk dir>/record.yml`, the record as Phase 1 read it. The report names its path, as §9's copies are kept, and the line says to restore from that copy where the record was never committed.
   - **A resume past 200 steps** (`L` plus the steps to ask, above 200) walks to step 200 and ends with `too-many-steps`, by the record commit, its answers kept. This is a stated limit, not refused up front: the cap is the walkthrough's, and every answer given is kept.
 
+- **R44 — Task 3.3 pass 2's review, ruled** (Fable; 2026-12-02).
+  - **R41's draft rule is keyed on the skeleton step, never on a list.** Two kinds of skeleton step are named by their number alone in every item of the reconciliation, the report and the draft that names them, whether in `pairs`, `expect_differs` or `right_unpaired`. Their action, target and expect are never pasted. The two kinds:
+    - the skeleton step a `not done` step answered, in this session or an earlier one;
+    - a skeleton step no session asked: one after the stopping point that the walk never reached, and `unpaired_earlier`.
+  - **Why.** `align`'s tie-break takes the earliest twin, so where a step repeats (S3-D4's wizard), a `not done` step's skeleton step can stand in a pair while a later twin the person confirmed stands in `right_unpaired`.
+  - **The `not done` item says where the pairing fell.** Where its skeleton step stands in a pair, the item says the pairing fell on a step of the same action and target. The person then reads the repeat as it is.
+  - **A skeleton step that pairs with an earlier session's `confirmed` or `differs` step counts as asked.** Its action and target stand in the record in clear, so the reconciliation may show it with text. Only the two kinds above are held to their number.
+  - **The resume program writes `<walk dir>/resume.json`** (R42 amended). Its third argument names the file, which it creates exclusively, following no link. It prints the nine values with the `sha256` of the bytes it wrote, and every Read of the file is held by that hash. A mismatch is `SCRATCH`'s last alternative, naming `resume.json`. On a resume, the reconciliation (compose step 6) and the draft (Phase 10) take their pairs from it.
+
 ## Review Focus
 
 These are the inputs a reasonable person will meet that no gate exercises, most likely first. Each has its test in the owning task.
