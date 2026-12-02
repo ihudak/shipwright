@@ -1197,6 +1197,15 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - **A skeleton step that pairs with an earlier session's `confirmed` or `differs` step counts as asked.** Its action and target stand in the record in clear, so the reconciliation may show it with text. Only the two kinds above are held to their number.
   - **The resume program writes `<walk dir>/resume.json`** (R42 amended). Its third argument names the file, which it creates exclusively, following no link. It prints the nine values with the `sha256` of the bytes it wrote, and every Read of the file is held by that hash. A mismatch is `SCRATCH`'s last alternative, naming `resume.json`. On a resume, the reconciliation (compose step 6) and the draft (Phase 10) take their pairs from it.
 
+- **R45 — Task 3.4's review, ruled** (Fable; 2026-12-02).
+  - **A base record counts only where that base holds commits HEAD lacks** (S3-D2: "a record this branch lacks, merged after it left the base"). It applies at the `<unit-id>` base read and at `--next`'s unmerged-branch read alike.
+    - **The test:** `git -C '<top>' merge-base --is-ancestor '<that base's ref>' HEAD`, the ref being `refs/remotes/origin/<base>` or `refs/heads/<base>`, `<base>` already in the branch class.
+    - **Exit 0:** the base is HEAD's ancestor, and its record does not count, since this branch removed it.
+    - **Exit 1, or any other exit:** the record counts, so the check fails closed.
+    - **Why:** the shipped lines that tell the person to remove a record (test 7's `RECORD`, the *nothing pairs* line, `NO_SKELETON`'s resume tail) would otherwise leave the unit refused, with advice to merge a base already merged. A trace of that state runs under both selectors. The script's `records.base` shape is unchanged.
+  - **`/docs-write`'s consent names a record as a capture in flight only for a `missing` how-to or tutorial** (R27, S3-D12). For a `captured` unit, its record is the one its own capture committed, so nothing is held. This covers DW:136, DW:174, the DW page and the map line.
+  - **A record here and its own pushed branch are one record.** Where a record stands here, each `records.refs` entry whose `ahead` is `false` is named with it, never apart. Where none stands here, R27's plain rule names such a ref. Under `--next`, a candidate named by both `records` and the working tree takes the first reason, as DC's order does.
+
 ## Review Focus
 
 These are the inputs a reasonable person will meet that no gate exercises, most likely first. Each has its test in the owning task.
