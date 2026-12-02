@@ -617,7 +617,7 @@ This covers `UNKNOWN_FLAG`, `NOT_A_REPOSITORY`, `NO_BACKLOG`, `UNCOMMITTED`, `BA
   - the save: `DOCS_CAPTURE_NOTES: the approved draft was not saved as notes.md — <a notes.md appeared in <its resolved path> meanwhile; run /docs-capture again, which checks it | <its resolved path> is no longer the directory this run listed | the draft file is no regular file | the write failed (exit <n>) | notes.md was written and did not read back as approved, so its state is not this run's — look at <its resolved path>/notes.md before you run again>; nothing was written to the documentation repository, and the report prints the approved draft.`
   *(Task 2.13's ruling, 2026-12-02: `<n>` is the exit `save` gave, 2, or 1 with no word, which Task 2.11's review routes here, so the line never names an exit that did not happen.)*
 - **Batch 3 adds:**
-  - `DOCS_CAPTURE_NO_SKELETON: <id> has no skeleton to walk — <no code evidence entry of the unit resolves to a clone | no clone was read: <each clone and why> | the skeleton planner's return was unusable: <the first test it failed>> — capture it from a folder instead, /docs-capture <id> <capture-dir>, as the docs-capture page's folder convention describes.`
+  - `DOCS_CAPTURE_NO_SKELETON: <id> has no skeleton to walk — <no code evidence entry of the unit resolves to a clone | no clone was read: <each clone and why> | the skeleton planner's return was unusable: <the first test it failed>> — <capture it from a folder instead, /docs-capture <id> <capture-dir>, as the docs-capture page's folder convention describes | your record at .dev-workflows/records/<id>.yml stands: run /docs-capture <id> again once a clone can be read, or remove the record and commit, then capture it from a folder, as the docs-capture page's folder convention describes>.`
   - `DOCS_CAPTURE_NO_BASE: <top>'s default branch resolves neither on origin nor as a local main or master, so no unmerged branch's backlog or record can be read — name the unit instead: /docs-capture <unit-id>.`
   - `DOCS_CAPTURE_NO_CANDIDATE: no unit is capturable — <each candidate passed over, with its reason; ids outside UNIT_ID counted>.`
 - **Cancels**, each by the stop route:
@@ -1164,6 +1164,18 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
     - Before `align` reads it, the same hash test runs.
     - A mismatch is `SCRATCH`'s last alternative, naming `skeleton.json`.
   - ***Shared names*'s answer file is `a<j>.json`**, numbered by answer and not by step, so a rewritten answer file takes a new number.
+
+- **R42 — the resume's two seams** (Task 3.3 pass 1, concerns 1 and 4; 2026-12-02).
+  - **`NO_SKELETON` on a resume.** Its fixed tail told the person to capture from a folder, which test 7 refuses beside a record. The line's tail is now two alternatives (*Exact copy*, amended above): the folder advice where no record stands here, and, on a resume, that the record stands, with its two ways out.
+  - **The resume's arithmetic is a held program, never prose.** *The resume program*, the command's own, is given the `align` output file the read bracket wrote and the record's step count. It prints one JSON object:
+    - `L` and `R`, `last_pair`'s left and right;
+    - `ask`, the right indices after `R`;
+    - `superseded`, the left indices after `L`, and `[]` where `ask` is empty;
+    - `unpaired_earlier`, the right indices up to `R` that pair with nothing;
+    - `moved`;
+    - `record_step`, for each `k` in `ask`, the record step it is written as: `L + (k − R)`.
+  - A `null` `last_pair` is its exit 1. Any output out of form is exit 2.
+  - `--after` takes its `L`, and the `dropped` hold compares with its `superseded`. The question, the step file and the answer check read its `record_step`. So an `--after` too high and applied consistently cannot keep a superseded step.
 
 ## Review Focus
 
