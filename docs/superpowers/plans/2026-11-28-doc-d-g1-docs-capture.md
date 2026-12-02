@@ -1132,6 +1132,23 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - **A `<B>` below 10** is the controller's to rule on.
   - **The reduced variant's knock-ons**, each needing **a plan revision before it is taken** (plan review 2's m1): Tasks 2.10 and 2.11 dropped (no agent, no draft to save) and MR:575's edit with them; Task 2.13 without the draft, the check, R33, R36's held return and R38; both notes-group descriptions rewritten, since no reader drafts or checks; the agent count 14 and `CLAUDE.md` 35,880; the selftest sum (202 plus whichever of Task 2.13's cases remain); the no-draft `NOTES` line's reduced-variant form in place of its batch form; the save `NOTES` line and `Cancelled at the notes check` dropped, since no draft is saved and no check runs (plan review 4's S1); and the *Usable* line.
 
+- **R40 — the `record` form's effects, and a return of no step** (Task 3.1's review, Important 1 and 2 and its rule 3; 2026-12-02). S3-D4 invites a `differs` answer for a step done another way, and for an act the person did before or after it. S3-D5's effect rules were written for an account read top to bottom. In a record, the `confirmed` steps after a `differs` step still run from the state its replacement leaves.
+  - **Each act of a replacement takes one effect, in order:**
+    - an act the text adds before the step's own act takes its own effect, narrowed as WC's capture rules narrow it;
+    - an act followed by another act of the replacement takes, after a `click`, the element the next act acts on;
+    - **the replacement's last act takes the `differs` step's own `expect`**, unless the text says what followed instead, which then stands.
+    - So "I also had to click Confirm afterwards" gives two steps: `click Save`, expecting `Confirm` visible, then `click Confirm`, expecting what the step expected. It is not `uncoverable`.
+  - **A renamed control or route takes its new name throughout.** Where the step's own `expect` names the control or the route the text says it is no longer found under, that `expect` takes the new name: the new label holding the value, or the new route. It never keeps the stale one.
+  - **A click is never turned into a look in the `record` form.** This departs from S3-D5's "on the account's last line, a look", which stands for the `list` and `notes` forms. A look leaves the click untaken, and the `confirmed` steps after it would run from the wrong state. With the rules above, a click always has an effect to take.
+  - **The step's own act is a step of its replacement, save where the text says the person did not take it.**
+  - **A return of no step is usable in the `record` form** where every entry is `uncoverable`. The `confirmed` steps still make a spec. A **spec** of no step stays unusable (m12), and ends the run by the record commit.
+  - **The record return test (Task 3.2)** holds:
+    - every returned step named by exactly one coverage entry;
+    - each entry's `steps` ascending and consecutive;
+    - the entries' steps, taken in entry order, the returned steps in order;
+    - no `preconditions` or `captures` key;
+    - every value held by `walk-check --record --covers`.
+
 ## Review Focus
 
 These are the inputs a reasonable person will meet that no gate exercises, most likely first. Each has its test in the owning task.
