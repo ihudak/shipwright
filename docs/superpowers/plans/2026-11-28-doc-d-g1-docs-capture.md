@@ -1136,9 +1136,10 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - **Each act of a replacement takes one effect, in order:**
     - an act the text adds before the step's own act takes its own effect, narrowed as WC's capture rules narrow it;
     - an act followed by another act of the replacement takes, after a `click`, the element the next act acts on;
+    - after a `wait` so followed, the element it waits on, as its `target` names it; after a `type`, `select` or `navigate` so followed, its own effect, narrowed;
     - **the replacement's last act takes the `differs` step's own `expect`**, unless the text says what followed instead, which then stands.
     - So "I also had to click Confirm afterwards" gives two steps: `click Save`, expecting `Confirm` visible, then `click Confirm`, expecting what the step expected. It is not `uncoverable`.
-  - **A renamed control or route takes its new name throughout.** Where the step's own `expect` names the control or the route the text says it is no longer found under, that `expect` takes the new name: the new label holding the value, or the new route. It never keeps the stale one.
+  - **A renamed control or route takes its new name throughout.** Where the step's own `expect` names the control or the route the text says it is no longer found under, that `expect` takes the new name: the new label holding the value, or the new route. It never keeps the stale one. This applies to an `expect` value that **is** the stale name, whole. A value that only holds the stale name among other words, such as a message, stands as the record holds it, since the values rule holds each value within one string.
   - **A click is never turned into a look in the `record` form.** This departs from S3-D5's "on the account's last line, a look", which stands for the `list` and `notes` forms. A look leaves the click untaken, and the `confirmed` steps after it would run from the wrong state. With the rules above, a click always has an effect to take.
   - **The step's own act is a step of its replacement, save where the text says the person did not take it.**
   - **A return of no step is usable in the `record` form** where every entry is `uncoverable`. The `confirmed` steps still make a spec. A **spec** of no step stays unusable (m12), and ends the run by the record commit.
