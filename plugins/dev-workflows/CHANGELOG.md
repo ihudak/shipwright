@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.7] — 2026-12-02
+
+DOC-D-G1, sub-project 3, batch 3: one page names `docs-workflows` 1.50.0's capture in the session. **What changes for you.** Nothing a run does or prints. Released with `docs-workflows` 1.50.0, and neither needs the other.
+
+### Changed
+
+- **Pages.** The roles-and-phases page's Dev role runs `/docs-workflows:docs-capture` to record a missing how-to or tutorial as it is performed, in the session or from a folder of screenshots, where it said as it was performed, from a folder.
+
 ## [4.72.6] — 2026-12-02
 
 DOC-D-G1, sub-project 3, batch 2: five pages name `docs-workflows` 1.49.0's `/docs-workflows:docs-capture`, and one sentence of `/implement`'s rationale, short since `docs-workflows` 1.45.0, is corrected. **What changes for you.** Nothing a run does or prints. Released with `docs-workflows` 1.49.0 and `workflows-core` 1.109.0; it needs neither, nor they it.
