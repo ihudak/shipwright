@@ -1,10 +1,10 @@
 # /docs-write
 
-Drafts one page per unit of the documentation backlog — a unit you name, the next actionable one, or up to ten — from that unit's own evidence, and, for a unit [`/docs-capture`](docs-capture.md) captured, from the steps and screenshots it recorded; and commits the page, its navigation and the unit's move to `drafted` together, in one commit on a branch.
+Drafts one page per unit of the documentation backlog — a unit you name, the next actionable one, or up to ten — from that unit's own evidence, and, for a unit [`/docs-capture`](docs-capture.md) captured, from the steps and any screenshots it recorded; and commits the page, its navigation and the unit's move to `drafted` together, in one commit on a branch.
 
 ## Who runs it
 
-`/docs-write` is the command after [`/docs-audit`](docs-audit.md): the audit writes the backlog, and this command takes its units one at a time and writes each one's page. For a how-to or a tutorial, [`/docs-capture`](docs-capture.md) can come between them: it records the process as you performed it and moves the unit to `captured`, and this command then drafts that unit's page from the recording, its screenshots referenced where the capture committed them. [Workflow overview](../workflow.md) draws it beside the backlog, and [The documentation route](../docs-workflow.md) is the written procedure around it — what comes before, and the verifying and publishing of a page that still come after it.
+`/docs-write` is the command after [`/docs-audit`](docs-audit.md): the audit writes the backlog, and this command takes its units one at a time and writes each one's page. For a how-to or a tutorial, [`/docs-capture`](docs-capture.md) can come between them: it records the process as you perform it, in the session or from a folder you prepared, and moves the unit to `captured`, and this command then drafts that unit's page from the recording, any screenshots of it referenced where the capture committed them. [Workflow overview](../workflow.md) draws it beside the backlog, and [The documentation route](../docs-workflow.md) is the written procedure around it — what comes before, and the verifying and publishing of a page that still come after it.
 
 It classifies each unit as **MODERATE** — one page of one type, written from evidence the run reads, on a branch nothing merges without you. The page is written on the Opus chain and reviewed by an Opus reviewer (unless `--enforce-model` pins another model); the scans, the placement, the style check and the fixes run on the Sonnet chain.
 
@@ -150,7 +150,7 @@ Up to three actionable units, tutorials and how-tos left out, each placed and li
 
 - [The documentation route](../docs-workflow.md) — the whole procedure from an empty repository to a published portal, and what to do with a drafted page.
 - [`/docs-audit`](docs-audit.md) — writes the backlog this command reads, and its `--refresh` reconciles a page whose unit's move was lost in a merge.
-- [`/docs-capture`](docs-capture.md) — records a how-to or a tutorial as you performed it, with its screenshots, for this command to draft its page from.
+- [`/docs-capture`](docs-capture.md) — records a how-to or a tutorial as you perform it, with any screenshots, for this command to draft its page from.
 - [`/docs-verify`](docs-verify.md) — walks a drafted user page with you, or reads a drafted engineering page's claims in the code, and moves its unit to `verified` where they resolve.
 - [`/docs-init`](docs-init.md) — scaffolds a repository whose navigation this command regenerates.
 - [`/docs-profile`](docs-profile.md) — writes the profile this command reads.

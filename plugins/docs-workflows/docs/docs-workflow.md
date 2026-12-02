@@ -2,7 +2,7 @@
 
 A portal is not finished when it builds. [`/docs-init`](commands/docs-init.md) gives you a site that builds, lints and serves with a stub in every section, and [`/docs-audit`](commands/docs-audit.md) gives you a prioritised list of every page that site is missing — and then you are holding a backlog with no stated order to work through it. This page is that order: from an empty repository to a portal whose coverage grid says the work is done, step by step, with the parts no command runs written out as the procedure a person actually follows.
 
-**Seven of the eight steps below run a command, though step 5's runs only on a folder you prepared before a page is drafted, and step 6 leaves you a page its command cannot verify. The rest you do by hand — step 5 too, without such a folder, and step 6 for such a page — and this page says how.** Read *by hand* as **no command of this plugin does that step for you** — not as *no command helps*: [`/document`](commands/document.md) in direct mode will apply an edit you describe to a page and style-check it, though it reads no backlog and moves no unit. Where a command is planned to automate a step, it is named at the end of that step, as what may change later and never as something to type. **Nothing on this page asks you to run a command that is not installed.**
+**Seven of the eight steps below run a command, though step 5's runs only before a page is drafted, and step 6 leaves you a page its command cannot verify. The rest you do by hand — step 5 too, for a page drafted without a capture, and step 6 for a page its command cannot verify — and this page says how.** Read *by hand* as **no command of this plugin does that step for you** — not as *no command helps*: [`/document`](commands/document.md) in direct mode will apply an edit you describe to a page and style-check it, though it reads no backlog and moves no unit. Where a command is planned to automate a step, it is named at the end of that step, as what may change later and never as something to type. **Nothing on this page asks you to run a command that is not installed.**
 
 ## The route
 
@@ -16,23 +16,23 @@ flowchart TD
         SERVE --> AUDIT
     end
     subgraph LOOP["Repeatedly — until the coverage threshold is met"]
-        FOLDER["/docs-capture — capture a missing how-to or tutorial from a folder you prepared"]
+        DCAP["/docs-capture — capture a missing how-to or tutorial, in the session or from a folder you prepared"]
         WRITE["/docs-write — write the next unit"]
         CAPTURE["capture what the page shows — by hand"]
         VERIFY["verify the marked claims — /docs-verify, by hand where it cannot"]
-        FOLDER -->|"a captured unit"| WRITE
+        DCAP -->|"a captured unit"| WRITE
         WRITE -->|"a how-to or a tutorial drafted without a capture"| CAPTURE
         WRITE -->|"anything else"| VERIFY
         CAPTURE --> VERIFY
         VERIFY --> WRITE
-        VERIFY -->|"the next how-to or tutorial, a folder prepared"| FOLDER
+        VERIFY -->|"the next missing how-to or tutorial"| DCAP
     end
     subgraph CADENCE["On a cadence"]
         REFRESH["/docs-audit --refresh — the product grew a surface"]
         ROT["re-read what review_by has aged — by hand"]
     end
     AUDIT --> WRITE
-    AUDIT -->|"a how-to or tutorial, a folder prepared"| FOLDER
+    AUDIT -->|"a missing how-to or tutorial"| DCAP
     VERIFY --> REFRESH
     VERIFY --> ROT
     REFRESH --> WRITE
@@ -42,7 +42,7 @@ flowchart TD
     class INIT entry
 ```
 
-Every *by hand* in a node is a step nothing in this plugin runs for you; the verify node carries one for a page its command cannot verify, such as an explanation page. The loop in the middle opens with [`/docs-write`](commands/docs-write.md), which drafts a unit's page from the product's code and specifications — or, for a how-to or a tutorial, with [`/docs-capture`](commands/docs-capture.md), which first records the process as you performed it, from a folder you prepared, for `/docs-write` to draft the page from — and goes on to a check on purpose: a drafted page has not been checked against the product, and checking its claims is what [`/docs-verify`](commands/docs-verify.md) does with you — on the screen for a user page, which it walks with you step by step, or prepares for somebody to walk outside the session, and in the code for an engineering page, which it reads. [Workflow overview](workflow.md) draws all ten of this plugin's commands and where each sits; this page draws only the ones on this route, plus the work between them.
+Every *by hand* in a node is a step nothing in this plugin runs for you; the verify node carries one for a page its command cannot verify, such as an explanation page. The loop in the middle opens with [`/docs-write`](commands/docs-write.md), which drafts a unit's page from the product's code and specifications — or, for a how-to or a tutorial, with [`/docs-capture`](commands/docs-capture.md), which first records the process as you perform it, in the session or from a folder you prepared, for `/docs-write` to draft the page from — and goes on to a check on purpose: a drafted page has not been checked against the product, and checking its claims is what [`/docs-verify`](commands/docs-verify.md) does with you — on the screen for a user page, which it walks with you step by step, or prepares for somebody to walk outside the session, and in the code for an engineering page, which it reads. [Workflow overview](workflow.md) draws all ten of this plugin's commands and where each sits; this page draws only the ones on this route, plus the work between them.
 
 ---
 
@@ -88,7 +88,7 @@ The run enumerates the surfaces the product has, crosses each with the page type
 
 ## Then, repeatedly, until the coverage threshold is met
 
-These three steps are the loop: [`/docs-write`](commands/docs-write.md) drafts a unit's page; the capture of a how-to's or a tutorial's process is `/docs-capture`'s, from a folder you prepared before the draft, or yours by hand after it; and the verification is `/docs-verify`'s — for a user page a walk you answer, in its session or, after `--prepare`, outside it; for an engineering page a reading — save for a page it cannot verify, which is yours.
+These three steps are the loop: [`/docs-write`](commands/docs-write.md) drafts a unit's page; the capture of a how-to's or a tutorial's process is `/docs-capture`'s before the draft — in the session, or from a folder you prepared — or yours by hand after it; and the verification is `/docs-verify`'s — for a user page a walk you answer, in its session or, after `--prepare`, outside it; for an engineering page a reading — save for a page it cannot verify, which is yours.
 
 ### 4. Write the next unit — `/docs-write`
 
@@ -98,7 +98,7 @@ These three steps are the loop: [`/docs-write`](commands/docs-write.md) drafts a
 
 [`/docs-write`](commands/docs-write.md) drafts the page for a backlog unit from that unit's own evidence, and commits the page, its navigation and the unit's move to `drafted` together, in one commit on a branch of the documentation repository. `--next` takes the next unit it can draft. Name one instead with `/docs-write <unit-id>`, or take up to ten in one run with `--batch <n>`, which leaves out tutorials and how-tos, whose process a batch should not draft unwatched.
 
-**What it selects, and what it refuses.** `--next` goes through the units lowest priority number first, then in file order, and takes the first it can draft. That is a unit whose `status` is `missing` or `captured` — under `--batch`, `missing` alone — **and whose `blocked_by` is empty** — the second half is not a formality: a run records `blocked_by` and leaves the `status` alone, so a blocked unit keeps its status. It is also a unit whose backlog entry has a `page_path:` line (`null` until a page exists), no page already carries the id of, whose surface still resolves, whose type, audience and visibility the coverage model admits, whose walkthrough, where it names one, is a regular file of at most 1 MiB under `.dev-workflows/walkthroughs/` — for a `captured` unit, one in shape, holding a step, with each of its screenshots where the capture left it — whose evidence the run can read, for which, where it is internal, the profile records an internal build to keep it off the public site, and which is not the *What's new* page of a release version, whose content is that version's [`/release-notes`](commands/release-notes.md) drafts, pasted in by hand. `--next` and `--batch` pass over a unit that fails any of these, and over one that a branch not yet merged, or the default branch since your branch left it, has already moved; a unit you name that fails one stops the run, with a line naming the one thing to change. [`/docs-write`'s failure modes](commands/docs-write.md#failure-modes) list them all.
+**What it selects, and what it refuses.** `--next` goes through the units lowest priority number first, then in file order, and takes the first it can draft. That is a unit whose `status` is `missing` or `captured` — under `--batch`, `missing` alone — **and whose `blocked_by` is empty** — the second half is not a formality: a run records `blocked_by` and leaves the `status` alone, so a blocked unit keeps its status. It is also a unit whose backlog entry has a `page_path:` line (`null` until a page exists), no page already carries the id of, whose surface still resolves, whose type, audience and visibility the coverage model admits, whose walkthrough, where it names one, is a regular file of at most 1 MiB under `.dev-workflows/walkthroughs/` — for a `captured` unit, one in shape, holding a step, with each of its screenshots where the capture left it — whose evidence the run can read, for which, where it is internal, the profile records an internal build to keep it off the public site, and which is not the *What's new* page of a release version, whose content is that version's [`/release-notes`](commands/release-notes.md) drafts, pasted in by hand. `--next` and `--batch` pass over a unit that fails any of these, and over one that a branch not yet merged, or the default branch since your branch left it, has already moved, and `--next` over a `missing` how-to or tutorial whose interactive capture is recorded — on the default branch, on a branch not yet merged, or in your working tree — since somebody is capturing it; a unit you name that fails one stops the run, with a line naming the one thing to change, and one whose interactive capture is recorded is drafted all the same, the question before the run writes naming each record. [`/docs-write`'s failure modes](commands/docs-write.md#failure-modes) list them all.
 
 `[surface-removed]` means the last `--refresh` no longer found that unit's surface — and since a refresh re-derives `surfaces[]`, the row the unit's evidence came from is gone with it — while `[page-missing]` means its recorded page is not where the backlog says. Both are judgements a run cannot make and left for you: a surface vanishing is as likely to be a repository nobody mounted as a feature genuinely removed. Settle each token, then clear `blocked_by`; until you do, `--next` and `--batch` pass the unit over, and naming it stops the run. The list is open, so a unit may carry a token somebody added by hand for a reason of their own.
 
@@ -138,9 +138,17 @@ Mark every claim you could not ground with `[NEEDS CLARIFICATION: why]`, in the 
 
 **Then update the unit** in the same commit as the page: `page_path` to where you put the page, and `status: drafted`.
 
-### 5. Capture the process — `/docs-capture` from a folder, or by hand
+### 5. Capture the process — `/docs-capture`, or by hand
 
 A `how-to` or a `tutorial` needs the sequence of screens it describes, and **that sequence is not derivable from routes** — which is why this step exists, whether a command runs it or you do.
+
+**In the session, before step 4 drafts the page.** For a `missing` how-to or tutorial, run [`/docs-capture`](commands/docs-capture.md) with the unit's id and no folder — or with `--next`, which takes the first unit it can capture:
+
+```
+/docs-workflows:docs-capture <unit-id>
+```
+
+This is an interactive capture: you prepare nothing. Once the branch is settled, an Opus planner derives the process's steps from the product's code, and the run shows you every one, each with where in the code it comes from, then asks you each in turn, in a real environment you set up first, as the role and in the environment the run settled with you — `confirmed`, `differs` with what you did and saw, or `not done` with why — writing each answer into the unit's record, `.dev-workflows/records/<unit-id>.yml`, as you give it, and taking no screenshot. After the last step, the composer turns each `differs` answer into the steps that replace it, and the run shows you the whole walkthrough, each `differs` step beside what replaces it, and asks whether to write it; it then commits the walkthrough, the record and the unit's move to `captured` in one commit on a branch, offers one push and opens no pull request. **Where the walk ends before then** — *Stop*, a *Cancel*, or anything that ends the run once your first answer is written — the run commits the record alone, the unit still `missing`, so that no answer you gave is lost, save where [its page](commands/docs-capture.md#a-capture-in-the-session) says the record is left uncommitted. **Run the same command again on the branch that holds the record to resume it** — in a new session, or on another machine once the branch is pushed: it derives the steps from the code again, lines them up with the recorded answers, and asks only the steps left. Step 4 then drafts the page from the walkthrough, as for a capture from a folder.
 
 **From a folder, before step 4 drafts the page.** For a `missing` how-to or tutorial, perform the process once in a real environment, screenshot each step, and write what you did as numbered steps in a `capture.md` beside the screenshots it references — or, with no `capture.md`, number the screenshots in the order you took them, with a `notes.md` saying what you did, or with none — in a folder outside the documentation repository, the code repositories the unit's evidence names and the specs repository — [the folder convention](commands/docs-capture.md#the-folder-convention) says how. Then run [`/docs-capture`](commands/docs-capture.md) on it:
 
@@ -187,8 +195,6 @@ captures:
 Under `in-repo`, `images.max_bytes` (default 300 KB) is the CI budget checked per image, and one over it fails that check — prefer SVG, then an optimised PNG. `images.root` and `images.max_bytes` mean nothing under the other two policies, and `images.public_prefix` means nothing under `in-repo`.
 
 **Under `in-repo`, an image only internal pages may see belongs under `docs/internal/` and never under `images.root`.** This is the trap in the step, and it is invisible from inside the repository: a file under `images.root` is copied into **both** builds whether or not any page references it, because MkDocs copies the content tree and does not trace references. So a screenshot of an internal screen, saved to the shared assets directory and referenced only by an internal page, **ships in the public site** — and neither CI gate fires. The first sees no cross-link, because there is no link; the second greps the public output for the visibility marker, which an image cannot carry. Knowing the rule alone is not enough here, which is why the mechanism is spelled out: the instinct that an unreferenced file is harmless is exactly the instinct that is wrong. The same separation that drops internal *pages* from the public build drops internal *files*, and it works on path and on nothing else. [Documentation visibility](reference/docs-visibility.md) is the whole model.
-
-*In the session: `/docs-capture <unit-id>`, named with no folder, asks you each step it derives from the code, records each answer as you give it, and takes no screenshot — as [its page](commands/docs-capture.md) says.*
 
 ### 6. Verify the marked claims — `/docs-verify`, or by hand where it cannot
 
@@ -274,7 +280,7 @@ The four user page types do not cost the same, and one of the four prioritisatio
 | Page type | What it takes |
 |---|---|
 | `reference`, `explanation` | Ground almost entirely from code; `/docs-write` drafts them, a batch included, and little human input remains beyond walking the draft |
-| `how-to` | **Requires** a capture — a sequence of screens is not derivable from routes: `/docs-capture`'s from a folder before the draft, or yours by hand after it; a batch leaves it out |
+| `how-to` | **Requires** a capture — a sequence of screens is not derivable from routes: `/docs-capture`'s before the draft, in the session or from a folder, or yours by hand after it; a batch leaves it out |
 | `tutorial` | Needs a human to choose the journey first (step 3), then a capture, as a how-to does; a batch leaves it out |
 
 So the realistic order front-loads reference and explanation — which is also where a reader with no documentation at all gets the most immediate value, and the cheapest way to make a portal stop being empty. It is a lean and not a rule: the signal that outweighs every other is *does this page's absence block the primary journey*, which points squarely at how-tos, and a separate rule biases a **high-churn** surface away from step-by-step toward explanation and reference because those survive churn. A ranked backlog is the resultant of all four signals, not of this table.
@@ -287,7 +293,7 @@ So the realistic order front-loads reference and explanation — which is also w
 - [`/docs-serve`](commands/docs-serve.md) — step 2: starting, stopping and checking the dev server.
 - [`/docs-audit`](commands/docs-audit.md) — steps 3 and 7: the flags, the phases, the gates and every failure mode.
 - [`/docs-write`](commands/docs-write.md) — step 4: the selectors, the consent, the gates, the commit and every failure mode.
-- [`/docs-capture`](commands/docs-capture.md) — step 5 from a folder: the folder convention, both forms, the consent, the steps question, the commit and every failure mode.
+- [`/docs-capture`](commands/docs-capture.md) — step 5 before the draft: the capture in the session and its resume, the folder convention and both its forms, the consent, the steps question, the commits and every failure mode.
 - [`/docs-verify`](commands/docs-verify.md) — step 6: the selectors, the consent, the walk and the readings, the gates, the commit and every failure mode.
 - [`/document`](commands/document.md) — the two modes, and what direct mode does with the prose of a page you write yourself.
 - [The documentation backlog](reference/docs-backlog.md) — the file this route is worked through: each block, the status lifecycle, what the coverage fraction counts.

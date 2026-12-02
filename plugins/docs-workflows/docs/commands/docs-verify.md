@@ -224,7 +224,7 @@ An engineering unit. Where a claim cannot be resolved, the page is left as it is
 
 - [The documentation route](../docs-workflow.md) — the whole procedure from an empty repository to a published portal, and how a page is verified by hand.
 - [`/docs-write`](docs-write.md) — drafts the page this command verifies.
-- [`/docs-capture`](docs-capture.md) — records a how-to's or a tutorial's walkthrough and screenshots, from which `/docs-write` drafts the page this command then verifies.
+- [`/docs-capture`](docs-capture.md) — records a how-to's or a tutorial's walkthrough and any screenshots, from which `/docs-write` drafts the page this command then verifies.
 - [`/docs-audit`](docs-audit.md) — writes the backlog, and its `--refresh` reconciles a page whose unit's move was lost in a merge.
 - [Documentation backlog](../reference/docs-backlog.md) — the file this command moves units in.
 - [Evidence and walkthroughs](../reference/docs-evidence.md) — what a page's claims may rest on, what a walkthrough holds, and what a marked claim looks like.
