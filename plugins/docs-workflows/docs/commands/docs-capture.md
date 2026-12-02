@@ -13,15 +13,16 @@ It classifies the run as **MODERATE** — one walkthrough and its images, every 
 ## Synopsis
 
 ```
-/docs-capture <unit-id> [<capture-dir>] [--docs-repo <path>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
+/docs-capture <unit-id> [<capture-dir>] | --next [--docs-repo <path>] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 ```
 
-Name the unit once, and, for a capture from a folder, the folder after it, once:
+Name the unit once — and, for a capture from a folder, the folder after it, once — or let `--next` choose it:
 
 - **`<unit-id>`** — the unit, matched against the backlog's unit ids as written. A unit the run cannot capture stops it, with a line naming the one thing to change. Named alone, it is captured in the session — or, where its record stands, that capture is resumed.
 - **`<capture-dir>`** — the folder you prepared, absolute or relative to the directory the session runs in, written out in full in ASCII letters, digits and `. _ / @ + = , : -` alone. **A limit:** a path written `~/…`, or holding a space or a character outside ASCII, is refused before anything is read: write it out in full, or rename the folder.
+- **`--next`** — the first unit you can capture, lowest priority number first, then file order, captured in the session: a `missing` how-to or tutorial that passes every check a named unit takes. It passes over a unit a check refuses, one a branch not yet merged has itself moved, or the default branch has moved since your branch left it, and one whose capture in the session is recorded on the default branch and not on your branch, or on one of the newest branches not yet merged — at most 60 are read — that holds commits yours lacks; a unit whose record stands on your branch it takes, and resumes. It takes no folder, since a folder is prepared for one unit, and it reads the other branches against the default branch: where none resolves, it stops and says to name the unit. Where it passes every unit over, it stops, naming each with its reason.
 
-`--docs-repo <path>` names the documentation repository. Without it the run looks in the working directory, then `$DOCS_PATH`, then one level under `$REPOS_PATH`, where only a directory holding a `.git` of its own counts, and asks where none of them is one; neither the unit id nor the folder is ever read as that path. `--docs-repo` is stripped with the value after it before anything else is read, and any other token beginning `--` stops the run.
+`--docs-repo <path>` names the documentation repository. Without it the run looks in the working directory, then `$DOCS_PATH`, then one level under `$REPOS_PATH`, where only a directory holding a `.git` of its own counts, and asks where none of them is one; neither the unit id nor the folder is ever read as that path. `--docs-repo` is stripped with the value after it, and `--next` on its own, before anything else is read, and any other token beginning `--` stops the run.
 
 All three run flags apply. `--skip-costs` (or `WORKFLOWS_SKIP_COSTS`) skips the session-cost entry while still advancing the checkpoint — see [Session cost](../reference/session-cost.md). `--skip-feedback` (or `WORKFLOWS_SKIP_FEEDBACK`) narrows the maintenance step to bugs-only — see [Session feedback](../reference/session-feedback.md#bugs-only---skip-feedback). `--enforce-model=<model>` (or `WORKFLOWS_ENFORCE_MODEL`) pins every agent the run dispatches to one model, the Opus planner, composer and screenshot reader included.
 
@@ -53,7 +54,7 @@ After the last step, the composer turns each `differs` answer into the steps tha
 
 ### Resuming a capture
 
-Run `/docs-capture <unit-id>` again, on the branch that holds the record, and the run resumes it — the next day, in a new session, or on another machine once the branch is pushed. The record must be in the form the plugin wrote it in: a record edited by hand is refused, never copied, and the line names its first line out of form and why. A record you did not commit yet, left by a session that closed without *Stop*, is resumed too: the branch question names it as a change not committed, and *Proceed anyway* keeps it, so the run resumes it; *Stash* hides it, and the run then stops, saying that the branch step stashed it.
+Run `/docs-capture <unit-id>` again, on the branch that holds the record, and the run resumes it — the next day, in a new session, or on another machine once the branch is pushed. `/docs-capture --next` there resumes it too, where it is the first unit `--next` can capture. The record must be in the form the plugin wrote it in: a record edited by hand is refused, never copied, and the line names its first line out of form and why. A record you did not commit yet, left by a session that closed without *Stop*, is resumed too: the branch question names it as a change not committed, and *Proceed anyway* keeps it, so the run resumes it; *Stash* hides it, and the run then stops, saying that the branch step stashed it.
 
 The role and the environment are the record's, so neither is asked. The run derives the steps from the code again, at today's commit — your answers were given to steps derived from code at a commit the record does not hold — and lines the record's steps up with the new ones, matching each step's action and target with case, spacing and any typed value set aside, and a step you answered `not done` by its digest. The last step that lines up is where you stopped: the steps after it are the ones left to ask.
 
@@ -117,8 +118,8 @@ flowchart TD
     p0["Phase 0 — Resolve: flags, the unit id and the folder held to their forms, the repository at its git top level, specs preflight, the profile's content roots and images block, the backlog committed and read"]
     p0 -.->|"a flag stop, a malformed selector, Cancel at the repository question, or no git work tree"| runend["Run ends — nothing read, nothing recorded"]
     p0 -.->|"a stop: no profile, a bad images block, no backlog, uncommitted, out of shape, unknown schema, duplicate id"| p11
-    p0 --> p1["Phase 1 — Select: missing, not blocked, no page carries it, a how-to or a tutorial with a role, its walkthrough path free; a record here resumed in the session, and refused from a folder; the default branch read; its code repositories resolved — in the session, at least one to read"]
-    p1 -.->|"the unit refused, or the default branch moved it or holds a record of it"| p11
+    p0 --> p1["Phase 1 — Select: missing, not blocked, no page carries it, a how-to or a tutorial with a role, its walkthrough path free; a record here resumed in the session, and refused from a folder; the default branch read; its code repositories resolved — in the session, at least one to read; under --next, the first such unit no other branch has moved or is capturing"]
+    p1 -.->|"the unit refused, or the default branch moved it or holds a record of it; under --next, no default branch, or no unit left to capture"| p11
     p1 --> p2["Phase 2 — Sources and the folder: the folder resolved and read once, capture.md copied, its steps and references read, each image copied — or each numbered screenshot copied, and notes.md where it stands"]
     p2 -.->|"the folder refused, neither a capture.md nor numbered screenshots, no images block for its images, or no numbered screenshot could be copied"| p11
     p2 --> p3["Phase 3 — Consent: everything the run will read and write; then the role, the environment — on a resume, the record's, so neither is asked — and an internal unit's content root; for numbered screenshots, capture-reader @Opus drafts notes.md for you to approve, or checks yours"]
@@ -147,7 +148,7 @@ flowchart TD
 |---|---|
 | 0 — Resolve | Strip the flags; hold the unit id and the folder to their forms; resolve the git top level; run the specs-repo preflight; read the profile's content roots and `images` block. |
 | 0 — continued | Check the backlog and profile are committed; read the backlog's shape; name any directory an earlier run left under `.dev-workflows/unfinished/`; classify the run. |
-| 1 — Select | Test the named unit; read the default branch for a move or a record of the unit, and the newest unmerged branches, at most 60, for a record; resolve its code repositories. |
+| 1 — Select | Test the named unit, or under `--next` each candidate until one passes; read the default branch and the newest unmerged branches, at most 60, for a move or a record; resolve its code repositories. |
 | 2 — Sources and the folder | From a folder: resolve it, refusing one inside a repository the run reads or writes; list it once; copy `capture.md` and each screenshot it references, or the numbered screenshots and `notes.md`. |
 | 3 — Consent | Ask once — what it reads and writes, what is not taken and why, the branch; then, unless resuming, the role, the environment and any content root; for numbered screenshots, draft or check `notes.md`. |
 | 4 — Branch | Continue on your branch or cut a new one; re-read the unit, its walkthrough path, its record path and the profile there. |
@@ -170,7 +171,7 @@ The next step is `/docs-write <unit-id>`, which drafts the page from the walkthr
 
 ## Failure modes
 
-- `DOCS_CAPTURE_UNKNOWN_FLAG`, `DOCS_CAPTURE_SELECTOR` — an unknown flag, `--next` and `--batch` among them; or not exactly one unit id, a folder given twice or more, or a folder written `~/…`, holding a space, or holding a character outside ASCII. Nothing is read or recorded.
+- `DOCS_CAPTURE_UNKNOWN_FLAG`, `DOCS_CAPTURE_SELECTOR` — an unknown flag, `--batch` among them; or not exactly one of a unit id and `--next`, `--next` given twice or with a unit id or a folder beside it, a folder given twice or more, or a folder written `~/…`, holding a space, or holding a character outside ASCII. Nothing is read or recorded.
 - `DOCS_CAPTURE_NOT_A_REPOSITORY` — the resolved directory lies in no git work tree.
 - `DOCS_CAPTURE_NOT_WRITEABLE` — the repository's top level cannot be written.
 - `DOCS_CAPTURE_NO_PROFILE` / `DOCS_CAPTURE_PROFILE_IMAGES` — no readable profile, no content root inside the repository, or an `images` block holding a value the run cannot use. Correct it in the profile.
@@ -180,6 +181,8 @@ The next step is `/docs-write <unit-id>`, which drafts the page from the walkthr
 - `DOCS_CAPTURE_WALKTHROUGH` — the unit already names a walkthrough, its entry has no `walkthrough:` line, its id does not read as text, a file already stands at its walkthrough's path, that path is one git ignores — or git could not tell — or its folder is not a real directory.
 - `DOCS_CAPTURE_RECORD` — a capture in the session of the unit is recorded here, beside a capture from a folder, or on the default branch and not on your branch, and a second capture beside it would make two accounts of one process; or a record here is outside the form the plugin writes one in — edited by hand — names a role not the unit's, records another unit or no step, or is a path git ignores; or, for a new capture in the session, `.dev-workflows/records` is not a real folder, or git ignores the record's path; or, on a resume, no recorded step lines up with the steps derived from the code now. The line says which, and what to do: a record edited by hand is refused, never copied, and removing it and committing lets you capture afresh; where no step lines up, running again derives the steps once more.
 - `DOCS_CAPTURE_NO_SKELETON` — a capture in the session has no steps to ask: no evidence entry of the unit names a code repository, no repository could be read, or the planner's answer could not be used. Capture it from a folder instead — or, where a capture of it in the session is recorded here, the record stands: run again once what the line names is cleared, or remove the record and commit, then capture it from a folder. Nothing is written to the record or the walkthrough.
+- `DOCS_CAPTURE_NO_BASE` — under `--next`, the default branch resolves neither on `origin` nor as a local `main` or `master`, so no other branch can be read: name the unit instead.
+- `DOCS_CAPTURE_NO_CANDIDATE` — under `--next`, no unit is left to capture: the line names each unit passed over with its reason — the line a named unit would stop on, or the branch that moved it or on which its capture is recorded.
 - `DOCS_CAPTURE_EVIDENCE` — an entry of the unit's evidence is outside its form, or names a repository the backlog does not record, one that is not a clone, the specs repository, or — with `$SPECS_PATH` unset — one no surface found in code names.
 - `DOCS_CAPTURE_BASE_MOVED` — the default branch moved the unit after the branch or commit you stand on left it. On a branch of your own, merge the default branch into it and run again; on the default branch or a detached HEAD, pull the default branch and run again to see the unit's status. The line gives the command to run again, the folder included.
 - `DOCS_CAPTURE_FOLDER` — the folder does not exist, is a link, cannot be read, resolves to a path the run cannot use — one holding an apostrophe among them — lies inside the documentation repository, a code repository the run reads or the specs repository, or holds more than 1,000 entries; or its `capture.md` or `notes.md` is no plain file, cannot be read, is above 1 MiB or is not UTF-8; or its `capture.md` holds no numbered step or more than 200, or references more than 200 screenshots; or two numbered screenshots share a number, more than 200 are numbered, or those the run would copy hold more than 256 MiB in all. The line says which.
@@ -200,7 +203,7 @@ The next step is `/docs-write <unit-id>`, which drafts the page from the walkthr
 
 ## Limits
 
-- **One capture per run.** Each run captures the one unit you name, in the session or from its folder.
+- **One capture per run.** Each run captures one unit: the one you name, in the session or from its folder, or the one `--next` chooses, in the session.
 - **A walkthrough holds at most 200 steps, a resumed record included.** Where the steps you recorded before the stopping point and the steps left to ask come to more than 200, the walk writes up to step 200 and then ends, the record committed with every answer you gave.
 - **In the session, a `differs` answer is replaced only by what its own step and your text name.** The composer's steps take each label, route and value from that step or your answer, never another step's; the run holds that, not that the replacement does everything you said, nor that a control you found under another name is written under its new one — which is why the question before anything is written shows each `differs` step beside its replacement. Where your text names an act without the control, route or value it needs, nothing replaces the step, and the walkthrough leaves it out.
 - **A screenshot named as a desktop names it is not taken** until you rename it and its reference: names are held to letters, digits, `.`, `_` and `-`.
@@ -230,6 +233,12 @@ The next step is `/docs-write <unit-id>`, which drafts the page from the walkthr
 ```
 
 Resolves the documentation repository, tests the unit, asks once, showing what it will read and that each answer is written into the unit's record, then asks which role you perform the process as and where, continues on your branch or cuts a new one, derives the process from the code, shows you every step, and asks you each in turn. Once the last is answered, it composes the replacement for each `differs` answer, shows you the whole walkthrough, and asks before it writes it. Run again on the same branch after a *Stop*, the same command resumes: it derives the steps again, shows your recorded answers beside the steps left, and asks only those.
+
+```
+/docs-workflows:docs-capture --next --docs-repo /workspace/docs
+```
+
+Goes through the backlog's `missing` how-tos and tutorials, lowest priority number first, passing over each it cannot capture and each another branch has moved or is capturing, and captures the first one left in the session as the example above does — or resumes it, where its record stands on your branch.
 
 ```
 /docs-workflows:docs-capture ORDERS-HOWTO-1 /home/you/captures/new-order --docs-repo /workspace/docs
