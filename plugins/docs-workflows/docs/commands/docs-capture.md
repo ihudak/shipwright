@@ -119,7 +119,7 @@ flowchart TD
     p0 -.->|"a flag stop, a malformed selector, Cancel at the repository question, or no git work tree"| runend["Run ends — nothing read, nothing recorded"]
     p0 -.->|"a stop: no profile, a bad images block, no backlog, uncommitted, out of shape, unknown schema, duplicate id"| p11
     p0 --> p1["Phase 1 — Select: missing, not blocked, no page carries it, a how-to or a tutorial with a role, its walkthrough path free; a record here resumed in the session, and refused from a folder; the default branch read; its code repositories resolved — in the session, at least one to read; under --next, the first such unit no other branch has moved or is capturing"]
-    p1 -.->|"the unit refused, or the default branch moved it or holds a record of it; under --next, no default branch, or no unit left to capture"| p11
+    p1 -.->|"the unit refused, or the default branch moved it or holds a record of it your branch lacks; under --next, no default branch, or no unit left to capture"| p11
     p1 --> p2["Phase 2 — Sources and the folder: the folder resolved and read once, capture.md copied, its steps and references read, each image copied — or each numbered screenshot copied, and notes.md where it stands"]
     p2 -.->|"the folder refused, neither a capture.md nor numbered screenshots, no images block for its images, or no numbered screenshot could be copied"| p11
     p2 --> p3["Phase 3 — Consent: everything the run will read and write; then the role, the environment — on a resume, the record's, so neither is asked — and an internal unit's content root; for numbered screenshots, capture-reader @Opus drafts notes.md for you to approve, or checks yours"]
