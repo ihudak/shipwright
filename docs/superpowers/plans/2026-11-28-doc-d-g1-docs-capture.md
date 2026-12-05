@@ -728,7 +728,7 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46 and R46a)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a and the re-review's N1–N5)
 
 ```bash
 python3 -I -c 'if 1:
@@ -736,6 +736,7 @@ python3 -I -c 'if 1:
     from urllib.parse import unquote
     t = open(sys.argv[1], "rb").read().decode("utf-8")
     want = "<!-- docs-image-slot: " + sys.argv[2] + " -->"
+    head = want[:len(want) - len(sys.argv[2]) - 4]
     top = os.path.normpath(sys.argv[3])
     raw = [x.rstrip("\r") for x in t.split("\n")]
     s = [x.strip(" \t\r") for x in t.split("\n")]
@@ -745,12 +746,17 @@ python3 -I -c 'if 1:
         sys.exit(1)
     k = s.index(want) + 1
     while k < len(s) and s[k] == "": k += 1
-    Q = chr(39)
-    A = r"(?:[^\[\]\\]|\\.)*"
-    def D(g): return r"(?:<(?P<" + g + r"a>(?:[^<>\n\\]|\\.)*)>|(?P<" + g + r"b>(?:[^\s()<>\\]|\\.|\((?:[^\s()<>\\]|\\.)*\))*))"
-    T = r"(?:[ \t]+(?:\"(?:[^\"\\]|\\.)*\"|" + Q + r"(?:[^" + Q + r"\\]|\\.)*" + Q + r"|\((?:[^()\\]|\\.)*\)))?"
-    I = r"!\[" + A + r"\]\([ \t]*" + D("i") + T + r"[ \t]*\)"
-    DEF = re.compile(r"\[(?P<l>" + A + r")\]:[ \t]*" + D("d") + T + r"[ \t]*")
+    W, Q = 4096, chr(39)
+    LB = r"(?:[^\[\]\\]|\\.)*"
+    E = r"[^\[\]\\`]|\\.|`[^`]*`|`(?![^`]*`)"
+    AL = r"(?:" + E + r"|\[(?:" + E + r"|\[(?:" + E + r")*\])*\])*"
+    P = r"[^\s()<>\\]|\\."
+    def D(g): return r"(?:<(?P<" + g + r"a>(?:[^<>\n\\]|\\.)*)>|(?P<" + g + r"b>(?:" + P + r"|\((?:" + P + r"|\((?:" + P + r")*\))*\))+))"
+    TT = r"\"(?:[^\"\\]|\\.)*\"|" + Q + r"(?:[^" + Q + r"\\]|\\.)*" + Q + r"|\((?:[^()\\]|\\.)*\)"
+    def IN(g): return r"\([ \t]*(?:" + D(g) + r"(?:[ \t]+(?:" + TT + r"))?[ \t]*)?\)"
+    I = r"!\[" + AL + r"\]" + IN("i")
+    AT = r"(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*"
+    B6 = r"address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul"
     def dec(x): return re.sub(r"\\([!-/:-@\[-`{-~])|(&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});)", lambda m: m.group(1) or html.unescape(m.group(2)), x)
     def lab(x): return " ".join(x.split()).casefold()
     def att(x, e):
@@ -762,60 +768,109 @@ python3 -I -c 'if 1:
             if ch not in " \t": break
             c = c + 1 if ch == " " else c + 4 - c % 4
         return c
-    defs, defline, items, fence, code, para = {}, set(), [], None, False, False
+    def quote(x):
+        d, i, g = 0, 0, re.compile(r" {0,3}>[ \t]?")
+        while True:
+            m = g.match(x, i)
+            if not m: return d, x[i:]
+            d, i = d + 1, m.end()
+    def hstart(c, para):
+        m = re.match(r"<(script|pre|style|textarea)(?:[\s>]|$)", c, re.I)
+        if m: return "</" + m.group(1).lower() + ">", 1
+        for a, b in (("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")):
+            if c.startswith(a): return b, len(a)
+        if re.match(r"<![A-Za-z]", c): return ">", 2
+        if re.match(r"</?(?:" + B6 + r")(?:[\s/>]|$)", c, re.I): return "", 0
+        if not para and len(c) <= W and re.fullmatch(r"(?:<[A-Za-z][A-Za-z0-9-]*" + AT + r"\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*", c): return "", 0
+        return None, 0
+    defs, dline, skip, items = {}, set(), set(), []
+    fence, fq, code, cq, para, hend, hq, prevq = None, 0, False, 0, False, None, 0, 0
     for no, x in enumerate(raw):
-        if x.strip() == "":
+        if no in skip: continue
+        qd, y = quote(x)
+        if fence is not None:
+            if qd >= fq:
+                f = re.match(r"`{3,}|~{3,}", y.lstrip(" \t"))
+                if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and y.lstrip(" \t")[f.end():].strip() == "": fence = None
+                continue
+            fence = None
+        if hend is not None:
+            if qd >= hq:
+                if hend == "" and y.strip() == "": hend, para = None, False
+                elif hend and hend in y.lower(): hend = None
+                continue
+            hend = None
+        if y.strip() == "":
             para = False
             continue
-        c, ind = x.lstrip(" \t"), cols(x)
-        if fence is not None:
-            f = re.match(r"`{3,}|~{3,}", c)
-            if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and c[f.end():].strip() == "": fence = None
+        if qd < prevq and para:
             continue
-        m = re.match(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)", c)
-        m = None if re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) else m
-        while items and ind < items[-1] and (m or not para): items.pop()
-        rel = ind - (items[-1] if items else 0)
-        if code and rel >= 4: continue
+        if qd != prevq: para, code, prevq = False, False, qd
+        c, ind = y.lstrip(" \t"), cols(y)
+        mk = re.match(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)", c)
+        mk = None if re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) else mk
+        while qd == 0 and items and ind < items[-1] and (mk or not para): items.pop()
+        rel = ind - (items[-1] if items and qd == 0 else 0)
+        if code and rel >= 4 and cq == qd: continue
         code = False
         if rel >= 4:
-            code = not para
+            if not para: code, cq = True, qd
             continue
-        if m:
-            w = cols(m.group(2)) if m.group(2) else 1
-            items.append(ind + len(m.group(1)) + (w if 1 <= w <= 4 else 1))
-            c, para = c[m.end():], False
+        if mk:
+            w = cols(mk.group(2)) if mk.group(2) else 1
+            if qd == 0: items.append(ind + len(mk.group(1)) + (w if 1 <= w <= 4 else 1))
+            para = False
+            if w >= 5 and mk.group(2).strip(" \t") == "" and c[mk.end():].strip() != "":
+                code, cq = True, qd
+                continue
+            c = c[mk.end():]
             if c.strip() == "": continue
+        if len(c) > W:
+            para = True
+            continue
         f = re.match(r"`{3,}|~{3,}", c)
         if f and not (f.group(0)[0] == "`" and "`" in c[f.end():]):
-            fence, para = f.group(0), False
+            fence, fq, para = f.group(0), qd, False
             continue
-        if re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*", c) or c.startswith("<!--"):
+        h, at = hstart(c, para)
+        if h is not None:
+            para = False
+            if not (h and h in c.lower()[at:]): hend, hq = h, qd
+            continue
+        if re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) or (para and re.fullmatch(r"=+[ \t]*|-+[ \t]*", c)):
             para = False
             continue
-        d = None if para else DEF.fullmatch(c.rstrip(" \t"))
-        v = d and (d.group("da") if d.group("da") is not None else d.group("db"))
-        if v and lab(d.group("l")):
-            defline.add(no)
-            defs.setdefault(lab(d.group("l")), (dec(v), no))
-            continue
+        m = None if para else re.match(r"\[(?P<l>" + LB + r")\]:", c)
+        if m and lab(m.group("l")):
+            rest, last = c[m.end():].strip(" \t"), no
+            if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd:
+                rest, last = quote(raw[no + 1])[1].strip(" \t"), no + 1
+            d = re.fullmatch(D("d") + r"(?:[ \t]+(?P<tt>" + TT + r"))?[ \t]*", rest) if 0 < len(rest) <= W else None
+            if d:
+                nq, ny = quote(raw[last + 1]) if last + 1 < len(raw) else (-1, "")
+                if d.group("tt") is None and nq == qd and len(ny) <= W and re.fullmatch(r"[ \t]*(?:" + TT + r")[ \t]*", ny): last += 1
+                skip.update(range(no + 1, last + 1))
+                dline.update(range(no, last + 1))
+                defs.setdefault(lab(m.group("l")), (dec(d.group("da") if d.group("da") is not None else d.group("db")), no, last))
+                continue
         para = True
     ref, last, key, e = None, k, None, 0
     lead = len(raw[k]) - len(raw[k].lstrip(" \t")) if k < len(raw) else 0
-    c = raw[k][lead:] if k < len(raw) else ""
-    m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]\([ \t]*" + D("o") + T + r"[ \t]*\)", c) or re.match(I, c)
+    c = raw[k][lead:] if k < len(raw) and len(raw[k]) <= W else ""
+    m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]" + IN("o"), c) or re.match(I, c)
     if m:
-        ref = dec(m.group("ia") if m.group("ia") is not None else m.group("ib"))
+        ref = dec(m.group("ia") if m.group("ia") is not None else m.group("ib") or "")
         e = m.end() if m.groupdict().get("l1") else att(c, m.end())
-    r = None if m else re.match(r"!\[(?P<a>" + A + r")\](?:\[(?P<l>" + A + r")\])?", c)
+    r = None if m else re.match(r"!\[(?P<a>" + AL + r")\](?:\[(?P<l>" + LB + r")\])?", c)
     if r and lab(r.group("l") or r.group("a")) in defs:
         key = lab(r.group("l") or r.group("a"))
         ref, e = defs[key][0], att(c, r.end())
     j = k
     while ref is None and key is None and re.match(r"<img(?:\s|/?>|$)", c, re.I) and j < min(k + 10, len(raw)):
-        if j > k and raw[j].strip() == "": break
+        if j > k and (s[j] == "" or (s[j].startswith(head) and s[j].endswith(" -->"))): break
         blob = c + "".join("\n" + raw[i] for i in range(k + 1, j + 1))
-        h = re.match(r"<img(?P<at>(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*)\s*/?>", blob, re.I)
+        if len(blob) > W: break
+        h = re.match(r"<img(?P<at>" + AT + r")\s*/?>", blob, re.I)
         if h:
             for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at")):
                 if a.group("nm").lower() == "src":
@@ -853,10 +908,11 @@ python3 -I -c 'if 1:
         if key is not None:
             used = False
             for i, x in enumerate(raw):
-                if i in defline: continue
-                for u in re.finditer(r"\[(" + A + r")\](?:\[(" + A + r")\])?", c[e:] if i == k else x):
-                    if (u.group(2) is not None or not (c[e:] if i == k else x)[u.end():].startswith("(")) and lab(u.group(2) or u.group(1)) == key: used = True
-            gone = None if used else defs[key][1] + 1
+                if i in dline: continue
+                y = c[e:] if i == k else x
+                for u in re.finditer(r"\[(" + LB + r")\](?:\[(" + LB + r")\])?", y):
+                    if (u.group(2) is not None or y[u.end():u.end() + 1] != "(") and lab(u.group(2) or u.group(1)) == key: used = True
+            gone = None if used else [defs[key][1] + 1, defs[key][2] + 1]
         print("replace", json.dumps({"line": k + 1, "last": last + 1, "markup": c[:e], "ref": ref, "definition": gone}).replace("\x7f", "\\u007f"))
     sys.exit(0)' '<walk dir>/page.md' '<slot>' '<top>' '<page path>' '<each content root, one argument each>'
 ```

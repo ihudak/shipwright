@@ -7209,13 +7209,18 @@ def case_slot_comment_pinned(tmp):
     # three lines and a reference-style image with an attribute list print 1 and a replace object: the image's lines,
     # its own text, its reference, and the line of its definition where no other image or link uses the label (a
     # label another image uses keeps it). A prose line ending in ), a line opening ! and not ![, text before an image,
-    # another slot's comment, a label defined only in an indented code block, and no next line, print 1 alone.
+    # another slot's comment, a label defined only in an indented code block, and no next line, print 1 alone. The
+    # re-review's cases too: an alt holding balanced brackets or a code span, a destination holding parentheses two
+    # deep, and a definition in a blockquote read filled; a definition inside a multi-line HTML comment defines
+    # nothing; one whose destination is on the next line goes whole, both its lines named; an <img> whose span reaches
+    # another slot's comment is no image; and a definition line of 130,000 spaces before a ( is read within the
+    # run's timeout, since a line above 4,096 characters is read as text.
     program = dv[start + len("python3 -I -c '"):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
     os.makedirs(os.path.join(top, "assets"))
     for made in (os.path.join(top, "assets", "x.png"), os.path.join(top, "docs", "b.png"),
-                 os.path.join(tmp, "outside.png")):
+                 os.path.join(tmp, "outside.png"), os.path.join(top, "docs", "f((1)).png")):
         with open(made, "wb") as fh:
             fh.write(b"\x89PNG")
     os.symlink(os.path.join(top, "docs", "b.png"), os.path.join(top, "docs", "link.png"))
@@ -7242,13 +7247,21 @@ def case_slot_comment_pinned(tmp):
                  + SLOT_COMMENT + "w -->\n![a][shared]\nSee ![b][shared] too.\n"
                  + SLOT_COMMENT + "x -->\n![a](b&#46;png)\n"
                  + SLOT_COMMENT + "y -->\n![a][incode]\n\n    [incode]: b.png\n\n"
+                 + SLOT_COMMENT + "z1 -->\n![The [Save] button](b.png)\n"
+                 + SLOT_COMMENT + "z2 -->\n![Press `]` now](../assets/x.png)\n"
+                 + SLOT_COMMENT + "z3 -->\n![a](f((1)).png)\n"
+                 + SLOT_COMMENT + "z4 -->\n![a][hc]\n"
+                 + SLOT_COMMENT + "z5 -->\n![a][bq]\n"
+                 + SLOT_COMMENT + "z6 -->\n![a][nl]\n"
+                 + SLOT_COMMENT + "z7 -->\n<img alt=\"x\n" + SLOT_COMMENT + "z8 -->\n\" src=\"TODO\">\n\n"
+                 + "[t]:" + " " * 130000 + "(\n\n<!--\n[hc]: b.png\n-->\n\n> [bq]: b.png\n\n[nl]:\n  TODO\n\n"
                  + "[shot one]: b.png\n[lonely]: TODO\n[shared]: TODO\n"
                  + SLOT_COMMENT + "j -->")
     got = {}
     for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
-                 "u", "v", "w", "x", "y"):
+                 "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7"):
         ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
-                             capture_output=True)
+                             capture_output=True, timeout=30)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
     def rep(line, markup, ref, last=None, definition=None):
         return (0, "1\nreplace " + json.dumps({"line": line, "last": last or line, "markup": markup, "ref": ref,
@@ -7259,14 +7272,18 @@ def case_slot_comment_pinned(tmp):
               "o": rep(30, "![TODO](TODO)", "TODO"), "p": rep(32, "![a](link.png)", "link.png"), "q": (0, "filled"),
               "r": (0, "filled"), "s": rep(38, "![a](../../outside.png)", "../../outside.png"),
               "t": rep(40, "![TODO](TODO)", "TODO"), "u": rep(42, '<img\n  src="TODO"\n  alt="x">', "TODO", 44),
-              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=58), "w": rep(48, "![a][shared]", "TODO"),
-              "x": (0, "filled"), "y": (0, "1")},
+              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=[86, 86]),
+              "w": rep(48, "![a][shared]", "TODO"), "x": (0, "filled"), "y": (0, "1"), "z1": (0, "filled"),
+              "z2": (0, "filled"), "z3": (0, "filled"), "z4": (0, "1"), "z5": (0, "filled"),
+              "z6": rep(68, "![a][nl]", "TODO", definition=[82, 83]), "z7": (0, "1")},
         "indented, tab-led, CRLF and column-0 comments match; text beside one, or none, prints 0; two of one prints 2;"
         " a resolving image opening the next line that is not blank prints filled, indented, CRLF, a blank line"
         " between, text after it, an <img> URL, a decoded reference and a reference-style image too; a placeholder,"
         " with text after it or not, a link, a path out of the top level, a three-line <img> and a reference-style"
         " placeholder, 1 and the image to replace, its definition going where nothing else uses its label; no next"
-        " line, prose, a ! line not opening ![, text before an image, a label defined only in code, 1 alone")
+        " line, prose, a ! line not opening ![, text before an image, a label defined only in code, 1 alone; a"
+        " bracketed alt, a code span in the alt, two levels of parentheses and a quoted definition, filled; a label"
+        " defined in a comment, and an <img> reaching another slot's comment, 1; a next-line definition, both lines")
     for path in (DW_PATH, BR_PATH):
         with open(path, encoding="utf-8") as fh:
             _eq(fh.read().count(literal), 0, "%s holds the literal nowhere" % os.path.basename(path))
