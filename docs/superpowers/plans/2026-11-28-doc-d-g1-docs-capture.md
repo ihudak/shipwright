@@ -728,22 +728,78 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46)
 
 ```bash
 python3 -I -c 'if 1:
-    import sys
+    import json, os, re, stat, sys
+    from urllib.parse import unquote
     t = open(sys.argv[1], "rb").read().decode("utf-8")
     want = "<!-- docs-image-slot: " + sys.argv[2] + " -->"
+    top = os.path.normpath(sys.argv[3])
     s = [x.strip(" \t\r") for x in t.split("\n")]
     n = s.count(want)
-    if n == 1:
-        i = s.index(want)
-        nxt = s[i + 1] if i + 1 < len(s) else ""
-        print("filled" if nxt.startswith("![") and nxt.endswith(")") else 1)
-    else:
+    if n != 1:
         print(n)
-    sys.exit(0 if n == 1 else 1)' '<walk dir>/page.md' '<slot>'
+        sys.exit(1)
+    k = s.index(want) + 1
+    while k < len(s) and s[k] == "": k += 1
+    nxt = s[k] if k < len(s) else ""
+    Q = chr(39)
+    A = r"(?:[^\[\]\\]|\\.)*"
+    def D(g): return r"(?:<(?P<" + g + r"a>(?:[^<>\n\\]|\\.)*)>|(?P<" + g + r"b>(?:[^\s()<>\\]|\\.|\((?:[^\s()<>\\]|\\.)*\))*))"
+    T = r"(?:[ \t]+(?:\"(?:[^\"\\]|\\.)*\"|" + Q + r"(?:[^" + Q + r"\\]|\\.)*" + Q + r"|\((?:[^()\\]|\\.)*\)))?"
+    L = r"(?:\{[^{}\n]*\})?"
+    I = r"!\[" + A + r"\]\([ \t]*" + D("i") + T + r"[ \t]*\)"
+    def ue(x): return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", x)
+    def lab(x): return " ".join(x.split()).casefold()
+    defs, fence = {}, None
+    for x in s:
+        f = re.match(r"`{3,}|~{3,}", x)
+        if fence is None and f and not (f.group(0)[0] == "`" and "`" in x[f.end():]): fence = f.group(0)
+        elif fence is not None:
+            if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and x[f.end():].strip() == "": fence = None
+        else:
+            d = re.fullmatch(r"\[(?P<l>" + A + r")\]:[ \t]*" + D("d") + T + r"[ \t]*", x)
+            v = d and (d.group("da") if d.group("da") is not None else d.group("db"))
+            if v and lab(d.group("l")) and lab(d.group("l")) not in defs: defs[lab(d.group("l"))] = ue(v)
+    ref = None
+    m = re.fullmatch(I + L, nxt) or re.fullmatch(r"\[" + I + r"(?P<l1>" + L + r")\]\([ \t]*" + D("o") + T + r"[ \t]*\)(?P<l2>" + L + r")", nxt)
+    if m and not ("l1" in m.groupdict() and m.group("l1") and m.group("l2")):
+        ref = ue(m.group("ia") if m.group("ia") is not None else m.group("ib"))
+    r = re.fullmatch(r"!\[(?P<a>" + A + r")\](?:\[(?P<l>" + A + r")\])?", nxt)
+    if r and lab(r.group("l") or r.group("a")) in defs: ref = defs[lab(r.group("l") or r.group("a"))]
+    h = re.fullmatch(r"<img(?P<at>(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*)\s*/?>", nxt, re.I)
+    for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at") if h else ""):
+        if a.group("nm").lower() == "src":
+            ref = a.group("dq") if a.group("dq") is not None else a.group("sq")
+            break
+    def found(r):
+        r = re.split(r"[#?]", r, maxsplit=1)[0]
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", r) or r.startswith("//"): return True
+        try: p = unquote(r, errors="strict")
+        except Exception: return False
+        if p == "" or "\x00" in p: return False
+        at = ([top] + [os.path.join(top, c) for c in sys.argv[5:]]) if p.startswith("/") else [os.path.dirname(os.path.join(top, sys.argv[4]))]
+        for b in at:
+            q = os.path.normpath(os.path.join(b, p.lstrip("/")))
+            if not q.startswith(top + os.sep): continue
+            parts, cur, ok = q[len(top) + 1:].split(os.sep), top, True
+            for j, part in enumerate(parts):
+                cur = os.path.join(cur, part)
+                try: mode = os.lstat(cur).st_mode
+                except (OSError, ValueError): mode = 0
+                if not (stat.S_ISREG(mode) if j == len(parts) - 1 else stat.S_ISDIR(mode)):
+                    ok = False
+                    break
+            if ok: return True
+        return False
+    if ref is not None and found(ref):
+        print("filled")
+    else:
+        print(1)
+        if ref is not None: print("replace", k + 1, json.dumps(ref).replace("\x7f", "\\u007f"))
+    sys.exit(0)' '<walk dir>/page.md' '<slot>' '<top>' '<page path>' '<each content root, one argument each>'
 ```
 
 #### BR §1's new parameter (Task 1.2)

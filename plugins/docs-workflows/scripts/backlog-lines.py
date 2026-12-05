@@ -7177,9 +7177,10 @@ def case_slot_comment_pinned(tmp):
     and the slot -- so a reword of either side turns the build red rather than leaving every slot unasked. Run from
     that file's own bytes on a fixture page, the program counts the lines that are the comment once the spaces, tabs
     and CR around it are set aside, so a slot inside an indented list item is found; it prints the count and exits 0
-    only where the count is one -- printing `filled` in place of 1 where the line after the comment, set aside so
-    too, opens with `![` and ends with `)`, an image already placed, and 1 where it holds more after the `)`, opens
-    otherwise, is blank, or no line follows. No other command or reference
+    only where the count is one -- printing `filled` in place of 1 where the slot's next line, the first after the
+    comment holding more than spaces, tabs and CR, is an image line whose reference resolves (a URL, or a regular
+    file inside the top level, reached by no link), and 1 otherwise, with a `replace` line naming that next line and
+    its reference where it is an image line that does not resolve. No other command or reference
     holds a program that matches it: docs-write.md and backlog-run.md hold the literal nowhere."""
     with open(UB_PATH, encoding="utf-8") as fh:
         ub = fh.read()
@@ -7198,36 +7199,55 @@ def case_slot_comment_pinned(tmp):
     _true(dv[at:end].startswith(literal + " + sys.argv[2] + \" -->\""), "the program builds the whole line from it")
     # The program, run from docs-verify.md's own bytes: a line matches where it is the comment once the spaces, tabs
     # and CR around it are set aside -- a slot inside a list item is indented -- and exactly one line must match; the
-    # count it prints tells no comment (0) from a comment on more than one line. A comment found once whose next line,
-    # set aside so too, is an image's reference -- opening with ![ and ending with ) -- prints filled, still exit 0; a
-    # next line holding text after the ), and a comment on the file's last line, print 1. So do a prose line ending in
-    # ), a line opening ! and not ![, text before an image, and an image a blank line below the comment: the image
-    # must open the next line.
+    # count it prints tells no comment (0) from a comment on more than one line. A comment found once whose next line
+    # holding more than spaces, tabs and CR -- one or more blank lines between, as a formatter leaves them -- is an
+    # image line whose reference resolves prints filled, still exit 0: an inline image, an <img> tag in single quotes
+    # naming a URL, and a reference-style image whose label a definition on the page defines, case and whitespace
+    # differing. A placeholder, a link at the path and a path out of the top level print 1 and a replace line, with
+    # that line's number and the reference; a next line holding text after the ), a prose line ending in ), a line
+    # opening ! and not ![, text before an image, another slot's comment, and no next line, print 1 alone.
     program = dv[start + len("python3 -I -c '"):end]
-    page = os.path.join(tmp, "slots.md")
+    top = os.path.join(tmp, "top")
+    os.makedirs(os.path.join(top, "docs"))
+    os.makedirs(os.path.join(top, "assets"))
+    for made in (os.path.join(top, "assets", "x.png"), os.path.join(top, "docs", "b.png"),
+                 os.path.join(tmp, "outside.png")):
+        with open(made, "wb") as fh:
+            fh.write(b"\x89PNG")
+    os.symlink(os.path.join(top, "docs", "b.png"), os.path.join(top, "docs", "link.png"))
+    page = os.path.join(top, "docs", "slots.md")
     with open(page, "w", encoding="utf-8", newline="") as fh:
         fh.write("---\nunit: U-1\n---\n1. Open it.\n\n   " + SLOT_COMMENT + "a -->\n\t" + SLOT_COMMENT + "b -->  \r\n"
                  + SLOT_COMMENT + "c -->\n" + SLOT_COMMENT + "d --> and text\n  " + SLOT_COMMENT + "e -->\n"
                  + SLOT_COMMENT + "e -->\n"
                  + SLOT_COMMENT + "g -->\n![alt](../assets/x.png)\n"
-                 + "  " + SLOT_COMMENT + "h -->\n  ![a](b)  \r\n"
-                 + SLOT_COMMENT + "i -->\n![a](b) trailing\n"
+                 + "  " + SLOT_COMMENT + "h -->\n  ![a](b.png)  \r\n"
+                 + SLOT_COMMENT + "i -->\n![a](b.png) trailing\n"
                  + SLOT_COMMENT + "k -->\nClick **Save** (top right)\n"
                  + SLOT_COMMENT + "l -->\n!note (see below)\n"
-                 + SLOT_COMMENT + "m -->\n\n![a](b)\n"
-                 + SLOT_COMMENT + "n -->\nSee ![a](b)\n"
+                 + SLOT_COMMENT + "m -->\n\n![a](../assets/x.png)\n"
+                 + SLOT_COMMENT + "n -->\nSee ![a](b.png)\n"
+                 + SLOT_COMMENT + "o -->\n\n \t\r\n![TODO](TODO)\n"
+                 + SLOT_COMMENT + "p -->\n![a](link.png)\n"
+                 + SLOT_COMMENT + "q -->\n<img src='https://cdn.example.com/q.png'>\n"
+                 + SLOT_COMMENT + "r -->\n![a][Shot  ONE]\n"
+                 + SLOT_COMMENT + "s -->\n![a](../../outside.png)\n"
+                 + "[shot one]: b.png\n"
                  + SLOT_COMMENT + "j -->")
     got = {}
-    for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot], capture_output=True)
+    for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s"):
+        ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
+                             capture_output=True)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
     _eq(got, {"a": (0, "1"), "b": (0, "1"), "c": (0, "1"), "d": (1, "0"), "e": (1, "2"), "f": (1, "0"),
               "g": (0, "filled"), "h": (0, "filled"), "i": (0, "1"), "j": (0, "1"),
-              "k": (0, "1"), "l": (0, "1"), "m": (0, "1"), "n": (0, "1")},
+              "k": (0, "1"), "l": (0, "1"), "m": (0, "filled"), "n": (0, "1"),
+              "o": (0, '1\nreplace 30 "TODO"'), "p": (0, '1\nreplace 32 "link.png"'), "q": (0, "filled"),
+              "r": (0, "filled"), "s": (0, '1\nreplace 38 "../../outside.png"')},
         "indented, tab-led, CRLF and column-0 comments match; text beside one, or none, prints 0; two of one prints 2;"
-        " an image's line after one prints filled, indented and CRLF too; text after the image, or no next line, 1;"
-        " a prose line ending in ), a ! line not opening ![, an image a blank line below, and text before an image,"
-        " each 1")
+        " a resolving image on the next line that is not blank prints filled, indented, CRLF, a blank line between,"
+        " an <img> URL and a reference too; a placeholder, a link and a path out of the top level, 1 and the line to"
+        " replace; text after the image, no next line, prose, a ! line not opening ![, text before an image, 1 alone")
     for path in (DW_PATH, BR_PATH):
         with open(path, encoding="utf-8") as fh:
             _eq(fh.read().count(literal), 0, "%s holds the literal nowhere" % os.path.basename(path))
