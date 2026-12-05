@@ -1292,6 +1292,16 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
     - the 1.50.0 CHANGELOG, as a `/docs-verify` behaviour change under *Changed*, with the limit removed from *Known limits*;
     - `to-fix.md`: FILLED-SLOT-TEXT-TEST retired, by the claim-expiry sweep;
     - the design's S3-D13 note.
+- **R46a — R46's last edges, closed** (the fix wave's concerns 1–3; the maintainer's "to-fix means to fix", 2026-12-05).
+  - **No second image under one slot, in any layout:**
+    - **A reference-style image takes one attribute list too**, as an inline image does.
+    - **A line that opens with an image** in any of R46's forms, followed by other text, is the slot's image line. Filled is decided by that image's reference. Replacing swaps that image's markup alone and keeps the rest of the line.
+    - **An `<img …>` tag spread over lines**, from the line opening with `<img` through the first line holding its closing `>`, ten lines at most, is one image line. Replacing replaces the whole span.
+  - **The destination as CommonMark reads it:**
+    - HTML character references in a destination or a `src` are decoded (`html.unescape`) before the reference is resolved.
+    - A link reference definition counts only outside fenced code and outside an indented code block, as CommonMark has them, a list item's own content not being one.
+  - **No orphaned definition.** Where a replaced image was reference-style, and no other image or link on the page uses its label, its definition line goes with it. Otherwise the definition stays. The writer is told which, by the same signal that names the line.
+  - Fixtures for each, run from DV's committed bytes. The *Exact copy* follows the program.
 - **R47 — a commit carries the backlog only where its own edit changed it** (the batch 3 final review, I1; the maintainer's "to-fix means to fix", 2026-12-05).
   - **The case.** `/docs-capture`'s record commit runs `edit --from missing --status missing`, which writes nothing and exits 0, then commits the record **and** the backlog by pathspec. The only backlog change it could ever carry is another writer's. That is reproduced: a foreign `threshold` edit committed under a `record` subject, then offered for a push. `/docs-verify`'s `record` and `prepare` commits do the same where they pass neither `--walkthrough` nor `--block` (DV:518, DV:639).
   - **The rule.** The edit stays the gate: it still refuses a unit another writer moved. A commit's paths take the backlog only where its own edit printed a non-empty `changed`. Otherwise the backlog is in no commit's paths, and a backlog that `git status` names is reported as changed outside the run, never committed.
