@@ -728,7 +728,7 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a, the re-review's N1–N5, R46b and Commit E's re-review)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a, the re-review's N1–N5, R46b, Commit E's re-review and Commit F's check)
 
 ```bash
 python3 -I -c 'if 1:
@@ -874,15 +874,25 @@ python3 -I -c 'if 1:
     if r:
         img, e = True, att(c[:W], r.end())
         if r.group("l") is None and c[r.end():r.end() + 1] == "(":
-            d, i, n = 0, r.end(), min(len(c), W)
-            while i < n:
-                if c[i] == "\\": i += 1
-                elif c[i] == "(": d += 1
-                elif c[i] == ")":
-                    d -= 1
-                    if d == 0: break
-                i += 1
-            if d == 0 and i < n: e = att(c[:W], i + 1)
+            d, i, n, lead, fail = 1, r.end() + 1, min(len(c), W), True, False
+            def close(i, z):
+                while i < n:
+                    if c[i] == "\\": i += 2
+                    elif c[i] == z: return i
+                    else: i += 1
+                return -1
+            while i < n and d > 0 and not fail:
+                ch = c[i]
+                if ch == "\\":
+                    i, lead = i + 2, False
+                elif ch in " \t":
+                    i += 1
+                elif d == 1 and ((ch == "<" and lead) or (ch in "\"(" + Q and not lead and c[i - 1] in " \t")):
+                    j = close(i + 1, ">" if ch == "<" else ")" if ch == "(" else ch)
+                    fail, i, lead = j < 0, j + 1, False
+                else:
+                    d, i, lead = d + (ch == "(") - (ch == ")"), i + 1, False
+            if d == 0 and not fail: e = att(c[:W], i)
         if lab(r.group("l") or r.group("a")) in defs:
             key = lab(r.group("l") or r.group("a"))
             ref = defs[key][0]
