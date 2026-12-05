@@ -5,6 +5,51 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.4] — 2026-12-04
+
+B62, REOPEN-WITHDRAWN's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §3.4's `/brd-reconcile` defect-log row now says what `product-workflows` 3.97.0's `/brd-reconcile` takes on a re-run that adopts a stopped run's pass, and the BRD lane of `next-phase-offer` names the re-entries that release's `/brd-reconcile` offers.
+
+### Fixed
+
+- **`references/phase-handoff.md` §3.4**, with its generated `require-on-main` file: the `/brd-reconcile` defect-log row's own-write exception also takes a cell `withdrawn` in HEAD's copy where the adopted pass's `- **Resolved:**` line records the entry put back to `open`, at that `open` or the resolution a later line records, where it said every such cell reads `open` in HEAD's copy, and takes the cell an earlier `- **Resolved:**` line of the entry records where the later lines' cells were never written.
+- **`references/next-phase-offer.md`**, the *PM — the BRD-to-PRD route* lane, with its generated part: `/brd-reconcile`'s re-entry names another `/brd-interview` round where a round stays open on a question `/brd-package`'s rounds gate refuses, `--round <N>` naming it where more than one round is open, and the wait after a package says a question that stopped applying can apply again where `/brd-reconcile` puts back one of its defects.
+
+Released with `product-workflows` 3.97.0; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.3] — 2026-12-04
+
+B61, REVIEW-OWN-WRITES's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §3.4's `/brd-reconcile` rows now say what `product-workflows` 3.96.0's `/brd-reconcile` does on a re-run that adopts a stopped run's pass.
+
+### Fixed
+
+- **`references/phase-handoff.md` §3.4**, with its generated `require-on-main` file: the `/brd-reconcile` prompt row takes the case a re-run given `@<review-file>` makes before its gate — every unfinished pass over that review adopted, one over any other file, or any on a run given no file, stopping it with `BRD_RECONCILE_INTERRUPTED_PASS`, a prompt differing from HEAD's only by banners whose `- **Banner:**` lines chain from HEAD's blob to the working copy's not gated, and a pass naming its `--sent` folder making the run a `--sent` run with no redundancy check, which §3.7 now says too; the defect-log row's exception, which named a `--contract @<record>` run alone, names that re-run too, and takes each cell an adopted pass's `- **Resolved:**` line records, `customer-amended` and `withdrawn` among them, whatever row its entry is raised on, a pass recording none keeping the `resolved-by` tie to its frozen records; and the contract row cites that command's *The passes a re-run adopts*, where the test now lives.
+
+Released with `product-workflows` 3.96.0; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.2] — 2026-12-04
+
+B60, LB14's share in this plugin. **What changes for you.** Nothing a run does: `grounding-format` §2.3 now says what `product-workflows` 3.95.0's `/brd-package` does with a token in the customer's naming that a grounding file keeps.
+
+### Fixed
+
+- **`references/grounding-format.md` §2.3**: the package's scan puts two such tokens to the operator to rule on as the customer's own — a model id quoted where the record shows whose it is, as before, and now a route or a path through a `references/` directory that the package's scanner cannot tell from the plugin's own — where it said the scan had no exemption for any token but the model id.
+
+## [1.109.1] — 2026-12-04
+
+B59c, the last part of B59b (ORIGIN-CREDENTIAL), from B59b's final security re-check. Where the server refuses a credential that origin's URL carries in its user part — an expired or revoked token in `https://<token>@host/…`, or one a `url.<base>.insteadOf` setting injects — git prints it whole: `fatal: could not read Password for 'https://<token>@host': …`. Network git calls the family runs by hand showed that line raw. **What changes for you.** None of them shows git's raw output any more: where its plugin ships a copy of `redact_text`, the call prints git's output redacted, its exit status apart; where it ships none, it prints `git exited <n>` and a fixed reason, never a line of git's. A resumed `/design` or `/specify` that stops no longer leaves its session file modified behind it, nor, where it redacted two, either of them; one that goes on commits each with its deliverable.
+
+### Fixed
+
+- **`references/session-hygiene.md` §7** states the rule its old sentence only claimed — *Git's own output from a call that reaches a remote is read redacted, or not at all*: every `fetch`, `pull`, `push`, `ls-remote` and `remote set-head --auto` the family runs by hand keeps git's output inside its own Bash call, piped through `scripts/specs-git.py redact-url --text` in a `workflows-core` agent or a reference that names that script, or through `dev-workflows`' `run-state.py redact-text`, the exit status printed apart, or discarded — the only way in `docs-workflows`, `product-workflows` and `security-workflows`, which ship no copy, in `architecture-promotion`, which runs with `/product-workflows:promote-decisions`' scripts directory, and in `specs-repo-git` followed by hand. A command a stop prints for the operator to run is the operator's, and no run makes it. The old sentence said every line of git's that quotes a URL went through `redact_text`, which was false for every site below. **`origin-url` gains no text mode**: a skill would have to run its caller's git command inside its own Bash call, since git's raw output must cross no call boundary before it is redacted, so the plugins with no copy show none of git's text, at the cost of git's own diagnosis, which the operator sees by running the printed command in a terminal of their own.
+- **`agents/code-scanner.md`**: the read-by-ref fetch and the pull read git's output only redacted, so `prep.refresh_note`, which every `scan-refresh` caller's report line carries, and `REFRESH_BLOCKED`'s reason quote no credential; both `remote set-head origin --auto` calls discard their output.
+- **`references/phase-handoff.md`**: §3.3 row C's repair pull reads git's output redacted, and §2.2 rule 1's `ls-remote` discards it, reading the exit alone. The reference parts are regenerated; `require-on-main`'s file grew by 585 bytes.
+- **`references/architecture-promotion.md`**: the fetch and the push discard git's output; the push decides by its exit status alone, and a failed one is reported as `git exited <n>`, with the push for the operator to run, and opens no pull request.
+- **`references/specs-repo-git.md` §6**: a run followed by hand discards git's output from every fetch, pull, push and `ls-remote` of §3, §4 and §8, where it named the fetches, pulls and pushes of §3 and §4.
+- **`references/read-only-repos.md` §3** and **`references/implementation-format.md` §5** state the rule for the calls they describe, which their callers write out.
+- **`references/session-hygiene.md` §6**, *A run that stops puts the file back*: the `--undo` call runs after point 3's comparison, where a stop's tail makes one, and before that tail's first write or `commit-artifacts`. Run before it, as it was, that comparison redacted the file again, printing the credential line a second time and leaving the file modified, which `specs-repo-git` §3.3's G1 then held every later preflight on.
+- **`skills/origin-url/SKILL.md`** and **`docs/reference/references.md`**: a skill can call it, as `docs-workflows`' `docs-frontmatter` now does.
+- **`references/session-hygiene.md` §6**, *A run that stops puts the file back*, speaks of every session file a run's redaction call wrote over, which the run notes: a command that re-points its folder after its first call, or takes a further unit, can write two over — `/product-workflows:specify`'s PRD folder's `_session.md` and an Epic's. A stopped run puts each back, one `--undo` per file; a run that goes on commits each with its deliverable, declaring in its handoff each one outside the folder it hands off that no earlier handoff of the run declared. It said *the file*, so a re-pointed run that went on left the first file modified, which §3.3's G1 holds every later preflight on, and a stopped one put back only one of the two. The reference part is regenerated.
+
 ## [1.109.0] — 2026-12-02
 
 DOC-D-G1, sub-project 3, batch 2: the shared references register `/docs-workflows:docs-capture`, which `docs-workflows` 1.49.0 ships. **What changes for you.** A `/docs-capture` run files its cost entry, at the `documenting` stage, and its feedback under its documentation repository, as a `/docs-write` or `/docs-verify` run does; a branch it cuts takes the `docs/` prefix where nothing else names one, and the slug `docs-capture-<id>`; and its stash, its repository escalations and its scans' fixed refresh policy follow the family's rules, which now name it. The model routing names `skeleton-planner` and `capture-reader` on the Opus chain. Update with `docs-workflows` 1.49.0 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.0 bullet). `dev-workflows` 4.72.6 and `product-workflows` 3.94.8 are released with it; they change pages and, in `dev-workflows`, one sentence of `/implement`'s rationale, and need none of these releases, nor they it.
