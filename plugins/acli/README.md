@@ -26,7 +26,7 @@ top of upstream:
 ## Install
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install acli@shipwright
 ```
 

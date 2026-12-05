@@ -58,7 +58,7 @@ Check these before you install. Claude Code checks none of them when it installs
 ### 1. Add this marketplace to Claude Code (once)
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 ```
 
 ### 2. Install plugins
@@ -146,7 +146,7 @@ claude plugin update security-workflows@shipwright
 
 ```bash
 claude plugin marketplace remove shipwright
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 ```
 
 then reinstall the plugins you want, per step 2.
@@ -157,7 +157,7 @@ Until 2026-09-24 this marketplace was named `ihudak-plugins` and lived at `ihuda
 
 ```bash
 claude plugin marketplace remove ihudak-plugins
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install workflows-core@shipwright
 ```
 

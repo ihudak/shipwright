@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.5] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line; nothing a run does or prints changes.
+
 ## [1.109.4] — 2026-12-04
 
 B62, REOPEN-WITHDRAWN's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §3.4's `/brd-reconcile` defect-log row now says what `product-workflows` 3.97.0's `/brd-reconcile` takes on a re-run that adopts a stopped run's pass, and the BRD lane of `next-phase-offer` names the re-entries that release's `/brd-reconcile` offers.
