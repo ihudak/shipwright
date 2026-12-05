@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed — the repository is now `ihudak/shipwright`
 
-The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line; nothing a run does or prints changes.
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
 
 ## [1.2.12] — 2026-11-29
 

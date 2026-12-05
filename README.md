@@ -2,7 +2,7 @@
 
 Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take work from an idea or a business requirements document to shipped, documented software. It is installed as the `shipwright` marketplace.
 
-**Moving from `ihudak-plugins`?** This repository used to be `ihudak/ihudak-claude-plugins`, with the marketplace named `ihudak-plugins`. See [Moving from the old marketplace name](#moving-from-the-old-marketplace-name).
+**Moving from `ihudak-plugins`?** This repository used to be `ihudak/ihudak-claude-plugins`, with the marketplace named `ihudak-plugins`. See [Moving from the old marketplace name](#moving-from-the-old-marketplace-name). From 2026-09-24 to 2026-12-06 it was `ihudak/ai-workflows`; GitHub redirects that name too, so a marketplace added from it keeps working, under the same name `shipwright`, and needs no re-adding.
 
 ## Plugins
 
