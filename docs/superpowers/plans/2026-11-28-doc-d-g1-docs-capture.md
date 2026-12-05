@@ -1207,6 +1207,47 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - **`/docs-write`'s consent names a record as a capture in flight only for a `missing` how-to or tutorial** (R27, S3-D12). For a `captured` unit, its record is the one its own capture committed, so nothing is held. This covers DW:136, DW:174, the DW page and the map line.
   - **A record here and its own pushed branch are one record.** Where a record stands here, each `records.refs` entry whose `ahead` is `false` is named with it, never apart. Where none stands here, R27's plain rule names such a ref. Under `--next`, a candidate named by both `records` and the working tree takes the first reason, as DC's order does.
 
+- **R46 — `/docs-verify` tells a filled slot by a resolved image, read past blank lines** (FILLED-SLOT-TEXT-TEST, every face; S3-D13 departure, the maintainer's decision, 2026-12-05).
+  - **The measurement.** Prettier 3.10.2 puts a blank line between a slot comment standing as its own block and the image after it (top level and loose list items; a tight list keeps them adjacent). The default profile's `commit_hook` runs `pnpm prettier -w`. So a page drafted from a capture lost its filled slots, and `/docs-verify` asked each again, an image given there writing a second reference.
+  - **1. The line read.** The slot program reads the first line after the slot's one comment that holds more than spaces, tabs and CR, where it read the line directly after. A comment with no such line after it is unfilled. Of two slot comments stacked above one image, the image is the nearer one's: the first comment's next non-blank line is the second comment, not an image line, so it is unfilled. That is stated, not a defect.
+  - **2. The image line, in any form.** The line, its spaces, tabs and CR set aside, is an image line where it is one of these, and nothing else:
+    - an inline image, `![alt](ref)` or `![alt](ref "title")`, or `<ref>` in angle brackets, optionally followed by one attribute list `{…}`;
+    - a linked image, `[![alt](ref)](href)` with the same options;
+    - a reference-style image, `![alt][label]`, `![alt][]` or `![alt]`, whose label a link reference definition `[label]: ref` in the same page defines, matched as CommonMark matches labels (whitespace collapsed, case-folded);
+    - an HTML `<img …>` tag alone on the line, whose `src` attribute is in double or single quotes.
+    
+    Its reference is `ref`, or `src`, with any `#fragment` or `?query` set aside.
+  - **3. Filled means the reference resolves.**
+    - A reference opening with a URL scheme (`^[A-Za-z][A-Za-z0-9+.-]*://`) or `//` is filled.
+    - Any other reference is a path, percent-decoded once. It is filled only where:
+      - resolved against the page's directory, or, opening with `/`, against `<top>` and each of the profile's content roots;
+      - it names a regular file, by `lstat`, with no symbolic link on the way;
+      - the file lies inside `<top>`.
+    - Anything else is unfilled, and is asked about: a placeholder (`![TODO](TODO)`), a file that is absent, a malformed line (`![)`), a link, or a path outside `<top>`. The program reads no image's bytes; it tests existence and kind alone.
+  - **4. Replace, never double.** Where an unfilled slot is asked about and an image given, the line the run writes for it replaces the slot's image line where one stands, meaning the next non-blank line when it is an image line in any form of item 2. Otherwise it is written directly after the comment. The reference of a replaced line is named in the report.
+  - **Unchanged.**
+    - `/docs-write` still writes each image line directly after its slot's comment, and `doc-reviewer`'s "directly after" finding (UB:238) stands, since the review runs before the commit hook formats.
+    - The slot program's exits and its counts (0, 1, more than 1) are unchanged.
+    - The program stays a held program of DV's own. It is the *Exact copy* at plan :730–744, which this ruling amends.
+  - **What it touches:**
+    - DV's slot program and its prose; the line the run writes, or replaces, for a slot; the report;
+    - fixtures for every form and every resolution case, including CRLF, a link, `..` out of `<top>`, a URL, a percent-encoded name, and two stacked comments;
+    - every copy of the slot test's description: DV :586, :645 and :922, the DV page, ROUTE, `docs-evidence.md`, the capture page and the 1.48.0 limit's later copies;
+    - the 1.50.0 CHANGELOG, as a `/docs-verify` behaviour change under *Changed*, with the limit removed from *Known limits*;
+    - `to-fix.md`: FILLED-SLOT-TEXT-TEST retired, by the claim-expiry sweep;
+    - the design's S3-D13 note.
+- **R47 — a commit carries the backlog only where its own edit changed it** (the batch 3 final review, I1; the maintainer's "to-fix means to fix", 2026-12-05).
+  - **The case.** `/docs-capture`'s record commit runs `edit --from missing --status missing`, which writes nothing and exits 0, then commits the record **and** the backlog by pathspec. The only backlog change it could ever carry is another writer's. That is reproduced: a foreign `threshold` edit committed under a `record` subject, then offered for a push. `/docs-verify`'s `record` and `prepare` commits do the same where they pass neither `--walkthrough` nor `--block` (DV:518, DV:639).
+  - **The rule.** The edit stays the gate: it still refuses a unit another writer moved. A commit's paths take the backlog only where its own edit printed a non-empty `changed`. Otherwise the backlog is in no commit's paths, and a backlog that `git status` names is reported as changed outside the run, never committed.
+  - **`/docs-capture`'s record commit**: the record alone, its "already committed" test (R41) over the record alone.
+  - **`/docs-verify`'s `record` and `prepare` commits**: the walkthrough, plus the backlog where `--walkthrough` or `--block` changed it.
+  - **The sweep:**
+    - FH §6.3's paths;
+    - BKR:22 and the map;
+    - the 1.50.0 CHANGELOG, with the `/docs-verify` change under *Fixed*, named as a change to text `/docs-verify` executes;
+    - the capture page (:53, :163, the diagram node);
+    - DV's page.
+
 ## Review Focus
 
 These are the inputs a reasonable person will meet that no gate exercises, most likely first. Each has its test in the owning task.
