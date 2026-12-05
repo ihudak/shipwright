@@ -728,7 +728,7 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a, the re-review's N1–N5 and R46b)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a, the re-review's N1–N5, R46b and Commit E's re-review)
 
 ```bash
 python3 -I -c 'if 1:
@@ -780,11 +780,13 @@ python3 -I -c 'if 1:
         for a, b in (("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")):
             if c.startswith(a): return b, len(a)
         if re.match(r"<![A-Za-z]", c): return ">", 2
-        if re.match(r"</?(?:" + B6 + r")(?:[\s/>]|$)", c, re.I): return "", 0
+        if re.match(r"</?(?:" + B6 + r")(?:[ \t>]|/>|$)", c, re.I): return "", 0
         if not para and len(c) <= W and re.fullmatch(r"(?:<[A-Za-z][A-Za-z0-9-]*" + AT + r"\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*", c): return "", 0
         return None, 0
     def ends(h, x): return bool(re.search(r"</(?:script|pre|style|textarea)>", x, re.I)) if h == "</" else h in x.lower()
-    def opens(c):
+    def opens(y, base):
+        c = y.lstrip(" \t")
+        if cols(y) - base >= 4: return False
         f = re.match(r"`{3,}|~{3,}", c)
         o = re.match(r"(?:[-+*]|1[.)])[ \t]+\S", c)
         return bool((f and not (f.group(0)[0] == "`" and "`" in c[f.end():])) or o or re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*|-+[ \t]*", c) or hstart(c, True)[0] is not None)
@@ -850,7 +852,7 @@ python3 -I -c 'if 1:
         m = None if para else re.match(r"\[(?P<l>" + LB + r")\]:", c)
         if m and lab(m.group("l")):
             rest, last = c[m.end():].strip(" \t"), no
-            if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd and not opens(quote(raw[no + 1])[1].lstrip(" \t")):
+            if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd and not opens(quote(raw[no + 1])[1], items[-1] if items and qd == 0 else 0):
                 rest, last = quote(raw[no + 1])[1].strip(" \t"), no + 1
             d = re.fullmatch(D("d") + r"(?:[ \t]+(?P<tt>" + TT + r"))?[ \t]*", rest) if 0 < len(rest) <= W else None
             if d:
@@ -871,6 +873,16 @@ python3 -I -c 'if 1:
     r = None if m else re.match(r"!\[(?P<a>" + AL + r")\](?:\[(?P<l>" + LB + r")\])?", c[:W])
     if r:
         img, e = True, att(c[:W], r.end())
+        if r.group("l") is None and c[r.end():r.end() + 1] == "(":
+            d, i, n = 0, r.end(), min(len(c), W)
+            while i < n:
+                if c[i] == "\\": i += 1
+                elif c[i] == "(": d += 1
+                elif c[i] == ")":
+                    d -= 1
+                    if d == 0: break
+                i += 1
+            if d == 0 and i < n: e = att(c[:W], i + 1)
         if lab(r.group("l") or r.group("a")) in defs:
             key = lab(r.group("l") or r.group("a"))
             ref = defs[key][0]
