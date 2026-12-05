@@ -7180,8 +7180,8 @@ def case_slot_comment_pinned(tmp):
     only where the count is one -- printing `filled` in place of 1 where the slot's next line, the first after the
     comment holding more than spaces, tabs and CR, opens with an image whose reference resolves (a URL, or a regular
     file inside the top level, reached by no link), and 1 otherwise, with a `replace` line -- one JSON object naming
-    the image's lines, its own text, its reference and the definition line that goes with it -- where that image
-    does not resolve. No other command or reference
+    the image's lines, its own text, its reference and the definition lines that go with it -- where that image
+    does not resolve, or is reference-style with no definition the reader finds. No other command or reference
     holds a program that matches it: docs-write.md and backlog-run.md hold the literal nowhere."""
     with open(UB_PATH, encoding="utf-8") as fh:
         ub = fh.read()
@@ -7214,7 +7214,11 @@ def case_slot_comment_pinned(tmp):
     # deep, and a definition in a blockquote read filled; a definition inside a multi-line HTML comment defines
     # nothing; one whose destination is on the next line goes whole, both its lines named; an <img> whose span reaches
     # another slot's comment is no image; and a definition line of 130,000 spaces before a ( is read within the
-    # run's timeout, since a line above 4,096 characters is read as text.
+    # run's timeout, since a definition line above 4,096 characters is read as text. And R46b's: a reference-style
+    # image whose definition the reader does not find -- in an indented code block, a comment, after a lone [l]: whose
+    # next line opens a fence, in a fence a deeper > ``` does not close, in a <pre> whose over-long opener still opens
+    # it, or in a blockquote four columns into a nested list -- prints 1 and a replace object, its ref null and no
+    # definition; and a definition sharing its line with a list marker is found, its definition never named.
     program = dv[start + len("python3 -I -c '"):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
@@ -7253,13 +7257,18 @@ def case_slot_comment_pinned(tmp):
                  + SLOT_COMMENT + "z4 -->\n![a][hc]\n"
                  + SLOT_COMMENT + "z5 -->\n![a][bq]\n"
                  + SLOT_COMMENT + "z6 -->\n![a][nl]\n"
-                 + SLOT_COMMENT + "z7 -->\n<img alt=\"x\n" + SLOT_COMMENT + "z8 -->\n\" src=\"TODO\">\n\n"
+                 + SLOT_COMMENT + "z7 -->\n<img alt=\"x\n" + SLOT_COMMENT + "z8 -->\n\" src=\"TODO\">\n"
+                 + SLOT_COMMENT + "z9 -->\n![a][d1]\n" + SLOT_COMMENT + "za -->\n![a][d2]\n"
+                 + SLOT_COMMENT + "zb -->\n![a][d3]\n" + SLOT_COMMENT + "zc -->\n![a][d4]\n"
+                 + SLOT_COMMENT + "zd -->\n![a][d5] caption\n\n"
                  + "[t]:" + " " * 130000 + "(\n\n<!--\n[hc]: b.png\n-->\n\n> [bq]: b.png\n\n[nl]:\n  TODO\n\n"
+                 + "[d1]:\n```\n[x]: b.png\n```\n\n```\n> ```\n[d2]: b.png\n```\n\n"
+                 + "<pre>" + "x" * 4100 + "\n\n[d3]: b.png\n</pre>\n\n- [d4]: TODO\n\n- a\n  - b\n\n    > [d5]: b.png\n\n"
                  + "[shot one]: b.png\n[lonely]: TODO\n[shared]: TODO\n"
                  + SLOT_COMMENT + "j -->")
     got = {}
     for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
-                 "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7"):
+                 "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z9", "za", "zb", "zc", "zd"):
         ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
                              capture_output=True, timeout=30)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
@@ -7272,10 +7281,12 @@ def case_slot_comment_pinned(tmp):
               "o": rep(30, "![TODO](TODO)", "TODO"), "p": rep(32, "![a](link.png)", "link.png"), "q": (0, "filled"),
               "r": (0, "filled"), "s": rep(38, "![a](../../outside.png)", "../../outside.png"),
               "t": rep(40, "![TODO](TODO)", "TODO"), "u": rep(42, '<img\n  src="TODO"\n  alt="x">', "TODO", 44),
-              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=[86, 86]),
-              "w": rep(48, "![a][shared]", "TODO"), "x": (0, "filled"), "y": (0, "1"), "z1": (0, "filled"),
-              "z2": (0, "filled"), "z3": (0, "filled"), "z4": (0, "1"), "z5": (0, "filled"),
-              "z6": rep(68, "![a][nl]", "TODO", definition=[82, 83]), "z7": (0, "1")},
+              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=[118, 118]),
+              "w": rep(48, "![a][shared]", "TODO"), "x": (0, "filled"), "y": rep(53, "![a][incode]", None),
+              "z1": (0, "filled"), "z2": (0, "filled"), "z3": (0, "filled"), "z4": rep(64, "![a][hc]", None),
+              "z5": (0, "filled"), "z6": rep(68, "![a][nl]", "TODO", definition=[92, 93]), "z7": (0, "1"),
+              "z9": rep(74, "![a][d1]", None), "za": rep(76, "![a][d2]", None), "zb": rep(78, "![a][d3]", None),
+              "zc": rep(80, "![a][d4]", "TODO"), "zd": rep(82, "![a][d5]", None)},
         "indented, tab-led, CRLF and column-0 comments match; text beside one, or none, prints 0; two of one prints 2;"
         " a resolving image opening the next line that is not blank prints filled, indented, CRLF, a blank line"
         " between, text after it, an <img> URL, a decoded reference and a reference-style image too; a placeholder,"
@@ -7283,7 +7294,8 @@ def case_slot_comment_pinned(tmp):
         " placeholder, 1 and the image to replace, its definition going where nothing else uses its label; no next"
         " line, prose, a ! line not opening ![, text before an image, a label defined only in code, 1 alone; a"
         " bracketed alt, a code span in the alt, two levels of parentheses and a quoted definition, filled; a label"
-        " defined in a comment, and an <img> reaching another slot's comment, 1; a next-line definition, both lines")
+        " defined in a comment, and an <img> reaching another slot's comment, 1; a next-line definition, both lines;"
+        " a reference-style image with no definition the reader finds, replaced, its ref null; a listed definition kept")
     for path in (DW_PATH, BR_PATH):
         with open(path, encoding="utf-8") as fh:
             _eq(fh.read().count(literal), 0, "%s holds the literal nowhere" % os.path.basename(path))

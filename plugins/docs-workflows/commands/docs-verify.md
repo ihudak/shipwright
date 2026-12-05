@@ -584,9 +584,9 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    Then record it by a write to the walkthrough (*The walkthrough, held*): `walk-record --repo '<top>' --id '<wid>' --n '<n>' --answer '<walk dir>/a<k>.json'`, `<n>` the step's number as the walk's check printed it. Its exit 0 with the verb run — neither `not-hashed` nor `not-held` alone — gives the walkthrough's last blob on its last line, where that line is not `no-blob`; exit 3 is a unit-level end, by the walk's record, the refusal named; a call that printed `not-hashed`, `not-held` or `no-blob`, or whose verb did not finish, is `DOCS_VERIFY_WALK_WRITE`, with the reason *The walkthrough, held* gives. *Stop* goes to step 10, the walk's record, then Phase 11.
 
 7. **The images.** The slots asked about are those the walk's check prints in `slots` — each in the unit-id class, once, the first capture naming it deciding when; the others are counted and never asked about — whose comment the page carries once, not filled: **the slot program**, given the page's copy, the slot, `<top>`, the page's path and each of the run's content roots (Phase 0 step 7), one argument each, counts the lines of the copy that are `<!-- docs-image-slot: <slot> -->` once the spaces, tabs and CR around it are set aside — so a slot comment inside an indented list item is found — and exits 0 only where it counts 1. There it reads **the slot's next line**, the first line after that one that holds more than spaces, tabs and CR — so a blank line a formatter puts between a slot's comment and its image changes nothing — and prints `filled` where that line opens with **the slot's image** whose reference resolves — an image placed there before this walk, whatever follows it on the line — and 1 otherwise, a comment with no such line after it among them; at any other count it prints the count and exits 1. Of two slot comments stacked above one image, the image is the nearer one's: the first comment's next line is the second comment, which opens with no image, so the first prints 1.
-   - **The slot's image** is the image the slot's next line opens with, after its leading spaces and tabs, in one of these forms, and nothing else: an inline image, `![alt](ref)`, its `ref` in angle brackets or not, a title after it or not, followed by one attribute list `{…}` or none; a linked image, `[![alt](ref)](href)`, with the same options; a reference-style image, `![alt][label]`, `![alt][]` or `![alt]`, followed by one attribute list or none, whose label a link reference definition on the page, `[label]: ref`, defines; and an HTML `<img …>` tag whose `src` attribute stands in double or single quotes, on that line alone or spread from it over the lines after it, through the first line holding its closing `>` — ten lines at most, none of them blank and none a slot comment, so that a span reaching another slot's comment is no image. **An alt may hold** any text but an unbalanced bracket: brackets nested two deep — `![The [Save] button](…)` — a link, a code span, whatever brackets it holds, and a lone backtick; a deeper bracket makes no image. **A `ref` may hold** parentheses nested two deep — `f((1)).png` — or anything at all inside angle brackets. **Whatever follows the image on the line it ends on is the line's other text**, kept as it stands: a caption, or a second image, the first deciding. **A definition counts as CommonMark reads one**: labels matched whitespace collapsed and case folded, the first definition of a label counting; its destination on its own line or on the next, and its title, where it has one, on either; inside a blockquote too; and only a definition outside fenced code, outside an indented code block — a list item's own content being none, but a list item opening with indented code being one — outside an HTML block, as CommonMark's start and end conditions have one (a multi-line comment `<!-- … -->`, `<pre>`, `<script>`, `<style>` and `<textarea>` to their closing tags, a `<div>` or another block-level tag to a blank line, a complete tag alone on its line to a blank line), and not continuing a paragraph. **A line above 4,096 characters is read as text**, never as an image or a definition, so no pattern reads more, and the `markup` printed below is at most that long. **Its reference** is `ref`, or `src`: a destination with its backslash escapes undone and its character references — `&amp;`, `&#45;` — decoded, as CommonMark reads one, a `src` with its character references decoded as HTML reads one; then any `#fragment` or `?query` is set aside.
+   - **The slot's image** is the image the slot's next line opens with, after its leading spaces and tabs, in one of these forms, and nothing else: an inline image, `![alt](ref)`, its `ref` in angle brackets or not, a title after it or not, followed by one attribute list `{…}` or none; a linked image, `[![alt](ref)](href)`, with the same options; a reference-style image, `![alt][label]`, `![alt][]` or `![alt]`, followed by one attribute list or none, whose label a link reference definition on the page, `[label]: ref`, defines — or none the reader finds, which leaves the image unfilled; and an HTML `<img …>` tag whose `src` attribute stands in double or single quotes, on that line alone or spread from it over the lines after it, through the first line holding its closing `>` — ten lines at most, none of them blank and none a slot comment, so that a span reaching another slot's comment is no image. **An alt may hold** any text but an unbalanced bracket: brackets nested two deep — `![The [Save] button](…)` — a link, a code span, whatever brackets it holds, and a lone backtick; a deeper bracket makes no image. **A `ref` may hold** parentheses nested two deep — `f((1)).png` — or anything at all inside angle brackets. **Whatever follows the image on the line it ends on is the line's other text**, kept as it stands: a caption, or a second image, the first deciding. **A definition counts as CommonMark reads one, as far as this reader goes**: labels matched whitespace collapsed and case folded, the first definition of a label counting; its destination on its own line or on the next — only where that next line could continue a paragraph, not opening a fence, a thematic break, a setext underline, a heading, a list item or an HTML block — and its title, where it has one, on either; inside a blockquote too; and only a definition outside fenced code, outside an indented code block — a list item's own content being none, but a list item opening with indented code being one — outside an HTML block, as CommonMark's start and end conditions have one (a multi-line comment `<!-- … -->`, `<pre>`, `<script>`, `<style>` and `<textarea>` to the first line holding any of their four closing tags, a `<div>` or another block-level tag to a blank line, a complete tag alone on its line to a blank line), a fence closing, and an HTML block's blank line ending it, only at its own blockquote depth; and not continuing a paragraph. **The reader does not parse** a list inside a blockquote, a blockquote inside a list item at four columns or more, an HTML block a list item leaves open, which it reads to the page's end, or any other layout CommonMark reads otherwise than these rules: a definition there is not found. **That costs a question, never a second image**: a line opening with a reference-style image whose label has no definition the reader finds is the slot's image, unfilled, and the image given takes its place, its definition, wherever it stands, left as it is (below). **No pattern reads more than 4,096 characters**: the slot's image is read from the first 4,096 characters of its line, so an image whose own text runs past them is no image, and a definition line above that length is read as text, while a fence or an HTML block that opens on such a line still opens; so the `markup` printed below is at most 4,096 characters long. **Its reference** is `ref`, or `src`: a destination with its backslash escapes undone and its character references — `&amp;`, `&#45;` — decoded, as CommonMark reads one, a `src` with its character references decoded as HTML reads one; then any `#fragment` or `?query` is set aside.
    - **The reference resolves** where it opens with a URL scheme, `^[A-Za-z][A-Za-z0-9+.-]*://`, or with `//`. Any other reference is a path, percent-decoded once, and resolves only where, resolved against the page's directory — or, where it opens with `/`, against `<top>` or one of the content roots — it names a regular file, by `lstat`, inside `<top>`, with no symbolic link on the way from `<top>` to it. The program reads no image's bytes: it tests existence and kind alone. Anything else is not filled: a placeholder such as `![TODO](TODO)`, a file that is absent, a malformed line such as `![)`, a link, or a path outside `<top>`.
-   - **Where it prints 1 and the slot's next line opens with an image whose reference does not resolve**, it prints a second line, `replace` and one JSON object, each character outside printable ASCII escaped: `line` and `last`, the numbers in the copy, counting from 1, of the line the image opens and of the line it ends on, the same line but for an `<img>` spread over lines; `markup`, the image's own text, its attribute list among it, from its first character to its last; `ref`, its reference, decoded; and `definition`, the numbers of the first and the last line of the definition its label names — `[first, last]`, the same line but where the destination or the title stands on a line of its own — where the image is reference-style and no other image or link on the page uses that label — a full, collapsed or shortcut reference on any line that is no definition, fenced and indented code included, so that a doubt keeps the definition, the text of an inline link being no use — and `null` otherwise. An image given for the slot then takes the place of that markup alone, the line's other text kept, and that definition's lines go with it (Phase 6 step 3), so the slot never holds two images and no definition is left that nothing uses; the report names the reference, written as *Untrusted input* says. Where it prints no `replace` line, the image is written directly after the comment.
+   - **Where it prints 1 and the slot's next line opens with an image whose reference does not resolve**, it prints a second line, `replace` and one JSON object, each character outside printable ASCII escaped: `line` and `last`, the numbers in the copy, counting from 1, of the line the image opens and of the line it ends on, the same line but for an `<img>` spread over lines; `markup`, the image's own text, its attribute list among it, from its first character to its last; `ref`, its reference, decoded, or `null` where the image is reference-style and the reader found no definition of its label; and `definition`, the numbers of the first and the last line of the definition its label names — `[first, last]`, the same line but where the destination or the title stands on a line of its own — where the image is reference-style, its definition was found and shares its line with no list marker, and no other image or link on the page uses that label — a full, collapsed or shortcut reference on any line that is no definition, fenced and indented code included, so that a doubt keeps the definition, the text of an inline link being no use — and `null` otherwise. An image given for the slot then takes the place of that markup alone, the line's other text kept, and that definition's lines go with it (Phase 6 step 3), so the slot never holds two images and no definition is left that nothing uses; the report names the reference, written as *Untrusted input* says. Where it prints no `replace` line, the image is written directly after the comment.
 
    What it printed and its exit decide the slot:
    - **`filled`, exit 0** — the slot is filled already: it is asked nothing, whatever the profile records, and is reported filled before this walk; nothing is placed for it, and it is no slot this step fills.
@@ -631,36 +631,43 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
                if ch not in " \t": break
                c = c + 1 if ch == " " else c + 4 - c % 4
            return c
-       def quote(x):
+       def quote(x, most=-1):
            d, i, g = 0, 0, re.compile(r" {0,3}>[ \t]?")
-           while True:
+           while d != most:
                m = g.match(x, i)
-               if not m: return d, x[i:]
+               if not m: break
                d, i = d + 1, m.end()
+           return d, x[i:]
        def hstart(c, para):
-           m = re.match(r"<(script|pre|style|textarea)(?:[\s>]|$)", c, re.I)
-           if m: return "</" + m.group(1).lower() + ">", 1
+           if re.match(r"<(?:script|pre|style|textarea)(?:[\s>]|$)", c, re.I): return "</", 1
            for a, b in (("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")):
                if c.startswith(a): return b, len(a)
            if re.match(r"<![A-Za-z]", c): return ">", 2
            if re.match(r"</?(?:" + B6 + r")(?:[\s/>]|$)", c, re.I): return "", 0
            if not para and len(c) <= W and re.fullmatch(r"(?:<[A-Za-z][A-Za-z0-9-]*" + AT + r"\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*", c): return "", 0
            return None, 0
+       def ends(h, x): return bool(re.search(r"</(?:script|pre|style|textarea)>", x, re.I)) if h == "</" else h in x.lower()
+       def opens(c):
+           f = re.match(r"`{3,}|~{3,}", c)
+           o = re.match(r"(?:[-+*]|1[.)])[ \t]+\S", c)
+           return bool((f and not (f.group(0)[0] == "`" and "`" in c[f.end():])) or o or re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*|-+[ \t]*", c) or hstart(c, True)[0] is not None)
        defs, dline, skip, items = {}, set(), set(), []
        fence, fq, code, cq, para, hend, hq, prevq = None, 0, False, 0, False, None, 0, 0
        for no, x in enumerate(raw):
            if no in skip: continue
            qd, y = quote(x)
            if fence is not None:
-               if qd >= fq:
+               if qd > fq: continue
+               if qd == fq:
                    f = re.match(r"`{3,}|~{3,}", y.lstrip(" \t"))
                    if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and y.lstrip(" \t")[f.end():].strip() == "": fence = None
                    continue
                fence = None
            if hend is not None:
                if qd >= hq:
-                   if hend == "" and y.strip() == "": hend, para = None, False
-                   elif hend and hend in y.lower(): hend = None
+                   z = y if qd == hq else quote(x, hq)[1]
+                   if hend == "" and z.strip() == "": hend, para = None, False
+                   elif hend and ends(hend, z): hend = None
                    continue
                hend = None
            if y.strip() == "":
@@ -669,7 +676,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
            if qd < prevq and para:
                continue
            if qd != prevq: para, code, prevq = False, False, qd
-           c, ind = y.lstrip(" \t"), cols(y)
+           c, ind, listed = y.lstrip(" \t"), cols(y), False
            mk = re.match(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)", c)
            mk = None if re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) else mk
            while qd == 0 and items and ind < items[-1] and (mk or not para): items.pop()
@@ -686,11 +693,8 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
                if w >= 5 and mk.group(2).strip(" \t") == "" and c[mk.end():].strip() != "":
                    code, cq = True, qd
                    continue
-               c = c[mk.end():]
+               c, listed = c[mk.end():], True
                if c.strip() == "": continue
-           if len(c) > W:
-               para = True
-               continue
            f = re.match(r"`{3,}|~{3,}", c)
            if f and not (f.group(0)[0] == "`" and "`" in c[f.end():]):
                fence, fq, para = f.group(0), qd, False
@@ -698,15 +702,18 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
            h, at = hstart(c, para)
            if h is not None:
                para = False
-               if not (h and h in c.lower()[at:]): hend, hq = h, qd
+               if not (h and ends(h, c[at:])): hend, hq = h, qd
                continue
            if re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) or (para and re.fullmatch(r"=+[ \t]*|-+[ \t]*", c)):
                para = False
                continue
+           if len(c) > W:
+               para = True
+               continue
            m = None if para else re.match(r"\[(?P<l>" + LB + r")\]:", c)
            if m and lab(m.group("l")):
                rest, last = c[m.end():].strip(" \t"), no
-               if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd:
+               if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd and not opens(quote(raw[no + 1])[1].lstrip(" \t")):
                    rest, last = quote(raw[no + 1])[1].strip(" \t"), no + 1
                d = re.fullmatch(D("d") + r"(?:[ \t]+(?P<tt>" + TT + r"))?[ \t]*", rest) if 0 < len(rest) <= W else None
                if d:
@@ -714,33 +721,35 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
                    if d.group("tt") is None and nq == qd and len(ny) <= W and re.fullmatch(r"[ \t]*(?:" + TT + r")[ \t]*", ny): last += 1
                    skip.update(range(no + 1, last + 1))
                    dline.update(range(no, last + 1))
-                   defs.setdefault(lab(m.group("l")), (dec(d.group("da") if d.group("da") is not None else d.group("db")), no, last))
+                   defs.setdefault(lab(m.group("l")), (dec(d.group("da") if d.group("da") is not None else d.group("db")), no, last, listed))
                    continue
            para = True
-       ref, last, key, e = None, k, None, 0
+       img, ref, last, key, e = False, None, k, None, 0
        lead = len(raw[k]) - len(raw[k].lstrip(" \t")) if k < len(raw) else 0
-       c = raw[k][lead:] if k < len(raw) and len(raw[k]) <= W else ""
-       m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]" + IN("o"), c) or re.match(I, c)
+       c = raw[k][lead:] if k < len(raw) else ""
+       m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]" + IN("o"), c[:W]) or re.match(I, c[:W])
        if m:
-           ref = dec(m.group("ia") if m.group("ia") is not None else m.group("ib") or "")
-           e = m.end() if m.groupdict().get("l1") else att(c, m.end())
-       r = None if m else re.match(r"!\[(?P<a>" + AL + r")\](?:\[(?P<l>" + LB + r")\])?", c)
-       if r and lab(r.group("l") or r.group("a")) in defs:
-           key = lab(r.group("l") or r.group("a"))
-           ref, e = defs[key][0], att(c, r.end())
+           img, ref = True, dec(m.group("ia") if m.group("ia") is not None else m.group("ib") or "")
+           e = m.end() if m.groupdict().get("l1") else att(c[:W], m.end())
+       r = None if m else re.match(r"!\[(?P<a>" + AL + r")\](?:\[(?P<l>" + LB + r")\])?", c[:W])
+       if r:
+           img, e = True, att(c[:W], r.end())
+           if lab(r.group("l") or r.group("a")) in defs:
+               key = lab(r.group("l") or r.group("a"))
+               ref = defs[key][0]
        j = k
-       while ref is None and key is None and re.match(r"<img(?:\s|/?>|$)", c, re.I) and j < min(k + 10, len(raw)):
+       while not img and re.match(r"<img(?:\s|/?>|$)", c, re.I) and j < min(k + 10, len(raw)):
            if j > k and (s[j] == "" or (s[j].startswith(head) and s[j].endswith(" -->"))): break
            blob = c + "".join("\n" + raw[i] for i in range(k + 1, j + 1))
-           if len(blob) > W: break
-           h = re.match(r"<img(?P<at>" + AT + r")\s*/?>", blob, re.I)
+           h = re.match(r"<img(?P<at>" + AT + r")\s*/?>", blob[:W], re.I)
            if h:
                for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at")):
                    if a.group("nm").lower() == "src":
                        if a.group("dq") is not None or a.group("sq") is not None: ref = html.unescape(a.group("dq") if a.group("dq") is not None else a.group("sq"))
                        break
-               if ref is not None: c, last, e = blob, j, h.end()
+               if ref is not None: img, c, last, e = True, blob, j, h.end()
                break
+           if len(blob) >= W: break
            j += 1
        def found(r):
            r = re.split(r"[#?]", r, maxsplit=1)[0]
@@ -766,7 +775,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
            print("filled")
            sys.exit(0)
        print(1)
-       if ref is not None:
+       if img:
            gone = None
            if key is not None:
                used = False
@@ -775,7 +784,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
                    y = c[e:] if i == k else x
                    for u in re.finditer(r"\[(" + LB + r")\](?:\[(" + LB + r")\])?", y):
                        if (u.group(2) is not None or y[u.end():u.end() + 1] != "(") and lab(u.group(2) or u.group(1)) == key: used = True
-               gone = None if used else [defs[key][1] + 1, defs[key][2] + 1]
+               gone = None if used or defs[key][3] else [defs[key][1] + 1, defs[key][2] + 1]
            print("replace", json.dumps({"line": k + 1, "last": last + 1, "markup": c[:e], "ref": ref, "definition": gone}).replace("\x7f", "\\u007f"))
        sys.exit(0)' '<walk dir>/page.md' '<slot>' '<top>' '<page path>' '<each content root, one argument each>'
    ```
@@ -1095,7 +1104,7 @@ Branches:    <the base, and the local <base> where it was read: <named for <each
 <the composer: <mode>; claims covered, steps appended — each by its number, action, target and expect — each claim no step expresses, by its line, with its quote and why, each marked line no coverage entry names, with its text, and its notes; the composed-steps question: <Write these steps and walk | Write these steps and prepare the walk | Cancel — nothing written | not asked — no step to write | not asked — <the end before it>> | not dispatched — <the end>>
 <the answers' source: walked in this session | taken from the walkthrough — <the source the question named> — and the steps walked here | not taken — Walk it again here | none — a prepare, whose walk is outside the session>
 <per step: its number and outcome, observed beside a differs, the note beside a blocked; and each step unanswered | in a prepare, none — every step left for the walk outside the session>
-<the slots: each image named — its slot, the path or URL you gave, and <placed at <its placement path>[, replacing the file git tracked there] | referenced by its URL | not placed — the unit ended before Phase 6>[, written in place of the slot's image, lines <line> to <last> of the page, whose reference <the `ref` its `replace` line printed> does not resolve, the line's other text kept[, and that image's definition, lines <first> to <last>, removed, no other image or link using its label] — the bracket where the slot program printed a `replace` line]; where the unit did not commit, each is asked for again by the next run; each slot filled before this walk — the slot program printed `filled` for it, its next line opening with an image whose reference resolves — and asked nothing; and each slot unfilled, and why: skipped, no images block, no internal prefix, no comment on the page, its comment on more than one line of the page, its link not formable, its path not one an image is placed in, a file of another extension standing at the slot's path (named), a file git does not track standing at it, or one git could not tell (named), a path git ignores or one git could not tell, its copy not written; slots outside the unit-id class counted | in a prepare, none asked — each named in the checklist>
+<the slots: each image named — its slot, the path or URL you gave, and <placed at <its placement path>[, replacing the file git tracked there] | referenced by its URL | not placed — the unit ended before Phase 6>[, written in place of the slot's image, lines <line> to <last> of the page, <whose reference <the `ref` its `replace` line printed> does not resolve | whose label no definition the reader found defines>, the line's other text kept[, and that image's definition, lines <first> to <last>, removed, no other image or link using its label] — the bracket where the slot program printed a `replace` line]; where the unit did not commit, each is asked for again by the next run; each slot filled before this walk — the slot program printed `filled` for it, its next line opening with an image whose reference resolves — and asked nothing; and each slot unfilled, and why: skipped, no images block, no internal prefix, no comment on the page, its comment on more than one line of the page, its link not formable, its path not one an image is placed in, a file of another extension standing at the slot's path (named), a file git does not track standing at it, or one git could not tell (named), a path git ignores or one git could not tell, its copy not written; slots outside the unit-id class counted | in a prepare, none asked — each named in the checklist>
 <the fitness question's answer | not asked — no image given in this walk | not asked — the move test failed | not asked — a prepare>
 <the walk's record: committed as <short commit> with its subject — <why: Stop | a step unanswered, blocked or without observed text | the fitness Cancel | a prepare, its `prepare` commit | <the end>> | already committed as of <short commit> — nothing to record | not made — <`DOCS_VERIFY_WALK_WRITE`, the reason its line gave | the backlog's edit: <its refusal> | its ignore test or a refused commit: <git's error or the hook's output>>, the walkthrough, whatever stands at its path, left uncommitted | not made — the walk did not begin>[; the backlog, .dev-workflows/docs-backlog.yml, changed outside this run and committed by none of its commits — look at it — the bracket where step 10's step 3 found it so]
 <in a prepare, the checklist: printed above, from the commit observed to hold the walkthrough | not printed — <the walkthrough not committed as stamped: why | the page changed before the prepare's commit: DOCS_VERIFY_PAGE_CHANGED | the prepare commit's hold after it: DOCS_VERIFY_WALK_WRITE | the walk did not begin>>
