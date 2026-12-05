@@ -728,15 +728,16 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46 and R46a)
 
 ```bash
 python3 -I -c 'if 1:
-    import json, os, re, stat, sys
+    import html, json, os, re, stat, sys
     from urllib.parse import unquote
     t = open(sys.argv[1], "rb").read().decode("utf-8")
     want = "<!-- docs-image-slot: " + sys.argv[2] + " -->"
     top = os.path.normpath(sys.argv[3])
+    raw = [x.rstrip("\r") for x in t.split("\n")]
     s = [x.strip(" \t\r") for x in t.split("\n")]
     n = s.count(want)
     if n != 1:
@@ -744,61 +745,119 @@ python3 -I -c 'if 1:
         sys.exit(1)
     k = s.index(want) + 1
     while k < len(s) and s[k] == "": k += 1
-    nxt = s[k] if k < len(s) else ""
     Q = chr(39)
     A = r"(?:[^\[\]\\]|\\.)*"
     def D(g): return r"(?:<(?P<" + g + r"a>(?:[^<>\n\\]|\\.)*)>|(?P<" + g + r"b>(?:[^\s()<>\\]|\\.|\((?:[^\s()<>\\]|\\.)*\))*))"
     T = r"(?:[ \t]+(?:\"(?:[^\"\\]|\\.)*\"|" + Q + r"(?:[^" + Q + r"\\]|\\.)*" + Q + r"|\((?:[^()\\]|\\.)*\)))?"
-    L = r"(?:\{[^{}\n]*\})?"
     I = r"!\[" + A + r"\]\([ \t]*" + D("i") + T + r"[ \t]*\)"
-    def ue(x): return re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", x)
+    DEF = re.compile(r"\[(?P<l>" + A + r")\]:[ \t]*" + D("d") + T + r"[ \t]*")
+    def dec(x): return re.sub(r"\\([!-/:-@\[-`{-~])|(&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});)", lambda m: m.group(1) or html.unescape(m.group(2)), x)
     def lab(x): return " ".join(x.split()).casefold()
-    defs, fence = {}, None
-    for x in s:
-        f = re.match(r"`{3,}|~{3,}", x)
-        if fence is None and f and not (f.group(0)[0] == "`" and "`" in x[f.end():]): fence = f.group(0)
-        elif fence is not None:
-            if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and x[f.end():].strip() == "": fence = None
-        else:
-            d = re.fullmatch(r"\[(?P<l>" + A + r")\]:[ \t]*" + D("d") + T + r"[ \t]*", x)
-            v = d and (d.group("da") if d.group("da") is not None else d.group("db"))
-            if v and lab(d.group("l")) and lab(d.group("l")) not in defs: defs[lab(d.group("l"))] = ue(v)
-    ref = None
-    m = re.fullmatch(I + L, nxt) or re.fullmatch(r"\[" + I + r"(?P<l1>" + L + r")\]\([ \t]*" + D("o") + T + r"[ \t]*\)(?P<l2>" + L + r")", nxt)
-    if m and not ("l1" in m.groupdict() and m.group("l1") and m.group("l2")):
-        ref = ue(m.group("ia") if m.group("ia") is not None else m.group("ib"))
-    r = re.fullmatch(r"!\[(?P<a>" + A + r")\](?:\[(?P<l>" + A + r")\])?", nxt)
-    if r and lab(r.group("l") or r.group("a")) in defs: ref = defs[lab(r.group("l") or r.group("a"))]
-    h = re.fullmatch(r"<img(?P<at>(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*)\s*/?>", nxt, re.I)
-    for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at") if h else ""):
-        if a.group("nm").lower() == "src":
-            ref = a.group("dq") if a.group("dq") is not None else a.group("sq")
+    def att(x, e):
+        a = re.match(r"\{[^{}\n]*\}", x[e:])
+        return e + a.end() if a else e
+    def cols(x):
+        c = 0
+        for ch in x:
+            if ch not in " \t": break
+            c = c + 1 if ch == " " else c + 4 - c % 4
+        return c
+    defs, defline, items, fence, code, para = {}, set(), [], None, False, False
+    for no, x in enumerate(raw):
+        if x.strip() == "":
+            para = False
+            continue
+        c, ind = x.lstrip(" \t"), cols(x)
+        if fence is not None:
+            f = re.match(r"`{3,}|~{3,}", c)
+            if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and c[f.end():].strip() == "": fence = None
+            continue
+        m = re.match(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)", c)
+        m = None if re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) else m
+        while items and ind < items[-1] and (m or not para): items.pop()
+        rel = ind - (items[-1] if items else 0)
+        if code and rel >= 4: continue
+        code = False
+        if rel >= 4:
+            code = not para
+            continue
+        if m:
+            w = cols(m.group(2)) if m.group(2) else 1
+            items.append(ind + len(m.group(1)) + (w if 1 <= w <= 4 else 1))
+            c, para = c[m.end():], False
+            if c.strip() == "": continue
+        f = re.match(r"`{3,}|~{3,}", c)
+        if f and not (f.group(0)[0] == "`" and "`" in c[f.end():]):
+            fence, para = f.group(0), False
+            continue
+        if re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*", c) or c.startswith("<!--"):
+            para = False
+            continue
+        d = None if para else DEF.fullmatch(c.rstrip(" \t"))
+        v = d and (d.group("da") if d.group("da") is not None else d.group("db"))
+        if v and lab(d.group("l")):
+            defline.add(no)
+            defs.setdefault(lab(d.group("l")), (dec(v), no))
+            continue
+        para = True
+    ref, last, key, e = None, k, None, 0
+    lead = len(raw[k]) - len(raw[k].lstrip(" \t")) if k < len(raw) else 0
+    c = raw[k][lead:] if k < len(raw) else ""
+    m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]\([ \t]*" + D("o") + T + r"[ \t]*\)", c) or re.match(I, c)
+    if m:
+        ref = dec(m.group("ia") if m.group("ia") is not None else m.group("ib"))
+        e = m.end() if m.groupdict().get("l1") else att(c, m.end())
+    r = None if m else re.match(r"!\[(?P<a>" + A + r")\](?:\[(?P<l>" + A + r")\])?", c)
+    if r and lab(r.group("l") or r.group("a")) in defs:
+        key = lab(r.group("l") or r.group("a"))
+        ref, e = defs[key][0], att(c, r.end())
+    j = k
+    while ref is None and key is None and re.match(r"<img(?:\s|/?>|$)", c, re.I) and j < min(k + 10, len(raw)):
+        if j > k and raw[j].strip() == "": break
+        blob = c + "".join("\n" + raw[i] for i in range(k + 1, j + 1))
+        h = re.match(r"<img(?P<at>(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*)\s*/?>", blob, re.I)
+        if h:
+            for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at")):
+                if a.group("nm").lower() == "src":
+                    if a.group("dq") is not None or a.group("sq") is not None: ref = html.unescape(a.group("dq") if a.group("dq") is not None else a.group("sq"))
+                    break
+            if ref is not None: c, last, e = blob, j, h.end()
             break
+        j += 1
     def found(r):
         r = re.split(r"[#?]", r, maxsplit=1)[0]
         if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", r) or r.startswith("//"): return True
         try: p = unquote(r, errors="strict")
         except Exception: return False
         if p == "" or "\x00" in p: return False
-        at = ([top] + [os.path.join(top, c) for c in sys.argv[5:]]) if p.startswith("/") else [os.path.dirname(os.path.join(top, sys.argv[4]))]
+        at = ([top] + [os.path.join(top, x) for x in sys.argv[5:]]) if p.startswith("/") else [os.path.dirname(os.path.join(top, sys.argv[4]))]
         for b in at:
             q = os.path.normpath(os.path.join(b, p.lstrip("/")))
             if not q.startswith(top + os.sep): continue
             parts, cur, ok = q[len(top) + 1:].split(os.sep), top, True
-            for j, part in enumerate(parts):
+            for i, part in enumerate(parts):
                 cur = os.path.join(cur, part)
                 try: mode = os.lstat(cur).st_mode
                 except (OSError, ValueError): mode = 0
-                if not (stat.S_ISREG(mode) if j == len(parts) - 1 else stat.S_ISDIR(mode)):
+                if not (stat.S_ISREG(mode) if i == len(parts) - 1 else stat.S_ISDIR(mode)):
                     ok = False
                     break
             if ok: return True
         return False
     if ref is not None and found(ref):
         print("filled")
-    else:
-        print(1)
-        if ref is not None: print("replace", k + 1, json.dumps(ref).replace("\x7f", "\\u007f"))
+        sys.exit(0)
+    print(1)
+    if ref is not None:
+        gone = None
+        if key is not None:
+            used = False
+            for i, x in enumerate(raw):
+                if i in defline: continue
+                for u in re.finditer(r"\[(" + A + r")\](?:\[(" + A + r")\])?", c[e:] if i == k else x):
+                    if (u.group(2) is not None or not (c[e:] if i == k else x)[u.end():].startswith("(")) and lab(u.group(2) or u.group(1)) == key: used = True
+            gone = None if used else defs[key][1] + 1
+        print("replace", json.dumps({"line": k + 1, "last": last + 1, "markup": c[:e], "ref": ref, "definition": gone}).replace("\x7f", "\\u007f"))
     sys.exit(0)' '<walk dir>/page.md' '<slot>' '<top>' '<page path>' '<each content root, one argument each>'
 ```
 

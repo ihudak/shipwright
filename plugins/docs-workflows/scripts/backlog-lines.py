@@ -7178,9 +7178,10 @@ def case_slot_comment_pinned(tmp):
     that file's own bytes on a fixture page, the program counts the lines that are the comment once the spaces, tabs
     and CR around it are set aside, so a slot inside an indented list item is found; it prints the count and exits 0
     only where the count is one -- printing `filled` in place of 1 where the slot's next line, the first after the
-    comment holding more than spaces, tabs and CR, is an image line whose reference resolves (a URL, or a regular
-    file inside the top level, reached by no link), and 1 otherwise, with a `replace` line naming that next line and
-    its reference where it is an image line that does not resolve. No other command or reference
+    comment holding more than spaces, tabs and CR, opens with an image whose reference resolves (a URL, or a regular
+    file inside the top level, reached by no link), and 1 otherwise, with a `replace` line -- one JSON object naming
+    the image's lines, its own text, its reference and the definition line that goes with it -- where that image
+    does not resolve. No other command or reference
     holds a program that matches it: docs-write.md and backlog-run.md hold the literal nowhere."""
     with open(UB_PATH, encoding="utf-8") as fh:
         ub = fh.read()
@@ -7200,12 +7201,15 @@ def case_slot_comment_pinned(tmp):
     # The program, run from docs-verify.md's own bytes: a line matches where it is the comment once the spaces, tabs
     # and CR around it are set aside -- a slot inside a list item is indented -- and exactly one line must match; the
     # count it prints tells no comment (0) from a comment on more than one line. A comment found once whose next line
-    # holding more than spaces, tabs and CR -- one or more blank lines between, as a formatter leaves them -- is an
-    # image line whose reference resolves prints filled, still exit 0: an inline image, an <img> tag in single quotes
-    # naming a URL, and a reference-style image whose label a definition on the page defines, case and whitespace
-    # differing. A placeholder, a link at the path and a path out of the top level print 1 and a replace line, with
-    # that line's number and the reference; a next line holding text after the ), a prose line ending in ), a line
-    # opening ! and not ![, text before an image, another slot's comment, and no next line, print 1 alone.
+    # holding more than spaces, tabs and CR -- one or more blank lines between, as a formatter leaves them -- opens
+    # with an image whose reference resolves prints filled, still exit 0: an inline image, one with text after it, an
+    # <img> tag in single quotes naming a URL, a destination whose character reference decodes to the file's name,
+    # and a reference-style image whose label a definition on the page defines, case and whitespace differing. A
+    # placeholder, one with text after it, a link at the path, a path out of the top level, an <img> spread over
+    # three lines and a reference-style image with an attribute list print 1 and a replace object: the image's lines,
+    # its own text, its reference, and the line of its definition where no other image or link uses the label (a
+    # label another image uses keeps it). A prose line ending in ), a line opening ! and not ![, text before an image,
+    # another slot's comment, a label defined only in an indented code block, and no next line, print 1 alone.
     program = dv[start + len("python3 -I -c '"):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
@@ -7232,22 +7236,37 @@ def case_slot_comment_pinned(tmp):
                  + SLOT_COMMENT + "q -->\n<img src='https://cdn.example.com/q.png'>\n"
                  + SLOT_COMMENT + "r -->\n![a][Shot  ONE]\n"
                  + SLOT_COMMENT + "s -->\n![a](../../outside.png)\n"
-                 + "[shot one]: b.png\n"
+                 + SLOT_COMMENT + "t -->\n![TODO](TODO) Figure 1.\n"
+                 + SLOT_COMMENT + "u -->\n<img\n  src=\"TODO\"\n  alt=\"x\"> after\n"
+                 + SLOT_COMMENT + "v -->\n![a][lonely]{ width=3 }\n"
+                 + SLOT_COMMENT + "w -->\n![a][shared]\nSee ![b][shared] too.\n"
+                 + SLOT_COMMENT + "x -->\n![a](b&#46;png)\n"
+                 + SLOT_COMMENT + "y -->\n![a][incode]\n\n    [incode]: b.png\n\n"
+                 + "[shot one]: b.png\n[lonely]: TODO\n[shared]: TODO\n"
                  + SLOT_COMMENT + "j -->")
     got = {}
-    for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s"):
+    for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
+                 "u", "v", "w", "x", "y"):
         ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
                              capture_output=True)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
+    def rep(line, markup, ref, last=None, definition=None):
+        return (0, "1\nreplace " + json.dumps({"line": line, "last": last or line, "markup": markup, "ref": ref,
+                                                "definition": definition}))
     _eq(got, {"a": (0, "1"), "b": (0, "1"), "c": (0, "1"), "d": (1, "0"), "e": (1, "2"), "f": (1, "0"),
-              "g": (0, "filled"), "h": (0, "filled"), "i": (0, "1"), "j": (0, "1"),
+              "g": (0, "filled"), "h": (0, "filled"), "i": (0, "filled"), "j": (0, "1"),
               "k": (0, "1"), "l": (0, "1"), "m": (0, "filled"), "n": (0, "1"),
-              "o": (0, '1\nreplace 30 "TODO"'), "p": (0, '1\nreplace 32 "link.png"'), "q": (0, "filled"),
-              "r": (0, "filled"), "s": (0, '1\nreplace 38 "../../outside.png"')},
+              "o": rep(30, "![TODO](TODO)", "TODO"), "p": rep(32, "![a](link.png)", "link.png"), "q": (0, "filled"),
+              "r": (0, "filled"), "s": rep(38, "![a](../../outside.png)", "../../outside.png"),
+              "t": rep(40, "![TODO](TODO)", "TODO"), "u": rep(42, '<img\n  src="TODO"\n  alt="x">', "TODO", 44),
+              "v": rep(46, "![a][lonely]{ width=3 }", "TODO", definition=58), "w": rep(48, "![a][shared]", "TODO"),
+              "x": (0, "filled"), "y": (0, "1")},
         "indented, tab-led, CRLF and column-0 comments match; text beside one, or none, prints 0; two of one prints 2;"
-        " a resolving image on the next line that is not blank prints filled, indented, CRLF, a blank line between,"
-        " an <img> URL and a reference too; a placeholder, a link and a path out of the top level, 1 and the line to"
-        " replace; text after the image, no next line, prose, a ! line not opening ![, text before an image, 1 alone")
+        " a resolving image opening the next line that is not blank prints filled, indented, CRLF, a blank line"
+        " between, text after it, an <img> URL, a decoded reference and a reference-style image too; a placeholder,"
+        " with text after it or not, a link, a path out of the top level, a three-line <img> and a reference-style"
+        " placeholder, 1 and the image to replace, its definition going where nothing else uses its label; no next"
+        " line, prose, a ! line not opening ![, text before an image, a label defined only in code, 1 alone")
     for path in (DW_PATH, BR_PATH):
         with open(path, encoding="utf-8") as fh:
             _eq(fh.read().count(literal), 0, "%s holds the literal nowhere" % os.path.basename(path))
