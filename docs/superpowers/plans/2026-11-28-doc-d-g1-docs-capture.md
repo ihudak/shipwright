@@ -409,7 +409,7 @@ The batch's close task checks every count.
   - `compose.yml`, the composer's handoff;
   - `held.json`, its held return;
   - `spec.json` and `captures.json`;
-  - `a<k>.json`, an answer;
+  - `a<j>.json`, an answer, numbered by answer (R41);
   - `s<k>.json`, a step file (Task 3.2);
   - `role.json`, `roles.json` and `environment.json` (below);
   - `covers.json` (R20);
@@ -592,9 +592,9 @@ This covers `UNKNOWN_FLAG`, `NOT_A_REPOSITORY`, `NO_BACKLOG`, `UNCOMMITTED`, `BA
   - batch 2: `DOCS_CAPTURE_RECORD: .dev-workflows/records/<id>.yml holds a record of an interactive capture of <id>, which this release cannot resume, and a folder capture beside it would make two accounts of one process — resume it with a later docs-workflows release, or remove the record and commit, then capture from the folder.`
 - **`RECORD`, a record on the base this branch lacks** (M5: DW:108-111's three cases):
   - **batch 3:** `DOCS_CAPTURE_RECORD: a record of an interactive capture of <id> stands on <each base, joined by and>, and <where HEAD stands> holds none — <what follows>; a fresh capture here would meet it at one path.` `<where HEAD stands>` and `<what follows>` take three cases:
-    - on a branch: `<branch>`, and `merge <the first base> into <branch> and run /docs-capture <id> again, which resumes that capture`;
-    - on `<base>`: `your local <base>`, and `pull <base> and run /docs-capture <id> again, which resumes that capture`;
-    - on a detached HEAD: `the commit HEAD stands on`, and `switch to <base>, pull it, and run /docs-capture <id> again, which resumes that capture`.
+    - on a branch: `<branch>`, and `merge <the first base> into <branch> and run /docs-capture <id> again, which resumes that capture where its record then stands here`;
+    - on `<base>`: `your local <base>`, and `pull <base> and run /docs-capture <id> again, which resumes that capture where its record then stands here`;
+    - on a detached HEAD: `the commit HEAD stands on`, and `switch to <base>, pull it, and run /docs-capture <id> again, which resumes that capture where its record then stands here`. *(R45: "where its record then stands here" added, since a merge keeps a removal this branch made, and the run then captures afresh.)*
   - **batch 2:** `DOCS_CAPTURE_RECORD: a record of an interactive capture of <id> stands on <each base, joined by and>, which this release cannot resume, and a folder capture beside it would make two accounts of one process — resume it with a later docs-workflows release, or remove the record there and commit.`
 - **`RECORD`, nothing pairs** (batch 3): `DOCS_CAPTURE_RECORD: no step of .dev-workflows/records/<id>.yml pairs with the skeleton derived from the code now — a second derivation can word a step otherwise on unchanged code, so run /docs-capture <id> again, which derives it once more; or remove the record and commit, then run /docs-capture <id> again, which starts over and discards the answers. Nothing was written.`
 - `DOCS_CAPTURE_BASE_MOVED: <id> was moved on <each base the member names for it, joined by and> after <where HEAD stands> left it, and the backlog there still holds it as missing — <what follows>` This takes DW:108-111's three cases with `capturing it` for `drafting it`, `/docs-capture <id>` for `/docs-write <id>`, and `which is not missing` kept. *(Task 2.16's close, F1, 2026-12-02: the first case's "would capture it a second time" becomes "would capture it apart from what <base> did with it", as Task 2.6's M2 made DW's, since the base may have drafted or published the unit, not captured it. No stop, exit or outcome changes.)*
@@ -602,7 +602,7 @@ This covers `UNKNOWN_FLAG`, `NOT_A_REPOSITORY`, `NO_BACKLOG`, `UNCOMMITTED`, `BA
 - **`NO_ACCOUNT`, the list group:** `DOCS_CAPTURE_NO_ACCOUNT: the capture directory <its resolved path> holds no capture.md — write what you did as numbered steps in a capture.md beside your screenshots, as the docs-capture page's folder convention shows, and run /docs-capture again.`
 - **`NO_ACCOUNT`, the notes group replaces it** (Task 2.13): `DOCS_CAPTURE_NO_ACCOUNT: the capture directory <its resolved path> holds neither a capture.md nor images named <nn>-<name>.<extension> — write what you did as numbered steps in a capture.md beside your screenshots, or number the screenshots in order, as the docs-capture page's folder convention shows, and run /docs-capture again.`
 - `DOCS_CAPTURE_NO_IMAGE_POLICY: the capture references <n> image(s), and the profile <records no images block | records no images.internal_prefix, which an internal unit's image under object-store needs> — add <the images block, as the docs-profile schema gives it | images.internal_prefix> to .dev-workflows/docs-profile.yml, commit it, and run /docs-capture again; no image is dropped in silence, since a captured unit cannot be captured again.`
-- `DOCS_CAPTURE_UNIT_CHANGED: <id> is not the unit the consent showed on this branch — <it is gone | it is <its status in TOKEN | a status outside the status class> here, not missing | its entry, its surface or a source its evidence names differs from what the consent showed | a page on this branch carries its id | a file stands at .dev-workflows/walkthroughs/<id>.yml here | its record differs from the one the consent showed>; nothing was written — run /docs-capture <id> again on the branch you mean.`
+- `DOCS_CAPTURE_UNIT_CHANGED: <id> is not the unit the consent showed on this branch — <it is gone | it is <its status in TOKEN | a status outside the status class> here, not missing | its entry, its surface or a source its evidence names differs from what the consent showed | a page on this branch carries its id | a file stands at .dev-workflows/walkthroughs/<id>.yml here | a record of it stands here that the consent did not show, or its record differs from the one the consent showed — a change not committed that the branch step stashed, another version on this branch, or one made while it was read>; nothing was written — run /docs-capture <id> <the capture directory, as typed> again on the branch you mean.` *(Amended by R43: the record's stashed clause, as DV's. `<the capture directory, as typed>` prints nothing in interactive mode, as DC Phase 0 says, so the directory stands in folder mode alone.)*
 - `DOCS_CAPTURE_PROFILE_CHANGED: the profile on this branch differs from the one the consent showed in <its content roots | its images block> — commit the profile you mean, and run /docs-capture again.`
 - **`EXPORT`, the first form:** `DOCS_CAPTURE_EXPORT: backlog-lines.py export could not run on clone <k>, <its resolved path>, at <the commit> — <its one stderr line, where it is one line opening backlog-lines: not run ( | it exited <n> with no fixed line>; nothing was written.` Task 2.5's pin reads this line.
 - **`EXPORT`, the second form:** `DOCS_CAPTURE_EXPORT: the search tools did not find <each canary file missed — or, where a search listed another file beside them, only the two canary files> under the export root — a hidden directory or an ignore rule there would hide files from the skeleton planner, so no skeleton was derived and nothing was written.`
@@ -617,7 +617,7 @@ This covers `UNKNOWN_FLAG`, `NOT_A_REPOSITORY`, `NO_BACKLOG`, `UNCOMMITTED`, `BA
   - the save: `DOCS_CAPTURE_NOTES: the approved draft was not saved as notes.md — <a notes.md appeared in <its resolved path> meanwhile; run /docs-capture again, which checks it | <its resolved path> is no longer the directory this run listed | the draft file is no regular file | the write failed (exit <n>) | notes.md was written and did not read back as approved, so its state is not this run's — look at <its resolved path>/notes.md before you run again>; nothing was written to the documentation repository, and the report prints the approved draft.`
   *(Task 2.13's ruling, 2026-12-02: `<n>` is the exit `save` gave, 2, or 1 with no word, which Task 2.11's review routes here, so the line never names an exit that did not happen.)*
 - **Batch 3 adds:**
-  - `DOCS_CAPTURE_NO_SKELETON: <id> has no skeleton to walk — <no code evidence entry of the unit resolves to a clone | no clone was read: <each clone and why> | the skeleton planner's return was unusable: <the first test it failed>> — capture it from a folder instead, /docs-capture <id> <capture-dir>, as the docs-capture page's folder convention describes.`
+  - `DOCS_CAPTURE_NO_SKELETON: <id> has no skeleton to walk — <no code evidence entry of the unit resolves to a clone | no clone was read: <each clone and why> | the skeleton planner's return was unusable: <the first test it failed>> — <capture it from a folder instead, /docs-capture <id> <capture-dir>, as the docs-capture page's folder convention describes | your record at .dev-workflows/records/<id>.yml stands: run /docs-capture <id> again once the reason above is cleared, or remove the record and commit, then capture it from a folder, as the docs-capture page's folder convention describes>.`
   - `DOCS_CAPTURE_NO_BASE: <top>'s default branch resolves neither on origin nor as a local main or master, so no unmerged branch's backlog or record can be read — name the unit instead: /docs-capture <unit-id>.`
   - `DOCS_CAPTURE_NO_CANDIDATE: no unit is capturable — <each candidate passed over, with its reason; ids outside UNIT_ID counted>.`
 - **Cancels**, each by the stop route:
@@ -728,22 +728,224 @@ It is read by these causes:
 - Exit 3: the verb's refusal, no blob line.
 - Any other exit: the verb did not finish.
 
-#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6)
+#### `/docs-verify`'s slot program (S3-D13; it replaces DV:754-760's body, its pin extended in Task 1.6; amended by R46, R46a, the re-review's N1–N5, R46b, Commit E's re-review and Commit F's check)
 
 ```bash
 python3 -I -c 'if 1:
-    import sys
+    import html, json, os, re, stat, sys
+    from urllib.parse import unquote
     t = open(sys.argv[1], "rb").read().decode("utf-8")
     want = "<!-- docs-image-slot: " + sys.argv[2] + " -->"
+    head = want[:len(want) - len(sys.argv[2]) - 4]
+    top = os.path.normpath(sys.argv[3])
+    raw = [x.rstrip("\r") for x in t.split("\n")]
     s = [x.strip(" \t\r") for x in t.split("\n")]
     n = s.count(want)
-    if n == 1:
-        i = s.index(want)
-        nxt = s[i + 1] if i + 1 < len(s) else ""
-        print("filled" if nxt.startswith("![") and nxt.endswith(")") else 1)
-    else:
+    if n != 1:
         print(n)
-    sys.exit(0 if n == 1 else 1)' '<walk dir>/page.md' '<slot>'
+        sys.exit(1)
+    k = s.index(want) + 1
+    while k < len(s) and s[k] == "": k += 1
+    W, Q = 4096, chr(39)
+    LB = r"(?:[^\[\]\\]|\\.)*"
+    E = r"[^\[\]\\`]|\\.|`[^`]*`|`(?![^`]*`)"
+    AL = r"(?:" + E + r"|\[(?:" + E + r"|\[(?:" + E + r")*\])*\])*"
+    P = r"[^\s()<>\\]|\\."
+    def D(g): return r"(?:<(?P<" + g + r"a>(?:[^<>\n\\]|\\.)*)>|(?P<" + g + r"b>(?:" + P + r"|\((?:" + P + r"|\((?:" + P + r")*\))*\))+))"
+    TT = r"\"(?:[^\"\\]|\\.)*\"|" + Q + r"(?:[^" + Q + r"\\]|\\.)*" + Q + r"|\((?:[^()\\]|\\.)*\)"
+    def IN(g): return r"\([ \t]*(?:" + D(g) + r"(?:[ \t]+(?:" + TT + r"))?[ \t]*)?\)"
+    I = r"!\[" + AL + r"\]" + IN("i")
+    AT = r"(?:\s+[^\s\"" + Q + r">/=]+(?:\s*=\s*(?:\"[^\"]*\"|" + Q + r"[^" + Q + r"]*" + Q + r"|[^\s\"" + Q + r"=<>`]+))?)*"
+    B6 = r"address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul"
+    def dec(x): return re.sub(r"\\([!-/:-@\[-`{-~])|(&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});)", lambda m: m.group(1) or html.unescape(m.group(2)), x)
+    def lab(x): return " ".join(x.split()).casefold()
+    def att(x, e):
+        a = re.match(r"\{[^{}\n]*\}", x[e:])
+        return e + a.end() if a else e
+    def cols(x):
+        c = 0
+        for ch in x:
+            if ch not in " \t": break
+            c = c + 1 if ch == " " else c + 4 - c % 4
+        return c
+    def quote(x, most=-1):
+        d, i, g = 0, 0, re.compile(r" {0,3}>[ \t]?")
+        while d != most:
+            m = g.match(x, i)
+            if not m: break
+            d, i = d + 1, m.end()
+        return d, x[i:]
+    def hstart(c, para):
+        if re.match(r"<(?:script|pre|style|textarea)(?:[\s>]|$)", c, re.I): return "</", 1
+        for a, b in (("<!--", "-->"), ("<?", "?>"), ("<![CDATA[", "]]>")):
+            if c.startswith(a): return b, len(a)
+        if re.match(r"<![A-Za-z]", c): return ">", 2
+        if re.match(r"</?(?:" + B6 + r")(?:[ \t>]|/>|$)", c, re.I): return "", 0
+        if not para and len(c) <= W and re.fullmatch(r"(?:<[A-Za-z][A-Za-z0-9-]*" + AT + r"\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*", c): return "", 0
+        return None, 0
+    def ends(h, x): return bool(re.search(r"</(?:script|pre|style|textarea)>", x, re.I)) if h == "</" else h in x.lower()
+    def opens(y, base):
+        c = y.lstrip(" \t")
+        if cols(y) - base >= 4: return False
+        f = re.match(r"`{3,}|~{3,}", c)
+        o = re.match(r"(?:[-+*]|1[.)])[ \t]+\S", c)
+        return bool((f and not (f.group(0)[0] == "`" and "`" in c[f.end():])) or o or re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}|=+[ \t]*|-+[ \t]*", c) or hstart(c, True)[0] is not None)
+    defs, dline, skip, items = {}, set(), set(), []
+    fence, fq, code, cq, para, hend, hq, prevq = None, 0, False, 0, False, None, 0, 0
+    for no, x in enumerate(raw):
+        if no in skip: continue
+        qd, y = quote(x)
+        if fence is not None:
+            if qd > fq: continue
+            if qd == fq:
+                f = re.match(r"`{3,}|~{3,}", y.lstrip(" \t"))
+                if f and f.group(0)[0] == fence[0] and len(f.group(0)) >= len(fence) and y.lstrip(" \t")[f.end():].strip() == "": fence = None
+                continue
+            fence = None
+        if hend is not None:
+            if qd >= hq:
+                z = y if qd == hq else quote(x, hq)[1]
+                if hend == "" and z.strip() == "": hend, para = None, False
+                elif hend and ends(hend, z): hend = None
+                continue
+            hend = None
+        if y.strip() == "":
+            para = False
+            continue
+        if qd < prevq and para:
+            continue
+        if qd != prevq: para, code, prevq = False, False, qd
+        c, ind, listed = y.lstrip(" \t"), cols(y), False
+        mk = re.match(r"([-+*]|[0-9]{1,9}[.)])([ \t]+|$)", c)
+        mk = None if re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) else mk
+        while qd == 0 and items and ind < items[-1] and (mk or not para): items.pop()
+        rel = ind - (items[-1] if items and qd == 0 else 0)
+        if code and rel >= 4 and cq == qd: continue
+        code = False
+        if rel >= 4:
+            if not para: code, cq = True, qd
+            continue
+        if mk:
+            w = cols(mk.group(2)) if mk.group(2) else 1
+            if qd == 0: items.append(ind + len(mk.group(1)) + (w if 1 <= w <= 4 else 1))
+            para = False
+            if w >= 5 and mk.group(2).strip(" \t") == "" and c[mk.end():].strip() != "":
+                code, cq = True, qd
+                continue
+            c, listed = c[mk.end():], True
+            if c.strip() == "": continue
+        f = re.match(r"`{3,}|~{3,}", c)
+        if f and not (f.group(0)[0] == "`" and "`" in c[f.end():]):
+            fence, fq, para = f.group(0), qd, False
+            continue
+        h, at = hstart(c, para)
+        if h is not None:
+            para = False
+            if not (h and ends(h, c[at:])): hend, hq = h, qd
+            continue
+        if re.match(r"#{1,6}(?:[ \t]|$)", c) or re.fullmatch(r"(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}", c) or (para and re.fullmatch(r"=+[ \t]*|-+[ \t]*", c)):
+            para = False
+            continue
+        if len(c) > W:
+            para = True
+            continue
+        m = None if para else re.match(r"\[(?P<l>" + LB + r")\]:", c)
+        if m and lab(m.group("l")):
+            rest, last = c[m.end():].strip(" \t"), no
+            if rest == "" and no + 1 < len(raw) and quote(raw[no + 1])[0] == qd and not opens(quote(raw[no + 1])[1], items[-1] if items and qd == 0 else 0):
+                rest, last = quote(raw[no + 1])[1].strip(" \t"), no + 1
+            d = re.fullmatch(D("d") + r"(?:[ \t]+(?P<tt>" + TT + r"))?[ \t]*", rest) if 0 < len(rest) <= W else None
+            if d:
+                nq, ny = quote(raw[last + 1]) if last + 1 < len(raw) else (-1, "")
+                if d.group("tt") is None and nq == qd and len(ny) <= W and re.fullmatch(r"[ \t]*(?:" + TT + r")[ \t]*", ny): last += 1
+                skip.update(range(no + 1, last + 1))
+                dline.update(range(no, last + 1))
+                defs.setdefault(lab(m.group("l")), (dec(d.group("da") if d.group("da") is not None else d.group("db")), no, last, listed))
+                continue
+        para = True
+    img, ref, last, key, e = False, None, k, None, 0
+    lead = len(raw[k]) - len(raw[k].lstrip(" \t")) if k < len(raw) else 0
+    c = raw[k][lead:] if k < len(raw) else ""
+    m = re.match(r"\[" + I + r"(?P<l1>(?:\{[^{}\n]*\})?)\]" + IN("o"), c[:W]) or re.match(I, c[:W])
+    if m:
+        img, ref = True, dec(m.group("ia") if m.group("ia") is not None else m.group("ib") or "")
+        e = m.end() if m.groupdict().get("l1") else att(c[:W], m.end())
+    r = None if m else re.match(r"!\[(?P<a>" + AL + r")\](?:\[(?P<l>" + LB + r")\])?", c[:W])
+    if r:
+        img, e = True, att(c[:W], r.end())
+        if r.group("l") is None and c[r.end():r.end() + 1] == "(":
+            d, i, n, lead, fail = 1, r.end() + 1, min(len(c), W), True, False
+            def close(i, z):
+                while i < n:
+                    if c[i] == "\\": i += 2
+                    elif c[i] == z: return i
+                    else: i += 1
+                return -1
+            while i < n and d > 0 and not fail:
+                ch = c[i]
+                if ch == "\\":
+                    i, lead = i + 2, False
+                elif ch in " \t":
+                    i += 1
+                elif d == 1 and ((ch == "<" and lead) or (ch in "\"(" + Q and not lead and c[i - 1] in " \t")):
+                    j = close(i + 1, ">" if ch == "<" else ")" if ch == "(" else ch)
+                    fail, i, lead = j < 0, j + 1, False
+                else:
+                    d, i, lead = d + (ch == "(") - (ch == ")"), i + 1, False
+            if d == 0 and not fail: e = att(c[:W], i)
+        if lab(r.group("l") or r.group("a")) in defs:
+            key = lab(r.group("l") or r.group("a"))
+            ref = defs[key][0]
+    j = k
+    while not img and re.match(r"<img(?:\s|/?>|$)", c, re.I) and j < min(k + 10, len(raw)):
+        if j > k and (s[j] == "" or (s[j].startswith(head) and s[j].endswith(" -->"))): break
+        blob = c + "".join("\n" + raw[i] for i in range(k + 1, j + 1))
+        h = re.match(r"<img(?P<at>" + AT + r")\s*/?>", blob[:W], re.I)
+        if h:
+            for a in re.finditer(r"\s+(?P<nm>[^\s\"" + Q + r">/=]+)(?:\s*=\s*(?:\"(?P<dq>[^\"]*)\"|" + Q + r"(?P<sq>[^" + Q + r"]*)" + Q + r"|[^\s\"" + Q + r"=<>`]+))?", h.group("at")):
+                if a.group("nm").lower() == "src":
+                    if a.group("dq") is not None or a.group("sq") is not None: ref = html.unescape(a.group("dq") if a.group("dq") is not None else a.group("sq"))
+                    break
+            if ref is not None: img, c, last, e = True, blob, j, h.end()
+            break
+        if len(blob) >= W: break
+        j += 1
+    def found(r):
+        r = re.split(r"[#?]", r, maxsplit=1)[0]
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", r) or r.startswith("//"): return True
+        try: p = unquote(r, errors="strict")
+        except Exception: return False
+        if p == "" or "\x00" in p: return False
+        at = ([top] + [os.path.join(top, x) for x in sys.argv[5:]]) if p.startswith("/") else [os.path.dirname(os.path.join(top, sys.argv[4]))]
+        for b in at:
+            q = os.path.normpath(os.path.join(b, p.lstrip("/")))
+            if not q.startswith(top + os.sep): continue
+            parts, cur, ok = q[len(top) + 1:].split(os.sep), top, True
+            for i, part in enumerate(parts):
+                cur = os.path.join(cur, part)
+                try: mode = os.lstat(cur).st_mode
+                except (OSError, ValueError): mode = 0
+                if not (stat.S_ISREG(mode) if i == len(parts) - 1 else stat.S_ISDIR(mode)):
+                    ok = False
+                    break
+            if ok: return True
+        return False
+    if ref is not None and found(ref):
+        print("filled")
+        sys.exit(0)
+    print(1)
+    if img:
+        gone = None
+        if key is not None:
+            used = False
+            for i, x in enumerate(raw):
+                if i in dline: continue
+                y = c[e:] if i == k else x
+                for u in re.finditer(r"\[(" + LB + r")\](?:\[(" + LB + r")\])?", y):
+                    if (u.group(2) is not None or y[u.end():u.end() + 1] != "(") and lab(u.group(2) or u.group(1)) == key: used = True
+            gone = None if used or defs[key][3] else [defs[key][1] + 1, defs[key][2] + 1]
+        print("replace", json.dumps({"line": k + 1, "last": last + 1, "markup": c[:e], "ref": ref, "definition": gone}).replace("\x7f", "\\u007f"))
+    sys.exit(0)' '<walk dir>/page.md' '<slot>' '<top>' '<page path>' '<each content root, one argument each>'
 ```
 
 #### BR §1's new parameter (Task 1.2)
@@ -1131,6 +1333,138 @@ It goes in `.claude/rules/plugin-updates-coupling.md`, rotated in Task 1.0, afte
   - **Where the Read tool shows no raster format at all**, `capture-reader` is not built, and the `notes` form takes only a `notes.md` the person wrote, with no check. A folder with none then stops with `DOCS_CAPTURE_NOTES`'s reduced-variant no-draft form, `this release drafts none`, which replaces the no-draft form and which the command holds only in that case (*Exact copy*). The controller rules whether the group ships so reduced, its *Usable* line changed with it, or moves to a later release (*The notes group*).
   - **A `<B>` below 10** is the controller's to rule on.
   - **The reduced variant's knock-ons**, each needing **a plan revision before it is taken** (plan review 2's m1): Tasks 2.10 and 2.11 dropped (no agent, no draft to save) and MR:575's edit with them; Task 2.13 without the draft, the check, R33, R36's held return and R38; both notes-group descriptions rewritten, since no reader drafts or checks; the agent count 14 and `CLAUDE.md` 35,880; the selftest sum (202 plus whichever of Task 2.13's cases remain); the no-draft `NOTES` line's reduced-variant form in place of its batch form; the save `NOTES` line and `Cancelled at the notes check` dropped, since no draft is saved and no check runs (plan review 4's S1); and the *Usable* line.
+
+- **R40 — the `record` form's effects, and a return of no step** (Task 3.1's review, Important 1 and 2 and its rule 3; 2026-12-02). S3-D4 invites a `differs` answer for a step done another way, and for an act the person did before or after it. S3-D5's effect rules were written for an account read top to bottom. In a record, the `confirmed` steps after a `differs` step still run from the state its replacement leaves.
+  - **Each act of a replacement takes one effect, in order:**
+    - an act the text adds before the step's own act takes its own effect, narrowed as WC's capture rules narrow it;
+    - an act followed by another act of the replacement takes, after a `click`, the element the next act acts on;
+    - after a `wait` so followed, the element it waits on, as its `target` names it; after a `type`, `select` or `navigate` so followed, its own effect, narrowed;
+    - **the replacement's last act takes the `differs` step's own `expect`**, unless the text says what followed instead, which then stands.
+    - So "I also had to click Confirm afterwards" gives two steps: `click Save`, expecting `Confirm` visible, then `click Confirm`, expecting what the step expected. It is not `uncoverable`.
+  - **A renamed control or route takes its new name throughout.** Where the step's own `expect` names the control or the route the text says it is no longer found under, that `expect` takes the new name: the new label holding the value, or the new route. It never keeps the stale one. This applies to an `expect` value that **is** the stale name, whole. A value that only holds the stale name among other words, such as a message, stands as the record holds it, since the values rule holds each value within one string.
+  - **A click is never turned into a look in the `record` form.** This departs from S3-D5's "on the account's last line, a look", which stands for the `list` and `notes` forms. A look leaves the click untaken, and the `confirmed` steps after it would run from the wrong state. With the rules above, a click always has an effect to take.
+  - **The step's own act is a step of its replacement, save where the text says the person did not take it.**
+  - **A return of no step is usable in the `record` form** where every entry is `uncoverable`. The `confirmed` steps still make a spec. A **spec** of no step stays unusable (m12), and ends the run by the record commit.
+  - **The record return test (Task 3.2)** holds:
+    - every returned step named by exactly one coverage entry;
+    - each entry's `steps` ascending and consecutive;
+    - the entries' steps, taken in entry order, the returned steps in order;
+    - no `preconditions` or `captures` key;
+    - every value held by `walk-check --record --covers`.
+
+- **R41 — Task 3.2's review, ruled** (Fable, 2026-12-02).
+  - **An ignored record is never reported as committed.**
+    - Phase 4's re-check item 4, in interactive mode, repeats test 7's directory test and `check-ignore` exit 1 on the run's branch. A failure stops before any question, with test 7's fresh-run `RECORD` line.
+    - *The record commit*'s "already committed" step counts only where R28's test prints nothing **and** `git -C '<top>' ls-files --error-unmatch -- ':(literal).dev-workflows/records/<id>.yml'` exits 0. Otherwise it goes on, and §6.3's ignore test names the rule.
+  - **`SCRATCH`'s tail is true in both modes.** Its namesake rule (plan :580) no longer requires DV's tail. The tail reads `nothing more is written<. | to the walkthrough, and the answers already given are kept by the record commit.>`, the second alternative where an interactive run's walk has begun. The route sentence names the record commit.
+    - DV:75's tail, beside DV's own record commit, is checked against DV. If it is false there too, it is corrected in the same commit and named in the PR as a truth edit to text `/docs-verify` executes.
+  - **An `align` that cannot read the record** (exit 3, `record-form` or `record-absent`) is `WALK_WRITE`, as S3-D11 lists it. Its other failures stay `BACKLOG_UNREADABLE`, with the record commit.
+  - **The pull-request draft of an interactive capture** names a `not done` step by its number, action and reason, and an unasked step by its number alone. The reconciliation's `right_unpaired` text is never pasted for those steps, so the draft publishes nothing the digest form keeps out of history.
+  - **`skeleton.json` is held.**
+    - The planner return test prints the SHA-256 of the `skeleton.json` it writes.
+    - The step-file program, given that hash, refuses a file whose bytes differ (`changed`).
+    - Before `align` reads it, the same hash test runs.
+    - A mismatch is `SCRATCH`'s last alternative, naming `skeleton.json`.
+  - ***Shared names*'s answer file is `a<j>.json`**, numbered by answer and not by step, so a rewritten answer file takes a new number.
+
+- **R42 — the resume's two seams** (Task 3.3 pass 1, concerns 1 and 4; 2026-12-02).
+  - **`NO_SKELETON` on a resume.** Its fixed tail told the person to capture from a folder, which test 7 refuses beside a record. The line's tail is now two alternatives (*Exact copy*, amended above): the folder advice where no record stands here, and, on a resume, that the record stands, with its two ways out.
+  - **The resume's arithmetic is a held program, never prose.** *The resume program*, the command's own, is given the `align` output file the read bracket wrote and the record's step count. It prints one JSON object:
+    - `L` and `R`, `last_pair`'s left and right;
+    - `ask`, the right indices after `R`;
+    - `superseded`, the left indices after `L`, and `[]` where `ask` is empty;
+    - `unpaired_earlier`, the right indices up to `R` that pair with nothing;
+    - `moved`;
+    - `record_step`, for each `k` in `ask`, the record step it is written as: `L + (k − R)`.
+  - A `null` `last_pair` is its exit 1. Any output out of form is exit 2.
+  - `--after` takes its `L`, and the `dropped` hold compares with its `superseded`. The question, the step file and the answer check read its `record_step`. So an `--after` too high and applied consistently cannot keep a superseded step.
+  - **Amended at pass 1's review (R43).** The program also prints `pairs` and `digest_pairs`, nine keys in all. The question and the report read the pairs from it, and the run reads `aligned.json` with nothing else.
+
+- **R43 — Task 3.3 pass 1's review, ruled** (Fable; 2026-12-02).
+  - **The resume program prints `pairs` and `digest_pairs` too** (R42 amended). The Read of `aligned.json`, its four-call blob hold, and its `SCRATCH` alternative are retired. The program holds every element of every list as an integer that is not a boolean. It requires `pairs`, `expect_differs` and `digest_pairs` strictly rising, and it holds its argument count.
+  - **Resuming an uncommitted record, as `/docs-verify` resumes an uncommitted walkthrough** (DV:220, DV:258):
+    - Where the record's source test prints anything, the consent's resume clause says that the branch step will name the record, that *Proceed anyway* keeps it, and that *Stash* hides it, so the re-check stops the run.
+    - `UNIT_CHANGED`'s record alternative takes DV's stashed clause (*Exact copy*, amended at :605). Its tail names the capture directory in folder mode alone.
+  - **`NO_SKELETON`'s resume tail** reads "run /docs-capture <id> again once the reason above is cleared" (*Exact copy*, amended at :620), true for all three reasons.
+  - **On a resume, the question also shows today's skeleton's preconditions** where they differ from the record's, as the skeleton's. The record's preconditions stay the walkthrough's (S3-D4).
+  - ***Lost answers* on an uncommitted record.** On that stop, on a resume, the run keeps `<walk dir>/record.yml`, the record as Phase 1 read it. The report names its path, as §9's copies are kept, and the line says to restore from that copy where the record was never committed.
+  - **A resume past 200 steps** (`L` plus the steps to ask, above 200) walks to step 200 and ends with `too-many-steps`, by the record commit, its answers kept. This is a stated limit, not refused up front: the cap is the walkthrough's, and every answer given is kept.
+
+- **R44 — Task 3.3 pass 2's review, ruled** (Fable; 2026-12-02).
+  - **R41's draft rule is keyed on the skeleton step, never on a list.** Two kinds of skeleton step are named by their number alone in every item of the reconciliation, the report and the draft that names them, whether in `pairs`, `expect_differs` or `right_unpaired`. Their action, target and expect are never pasted. The two kinds:
+    - the skeleton step a `not done` step answered, in this session or an earlier one;
+    - a skeleton step no session asked: one after the stopping point that the walk never reached, and `unpaired_earlier`.
+  - **Why.** `align`'s tie-break takes the earliest twin, so where a step repeats (S3-D4's wizard), a `not done` step's skeleton step can stand in a pair while a later twin the person confirmed stands in `right_unpaired`.
+  - **The `not done` item says where the pairing fell.** Where its skeleton step stands in a pair, the item says the pairing fell on a step of the same action and target. The person then reads the repeat as it is.
+  - **A skeleton step that pairs with an earlier session's `confirmed` or `differs` step counts as asked.** Its action and target stand in the record in clear, so the reconciliation may show it with text. Only the two kinds above are held to their number.
+  - **The resume program writes `<walk dir>/resume.json`** (R42 amended). Its third argument names the file, which it creates exclusively, following no link. It prints the nine values with the `sha256` of the bytes it wrote, and every Read of the file is held by that hash. A mismatch is `SCRATCH`'s last alternative, naming `resume.json`. On a resume, the reconciliation (compose step 6) and the draft (Phase 10) take their pairs from it.
+
+- **R45 — Task 3.4's review, ruled** (Fable; 2026-12-02).
+  - **A base record counts only where that base holds commits HEAD lacks** (S3-D2: "a record this branch lacks, merged after it left the base"). It applies at the `<unit-id>` base read and at `--next`'s unmerged-branch read alike.
+    - **The test:** `git -C '<top>' merge-base --is-ancestor '<that base's ref>' HEAD`, the ref being `refs/remotes/origin/<base>` or `refs/heads/<base>`, `<base>` already in the branch class.
+    - **Exit 0:** the base is HEAD's ancestor, and its record does not count, since this branch removed it.
+    - **Exit 1, or any other exit:** the record counts, so the check fails closed.
+    - **Only on a branch** (Task 3.4 re-review, N1). On a detached HEAD every such base counts, since §6.2 cuts the run's branch from the base, which holds the record again. The consent's not-counted bullet says the fresh capture holds on this branch alone: a branch cut from that base at the branch step brings the record back, and Phase 4's re-check stops the run.
+    - **Why:** the shipped lines that tell the person to remove a record (test 7's `RECORD`, the *nothing pairs* line, `NO_SKELETON`'s resume tail) would otherwise leave the unit refused, with advice to merge a base already merged. A trace of that state runs under both selectors. The script's `records.base` shape is unchanged.
+  - **`/docs-write`'s consent names a record as a capture in flight only for a `missing` how-to or tutorial** (R27, S3-D12). For a `captured` unit, its record is the one its own capture committed, so nothing is held. This covers DW:136, DW:174, the DW page and the map line.
+  - **A record here and its own pushed branch are one record.** Where a record stands here, each `records.refs` entry whose `ahead` is `false` is named with it, never apart. Where none stands here, R27's plain rule names such a ref. Under `--next`, a candidate named by both `records` and the working tree takes the first reason, as DC's order does.
+
+- **R46 — `/docs-verify` tells a filled slot by a resolved image, read past blank lines** (FILLED-SLOT-TEXT-TEST, every face; S3-D13 departure, the maintainer's decision, 2026-12-05).
+  - **The measurement.** Prettier 3.10.2 puts a blank line between a slot comment standing as its own block and the image after it (top level and loose list items; a tight list keeps them adjacent). The default profile's `commit_hook` runs `pnpm prettier -w`. So a page drafted from a capture lost its filled slots, and `/docs-verify` asked each again, an image given there writing a second reference.
+  - **1. The line read.** The slot program reads the first line after the slot's one comment that holds more than spaces, tabs and CR, where it read the line directly after. A comment with no such line after it is unfilled. Of two slot comments stacked above one image, the image is the nearer one's: the first comment's next non-blank line is the second comment, not an image line, so it is unfilled. That is stated, not a defect.
+  - **2. The image line, in any form.** The line, its spaces, tabs and CR set aside, is an image line where it is one of these, and nothing else:
+    - an inline image, `![alt](ref)` or `![alt](ref "title")`, or `<ref>` in angle brackets, optionally followed by one attribute list `{…}`;
+    - a linked image, `[![alt](ref)](href)` with the same options;
+    - a reference-style image, `![alt][label]`, `![alt][]` or `![alt]`, whose label a link reference definition `[label]: ref` in the same page defines, matched as CommonMark matches labels (whitespace collapsed, case-folded);
+    - an HTML `<img …>` tag alone on the line, whose `src` attribute is in double or single quotes.
+    
+    Its reference is `ref`, or `src`, with any `#fragment` or `?query` set aside.
+  - **3. Filled means the reference resolves.**
+    - A reference opening with a URL scheme (`^[A-Za-z][A-Za-z0-9+.-]*://`) or `//` is filled.
+    - Any other reference is a path, percent-decoded once. It is filled only where:
+      - resolved against the page's directory, or, opening with `/`, against `<top>` and each of the profile's content roots;
+      - it names a regular file, by `lstat`, with no symbolic link on the way;
+      - the file lies inside `<top>`.
+    - Anything else is unfilled, and is asked about: a placeholder (`![TODO](TODO)`), a file that is absent, a malformed line (`![)`), a link, or a path outside `<top>`. The program reads no image's bytes; it tests existence and kind alone.
+  - **4. Replace, never double.** Where an unfilled slot is asked about and an image given, the line the run writes for it replaces the slot's image line where one stands, meaning the next non-blank line when it is an image line in any form of item 2. Otherwise it is written directly after the comment. The reference of a replaced line is named in the report.
+  - **Unchanged.**
+    - `/docs-write` still writes each image line directly after its slot's comment, and `doc-reviewer`'s "directly after" finding (UB:238) stands, since the review runs before the commit hook formats.
+    - The slot program's exits and its counts (0, 1, more than 1) are unchanged.
+    - The program stays a held program of DV's own. It is the *Exact copy* at plan :730–744, which this ruling amends.
+  - **What it touches:**
+    - DV's slot program and its prose; the line the run writes, or replaces, for a slot; the report;
+    - fixtures for every form and every resolution case, including CRLF, a link, `..` out of `<top>`, a URL, a percent-encoded name, and two stacked comments;
+    - every copy of the slot test's description: DV :586, :645 and :922, the DV page, ROUTE, `docs-evidence.md`, the capture page and the 1.48.0 limit's later copies;
+    - the 1.50.0 CHANGELOG, as a `/docs-verify` behaviour change under *Changed*, with the limit removed from *Known limits*;
+    - `to-fix.md`: FILLED-SLOT-TEXT-TEST retired, by the claim-expiry sweep;
+    - the design's S3-D13 note.
+- **R46a — R46's last edges, closed** (the fix wave's concerns 1–3; the maintainer's "to-fix means to fix", 2026-12-05).
+  - **No second image under one slot, in any layout:**
+    - **A reference-style image takes one attribute list too**, as an inline image does.
+    - **A line that opens with an image** in any of R46's forms, followed by other text, is the slot's image line. Filled is decided by that image's reference. Replacing swaps that image's markup alone and keeps the rest of the line.
+    - **An `<img …>` tag spread over lines**, from the line opening with `<img` through the first line holding its closing `>`, ten lines at most, is one image line. Replacing replaces the whole span.
+  - **The destination as CommonMark reads it:**
+    - HTML character references in a destination or a `src` are decoded (`html.unescape`) before the reference is resolved.
+    - A link reference definition counts only outside fenced code and outside an indented code block, as CommonMark has them, a list item's own content not being one.
+  - **No orphaned definition.** Where a replaced image was reference-style, and no other image or link on the page uses its label, its definition line goes with it. Otherwise the definition stays. The writer is told which, by the same signal that names the line.
+  - Fixtures for each, run from DV's committed bytes. The *Exact copy* follows the program.
+- **R46b — the definition reader's last edges, and no doubling whatever it misses** (Commit D's re-review, D1–D5; 2026-12-05).
+  - **D1.** A `[label]:` line alone takes the next line as its destination only where that line could continue a paragraph. The fence, thematic-break, setext, ATX-heading and HTML-block-start tests run on that line first, and any of them ends the definition with no destination, so it is not counted. The span never reaches past its definition.
+  - **D2.** A fence closes, and an HTML block's blank line ends it, only at the block's own quote depth.
+  - **D3.** The 4,096-character cap applies to the image and definition matches. It is applied after the fence and HTML-block start tests, which are prefix tests, so an over-long opener still opens its block.
+  - **D4.** UB's validation holds each line after `first` in the span to a destination, a title or both, and nothing else. The program prints `null` for a definition that shares its line with a list marker or another block's opener, so the writer is never handed a span it must refuse.
+  - **D5. No doubling, whatever the reader misses.** A line opening with a reference-style image whose label has no definition the reader finds is the slot's image line, unfilled, and replaceable. Its markup is replaced by an inline image, and no definition is removed for it. So a definition hidden in a layout the held reader does not parse (a `<pre>` closed by another end tag, a list inside a blockquote, a blockquote nested four columns deep in a list, an HTML block left open in a list item) costs a question, which *Skip* answers, never a second image. An undefined label's broken image is replaced the same way. DV:587 and the page state exactly which layouts the reader does not parse, and what that costs.
+- **R47 — a commit carries the backlog only where its own edit changed it** (the batch 3 final review, I1; the maintainer's "to-fix means to fix", 2026-12-05).
+  - **The case.** `/docs-capture`'s record commit runs `edit --from missing --status missing`, which writes nothing and exits 0, then commits the record **and** the backlog by pathspec. The only backlog change it could ever carry is another writer's. That is reproduced: a foreign `threshold` edit committed under a `record` subject, then offered for a push. `/docs-verify`'s `record` and `prepare` commits do the same where they pass neither `--walkthrough` nor `--block` (DV:518, DV:639).
+  - **The rule.** The edit stays the gate: it still refuses a unit another writer moved. A commit's paths take the backlog only where its own edit printed a non-empty `changed`. Otherwise the backlog is in no commit's paths, and a backlog that `git status` names is reported as changed outside the run, never committed.
+  - **`/docs-capture`'s record commit**: the record alone, its "already committed" test (R41) over the record alone.
+  - **`/docs-verify`'s `record` and `prepare` commits**: the walkthrough, plus the backlog where `--walkthrough` or `--block` changed it.
+  - **The sweep:**
+    - FH §6.3's paths;
+    - BKR:22 and the map;
+    - the 1.50.0 CHANGELOG, with the `/docs-verify` change under *Fixed*, named as a change to text `/docs-verify` executes;
+    - the capture page (:53, :163, the diagram node);
+    - DV's page.
 
 ## Review Focus
 

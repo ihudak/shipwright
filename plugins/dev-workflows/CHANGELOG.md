@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.8] — 2026-12-05
+
+DOC-D-G1, sub-project 3, batch 3: one page names `docs-workflows` 1.50.0's capture in the session. **What changes for you.** Nothing a run does or prints. Released with `docs-workflows` 1.50.0, and neither needs the other.
+
+### Changed
+
+- **Pages.** The roles-and-phases page's Dev role runs `/docs-workflows:docs-capture` to record a missing how-to or tutorial as it is performed, in the session or from a folder of screenshots, where it said as it was performed, from a folder.
+
 ## [4.72.7] — 2026-12-04
 
 B59c, this plugin's part of the last B59b (ORIGIN-CREDENTIAL) fixes. **What changes for you.** A fetch an expired or revoked token in origin's URL fails no longer prints that token: `/implement`'s Phase 1.4 fetches, `/conformance`'s three fetches and `code-handoff`'s base fetch, which `/vuln` and `/upgrade` run, read git's output only through `run-state.py redact-text`, the exit status printed apart, so the `origin read as last fetched — …` line, the run-state `branch_answer.lines`, the Phase 5 report and `/conformance`'s `### Scope` carry git's error with no credential in it. A resumed `/design` that stops before any new decision no longer leaves `_design-session.md` modified behind it, nor, where it redacted two — the unit *Open the run folder* resumed and the one Phase 0 step 4 settled — either of them; one that goes on commits both with its deliverable.

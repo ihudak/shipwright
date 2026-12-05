@@ -9,7 +9,7 @@
 | start documenting a project that has no docs | [`/docs-init`](commands/docs-init.md) |
 | work out what documentation the product is missing | [`/docs-audit`](commands/docs-audit.md) |
 | know what to do with the backlog `/docs-audit` wrote | [The documentation route](docs-workflow.md) |
-| record a how-to or tutorial as you performed it, from a folder of screenshots, before its page is drafted | [`/docs-capture`](commands/docs-capture.md) |
+| record a how-to or tutorial as you perform it, in the session or from a folder of screenshots, before its page is drafted | [`/docs-capture`](commands/docs-capture.md) |
 | draft the page for a backlog unit, and commit it with the unit's move | [`/docs-write`](commands/docs-write.md) |
 | verify a drafted page's claims — walk a user page, or read an engineering page's in the code — and commit it with the unit's move | [`/docs-verify`](commands/docs-verify.md) |
 | prepare a user page's walk for somebody to take outside the session, then take their answers | [`/docs-verify`](commands/docs-verify.md) — `--prepare`, then without it |
@@ -35,7 +35,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/docs-serve`](commands/docs-serve.md) — start, stop, or check a profiled repo's dev server, and report a URL that actually opens from the host.
 - [`/docs-audit`](commands/docs-audit.md) — enumerate what documentation the product is missing, from its own code and the specs tree, into a coverage grid and a prioritised backlog you keep in the repository.
 - [`/docs-write`](commands/docs-write.md) — draft one page per backlog unit from that unit's evidence, then build it, review it and commit it with its navigation and the unit's move to `drafted`, on a branch, offering one push.
-- [`/docs-capture`](commands/docs-capture.md) — capture a missing how-to or tutorial unit as you performed it, from a folder of screenshots — with a `capture.md` of numbered steps, or numbered in order with a `notes.md` you write or approve from a draft — and commit its walkthrough, its images kept in the repository and the unit's move to `captured`, on a branch, offering one push.
+- [`/docs-capture`](commands/docs-capture.md) — capture a missing how-to or tutorial unit as you perform it — in the session, one question per step derived from the code, each answer kept in the unit's record and the capture resumable after a stop, or from a folder of screenshots, with a `capture.md` of numbered steps, or numbered in order with a `notes.md` you write or approve from a draft — and commit its walkthrough, its images kept in the repository and the unit's move to `captured`, on a branch, offering one push.
 - [`/docs-verify`](commands/docs-verify.md) — walk a drafted user page with you, step by step, from a walkthrough it composes or extends — or, with `--prepare`, commit that walkthrough with a checklist for a walk outside the session, whose answers a later run takes — or read a drafted engineering page's claims in the code at today's commit; apply your answers or the readings you take, then build it, review it and commit it with the unit's move to `verified`, on a branch, offering one push.
 - [`/document`](commands/document.md) — write or update product documentation: a one-shot direct edit, or the full keyed feature-documentation workflow.
 - [`/release-notes`](commands/release-notes.md) — draft a release-notes Summary for a resolved PRD, shaped by the destination it resolves to.
@@ -53,7 +53,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [Evidence and walkthroughs](reference/docs-evidence.md) — what a page's claims are allowed to rest on for each audience, the three kinds of evidence, what an unverified claim looks like on the page, how a walkthrough is captured with `/docs-capture`, and how one is walked, with `/docs-verify` or by hand.
 - [Session cost](reference/session-cost.md) — which commands here emit a cost entry, what they charge to, and where the file lands.
 - [Session feedback](reference/session-feedback.md) — which commands here emit automatic feedback, where the file lands, what is redacted, and what `--skip-feedback` keeps.
-- [Resume and checkpoints](reference/resume-and-checkpoints.md) — the resume pointer keyed `/document` and `/release-notes` write, the context suggestion beside it, and the state `/docs-serve` keeps between runs.
+- [Resume and checkpoints](reference/resume-and-checkpoints.md) — the resume pointer keyed `/document` and `/release-notes` write, the context suggestion beside it, the state `/docs-serve` keeps between runs, and the files a walk or an interactive capture is taken up again from.
 - [Model routing](reference/model-routing.md) — how each command classifies, which steps run on Opus, the agents pinned by frontmatter, and `--enforce-model`.
 
 ## Where the rest lives
