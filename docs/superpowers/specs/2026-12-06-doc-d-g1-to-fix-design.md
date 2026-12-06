@@ -267,6 +267,8 @@ The entry asked first for a measurement of how often a run meets an unreadable b
 
 The fetch reaches the network and writes `refs/remotes/origin/*` and `FETCH_HEAD` before the consent. It touches no branch, no index and no working tree. It fetches no deeper history, so a shallow clone stays shallow; F2-D2 covers it. FH §6.2's pull already reaches `origin` on every run that cuts.
 
+*Amended 2026-12-06 by the controller's ruling on Task 1.3's review: in a partial clone (`remote.origin.promisor` true), after a fetch that exits 0, the run also has git fetch the backlog at `origin/<base>`'s tip and at each merge base of HEAD with it, one capped `cat-file -e` apiece run without `GIT_NO_LAZY_FETCH`, its output discarded and its exit printed (BR §4 step 4), since `moved` fetches no object and would otherwise read the base `why: git`. A call that fails leaves that, a residual (Residuals).*
+
 **Not fetched:** a run that stops before any consent. DV Phase 1 test 1's *missing clause* (DV:154) runs `moved` to explain a stop, with no consent to report a fetch in; it makes no fetch, and its line says the refs are as last fetched.
 
 **BRUN's consumer list** (BRUN:5) names the capped fetches of each command and reference that makes one. It gains `docs-workflows:backlog-run` §4's fetch, a one-name truth edit to `workflows-core` in batch 1.
@@ -837,6 +839,7 @@ What this batch narrows and cannot close, each made observable where a run meets
 | BASE-MOVED-STALE | both the base and this branch moved a unit — base `captured`, branch `drafted` — with no merge base readable: the base reads as earlier, and the unit goes untold | the base listed unreadable, `base.why` `merge-base`, at the consent and the adopt question (F2-D2, F2-D4) |
 | BASE-MOVED-STALE | a `<unit-id>` run whose base's own backlog cannot be read goes on | the consent and the adopt question name the cause (F2-D2) |
 | BASE-MOVED-STALE | a fetch that fails leaves `origin/<base>` as last fetched | the consent says so (F2-D1) |
+| BASE-MOVED-STALE | in a partial clone, a backlog at `origin/<base>`'s tip or at a merge base that the run's capped fetch of it does not bring — `origin` not answering in time, or refusing: the base unreadable, `why: git` | the consent and the adopt question name the cause; `--next` and `--batch` stop with `_BASE_UNREADABLE`; a run made again where `origin` answers fetches it (F2-D1, as amended) |
 | CAPTURE-IN-FLIGHT | a record on a branch never pushed from another machine, or uncommitted there | the decline line at the push offer, and the consent (F3-D4) |
 | CAPTURE-IN-FLIGHT | a record past F3-D1's cap or budget, or F2-D5's | `records.unread`, its count named at the consent as unknown (F3-D1, F2-D5) |
 | CAPTURE-IN-FLIGHT | a record on a branch a single-branch clone does not fetch | the consent (F3-D4) |

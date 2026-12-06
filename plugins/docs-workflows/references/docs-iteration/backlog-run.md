@@ -94,6 +94,27 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 
 `workflows-core:read-only-repos` §3's chain on `<top>`, reads only, each name tested as that section says; `<base>` is the branch's **name** — rung 1's output without `origin/`, or the `main` or `master` rung 2 or 3 found. Where the chain is exhausted, the local `main`, then `master` (`git -C '<top>' rev-parse --verify --quiet 'refs/heads/main'`), as §6.2 of the finish cuts from it.
 
+**The fetch.** Once per run, after `<base>` resolves and before its base read — the first `backlog-lines.py moved` call the run makes on its way to its consent — the run fetches `origin`, so that a move another clone pushed after this machine's last fetch is seen by that read. The name is resolved before the fetch, by the chain above, which reads only; a run that resolves no `<base>` makes no base read and no fetch.
+
+1. **The origin test.** `git -C '<top>' remote` prints the remotes' names alone, never a URL. Where no line it prints is exactly `origin`, nothing is fetched, and the consent says this repository has no `origin`.
+2. **The fetch**, under `workflows-core:bounded-run`'s cap, the Bash tool's timeout at 65000 ms:
+
+   ```bash
+   GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.auto=0 -c maintenance.auto=false -C '<top>' fetch --quiet --no-tags --no-recurse-submodules origin >/dev/null 2>&1; printf 'fetch exit %s\n' "$?"
+   ```
+
+   Its output is discarded, as `<plugin root>/references/finish-and-handoff.md` §3 discards git's output from every fetch, pull and push that file runs, since git can print a credential `origin`'s URL carries: the run reads the exit it prints, and nothing else. The two `-c` settings keep git's automatic maintenance from running inside the cap, where it would make a fetch that succeeded read as failed. `GIT_TERMINAL_PROMPT=0`, and the cap's session with no controlling terminal, keep a credential or host-key prompt from waiting on a terminal; the run waits on a prompt shown elsewhere, an `ssh-askpass` window, only until the cap. The fetch updates the refs the clone's `remote.origin.fetch` names — `origin`'s remote-tracking refs, `refs/remotes/origin/*`, as `git clone` sets it — and `FETCH_HEAD`; under that setting it touches no branch, and it touches no index and no working tree. It fetches no deeper history, so a shallow clone stays shallow.
+3. **The outcome**, which the consent reports once. **Exit 0**: the run fetched `origin`. **Any other exit** — `124`, the 60-second cap, among them: the run goes on, and the consent says the fetch failed, naming the exit, and that the refs are as last fetched. No age is given: a failed fetch rewrites `FETCH_HEAD` too, and a linked worktree keeps its own, so its time says nothing true.
+4. **A partial clone.** Where the fetch exited 0 and `git -C '<top>' config --get --type=bool remote.origin.promisor` prints `true` — a clone made with `--filter`, whose fetch brings `origin`'s commits without the files they hold, and, in a treeless clone, without their trees — the backlog at `origin/<base>`'s new tip, or at a merge base of HEAD with it, can be absent here, and `backlog-lines.py moved`, which never fetches an object a partial clone lacks, would read the base as unreadable, its `why` `git`. So the run has git fetch each, by one call apiece under the same cap, the Bash tool's timeout at 65000 ms: `<object>` is `refs/remotes/origin/<base>` first, then each line `GIT_NO_LAZY_FETCH=1 git -C '<top>' merge-base --all HEAD 'refs/remotes/origin/<base>'` prints — a call that reaches no remote, so the run reads what it prints, each line held to `OBJECT_ID` by §3's class test; a line outside it names no merge base, and nor does a listing that exits other than 0:
+
+   ```bash
+   GIT_NO_LAZY_FETCH=0 GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.auto=0 -c maintenance.auto=false -C '<top>' cat-file -e '<object>:.dev-workflows/docs-backlog.yml' >/dev/null 2>&1; printf 'blob exit %s\n' "$?"
+   ```
+
+   Asked whether the backlog is there, git fetches from `origin` what the clone lacks of it — the backlog, and the trees on its path — so the call reaches a remote, and its output is discarded as the fetch's is. It writes those objects alone: no ref, no `FETCH_HEAD`, no branch, no index and no working tree. Its printed exit decides nothing — a merge base whose tree holds no backlog exits other than 0 too — and `moved`'s read tells what it brought: a backlog still absent leaves the base unreadable, its `why` `git`, as any base git could not read, until a run made again where `origin` answers fetches it. A clone that is not a partial one, and a fetch that failed, make none of these calls.
+
+**Not fetched:** a `moved` call made only to explain a stop, with no consent after it to report a fetch in, has no fetch before it. `/docs-workflows:docs-verify` Phase 1 test 1's missing clause is one: its line says the refs are as last fetched.
+
 ## 5. Sources
 
 For each selected unit, before any consent, so the consent shows what the run will read:
