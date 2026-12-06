@@ -360,13 +360,13 @@ Fenced blocks and code spans are the text to write, character for character; the
 
 **DW Phase 9 step 3, its third exit bullet** (DW:372). Its opening `**2, or anything it cannot read**` becomes `**5, 2, or anything it cannot read**`, and its stop line and the sentence after it become:
 ```
-`DOCS_WRITE_BACKLOG_EDIT: backlog-lines.py edit could not finish the unit's move — it exited <5: its undo failed on its own write, so the backlog is restored from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>; the report names the backlog and the copy taken before the edit.` Then take the stop route. **What becomes of the backlog turns on the edit's exit: 5 restores the backlog from its copy, as §6.4 step 4 of the finish says; 2 leaves it as it is**, and so does any exit this run cannot read, read as 2: restoring there could overwrite another writer's change, so the report names the backlog and the copy for the user to compare.
+`DOCS_WRITE_BACKLOG_EDIT: backlog-lines.py edit could not finish the unit's move — it exited <5: its undo failed on its own write, so §6.4 restores the backlog from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>; the report names the backlog and the copy taken before the edit.` Then take the stop route. **What becomes of the backlog turns on the edit's exit: 5 restores the backlog from its copy, as §6.4 step 4 of the finish says; 2 leaves it as it is**, and so does any exit this run cannot read, read as 2: restoring there could overwrite another writer's change, so the report names the backlog and the copy for the user to compare.
 ```
 The bullet's last sentence, `**The restore is safe only up to the script's read**: …`, stands.
 
 **DV:77, and DC:1840 and DC:1857.** The same change in each:
 - `exiting 2` becomes `exiting 5 or 2`, and `**2, or anything it` becomes `**5, 2, or anything it`;
-- the stop line's `<the one stderr line, whose text is fixed>` becomes `it exited <5: its undo failed on its own write, so the backlog is restored from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>`;
+- the stop line's `<the one stderr line, whose text is fixed>` becomes `it exited <5: its undo failed on its own write, so §6.4 restores the backlog from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>`;
 - the sentence beginning `Whether the backlog is restored from its copy turns on that line` (DV), or `**What becomes of the backlog turns on that line` (DC), becomes DW's bolded sentence above, its last clause in DC reading `for you to compare`.
 
 **The other sites that list `edit`'s exits**, each found by subject and re-counted (*The sweep*, batch 1's first row):

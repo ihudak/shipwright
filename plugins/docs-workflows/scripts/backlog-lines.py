@@ -573,7 +573,8 @@ WHY_LIST = "git could not list the branches of --repo"
 WHY_WORKING_SHAPE = "the working backlog is out of shape (run check)"
 WHY_WORKING_ID = "an --id is not held by exactly one unit of the working backlog"
 WHY_WRITE = "the backlog could not be written; it is unchanged"
-# After a write, three: only WHY_UNDO tells the caller to restore; the other two leave the backlog as it is.
+# After a write, three: only WHY_UNDO's case, exit 5, has the caller restore; the other two, exit 2, leave the
+# backlog as it is.
 WHY_UNDO = ("the edit was written and its undo failed on its own write, so the backlog still holds the edit, "
             "unchecked; restore the backlog from the copy taken before the edit")
 WHY_RACED = ("a write of the backlog -- the edit's or its undo's -- did not read back as written: another writer's "
@@ -4863,14 +4864,15 @@ def case_edit_undo_blocked(tmp):
     _eq(_get(top), theirs, "the other writer's bytes, as that writer left them")
 
 
-def _undo_write_fails(before=None):
-    """A stand-in for _write_backlog whose second call -- the undo's -- runs the real function with no entropy for its
-    new file's name, so it raises OSError before its last look at the backlog; `before` runs first, as another actor."""
+def _undo_write_fails(before=None, call=2):
+    """A stand-in for _write_backlog whose `call`-th call -- the second, the undo's, by default; the first is the
+    edit's own -- runs the real function with no entropy for its new file's name, so it raises OSError before its
+    last look at the backlog; `before` runs first, as another actor."""
     real, calls = _write_backlog, []
 
     def failing(*args):
         calls.append(args)
-        if len(calls) != 2:
+        if len(calls) != call:
             return real(*args)
         if before is not None:
             before()
@@ -4893,13 +4895,21 @@ def case_edit_undo_failed(tmp):
     exit 5 once, and its caller rule has the caller restore on it; finish-and-handoff's section 6.4 holds no copy of
     WHY_UNDO's text, nor of its first eight words, since no caller matches the line, so a copy cannot come back
     unseen; no other text after a write says to restore; the one function that names WHY_UNDO is the one that reads
-    the backlog first; and it alone makes the exit 5, for edit alone."""
+    the backlog first; and it alone makes the exit 5, called once, by edit's undo alone -- the edit's own first write
+    failing is WHY_WRITE's exit 2, the backlog unchanged -- and no verb returns a 5 of its own."""
     dirty = MINI.replace("schema_version: 1\n", "schema_version: 1  # touched\n")
     top = _repo(tmp, MINI)
     _put(top, dirty)
     code, out, err = _with("_write_backlog", _undo_write_fails(), lambda: _edit(top, "U-001", "drafted"))
     _eq((code, out, err), (5, "", "backlog-lines: not run (%s)\n" % WHY_UNDO), "exit 5, stdout empty, WHY_UNDO's line")
     _eq(_get(top), dirty.replace("status: missing", "status: drafted").encode("utf-8"), "the edit, still in place")
+    # The edit's own first write failing is no undo: nothing was written, so exit 2 with WHY_WRITE, never a 5.
+    top = _repo(tmp, MINI, "first")
+    _put(top, dirty)
+    code, out, err = _with("_write_backlog", _undo_write_fails(call=1), lambda: _edit(top, "U-001", "drafted"))
+    _refused(code, out, err, WHY_WRITE)
+    _eq(_get(top), dirty.encode("utf-8"), "the edit's own write failed: the backlog unchanged")
+    _eq(sorted(os.listdir(os.path.join(top, BACKLOG_DIR))), [BACKLOG_NAME], "no new file left")
     paras = [" ".join(p.split()) for p in __doc__.split("\n\n")]
     exits = [p for p in paras if p.startswith("Exit 0: ")]
     rule = [p for p in paras if p.startswith("The caller's rule, ")]
@@ -4936,6 +4946,14 @@ def case_edit_undo_failed(tmp):
                            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name})
              for name in ("_UndoFailed", "_undo_failed")}
     _eq(calls, {"_UndoFailed": ["_undo_failed"], "_undo_failed": ["cmd_edit"]}, "the one path that exits 5")
+    # By call site, not by function: a second call in cmd_edit -- on the edit's own first write, say -- is another path.
+    sites = sorted(n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+                   and n.func.id in ("_UndoFailed", "_undo_failed"))
+    _eq(sites, ["_UndoFailed", "_undo_failed"], "each called once in the module")
+    # main also returns a verb's own code: no verb returns a tuple opening with the constant 5.
+    fives = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Return) and isinstance(n.value, ast.Tuple)
+             and n.value.elts and isinstance(n.value.elts[0], ast.Constant) and n.value.elts[0].value == 5]
+    _eq(fives, [], "no verb returns a 5 of its own")
 
 
 def case_marker_phrase_pinned(tmp):
