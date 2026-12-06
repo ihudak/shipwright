@@ -126,12 +126,13 @@ and the rename; it does not close it. Then it runs `git -C <top> diff -U0 --no-c
 .dev-workflows/docs-backlog.yml`. Where the lines that diff removes and adds are not exactly the lines it changed, all
 inside the entry -- or git cannot show them -- it writes back the bytes it read, by the same rename, only where the
 file still holds what it wrote, reads them back, and exits 4; where the file no longer holds what it wrote, it writes
-nothing back and exits 2. It prints {"first": <n>, "last": <n>, "changed": [<n>...]}, the entry's first and last line
-and the lines it changed; on exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
-shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set,
-no-blocked-by, blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line
-refused or, for a key the entry lacks, the entry's first; on exit 4 {"undone": "<why>", "first": <n>, "last": <n>,
-"changed": [<n>...]}, <why> hunk-outside or diff-failed.
+nothing back and exits 2; and where its own write of those bytes fails, it exits 5 where the file, read again, holds
+what it wrote, and 2 otherwise. It prints {"first": <n>, "last": <n>, "changed": [<n>...]}, the entry's first and last
+line and the lines it changed; on exit 3 {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of
+shape, id-absent, id-twice, status-differs, no-page-path, page-path-set, no-walkthrough, walkthrough-set, no-blocked-by,
+blocked and changed-while-reading, and line, where it is not null, the line out of shape, the line refused or, for a key
+the entry lacks, the entry's first; on exit 4 {"undone": "<why>", "first": <n>, "last": <n>, "changed": [<n>...]}, <why>
+hunk-outside or diff-failed.
 
 export writes one commit of a source repository under --out as regular files, and a manifest of them, for the reader a
 command names: /docs-verify's claim reader, and /docs-capture's skeleton planner. Each reads them with Read, Grep and
@@ -398,41 +399,41 @@ above or unreadable, the file --answer, --from, --roles or --covers names outsid
 holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or the record that failed, the
 file as it was, or one not reading back as written --, align's own -- the file --left or --right names outside its
 class, a --left record_step with no --id, records or the record refused as above or unreadable -- or an internal error;
-stdout is empty and stderr holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Three exits 2 follow
-edit's write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; an undo
-not written, since the backlog no longer held the edit's bytes but another writer's; and an undo that failed on its own
-write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds other bytes, the
-undo counts as blocked, and where it fails, as a write not reading back. Exit 3: edit refused on the file's content
-before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap, nothing
+stdout is empty and stderr holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow edit's
+write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not
+written, since the backlog no longer held the edit's bytes but another writer's. Exit 3: edit refused on the file's
+content before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap, nothing
 created, or timeout or a blob-absent its cat-file --batch met, a partial --out left and no manifest; or a walk verb
 refused on the walkthrough's content, or the record's, nothing written; or align refused on the record's content --
-record-absent, record-form or record-step. Exit 4: edit undone; the file holds the bytes it read. A walk verb never
-exits 4. --selftest exits 0 when every case passes and 1 otherwise.
+record-absent, record-form or record-step. Exit 4: edit undone; the file holds the bytes it read. Exit 5: edit's undo
+failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds
+other bytes, the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is
+empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5.
+--selftest exits 0 when every case passes and 1 otherwise.
 
-The caller's rule, which fails closed. Any exit but 0, 3 and 4 -- a crash's 1, a signal's -- is read as 2, and so is a
-stdout that is not one JSON object. check or moved exiting anything but 0 is a stop, never a skip: never read as in
-shape, as no duplicate, as nothing moved or, under --records, as no record held. Under --records a base named in base's
-unreadable, or a ref named in unreadable, holds records unknown, never read as holding none. export exiting 3 leaves
-that commit unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way a partial --out is the
-caller's to remove with its scratch. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 2 ends the
-unit and stops the run, and what the caller then does with the backlog turns on stderr's one line, matched whole. Only
-"backlog-lines: not run (the edit was written and its undo failed on its own write, so the backlog still holds the edit,
-unchecked; restore the backlog from the copy taken before the edit)" has the caller restore the backlog from the copy it
-took before the edit. Every other line -- the read-back and the blocked undo after a write among them, an exit 2 before
-any write, and a crash or a stderr it cannot read -- leaves the backlog as it is, to be compared with that copy:
-restoring there could overwrite another writer's change, and leaving it is the side that cannot destroy one. A walk verb
-exiting 4 is read as exiting 2. walk-check and id-class exiting anything but 0 is a stop, never a skip: never read as in
-shape or in class. walk-stamp, walk-record, walk-new and walk-append exiting 3 wrote nothing, and exiting anything else
-but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's line says, since no copy of a
-walkthrough is taken and no undo is made. walk-check --record's form out, like its shape out, is a record the caller
-refuses and never copies, and the caller reads role_in_roles and covers only where the form is written, the one place
-they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it was, never replaced. walk-new
-exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as it was, its record-form a
-record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or record-step, left the
-record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop, never a skip: never
-read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to refuse, as
-walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as the
-walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
+The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
+2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
+exiting anything but 0 is a stop, never a skip: never read as in shape, as no duplicate, as nothing moved or, under
+--records, as no record held. Under --records a base named in base's unreadable, or a ref named in unreadable, holds
+records unknown, never read as holding none. export exiting 3 leaves that commit unread, and exiting anything else but 0
+-- a 4 among them -- is a stop; either way a partial --out is the caller's to remove with its scratch. edit exiting 3 or
+4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the caller restores the
+backlog from the copy it took before the edit: the one exit on which a caller restores it after a failed write. edit
+exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the
+read-back and the blocked undo after a write among them, an exit 2 before any write, and a crash: restoring there could
+overwrite another writer's change, and leaving it is the side that cannot destroy one. No caller reads stderr's line to
+decide anything. A walk verb exiting 4 or 5 is read as exiting 2. walk-check and id-class exiting anything but 0 is a
+stop, never a skip: never read as in shape or in class. walk-stamp, walk-record, walk-new and walk-append exiting 3
+wrote nothing, and exiting anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's
+line says, since no copy of a walkthrough is taken and no undo is made. walk-check --record's form out, like its shape
+out, is a record the caller refuses and never copies, and the caller reads role_in_roles and covers only where the form
+is written, the one place they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it
+was, never replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as
+it was, its record-form a record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or
+record-step, left the record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop,
+never a skip: never read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to
+refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as
+the walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
 refused: never as written, as a role among the roles, or as covered. A capture whose entry reads image_kind none, or
 whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
 never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it.
@@ -636,7 +637,13 @@ _IO = {"git": 0, "reads": 0, "writes": 0}  # what a run did, for --selftest's "n
 
 
 class NotRun(Exception):
-    """The script cannot run; its one argument is the fixed <why>."""
+    """The script cannot run; its one argument is the fixed <why>. It exits 2, save as _UndoFailed."""
+
+
+class _UndoFailed(NotRun):
+    """edit's undo failed on its own write, the backlog read again holding the edit's bytes exactly: the one NotRun
+    that exits 5, the one exit on which a caller restores the backlog from its copy after a failed write. Only
+    _undo_failed makes one."""
 
 
 class Out(Exception):
@@ -1558,16 +1565,16 @@ def _replace(line, value, new):
 
 
 def _undo_failed(top, new_data):
-    """The <why> for an undo whose own write failed. The write can fail before its last look at the backlog, so what
-    the backlog holds is read here, and WHY_UNDO -- the one text that has the caller restore from its copy -- is
-    returned only where that read finds the edit's bytes exactly: any other bytes are another writer's
-    (WHY_UNDO_BLOCKED), and a read that fails is a failed read (WHY_RACED). This is the only place WHY_UNDO is
-    chosen."""
+    """The NotRun to raise for an undo whose own write failed. The write can fail before its last look at the
+    backlog, so what the backlog holds is read here, and _UndoFailed with WHY_UNDO -- exit 5, the one exit on which
+    the caller restores from its copy after a failed write -- is returned only where that read finds the edit's bytes
+    exactly: any other bytes are another writer's (WHY_UNDO_BLOCKED), and a read that fails is a failed read
+    (WHY_RACED), each an exit 2. This is the only place WHY_UNDO, or exit 5, is chosen."""
     try:
         now = _read_backlog(top)[0]
     except Exception:
-        return WHY_RACED
-    return WHY_UNDO if now == new_data else WHY_UNDO_BLOCKED
+        return NotRun(WHY_RACED)
+    return _UndoFailed(WHY_UNDO) if now == new_data else NotRun(WHY_UNDO_BLOCKED)
 
 
 def _refuse(why, line=None, reason=None):
@@ -1672,13 +1679,13 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         return 0, result
     # The undo writes back only over the edit's own bytes. Which of three things went wrong decides what the caller
     # may do: only an undo that failed on its own write, over a backlog read again and found to hold the edit, leaves
-    # the edit in place for the caller's copy to replace.
+    # the edit in place for the caller's copy to replace -- exit 5; the other two exit 2.
     try:
         _write_backlog(top, data, mode, new_data)
     except (_Changed, NotRun):  # the backlog no longer held the edit's bytes: another writer's change stands
         raise NotRun(WHY_UNDO_BLOCKED)
     except OSError:  # the undo's own write failed, perhaps before its last look: what the backlog holds is read now
-        raise NotRun(_undo_failed(top, new_data))
+        raise _undo_failed(top, new_data)
     try:
         landed = _read_backlog(top)[0]
     except Exception:
@@ -4124,7 +4131,7 @@ def main(argv):
         text = json.dumps(obj, indent=2, ensure_ascii=True) + "\n"
     except NotRun as e:
         sys.stderr.write("backlog-lines: not run (%s)\n" % e.args[0])
-        return 2
+        return 5 if isinstance(e, _UndoFailed) else 2
     except Exception:  # anything else is a defect here; its text could carry the backlog's, so it is never printed
         sys.stderr.write("backlog-lines: not run (%s)\n" % WHY_INTERNAL)
         return 2
@@ -4881,21 +4888,32 @@ def _undo_write_fails(before=None):
 
 def case_edit_undo_failed(tmp):
     """The diff calls for an undo and the undo's own write fails before its last look, over a backlog that, read
-    again, holds the edit: exit 2 with WHY_UNDO, the one text that has the caller restore from its copy. The
-    docstring's caller rule quotes that line whole, finish-and-handoff's section 6.4 quotes it byte for byte (a caller
-    matches the line whole against that copy), no other text after a write says to restore, and the one function
-    that names WHY_UNDO is the one that reads the backlog first."""
+    again, holds the edit: exit 5, the one exit on which a caller restores the backlog from its copy after a failed
+    write, stdout empty and stderr WHY_UNDO's one line, for a person to read. The docstring's exit paragraph names
+    exit 5 once, and its caller rule has the caller restore on it; finish-and-handoff's section 6.4 holds no copy of
+    WHY_UNDO's text, nor of its first eight words, since no caller matches the line, so a copy cannot come back
+    unseen; no other text after a write says to restore; the one function that names WHY_UNDO is the one that reads
+    the backlog first; and it alone makes the exit 5, for edit alone."""
     dirty = MINI.replace("schema_version: 1\n", "schema_version: 1  # touched\n")
     top = _repo(tmp, MINI)
     _put(top, dirty)
     code, out, err = _with("_write_backlog", _undo_write_fails(), lambda: _edit(top, "U-001", "drafted"))
-    _refused(code, out, err, WHY_UNDO)
+    _eq((code, out, err), (5, "", "backlog-lines: not run (%s)\n" % WHY_UNDO), "exit 5, stdout empty, WHY_UNDO's line")
     _eq(_get(top), dirty.replace("status: missing", "status: drafted").encode("utf-8"), "the edit, still in place")
-    doc = " ".join(__doc__.split())
-    _true(" ".join(("backlog-lines: not run (%s)" % WHY_UNDO).split()) in doc, "the caller rule quotes WHY_UNDO whole")
+    paras = [" ".join(p.split()) for p in __doc__.split("\n\n")]
+    exits = [p for p in paras if p.startswith("Exit 0: ")]
+    rule = [p for p in paras if p.startswith("The caller's rule, ")]
+    _eq((len(exits), len(rule)), (1, 1), "the docstring's exit paragraph and caller rule, one each")
+    _eq(exits[0].count("Exit 5:"), 1, "the exit paragraph names exit 5 once")
+    _true("edit exiting 5 ends the unit and stops the run, and the caller restores the backlog" in rule[0],
+          "the caller rule has the caller restore the backlog on edit's exit 5")
     with open(FH_PATH, encoding="utf-8") as fh:
-        _true(("`backlog-lines: not run (%s)`" % WHY_UNDO) in fh.read(),
-              "finish-and-handoff section 6.4 quotes WHY_UNDO's line byte for byte")
+        fh_text = fh.read()
+    sec = " ".join(fh_text[fh_text.index("\n### 6.4 "):fh_text.index("\n### 6.5 ")].split())
+    _true("The backlog is restored only as `backlog-lines.py edit`, its one writer, left it" in sec,
+          "finish-and-handoff section 6.4, found")
+    _true(" ".join(WHY_UNDO.split()) not in sec, "finish-and-handoff section 6.4 holds no copy of WHY_UNDO's text")
+    _true(" ".join(WHY_UNDO.split()[:8]) not in sec, "nor of its first eight words")
     _true("restore" in WHY_UNDO and "restore" not in WHY_RACED and "restore" not in WHY_UNDO_BLOCKED,
           "only WHY_UNDO says to restore")
     import ast
@@ -4913,6 +4931,11 @@ def case_edit_undo_failed(tmp):
                if isinstance(n, ast.Name) and n.id == "WHY_UNDO" and id(n) not in inside]
     _eq(outside, ["Store"], "outside _undo_failed, WHY_UNDO is only assigned, once")
     _true("'WHY_UNDO'" not in code and '"WHY_UNDO"' not in code, "no code names WHY_UNDO by string")
+    # No other path exits 5: main exits 5 only on an _UndoFailed, which _undo_failed alone makes, and edit alone calls.
+    calls = {name: sorted({f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) for n in ast.walk(f)
+                           if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == name})
+             for name in ("_UndoFailed", "_undo_failed")}
+    _eq(calls, {"_UndoFailed": ["_undo_failed"], "_undo_failed": ["cmd_edit"]}, "the one path that exits 5")
 
 
 def case_marker_phrase_pinned(tmp):
