@@ -2,7 +2,7 @@
 
 Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take work from an idea or a business requirements document to shipped, documented software. It is installed as the `shipwright` marketplace.
 
-**Moving from `ihudak-plugins`?** This repository used to be `ihudak/ihudak-claude-plugins`, with the marketplace named `ihudak-plugins`. See [Moving from the old marketplace name](#moving-from-the-old-marketplace-name).
+**Moving from `ihudak-plugins`?** This repository used to be `ihudak/ihudak-claude-plugins`, with the marketplace named `ihudak-plugins`. See [Moving from the old marketplace name](#moving-from-the-old-marketplace-name). From 2026-09-24 to 2026-12-06 it was `ihudak/ai-workflows`; GitHub redirects that name too, so a marketplace added from it keeps working, under the same name `shipwright`, and needs no re-adding.
 
 ## Plugins
 
@@ -58,7 +58,7 @@ Check these before you install. Claude Code checks none of them when it installs
 ### 1. Add this marketplace to Claude Code (once)
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 ```
 
 ### 2. Install plugins
@@ -146,7 +146,7 @@ claude plugin update security-workflows@shipwright
 
 ```bash
 claude plugin marketplace remove shipwright
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 ```
 
 then reinstall the plugins you want, per step 2.
@@ -157,7 +157,7 @@ Until 2026-09-24 this marketplace was named `ihudak-plugins` and lived at `ihuda
 
 ```bash
 claude plugin marketplace remove ihudak-plugins
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install workflows-core@shipwright
 ```
 

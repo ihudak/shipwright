@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.11] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
+
 ## [0.13.10] — 2026-12-04
 
 B59c, this plugin's part of the last B59b (ORIGIN-CREDENTIAL) fixes. **What changes for you.** `/security-workflows:scan`'s fetches no longer show git's output, which can print a credential origin's URL carries: a failed fetch is reported as `git exited <n>`, or as timed out.

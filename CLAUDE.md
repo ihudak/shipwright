@@ -4,8 +4,8 @@ Guidance for Claude Code when working in this repository.
 
 ## What this repo is
 
-A public, open-source Claude Code plugin marketplace hosted at `github.com/ihudak/ai-workflows`.
-Added with `claude plugin marketplace add ihudak/ai-workflows`, after which it appears in
+A public, open-source Claude Code plugin marketplace hosted at `github.com/ihudak/shipwright`.
+Added with `claude plugin marketplace add ihudak/shipwright`, after which it appears in
 that machine's `~/.claude/plugins/known_marketplaces.json` as `shipwright`. Registration is
 per-machine — do not assume any given environment has it.
 
@@ -187,7 +187,7 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 
 ## Git
 
-- `origin` → `git@github.com:ihudak/ai-workflows.git`
+- `origin` → `git@github.com:ihudak/shipwright.git`
 - Default branch: `main`
 - **Verify the current branch immediately before every commit — `git branch --show-current`.** This checkout can be shared by more than one agent session at once, and a `git checkout` in any of them moves the working tree for all of them. The branch checked at the start of a run is not evidence about the branch you are on now. ([why](docs/maintainers/rationale.md#verify-branch-before-commit))
 - **When work must land on `main` while this tree sits on another branch, use `git worktree add` — never `git checkout` here.** Switching this tree yanks it out from under whoever else is working in it. Cherry-pick or commit in the temporary worktree, run the gates there, push from there, then `git worktree remove`. Leave another session's branch exactly as you found it: not rewritten, not deleted, not pushed. ([why](docs/maintainers/rationale.md#worktree-not-checkout))
