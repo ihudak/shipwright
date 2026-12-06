@@ -92,49 +92,76 @@ Without it a merge base's backlog is compared with the ref's by tree entry alone
 how the base or the local <base> is read. moved holds a whole-call budget of 240 seconds, its clock started with the
 verb: its calls up to the listing, four or five -- `rev-parse --show-toplevel`, HEAD's symbolic-ref, the base's
 rev-parse, made twice where origin/<base> does not resolve, and the listing -- take the 30-second timeout alone, and
-every git call
-after the listing that reads a base, the reflog or a ref is checked against the budget first. Past it moved makes no
-further call and exits 0 with what it read: a base it had not decided -- the base, or a local <base> the listing holds
-at another commit than the base's -- is unreadable, and each ref not yet read is counted in more, never named. The
---records read below is not under the budget. It prints {"moved": {<id>: [<ref>...]}, "unreadable": [<ref>...],
-"base": {"moved": {<id>: [<ref>...]}, "unreadable": [<ref>...], "presumed": {<id>: [{"base": <name>, "status":
-<status>}...]}, "why": {<name>: "merge-base"|"backlog"|"git"}, "dropped": [<name>...]}, "read": <n>, "more": <n>,
-"names_outside_class": <n>}: moved names only the ids the base or some ref moved, the base first, by the name it
-resolved as -- origin/<base> or <base> -- then the local <base>, as <base>, where it is read, then each ref by its
-short name, newest first; unreadable lists the base first where it is unreadable, then the local <base> where it is
-read and unreadable, then each unreadable ref; base holds the part of moved and unreadable that the base and the local
-<base> give, and presumed, why and dropped, so that a caller reads a base off it and never off a printed name, which a
-ref can share -- a local branch named origin/<base>, where no remote-tracking ref shadows it, is printed as
-origin/<base>; presumed names, for each id a base is presumed to have moved, that base and its status there, the base
-first, then the local <base>; why gives each base in base's unreadable, and each base presumed to have moved an id,
-its cause, the base first: merge-base where no merge base can be read, as for every presumed id; backlog where its own
-backlog cannot be read; and git where git failed or timed out on it or on its merge bases, where the budget ended
-before it was decided, or, under --records, where its records' tree cannot be read (below) and its status read gave
-no cause; dropped names the local <base>, as <base>, where origin/<base> dropped it; and each of those three is empty
-where it names nothing. read counts the refs kept, each either compared or unreadable, and never counts the base or
-the local <base>; more counts every ref past the point it stopped, a cap's or the budget's. With
---records the object also holds, after those keys, "records": {"base": {<id>: [<name>...]}, "refs": {<id>: [{"ref":
-<ref>, "ahead": <bool>}...]}, "examined": <n>}, which says what holds each --id's interactive-capture record,
-.dev-workflows/records/<id>.yml: any entry a commit's tree holds at that path -- a file, a symbolic link, a directory or
-a submodule's entry -- its object never read, so a record whose blob a blobless clone lacks counts; only an id something
-holds appears. base names the base that holds it, by the name it resolved as, then the local <base>, as <base>, where
-moved reads it. refs names, newest first, each ref that holds it among the first 60 refs past the drops -- the 60 moved
-examines at most, read whether or not the 20-kept cap stopped the status read, kept or not -- less each that `git
-merge-base --is-ancestor <oid> <base oid>` finds merged into the base (exit 0; any other exit, or none, leaves it in),
-the base's own read covering what that one holds; ahead is false only where `git merge-base --is-ancestor <oid> HEAD`
-exits 0, HEAD then holding every commit the ref does, and true on any other exit or none. examined counts the refs read,
-an unreadable one among them, never the base or the local <base>. The base, the local <base> where it is read, and each
-ref read are each asked by one `git ls-tree -z --full-tree <oid> -- <path>...`, every --id's path in that one call, each
-id in the unit-id class. One that exits other than 0, or does not answer, is a tree git cannot read locally -- a tree a
-treeless clone lacks, whether or not its promisor could answer, since git here fetches nothing -- and is never read as
-no record: that base or ref is named in no records entry, and is listed in unreadable as moved lists one it cannot
-answer for -- the base or the local <base> in base's unreadable too -- once, in unreadable's order, the refs newest
-first, and the read goes on. So under --records unreadable also names a base or a ref whose records are unknown; such a
-base or ref may also stand in moved, its status read, and read counts such a ref only where moved kept it. Where one
-answers outside its form -- each entry <mode> SP <type> SP <object id> TAB <path> NUL, its mode one of 100644, 100755,
-120000, 040000 and 160000, its type blob, tree or commit, its path one asked for and given once, and nothing after the
-last NUL -- or where git printed a ref's object id outside the object-id class, moved exits 2. Without --records the
-object is what it was before the flag, byte for byte, but base's presumed, why and dropped, which came after it.
+every git call after the listing -- the status read's, and under --records the records read's (below) -- is checked
+against the budget first. Past it moved makes no further call and exits 0 with what it read: a base it had not decided
+-- the base, or a local <base> the listing holds at another commit than the base's -- is unreadable, and each ref not
+yet read is counted, never named: in more, by the status read, and in records.unread, by the records read. It prints
+{"moved": {<id>: [<ref>...]}, "unreadable": [<ref>...], "base": {"moved": {<id>: [<ref>...]}, "unreadable": [<ref>...],
+"presumed": {<id>: [{"base": <name>, "status": <status>}...]}, "why": {<name>: "merge-base"|"backlog"|"git"}, "dropped":
+[<name>...]}, "read": <n>, "more": <n>, "names_outside_class": <n>}: moved names only the ids the base or some ref
+moved, the base first, by the name it resolved as -- origin/<base> or <base> -- then the local <base>, as <base>, where
+it is read, then each ref by its short name, newest first; unreadable lists the base first where it is unreadable, then
+the local <base> where it is read and unreadable, then each unreadable ref; base holds the part of moved and unreadable
+that the base and the local <base> give, and presumed, why and dropped, so that a caller reads a base off it and never
+off a printed name, which a ref can share -- a local branch named origin/<base>, where no remote-tracking ref shadows
+it, is printed as origin/<base>; presumed names, for each id a base is presumed to have moved, that base and its status
+there, the base first, then the local <base>; why gives each base in base's unreadable, and each base presumed to have
+moved an id, its cause, the base first: merge-base where no merge base can be read, as for every presumed id; backlog
+where its own backlog cannot be read; and git where git failed or timed out on it or on its merge bases, where the
+budget ended before it was decided, or, under --records, where its records' tree cannot be read, or the budget ended
+before it was (below), and its status read gave no cause; dropped names the local <base>, as <base>, where origin/<base>
+dropped it; and each of those three is empty where it names nothing. read counts the refs kept, each either compared or
+unreadable, and never counts the base or the local <base>; more counts every ref past the point it stopped, a cap's or
+the budget's. With --records the object also holds, after those keys, "records": {"base": {<id>: [<name>...]}, "refs":
+{<id>: [{"ref": <ref>, "ahead": <bool>}...]}, "examined": <n>, "unread": <n>, "outside_class": {<id>: [{"ahead":
+<bool>}...]}, "worktrees": {<id>: [<path>...]}, "unreadable_worktrees": [<path>...], "worktrees_outside_class": <n>,
+"worktrees_unknown": null|"git"|"budget"}, which says what holds each --id's interactive-capture record,
+.dev-workflows/records/<id>.yml: in a commit's tree, any entry at that path -- a file, a symbolic link, a directory or a
+submodule's entry -- its object never read, so a record whose blob a blobless clone lacks counts; in another worktree,
+the record untracked or changed there, or held by its detached HEAD's tree. Only an id something holds appears in base,
+refs, outside_class or worktrees. The read goes in this order: the base and the local <base>, under the budget alone;
+then the other worktrees; then the refs -- these two inside a second budget too, of 20 seconds, its clock started with
+the records read, each of their git calls checked against both first. base names the base that holds it, by the name it
+resolved as, then the local <base>, as <base>, where moved reads it -- never one the budget left undecided, nor one
+dropped. The refs read takes every ref the listing holds past the drops above, in the branch class or outside it, newest
+first, up to 2,000, whether or not the status read's caps stopped it, kept or not; each ref past that cap, each the
+budget ends before or inside the read of, and each row of the listing outside its form, is counted in unread and named
+nowhere, its records unknown. A ref that `git merge-base --is-ancestor <oid> <base oid>` finds merged into the base
+(exit 0; any other exit, or none, leaves it in) is left out, the base's own read covering what that one holds; the cap
+counts it all the same. refs names, newest first, each ref in the branch class that holds it, and outside_class gives,
+newest first, one entry for each ref outside the class that holds it, naming none; each one's ahead is false only where
+`git merge-base --is-ancestor <oid> HEAD` exits 0, HEAD then holding every commit the ref does, and true on any other
+exit or none. examined counts the refs read, in the class or outside it, an unreadable one among them, never the base or
+the local <base>, nor a ref left out as merged. The base, the local <base> where it is read, and each ref read are each
+asked by one `git ls-tree -z --full-tree <oid> -- <path>...`, every --id's path in that one call, each id in the unit-id
+class. One that exits other than 0, or does not answer, is a tree git cannot read locally -- a tree a treeless clone
+lacks, whether or not its promisor could answer, since git here fetches nothing -- and is never read as no record: that
+base or ref is named in no records entry; a base, and a ref in the class, is listed in unreadable as moved lists one it
+cannot answer for -- the base or the local <base> in base's unreadable too -- once, in unreadable's order, the refs
+newest first, and a ref outside the class is counted in unread; and the read goes on. A base whose records read the
+budget ends before is listed so too. So under --records unreadable also names a base or a ref whose records are unknown;
+such a base or ref may also stand in moved, its status read, and read counts such a ref only where moved kept it. Where
+one answers outside its form -- each entry <mode> SP <type> SP <object id> TAB <path> NUL, its mode one of 100644,
+100755, 120000, 040000 and 160000, its type blob, tree or commit, its path one asked for and given once, and nothing
+after the last NUL -- or where git printed the object id of a ref the cap takes outside the object-id class, moved
+exits 2. The worktree read lists `git worktree list --porcelain -z`, which needs git 2.36 or later: where the budget
+ends before the listing, worktrees_unknown is budget; where the listing exits other than 0 or does not answer -- an
+older git exits 129 on -z -- or answers outside its form, git; and null otherwise, the other worktree members holding
+nothing but where it is null. A worktree the listing marks bare, or prunable, its directory or its .git gone, is skipped
+and counted nowhere, and so is the one --repo names, by os.path.realpath; one whose path is not strict UTF-8 in the
+absolute-path class is counted in worktrees_outside_class, never read or printed. Each other one is asked in its own
+directory, under the 30-second timeout and both budgets, with GIT_CEILING_DIRECTORIES naming its parent, so that git,
+where that worktree holds no repository of its own, never answers from one above it: `git -c core.fsmonitor=false status
+--porcelain -z --untracked-files=all -- ':(literal)<path>'...`, every --id's path in that one call, and `git
+symbolic-ref -q HEAD`, then, where HEAD is detached (exit 1), `git ls-tree -z --full-tree HEAD -- <path>...`. It holds
+an id's record where its status names that id's path, or a path under it -- as an entry, or as a rename's or a copy's
+source -- or where its HEAD is detached and its tree holds an entry at the path; one whose record is committed on its
+branch and unchanged holds none: that is the ordinary layout, in which every worktree holds the merged record a branch
+resumes. worktrees names, in the listing's order, each worktree that holds it, by its path. A worktree git cannot answer
+for -- a call exiting other than so, not answering, or answering outside its form; or its parent's real path holding a
+colon, which no ceiling can name, when it is asked nothing -- and each the budget ends before or inside the read of, is
+listed in unreadable_worktrees, in the listing's order, never read as holding none. Without --records the object is what
+it was before the flag, byte for byte, but base's presumed, why and dropped, which came after it.
 
 edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog out of shape; an --id no entry or two
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
@@ -400,27 +427,30 @@ only with it, --answer then required. A flag given twice (--id to moved and --pa
 refuses the run. <top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic
 link to either is refused, never followed, and the backlog is opened without following a link and never waited on.
 
-What it prints of the backlog, a walkthrough, a record, a ref or an argument is line numbers, counts, fixed words,
-align's step indices, moved --records' booleans, and values that passed a class test: a unit id, a walkthrough's or a
-record's id and unit and a slot in the unit-id class, a branch name in the branch class, a status moved presumes in the
-status class, the schema version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path
-and object-id classes, a step number, a capture's image in the image-path class. A value that fails is counted, never
-printed, not even in an error; an observed text or a note is never printed, nor a record's role, environment,
-precondition, target or expect, nor a --roles or --covers file's text, nor a capture's shows, nor an image that is a
-URL, nor any text of align's lists. Outside --selftest it opens no file but the backlog, a walkthrough under
-.dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON files a walk verb or align names and
-those export makes, and writes nothing but the backlog, that walkthrough or that record -- walk-new making walkthroughs,
-or under --record records, where it is absent -- and, for export, the files under --out and the file --manifest names;
-it runs git as an argument list, never a shell, with a 30-second timeout per call -- export's one cat-file --batch, 300
-seconds, and moved's calls after its listing, its --records read's aside, under its 240-second budget too (above) -- in
-its own environment less every variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0
-and GIT_NO_LAZY_FETCH=1. Git's stderr is never printed.
+What it prints of the backlog, a walkthrough, a record, a ref, a worktree or an argument is line numbers, counts, fixed
+words, align's step indices, moved --records' booleans, and values that passed a class test: a unit id, a walkthrough's
+or a record's id and unit and a slot in the unit-id class, a branch name in the branch class, a worktree's path in the
+absolute-path class, a status moved presumes in the status class, the schema version's digits, a --path in the
+relative-path class, a stamp's page and blob in the page-path and object-id classes, a step number, a capture's image in
+the image-path class. A value that fails is counted, never printed, not even in an error; an observed text or a note is
+never printed, nor a record's role, environment, precondition, target or expect, nor a --roles or --covers file's text,
+nor a capture's shows, nor an image that is a URL, nor any text of align's lists. Outside --selftest it opens no file
+but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON
+files a walk verb or align names and those export makes, and writes nothing but the backlog, that walkthrough or that
+record -- walk-new making walkthroughs, or under --record records, where it is absent -- and, for export, the files
+under --out and the file --manifest names; it runs git as an argument list, never a shell, with a 30-second timeout per
+call -- export's one cat-file --batch, 300 seconds, and moved's calls after its listing under its 240-second budget too,
+its --records read's of the other worktrees and the refs under a 20-second one besides (above) -- in its own environment
+less every variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and
+GIT_NO_LAZY_FETCH=1, and, for a call moved --records makes in another worktree, GIT_CEILING_DIRECTORIES naming that
+worktree's parent. Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
 the backlog refused as above or unreadable, git not run or not answering where moved must have an answer (HEAD, the
-base, the branch list, and under --records an ls-tree's reply out of form, or a ref's object id outside its class), the
-working backlog out of shape or not holding an --id once (moved), a write that failed (the backlog unchanged), export's
+base, the branch list, and under --records the ls-tree of a base or a ref answering out of its form, or a ref's object
+id outside its class), the working backlog out of shape or not holding an --id once (moved), a write that failed (the
+backlog unchanged), export's
 own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
 blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
 walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
@@ -443,13 +473,14 @@ empty, and stderr holds its one line, for a person to read. Only edit exits 5. A
 The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
 2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
 exiting anything but 0 is a stop, never a skip: never read as in shape, as no duplicate, as nothing moved or, under
---records, as no record held. Under --records a base named in base's unreadable, or a ref named in unreadable, holds
-records unknown, never read as holding none. A unit in base's presumed, or one only the local <base> moved -- base's
-moved naming <base> and not origin/<base>, where refs/remotes/origin/<base> resolves -- is passed over by --next and
---batch, and stops a run named for it. A base whose why is backlog or git stops --next and --batch, and is named at the
-consent of a run named for a unit; a base in dropped is named. A ref counted in more holds moves unknown, and one
-counted in records.unread records unknown: never read as moving nothing or as holding none. export exiting 3 leaves that
-commit unread, and exiting anything else but 0
+--records, as no record held. Under --records a base named in base's unreadable, a ref named in unreadable, a worktree
+named in records.unreadable_worktrees or counted in records.worktrees_outside_class, and, where
+records.worktrees_unknown is not null, every other worktree, holds records unknown, never read as holding none. A unit
+in base's presumed, or one only the local <base> moved -- base's moved naming <base> and not origin/<base>, where
+refs/remotes/origin/<base> resolves -- is passed over by --next and --batch, and stops a run named for it. A base whose
+why is backlog or git stops --next and --batch, and is named at the consent of a run named for a unit; a base in dropped
+is named. A ref counted in more holds moves unknown, and one counted in records.unread records unknown: never read as
+moving nothing or as holding none. export exiting 3 leaves that commit unread, and exiting anything else but 0
 -- a 4 among them -- is a stop; either way a partial --out is the caller's to remove with its scratch. edit exiting 3 or
 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the caller restores the
 backlog from the copy it took before the edit: the one exit on which a caller restores it after a failed write. edit
@@ -501,10 +532,14 @@ REF_CAP = 1024 * 1024  # bytes: a larger backlog on a ref is unreadable
 EXAMINE_CAP = 60  # refs examined at most, newest first
 READ_REFS_CAP = 20  # refs kept and read at most
 GIT_TIMEOUT = 30  # seconds, every git call
-# seconds: moved's whole call, its clock started with the verb; checked before each git call of its status read after
-# its ref listing, it makes none past it (F2-D5)
+# seconds: moved's whole call, its clock started with the verb; checked before each git call it makes after its ref
+# listing, the --records read's among them, it makes none past it (F2-D5)
 MOVED_BUDGET = 240
 REFLOG_CAP = 100  # entries: the newest of refs/remotes/origin/<base>'s reflog moved's dropped test reads (F2-D3)
+RECORDS_REFS_CAP = 2000  # refs: moved --records takes at most off its listing past the drops, newest first (F3-D1)
+# seconds: moved --records' read of the other worktrees and the refs, its clock started with the records read, inside
+# MOVED_BUDGET; the base's and the local <base>'s records reads are under MOVED_BUDGET alone (F3-D1, R5)
+RECORDS_BUDGET = 20
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
 # holds it to BF's table.
@@ -1186,13 +1221,18 @@ def _write_backlog(top, data, mode, expect):
 # ---- git ----
 
 GIT_SET = {"GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1"}
+_CEILING = {"dir": None}  # GIT_CEILING_DIRECTORIES while moved --records asks git in another worktree; else None
 
 
 def _git_env():
     """The script's environment less every GIT_ variable -- so a stray GIT_DIR, GIT_WORK_TREE or GIT_INDEX_FILE never
-    points git away from <top> -- plus no prompt, no optional lock and no fetch of an object a partial clone lacks."""
+    points git away from <top> -- plus no prompt, no optional lock and no fetch of an object a partial clone lacks; and,
+    while moved --records asks git in another worktree, GIT_CEILING_DIRECTORIES naming that worktree's parent, so that
+    git, finding no repository there, never answers from one above it."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_SET)
+    if _CEILING["dir"] is not None:
+        env["GIT_CEILING_DIRECTORIES"] = _CEILING["dir"]
     return env
 
 
@@ -1247,17 +1287,21 @@ def cmd_check(top):
 
 ABSENT, ERROR, BAD = "absent", "error", "bad"
 FILE_MODES = (b"100644", b"100755")
-_BUDGET = {"until": None}  # moved's deadline, on time.monotonic()'s clock, while its status read runs; else None
+# On time.monotonic()'s clock: until, MOVED_BUDGET's deadline, while moved reads after its listing; records,
+# RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs. Each None otherwise.
+_BUDGET = {"until": None, "records": None}
 
 
 class _Spent(Exception):
-    """moved's whole-call budget, MOVED_BUDGET, is spent: no further git call is made."""
+    """moved's whole-call budget, MOVED_BUDGET, is spent -- or, in the records read of the other worktrees and the
+    refs, RECORDS_BUDGET: no further git call is made."""
 
 
 def _mgit(top, *args):
-    """_git, for moved's status read after its ref listing: _Spent, and no call made, once MOVED_BUDGET is spent."""
-    until = _BUDGET["until"]
-    if until is not None and time.monotonic() >= until:
+    """_git, for moved's read after its ref listing: _Spent, and no call made, once MOVED_BUDGET is spent, or, while
+    the records read reads the other worktrees and the refs, once RECORDS_BUDGET is."""
+    now = time.monotonic()
+    if any(until is not None and now >= until for until in (_BUDGET["until"], _BUDGET["records"])):
         raise _Spent()
     return _git(top, *args)
 
@@ -1483,65 +1527,232 @@ def _local_base(top, base, base_oid, own, ids, listed):
     return "read", local_oid, _base_moves(top, local_oid, own, ids)
 
 
-def _records(top, members, refs, ids):
-    """moved --records' member, and what it could not read: which of `members` -- the base, and the local <base> where
-    moved reads it, each a (name, object id) -- and which of `refs` -- the first EXAMINE_CAP refs moved lists past its
-    drops, each an (object id, short name), newest first -- hold each id's record, .dev-workflows/records/<id>.yml: any
-    entry the tree holds at that path, a file, a link, a tree or a submodule's entry, its object never read. A ref `git
-    merge-base --is-ancestor <oid> <base>` finds merged into the base (exit 0) is left out, the base's own read
-    covering what it holds; examined counts the refs left. Each member and each ref left is read by one `git ls-tree -z
-    --full-tree <oid> -- <path>...`, every id's path in that one call, each id in the unit-id class; a ref holding a
-    record carries ahead, false only where `git merge-base --is-ancestor <oid> HEAD` exits 0. A member or a ref whose
-    ls-tree exits other than 0, or does not answer, is a tree git cannot read here -- as in a treeless clone, whether
-    or not its promisor could answer, since git is run with GIT_NO_LAZY_FETCH and fetches nothing -- so its records
-    are unknown, never "no record": it is named in no entry of the member, it is returned among those unread, and the
-    read goes on (R11b). NotRun where a ref's object id is outside its class, or where an ls-tree answers outside its
-    form: an entry not <mode> SP <type> SP <object id> TAB <path> NUL, its mode or type outside its set, its path one
-    not asked for or given twice, or bytes after the last NUL. (the member, the names of the members unread, in
-    `members`' order, the indices in `refs` of the refs unread, in `refs`' order)"""
-    base_oid = members[0][1]
-    read, at = [], []
-    for i, (oid, name) in enumerate(refs):
-        if not OBJECT_ID_RE.fullmatch(oid):
-            raise NotRun(WHY_RECORDS)
-        merged = _git(top, "merge-base", "--is-ancestor", oid, base_oid)
-        if merged is not None and merged[0] == 0:
+STATUS_XY = frozenset(b" MTADRCU?!")  # the two status letters of a `git status --porcelain` entry, each one of these
+
+
+def _tree_held(r, paths):
+    """The ids whose record path the answer `r` of a `git ls-tree -z --full-tree <tree-ish> -- <path>...` holds an
+    entry at, each path resolved against `paths` -- {path: id}, the set asked for -- never an id parsed out of it. None
+    where git exited other than 0, or did not answer; BAD where the answer is outside its form: an entry not <mode> SP
+    <type> SP <object id> TAB <path> NUL, its mode or type outside its set, its path one not asked for or given twice,
+    or bytes after the last NUL."""
+    if r is None or r[0] != 0:
+        return None
+    entries = r[1].split(b"\0")
+    if entries[-1] != b"":  # bytes after the last NUL, or an entry with none
+        return BAD
+    held = set()
+    for entry in entries[:-1]:
+        m = LS_TREE_RE.fullmatch(entry)
+        if (m is None or m.group(1) not in LS_TREE_MODES or m.group(2) not in LS_TREE_TYPES
+                or m.group(4) not in paths or paths[m.group(4)] in held):
+            return BAD
+        held.add(paths[m.group(4)])
+    return held
+
+
+def _status_held(out, paths):
+    """The ids whose record path, or a path under it, a worktree's `git status --porcelain -z` answer `out` names:
+    each entry's path, and after a rename's or a copy's its source's, resolved against `paths`. None where the answer is
+    outside its form: an entry not XY SP <path> NUL, X and Y each in STATUS_XY, a rename or a copy with no source after
+    it, or a path that is none of those asked, nor under one."""
+    if out == b"":
+        return set()
+    if not out.endswith(b"\0"):
+        return None
+    fields, held, i = out[:-1].split(b"\0"), set(), 0
+    while i < len(fields):
+        entry = fields[i]
+        if len(entry) < 4 or entry[2:3] != b" " or not all(c in STATUS_XY for c in entry[:2]):
+            return None
+        names = [entry[3:]]
+        if b"R" in entry[:2] or b"C" in entry[:2]:  # a rename or a copy: its source follows, a field of its own
+            i += 1
+            if i == len(fields):
+                return None
+            names.append(fields[i])
+        for name in names:
+            uid = next((u for p, u in paths.items() if name == p or name.startswith(p + b"/")), None)
+            if uid is None:
+                return None
+            held.add(uid)
+        i += 1
+    return held
+
+
+def _worktree_list(out):
+    """[(path, its attribute lines)], each as bytes, of a `git worktree list --porcelain -z` answer `out`, in its
+    order; None where the answer is outside its form: each worktree's lines ended by a NUL, the first `worktree <path>`
+    and none empty, and the worktree by one NUL more."""
+    if not out.endswith(b"\0\0"):
+        return None
+    listed = []
+    for block in out[:-2].split(b"\0\0"):
+        fields = block.split(b"\0")
+        if not fields[0].startswith(b"worktree ") or len(fields[0]) == len(b"worktree ") or b"" in fields:
+            return None
+        listed.append((fields[0][len(b"worktree "):], fields[1:]))
+    return listed
+
+
+def _worktree_held(path, paths):
+    """F3-D3: the ids another worktree, at `path`, holds a record of: its status, `git -c core.fsmonitor=false status
+    --porcelain -z --untracked-files=all -- ':(literal)<path>'...`, every id's path in that one call, naming the
+    record or a path under it -- untracked or changed there, or a rename's source -- or its HEAD detached, `git
+    symbolic-ref -q HEAD` exiting 1, and `git ls-tree -z --full-tree HEAD -- <path>...` holding an entry at the path.
+    Each call is made in the worktree, under GIT_TIMEOUT and both budgets, with GIT_CEILING_DIRECTORIES naming its
+    parent, so that git, where the worktree holds no repository of its own, answers from none above it. None where git
+    cannot answer for it: a call exiting other than so, not answering, or answering outside its form; or the parent's
+    real path holding a colon, which GIT_CEILING_DIRECTORIES, a colon-separated list, cannot name -- then no call is
+    made. _Spent where the budget ends first."""
+    parent = os.path.dirname(os.path.realpath(path))
+    if ":" in parent:
+        return None
+    asked = [p.decode("ascii") for p in paths]
+    _CEILING["dir"] = parent
+    try:
+        r = _mgit(path, "-c", "core.fsmonitor=false", "status", "--porcelain", "-z", "--untracked-files=all", "--",
+                  *(":(literal)" + p for p in asked))
+        held = _status_held(r[1], paths) if r is not None and r[0] == 0 else None
+        if held is None:
+            return None
+        head = _mgit(path, "symbolic-ref", "-q", "HEAD")
+        if head is None or head[0] not in (0, 1):
+            return None
+        if head[0] == 1:  # a detached HEAD: a record committed there is on no ref
+            tree = _tree_held(_mgit(path, "ls-tree", "-z", "--full-tree", "HEAD", "--", *asked), paths)
+            if tree is None or tree is BAD:
+                return None
+            held |= tree
+        return held
+    finally:
+        _CEILING["dir"] = None
+
+
+def _worktrees(top, paths, ids):
+    """F3-D3 and R6: (worktrees, unreadable_worktrees, worktrees_outside_class, worktrees_unknown) of the other
+    worktrees `git worktree list --porcelain -z` names -- git 2.36's -z at the least. worktrees_unknown is budget where
+    the budget ends before the listing, git where it exits other than 0, does not answer -- an older git exits 129 on -z
+    -- or answers outside its form, each with nothing else; otherwise None. A worktree the listing marks bare, or
+    prunable, its directory or its .git gone, is skipped and counted nowhere, and so is the one `top` names, by
+    os.path.realpath; one whose path is not strict UTF-8 in the absolute-path class is counted, never read or printed.
+    Each other one, in the listing's order, is read by _worktree_held; one it cannot answer for, and each the budget
+    ends before or inside, is listed unreadable, never read as holding none."""
+    try:
+        r = _mgit(top, "worktree", "list", "--porcelain", "-z")
+    except _Spent:
+        return {}, [], 0, "budget"
+    listed = _worktree_list(r[1]) if r is not None and r[0] == 0 else None
+    if listed is None:
+        return {}, [], 0, "git"
+    here, todo, outside = os.path.realpath(top), [], 0
+    for raw, attrs in listed:
+        if any(a == b"bare" or a == b"prunable" or a.startswith(b"prunable ") for a in attrs):
             continue
-        read.append((name, oid))
-        at.append(i)
+        if os.path.realpath(os.fsdecode(raw)) == here:
+            continue
+        try:
+            path = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            path = None
+        if path is None or not _abs_path(path):
+            outside += 1
+            continue
+        todo.append(path)
+    held, unreadable = {}, []
+    for i, path in enumerate(todo):
+        try:
+            got = _worktree_held(path, paths)
+        except _Spent:  # the budget ended before this worktree was read, or inside its read: it and every one after
+            unreadable += todo[i:]
+            break
+        if got is None:
+            unreadable.append(path)
+            continue
+        for uid in ids:
+            if uid in got:
+                held.setdefault(uid, []).append(path)
+    return {uid: held[uid] for uid in ids if uid in held}, unreadable, outside, None
+
+
+def _records(top, members, refs, odd, ids):
+    """moved --records' member, and what it could not read, in R5's order: first which of `members` -- the base, and
+    the local <base> where moved reads it, each a (name, object id) -- hold each id's record, under MOVED_BUDGET alone;
+    then, inside RECORDS_BUDGET too, its clock started with this read, which other worktree holds one (_worktrees);
+    then which of `refs` -- every ref moved lists past its drops, newest first, each an (object id, short name, index in
+    moved's in-class list), the name and the index None for a ref whose short name is outside the branch class -- does.
+    A record is .dev-workflows/records/<id>.yml: any entry the tree holds at that path, a file, a link, a tree or a
+    submodule's entry, its object never read. At most RECORDS_REFS_CAP refs are taken; a ref `git merge-base
+    --is-ancestor <oid> <base>` finds merged into the base (exit 0) is left out, the base's own read covering what it
+    holds; examined counts the refs read. Each member and each ref read is asked by one `git ls-tree -z --full-tree
+    <oid> -- <path>...`, every id's path in that one call, each id in the unit-id class; a ref holding a record carries
+    ahead, false only where `git merge-base --is-ancestor <oid> HEAD` exits 0. A member or a ref whose ls-tree exits
+    other than 0, or does not answer, is a tree git cannot read here -- as in a treeless clone, whether or not its
+    promisor could answer, since git is run with GIT_NO_LAZY_FETCH and fetches nothing -- so its records are unknown,
+    never "no record", and the read goes on (R11b): a member is returned among the members unread, as is one the
+    budget ends before; a ref in the class among the refs unread, by its index; a ref outside the class is counted in
+    unread. So is every ref past the cap, each the budget ends before or inside the read of, and each of the `odd`
+    rows the listing gave outside its form. NotRun where the object id of a ref the cap takes is outside its class, or
+    where the ls-tree of a member or a ref answers outside its form. (the member, the names of the members unread, in
+    `members`' order, the indices of the in-class refs unread, in `refs`' order)"""
     paths = {("%s/%s.yml" % (RECORD_TREE, uid)).encode("ascii"): uid for uid in ids}
-    by_base, by_ref, members_unread, refs_unread = {}, {}, [], []
-    for k, (name, oid) in enumerate(members + read):
-        r = _git(top, "ls-tree", "-z", "--full-tree", oid, "--", *(p.decode("ascii") for p in paths))
-        if r is None or r[0] != 0:  # a tree git cannot read here: its records unknown, and the read goes on
-            if k < len(members):
-                members_unread.append(name)
-            else:
-                refs_unread.append(at[k - len(members)])
-            continue
-        entries = r[1].split(b"\0")
-        if entries[-1] != b"":  # bytes after the last NUL, or an entry with none
+    asked = [p.decode("ascii") for p in paths]
+    taken = refs[:RECORDS_REFS_CAP]
+    if not all(OBJECT_ID_RE.fullmatch(oid) for oid, _, _ in taken):
+        raise NotRun(WHY_RECORDS)
+    start = time.monotonic()  # RECORDS_BUDGET's clock starts with the records read
+    by_base, members_unread = {}, []
+    for name, oid in members:  # the base and the local <base>: under MOVED_BUDGET alone
+        try:
+            held = _tree_held(_mgit(top, "ls-tree", "-z", "--full-tree", oid, "--", *asked), paths)
+        except _Spent:
+            held = None
+        if held is BAD:
             raise NotRun(WHY_RECORDS)
-        held = set()
-        for entry in entries[:-1]:
-            m = LS_TREE_RE.fullmatch(entry)
-            if (m is None or m.group(1) not in LS_TREE_MODES or m.group(2) not in LS_TREE_TYPES
-                    or m.group(4) not in paths or paths[m.group(4)] in held):
-                raise NotRun(WHY_RECORDS)
-            held.add(paths[m.group(4)])  # the path resolved against the set asked for, never an id parsed out of it
-        holds = [uid for uid in ids if uid in held]
-        if not holds:
+        if held is None:  # a tree git cannot read here, or the budget ended first: its records unknown
+            members_unread.append(name)
             continue
-        if k < len(members):
-            for uid in holds:
+        for uid in ids:
+            if uid in held:
                 by_base.setdefault(uid, []).append(name)
-            continue
-        behind = _git(top, "merge-base", "--is-ancestor", oid, "HEAD")
-        ahead = behind is None or behind[0] != 0
-        for uid in holds:
-            by_ref.setdefault(uid, []).append({"ref": name, "ahead": ahead})
+    _BUDGET["records"] = start + RECORDS_BUDGET
+    try:
+        worktrees, unreadable_worktrees, worktrees_outside, worktrees_unknown = _worktrees(top, paths, ids)
+        by_ref, outside, refs_unread, examined, unread = {}, {}, [], 0, len(refs) - len(taken) + odd
+        for t, (oid, name, k) in enumerate(taken):
+            try:
+                merged = _mgit(top, "merge-base", "--is-ancestor", oid, members[0][1])
+                if merged is not None and merged[0] == 0:
+                    continue
+                held = _tree_held(_mgit(top, "ls-tree", "-z", "--full-tree", oid, "--", *asked), paths)
+                if held is BAD:
+                    raise NotRun(WHY_RECORDS)
+                ahead = None
+                if held:
+                    behind = _mgit(top, "merge-base", "--is-ancestor", oid, "HEAD")
+                    ahead = behind is None or behind[0] != 0
+            except _Spent:  # the budget ended before this ref was read, or inside its read: it and every ref after it
+                unread += len(taken) - t
+                break
+            examined += 1
+            if held is None:  # a tree git cannot read here: named in unreadable, or, outside the class, counted
+                if k is None:
+                    unread += 1
+                else:
+                    refs_unread.append(k)
+                continue
+            for uid in ids:
+                if uid in held and k is None:
+                    outside.setdefault(uid, []).append({"ahead": ahead})
+                elif uid in held:
+                    by_ref.setdefault(uid, []).append({"ref": name, "ahead": ahead})
+    finally:
+        _BUDGET["records"] = None
     return ({"base": {uid: by_base[uid] for uid in ids if uid in by_base},
-             "refs": {uid: by_ref[uid] for uid in ids if uid in by_ref}, "examined": len(read)},
+             "refs": {uid: by_ref[uid] for uid in ids if uid in by_ref}, "examined": examined, "unread": unread,
+             "outside_class": {uid: outside[uid] for uid in ids if uid in outside}, "worktrees": worktrees,
+             "unreadable_worktrees": unreadable_worktrees, "worktrees_outside_class": worktrees_outside,
+             "worktrees_unknown": worktrees_unknown},
             members_unread, refs_unread)
 
 
@@ -1578,13 +1789,17 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
     if r is None or r[0] != 0:
         raise NotRun(WHY_LIST)
     drop = {"refs/remotes/origin/HEAD", "refs/heads/" + base, "refs/remotes/origin/" + base, head_ref}
-    remaining, outside, listed = [], 0, None
+    # remaining: the refs in the branch class, newest first, which the status read takes; every_ref: those and the refs
+    # outside the class, in the listing's order, each (object id, short name, index in remaining) -- the name and the
+    # index None outside the class -- which the records read takes; odd: the rows outside the listing's form.
+    remaining, every_ref, outside, odd, listed = [], [], 0, 0, None
     for row in r[1].decode("utf-8", "surrogateescape").split("\n"):
         if not row:
             continue
         parts = row.split(" ")
         if len(parts) != 3:
             outside += 1
+            odd += 1
             continue
         oid, full, short = parts
         if full == "refs/heads/" + base:  # the local <base>, as the listing holds it
@@ -1593,23 +1808,26 @@ def cmd_moved(top, base, ids, own_moves=False, records=False):
             continue
         if not BRANCH_RE.fullmatch(short):
             outside += 1
+            every_ref.append((oid, None, None))
             continue
+        every_ref.append((oid, short, len(remaining)))
         remaining.append((oid, short))
-    # Every git call of the status read from here is checked against the budget first (_mgit). The calls above, four or
-    # five -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's rev-parse (two, where origin/<base> does not
-    # resolve) and the listing -- took GIT_TIMEOUT alone, so a spent budget still leaves a base name and a ref list to
-    # count; the clock they ran on started with the verb.
+    # Every git call from here -- the status read's, and under --records the records read's -- is checked against the
+    # budget first (_mgit). The calls above, four or five -- rev-parse --show-toplevel, HEAD's symbolic-ref, the base's
+    # rev-parse (two, where origin/<base> does not resolve) and the listing -- took GIT_TIMEOUT alone, so a spent budget
+    # still leaves a base name and a ref list to count; the clock they ran on started with the verb.
     _BUDGET["until"] = start + MOVED_BUDGET
     try:
         return _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, base_name, remaining, outside,
-                           listed)
+                           listed, every_ref, odd)
     finally:
-        _BUDGET["until"] = None
+        _BUDGET["until"] = _BUDGET["records"] = _CEILING["dir"] = None
 
 
-def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, base_name, remaining, outside, listed):
+def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, base_name, remaining, outside, listed,
+                every_ref, odd):
     """cmd_moved's read after its ref listing, under MOVED_BUDGET: the base, the local <base>, each ref, and under
-    --records the records."""
+    --records the records -- the base's and the local <base>'s, the other worktrees', and every ref's."""
     moved, unreadable, examined, kept = {}, [], 0, 0
     base_moved, base_unreadable, presumed, why, dropped = {}, [], {}, {}, []
 
@@ -1669,8 +1887,8 @@ def _moved_read(top, base, ids, own_moves, records, own, head_ref, base_oid, bas
             if status != own[uid] and status != at_base.get(uid):
                 moved.setdefault(uid, []).append(name)
     found = None
-    if records:  # the first EXAMINE_CAP refs past the drops, whether or not the kept cap stopped the loop above
-        found, members_unread, refs_unread = _records(top, members, remaining[:EXAMINE_CAP], ids)
+    if records:  # every ref past the drops, to RECORDS_REFS_CAP, whether or not the status read's caps stopped it
+        found, members_unread, refs_unread = _records(top, members, every_ref, odd, ids)
         # R11b: a base member or a ref whose tree git cannot read here is unreadable, as moved lists one it cannot
         # answer for -- the base, then the local <base>, then each ref, newest first, each once. A base member's why,
         # where its status read gave it none, is git.
@@ -10353,12 +10571,13 @@ def _records_repo(tmp):
 
 def _moved_records(top, *ids, base="main"):
     """moved --records' records member, once every other key is checked against moved's stdout without the flag, byte
-    for byte, and records is checked to come last."""
+    for byte, records is checked to come last, and its own keys to stand in their order."""
     code, out, err = _moved(top, *ids, base=base, records=True)
     _eq((code, err), (0, ""), "moved --records' exit and stderr")
     obj = _obj(out)
     _eq(list(obj)[-1], "records", "records, after today's keys")
     got = obj.pop("records")
+    _eq(tuple(got), RECORDS_KEYS, "records' keys, in their order")
     code, plain, err = _moved(top, *ids, base=base)
     _eq((code, err), (0, ""), "moved's exit and stderr")
     _eq(json.dumps(obj, indent=2, ensure_ascii=True) + "\n", plain, "today's keys, byte for byte")
@@ -10380,7 +10599,7 @@ def case_moved_records_base_and_refs(tmp):
     records, docs/a stands in moved, which its status gives, and in unreadable at once."""
     top = _records_repo(tmp)
     _eq(_moved_records(top, "U-1", "U-2"),
-        {"base": {"U-1": ["main"]}, "refs": {"U-2": [{"ref": "docs/a", "ahead": True}]}, "examined": 1})
+        _recs({"U-1": ["main"]}, {"U-2": [{"ref": "docs/a", "ahead": True}]}, 1))
     docs_a, real = _fx(top, "rev-parse", "docs/a").strip(), _git
 
     def git(top_, *args):
@@ -10390,7 +10609,7 @@ def case_moved_records_base_and_refs(tmp):
     code, out, err = _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
     _eq((code, err, _obj(out)), (0, "", {
         "moved": {"U-2": ["docs/a"]}, "unreadable": ["docs/a"], "base": _base_member(), "read": 1,
-        "more": 0, "names_outside_class": 0, "records": {"base": {"U-1": ["main"]}, "refs": {}, "examined": 1}}),
+        "more": 0, "names_outside_class": 0, "records": _recs({"U-1": ["main"]}, {}, 1)}),
         "docs/a in moved and in unreadable at once")
     four = (("U-1", "missing"), ("U-2", "missing"), ("U-3", "missing"), ("U-4", "missing"))
     sub = os.path.join(tmp, "origin")
@@ -10405,19 +10624,19 @@ def case_moved_records_base_and_refs(tmp):
     _fx(top, "fetch", "-q", "origin")
     _fx(top, "switch", "-q", "w")
     _eq(_moved_records(top, "U-1", "U-2", "U-3", "U-4"),
-        {"base": {"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]}, "refs": {},
-         "examined": 0}, "a local main holding commits origin/main lacks")
+        _recs({"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]}),
+        "a local main holding commits origin/main lacks")
     local, remote = (_fx(top, "rev-parse", ref).strip() for ref in ("main", "origin/main"))
     real = _git
     for k, answer in enumerate(((128, b""), None)):  # one git cannot place is read, as moved reads it
         def git(top_, *args, answer=answer):
             return answer if args == ("merge-base", "--is-ancestor", local, remote) else real(top_, *args)
         _eq(_with("_git", git, lambda: _moved_records(top, "U-1", "U-2", "U-3")),
-            {"base": {"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]}, "refs": {},
-             "examined": 0}, "a local main git cannot place, %d" % k)
+            _recs({"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]}),
+            "a local main git cannot place, %d" % k)
     _fx(top, "switch", "-q", "main")
     _eq(_moved_records(top, "U-1", "U-2", "U-3"),
-        {"base": {"U-2": ["origin/main"], "U-3": ["origin/main"]}, "refs": {}, "examined": 0}, "HEAD on the local main")
+        _recs({"U-2": ["origin/main"], "U-3": ["origin/main"]}, {}, 0), "HEAD on the local main")
     sub = os.path.join(tmp, "behind")
     os.makedirs(sub)
     top, other = _cloned(sub, _units(*four))
@@ -10430,7 +10649,7 @@ def case_moved_records_base_and_refs(tmp):
     _fx(other, "push", "-q", "origin", "main")
     _fx(top, "fetch", "-q", "origin")
     _fx(top, "switch", "-q", "w")
-    _eq(_moved_records(top, "U-4"), {"base": {}, "refs": {}, "examined": 0}, "a local main behind origin/main")
+    _eq(_moved_records(top, "U-4"), _recs({}, {}, 0), "a local main behind origin/main")
 
 
 def case_moved_records_ahead_false(tmp):
@@ -10441,8 +10660,7 @@ def case_moved_records_ahead_false(tmp):
     _fx(top, "switch", "-q", "-c", "w")
     _commit_record(top, "U-3", "w: U-3's record")
     _fx(top, "update-ref", "refs/remotes/origin/w", "HEAD")
-    _eq(_moved_records(top, "U-3"), {"base": {}, "refs": {"U-3": [{"ref": "origin/w", "ahead": False}]},
-                                     "examined": 1})
+    _eq(_moved_records(top, "U-3"), _recs({}, {"U-3": [{"ref": "origin/w", "ahead": False}]}, 1))
     real = _git
     for k, answer in enumerate(((128, b""), None)):
         def git(top_, *args, answer=answer, **kw):
@@ -10450,12 +10668,12 @@ def case_moved_records_ahead_false(tmp):
                 return answer
             return real(top_, *args, **kw)
         _eq(_with("_git", git, lambda: _moved_records(top, "U-3")),
-            {"base": {}, "refs": {"U-3": [{"ref": "origin/w", "ahead": True}]}, "examined": 1}, "git answering %d" % k)
+            _recs({}, {"U-3": [{"ref": "origin/w", "ahead": True}]}, 1), "git answering %d" % k)
     _fx(top, "switch", "-q", "main")
     got = _moved_records(top, "U-3")
     got["refs"]["U-3"].sort(key=lambda r: r["ref"])
-    _eq(got, {"base": {}, "refs": {"U-3": [{"ref": "origin/w", "ahead": True}, {"ref": "w", "ahead": True}]},
-              "examined": 2}, "HEAD on main")
+    _eq(got, _recs({}, {"U-3": [{"ref": "origin/w", "ahead": True}, {"ref": "w", "ahead": True}]}, 2),
+        "HEAD on main")
 
 
 def case_moved_records_merged_ref_left_out(tmp):
@@ -10469,7 +10687,7 @@ def case_moved_records_merged_ref_left_out(tmp):
     _fx(top, "merge", "-q", "--no-ff", "-m", "merge docs/m", "docs/m")
     _fx(top, "rm", "-q", REC_TREE_PATH + "U-5.yml")
     _fx(top, "commit", "-qm", "main removes U-5's record")
-    _eq(_moved_records(top, "U-5"), {"base": {}, "refs": {}, "examined": 0})
+    _eq(_moved_records(top, "U-5"), _recs({}, {}, 0))
     oid = _fx(top, "rev-parse", "docs/m").strip()
     real = _git
     for k, answer in enumerate(((128, b""), None)):
@@ -10478,22 +10696,22 @@ def case_moved_records_merged_ref_left_out(tmp):
                 return answer
             return real(top_, *args, **kw)
         _eq(_with("_git", git, lambda: _moved_records(top, "U-5")),
-            {"base": {}, "refs": {"U-5": [{"ref": "docs/m", "ahead": False}]}, "examined": 1}, "git answering %d" % k)
+            _recs({}, {"U-5": [{"ref": "docs/m", "ahead": False}]}, 1), "git answering %d" % k)
 
 
 def case_moved_records_unkept_ref_seen(tmp):
     """docs/u's backlog is its merge base's, so moved does not keep it and read counts it not; its record is listed
-    all the same. Past moved's 20-kept cap, it reads the first 60 refs moved lists past its drops, merged ones left out
-    after the 60 are taken: a ref among them is listed; one past them is not. R11b: one among them whose tree git
-    cannot read, past where moved stopped, is listed unreadable by its own name."""
+    all the same. Past moved's 20-kept cap and its 60-examined cap, it reads every ref moved lists past its drops,
+    merged ones left out: r21, among the first 60, and r59, past them, are both listed, and examined counts the 62 not
+    merged, none unread (F3-D1). R11b: one whose tree git cannot read, past where moved stopped, is listed unreadable by
+    its own name."""
     top = _repo(tmp, _units(("U-2", "missing")))
     _fx(top, "switch", "-q", "-c", "docs/u")
     _commit_record(top, "U-2", "docs/u: U-2's record, the backlog as it was")
     _fx(top, "switch", "-q", "main")
     code, out, err = _moved(top, "U-2")
     _eq((code, _obj(out)["read"]), (0, 0), "moved does not keep docs/u")
-    _eq(_moved_records(top, "U-2"), {"base": {}, "refs": {"U-2": [{"ref": "docs/u", "ahead": True}]},
-                                     "examined": 1})
+    _eq(_moved_records(top, "U-2"), _recs({}, {"U-2": [{"ref": "docs/u", "ahead": True}]}, 1))
     top = _repo(tmp, _units(("U-2", "missing")), "window")
     main_oid = _fx(top, "rev-parse", "main").strip()
     _branch_with(top, "kept", _units(("U-2", "drafted")))
@@ -10507,11 +10725,12 @@ def case_moved_records_unkept_ref_seen(tmp):
         tree = trees["held" if k in (21, 59) else "kept"]
         commit = _fx(top, "commit-tree", tree, "-p", main_oid, "-m", "r%02d" % k, date=1700001000 - k).strip()
         _fx(top, "update-ref", "refs/heads/r%02d" % k, commit)
-    for name in ("m0", "m1"):  # merged, at main's own commit, newer than every r: the first two of the 60
+    for name in ("m0", "m1"):  # merged, at main's own commit, newer than every r: the first two refs listed
         _fx(top, "update-ref", "refs/heads/" + name, main_oid)
     res = _moved_ok(top, "U-2")
     _eq((res["read"], res["more"]), (20, 64 - 22), "moved kept 20, and stopped")
-    _eq(_moved_records(top, "U-2"), {"base": {}, "refs": {"U-2": [{"ref": "r21", "ahead": True}]}, "examined": 58})
+    r59 = {"ref": "r59", "ahead": True}
+    _eq(_moved_records(top, "U-2"), _recs({}, {"U-2": [{"ref": "r21", "ahead": True}, r59]}, 62))
     # R11b: r21's tree, past the point moved stopped and behind the two merged refs, cannot be read: it is named by
     # itself, never by the ref at its place among those read, and listed though moved never examined it.
     r21, real = _fx(top, "rev-parse", "r21").strip(), _git
@@ -10524,7 +10743,7 @@ def case_moved_records_unkept_ref_seen(tmp):
     _eq((code, err), (0, ""), "r21's ls-tree failing: the read goes on")
     got = _obj(out)
     _eq((got["unreadable"], got["read"], got["more"], got["records"]),
-        (["r21"], 20, 64 - 22, {"base": {}, "refs": {}, "examined": 58}), "r21 unreadable, by its own name")
+        (["r21"], 20, 64 - 22, _recs({}, {"U-2": [r59]}, 62)), "r21 unreadable, by its own name")
 
 
 def case_moved_records_any_object(tmp):
@@ -10551,9 +10770,9 @@ def case_moved_records_any_object(tmp):
         _fx(top, "switch", "-q", "main")
         _true(not os.path.lexists(rdir), name + ": git took the records path away again")
     _eq(_moved_records(top, "U-1"),
-        {"base": {}, "refs": {"U-1": [{"ref": "docs/gitlink", "ahead": True}, {"ref": "docs/exec", "ahead": True},
+        _recs({}, {"U-1": [{"ref": "docs/gitlink", "ahead": True}, {"ref": "docs/exec", "ahead": True},
                                       {"ref": "docs/link", "ahead": True}, {"ref": "docs/dir", "ahead": True}]},
-         "examined": 6})
+         6))
     clone, blob = _partial_clone(tmp, "blobless", "blob:none")
     try:
         _fx(clone, "cat-file", "-e", blob)
@@ -10562,7 +10781,7 @@ def case_moved_records_any_object(tmp):
         absent = True
     _true(absent, "the blobless clone lacks the record's blob")
     _eq(_moved_records(clone, "U-1", "U-9"),
-        {"base": {}, "refs": {"U-1": [{"ref": "origin/docs/x", "ahead": True}]}, "examined": 1},
+        _recs({}, {"U-1": [{"ref": "origin/docs/x", "ahead": True}]}, 1),
         "a blobless clone: the record counts by its entry; U-9's absent path holds none")
 
 
@@ -10586,17 +10805,18 @@ def _partial_clone(tmp, name, filter_spec, keep=False):
 
 def case_moved_records_one_ls_tree_per_ref(tmp):
     """Each base member and each ref read is asked by one `git ls-tree -z --full-tree <oid> -- <path>...`, every --id's
-    record path in it, in --id's order -- the base first, then each ref, newest first -- here three refs and two ids; no
-    cat-file reads a record. An ls-tree that answers outside its form is exit 2 with R11's line, stdout empty: bytes
-    after its last NUL, an entry with none, an empty entry, a mode or a type outside its set, an object id of another
-    length, a path not asked for -- one that only ends as an asked one does among them -- or given twice, an entry not
-    <mode> SP <type> SP <oid> TAB <path>. So is a ref whose object id git printed outside the object-id class, which no
-    ls-tree is then asked about. R11b: a ref whose ls-tree exits other than 0, or does not answer, is a tree git cannot
-    read here, never "no record": it is listed unreadable, as moved lists a ref it cannot answer for, is named in no
-    records entry, and the read goes on, exit 0 -- in unreadable once, its refs newest first, where moved lists one too;
-    and so is a treeless clone, a ref's tree absent locally, whether its promisor is moved away or could still answer,
-    since the script lets git fetch nothing: the tree is as absent after the run. A tree:2 clone holds the ref's backlog
-    and not its records/ tree: moved alone lists nothing, and --records lists the ref, which read counts not."""
+    record path in it, in --id's order -- the base first, then each ref, newest first -- here three refs and two ids,
+    and no other worktree, so the worktree listing is the one call besides; no cat-file reads a record. An ls-tree that
+    answers outside its form is exit 2 with R11's line, stdout empty: bytes after its last NUL, an entry with none, an
+    empty entry, a mode or a type outside its set, an object id of another length, a path not asked for -- one that only
+    ends as an asked one does among them -- or given twice, an entry not <mode> SP <type> SP <oid> TAB <path>. So is a
+    ref whose object id git printed outside the object-id class, which no ls-tree is then asked about. R11b: a ref whose
+    ls-tree exits other than 0, or does not answer, is a tree git cannot read here, never "no record": it is listed
+    unreadable, as moved lists a ref it cannot answer for, is named in no records entry, and the read goes on, exit 0 --
+    in unreadable once, its refs newest first, where moved lists one too; and so is a treeless clone, a ref's tree
+    absent locally, whether its promisor is moved away or could still answer, since the script lets git fetch nothing:
+    the tree is as absent after the run. A tree:2 clone holds the ref's backlog and not its records/ tree: moved alone
+    lists nothing, and --records lists the ref, which read counts not."""
     top = _repo(tmp, _units(("U-1", "missing"), ("U-2", "missing")))
     for k, name in enumerate(("r1", "r2", "r3")):
         _fx(top, "switch", "-q", "-c", name, "main")
@@ -10618,11 +10838,12 @@ def case_moved_records_one_ls_tree_per_ref(tmp):
     extra = calls[len(plain):]
     _eq([c for c in extra if c[0] == "ls-tree"], [("ls-tree", "-z", "--full-tree", oid, "--") + paths for oid in oids],
         "one ls-tree per base member and per ref read, every path in it")
-    _eq(sorted(c[:2] for c in extra if c[0] != "ls-tree"), [("merge-base", "--is-ancestor")] * 6,
-        "beside them, three merged tests and three ahead tests, and no cat-file")
+    _eq(sorted(c[:2] for c in extra if c[0] != "ls-tree"),
+        [("merge-base", "--is-ancestor")] * 6 + [("worktree", "list")],
+        "beside them, three merged tests, three ahead tests and the worktree listing, and no cat-file")
     _eq((got[0], _obj(got[1])["records"]),
-        (0, {"base": {}, "refs": {"U-1": [{"ref": "r3", "ahead": True}, {"ref": "r1", "ahead": True}],
-                                  "U-2": [{"ref": "r2", "ahead": True}]}, "examined": 3}))
+        (0, _recs({}, {"U-1": [{"ref": "r3", "ahead": True}, {"ref": "r1", "ahead": True}],
+                                  "U-2": [{"ref": "r2", "ahead": True}]}, 3)))
     held = real(top, "ls-tree", "-z", "--full-tree", oids[1], "--", *paths)[1]
     blob = _fx(top, "rev-parse", "r3:" + paths[0]).strip()
     _eq(held, ("100644 blob %s\t%s\0" % (blob, paths[0])).encode("ascii"), "r3's answer, in ls-tree -z's form")
@@ -10633,9 +10854,9 @@ def case_moved_records_one_ls_tree_per_ref(tmp):
             return answer if args == ("ls-tree", "-z", "--full-tree", oids[1], "--") + paths else real(top_, *args)
         code, out, err = _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
         _eq((code, err), (0, ""), "r3's ls-tree failing, %d: the read goes on" % k)
-        _eq(_obj(out), dict(plain_keys, unreadable=["r3"], records={
-            "base": {}, "refs": {"U-1": [{"ref": "r1", "ahead": True}], "U-2": [{"ref": "r2", "ahead": True}]},
-            "examined": 3}), "r3 unreadable, in no records entry, %d" % k)
+        _eq(_obj(out), dict(plain_keys, unreadable=["r3"], records=_recs(
+            {}, {"U-1": [{"ref": "r1", "ahead": True}], "U-2": [{"ref": "r2", "ahead": True}]}, 3)),
+            "r3 unreadable, in no records entry, %d" % k)
     # moved itself cannot read r2's backlog, so lists it; --records cannot read r3's, r2's or r1's tree: each is listed
     # once, newest first, and read counts r2 alone, the one moved kept.
 
@@ -10647,8 +10868,8 @@ def case_moved_records_one_ls_tree_per_ref(tmp):
     code, out, err = _with("_git", lost, lambda: _moved(top, "U-1", "U-2"))
     _eq((code, err, _obj(out)), (0, "", dict(plain_keys, unreadable=["r2"], read=1)), "moved alone lists r2")
     code, out, err = _with("_git", lost, lambda: _moved(top, "U-1", "U-2", records=True))
-    _eq((code, err, _obj(out)), (0, "", dict(plain_keys, unreadable=["r3", "r2", "r1"], read=1, records={
-        "base": {}, "refs": {}, "examined": 3})), "each ref once, newest first")
+    _eq((code, err, _obj(out)), (0, "", dict(plain_keys, unreadable=["r3", "r2", "r1"], read=1,
+                                             records=_recs({}, {}, 3))), "each ref once, newest first")
     for k, answer in enumerate(((0, held[:-1]), (0, held + b"x"), (0, held + b"x\0"),
                                 (0, held + held), (0, held.replace(b"U-1.yml", b"U-3.yml")),
                                 (0, held.replace(b"\t", b"\tx/")),  # ends as an asked path does, and is none of them
@@ -10678,7 +10899,7 @@ def case_moved_records_one_ls_tree_per_ref(tmp):
               name + ": the clone lacks origin/docs/x's tree")
         code, out, err = _moved(clone, "U-1", "U-9")
         _eq((code, err, _obj(out)["unreadable"]), (0, "", ["origin/docs/x"]), name + ": moved alone runs")
-        _eq(_moved_records(clone, "U-1", "U-9"), {"base": {}, "refs": {}, "examined": 1},
+        _eq(_moved_records(clone, "U-1", "U-9"), _recs({}, {}, 1),
             name + ": origin/docs/x listed unreadable once, its record unknown, exit 0")
         _true(_git(clone, "cat-file", "-e", tree)[0] != 0, name + ": nothing fetched, the tree still absent")
     plain = {"moved": {}, "unreadable": [], "base": _base_member(), "read": 0, "more": 0,
@@ -10692,8 +10913,8 @@ def case_moved_records_one_ls_tree_per_ref(tmp):
         code, out, err = _moved(clone, "U-1", "U-9")
         _eq((code, err, _obj(out)), (0, "", plain), name + ": moved alone reads the backlog, and lists nothing")
         code, out, err = _moved(clone, "U-1", "U-9", records=True)
-        _eq((code, err, _obj(out)), (0, "", dict(plain, unreadable=["origin/docs/x"], records={
-            "base": {}, "refs": {}, "examined": 1})), name + ": --records lists origin/docs/x, read counting it not")
+        _eq((code, err, _obj(out)), (0, "", dict(plain, unreadable=["origin/docs/x"], records=_recs({}, {}, 1))),
+            name + ": --records lists origin/docs/x, read counting it not")
         _true(_git(clone, "cat-file", "-e", tree)[0] != 0, name + ": nothing fetched, the records tree still absent")
 
 
@@ -10722,7 +10943,7 @@ def case_moved_records_unreadable_base(tmp):
             (0, "", _base_member(unreadable=["origin/docs/x"], why={"origin/docs/x": "git"})),
             name + ": moved alone lists the base unreadable, git failing on its tree")
         _eq(_moved_records(clone, "U-1", "U-9", base="docs/x"),
-            {"base": {}, "refs": {"U-9": [{"ref": "docs/y", "ahead": True}]}, "examined": 1},
+            _recs({}, {"U-9": [{"ref": "docs/y", "ahead": True}]}, 1),
             name + ": the base's record unknown, docs/y read")
         _true(_git(clone, "cat-file", "-e", tree)[0] != 0, name + ": nothing fetched, the tree still absent")
     four = (("U-1", "missing"), ("U-2", "missing"), ("U-3", "missing"), ("U-4", "missing"))
@@ -10741,8 +10962,8 @@ def case_moved_records_unreadable_base(tmp):
     _fx(top, "switch", "-q", "w")
     ids = ("U-1", "U-2", "U-3", "U-4")
     docs_r = {"U-4": [{"ref": "docs/r", "ahead": True}]}
-    _eq(_moved_records(top, *ids), {"base": {"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]},
-                                    "refs": docs_r, "examined": 1}, "every member read")
+    _eq(_moved_records(top, *ids), _recs({"U-1": ["main"], "U-2": ["origin/main"], "U-3": ["origin/main", "main"]},
+                                         docs_r, 1), "every member read")
     remote, local, ref = (_fx(top, "rev-parse", n).strip() for n in ("origin/main", "main", "docs/r"))
     paths = tuple(REC_TREE_PATH + uid + ".yml" for uid in ids)
     real = _git
@@ -10758,14 +10979,14 @@ def case_moved_records_unreadable_base(tmp):
     for k, answer in enumerate((None, (128, b""))):
         for what, records_of, status_of, lists, bases, records in (
                 ("origin/main's records", (remote,), (), ["origin/main"], ["origin/main"],
-                 {"base": {"U-1": ["main"], "U-3": ["main"]}, "refs": docs_r, "examined": 1}),
+                 _recs({"U-1": ["main"], "U-3": ["main"]}, docs_r, 1)),
                 ("the local main's records", (local,), (), ["main"], ["main"],
-                 {"base": {"U-2": ["origin/main"], "U-3": ["origin/main"]}, "refs": docs_r, "examined": 1}),
+                 _recs({"U-2": ["origin/main"], "U-3": ["origin/main"]}, docs_r, 1)),
                 ("every member's and docs/r's records", (remote, local, ref), (), ["origin/main", "main", "docs/r"],
-                 ["origin/main", "main"], {"base": {}, "refs": {}, "examined": 1}),
+                 ["origin/main", "main"], _recs({}, {}, 1)),
                 ("origin/main's records, and the local main's status, which moved lists", (remote,), (local,),
                  ["origin/main", "main"], ["origin/main", "main"],
-                 {"base": {"U-1": ["main"], "U-3": ["main"]}, "refs": docs_r, "examined": 1})):
+                 _recs({"U-1": ["main"], "U-3": ["main"]}, docs_r, 1))):
             code, out, err = _with("_git", failing(answer, records_of, status_of),
                                    lambda: _moved(top, *ids, records=True))
             _eq((code, err), (0, ""), "%s, %d: the read goes on" % (what, k))
@@ -10785,7 +11006,7 @@ def case_moved_records_unreadable_base(tmp):
     _fx(other, "push", "-q", "origin", "main")
     _fx(top, "fetch", "-q", "origin")
     _fx(top, "switch", "-q", "w")
-    _eq(_moved_records(top, "U-1", "U-2"), {"base": {"U-1": ["origin/main"]}, "refs": {}, "examined": 0},
+    _eq(_moved_records(top, "U-1", "U-2"), _recs({"U-1": ["origin/main"]}, {}, 0),
         "origin/main read: it moved U-1 and holds its record")
     moving = _fx(top, "rev-parse", "origin/main").strip()
     asked = ("ls-tree", "-z", "--full-tree", moving, "--", REC_TREE_PATH + "U-1.yml", REC_TREE_PATH + "U-2.yml")
@@ -10797,7 +11018,7 @@ def case_moved_records_unreadable_base(tmp):
             "moved": {"U-1": ["origin/main"]}, "unreadable": ["origin/main"],
             "base": _base_member(moved={"U-1": ["origin/main"]}, unreadable=["origin/main"],
                                  why={"origin/main": "git"}), "read": 0, "more": 0,
-            "names_outside_class": 0, "records": {"base": {}, "refs": {}, "examined": 0}}),
+            "names_outside_class": 0, "records": _recs({}, {}, 0)}),
             "origin/main in moved and base's moved, and in unreadable and base's unreadable, at once, %d" % k)
     # A base whose status read gave a cause keeps it where its records cannot be read either: main, on an orphan w,
     # untold, why merge-base -- never overwritten by the records read's git.
@@ -10827,6 +11048,429 @@ def case_moved_records_bad_args(tmp):
         code, out, err = _call(argv)
         _refused(code, out, err, WHY_USAGE)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (argv[:1] + argv[3:],))
+
+
+# ---- moved --records: every ref, refs outside the class, the other worktrees, the budgets ----
+
+RECORDS_KEYS = ("base", "refs", "examined", "unread", "outside_class", "worktrees", "unreadable_worktrees",
+                "worktrees_outside_class", "worktrees_unknown")
+
+
+def _recs(base=None, refs=None, examined=0, unread=0, outside_class=None, worktrees=None, unreadable_worktrees=(),
+          worktrees_outside_class=0, worktrees_unknown=None):
+    """moved --records' records member, its nine keys in their order."""
+    return {"base": dict(base or {}), "refs": dict(refs or {}), "examined": examined, "unread": unread,
+            "outside_class": dict(outside_class or {}), "worktrees": dict(worktrees or {}),
+            "unreadable_worktrees": list(unreadable_worktrees), "worktrees_outside_class": worktrees_outside_class,
+            "worktrees_unknown": worktrees_unknown}
+
+
+def _ref_run(top, n, holds, uid, start="main"):
+    """n refs, r000 to r<n-1>, r000 the newest, each a commit cut from `start` holding its tree, or, for each k in
+    `holds`, that tree with <uid>'s record added; HEAD stays where it was."""
+    head = _fx(top, "symbolic-ref", "--short", "HEAD").strip()
+    parent = _fx(top, "rev-parse", start).strip()
+    _fx(top, "switch", "-q", "-c", "held-tree", start)
+    _commit_record(top, uid, "the tree a held ref takes")
+    trees = (_fx(top, "rev-parse", start + "^{tree}").strip(), _fx(top, "rev-parse", "HEAD^{tree}").strip())
+    _fx(top, "switch", "-q", head)
+    _fx(top, "branch", "-q", "-D", "held-tree")
+    lines = []
+    for k in range(n):
+        commit = _fx(top, "commit-tree", trees[k in holds], "-p", parent, "-m", "r%03d" % k, date=1700001000 - k)
+        lines.append("create refs/heads/r%03d %s\n" % (k, commit.strip()))
+    _fx_in(top, "".join(lines).encode("ascii"), "update-ref", "--stdin")
+
+
+def _wt_order(top):
+    """The worktrees `git worktree list --porcelain -z` names, in its order, each path as moved decodes it."""
+    r = _git(top, "worktree", "list", "--porcelain", "-z")
+    return [os.fsdecode(f[len(b"worktree "):]) for f in r[1].split(b"\0") if f.startswith(b"worktree ")]
+
+
+def _in_order(top, *paths):
+    """`paths` in the order git lists them."""
+    return [p for p in _wt_order(top) if p in paths]
+
+
+def _counting(real, expire_at=None, sleep_on=None, sleep=0):
+    """A _git that logs each call made after moved's ref listing in state["after"], and ends the budget once the
+    `expire_at`-th of them has answered; it sleeps `sleep` seconds before a call `sleep_on(args)` picks."""
+    state = {"listed": False, "after": []}
+
+    def git(top_, *args):
+        if sleep_on is not None and sleep_on(args):
+            time.sleep(sleep)
+        r = real(top_, *args)
+        if state["listed"]:
+            state["after"].append(args)
+            if len(state["after"]) == expire_at:
+                _BUDGET["until"] = float("-inf")
+        elif args[0] == "for-each-ref":
+            state["listed"] = True
+        return r
+    return git, state
+
+
+def case_moved_records_past_sixty(tmp):
+    """F3-D1: --records reads every ref past its drops, not the first 60: of 61 refs, the 61st newest, r060, holds
+    U-2's record, and it is listed, every ref counted in examined, none unread. The status read keeps its caps: it
+    examines 60 and counts the 61st in more."""
+    top = _repo(tmp, _units(("U-2", "missing")))
+    _ref_run(top, 61, (60,), "U-2")
+    _eq(_moved_records(top, "U-2"), _recs(refs={"U-2": [{"ref": "r060", "ahead": True}]}, examined=61))
+    _eq(_moved_all(top, "U-2")["more"], 1, "the status read's caps stand")
+
+
+def case_moved_records_cap_counted(tmp):
+    """F3-D1: under RECORDS_REFS_CAP 3, of four refs each holding U-2's record, the three newest are read and the
+    fourth is counted in unread, its records unknown, and named nowhere. The cap counts the refs the read takes off the
+    listing, a merged one among them: with m0, at main's commit and newer than every r, it takes m0, r000 and r001,
+    leaves m0 out as merged, and counts two unread. Without the cap every ref is read."""
+    top = _repo(tmp, _units(("U-2", "missing")))
+    _ref_run(top, 4, range(4), "U-2")
+    held = [{"ref": "r%03d" % k, "ahead": True} for k in range(4)]
+    code, out, err = _with("RECORDS_REFS_CAP", 3, lambda: _moved(top, "U-2", records=True))
+    _eq((code, err), (0, ""), "exit 0")
+    _eq(_obj(out)["records"], _recs(refs={"U-2": held[:3]}, examined=3, unread=1), "three read, one counted")
+    _true("r003" not in out, "the fourth ref is named nowhere")
+    _fx(top, "update-ref", "refs/heads/m0", _fx(top, "rev-parse", "main").strip())
+    code, out, err = _with("RECORDS_REFS_CAP", 3, lambda: _moved(top, "U-2", records=True))
+    _eq((code, err, _obj(out)["records"]), (0, "", _recs(refs={"U-2": held[:2]}, examined=2, unread=2)),
+        "a merged ref among those the cap takes")
+    _eq(_moved_records(top, "U-2"), _recs(refs={"U-2": held}, examined=4), "no cap reached")
+
+
+def _records_budget_repo(tmp):
+    """A clone at <tmp>/top, HEAD on w, of an origin whose main then adds U-1's record, fetched three times, so that
+    origin/main's reflog holds several entries; the local main adds U-2's record and is not pushed; docs/r, cut from
+    w, adds U-2's record; worktree <tmp>/b, on wb at w's commit, holds U-1's record untracked; worktree <tmp>/d, on a
+    detached HEAD at docs/r, holds U-2's in its HEAD's tree. (top, b, d)"""
+    top, other = _cloned(tmp, _units(("U-1", "missing"), ("U-2", "missing")))
+    _fx(top, "branch", "w")
+    _commit_record(other, "U-1", "X1: origin adds U-1's record")
+    for k in range(3):
+        if k:
+            _note(other, "X%d: origin moves on" % (k + 1))
+        _fx(other, "push", "-q", "origin", "main")
+        _fx(top, "fetch", "-q", "origin")
+    _commit_record(top, "U-2", "the local main adds U-2's record, unpushed")
+    _fx(top, "switch", "-q", "-c", "docs/r", "w")
+    _commit_record(top, "U-2", "docs/r adds U-2's record")
+    _fx(top, "switch", "-q", "w")
+    b, d = os.path.join(tmp, "b"), os.path.join(tmp, "d")
+    _fx(top, "worktree", "add", "-q", "-b", "wb", b, "w")
+    _rput(b, "a record\n", "U-1")
+    _fx(top, "worktree", "add", "-q", "--detach", d, "docs/r")
+    return top, b, d
+
+
+def case_moved_records_budget_counted(tmp):
+    """R5, F2-D5, F3-D1. The base's and the local <base>'s records reads are under MOVED_BUDGET alone; the other
+    worktrees' and the refs' are inside RECORDS_BUDGET too, whose clock starts with the records read. So under
+    RECORDS_BUDGET 0 the two bases' records are read as without it, why gains nothing, worktrees_unknown is budget, and
+    both refs are counted in unread, none named. Under MOVED_BUDGET 0 no records read is made: each base stands in
+    base's unreadable, why git, its records unknown, and both refs are counted. Every call site after the listing is
+    checked against the budget: a budget ending once the k-th call after it has answered leaves exactly k, for every k.
+    Ending once the worktree listing answered, it lists both worktrees in unreadable_worktrees; once b's status
+    answered, b and d both; once docs/r's merged test, or its ls-tree, answered, docs/r and wb are counted, never
+    named. Ending inside the local main's reflog test leaves that undecided base's records unread: base's unreadable
+    names it, and records' base never does. A status read slower than RECORDS_BUDGET leaves the records read whole; a
+    records read whose base's own ls-tree is slower than it reads no worktree and no ref."""
+    top, b, d = _records_budget_repo(tmp)
+    both = _in_order(top, b, d)
+    whole = _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, refs={"U-2": [{"ref": "docs/r", "ahead": True}]},
+                  examined=1, worktrees={"U-1": [b], "U-2": [d]})
+    _eq(_moved_records(top, "U-1", "U-2"), whole, "unspent")
+    names = [json.dumps(n) for n in ("docs/r", "wb", b, d)]  # each as a JSON string: a ref's or a path's whole name
+    code, out, err = _with("RECORDS_BUDGET", 0, lambda: _moved(top, "U-1", "U-2", records=True))
+    _eq((code, err), (0, ""), "RECORDS_BUDGET 0: exit 0")
+    got = _obj(out)
+    _eq((got["base"], got["records"]), (_base_member(), _recs(base={"U-1": ["origin/main"], "U-2": ["main"]},
+                                                              unread=2, worktrees_unknown="budget")),
+        "RECORDS_BUDGET 0: both bases read, why nothing, every ref counted")
+    _true(not any(n in out for n in names), "RECORDS_BUDGET 0: no ref or worktree named")
+    real, calls = _git, []
+
+    def logged(top_, *args):
+        calls.append(args[0])
+        return real(top_, *args)
+    code, out, err = _with("MOVED_BUDGET", 0, lambda: _with("_git", logged, lambda: _moved(
+        top, "U-1", "U-2", records=True)))
+    _eq((code, err), (0, ""), "MOVED_BUDGET 0: exit 0")
+    got = _obj(out)
+    _eq((got["base"], got["records"]),
+        (_base_member(unreadable=["origin/main", "main"], why={"origin/main": "git", "main": "git"}),
+         _recs(unread=2, worktrees_unknown="budget")), "MOVED_BUDGET 0: no records read, every ref counted")
+    _eq(calls, ["rev-parse", "symbolic-ref", "rev-parse", "for-each-ref"], "MOVED_BUDGET 0: no call after the listing")
+    _true(not any(n in out for n in names), "MOVED_BUDGET 0: no ref or worktree named")
+    git, state = _counting(real)
+    _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+    after = state["after"]
+    asked = tuple(REC_TREE_PATH + uid + ".yml" for uid in ("U-1", "U-2"))
+    for what, test in (("a base's records ls-tree", lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked),
+                       ("the worktree listing", lambda c: c[:2] == ("worktree", "list")),
+                       ("a worktree's status", lambda c: "status" in c),
+                       ("a worktree's symbolic-ref", lambda c: c[:2] == ("symbolic-ref", "-q")),
+                       ("a detached worktree's ls-tree", lambda c: c[:4] == ("ls-tree", "-z", "--full-tree", "HEAD")),
+                       ("a ref's merged or ahead test", lambda c: c[:2] == ("merge-base", "--is-ancestor"))):
+        _true(any(test(c) for c in after), "the sweep's fixture reaches " + what)
+    for k in range(len(after)):
+        git, state = _counting(real, expire_at=k)
+        code, out, err = (_with("MOVED_BUDGET", 0, lambda: _with("_git", git, lambda: _moved(
+            top, "U-1", "U-2", records=True))) if k == 0 else _with("_git", git, lambda: _moved(
+                top, "U-1", "U-2", records=True)))
+        _eq((code, err, len(state["after"])), (0, "", k), "the budget ended after call %d of %d" % (k, len(after)))
+        _obj(out)
+
+    def ending(at, what, pick=max):  # the budget ending once the last call `at` picks -- or, with min, the first
+        git, state = _counting(real, expire_at=pick(i for i, c in enumerate(after) if at(c)) + 1)
+        code, out, err = _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+        _eq((code, err), (0, ""), what + ": exit 0")
+        return out, _obj(out)
+    ref, remote = (_fx(top, "rev-parse", n).strip() for n in ("docs/r", "origin/main"))
+    out, got = ending(lambda c: c[:2] == ("worktree", "list"), "after the worktree listing")
+    _eq(got["records"]["worktrees"], {}, "after the worktree listing: no worktree read")
+    _eq((got["records"]["unreadable_worktrees"], got["records"]["worktrees_unknown"], got["records"]["unread"]),
+        (both, None, 2), "after the worktree listing: both worktrees unreadable, both refs counted")
+    out, got = ending(lambda c: "status" in c, "after the first worktree's status", min)
+    _eq((got["records"]["worktrees"], got["records"]["unreadable_worktrees"]), ({}, both),
+        "after the first worktree's status: it and the next unreadable")
+    for what, at in (("docs/r's merged test", lambda c: c == ("merge-base", "--is-ancestor", ref, remote)),
+                     ("docs/r's ls-tree", lambda c: c == ("ls-tree", "-z", "--full-tree", ref, "--") + asked)):
+        out, got = ending(at, "after " + what)
+        _eq((got["records"]["refs"], got["records"]["examined"], got["records"]["unread"],
+             got["records"]["worktrees"]), ({}, 0, 2, {"U-1": [b], "U-2": [d]}), "after " + what)
+        _true(not any(n in out for n in names[:2]), "after %s: no ref named" % what)
+    out, got = ending(lambda c: c[:2] == ("reflog", "show"), "inside the reflog test")
+    _eq((got["base"]["unreadable"], got["base"]["why"], got["records"]["base"]),
+        (["origin/main", "main"], {"origin/main": "git", "main": "git"}, {}),
+        "the local main undecided: its records unread, named in records' base never")
+    slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-1] == BACKLOG_PATH  # the base's status read
+    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
+        top, "U-1", "U-2", records=True)))
+    _eq((code, err, _obj(out)["records"]), (0, "", whole), "a slow status read: the records clock not yet started")
+    slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked and c[3] != ref  # a base's records read
+    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
+        top, "U-1", "U-2", records=True)))
+    _eq((code, err, _obj(out)["records"]), (0, "", _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, unread=2,
+                                                          worktrees_unknown="budget")),
+        "a slow records read of the bases: the records clock started with it")
+
+
+def case_moved_records_outside_class_counted(tmp):
+    """F3-D2: a ref whose short name is outside the branch class -- x$(id), z$(id), m$(id), names git takes -- is
+    read as any ref is, and named nowhere: x$(id), holding U-1's record and a commit HEAD lacks, gives an entry ahead
+    true; z$(id), at HEAD's commit, which holds the record too, ahead false; m$(id), merged into the base, is left out
+    and examined counts it not. names_outside_class still counts all three. Where git cannot read x$(id)'s tree it is
+    counted in unread, named nowhere; a listing row outside its form is counted in names_outside_class and in unread."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    _fx(top, "switch", "-q", "-c", "x$(id)")
+    _commit_record(top, "U-1", "x$(id): U-1's record", date=1700000000)
+    _fx(top, "switch", "-q", "-c", "w", "main")
+    _commit_record(top, "U-1", "w: U-1's record", date=1700000100)
+    _fx(top, "update-ref", "refs/heads/z$(id)", "HEAD")
+    _fx(top, "update-ref", "refs/heads/m$(id)", "main")
+    entries = [{"ahead": False}, {"ahead": True}]
+    _eq(_moved_records(top, "U-1"), _recs(outside_class={"U-1": entries}, examined=2))
+    code, out, err = _moved(top, "U-1", records=True)
+    _eq((code, err, _obj(out)["names_outside_class"]), (0, "", 3), "names_outside_class counts all three")
+    _true(not any(s in out + err for s in ("$(", "x$", "z$", "m$")), "no name printed")
+    x, real = _fx(top, "rev-parse", "x$(id)").strip(), _git
+
+    def git(top_, *args):
+        if args == ("ls-tree", "-z", "--full-tree", x, "--", REC_TREE_PATH + "U-1.yml"):
+            return 128, b""
+        r = real(top_, *args)
+        if args[0] == "for-each-ref":
+            return r[0], r[1] + b"0123456789012345678901234567890123456789 refs/heads/odd\n"
+        return r
+    code, out, err = _with("_git", git, lambda: _moved(top, "U-1", records=True))
+    _eq((code, err), (0, ""), "x$(id) unreadable: exit 0")
+    got = _obj(out)
+    _eq((got["records"], got["names_outside_class"], got["unreadable"]),
+        (_recs(outside_class={"U-1": entries[:1]}, examined=2, unread=2), 4, []),
+        "x$(id) unreadable and an odd row, each counted, named nowhere")
+    _true(not any(s in out for s in ("$(", "x$", "odd")), "no name printed")
+
+
+def case_moved_records_blobless_hundredth(tmp):
+    """F3-D1, BL's blobless rule: in a --filter=blob:none clone, its source moved away, the 100th newest ref holds a
+    record whose blob the clone lacks: it is listed by its tree entry, and every ref is read."""
+    src = _repo(tmp, _units(("U-1", "missing")), "src")
+    _ref_run(src, 100, (99,), "U-1")
+    blob = _fx(src, "rev-parse", "r099:" + REC_TREE_PATH + "U-1.yml").strip()
+    _fx(src, "config", "uploadpack.allowFilter", "true")
+    clone = os.path.join(tmp, "blobless")
+    _fx(tmp, "-c", "protocol.file.allow=always", "clone", "-q", "--filter=blob:none", "file://" + src, clone)
+    os.rename(src, src + "-gone")
+    _true(_git(clone, "cat-file", "-e", blob)[0] != 0, "the clone lacks the record's blob")
+    _eq(_moved_records(clone, "U-1"), _recs(refs={"U-1": [{"ref": "origin/r099", "ahead": True}]}, examined=100))
+    _true(_git(clone, "cat-file", "-e", blob)[0] != 0, "nothing fetched")
+
+
+def case_moved_records_worktree_uncommitted(tmp):
+    """F3-D3: another worktree, <tmp>/wt on wb at main's commit and locked with a reason whose second line reads
+    prunable, holds U-1's record untracked, U-2's -- committed on main -- changed, and U-3's as an untracked
+    directory: each counts, by its path. A second, <tmp>/wt2, staged a rename of U-2's record to U-4's: both count. The
+    worktree --repo names holds U-4's untracked, and is not read -- nor where --repo is a link to it. A core.fsmonitor
+    hook the repository names never runs: the status is asked with core.fsmonitor=false. A worktree whose path is
+    outside the absolute-path class -- a newline, a byte that is not UTF-8, a bidirectional control -- is counted in
+    worktrees_outside_class, never read, never printed."""
+    four = (("U-1", "missing"), ("U-2", "missing"), ("U-3", "missing"), ("U-4", "missing"))
+    top = _repo(tmp, _units(*four))
+    _commit_record(top, "U-2", "main: U-2's record")
+    wt, wt2 = os.path.join(tmp, "wt"), os.path.join(tmp, "wt2")
+    _fx(top, "worktree", "add", "-q", "-b", "wb", wt)
+    _fx(top, "worktree", "lock", "--reason", "moved\nprunable", wt)
+    _rput(wt, "a record\n", "U-1")
+    with open(_rpath(wt, "U-2"), "ab") as fh:
+        fh.write(b"changed\n")
+    os.makedirs(_rpath(wt, "U-3"))
+    open(os.path.join(_rpath(wt, "U-3"), "x"), "w").close()
+    _fx(top, "worktree", "add", "-q", "-b", "wb2", wt2)
+    _fx(wt2, "mv", REC_TREE_PATH + "U-2.yml", REC_TREE_PATH + "U-4.yml")
+    _rput(top, "a record\n", "U-4")
+    ids = ("U-1", "U-2", "U-3", "U-4")
+    want = _recs(base={"U-2": ["main"]}, worktrees={"U-1": [wt], "U-2": _in_order(top, wt, wt2), "U-3": [wt],
+                                                    "U-4": [wt2]})
+    _eq(_moved_records(top, *ids), want, "each record in another worktree")
+    link = os.path.join(tmp, "link")
+    os.symlink(top, link)
+    _eq(_moved_records(link, *ids), want, "--repo a link to its worktree")
+    hook, ran = os.path.join(tmp, "fsmonitor-hook"), os.path.join(tmp, "fsmonitor-ran")
+    with open(hook, "w", encoding="utf-8") as fh:
+        fh.write("#!/bin/sh\necho ran >> '%s'\n" % ran)
+    os.chmod(hook, 0o755)
+    _fx(top, "config", "core.fsmonitor", hook)
+    _eq(_moved_records(top, *ids), want, "core.fsmonitor naming a hook")
+    _true(not os.path.exists(ran), "the fsmonitor hook never ran")
+    _fx(top, "config", "--unset", "core.fsmonitor")
+    hostile = [os.path.join(tmp, "hostile-" + s) for s in ("nl\nx", "\udcff", "\u202ex")]
+    for k, path in enumerate(hostile):
+        _fx(top, "worktree", "add", "-q", "-b", "h%d" % k, path)
+        _rput(path, "a record\n", "U-1")
+    real, tops = _git, []
+
+    def git(top_, *args):
+        tops.append(top_)
+        return real(top_, *args)
+    code, out, err = _with("_git", git, lambda: _moved(top, *ids, records=True))
+    _eq((code, err, _obj(out)["records"]), (0, "", dict(want, worktrees_outside_class=3)), "three outside the class")
+    _true(not any(p in tops for p in hostile), "none of them read")
+    _true("hostile" not in out, "none of them printed")
+
+
+def case_moved_records_worktree_detached(tmp):
+    """F3-D3: a worktree on a detached HEAD whose commit, on no ref, holds U-1's record counts; one detached at main,
+    holding none, does not; one on a branch that committed U-2's record does not -- that record is on a ref, which the
+    refs read lists."""
+    top = _repo(tmp, _units(("U-1", "missing"), ("U-2", "missing")))
+    _fx(top, "switch", "-q", "-c", "gone")
+    _commit_record(top, "U-1", "a record a detached HEAD alone holds")
+    oid = _fx(top, "rev-parse", "HEAD").strip()
+    _fx(top, "switch", "-q", "main")
+    _fx(top, "branch", "-q", "-D", "gone")
+    d, e, f = (os.path.join(tmp, n) for n in "def")
+    _fx(top, "worktree", "add", "-q", "--detach", d, oid)
+    _fx(top, "worktree", "add", "-q", "--detach", e, "main")
+    _fx(top, "worktree", "add", "-q", "-b", "wf", f, "main")
+    _commit_record(f, "U-2", "wf: U-2's record")
+    _eq(_moved_records(top, "U-1", "U-2"),
+        _recs(refs={"U-2": [{"ref": "wf", "ahead": True}]}, examined=1, worktrees={"U-1": [d]}))
+
+
+def case_moved_records_worktree_merged_uncounted(tmp):
+    """F3-D3: three worktrees, each on a branch at main's commit, hold the merged record of U-1 unchanged: none
+    counts, the ordinary layout a branch resumes in; the base names the record."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    _commit_record(top, "U-1", "main: U-1's record, merged")
+    for name in ("w1", "w2", "w3"):
+        _fx(top, "worktree", "add", "-q", "-b", name, os.path.join(tmp, name))
+    _eq(_moved_records(top, "U-1"), _recs(base={"U-1": ["main"]}))
+
+
+def case_moved_records_worktree_unreadable(tmp):
+    """F3-D3, R6: a worktree git cannot answer for is listed in unreadable_worktrees, never read as holding none --
+    its .git file unreadable (where the mode binds); one locked inside --repo's own tree, its .git file gone, which git
+    would answer for from --repo's repository but for GIT_CEILING_DIRECTORIES; one under a directory whose name holds
+    a colon, which no ceiling can name, asked nothing; and, by a forced answer, a status, a symbolic-ref or a detached
+    HEAD's ls-tree exiting 128, not answering, or answering outside its form. A worktree marked prunable, its .git file
+    gone, is skipped, asked nothing, and so is a bare repository's entry. A listing that exits 129, as git before 2.36
+    does on -z, does not answer, or answers outside its form, makes worktrees_unknown git."""
+    top = _repo(tmp, _units(("U-1", "missing")))
+    a, p, c = os.path.join(tmp, "a"), os.path.join(tmp, "p"), os.path.join(tmp, "c:d", "w")
+    inner = os.path.join(top, "inner", "l")
+    for k, path in enumerate((a, p, c, inner)):
+        _fx(top, "worktree", "add", "-q", "-b", "w%d" % k, path)
+    os.remove(os.path.join(p, ".git"))
+    _true(b"prunable" in _git(top, "worktree", "list", "--porcelain")[1], "p marked prunable")
+    _fx(top, "worktree", "lock", inner)
+    os.remove(os.path.join(inner, ".git"))
+    os.chmod(os.path.join(a, ".git"), 0)
+    try:
+        try:
+            open(os.path.join(a, ".git"), "rb").close()
+            binds = False
+        except PermissionError:
+            binds = True
+        real, tops = _git, []
+
+        def git(top_, *args):
+            tops.append(top_)
+            return real(top_, *args)
+        code, out, err = _with("_git", git, lambda: _moved(top, "U-1", records=True))
+        _eq((code, err), (0, ""), "exit 0")
+        want = _in_order(top, *((a, inner, c) if binds else (inner, c)))
+        _eq(_obj(out)["records"], _recs(unreadable_worktrees=want), "each listed unreadable, the prunable one skipped")
+        _true(c not in tops and p not in tops, "the colon's worktree and the prunable one asked nothing")
+    finally:
+        os.chmod(os.path.join(a, ".git"), 0o644)
+    top = _repo(tmp, _units(("U-1", "missing")), "forced")
+    _fx(top, "switch", "-q", "-c", "gone")
+    _commit_record(top, "U-1", "a record a detached HEAD alone holds")
+    oid = _fx(top, "rev-parse", "HEAD").strip()
+    _fx(top, "switch", "-q", "main")
+    _fx(top, "branch", "-q", "-D", "gone")
+    g = os.path.join(tmp, "g")
+    _fx(top, "worktree", "add", "-q", "--detach", g, oid)
+    _eq(_moved_records(top, "U-1"), _recs(worktrees={"U-1": [g]}), "g read")
+    held = real(g, "ls-tree", "-z", "--full-tree", "HEAD", "--", REC_TREE_PATH + "U-1.yml")[1]
+    for what, pick, answers in (
+            ("status", lambda a_: "status" in a_, ((128, b""), None, (0, b"?? other/U-1.yml\0"),
+                                                    (0, b"?? " + (REC_TREE_PATH + "U-1.yml").encode("ascii")),
+                                                    (0, b"R  " + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")),
+                                                    (0, b"Z  " + (REC_TREE_PATH + "U-1.yml\0").encode("ascii")))),
+            ("symbolic-ref", lambda a_: a_[:1] == ("symbolic-ref",), ((128, b""), None)),
+            ("ls-tree", lambda a_: a_[:4] == ("ls-tree", "-z", "--full-tree", "HEAD"),
+             ((128, b""), None, (0, held + b"x"), (0, held.replace(b"U-1.yml", b"U-9.yml"))))):
+        for k, answer in enumerate(answers):
+            def forced(top_, *args, pick=pick, answer=answer):
+                return answer if top_ == g and pick(args) else real(top_, *args)
+            code, out, err = _with("_git", forced, lambda: _moved(top, "U-1", records=True))
+            _eq((code, err, _obj(out)["records"]), (0, "", _recs(unreadable_worktrees=[g])),
+                "%s answering %d: g unreadable" % (what, k))
+    for k, answer in enumerate(((129, b""), None, (0, b"junk\0\0"), (0, b"worktree " + g.encode() + b"\0"),
+                                (0, b"worktree " + g.encode() + b"\0\0\0"), (0, b""))):
+        def forced(top_, *args, answer=answer):
+            return answer if args[:2] == ("worktree", "list") else real(top_, *args)
+        code, out, err = _with("_git", forced, lambda: _moved(top, "U-1", records=True))
+        _eq((code, err, _obj(out)["records"]), (0, "", _recs(worktrees_unknown="git")), "the listing %d" % k)
+    seed = _repo(tmp, _units(("U-1", "missing")), "seed")
+    bare, lw = os.path.join(tmp, "bare.git"), os.path.join(tmp, "lw")
+    _fx(tmp, "clone", "-q", "--bare", seed, bare)
+    _fx(bare, "worktree", "add", "-q", lw, "main")
+    _true(any(f == b"bare" for f in _git(lw, "worktree", "list", "--porcelain", "-z")[1].split(b"\0")),
+          "the listing holds a bare entry")
+    _eq(_moved_records(lw, "U-1"), _recs(), "a bare repository's entry skipped")
+
+
+def case_moved_records_caps_pinned(tmp):
+    """R5: batch 1's constants hold the plan's values, and the status read's caps and the per-call timeout stand."""
+    _eq((MOVED_BUDGET, REFLOG_CAP, RECORDS_REFS_CAP, RECORDS_BUDGET), (240, 100, 2000, 20), "batch 1's constants")
+    _eq((EXAMINE_CAP, READ_REFS_CAP, GIT_TIMEOUT), (60, 20, 30), "the status read's caps, and GIT_TIMEOUT")
 
 
 # moved's stdout without --records over _records_repo with a bad-shape branch, taken from the script at c973ad798,
@@ -10920,9 +11564,14 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
-         case_moved_records_base_and_refs, case_moved_records_ahead_false, case_moved_records_merged_ref_left_out,
-         case_moved_records_unkept_ref_seen, case_moved_records_any_object, case_moved_records_one_ls_tree_per_ref,
-         case_moved_records_unreadable_base, case_moved_records_bad_args, case_moved_without_records_unchanged)
+         case_moved_records_past_sixty, case_moved_records_cap_counted, case_moved_records_budget_counted,
+         case_moved_records_outside_class_counted, case_moved_records_blobless_hundredth,
+         case_moved_records_worktree_uncommitted, case_moved_records_worktree_detached,
+         case_moved_records_worktree_merged_uncounted, case_moved_records_worktree_unreadable,
+         case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
+         case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
+         case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
+         case_moved_without_records_unchanged)
 
 
 def selftest():
