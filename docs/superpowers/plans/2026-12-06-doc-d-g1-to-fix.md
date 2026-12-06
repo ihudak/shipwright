@@ -1,0 +1,1499 @@
+# DOC-D-G1 to-fix batch — eight entries in four releases — Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Revision 1 (2026-12-06)**, written from the design's approved revision 4.
+
+**Goal:** Fix eight of DOC-D-G1's ten to-fix entries in four `docs-workflows` releases: `edit` signals its one restore case by an exit code; the backlog runs fetch `origin` once and read every ref, worktree and unreadable base they can; a drafted page reaches a repository's navigation file; `/docs-write` drafts a release version's *What's new* page from its drafts; and `/docs-verify` retargets a renamed step, removes a gone one, and takes an attested answer for a claim no walk can observe.
+
+**Architecture:**
+- `plugins/docs-workflows/scripts/backlog-lines.py` (BL) stays the one tested reader and writer of the backlog, a walkthrough and a record. It also becomes the one reader of a navigation file's entries and of a release's drafts, and the writer of a release page:
+  - `moved` gains `base.presumed`, `base.why` and `base.dropped`, a whole-call budget, and a records read over every ref and worktree;
+  - `edit` exits 5;
+  - new verbs: `nav-test`, `nav-added`, `release-drafts`, `release-page`, `walk-retarget`, `walk-remove`, `walk-restore` and `walk-attest`.
+- The three commands (`/docs-write`, `/docs-verify`, `/docs-capture`) and their shared references (BR, FH, UB, EC, BF) cite those verbs by their exits and JSON, never by their prose.
+- `workflows-core` takes two prose patches: BRUN's consumer list in batch 1, and the GIT-G1 edits and the family map in batch 3.
+
+**Tech Stack:** markdown prose that agents execute; one Python 3 stdlib script with `--selftest`; generated reference parts (`python3 scripts/reference-parts.py generate`); the repository's gates.
+
+**Spec:** `docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, revision 4 (`c91806d80`), approved by the maintainer on 2026-12-06 (`30ab75b93`). It is cited as *F1*…*F8* and *F<n>-D<m>*, *MD1*…*MD9*, *the N6 ruling*, and by its abbreviations unchanged: TF, P, S2, S3, DW, DV, DC, RN, AUD, BL, BR, UB, EC, BF, CM, FH, GL, KD, RNT, ST, PS, FG, WC, PH, BRUN, BKR, BKM, RAT. Its *Departures*, *Residuals*, *The GIT-G1 edits*, *Sweeps and budgets* and *Release shape* bind every task.
+- **Model of shape:** `docs/superpowers/plans/2026-11-28-doc-d-g1-docs-capture.md` (sp3's plan).
+- **The design is the authority.** A decision it states is not repeated here, only cited. This plan adds what a builder cannot decide alone; *Rulings* lists each choice the design left open.
+
+**Execution:** subagent-driven, batch by batch.
+- Opus implements every task but the three measurements (Tasks 1.1, 2.1, 4.1), which the controller runs itself.
+- **[security-sensitive]** tasks get their first review from Fable, and any re-review of a fix round from Opus.
+- **[mechanical]** tasks are reviewed by Opus.
+- Each batch ends with a whole-branch review by Fable against the design and this plan, then an independent Opus review of the whole diff before its pull request (the family's review routine).
+- **A task's implementer reads only that task and *Global Constraints*.** So every value a task needs is in the task, *Shared names* or *Exact copy*.
+- The progress file is `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/progress.md` (git-ignored). The measurements record there, and in their batch's commit message.
+
+**Batches** (the design's *Release shape*). Each batch is its own branch, pull request and release, in its own worktree. Versions are plan-time expectations, re-derived at landing (*Release*).
+
+| Batch | Entries | Branch | Worktree | Release (plan time: `main` at `972a09075` holds `docs-workflows` 1.50.1, `workflows-core` 1.109.5, `dev-workflows` 4.72.9) |
+|---|---|---|---|---|
+| 1 | F1, F2, F3 | `feat/doc-d-g1-to-fix-b1`, cut in this worktree from `feat/doc-d-g1-to-fix`, so the design and this plan land with it; `origin/main` merged in first | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix` | `docs-workflows` 1.51.0; `workflows-core` 1.109.6 |
+| 2 | F4, F5 | `feat/doc-d-g1-to-fix-b2`, from `origin/main` after batch 1 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b2` | `docs-workflows` 1.52.0 |
+| 3 | F6 | `feat/doc-d-g1-to-fix-b3`, from `origin/main` after batch 2 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b3` | `docs-workflows` 1.53.0; `workflows-core` 1.109.7 |
+| 4 | F7, F8 | `feat/doc-d-g1-to-fix-b4`, from `origin/main` after batch 3 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b4` | `docs-workflows` 1.54.0 |
+
+`dev-workflows` 4.72.9 is unchanged: no batch edits a file under `plugins/dev-workflows/`. A sweep that finds a false sentence there releases a patch of it (*Release*).
+
+**Base:** `30ab75b93`, this branch: the design's commits on `main` at `745c8d5c3`. Every `file:line` the design and this plan cite is at `745c8d5c3`. Between `745c8d5c3` and `972a09075` (`origin/main` at plan time, #249, the repository's rename), only these changed: `CLAUDE.md` (35,845 → 35,839), each plugin's `plugin.json`, `CHANGELOG.md` and `docs/getting-started.md`, `README.md` and `marketplace.json`. No other cited line moved. **Locate every site by its quoted phrase**; a line number is a finding aid.
+
+**The GIT-G1 edits**, all in batch 3, each re-derived at batch 3's landing (*Exact copy*, *The GIT-G1 edits*):
+
+| # | Site | Kind | Task |
+|---|---|---|---|
+| 1 | PH:472, §4.0's register row for `release-notes.md` | approved by name | 3.6 |
+| 2 | RN:791, `/release-notes`' decline line | approved by name | 3.6 |
+| 3 | RN:786, the sentence introducing the decline line | truth edit, standing approval | 3.6 |
+| 4 | PH:435, §4.0's class table, its *advisory* row | truth edit, standing approval; regenerates `reference-parts/phase-handoff/handoff-to-main.md` | 3.6 |
+
+---
+
+## Global Constraints
+
+### What is not ours
+
+- **Never edited:**
+  - `workflows-core:specs-repo-git` and `.claude/rules/workflows-core-git.md`;
+  - every agent of `workflows-core`, `code-scanner` and `doc-location-finder` included (the design's non-goals);
+  - `phase-handoff.md` save edits 1 and 4, and its generated parts save the regeneration edit 4 needs;
+  - `commands/release-notes.md` save edits 2 and 3;
+  - `.github/`;
+  - the backlog's `schema_version`.
+- **Left as they stand** (the design's *Left as they stand*): PH §5 rule 2's named readers (PH:692); SRG; the register's other rows. Batch 3's pull request names them.
+- **Any other GIT-G1 sentence a step finds false** gets a truth-only edit under the standing approval, named in the pull request with its before and after. Anything that adds a rule or changes a class goes to the controller as a question and is not edited.
+- **No new command, agent, reference file, hook, skill or environment variable.** So `CLAUDE.md`'s counts do not move, and `check-questions` stays at 40.
+
+### Repository rules
+
+- **Prose is executed.** Every sentence an agent reads is true in the release that ships it, so a batch never names a later batch's behaviour. Batch 4's F7 sentences never name an attestation until F8 ships.
+- **Shell commands in prose:**
+  - every git call takes `-C '<top>'`, or `git -C "$SPECS_PATH"`;
+  - each value is single-quoted, with `'` written `'\''`, and options end with `--`;
+  - a pathspec built from data takes `':(literal)<path>'`.
+- **Data reaches an inline `python3 -I -c` program only as a single-quoted argument**, and a program in a list item sits in a fenced block.
+- **No agent-returned or walker-typed text is retyped by the orchestrator into a file a verb reads**, beyond the answer files the walk already writes with the Write tool and holds by DV's answer test (DV:554-581). Every other file a verb reads is written by a program.
+- **Resolve identifiers against a known set; never parse one out of free text:**
+  - a version, against `release-drafts`' heading list;
+  - a step or an attestation entry, against the last `walk-check`'s numbers;
+  - a navigation row, against F4-D1's table;
+  - a base, against `moved`'s `base` member, never a printed name.
+- **P-D4 holds: one prose copy.** The phrases a gate or a recipe reads stay literal in each command body. These are unchanged by this plan: the core-references preamble, the load-by-part paragraph, **Load the question rules.**, `strip-run-flags`, `emit-cost`, the relay sentence.
+- **`grep` here is ugrep, so every count uses `command grep`.** A count is taken before and after each edit, wrap-insensitively, over refinement 4's scope (`.claude/rules/claim-sweep.md`).
+- **User pages** (`plugins/*/docs/**`, READMEs):
+  - no `§`, no `F<n>-D<m>`, `MD<n>` or `<plugin>:<reference>` (check 25);
+  - a table cell at most 200 characters (check 6);
+  - a page naming a command links its page (check 28).
+
+  Every claim on a page is derived from the command or reference that runs it.
+- **Ids.** No dash-form requirement id. Every executed regex uses `[0-9]`, never `\d`.
+- **Commits.** Run `git branch --show-current` immediately before each commit, expecting the batch's branch. Never `git checkout`, never a bare `git stash`. Each message ends with the committing session's attribution lines.
+- **Lessons carried from sp2 and sp3:**
+  - a `choices:` label that asks for text says `(you'll be prompted …)` (check 12); every array in *Exact copy* is already in that form;
+  - a held call names its cause by stdout and exit, never stderr;
+  - each task that reads a person's file builds one CRLF fixture.
+
+### Gates
+
+**The per-task chain**, from the batch's worktree root, a subset of `.github/workflows/validate-catalog.yml`'s `run:` steps in their order (`CLAUDE.md`, *Running the gates*). Read the printed value:
+
+```bash
+set -o pipefail; python3 scripts/validate-catalog.py && ./scripts/check-id-grammar.sh --root . && ./scripts/check-id-grammar.sh --baseline && python3 scripts/reference-parts.py check-parts && python3 scripts/reference-parts.py check-citations && python3 scripts/reference-parts.py check-questions && python3 scripts/reference-parts.py check-branch-check && ./scripts/check-docs.sh --root . && python3 plugins/docs-workflows/scripts/backlog-lines.py --selftest && claude plugin validate .; echo "EXIT=$?"
+```
+
+**The mermaid gate, locally**, on a committed tree, for every task that edits a mermaid block or a page holding one:
+
+```bash
+export NVM_DIR="$HOME/.config/nvm"; . "$NVM_DIR/nvm.sh"
+m=$(command mktemp -d -p '<the session scratchpad>') && git -C '<worktree>' archive HEAD | tar -x -C "$m" && cd "$m" && git init -q && git add -A && npm ci --prefix scripts/mermaid --ignore-scripts --no-audit --no-fund && node scripts/mermaid/check-mermaid.mjs --selftest && node scripts/mermaid/check-mermaid.mjs --root .; echo "EXIT=$?"
+```
+
+**The full CI list**, in each close task: every `run:` step of `.github/workflows/validate-catalog.yml`, in order, as one `&&` chain. Copy the two multi-line blocks (the session-cost window splitter, and the copied-scripts `cmp` loop) from the file as they stand, and run the mermaid steps as above.
+
+**Expected:**
+- `EXIT=0`;
+- `validate-catalog` prints `0 error(s), 0 warning(s)`;
+- `check-questions` prints 40, in every batch;
+- `backlog-lines.py --selftest` prints `selftest: <n> passed`:
+  - 216 at base;
+  - 235 after batch 1 (Task 1.3 adds 9, Task 1.4 adds 10);
+  - 252 after batch 2 (Task 2.2 adds 17);
+  - 273 after batch 3 (Task 3.1 adds 14, Task 3.2 adds 7);
+  - 295 after batch 4 (Task 4.2 adds 11, Task 4.4 adds 11); 284 where F8-D3's stop fires.
+
+  A task that lands more or fewer cases than its list names says why in its report, and every later expected count moves with it.
+
+**Notes:**
+- Every count is re-derived at landing, since a fix batch on `main` can add cases.
+- `--baseline` runs alone, never with `--root .`.
+- A task editing a reference that loads by part runs `python3 scripts/reference-parts.py generate` first, and never hand-edits a generated file.
+- `check-docs` takes about four minutes.
+
+### Traces
+
+**Command prose is tested by traced runs.** No harness executes a command's prose, so each fixture is a scenario trace in the task report:
+- the input;
+- each deciding sentence, quoted as `file:line`;
+- the outcome;
+- any step no sentence decides, which is a defect fixed in that task.
+
+A trace that needs git behaviour (a shallow clone, a force-push, a second worktree, a refused commit) builds a throwaway repository under the session's scratchpad and quotes the commands and their output. A trace that needs an agent's return simulates it with a held file and says so.
+
+Traces are named by family:
+- **T-B** the base read;
+- **T-K** the records read;
+- **T-N** navigation;
+- **T-W** a *What's new* page;
+- **T-S** a step retargeted or removed;
+- **T-T** an attestation.
+
+**Each later batch re-runs every earlier batch's traces** in its close task (the design's *Fixtures, as traced runs*).
+
+### Release (every batch)
+
+- Merge `origin/main` first, never rebase. Take the next free versions above `main` at landing; the pull request that lands second takes the next free ones.
+- Date each CHANGELOG section on landing day (UTC).
+- Release every plugin whose files change, as a patch where only pages or prose change.
+- The `docs-workflows` description (896 characters) stays as it is: no batch makes a sentence of it false. Each close task re-reads it against its batch.
+- `.claude/rules/plugin-updates-coupling.md` takes the batch's bullets (*Exact copy*, *Coupling*). Batch 2 adds none.
+- **TF.** Each fixed entry is deleted in its batch's release commit, the commit that ships its fix; each residual moves to *Accepted — known, not to fix* in that commit (MD9). The DOC-D-G1 section's opening paragraph gains the batch's sentence (*Exact copy*, *The to-fix updates*).
+- **The superseded decisions.** Each earlier design keeps its text; the batch whose release supersedes a decision adds one dated line under it (*Exact copy*). The pages task makes them.
+
+### The sweep (every batch)
+
+**By subject**, over refinement 4's scope: `plugins/` (every `CHANGELOG.md` included, where a hit is history and stays), the root `README.md`, `CLAUDE.md`, `.claude/rules/` and `docs/maintainers/`. Count each literal string changed before and after (refinements 7 and 8). A phrase hit dispositions its whole paragraph (refinement 1). The design's rows are the start, never the set:
+
+| Batch | Subject | Known sites | Count before and after |
+|---|---|---|---|
+| 1 | what the caller of `edit` matches to restore the backlog | FH §6.4, DW:372, DV:77, DC:1840, DC:1857, DW:527, DV:1250, DC:2037, BL's docstring and self-test, BKR:15 | `matched whole` where it names `edit`'s stderr line (5 at base: FH:192, BL:418, DW:372, DV:77, DC:1840 → 0; every other hit is another subject and stays); `undo failed on its own write` (in BL and FH → BL alone); `the one §6.4 quotes` (3 → 0); `exited anything but 5` (0 → 3) |
+| 1 | whether a backlog run fetches | BR:95 (kept), FH:151, FH:161 (both sites), BRUN:5, the three docs pages | `nothing here fetches` (→ 0); `as last fetched` (each hit read); `backlog-run` in BRUN (0 → 1) |
+| 1 | which refs and worktrees `moved --records` reads, and how many | BL:93-104, DC:23 of the `/docs-capture` page, its *Limits*, DW:136, S3:534's history line | `first 60` and `60 newest` (each hit read; outside history → 0 where it names the records read) |
+| 1 | the caps on the base's read | BL:52, :69, :464-465 | `within a kept ref's limits` (each hit read) |
+| 2 | who reads `documentation_paths` | PS:140, KD §1, three docs pages | `Only the commit scan reads it` (1 → 0); `Nothing else reads it` (→ 0) |
+| 2 | where a drafted page's navigation entry goes | DW:172, UB:40, the `/docs-write` page | `the repository's own navigation decides` (each hit read); `page or navigation config` (UB, → `navigation file` form) |
+| 2 | the family's documentation paths | KD:36-63 | `_data/navigation.yml` and `sidebars.json` in KD (0 → 1 each, per row shipped) |
+| 3 | who renders a *What's new* page, and how many per release | ST:73 (whole paragraph), ST §3.10, CM:33, `ia-planner`:48, DW:100, DV:156, DC:126, the route page, RAT:759 | `pasted by hand` (→ 0 outside history); `one per major version` (→ 0 outside history); `DOCS_WRITE_RELEASE_UNIT` (→ 0 outside history) |
+| 3 | which specs documents a backlog run reads | BKR:19, BR §3 and §8, DW:519, RAT:759 | `one kind of specs document` (→ 0 outside history) |
+| 3 | the readers of `release-notes.md` | PH:435, PH:472, RN:786, RN:791, RNT §1, `.claude/rules/release-notes.md`:35, `workflows-core/docs/family-map.md`:169 | `the two readers` (1 → 0); `docs-write` in PH (0 → 2) |
+| 3 | a release surface's title | `agents/docs-auditor.md`:72, its handoff, `agents/ia-planner.md`:42 | `what a reader would call it` (each hit read) |
+| 4 | who changes an existing walkthrough step, and whether a copy is taken | S2's Goal 3, EC:164, DV:220, DV:418, DV:520, DV:824, WC's *Hard rules*, BL:426-427, BF:148 ("is mended by hand first"), the `/docs-verify` page | `never a step rewritten, renumbered or removed` (→ 0); `no copy of a walkthrough is taken` (1 → 0) |
+| 4 | what `verified` asserts for a user page | EC:23, EC:63, BF:113, BF:119, BF:132, BKR:21, the route's step 6 | `observed in a walk` (each hit read); `observed or attested` (0 → each site) |
+| 4 | what sends a user unit to the unresolved exit, and the token's cases | DV:155, DV:220, DV:518, BF:148, BKR:21, FH:178, FH:222, the `/docs-verify` page's *Limits* | `takes no token` and `writes no token` (each hit read, each gaining the *Can't tell* end) |
+| 4 | a walkthrough's top-level keys and step count | EC:114-115, EC:137, EC:196, BL:222, DV:174, DV:430, WC:49, WC:151, DC:1700 | `1 to 200 steps` (each hit read); `less two keys` (→ `less three`) |
+| 4 | what a `coverage` entry carries | UB:114, UB:176, UB:190, UB:196, UB:286, WC's *Output* | `carries no steps` (→ 0) |
+
+**The exclusivity probe** (refinement 3) runs over "only", "never", "no command", "by hand", "pasted", "reads only", "the two readers", "the one", "is refused" and "this release".
+
+### Budgets
+
+Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`. Every task that edits one of these files measures it before and after; a rules file above 20,000, or `CLAUDE.md` above 36,000, stops the task.
+
+| File | Now | Expected growth | Plan |
+|---|---|---|---|
+| `CLAUDE.md` | 35,839 | +21 for the BKM split (row :99), +10 for the coupling rotation (row :118) | 35,870 at the end; no other edit |
+| BKR | 17,592 | about +900 over batches 1, 3 and 4 | under 20,000 |
+| BKM | 19,378 | about +850: each command's map line grows in batches 1 to 4 | **the BKM split** (below) |
+| `.claude/rules/docs-workflows.md` | 19,416 | about +190 for the split's two pointers | under 20,000; any other growth measured first |
+| `.claude/rules/release-notes.md` | 11,724 | about +80 (batch 3) | under |
+| `.claude/rules/plugin-updates-coupling.md` | 18,747 | +~600 (batch 1), +~1,200 (batch 3), +~600 (batch 4) | **the coupling rotation** (below), in batch 3 |
+| `.claude/rules/workflows-core-git.md` | 19,763 | none | not edited |
+
+**The BKM split**, run first by whichever task's BKM edit would carry BKM past 20,000 (expected in batch 3 or 4):
+- Create `.claude/rules/docs-workflows-backlog-map-2.md` with BKM's `paths:`. Its body is a title, one paragraph saying it continues BKM, and `## Workflow map` with a fenced block holding BKM's `/docs-capture` map line and its two caller lines (`skeleton-planner`, `capture-reader`), byte for byte (*Exact copy*, *The BKM split*).
+- Delete those three lines from BKM, and point to the new file from BKM's opening paragraph, BKR:11, `.claude/rules/docs-workflows.md`:13 and :31, and `CLAUDE.md`:99 (*Exact copy*).
+- **The gate on the new file is `validate-catalog`'s `paths:` check.** A Read of a rules file made in the same session proves nothing.
+
+**The coupling rotation**, in batch 3's release task, before its two bullets (the file would pass 20,000 with them):
+- Create `.claude/rules/plugin-updates-coupling-history-10.md`, holding the coupling file's oldest bullet, `workflows-core` 1.108.0 (line 16, 4,594 characters), byte for byte.
+- Point to it from the coupling file's :10, `plugin-updates.md`:24 and `CLAUDE.md`:118; `read all ten` and `Read all ten` become `eleven` (*Exact copy*, *The coupling rotation*).
+- Expected: the coupling file at about 14,150 before batch 3's bullets, and about 16,550 after batch 4's.
+
+### Shared names (every task uses these, exactly)
+
+**Classes** — BR §3's, unchanged: `UNIT_ID`, `ARTIFACT_PATH`, `OBJECT_ID`, the branch class, `rel-path`, `abs-path`, the containment test. New:
+- **`VERSION`** — `^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, ASCII (F6-D2), in BR §3 and BL alike.
+- **A class word** — one of `rationale`, `off-screen`, `timing`, `other-role`, `precondition` (F8-D1). Classes 1 to 3, the attestable ones, are the first three.
+- **A navigation row** — one of `pages`, `summary`, `jekyll-data`, `sidebars-json` (F4-D1's four candidates, as Task 2.1 confirms them), plus `profile` (a `documentation_paths` file: every shipped row's forms) and `nav-config` (an existing `nav:` config, R8).
+
+**`<plugin root>`** is the value `${CLAUDE_PLUGIN_ROOT}` arrives as in the command's body (BR:19). **`<top>`**, **`<base>`**, **`<default-ref>`** and **`<scratch>`** are as sp1 to sp3 define them (BR §4, §9).
+
+**The script's constants** (BL, module level; a self-test case lowers one by `_with`, never by an environment variable):
+
+| Name | Value | Rule |
+|---|---|---|
+| `MOVED_BUDGET` | 240 (seconds) | F2-D5, checked before each git call `moved` makes |
+| `REFLOG_CAP` | 100 (entries) | F2-D3 |
+| `RECORDS_REFS_CAP` | 2000 (refs) | F3-D1 |
+| `RECORDS_BUDGET` | 20 (seconds) | F3-D1, inside `MOVED_BUDGET` |
+| `NAV_FILE_CAP` | 262144 (bytes) | F4-D3 test 1 |
+| `NAV_RUN_CAP` | 20 (lines) | F4-D4 |
+| `DRAFTS_FILE_CAP` | 1048576 (bytes) | F6-D4 |
+
+`SHAPE_CAP`, `REF_CAP`, `EXAMINE_CAP` (60), `READ_REFS_CAP` (20) and `GIT_TIMEOUT` (30) are unchanged.
+
+**`moved`'s output, after batch 1** (the keys today's output holds stay, in their order; the new ones follow each object's existing keys):
+
+```text
+"base": {"moved": {<id>: [<base>...]}, "unreadable": [<base>...],
+         "presumed": {<id>: [{"base": <base>, "status": <status>}...]},
+         "why": {<base>: "merge-base" | "backlog" | "git"},
+         "dropped": [<base>...]}
+"records": {"base": ..., "refs": ..., "examined": <n>,
+            "unread": <n>,
+            "outside_class": {<id>: [{"ahead": <bool>}...]},
+            "worktrees": {<id>: [<abs path>...]},
+            "unreadable_worktrees": [<abs path>...],
+            "worktrees_outside_class": <n>,
+            "worktrees_listed": <bool>}
+```
+
+- `presumed`'s `status` is the base's status for the unit, in the status class (R2).
+- `why` names each base in `base.unreadable` and each base holding a `presumed` id (R3).
+- `dropped` names the local `<base>`, as `<base>`, where F2-D3's test finds it dropped.
+- Without `--records` there is no `records` key, as today. With no presumed id, no cause and nothing dropped, the three new `base` keys print `{}`, `{}` and `[]`.
+
+**BL's new verbs, and what they print.** Exit 2 is always usage, a class failure or an unreadable input, with BL's one stderr line and an empty stdout. Exit 3 is a refusal on content, nothing written, with one JSON object.
+
+| Verb | Batch | Prints on exit 0 | Exit 3 (`refused` word) |
+|---|---|---|---|
+| `nav-test --repo <top> --file <rel> --page <rel> --root <rel> --row <row> [--internal]` | 2 | `{"target": true, "sibling": <rel>}` or `{"target": false, "failed": "place"\|"executed"\|"form"\|"sibling"\|"visibility"}` | none: every test's failure is exit 0, `target: false` |
+| `nav-added --repo <top> --copy <abs> --file <rel> --page <rel> --root <rel> --row <row>` | 2 | `{"held": true, "added": [<first line>, <last line>]}` or `{"held": false, "reason": "link"\|"changed"\|"runs"\|"long"\|"reference"}` | none |
+| `release-drafts --specs <abs> --commit <oid> --path <rel> … [--title <version>]` | 3 | `{"absent": [<rel>...], "outside_class": <n>, "versions": [{"heading": <text>, "files": [<rel>...]}...], "title_index": <k>\|null}` (`title_index` only with `--title`) | `outline` (`path`, `line`, `reason`); `file` (`path`, `reason`: `too-large`, `not-utf8`, `not-regular`) |
+| `release-drafts … --version-index <k> --out <abs>` | 3 | `{"version_index": <k>, "files": [...], "lacking": [...], "sections": {"Breaking changes": <n>, "Feature updates": <n>, "Fixes": <n>}, "keys_twice": [<key>...], "sha256": <hex>}` | as above |
+| `release-page --repo <top> --id <unit> --page <rel> --version <version> --commit <oid> --path <rel> … --review-by <date> --today <date> --body <abs> --sha256 <hex> [--order]` | 3 | `{"page": <rel>, "sha256": <the page's hex>, "published": <bool>, "meta": <bool>, "order": <n>\|null}` | `exists`, `hash`, `marker`, `unit`, `order` |
+| `walk-record … --n <n> --answer <file>` (answer gains `renamed` or `gone`) | 4 | as today | as today, `result` for a key on the wrong outcome |
+| `walk-retarget --repo <top> --id <wid> --n <n>` | 4 | `{"n": <n>, "lines": [<line>...], "expect_retargeted": [<m>...], "conflicts": [<m>...], "blob": <oid>}` | `target` (neither form), `renamed` (no `renamed` result), `name` (outside the class), `shape` |
+| `walk-remove --repo <top> --id <wid> --n <n>` | 4 | `{"removed": <n>, "expect_set": [<m>...], "blob": <oid>}` | `step`, `shape` |
+| `walk-restore --repo <top> --id <wid> --from <abs> --blob <oid>` | 4 | `{"restored": true, "blob": <the copy's oid>}` | `blob` (the file holds another blob) |
+| `walk-attest --repo <top> --id <wid> --from <file>` | 4 (F8) | `{"appended": [<n>...], "blob": <oid>}` | `shape`, `class` |
+| `walk-attest --repo <top> --id <wid> --prune --keep <file>` | 4 (F8) | `{"pruned": [<n>...], "blob": <oid>}` | `shape`, `keep` |
+| `walk-record … --attestation <n> --answer <file>` | 4 (F8) | as `walk-record` | `attestation` (no such entry), `result` |
+| `walk-check … [--claims <abs>]` | 4 | today's keys, then `"renamed": [<n>...], "gone": [<n>...]`; from F8 also `"attestations": [<n>...], "attestation_outcomes": {"attested": [...], "differs": [...], "blocked": [...], "none": [...]}, "attested_no_basis": [<n>...]`. `--claims` writes `{"attestations": [{"n", "claim"}...]}` to a new file and prints no text (R17) | as today |
+
+`walk-retarget`, `walk-remove` and both forms of `walk-attest` print `blob`, the walkthrough's `git hash-object --no-filters` after the write (R16). **A walk verb and the three new walk verbs never exit 4 or 5**, and a caller reads either as 2.
+
+**The stop codes this plan adds or reshapes.** `<RUN>` is `DOCS_WRITE`, `DOCS_VERIFY` or `DOCS_CAPTURE`:
+- `<RUN>_BASE_UNREADABLE` (batch 1, new);
+- `<RUN>_BASE_MOVED` (batch 1: two new forms);
+- `<RUN>_BACKLOG_EDIT` (batch 1: names the exit);
+- `DOCS_WRITE_RELEASE_SOURCE`, `DOCS_WRITE_RELEASE_VERSION` and `DOCS_WRITE_RELEASE_SHAPE` (batch 3, new);
+- `DOCS_WRITE_RELEASE_UNIT` (batch 3, removed);
+- `DOCS_VERIFY_RELEASE_UNIT` and `DOCS_CAPTURE_RELEASE_UNIT` (batch 3, reworded);
+- `DOCS_VERIFY_WALK_WRITE` (batch 4, one new alternative).
+
+**The commits** (FH §6.3), unchanged in form. A release unit's is `docs: draft <unit-id> (explanation, user)`, with `Unit:` and `Page:` lines and nothing read from a draft (F6-D5 step 11).
+
+### Exact copy
+
+Fenced blocks and code spans are the text to write, character for character; the fence is not part of the text. `[…]` marks an optional clause, `<a | b>` an alternative.
+
+#### F1 — `edit`'s exit 5 (Task 1.2)
+
+**BL's docstring:**
+- **The exit paragraph.** Replace `Three exits 2 follow edit's write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; an undo not written, since the backlog no longer held the edit's bytes but another writer's; and an undo that failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds other bytes, the undo counts as blocked, and where it fails, as a write not reading back.` with:
+  `Two exits 2 follow edit's write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not written, since the backlog no longer held the edit's bytes but another writer's.`
+- **After `Exit 4: edit undone; the file holds the bytes it read.`**, insert:
+  `Exit 5: edit's undo failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds other bytes, the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is empty, and stderr holds its one line, for a person to read. Only edit exits 5.`
+- `A walk verb never exits 4.` becomes `A walk verb never exits 4 or 5.`
+- **The caller rule.** Its first sentence's `Any exit but 0, 3 and 4 -- a crash's 1, a signal's -- is read as 2` becomes `Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as 2`. From `edit exiting 2 ends the unit and stops the run, and what the caller then does with the backlog turns on stderr's one line, matched whole.` through `leaving it is the side that cannot destroy one.`, the text becomes:
+  `edit exiting 5 ends the unit and stops the run, and the caller restores the backlog from the copy it took before the edit: the one exit on which a caller restores it. edit exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the read-back and the blocked undo after a write among them, an exit 2 before any write, and a crash: restoring there could overwrite another writer's change, and leaving it is the side that cannot destroy one. No caller reads stderr's line to decide anything.`
+- `A walk verb exiting 4 is read as exiting 2.` becomes `A walk verb exiting 4 or 5 is read as exiting 2.`
+
+**FH §6.4 step 4, its second bullet, whole:**
+```
+   - **Where it exited 5**, which also stops the run, the run restores the backlog from its copy. **Where it exited 2**, which also stops the run — a write that did not read back as written, an undo another writer's change blocked, an exit 2 before any write, and any exit the run cannot read, which it reads as 2 — the run leaves the backlog exactly as it is, since restoring there could overwrite another writer's change, and the report names the backlog and the copy for the user to compare.
+```
+
+**DW Phase 9 step 3, its third exit bullet** (DW:372). Its opening `**2, or anything it cannot read**` becomes `**5, 2, or anything it cannot read**`, and its stop line and the sentence after it become:
+```
+`DOCS_WRITE_BACKLOG_EDIT: backlog-lines.py edit could not finish the unit's move — it exited <5: its undo failed on its own write, so the backlog is restored from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>; the report names the backlog and the copy taken before the edit.` Then take the stop route. **What becomes of the backlog turns on the edit's exit: 5 restores the backlog from its copy, as §6.4 step 4 of the finish says; 2 leaves it as it is**, and so does any exit this run cannot read, read as 2: restoring there could overwrite another writer's change, so the report names the backlog and the copy for the user to compare.
+```
+The bullet's last sentence, `**The restore is safe only up to the script's read**: …`, stands.
+
+**DV:77, and DC:1840 and DC:1857.** The same change in each:
+- `exiting 2` becomes `exiting 5 or 2`, and `**2, or anything it` becomes `**5, 2, or anything it`;
+- the stop line's `<the one stderr line, whose text is fixed>` becomes `it exited <5: its undo failed on its own write, so the backlog is restored from the copy taken before the edit | 2, or with a result this run cannot read, so the backlog is left as it is>`;
+- the sentence beginning `Whether the backlog is restored from its copy turns on that line` (DV), or `**What becomes of the backlog turns on that line` (DC), becomes DW's bolded sentence above, its last clause in DC reading `for you to compare`.
+
+**The three invariants** (DW:527, DV:1250, DC:2037). `NEVER restore the backlog after \`edit\` exited 2 on any line but the one §6.4 quotes` becomes `NEVER restore the backlog after \`edit\` exited anything but 5, save after an exit 0 that §6.4 step 4 names`.
+
+**BKR:15.** `It also holds \`finish-and-handoff.md\` §6.4's quote of the one stderr line that has a caller restore the backlog, byte for byte, so that line and the script's text change together;` becomes `It also holds \`finish-and-handoff.md\` §6.4 to \`edit\`'s exit 5, the one exit on which a caller restores the backlog after a failed write, and to no copy of that exit's stderr text;`.
+
+#### F2 — the base (Tasks 1.3, 1.5, 1.6, 1.7)
+
+**BR §4's fetch** (F2-D1), a new paragraph after BR:95's sentence, which stays. The Bash tool's timeout is 65000 ms. The origin test is `git -C '<top>' remote`, a printed line exactly `origin`:
+```bash
+GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -C '<top>' fetch --quiet --no-tags --no-recurse-submodules origin >/dev/null 2>&1; printf 'fetch exit %s\n' "$?"
+```
+
+**The consent's fetch clause**, one of three, once per run:
+- `The base: origin was fetched just now.`
+- `The base: the fetch of origin failed (exit <n>), so the refs are as last fetched.` — `<n>` the printed exit, `124` being the 60-second cap.
+- `The base: this repository has no origin, so nothing was fetched.`
+
+**`base.why`'s words**, in the consent, the report and FH §6.2's adopt question:
+- `merge-base` → `no merge base of this branch with <base> can be read — a shallow clone, an orphan branch, or a merge base's backlog unreadable`;
+- `backlog` → `<base>'s own backlog could not be read`;
+- `git` → `git failed, or ran out of time, reading <base>`.
+
+**`base.dropped`'s line**, at the consent and in the report: `The base: your local <base> holds commits origin/<base> once held and holds no longer — origin/<base> was force-pushed without them — so it was not read as a base.`
+
+**The pass-over reasons** for `--next` and `--batch`:
+- presumed (F2-D2, the design's words): `<base> holds <id> at <status>, later in the lifecycle than this branch's <status>, and no merge base can be read here — a shallow clone, an orphan branch, or an unreadable backlog — so the run takes it that <base> moved it.`
+- local-only (F2-D3, the design's words): `<id> was moved on your local <base> alone, which origin/<base> does not hold: if that move is wanted, push <base>; if not, reset <base> to origin/<base> — git -C '<top>' branch -f <base> origin/<base>, from a branch other than <base> — and run again.`
+
+**`<RUN>_BASE_UNREADABLE`** (MD2, the design's words), `<command>` being `docs-write`, `docs-verify` or `docs-capture`:
+`<RUN>_BASE_UNREADABLE: <base>'s backlog <could not be read | could not be read: git failed, or the read ran out of time> — mend it, or name the unit: /<command> <unit-id>.` The first alternative is `why: backlog`, the second `why: git`.
+
+**`DOCS_WRITE_BASE_MOVED`'s two new forms** (`<where HEAD stands>` takes DW:133-136's three cases):
+- presumed: `DOCS_WRITE_BASE_MOVED: <base> holds <id> at <status>, later in the lifecycle than the <missing | captured> the backlog here holds, and no merge base of <where HEAD stands> with <base> can be read — a shallow clone, an orphan branch, or an unreadable backlog — so the run takes it that <base> moved it. Merge <base> into <where HEAD stands>, which gives the read a merge base; or, in a shallow clone, deepen it — git -C '<top>' fetch --unshallow origin — and run /docs-write <id> again. Where this branch set the unit back by hand, the same merge carries this branch's own status and lets the read tell.`
+- local-only: `DOCS_WRITE_BASE_MOVED: <id> was moved on your local <base> alone, which origin/<base> does not hold, after <where HEAD stands> left it, and the backlog here still holds it as <missing | captured> — if that move is wanted, push <base>; if not, reset <base> to origin/<base> — git -C '<top>' branch -f <base> origin/<base>, from a branch other than <base> — and run /docs-write <id> again.`
+
+`DOCS_VERIFY_BASE_MOVED` and `DOCS_CAPTURE_BASE_MOVED` take both forms as namesakes:
+- the prefix and `/docs-write` become the command's own;
+- `<missing | captured>` becomes `drafted` (DV) or `missing` (DC).
+
+**DV Phase 1 test 1's missing clause** (DV:154), which makes no fetch:
+- `the default branch moved it after this branch left it` becomes `the default branch, as last fetched, moved it after this branch left it`;
+- a new alternative, where `presumed` names a base for `<id>`: `the default branch, as last fetched, holds it at <status>, later than missing, and no merge base of this branch with it can be read, so the run takes it that <base> moved it — merge <base> into this branch, or run /docs-verify on a branch cut from <base>`.
+
+**FH:161** (F2-D4, the design's words). `as last fetched, for nothing here fetches` becomes `as this run fetched it, or, where its fetch failed, as last fetched`, and the paragraph's later `as last fetched` takes the same words. **FH:151** gains, after the sentence ending `then \`master\`;`, the sentence: `A backlog run also fetches \`origin\` once, capped, after \`<base>\` is resolved and before its base read, as \`backlog-run.md\` §4 says; the name is resolved before that fetch.`
+
+**BRUN:5.** In the list `the capped fetches, \`gh\` calls and clone-identity lines of …`, after `` `dev-workflows:code-handoff`, `` insert `` `docs-workflows:backlog-run` §4, ``.
+
+#### F3 — the records read (Tasks 1.4, 1.5, 1.6, 1.7)
+
+**The consent's records clauses** (`/docs-capture`; `/docs-write` for a `missing` how-to or tutorial):
+- `<n> ref(s) were not read for records — past the read's cap of 2,000 or its time budget — so whether they hold a record of a unit here is unknown.`
+- `<n> ref(s) whose names this run does not print hold a record of <id>[, <k> of them with commits this branch lacks].`
+- `Another worktree of this repository, at <path>, holds a record of <id> not committed there, or on a detached HEAD: an interactive capture of it may be in flight there.`
+- `Git could not answer in time for the worktree at <path>, so whether it holds a record of <id> is unknown.`
+- `<n> worktree(s) whose paths this run does not print were not read for records.`
+- `This git cannot list worktrees with -z, so whether another worktree holds a record of <id> is unknown.`
+- (F3-D4) `A capture made on another machine is seen here only once its branch is pushed and fetched; <this run fetched origin | this run's fetch of origin failed, so a capture pushed since the last fetch is not seen | this repository has no origin>.[ This clone fetches one branch, so a record on any other branch is not seen.]` The bracket prints where `git -C '<top>' config --get-all remote.origin.fetch` prints no line holding `*`.
+
+**The pass-over reasons** (`--next`; `--batch` takes no how-to or tutorial):
+- `<n> ref(s) whose names this run does not print hold a record of <id> with commits this branch lacks: a capture of it may be in flight there.`
+- `Another worktree of this repository, at <path>, holds a record of <id>: a capture of it may be in flight there.`
+
+**FH §6.5's decline line** (F3-D4, the design's words), printed only where the run made a `record` commit, above the array and before §6.5's own `<k> commit(s)` line:
+`If you decline, this capture in flight stays on this machine: /docs-capture and /docs-write --next on any other machine cannot see it, and may capture this unit again or draft its page from the code.`
+
+#### F4 and F5 — navigation (Tasks 2.3, 2.4)
+
+- **A code form** (F4-D1, the design's words): `navigation is kept in <path>, which is code this run does not edit — add the page's entry there by hand.`
+- **A target, at the consent:** `<path> — a navigation file <by its generator's convention | the profile's documentation_paths names> — gains the page's entry beside <the sibling path nav-test printed>.`
+- **A file that is no target**, at the consent, by `nav-test`'s `failed`:
+  `<path> is no placement target: it <is a symbolic link, no regular file, above 256 KiB, or outside the repository | is a file a build or a host reads as its configuration | is not YAML, JSON, TOML or Markdown | holds no entry for a page beside the new one | lies outside the content root's internal/ tree, and the unit is internal>.`
+  The alternatives are `place`, `executed`, `form`, `sibling` and `visibility`, in that order.
+- **None:** `No placement target: no nav: config, no navigation file the profile's documentation_paths names passes, and none stands at <each table path looked for> — the repository's own navigation decides.`
+- **F4-D4's refused write**, in the report, by `nav-added`'s `reason`:
+  `<path>: the writer's change is not one added entry — <it is a symbolic link or no regular file | a line of the file changed | more than one run of lines was added | more than 20 lines were added | the added lines hold no reference to the page> — and the file is restored.`
+  The alternatives are `link`, `changed`, `runs`, `long` and `reference`.
+- **PS:140** (F5-D2, the design's words): `Only the commit scan reads it … Nothing else reads it: it does not say where pages are written, it is not a space, and no writer places a file by it` becomes `Two consumers read it. The commit scan …`, the commit scan's sentence as it stands, then: `And \`/docs-workflows:docs-write\` tries each file it names as a navigation file that gains a drafted page's entry, where no \`nav:\` config does and the file passes that command's tests (its Phase 2 step 3). It does not say where pages are written, it is not a space, and no writer places a page by it.`
+- **F5-D3's report line:** `Evidence left out: <path> lies under <the content root <root> | the documentation_paths entry <entry>>, and the documentation is no evidence of itself.`
+- **UB:40** (F4, the design's words): `each is an existing page or navigation config` becomes `each is an existing page, navigation config or navigation file`.
+
+#### F6 — the release page (Tasks 3.3 to 3.7)
+
+- **The pass-over reason** (F6-D1, the design's words): `nothing on the specs default branch to draft from: <each draft file, absent there or holding no <version> heading>`
+- `DOCS_WRITE_RELEASE_SOURCE: <id> has nothing on the specs default branch to draft from — <each draft file, absent there or holding no <version> heading>. A version's page is drafted from the drafts the default branch holds.`
+- `DOCS_WRITE_RELEASE_VERSION: <id>'s surface title is not a release version heading — set it to the heading its drafts are filed under, such as 1.24.0.`
+- `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (<reason>) — correct that file in the specs repository, and run again.` Its second form, for `refused: file` (R13): `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are not a regular UTF-8 file of at most 1 MiB at the specs default branch (<reason>) — correct that file in the specs repository, and run again.`
+- **A file the commit lacks, where the working tree holds it** (BR §8's form): `Specs: <path> is in the specs working tree alone, not on the default branch, so its drafts are left out of this page.`
+- **The consent, for a release unit**, beyond any unit's:
+  `Drafts read at the specs default branch: <each file>. <Each absent or lacking file: <path> — <absent there | holds no <version> heading>>: its drafts are left out of this page, and no command re-drafts a drafted page. Sections: Breaking changes <n>, Feature updates <n>, Fixes <n>.[ Drafted twice: <each key> — both drafts are on the page; settle it in the drafts.]`
+- **The frontmatter** (F6-D5 step 5), in this order:
+  - `title: "<version>"`;
+  - `description: "What changed in <version>."`;
+  - `type`, `audience` and `visibility` from the unit;
+  - `evidence:`, one `{kind: artifact, path: <path>, ref: <held commit>}` per file read;
+  - `review_by`;
+  - `published: <today>` and `meta:` with `  content-type: release-notes`, each only by the convention read;
+  - `order: <n>` only under `--order`.
+
+  Each value is written as UB §3.3 step 2 writes one.
+- **Phase 6's question**, nothing recommended (the design's array):
+  ```
+  choices: ["Keep the drafts' words and go on", "Cancel"]
+  ```
+  Its text names each violation and says: `A release page's body is its drafts' words, so a fix belongs in the drafts, in the specs repository, then a new run.` *Cancel* is a unit-level end: `Cancelled at the style check: <id> is not drafted, and its files are restored — correct its drafts in the specs repository, then run /docs-write <id> again.`
+- **Phase 7's content failure:** `<id>'s release page fails the build: <the failure> — the page is its drafts' bytes, so fix the drafts in the specs repository, and run /docs-write <id> again.`
+- **Phase 8, the report's review section:** `No review: a release page's body is its drafts' bytes, held byte for byte, and its frontmatter a program's; each navigation entry's label is unreviewed.`
+- **DV:156** (the design's words): `its text is that version's /docs-workflows:release-notes drafts, pasted by hand` becomes `its page is that version's /docs-workflows:release-notes drafts, which /docs-workflows:docs-write assembles — verify it by hand, as the documentation route's step 6 says, and move its unit to verified by hand`.
+- **DC:126** (the design's words): `its text is that version's … drafts, pasted by hand` becomes `its page is drafted from that version's /docs-workflows:release-notes drafts by /docs-workflows:docs-write`.
+- **CM:33's *Feeds* cell** (the design's words): `one per major version, plus its maintenance page` becomes `one per release version, under its major's hub page, plus its maintenance page`.
+- **`ia-planner`:48** (the design's words): `the unit here is the major version's \`explanation\`` becomes `the unit here is the version's \`explanation\`, its page under its major's hub`.
+- **BKR:19's opening:** `A backlog run reads one kind of specs document — an \`ard.md\` under \`$SPECS_PATH\`'s \`specifications/\` tree, at \`<default-ref>\` alone —` becomes `A backlog run reads two kinds of specs document — an \`ard.md\` under \`$SPECS_PATH\`'s \`specifications/\` tree, and, for a \`release\` unit alone, a \`release-notes.md\` there, each at \`<default-ref>\` alone —`. Its last sentence stands, now naming the set of two.
+- **The family map** (`plugins/workflows-core/docs/family-map.md`), a new line after :169:
+  `    rnfinal -.->|"release-notes.md, a release unit's drafts"| docswrite`
+  — the label quoted for the mermaid gate.
+- **ST:73, whole:**
+  ```
+  **"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged, under `whats-new/v<MAJOR>/`; the per-major page is the hub that links them. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
+  ```
+- **ST §3.10's per-major page** (`docs/whats-new/v<MAJOR>/index.md`): its body after the frontmatter becomes:
+  ```
+  One major version's hub. Each release version in this major has a page of its own here, drafted by `/docs-write` from that version's release-notes drafts, its sections following `references/release-note-types.md`: breaking changes, feature updates, fixes.
+
+  **What belongs here:** links to this major's version pages, newest first.
+
+  **What does not:** the changes themselves, which each version's page carries, and migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
+  ```
+  The hub `index.md`'s **What belongs here** stands.
+
+#### The GIT-G1 edits (Task 3.6)
+
+Copied from the design, character for character. Each `…` is the row's text before the quoted part, which stands.
+
+1. **PH:472, §4.0's register row for `release-notes.md`** (approved by name).
+   - Before: "… `/docs-workflows:docs-audit` reads the drafts under `$SPECS_PATH` for its `release` kind — at the specs repository's `HEAD`, so a declined draft is missing from it — and `/dev-workflows:ready` reads a PRD folder's file from `<default-ref>` alone, counting a dev-stage draft toward the PRD's *Release Preparation* stage only once it is there: the two readers for which "what reads it reads your working copy" does not hold, which `/docs-workflows:release-notes` Phase 8 step 1a names in its line above the array. None gates on it, and §3.4 names no row for it"
+   - After: "… `/docs-workflows:docs-audit` reads the drafts under `$SPECS_PATH` for its `release` kind — at the specs repository's `HEAD`, so a declined draft is missing from it — `/dev-workflows:ready` reads a PRD folder's file from `<default-ref>` alone, counting a dev-stage draft toward the PRD's *Release Preparation* stage only once it is there, and `/docs-workflows:docs-write` reads the drafts a `release` unit's evidence names from `<default-ref>` alone, so a declined draft is missing from the *What's new* page it drafts, and a version none of whose drafts is there yet has nothing it can draft from: the three readers for which "what reads it reads your working copy" does not hold, which `/docs-workflows:release-notes` Phase 8 step 1a names in its line above the array. None gates on it, and §3.4 names no row for it"
+2. **RN:791, `/release-notes`' decline line** (approved by name).
+   - Before: "… a later /release-notes run reads it only while the checkout stays where it was written; /docs-workflows:docs-audit, which reads the drafts at HEAD, does not see it at all; and, where this draft is a dev-stage one, /dev-workflows:ready counts it toward the PRD's Release Preparation stage only once it is on the default branch — whatever the second option says about your working copy."
+   - After: "… a later /release-notes run reads it only while the checkout stays where it was written; /docs-workflows:docs-audit, which reads the drafts at HEAD, does not see it at all; /docs-workflows:docs-write, which reads the drafts on the default branch alone, leaves it out of its version's What's new page until it is there; and, where this draft is a dev-stage one, /dev-workflows:ready counts it toward the PRD's Release Preparation stage only once it is on the default branch — whatever the second option says about your working copy."
+3. **RN:786** (truth edit).
+   - Before: "— the array's "what reads it reads your working copy" holding for every reader but `/docs-workflows:docs-audit` and `/dev-workflows:ready`: `/docs-audit` reads the drafts at the specs repository's `HEAD` and so misses one left uncommitted, and `/ready` counts a dev-stage draft toward the PRD's *Release Preparation* stage only once it is on the default branch, and a pm-stage one never."
+   - After: "— the array's "what reads it reads your working copy" holding for every reader but `/docs-workflows:docs-audit`, `/dev-workflows:ready` and `/docs-workflows:docs-write`: `/docs-audit` reads the drafts at the specs repository's `HEAD` and so misses one left uncommitted; `/ready` counts a dev-stage draft toward the PRD's *Release Preparation* stage only once it is on the default branch, and a pm-stage one never; and `/docs-write` drafts a version's *What's new* page from the drafts on the default branch alone."
+4. **PH:435, the *advisory* row** (truth edit).
+   - Before: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD` and `/dev-workflows:ready` on the default branch, are the two cases."
+   - After: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD`, and `/dev-workflows:ready` and `/docs-workflows:docs-write` on the default branch, are the two cases."
+
+**The pull request's GIT-G1 section** names edits 1 and 2 as approved by name, and edits 3 and 4 as truth edits under the standing approval, each before and after. It also names edit 1's added clause, `and a version none of whose drafts is there yet has nothing it can draft from`, with PH:435 quoted exactly, and the one stop it describes: where every draft of a version was declined, `/docs-write <unit-id>` stops for the content the decline left absent (the N6 ruling). It then names *Left as they stand*.
+
+#### F7 — the step (Tasks 4.2, 4.3)
+
+- **The rename question** (F7-D1), nothing recommended:
+  ```
+  choices: ["No — it showed something else", "Yes — it is named otherwise now (you'll be prompted for its name)"]
+  ```
+  *Yes* asks in plain text: `What is it named now? One line, as the screen shows it.`
+- **The gone question** (F7-D3), nothing recommended:
+  ```
+  choices: ["No — keep the step blocked", "Yes — the product no longer offers it: drop its instruction from the page and this step"]
+  ```
+- **The report's *Walk* section:**
+  - `Retargeted: step <n>, <old name> → <new name>.`
+  - `Step <m>'s expect names <old name>, and you answered it confirmed: it keeps <old name>, beside step <n> retargeted to <new name> — settle the two by hand.`
+  - `Removed: step <n>, which the product no longer offers; its instruction left the page, and step <m> now reaches what follows.`
+  - `Step <n> stays blocked: <it is the first step | the step before it was not answered differs in this walk | a capture follows it | step <m>'s expect states a claim about it> — mend it by hand: edit the page and the walkthrough, commit, and run /docs-verify <id> again.`
+- **`DOCS_VERIFY_WALK_WRITE`'s new alternative:** `the verify commit's <retarget | removal | prune> left it in a state this run cannot tell — its copy from before them is at <copy path>`.
+- **DV:220's consent:** `never a step rewritten, renumbered or removed` becomes `a step changed only on your own answer in this walk — retargeted to the name a differs answer gives, or removed where a blocked answer says the product no longer offers it — and never renumbered or reordered`.
+- **BF:148's sentence:** `a step \`blocked\` because the product no longer offers what it names is mended by hand first, as \`commands/docs-verify.md\` *The walk* step 8 says` becomes `a step \`blocked\` because the product no longer offers what it names is removed on the walker's answer where \`commands/docs-verify.md\` *The walk* step 8's four conditions hold, and is otherwise mended by hand first, as that step says`.
+- **S2's Goal 3, as revised** (F7-D6, the design's words), the text of the dated line under S2's Goal 3: `A walkthrough that misses claims is extended. A step changes only on the walker's own answer in that walk: retargeted to the name a \`differs\` answer gave, or removed where a \`blocked\` answer says the product no longer offers it. No step is ever renumbered or reordered, and no agent changes one.`
+
+#### F8 — the attestation (Tasks 4.4 to 4.7)
+
+- **The question** (F8-D1), nothing recommended:
+  ```
+  choices: ["True (you'll be prompted for how you know)", "Not true (you'll be prompted for what is)", "Can't tell (you'll be prompted for why)", "Stop — keep these answers for a later run"]
+  ```
+  Its text: `Claim on line <line>: <quote>. Its class: <class word>. Why no step can observe it: <reason>. Your answer, and how you know, are written into the walkthrough, which is committed, and published wherever this repository is. Is the claim true of the product as you know it?` Each value is written as BR §2 writes a free-text value read from data.
+
+  The prompts:
+  - *True*: `How do you know? One line: what you checked, where, and as which role.`
+  - *Not true*: `What is true? One line.`
+  - *Can't tell*: `Why can't you tell? One line.`
+- **The *Can't tell* end's report:** `<id> stays drafted, blocked by claims-unresolved: you could not tell whether the claim on line <line> holds (<your reason>). Ways out: edit the page so the claim goes, which voids the recorded answers; or verify the page by hand at the documentation route's step 6; or, once what you lacked is at hand, clear the token and run /docs-verify <id> again, which takes the recorded answers and asks only that claim.`
+- **The composed-steps question's text, for a walkthrough of no step:** `No step can observe these claims; each will be asked after the walk, for you to attest: <each claim: its line, its quote, its class>. A walkthrough with no step will be written to hold them.`
+- **DV:220's sentence for an `explanation` unit:** `for an \`explanation\` unit … this is the likely end` becomes `each claim no walk can observe — a reason, an effect away from the screens, a speed — is asked after the walk, one question per claim, for you to attest with how you know it; a claim only another role can observe, or one needing a precondition the walkthrough lacks, still ends the unit unresolved`.
+- **EC §1's user cell** (the design's words): `**Observation** — a walkthrough step confirms it; a claim no walk can observe — a reason, an effect off the screens, a speed — **attestation**: the person walking states it true, and how they know`.
+- **EC §3 (:63):** the marker leaves once every claim is `observed or attested in a walk, on a user page`.
+- **EC §6, two new lines** (the design's words):
+  - `NEVER record an attestation without its basis.`
+  - `NEVER ask to attest a claim a step can express, or one another role's walk or a precondition would let a step express.`
+- **BF §3's `drafted → verified` row (:113):** `a user page's claims observed or attested in a walk`.
+- **BKR:21:** `once every claim on the page is resolved` becomes `once every claim on the page is resolved, observed or attested`; `A walk ending without the move takes no token` becomes `A walk ending without the move takes no token, save an attestation answered *Can't tell*`.
+- **DC:1700 and DC:1924's clause** on an account line no step expresses gains: `; once the page is drafted, /docs-workflows:docs-verify asks the person walking to attest such a claim where it is a reason, an effect away from the screens or a speed`.
+- **DC:1700's sentence** (the design's words): `\`walk-new\` writes only of 1 to 200 steps` becomes `\`walk-new\` writes only of 1 to 200 steps where it holds no attestation, as a capture's never does`.
+- **The prepare's checklist head:** `Attestations — under each entry, record one result: { outcome: attested, basis: "<how you know>" }, { outcome: differs, observed: "<what is true>" } or { outcome: blocked, note: "<why you cannot tell>" }. A result without its basis is asked again.`
+
+#### Coupling (Tasks 1.9, 3.8, 4.9)
+
+`<X>` and `<Y>` are the versions each release task takes.
+
+- **Batch 1:** `- **Update \`workflows-core\` <Y1> with \`docs-workflows\` <X1>**: no run breaks in either direction. \`workflows-core\` <Y1>'s one change is \`bounded-run\`'s consumer list naming \`docs-workflows:backlog-run\` §4's capped fetch of \`origin\`; beside an older \`workflows-core\` the list omits it, and beside an older \`docs-workflows\` it names a fetch not yet installed. Update both together.`
+- **Batch 3, two plugins:** `- **Update \`workflows-core\` <Y3> with \`docs-workflows\` <X3>**: no run breaks in either direction. Beside an older \`workflows-core\`, \`phase-handoff\`'s register row and class table for \`release-notes.md\`, and the family map, do not name \`/docs-workflows:docs-write\` as a reader of the drafts; no program reads them at run time, so only a producer's prose is incomplete. The reverse names a reader not yet installed, which is harmless. Update both together.`
+- **Batch 3, two machines:** `- **Update \`docs-workflows\` to <X3> on every machine that runs \`/docs-workflows:docs-audit\` on a documentation repository where another machine's <X3> drafts**: an older \`docs-auditor\` gives a new \`release\` surface a free-text title on \`/docs-audit --refresh\`, and \`/docs-write\` <X3> then finds that title outside the release-version class, or naming no draft heading, and passes the unit over or stops on it, naming a hand edit as the remedy.`
+- **Batch 4, two machines:** `- **Update \`docs-workflows\` to <X4> on every machine that runs \`/docs-workflows:docs-verify\`, \`/docs-workflows:docs-write\` or \`/docs-workflows:docs-capture\` on a documentation repository where another machine's <X4> walks**: an older \`docs-workflows\` reads a walkthrough holding an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step, as out of shape, or refuses it, and names a remedy that is wrong.` **Where F8-D3's stop fires**, the bullet reads `a \`renamed\` or \`gone\` result` in place of `an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step`, and F8's later release writes its own.
+
+#### The BKM split and the coupling rotation
+
+- **`.claude/rules/docs-workflows-backlog-map-2.md`**: BKM's frontmatter, byte for byte; then `# docs-workflows — the docs backlog's workflow map, continued`; then `Loaded with \`.claude/rules/docs-workflows-backlog-map.md\`, whose \`paths:\` it shares and which it continues: \`/docs-capture\`'s map line and its two agents' caller lines, split out to keep that file under 20,000 characters.`; then `## Workflow map` and the fenced block.
+- **BKM's opening paragraph** gains: `` `/docs-capture`'s map line and its two agents' caller lines are in `.claude/rules/docs-workflows-backlog-map-2.md`. ``
+- **BKR:11:** `the backlog's workflow map is in \`.claude/rules/docs-workflows-backlog-map.md\`` becomes `the backlog's workflow map is in \`.claude/rules/docs-workflows-backlog-map.md\` and, for \`/docs-capture\`, \`.claude/rules/docs-workflows-backlog-map-2.md\``.
+- **`.claude/rules/docs-workflows.md`:13:** `` the backlog runs' map lines and `capture-reader`'s, `claim-reader`'s, `skeleton-planner`'s and `walkthrough-composer`'s caller lines → `.claude/rules/docs-workflows-backlog-map.md` `` becomes `` `/docs-write`'s and `/docs-verify`'s map lines and `claim-reader`'s and `walkthrough-composer`'s caller lines → `.claude/rules/docs-workflows-backlog-map.md`; `/docs-capture`'s map line and `capture-reader`'s and `skeleton-planner`'s caller lines → `.claude/rules/docs-workflows-backlog-map-2.md` ``.
+- **`.claude/rules/docs-workflows.md`:31:** `` the backlog runs' lines and `capture-reader`'s, `claim-reader`'s, `skeleton-planner`'s and `walkthrough-composer`'s caller lines are in `.claude/rules/docs-workflows-backlog-map.md`, loaded with this file `` becomes `` `/docs-write`'s and `/docs-verify`'s lines and `claim-reader`'s and `walkthrough-composer`'s caller lines are in `.claude/rules/docs-workflows-backlog-map.md`, and `/docs-capture`'s line and `capture-reader`'s and `skeleton-planner`'s caller lines in `.claude/rules/docs-workflows-backlog-map-2.md`, both loaded with this file ``.
+- **`CLAUDE.md`:99:** `` | `docs-workflows-backlog.md`, `-backlog-map.md` | `` becomes `` | `docs-workflows-backlog.md`, `-backlog-map.md`, `-backlog-map-2.md` | `` (+21).
+- **`.claude/rules/plugin-updates-coupling-history-10.md`**: the coupling file's frontmatter; `# Plugin updates — which plugins to update together (continued, 1.108.0)`; then `This file continues \`.claude/rules/plugin-updates-coupling.md\`, whose \`paths:\` it shares and whose rules bind it: the bullet for \`workflows-core\` 1.108.0 moved here on <the date> to keep that file under 20,000 characters when it took the DOC-D-G1 to-fix batch 3's two bullets. New bullets go to \`plugin-updates-coupling.md\`.`; then `## Releases to update together` and the bullet.
+- **The coupling file's :10:** `The bullets up to \`workflows-core\` 1.107.5 continue in \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5),` becomes `The bullets up to \`workflows-core\` 1.108.0 continue in \`.claude/rules/plugin-updates-coupling-history-10.md\` (1.108.0), \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5),`, and `read all ten` becomes `read all eleven`.
+- **`plugin-updates.md`:24:** the same insertion after `up to \`workflows-core\``, `1.107.5` there becoming `1.108.0`; `Read all ten` becomes `Read all eleven`, and any `all ten also load` becomes `all eleven also load`.
+- **`CLAUDE.md`:118:** `` then `-history-2.md` to `-history-9.md` `` becomes `` then `-history-2.md` to `-history-10.md` ``, and `, 1.107.5 |` becomes `, 1.107.5, 1.108.0 |` (+10).
+
+#### The to-fix, feature-gaps and to-test updates
+
+- **TF, the DOC-D-G1 section's opening paragraph**, per batch: `The to-fix batch's batch <k> (\`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md\`; \`docs-workflows\` <X>) fixed <its entries>, and moved what it could not close to *Accepted*.`
+- **A residual in *Accepted***, one bullet per row of the design's *Residuals* that the batch reaches: `- **<ENTRY>: <the row's residual cell>.** Its sign: <the row's sign cell>. Narrowed by the DOC-D-G1 to-fix design and accepted (MD9); \`docs-workflows\` <X>.`
+- **RELEASE-PAGE-STALE** (batch 3), under *From DOC-D-G1*: `- **RELEASE-PAGE-STALE — a draft filed under a version after its *What's new* page was drafted is not on the page, and no command re-drafts a drafted page.** Owner: DOC-D-G2's \`/docs-drift\`, whose \`stale\` edges are where a re-draft belongs. Until then, add the draft to the page by hand. Source: the DOC-D-G1 to-fix design, F6-D8; \`docs-workflows\` <X3>.`
+- **The feature-gaps review's DOC-D-G2 heading** (batch 1, then RELEASE-PAGE-STALE's note in batch 3):
+  - `/docs-drift's backward edges (published → stale → drafted) must re-read backlog-lines.py moved's lifecycle-order comparison (the DOC-D-G1 to-fix design, F2-D2), which reads a base status later in the order as the base's move.`
+  - `RELEASE-PAGE-STALE (docs/superpowers/to-fix.md) is this track's: a release page's re-draft belongs to its stale edges.`
+- **A dated line under a superseded decision** in P, S2 or S3, on its own line directly under the decision: `*Amended <date> by the DOC-D-G1 to-fix design (\`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md\`, <F-id>), released in \`docs-workflows\` <X>: <what now holds, one clause>. The text above stays as history.*`
+- **`docs/superpowers/to-test-on-real-project.md`**, one entry per batch: `## DOC-D-G1 to-fix batch <k> — \`docs-workflows\` <X>[, \`workflows-core\` <Y>]`, with one bullet holding the design's check for that batch (*The to-fix, feature-gaps and to-test updates*), its setup, and what to expect.
+
+### Rulings where the design is silent or leaves it to the builder
+
+- **R1 — F3-D1's measurement is batch 1's first task** (the design: "the plan's first task"). It measures; it changes no cap. Task 1.1 gives the decision rule.
+- **R2 — `presumed` carries the base's status.** F2-D2's pass-over reason prints `<status>`, which the design's `{<id>: [<base>…]}` does not carry. Each entry is `{"base", "status"}`. The status is in the status class, since a base whose backlog gives one outside it is unreadable today.
+- **R3 — what `why` names.** It names each base in `base.unreadable` and each base holding a `presumed` id, the latter always `merge-base`. A base whose every id was presumed leaves `base.unreadable` (F2-D2), and its `why` stays for the consent.
+- **R4 — the local-only form's trigger.** It applies where `base.moved[<id>]` names `<base>` and not `origin/<base>`, and `git -C '<top>' rev-parse --verify --quiet 'refs/remotes/origin/<base>'` finds it. This is FH:161's own test, so the caller never tells a base by a printed name.
+- **R5 — the constants.** As *Shared names* gives them. A self-test lowers one with `_with`; one case pins every value.
+- **R6 — two worktree members the design leaves to the JSON.**
+  - `worktrees_outside_class` counts a worktree whose path fails `abs-path`; it is never read, and never printed.
+  - `worktrees_listed: false` is git before 2.36, or `git worktree list --porcelain -z` exiting other than 0.
+  - A worktree marked `prunable` is skipped and counted nowhere, since its directory is gone.
+- **R7 — F4's two programs are BL verbs**, `nav-test` and `nav-added`, not inline programs. Both tests need the row's reference forms. As verbs, the forms have one implementation (P-D4) and a self-test CI runs, which F6-D4's reasoning gives for `release-drafts`. The command's own BR §3 rel-path and containment tests run first; `nav-test` makes tests 1 (link, regular, size), 2, 3, 4 and 5.
+- **R8 — an existing `nav:` config's form** for F4-D4, which has no table row. It accepts the page's path relative to the content root its build serves — the build's `docs_dir`, or the content root's path relative to the config's directory where none is set — with and without its extension, as well as every shipped row's forms (row `nav-config`). The added run in an `mkdocs*.yml` must also hold no line whose key is `hooks`, `plugins` or `markdown_extensions` (reason `changed`).
+- **R9 — row names** are *Shared names*' four, plus `profile` and `nav-config`. A row Task 2.1 drops is removed from the verb, KD and the page. A form Task 2.1 adds takes the next free name the controller approves.
+- **R10 — F4-D2's build check** stops, per row, at the first sampled repository whose copied entry builds. A row with none that builds, among its generator's three, fails the fourth test.
+- **R11 — the index program is `release-drafts --title`.** Given the surface's title, already in `VERSION`, it prints `title_index`. One program reads the headings and finds the title among them, and the run passes the index alone to `--version-index` (F6-D2).
+- **R12 — the page's program is a BL verb, `release-page`.**
+  - Every argument is in its class, so no value passes through a file the orchestrator writes.
+  - It reads `type`, `audience` and `visibility` from the working backlog by `--id`, and the marker from EC §3 by BR §10.1's phrase, as `marker_phrase_pinned` holds.
+  - It writes the page by `O_CREAT|O_EXCL`.
+  - **The page test** is an inline program: the page is a regular file and no link, and its sha256 equals the one `release-page` printed. It runs after the dispatch, after Phases 6 and 7, and at Phase 9 before `unit:` (F6-D5 step 7).
+- **R13 — `release-drafts` refuses a file it cannot read as text**, exit 3 `refused: file`, with `DOCS_WRITE_RELEASE_SHAPE`'s second form. The design's "at most 1 MiB, strict UTF-8" gives no route for the failure.
+- **R14 — a version heading** is a line opening `# ` at column 0, outside a fence, its text the rest of the line with trailing spaces and tabs stripped. No setext heading counts. A `# ` heading whose text is outside `VERSION` is counted in `outside_class` and never printed.
+- **R15 — `walk-retarget` takes no `--to`.** It reads the new name from the step's own recorded `renamed`, which *Take these answers* carries across runs. A `--to` file would be a second copy that a program would have to write from the walkthrough. This departs from F7-D2's signature, and batch 4's pull request names the departure.
+- **R16 — the blob `walk-restore` needs** (F7-D5) is the one each of `walk-retarget`, `walk-remove` and `walk-attest --prune` prints as `blob`.
+- **R17 — `walk-check --claims <abs>`** writes the attestation entries' claims to a new file for DV's mapping test (F8-D2), so BL stays the walkthrough's one reader. It prints no text.
+- **R18 — F8-D3's classes come from the reasons.** The measurement runs before any F8 code, so the composer has no `class` word yet. Each reader assigns each uncoverable entry the class of WC Method step 5's bullet its reason fits, or `unclassed`. Task 4.5 re-dispatches the classed composer on ten sampled pages and records each class that differs.
+- **R19 — F8-D3's misclassification rate** is the entries either reader judges walkable, over the entries in classes 1 to 3 plus those `unclassed`, since those would be attested. A class's own rate, for the second row of the design's table, is over that class's entries.
+- **R20 — F8-D3's population** is the proxy. At plan time no live project of the DOC-D-G4 entry holds drafted user units (that entry is unrun). Task 4.1 Step 1 checks again and takes a live project where one stands.
+- **R21 — the BKM split moves `/docs-capture`'s block.** It is BKM's largest (about 9,050 characters), and this track grows `/docs-write`'s and `/docs-verify`'s lines, which stay together with `/docs-audit`'s.
+- **R22 — the coupling rotation** goes to a new `-history-10.md`, as the design says, though `-history-9.md` has room. It moves the 1.108.0 bullet.
+- **R23 — the i18n proxy for F7** (the design: "may") is not measured. It gates nothing, and batch 4's to-test entry says the rate is unmeasured.
+- **R24 — the measurements' second reader** is a fresh Fable reviewer, given the entries, EC §4 and §5 and WC Method steps 3 to 5, and never the measurer's judgments.
+- **R25 — TF's commit.** Each entry leaves TF in its batch's release commit, the commit that ships its fix (TF:3; sp3's practice).
+- **R26 — verification records** are `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch<k>.md`.
+
+## Review Focus
+
+The inputs a person will meet that no gate exercises, most likely first. Each has its test in the owning task.
+
+| # | Input | Expected | Test |
+|---|---|---|---|
+| RF1 | A navigation file that lists pages implicitly: an awesome-pages `.pages` whose `nav:` is `[index.md, ...]`, a `sidebars.json` holding only `{"type": "autogenerated"}` | No sibling, so no target. The consent names the file and says the repository's own navigation decides; nothing is written to it | 2.2 `nav_test_implicit_listing`; 2.3 T-N8 |
+| RF2 | A navigation file with CRLF endings, the writer adding its entry in the file's ending, or in LF | An entry in the file's own ending is held; a run whose ending differs, or any other line whose ending changed, is `changed` and restored | 2.2 `nav_added_crlf_held`; 2.3 T-N9 |
+| RF3 | Version headings as people type them: `# v1.24.0`, `# 1.24.0 ` (trailing space), `# 1.24.0 — 2026-12-01`, `## 1.24.0` | `v1.24.0` and `1.24.0` are in class; the dated one is counted, never printed; `## 1.24.0` under a version, or before the first, is `DOCS_WRITE_RELEASE_SHAPE` with its line | 3.1 `release_drafts_heading_class`, `release_drafts_outline_refused`; 3.4 T-W7 |
+| RF4 | An `origin` over SSH whose key needs a passphrase, or an unknown host, with no terminal | The fetch fails, or is capped at 60 s, never hangs the run; the consent says the refs are as last fetched; the run goes on | 1.5 T-B11 |
+| RF5 | A renamed control's name typed with `"`, `#`, `: `, a leading `-` or non-ASCII | Stored by `walk-record` as typed, read back by `walk-check` in shape; `walk-retarget` writes it exactly; a walk on the retargeted step reads the same name | 4.2 `walk_rename_name_text`; 4.3 T-S2 |
+
+## Coverage (design item → task)
+
+| Design item | Task |
+|---|---|
+| F1-D1 | 1.2 |
+| F2-D1 the fetch | 1.5 (BR §4, FH, BRUN), 1.6, 1.7 (the calls and consents) |
+| F2-D2 the lifecycle order, `presumed`, `why`, the base to `SHAPE_CAP`, MD2's stop | 1.3 (BL), 1.6, 1.7 (callers) |
+| F2-D3 `dropped`, the local-only form | 1.3, 1.6, 1.7 |
+| F2-D4 the adopt question, FH:151 and :161 | 1.5 |
+| F2-D5 the whole-call budget | 1.3; the 300000-ms Bash timeout in 1.6, 1.7 |
+| F3-D1 every ref, its cap, budget and measurement | 1.1, 1.4 |
+| F3-D2 refs outside the class | 1.4, 1.6, 1.7 |
+| F3-D3 other worktrees | 1.4, 1.6, 1.7 |
+| F3-D4 the decline line, the consent, *Limits* | 1.5 (FH §6.5), 1.6, 1.7, 1.8 |
+| F4-D1 the table, code forms | 2.1 (rows), 2.2 (forms), 2.3 (DW) |
+| F4-D2 the measurement, KD's globs | 2.1, 2.3 |
+| F4-D3 the five tests | 2.2, 2.3 |
+| F4-D4 the added-lines test | 2.2, 2.3 |
+| F5-D1 a profile-named file | 2.3 |
+| F5-D2 PS:140 | 2.4 |
+| F5-D3 the scan filter | 2.4 |
+| F6-D1 the drafts' read, not actionable | 3.3 (BR), 3.4 (DW Phase 1) |
+| F6-D2 the version and its class, `docs-auditor` | 3.1, 3.3, 3.4 |
+| F6-D3 the body's shape | 3.1 |
+| F6-D4 `release-drafts` | 3.1 |
+| F6-D5 the release path, phase by phase | 3.2 (the page program), 3.4 (Phase 1), 3.5 (Phases 2, 4 to 9, UB §3.5, GL §9) |
+| F6-D6 no review | 3.5 |
+| F6-D7 the marker; DV and DC still refusing | 3.2, 3.3 |
+| F6-D8 per version under a hub; RELEASE-PAGE-STALE | 3.3 (ST, CM, `ia-planner`), 3.7, 3.8 (TF) |
+| The GIT-G1 edits 1 to 4 | 3.6 |
+| F7-D1 to F7-D6 | 4.2 (BL, EC), 4.3 (DV, UB, BF, FH) |
+| F8-D1 the method, the class word | 4.4 (EC), 4.5 (WC), 4.6 (DV) |
+| F8-D2 the block, persistence, mapping | 4.4, 4.6, 4.7 |
+| F8-D3 the measurement and its stop | 4.1 |
+| F8-D4 the exit narrowed | 4.6 |
+| F8-D5 a walkthrough of no step | 4.4, 4.5, 4.6, 4.7 (DW, DC) |
+| F8-D6 the move test, *Can't tell* | 4.6, 4.7 |
+| F8-D7 the apply brief, the marker | 4.7 |
+| *Departures*' dated lines | 1.8, 3.7, 4.8 |
+| *Residuals* to *Accepted* | 1.9, 2.6, 4.9 (none in batch 3) |
+| *Sweeps and budgets* | each pages task; the BKM split; 3.8 (the rotation) |
+| *Release shape*, coupling | 1.9, 2.6, 3.8, 4.9 |
+| *The to-fix, feature-gaps and to-test updates* | each release task |
+| *What is left to the builder* | *Exact copy* (wording), *Shared names* (JSON, verbs), R7 to R17, 2.1 (the table), 2.4 (F5-D3's handoff field) |
+
+---
+
+# Batch 1 — the base and the records (`feat/doc-d-g1-to-fix-b1`)
+
+*Usable:* `edit`'s restore case is an exit code no caller copies. Every backlog run fetches `origin` once before its base read. It passes over, or stops on, a unit the base presumably moved, and stops `--next` on a base whose own backlog cannot be read. It names a local `<base>` that origin dropped, and reads every ref, a ref outside the class and every other worktree for a capture in flight.
+
+### Task 1.1: The records-read measurement [controller, before Task 1.4]
+
+**Files:** none in the tree; the progress file.
+
+- [ ] **Step 1: Build the repository.** In the session's scratchpad, build a repository whose `main` holds a backlog, and 1,000 branches, each one commit ahead of `main`, every tenth holding `.dev-workflows/records/U-<k>.yml`. Record git's version, the machine, and whether the disk is local.
+- [ ] **Step 2: Time F3-D1's per-ref read**, cold (after `sync; echo 3 > /proc/sys/vm/drop_caches` where permitted, else a fresh clone) and warm. For each ref, newest first, it makes:
+  - one `git ls-tree -z --full-tree <oid> -- .dev-workflows/records/U-1.yml … .dev-workflows/records/U-100.yml`;
+  - `git merge-base --is-ancestor <oid> <base oid>`;
+  - `git merge-base --is-ancestor <oid> HEAD`.
+
+  Record the refs read in 20 s, and the total for 1,000.
+- [ ] **Step 3: Decide.**
+  - **At least 60 refs in 20 s, cold:** F3-D1 ships as designed. Record the rate, which Task 1.8 states on the `/docs-capture` page's *Limits*: about N refs a second here, so a repository past 20 × N refs leaves the rest counted in `records.unread`.
+  - **Fewer than 60:** stop. F3-D1 would read fewer refs than today's 60, and that goes back to the controller and the maintainer with the numbers before Task 1.4 starts.
+- [ ] **Step 4: Record** in the progress file. Task 1.9's commit message carries the figures.
+
+### Task 1.2: `edit` exits 5 (F1) [security-sensitive]
+
+**Files:**
+- `plugins/docs-workflows/scripts/backlog-lines.py`: the undo-failed path; the docstring (*Exact copy*, F1); `case_edit_undo_failed`.
+- `plugins/docs-workflows/references/finish-and-handoff.md` §6.4 step 4.
+- `commands/docs-write.md` Phase 9 step 3 and the invariant; `commands/docs-verify.md`:77 and the invariant; `commands/docs-capture.md`:1840, :1857 and the invariant; every other site that lists `edit`'s exits, found by subject (`command grep -rn "edit.*exit\|exits 2\|exited 2" plugins/docs-workflows`).
+
+**Interfaces:** produces `edit`'s exit 5. Every later task that cites `edit`'s exits names 0, 3, 4, 5 and 2.
+
+- [ ] **Step 1: Before counts** (*The sweep*, batch 1's first row).
+- [ ] **Step 2: The failing case.** `case_edit_undo_failed` now asserts:
+  - exit 5;
+  - stdout empty;
+  - stderr exactly `backlog-lines: not run (<WHY_UNDO>)`, as today;
+  - the docstring's exit paragraph holds `Exit 5:` once, and its caller rule holds `edit exiting 5 ends the unit and stops the run, and the caller restores the backlog`;
+  - FH §6.4 holds no copy of `WHY_UNDO`'s text, nor its first eight words.
+
+  It drops the two text-equality checks (the caller rule and FH quoting the line). Its AST checks stand: `WHY_UNDO` named in `_undo_failed` alone, and assigned once. `edit_undo_failed_over_another_writer` and `edit_undo_failed_unreadable` stand at exit 2. Run: FAIL on the exit.
+- [ ] **Step 3: Implement.** `_undo_failed`'s caller exits 5 where it returns `WHY_UNDO`, and 2 otherwise; no other path exits 5. Write the docstring. Run: `selftest: 216 passed`.
+- [ ] **Step 4: The prose** (*Exact copy*, F1), FH and the three commands.
+- [ ] **Step 5: Traces.**
+  - **T-B1:** `/docs-write`'s Phase 9 with `edit` forced to 5. The backlog is restored from its copy, and the stop line takes the 5 alternative.
+  - **T-B2:** the same with exit 2, `WHY_RACED`. The backlog is left, and the report names it and the copy.
+  - **T-B3:** `/docs-verify`'s record edit exiting 5, and `/docs-capture`'s record commit edit exiting 5. Each restores, as T-B1.
+- [ ] **Step 6: After counts.** `command grep -rn "undo failed on its own write" plugins` lists `backlog-lines.py` alone.
+- [ ] **Step 7: Gates. Step 8: Commit:** `fix(doc-d-g1): backlog-lines.py edit exits 5 where its undo failed on its own write, and no caller matches its stderr`.
+
+### Task 1.3: `moved`'s base read — the lifecycle order, the causes, the dropped base and the budget (F2-D2, F2-D3, F2-D5) [security-sensitive]
+
+**Files:**
+- `plugins/docs-workflows/scripts/backlog-lines.py`: `cmd_moved` and its base read; the constants (*Shared names*); the docstring's `moved` paragraph, its *A limit:* sentence (BL:58-60) rewritten to F2-D3's case that stays; the self-test.
+
+**Interfaces:**
+- Produces `base.presumed`, `base.why` and `base.dropped` (*Shared names*), and `MOVED_BUDGET`'s behaviour: exit 0 with what was read, unread refs counted in `more`, an undecided base taking `why: "git"`. Task 1.4 adds the budget's share of `records.unread`.
+- Tasks 1.6 and 1.7 consume these exactly.
+
+- [ ] **Step 1: The failing cases** (9 new):
+  - `moved_presumed_shallow`: a depth-1 clone whose `origin/main` holds U-1 `drafted` and HEAD's branch `missing` gives `presumed {U-1: [{base: "origin/main", status: "drafted"}]}`, `why {"origin/main": "merge-base"}`, and `origin/main` absent from `base.unreadable`.
+  - `moved_presumed_orphan`: the same on an orphan branch.
+  - `moved_presumed_status_outside_five`: the base at `stale`, and at `retired` (in the status class, not one of the five), is presumed in each.
+  - `moved_presumed_order_untold`: base `missing` with working `drafted`, and base `captured` with working `drafted`, are each untold; the base stays in `base.unreadable`, `why` `merge-base`.
+  - `moved_why_causes`: a base backlog out of shape gives `backlog`; a forced git failure on the base's blob gives `git`; a shallow clone gives `merge-base`.
+  - `moved_base_read_to_shape_cap`: the base's backlog at 2 MiB, in shape, is read, not unreadable; a merge base's 2 MiB backlog is read; a kept ref's 2 MiB backlog is still unreadable (`REF_CAP`).
+  - `moved_dropped_after_force_push`: `origin/main`'s reflog holds the local `main`'s tip, and `origin/main` is then force-pushed without it. The local `main` is not read, `dropped ["main"]`, and nothing is moved by it.
+  - `moved_dropped_needs_reflog`: the same with the reflog expired (`git reflog expire --expire=now --all`) reads the local `main` as today, unpushed, with `dropped []`.
+  - `moved_budget_spent`: `_with("MOVED_BUDGET", 0, …)` exits 0. The base is undecided, `why: "git"`; `more` counts every ref; no ref is named.
+
+  `moved_without_records_unchanged`'s literal gains `"presumed": {}, "why": {}, "dropped": []` inside `base`. The existing `states_definition_pinned` also holds BL's order to BF §3's forward edges. Run: FAIL naming `moved_presumed_shallow`.
+- [ ] **Step 2: Implement.**
+  - **The order** is BF §3's five, `missing` < `captured` < `drafted` < `verified` < `published`, held to BF's text by `states_definition_pinned`.
+  - **The budget** is checked before each git call `moved` makes, wall-clock from the verb's start.
+  - **The reflog test** reads `git reflog show --format=%H -n 100 refs/remotes/origin/<base>` and runs `merge-base --is-ancestor <local tip> <entry>` per entry until one exits 0. It holds `REFLOG_CAP`, and each call is under the budget.
+
+  Run: `selftest: 225 passed`.
+- [ ] **Step 3: The docstring.** `moved`'s paragraph:
+  - states the order, the three members, the 8 MiB reads (the base's, the local `<base>`'s, and each merge base's backlog) and the budget;
+  - its *A limit:* sentence names only the local merge whose pull request was closed;
+  - the caller rule gains: `presumed` and a local-only move pass the unit over or stop a run named for it; a base whose `why` is `backlog` or `git` stops `--next` and `--batch` and is named at a `<unit-id>` run's consent; `dropped` is named; a ref counted in `more` or `records.unread` holds records unknown, never none.
+- [ ] **Step 4: Gates. Step 5: Commit:** `feat(doc-d-g1): moved presumes a base's move by the lifecycle order, names each unreadable base's cause, drops a force-pushed local base, and holds a whole-call budget`.
+
+### Task 1.4: `moved --records` — every ref, refs outside the class, other worktrees (F3-D1 to F3-D3) [security-sensitive]
+
+Runs after Task 1.1's decision.
+
+**Files:** `plugins/docs-workflows/scripts/backlog-lines.py`: the records read, its docstring sentences (BL:93-104), the self-test.
+
+**Interfaces:**
+- Produces `records.unread`, `outside_class`, `worktrees`, `unreadable_worktrees`, `worktrees_outside_class` and `worktrees_listed` (*Shared names*).
+- `examined` counts every ref read. The read stays one `ls-tree` per ref (S3's R11a).
+
+- [ ] **Step 1: The failing cases** (10 new):
+  - `moved_records_past_sixty`: a record on the 61st newest ref is listed in `refs`.
+  - `moved_records_cap_counted`: under `_with("RECORDS_REFS_CAP", 3, …)`, with four refs, `unread` is 1 and the fourth ref is named nowhere.
+  - `moved_records_budget_counted`: under `_with("RECORDS_BUDGET", 0, …)`, and again under `_with("MOVED_BUDGET", 0, …)` (F2-D5), every ref is counted in `unread`, its records unknown, and none is named.
+  - `moved_records_outside_class_counted`: a ref `refs/heads/a b`, which holds a record and a commit HEAD lacks, gives `outside_class {U-1: [{ahead: true}]}`, and its name is in no output byte.
+  - `moved_records_blobless_hundredth`: a `--filter=blob:none` clone whose 100th ref holds a record lists it.
+  - `moved_records_worktree_uncommitted`: `git worktree add` a second worktree and write `records/U-1.yml` there, untracked. `worktrees {U-1: [<its path>]}`.
+  - `moved_records_worktree_detached`: a worktree on a detached HEAD whose tree holds the record is counted.
+  - `moved_records_worktree_merged_uncounted`: three worktrees, each holding the merged record unchanged on its branch, give `worktrees {}`.
+  - `moved_records_worktree_unreadable`: a worktree whose `.git` file is made unreadable is listed in `unreadable_worktrees`, never as holding none; one marked `prunable` is skipped.
+  - `moved_records_caps_pinned`: the constants hold *Shared names*' values, and `EXAMINE_CAP` and `READ_REFS_CAP` hold 60 and 20.
+
+  `moved_records_one_ls_tree_per_ref` and the other `moved_records_*` literals gain the new members, empty. Run: FAIL naming `moved_records_past_sixty`.
+- [ ] **Step 2: Implement.**
+  - **The worktree read:** list with `git worktree list --porcelain -z`, and skip the worktree `--repo` names by `os.path.realpath`. Hold each path to `abs-path`. Make the two calls F3-D3 gives, each under `GIT_TIMEOUT` and the records budget.
+  - **A worktree counts** where the status prints anything, or HEAD is detached and `git -C '<worktree>' ls-tree -z HEAD -- <path>` lists an entry.
+
+  Run: `selftest: 235 passed`.
+- [ ] **Step 3: The docstring**, BL:93-104 rewritten: every ref past the drops, newest first, to `RECORDS_REFS_CAP` or `RECORDS_BUDGET`; the members; the worktree read; and its git floor.
+- [ ] **Step 4: Gates. Step 5: Commit:** `feat(doc-d-g1): moved --records reads every ref within a cap and a budget, counts refs outside the class, and reads the other worktrees`.
+
+### Task 1.5: The fetch and the finish — BR §4, FH §6.2 and §6.5, BRUN (F2-D1, F2-D4, F3-D4) [security-sensitive]
+
+**Files:**
+- `plugins/docs-workflows/references/docs-iteration/backlog-run.md` §4: the origin test, the fetch, the three outcomes, *Not fetched* (DV's missing clause); BR:95 kept.
+- `plugins/docs-workflows/references/finish-and-handoff.md`: FH:151's sentence; FH:161's two sites; §6.2 step 1's cause from `base.why`; §6.5's decline line.
+- `plugins/workflows-core/references/bounded-run.md`:5.
+
+**Interfaces:**
+- Produces BR §4's fetch, which Tasks 1.6 and 1.7 cite as `backlog-run.md` §4's fetch.
+- Produces its printed outcome, `fetch exit <n>`, which the consent's fetch clause (*Exact copy*) reports.
+- Produces FH §6.5's decline line.
+
+- [ ] **Step 1: Before counts.** `nothing here fetches` (FH, 1), `as last fetched` (FH:161, 2), and `backlog-run` in BRUN (0).
+- [ ] **Step 2: BR §4** (*Exact copy*, F2). The step runs once per run, after `<base>` resolves and before the first `moved` call, only in a run whose base read leads to a consent. Its output is discarded as FH §3 discards every fetch's (FH:80), and the fetch touches no branch, index or working tree.
+- [ ] **Step 3: FH and BRUN** (*Exact copy*). In FH §6.2 step 1, where `base.unreadable` lists a base, the question names its cause in `base.why`'s words and recommends neither answer.
+- [ ] **Step 4: Traces**, each on a throwaway repository:
+  - **T-B9:** `origin` set to a path that does not exist. `fetch exit 128`, and the consent's second clause.
+  - **T-B10:** no `origin`. Nothing fetched, and the third clause.
+  - **T-B11 (RF4):** `origin` set to `ssh://git@127.0.0.1:1/x.git`, and to a host with an unknown key, with no terminal. The fetch fails or is capped at 60 s; the run goes on.
+  - **T-B12:** a base move pushed from a second clone after the first clone's last fetch is seen by the base read after this run's fetch.
+  - **T-K8:** a `/docs-capture` *Stop* whose push is declined prints the decline line, above the array, first.
+- [ ] **Step 5: After counts:** `nothing here fetches` 0; `backlog-run` in BRUN 1. Then BRUN's recipe, `command grep -rl 'scripts/bounded\.py' plugins/*/commands plugins/*/agents plugins/*/references`, lists `backlog-run.md` too.
+- [ ] **Step 6: Gates. Step 7: Commit:** `feat(doc-d-g1): a backlog run fetches origin once, capped, before its base read; the adopt question names an unreadable base's cause`.
+
+### Task 1.6: `/docs-write` Phase 1 — the fetch, the new members and their lines [security-sensitive]
+
+**Files:** `plugins/docs-workflows/commands/docs-write.md`:
+- *The base* and the `<unit-id>` base read (:131-136): BR §4's fetch first; the Bash timeout of 300000 ms on `moved`; `presumed`, the local-only test (R4), `why`, `dropped`, `records.unread`, `outside_class` and the worktree members, each as F2-D2, F2-D3, F3-D2 and F3-D3 say for a `<unit-id>` run;
+- *A record here* (:136);
+- the `--next` and `--batch` read (:141), with the pass-over reasons and `DOCS_WRITE_BASE_UNREADABLE`;
+- the consent (:174): the fetch clause, `why`, `dropped`, and the records clauses (*Exact copy*);
+- the report's *Selection*, *Sources* and *Git state*, where they name the base read.
+
+**Interfaces:** consumes Tasks 1.3, 1.4 and 1.5. Every new printed line is from *Exact copy*.
+
+- [ ] **Step 1: Before counts.** `DOCS_WRITE_BASE_MOVED` (2), and `--records` calls (2).
+- [ ] **Step 2: Edit** (*Exact copy*, F2 and F3).
+- [ ] **Step 3: Traces**, each on throwaway repositories as B46 and B48 did:
+  - **T-B4:** a shallow clone whose base drafted a unit. `--next` passes it over with the presumed reason; `<unit-id>` stops with the presumed `DOCS_WRITE_BASE_MOVED`.
+  - **T-B5:** an orphan branch, the same.
+  - **T-B6:** the base's backlog out of shape. `--next` stops with `DOCS_WRITE_BASE_UNREADABLE`'s first alternative; `<unit-id>` goes on, the consent and §6.2's question naming the cause.
+  - **T-B7:** `origin/main` force-pushed without the local `main`'s move. The consent names `dropped`.
+  - **T-B8:** an unpushed local move. `--next` gives the local-only reason; `<unit-id>` stops with the local-only form.
+  - **T-K1:** a record on the 61st ref. `--next` passes a `missing` how-to over.
+  - **T-K2:** a record on a ref outside the class, ahead. Passed over with the count's reason.
+  - **T-K3:** a record uncommitted in a second worktree. Passed over, and the consent of a `<unit-id>` run names the path.
+  - **T-K4:** a single-branch clone. The consent's bracket prints.
+- [ ] **Step 4: Gates. Step 5: Commit:** `feat(doc-d-g1): /docs-write fetches before its base read, presumes, names and stops by moved's new members`.
+
+### Task 1.7: `/docs-verify` and `/docs-capture` Phase 1 [security-sensitive]
+
+**Files:**
+- `commands/docs-verify.md`: Phase 1 test 1's missing clause (:154, *Exact copy*: no fetch, `as last fetched`, the presumed alternative); *The base* read (:179, :186-196) with the fetch, the Bash timeouts, `presumed`, the local-only form, `why`, `dropped` and `DOCS_VERIFY_BASE_UNREADABLE`; the consent (Phase 3); the report.
+- `commands/docs-capture.md`: Phase 1 unit test 7 (:153), *The base read* (:163-165), `--next` (:178-190) with the pass-over reasons and `DOCS_CAPTURE_BASE_UNREADABLE`, the consent (:435) with the fetch clause, the records clauses and F3-D4's sentence, the report.
+
+**Interfaces:** consumes Tasks 1.3 to 1.5, exactly as Task 1.6 does.
+
+- [ ] **Step 1: Edit** (*Exact copy*). `/docs-verify` reads no record, so it takes F2 alone.
+- [ ] **Step 2: Traces:**
+  - **T-B4v**, **T-B6v** and **T-B8v:** T-B4, T-B6 and T-B8 under `/docs-verify`.
+  - **T-B13:** the base at `missing` with the working branch at `drafted`. `/docs-verify` goes on.
+  - **T-B14:** the base at `stale`. Presumed.
+  - **T-B15:** test 1's missing clause in a shallow clone. No fetch is made, and the line names the presumed base, as last fetched.
+  - **T-K5:** T-K1 to T-K3 under `/docs-capture --next`.
+  - **T-K6:** three worktrees each holding the merged record unchanged. `/docs-capture --next` resumes the unit.
+  - **T-K7:** 2,001 refs, the cap lowered by a patched copy of the script in the scratchpad. One ref is counted and named at the consent as unknown.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-verify and /docs-capture fetch before the base read, and read moved's new members`.
+
+### Task 1.8: Pages, rules and sweep, batch 1 [mechanical]
+
+**Files:**
+- The `/docs-write`, `/docs-verify` and `/docs-capture` docs pages: the base read; the fetch; *Limits* naming each batch-1 residual (*Residuals*' rows for BASE-MOVED-STALE and CAPTURE-IN-FLIGHT), and Task 1.1's rate.
+- `docs/reference/references.md` (BR §4).
+- BKR (invariants: `edit`'s exit 5, *Exact copy*; the fetch in the finish's invariant; the records read).
+- BKM (the three map lines gain `fetch origin (bounded, 60 s)`; split first where it would pass 20,000).
+- The dated lines under S3-D9 and S3's R11 (S3:534), each naming F3.
+
+- [ ] **Step 1: The sweep**, batch 1's four rows, and the probe. Before counts; edits; after counts against *The sweep*'s expectations.
+- [ ] **Step 2: Sizes:** BKR, BKM, `CLAUDE.md`, before and after.
+- [ ] **Step 3: Gates, with the mermaid gate. Step 4: Commit:** `docs(doc-d-g1): batch 1 on the pages and in the rules — the fetch, the base's causes, the records read`.
+
+### Task 1.9: Release, batch 1 [mechanical]
+
+**Files:**
+- `plugin.json` and `CHANGELOG.md` of `docs-workflows` and `workflows-core`, and `.claude-plugin/marketplace.json` (versions only);
+- `.claude/rules/plugin-updates-coupling.md`;
+- `docs/superpowers/to-fix.md`, `to-test-on-real-project.md`, and the feature-gaps review.
+
+- [ ] **Step 1: Merge; re-derive** every count, size and version.
+- [ ] **Step 2: Versions:** `docs-workflows`' next free minor (1.51.0 at plan time), and `workflows-core`'s next free patch (1.109.6). The CHANGELOG names:
+  - exit 5;
+  - the fetch and its failure;
+  - `presumed`, `why`, `dropped`, MD2's stop and the budget;
+  - the records read, with Task 1.1's rate;
+  - each residual.
+
+  `workflows-core`'s names BRUN's list.
+- [ ] **Step 3: The coupling bullet** (*Exact copy*, batch 1). Measure the file: about 19,350 after.
+- [ ] **Step 4: TF:**
+  - delete WHY-UNDO-COPY, BASE-MOVED-STALE and CAPTURE-IN-FLIGHT;
+  - eight *Accepted* bullets, one per *Residuals* row of the two entries;
+  - the section's sentence.
+
+  **To-test:** the design's check 1 (a `--next` in a shallow clone whose base drafted a unit, passing it over). **Feature-gaps:** the DOC-D-G1 heading and row gain the design and this version; DOC-D-G2's heading gains the order note (*Exact copy*).
+- [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X>, workflows-core <Y> — the to-fix batch 1: edit's exit 5, the fetch, the base's causes, the records read`. Its body carries Task 1.1's measurement.
+
+### Task 1.10: Close, batch 1 [security-sensitive]
+
+- [ ] **Step 1: Consistency.**
+  - Every printed line and array batch 1 adds is verbatim in its owner (`command grep -F`).
+  - The selftest case names in Tasks 1.3 and 1.4 each run.
+  - BL's docstring and the three commands name the same exits.
+- [ ] **Step 2: No regression.**
+  - sp3's batch 3 records-read traces, and sp1's T-N, re-run against the final tree.
+  - Every hunk of `git diff origin/main...HEAD -- plugins/docs-workflows/commands plugins/docs-workflows/references` listed with the condition under which it acts.
+- [ ] **Step 3: Fail-closed.**
+  - A `moved` killed mid-read (Bash timeout) is a stop, never a skip.
+  - A worktree path holding a newline is counted in `worktrees_outside_class`, never printed.
+  - A reflog entry outside `OBJECT_ID` is skipped.
+  - `edit` exiting 1 leaves the backlog.
+- [ ] **Step 4: GIT-G1 audit.** `git diff origin/main...HEAD --stat` shows no GIT-G1 file (*Global Constraints*), and `plugins/workflows-core/` holds BRUN:5 alone.
+- [ ] **Step 5: The sweep's counts; the full CI list.**
+- [ ] **Step 6: The PR text:**
+  - the three entries, and their residuals moved to *Accepted* (MD9);
+  - Task 1.1's measurement;
+  - the departures from B46's rule and BL:52's cap (the design's *Departures*);
+  - the versions and the coupling;
+  - the attribution lines.
+
+### Task 1.11: Verification record, batch 1 [mechanical]
+
+Written last, after the final fix wave. `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch1.md` holds:
+- every expected value re-derived against the merged tree, never copied from this plan: the selftest count, the sizes, the sweep's counts;
+- each trace by name with its outcome;
+- Task 1.1's figures;
+- each review's findings and their disposition;
+- the full CI list's printed `EXIT`.
+
+Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
+
+---
+
+# Batch 2 — navigation (`feat/doc-d-g1-to-fix-b2`)
+
+*Usable:* a drafted page's entry goes into a navigation file the profile names, or one at a generator's fixed path, under five tests and an added-lines check. Navigation kept in code is named, never edited, and a scan of `<top>` grounds no page on the documentation itself.
+
+### Task 2.1: The navigation-file measurement (F4-D2) [controller, first]
+
+**Files:** none in the tree; the progress file.
+
+- [ ] **Step 1: The sample**, by F4-D2's rule fixed before any repository is read.
+  - For each generator, a public code search for its own config file name: MkDocs without a `nav:` key (`mkdocs.yml`), mdBook (`book.toml`), GitBook (`.gitbook.yaml`), Docusaurus (`docusaurus.config.js`, `docusaurus.config.ts`), Jekyll (`_config.yml`), Hugo (`hugo.toml`, `config.toml`), VitePress (`.vitepress/config.*`) and Sphinx (`conf.py`).
+  - Sort each by the repository's stars (`env -u GITHUB_TOKEN gh api repos/<r> --jq .stargazers_count`), and take the first three whose repository holds a documentation site `/docs-init` did not scaffold.
+  - That gives 24. Each result skipped is recorded with why.
+- [ ] **Step 2: Per repository, record:**
+  - where navigation lives (a data file, a Markdown list, code, page frontmatter, or the directory listing), and its path;
+  - what `nav-test`'s sibling rule finds for three of its pages, applied by hand to the forms of F4-D1's last column;
+  - for a repository whose navigation is in a candidate row's file, or in a new data or Markdown-list form, whether an entry copied from a sibling's form for a new page builds, with the generator's own build command, in the scratchpad (R10: stop at the first that builds, per row).
+- [ ] **Step 3: Decide**, per row, by F4-D2's four conditions (data or Markdown list; the path fixed by the generator's documentation; a sibling found; the copied entry builds):
+  - **all four, on at least one repository:** the row ships;
+  - **any failing on all three:** the row is dropped from Task 2.2's forms, Task 2.3's table, KD and the page, and *Residuals*' NO-PLACEMENT-TARGET row names its form;
+  - **a new form meeting all four:** it joins, with its path, its form and its reference column, the controller approving its row name (R9). Task 2.2 implements it as a row.
+- [ ] **Step 4: Record** the 24 rows, each skip and each decision in the progress file. Task 2.6's commit message carries them.
+
+### Task 2.2: `nav-test` and `nav-added` (F4-D3, F4-D4) [security-sensitive]
+
+**Files:** `plugins/docs-workflows/scripts/backlog-lines.py`: the two verbs, the forms per row as Task 2.1 left them, the docstring's opening sentence and usage lines, its paragraphs and caller rule, the self-test.
+
+**Interfaces** (*Shared names*' table; Task 2.3 calls these exactly):
+- `nav-test` makes F4-D3's tests 1 to 5, in order, the first that fails named:
+  - **1:** no link, a regular file, at most `NAV_FILE_CAP`, opened `O_NOFOLLOW`;
+  - **2:** F4-D3's list of executed names, at any depth, and no segment opening with `.` but a file name of exactly `.pages`;
+  - **3:** the extension;
+  - **4:** the sibling, against `git ls-files -z -- '<root>'` pages;
+  - **5:** `--internal` requires the file under `<root>/internal/`.
+
+  The command runs BR §3's `rel-path` and containment tests before it.
+- `nav-added` compares the copy and the file line by line, each line's own ending kept. It holds where:
+  - the copy's lines stand in order, unchanged;
+  - one run of added lines, at most `NAV_RUN_CAP`, holds the page's reference as a whole token in the row's forms;
+  - the line before the run differs at most by a trailing comma;
+  - under `nav-config`, no added line's key is `hooks`, `plugins` or `markdown_extensions` (R8).
+
+- [ ] **Step 1: The failing cases** (17 new):
+  - `nav_test_rows`: one fixture per shipped row. `.pages` by file name; `SUMMARY.md` with `./guides/foo.md` and with `guides/foo.md`; `_data/navigation.yml` by permalink; `sidebars.json` by doc id. Each gives `target: true` and its sibling.
+  - `nav_test_profile_forms`: a `data/navigation.yml` named by the profile matches any row's form.
+  - `nav_test_executed_refused`: `package.json`, `pyproject.toml`, `mkdocs.yml`, `docs/mkdocs.insiders.yml` and `conf.py` each give `executed`.
+  - `nav_test_dot_segment_refused`: `.github/workflows/docs.yml` and `.vitepress/nav.json` give `executed`; `.pages` passes.
+  - `nav_test_form_refused`: `nav.txt` gives `form`.
+  - `nav_test_place_refused`: a symbolic link, a directory, and a 300 KiB file each give `place`.
+  - `nav_test_index_never_sibling`: a file whose only match is `index.md` or `README.md` gives `sibling`.
+  - `nav_test_whole_token`: `foo.md` inside `barfoo.md` and `foo.mdx` is not a sibling; `(foo.md)`, `"foo.md"` and `[foo.md]` are.
+  - `nav_test_internal_visibility`: an internal unit with a file outside `internal/` gives `visibility`.
+  - `nav_test_implicit_listing` (RF1): `.pages` holding `nav: [index.md, ...]`, and `sidebars.json` holding only an autogenerated item, each give `sibling`.
+  - `nav_added_one_run_held`.
+  - `nav_added_trailing_comma_held`: a JSON list's last line gains a comma.
+  - `nav_added_other_change_refused`: another line changed gives `changed`; a `hooks:` line added in `mkdocs.yml` gives `changed`.
+  - `nav_added_run_too_long_refused`: 21 lines give `long`.
+  - `nav_added_two_runs_refused` gives `runs`.
+  - `nav_added_no_reference_refused` gives `reference`.
+  - `nav_added_crlf_held` (RF2): a CRLF `SUMMARY.md` with an entry in CRLF is held; one whose other lines turned LF gives `changed`.
+
+  Run: FAIL naming `nav_test_rows`.
+- [ ] **Step 2: Implement. Run:** `selftest: 252 passed`.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py nav-test and nav-added, one reading of a navigation file's entries`.
+
+### Task 2.3: `/docs-write` places into a navigation file (F4-D1, F4-D3, F4-D4, F5-D1) [security-sensitive]
+
+**Files:**
+- `commands/docs-write.md`:
+  - Phase 2 step 3, in this order:
+    - **regenerate first**: where it applies there is no placement target, as today;
+    - **the `nav:` configs**, as today;
+    - **F5-D1, only where no `nav:` config is a target**: each file entry of `documentation_paths`, never a directory, through `nav-test --row profile`;
+    - **F4-D1, only where F5-D1 found none**: each table row's file at its fixed path, through `nav-test --row <row>`. *Beside the site's build config* means in the directory holding the config a `builds[]` entry names, or `<top>` where the profile records none;
+    - **the code forms**: `sidebars.js`, `sidebars.ts`, `.vitepress/config.*`, `docusaurus.config.*` and `astro.config.*`, beside the build config, found by `test -f`, never read or edited;
+    - the consent's lines (*Exact copy*);
+  - Phase 3's re-check (:207): each navigation file re-tested;
+  - Phase 5: `nav-added` in place of the frontmatter program for every placement target that is no `linked_from` page, a `nav:` config included (MD3), with `--row nav-config` for a config, `--row profile` for a profile-named file, and the row's name otherwise;
+  - the report.
+- `references/docs-iteration/unit-brief.md` §2 (:40, *Exact copy*).
+- `references/key-discovery.md` §1: a glob per shipped row missing there (`**/_data/navigation.yml`, `**/sidebars.json`).
+
+**Interfaces:** consumes Task 2.2's verbs. Produces the placement targets Task 3.5's release brief takes.
+
+- [ ] **Step 1: Edit.**
+- [ ] **Step 2: Traces:**
+  - **T-N1:** an mdBook repository whose `src/SUMMARY.md` reads `./guides/foo.md` gains the page's entry beside a sibling.
+  - **T-N2:** an awesome-pages `.pages` in the page's directory, by file name.
+  - **T-N3:** a Docusaurus repository with `sidebars.js`. Named as code, not edited.
+  - **T-N4:** `sidebars.json` with a comma on the line before. Passes `nav-added`.
+  - **T-N5:** a writer that changes another line of `mkdocs.yml`'s `nav:`, or adds `hooks:`. The unit ends, and the file is restored.
+  - **T-N6:** a profile naming `package.json`, `pyproject.toml` or `.github/workflows/docs.yml`. Refused at the consent by `executed`.
+  - **T-N7:** an internal unit with a navigation file outside `internal/`. No target.
+  - **T-N8 (RF1):** an implicit listing. No target, and the consent says so.
+  - **T-N9 (RF2):** a CRLF `SUMMARY.md`.
+  - **T-N10:** a repository with none of the files. The consent and the report name each path looked for.
+  - **T-N11:** `--batch 2`, two units placed into one `SUMMARY.md`. Each unit's copy is taken before its own edit, and both hold.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-write places a drafted page's entry in a navigation file, and holds every non-page target to one added entry`.
+
+### Task 2.4: `documentation_paths`' second reader, and a scan that grounds no page on documentation (F5-D2, F5-D3) [security-sensitive]
+
+**Files:**
+- `references/docs-profiles/docs-profile-schema.md`:140 (*Exact copy*);
+- `commands/docs-write.md` Phase 4 step 3: for a clone that is `<top>`, each evidence path under a content root other than `.`, or under a `documentation_paths` entry other than `.`, is removed before the brief; a theme left with no path is read as unread; the report's line (*Exact copy*). Where `code-scanner`'s handoff already carries a field that excludes paths, use it instead, and record which.
+- KD §1, where it says the commit scan is the field's only reader.
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-N12:** a docs-beside-code repository whose scan returns a page under the content root. Not recorded, and named in the report.
+  - **T-N13:** a content root of `.`. Nothing is filtered.
+  - **T-N14:** a profile naming a directory. Ignored.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): documentation_paths' files are navigation candidates, and a scan of the docs repository grounds no page on its documentation`.
+
+### Task 2.5: Pages, rules and sweep, batch 2 [mechanical]
+
+**Files:**
+- the `/docs-write` page (placement, *Limits*);
+- `docs/commands/docs-profile.md`, `document.md` and `release-notes.md` where they name the field's readers;
+- `docs/reference/references.md`;
+- BKM's `/docs-write` line (measure; split first where needed);
+- BKR where it names the writing agents' third test.
+
+- [ ] **Step 1: The sweep**, batch 2's three rows, and the probe. **Step 2: Edits; after counts. Step 3: Gates, with the mermaid gate. Step 4: Commit:** `docs(doc-d-g1): batch 2 on the pages and in the rules — navigation files and documentation_paths' second reader`.
+
+### Task 2.6: Release, batch 2 [mechanical]
+
+- [ ] **Step 1: Merge; re-derive. Step 2: Version:** `docs-workflows`' next free minor (1.52.0). The CHANGELOG names:
+  - the table's rows as Task 2.1 left them;
+  - the code forms;
+  - MD3's cost: an edit that must restructure a line ends the unit;
+  - an internal page's entry only under `internal/`;
+  - KD §1's new globs, which widen `/document`'s and `/release-notes`' commit scan to a commit touching such a file (F4-D2);
+  - the residual.
+- [ ] **Step 3: TF:** delete NO-PLACEMENT-TARGET and DOCS-WRITE-DOCPATHS; one *Accepted* bullet (*Residuals*' row); the sentence. **To-test:** the design's check 2. **Feature-gaps:** the version. No coupling bullet.
+- [ ] **Step 4: Gates. Step 5: Commit:** `release(doc-d-g1): docs-workflows <X> — the to-fix batch 2: a drafted page reaches a navigation file`. Its body carries Task 2.1's table.
+
+### Task 2.7: Close, batch 2 [security-sensitive]
+
+- [ ] **Step 1: Consistency.** Every batch 2 line verbatim. KD's globs equal the shipped rows. The verb's forms equal the table's last column.
+- [ ] **Step 2: No regression.** Batch 1's traces. A scaffolded repository, where regenerate applies, has no placement target (DW:172). A `linked_from` page keeps the frontmatter test.
+- [ ] **Step 3: Fail-closed.**
+  - A navigation file swapped for a link between Phase 2 and Phase 5 gives `link`.
+  - A file growing past 256 KiB at the re-check is refused.
+  - A `documentation_paths` entry `../x.yml` fails `rel-path`.
+- [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list. Step 6: The PR text:**
+  - Task 2.1's table and decisions;
+  - MD3, both parts;
+  - F5-D1's departure from TF:274's words;
+  - the attribution lines.
+
+### Task 2.8: Verification record, batch 2 [mechanical]
+
+As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md`, with Task 2.1's 24 rows. Batch 1's traces are re-run. Commit: `docs(doc-d-g1): to-fix batch 2 verification record`.
+
+---
+
+# Batch 3 — the *What's new* page (`feat/doc-d-g1-to-fix-b3`)
+
+*Usable:* `/docs-write` drafts a `release` unit's page from the drafts on the specs default branch, its body their bytes. It writes the page with a program, places its entry with a placement-only brief, and commits it with the unit's move. It passes over, or stops on, a unit with nothing to draft from.
+
+### Task 3.1: `release-drafts` (F6-D2 to F6-D4) [security-sensitive]
+
+**Files:** `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, `VERSION`, `DRAFTS_FILE_CAP`, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
+
+**Interfaces** (*Shared names*' table; Tasks 3.4 and 3.5 call these):
+- **The read:** each file is read at the commit by object id, `git -C '<specs>' ls-tree` then `cat-file blob`, as `moved` reads a backlog. A file the commit lacks goes in `absent`.
+- **The outline** is RNT §1's three levels (R14), and a fence follows F6-D4's rule.
+- **The body** is F6-D3's bytes, in evidence-file order then file order. It is written by `O_CREAT|O_EXCL`, and its sha256 is printed.
+- **Exit 3** for `outline` and `file` (R13).
+
+- [ ] **Step 1: The failing cases** (14 new):
+  - `release_drafts_listing`: two files list the union of their versions by first appearance in path order, with `absent` and `outside_class`.
+  - `release_drafts_title_index`: `--title 1.2` over `1.1` and `1.2` gives `title_index` 2; an absent title gives `null`.
+  - `release_drafts_unreleased_set_aside`: `# Unreleased` is in no list, and `--title Unreleased` gives `null`.
+  - `release_drafts_heading_class` (RF3): `# v1.24.0` and `# 1.24.0 ` are in; `# 1.24.0 — 2026-12-01` is counted.
+  - `release_drafts_body_sections`: RNT's section order, each section only where filled.
+  - `release_drafts_scope_and_superseded`: no scope comment in either form; a superseded note removed from its `<!-- superseded by` line to the next scope comment or heading.
+  - `release_drafts_legacy_kept`: a legacy draft with no scope line is kept as the section holds it.
+  - `release_drafts_keys_twice`: one key's scope comment twice under the version keeps both, and `keys_twice` names it.
+  - `release_drafts_bytes_exact`: a non-ASCII character, a fenced block holding a `#` line, and CRLF all survive byte for byte; `sha256` is the body's.
+  - `release_drafts_outline_refused`: a `## Notes` under a version, text before the first version, and a `####` under a section each give exit 3 with line and reason.
+  - `release_drafts_file_refused`: a file over 1 MiB, one not UTF-8, and a symbolic link's blob each give exit 3 `file`.
+  - `release_drafts_absent`: a path the commit lacks is in `absent`, never refused.
+  - `release_drafts_out_exclusive`: an existing `--out` is exit 2, nothing written.
+  - `release_drafts_rnt_pinned`: RNT §1's outline paragraph and its scope-comment example, read from the reference, hold the verb's levels and both comment openings.
+
+  Run: FAIL.
+- [ ] **Step 2: Implement. Run:** `selftest: 266 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
+
+### Task 3.2: `release-page` (F6-D5 step 5, R12) [security-sensitive]
+
+**Files:** `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
+
+**Interfaces:**
+- **What it writes** is F6-D5 step 5's page, in that order:
+  - the frontmatter (*Exact copy*, F6), each value by UB §3.3 step 2's rule;
+  - `<!-- docs-visibility: internal -->` on an internal unit;
+  - the marker read from EC §3;
+  - the body file's bytes.
+- **The convention read** looks at the tracked Markdown pages (`git ls-files -z`) in the page's directory, or, where it holds none, the nearest directory above within the content root. It looks for a top-level `published:` line, and a top-level `meta:` block holding `content-type:`.
+- **`--order`** writes `order: <1000000 − (minor × 1000 + patch)>` by F6-D5's rule, refused as `order` where the page is not under a `whats-new/v<MAJOR>/` directory.
+- **Its refusals:** `exists`; `hash`, the body's sha256 not `--sha256`; `marker`, EC giving none; `unit`, `--id` not one entry.
+
+- [ ] **Step 1: The failing cases** (7 new):
+  - `release_page_frontmatter`: every key in order, `evidence` one entry per `--path` with `ref` the commit.
+  - `release_page_conventions`: a sibling with `published:` and `meta: content-type:` gives both; none gives neither; a sibling one directory up gives both.
+  - `release_page_order`: `1.24.3` gives 975997, `2.0.0-rc.1` gives 1000000, `v2` gives 1000000, and `1.1000.1` caps at 999 (1000000 − 999001 = 999); without `--order` there is none.
+  - `release_page_internal_and_marker`: an internal unit's line, then the marker, then the body.
+  - `release_page_hash_refused`: exit 3, and no file.
+  - `release_page_exclusive`: an existing page gives exit 3 `exists`.
+  - `release_page_yaml_quoting`: `--version 1.0` writes `title: "1.0"`; a version holding `+` is quoted.
+
+  Run: FAIL.
+- [ ] **Step 2: Implement. Run:** `selftest: 273 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-page writes a release page whose body is its drafts' bytes`.
+
+### Task 3.3: The release unit's references — BR, RNT, `docs-auditor`, `ia-planner`, CM, ST (F6-D1, F6-D2, F6-D7, F6-D8) [security-sensitive]
+
+**Files:**
+- **BR** §3:
+  - `ARTIFACT_PATH` admits a last segment `release-notes.md` only for a unit whose surface is of kind `release`;
+  - `VERSION`.
+- **BR** §5 step 3: its refusals cover both kinds.
+- **BR** §8: the read of an `ard.md` or a `release-notes.md`.
+- **RNT** §1: it names `/docs-write` among the readers of the outline and of both comment openings, so a change to either is a change to `release-drafts`.
+- **`agents/docs-auditor.md`** step 5 (:72), and `references/handoff/docs-auditor.md`: a `release` surface's `title` is its version heading's text exactly.
+- **`agents/ia-planner.md`**:48, CM:33, ST:73 and ST §3.10 (*Exact copy*, F6).
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-W1:** `docs-auditor`'s handoff on a drafts file holding `# 1.24.0` gives a surface titled `1.24.0`.
+  - **T-W2:** `$SPECS_PATH` unset refuses the unit (BR §5 step 3).
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a release unit's drafts are a backlog run's second kind of specs document; a release surface is titled by its version`.
+
+### Task 3.4: `/docs-write` Phase 1 takes a `release` unit (F6-D1, F6-D2, F6-D5 step 1) [security-sensitive]
+
+**Files:** `commands/docs-write.md`:
+- unit test 4 (:100), with `DOCS_WRITE_RELEASE_UNIT` removed;
+- the candidates (:138);
+- *Sources* (:146-149), unit test 9 for a release unit, in this order:
+  1. the title's `VERSION` test, `DOCS_WRITE_RELEASE_VERSION`;
+  2. `release-drafts --title` at the held commit, `<default-ref>` resolved once and held for every later phase;
+  3. each absent file tested in the working tree, for the `Specs:` line;
+  4. `title_index` `null`: not actionable, with the pass-over reason or `DOCS_WRITE_RELEASE_SOURCE`;
+  5. exit 3: `DOCS_WRITE_RELEASE_SHAPE`.
+- the consent's release clause (*Exact copy*);
+- the invariants (:519, :522).
+
+A `release` unit holds no code entry, so no clone is resolved.
+
+**Interfaces:** consumes Task 3.1. Produces `<k>` and the held commit for Task 3.5.
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-W3:** one of two draft files only the working tree holds. Drafted from the other; the consent and the `Specs:` line name the absent one.
+  - **T-W4:** both absent. `--next` passes the unit over; `<unit-id>` stops with `DOCS_WRITE_RELEASE_SOURCE`.
+  - **T-W5:** a unit titled `1.2` whose held files hold `1.1` and `1.2`, and `1.1` alone. Drafted from the first, the second named as lacking `1.2`.
+  - **T-W6:** the title `Release 1.2`. `DOCS_WRITE_RELEASE_VERSION`, the title never printed.
+  - **T-W7 (RF3):** a draft with `## 1.24.0` before any `#` heading gives `DOCS_WRITE_RELEASE_SHAPE`.
+  - **T-W8:** `--batch 3` holding a `release` unit, and `--next` choosing one.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-write takes a release unit, its version resolved against its drafts' headings on the specs default branch`.
+
+### Task 3.5: The release path, Phases 2 and 4 to 9 (F6-D5, F6-D6) [security-sensitive]
+
+**Files:**
+- `commands/docs-write.md`, each phase as F6-D5 says:
+  - **Phase 2:** `doc-location-finder`'s summary names a *What's new* page under `whats-new/v<MAJOR>/` where that section exists.
+  - **Phase 4:** no scan.
+  - **Phase 5:**
+    - make `<scratch>/<unit id>/`;
+    - run `release-drafts --version-index <k> --out`, holding `sha256`;
+    - run `release-page`, with `--order` where regenerate applies and the page lies under `whats-new/v<MAJOR>/`;
+    - the release brief's `doc-writer` dispatch, only where a placement target exists;
+    - then the page test (R12) and each target's test.
+  - **Phase 6:** the question (*Exact copy*), with no `doc-fixer`.
+  - **Phase 7:** a content failure is a unit-level end with no fixer.
+  - **Phase 8:** no review; the report's line; the gate ledger printed.
+  - **Phase 9:** the page test before `unit:`, then as any page.
+- `references/docs-iteration/unit-brief.md`:
+  - §1 names §3.5;
+  - §2's `release_page: true`;
+  - a new §3.5, *`doc-writer` under a release brief*: `write_targets` are the placement targets alone; add only the page's entry to each, as §3.3 step 2 says; write nothing else; the page is no write target.
+- `references/gate-ledger.md` §9: `build_check`'s fixer sentence gains the release page's exception; its last paragraph says the ledger is printed in the report where no `doc-reviewer` runs.
+
+**Interfaces:** consumes Tasks 2.3, 3.2 and 3.4.
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-W9:** a unit whose version two PRD folders' drafts hold, one with a superseded draft and one with a legacy draft. The page holds both folders' drafts in RNT's order, no scope comment and no superseded draft; the page test passes; the commit message holds no version.
+  - **T-W10:** a non-ASCII character and a fenced `#` line, byte for byte on the page.
+  - **T-W11:** two release units in one batch. Two body files, no collision.
+  - **T-W12:** a sibling page carrying `published:` and `meta.content-type`. The page carries both.
+  - **T-W13:** a non-scaffolded repository with `SUMMARY.md`. The entry is placed by the release brief.
+  - **T-W14:** a `doc-writer` that changes a byte of the page. The unit ends.
+  - **T-W15:** a style violation. No fixer, and the question.
+  - **T-W16:** a draft with a broken relative link. The build fails and the unit ends with no fixer.
+  - **T-W17:** a scaffolded repository. `order:` is written, no placement target, and regenerate lists the page after `maintenance.md`.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-write drafts a release page by program, places it by a placement-only brief, and reviews nothing a person did not write`.
+
+### Task 3.6: The GIT-G1 edits and the family map [security-sensitive]
+
+**Files:**
+- `plugins/workflows-core/references/phase-handoff.md` (edits 1 and 4);
+- `plugins/docs-workflows/commands/release-notes.md` (edits 2 and 3);
+- `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` (generated);
+- `plugins/workflows-core/docs/family-map.md`:169 (*Exact copy*).
+
+- [ ] **Step 1: Re-derive each edit's *Before*** against the tree, by `command grep -F` on its quoted text. Any that has moved goes to the controller before an edit.
+- [ ] **Step 2: Edits 1 to 4** (*Exact copy*), then `python3 scripts/reference-parts.py generate`. `git diff --stat` shows `handoff-to-main.md` changed and no other generated file.
+- [ ] **Step 3: Counts:** `the two readers` 0; `the three readers` 1; `/docs-workflows:docs-write` in PH 2. The register's other rows are unchanged (`git diff -U0` shows two hunks in PH).
+- [ ] **Step 4: Trace T-W18:** RN's decline line printed with the new reader.
+- [ ] **Step 5: Gates, with the mermaid gate. Step 6: Commit:** `docs(doc-d-g1): GIT-G1 — /docs-write reads release-notes.md from the default branch (edits 1 and 2 approved by name; 3 and 4 truth edits)`.
+
+### Task 3.7: Pages, rules and sweep, batch 3 [mechanical]
+
+**Files:**
+- the `/docs-write` page (a release unit), the `/docs-verify` and `/docs-capture` pages (their reworded stops), and `docs/docs-workflow.md`, its *What's new* step and step 4, plus a sentence that an older scaffold's per-major page keeps its paste text until edited by hand;
+- `commands/docs-verify.md`:156 and `commands/docs-capture.md`:126 (*Exact copy*);
+- BKR:19 and BKR:15 (RNT §1's outline as a third shape the script holds);
+- RAT:759, rewritten to the set of two, keeping its reasons;
+- `.claude/rules/release-notes.md`:35 (`/docs-write` among the readers);
+- BKM's `/docs-write` line (split first where needed);
+- the dated lines under P's third question, P-D14 and P-D5 (P:71, P:74).
+
+- [ ] **Step 1: The sweep**, batch 3's four rows, and the probe. **Step 2: Edits; after counts; sizes. Step 3: Traces T-W19:** `/docs-verify` and `/docs-capture` stop on a `release` unit with the reworded lines. **Step 4: Gates, with the mermaid gate. Step 5: Commit:** `docs(doc-d-g1): batch 3 on the pages and in the rules — a version's What's new page is drafted`.
+
+### Task 3.8: Release, batch 3 [mechanical]
+
+- [ ] **Step 1: Merge; re-derive** every count, size and version, and every GIT-G1 edit.
+- [ ] **Step 2: Versions:** `docs-workflows`' next free minor (1.53.0), and `workflows-core`'s next free patch (1.109.7). The CHANGELOG names:
+  - a release unit drafted;
+  - MD4, MD5 and MD6;
+  - the N6 ruling's stop;
+  - the narrower frontmatter's cost;
+  - the marker shown until a hand verification (F6-D7);
+  - RELEASE-PAGE-STALE.
+
+  `workflows-core`'s names the GIT-G1 edits and the family map.
+- [ ] **Step 3: The coupling rotation, then the two bullets** (*Exact copy*). Measure: about 14,150 after the rotation; `CLAUDE.md` +10.
+- [ ] **Step 4: TF:** delete WHATSNEW-WRITE; add RELEASE-PAGE-STALE; the sentence. **To-test:** the design's check 3. **Feature-gaps:** the version, and DOC-D-G2's RELEASE-PAGE-STALE note.
+- [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X>, workflows-core <Y> — the to-fix batch 3: a version's What's new page drafted from its drafts`.
+
+### Task 3.9: Close, batch 3 [security-sensitive]
+
+- [ ] **Step 1: Consistency.**
+  - Every batch 3 line and the Phase 6 array are verbatim.
+  - The four GIT-G1 edits are byte-equal to *Exact copy*.
+  - `release-drafts`' levels equal RNT §1's (`release_drafts_rnt_pinned`).
+- [ ] **Step 2: No regression.** Batches 1 and 2's traces. An `ard.md` artifact unit reads as before. The design's mixed batch: `--batch 3` with a `release` unit, a page placed in a navigation file and one placed by regenerate.
+- [ ] **Step 3: Fail-closed.**
+  - A draft path `specifications/x/../release-notes.md` fails `ARTIFACT_PATH`.
+  - A body file replaced between Phase 5's two calls gives `hash`.
+  - A title holding a newline is not actionable, never printed.
+  - `--version-index` beyond the list is exit 2.
+- [ ] **Step 4: GIT-G1 audit:** exactly edits 1 to 4 and the regenerated part. **Step 5: The sweep's counts; the full CI list.**
+- [ ] **Step 6: The PR text:**
+  - *The pull request's GIT-G1 section* (*Exact copy*);
+  - MD4 to MD6, and the N6 ruling;
+  - the design's departures this batch makes (P's third question, P-D14, P-D5, `docs-auditor`:72, CM:33);
+  - the rotation;
+  - the attribution lines.
+
+### Task 3.10: Verification record, batch 3 [mechanical]
+
+As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `docs(doc-d-g1): to-fix batch 3 verification record`.
+
+---
+
+# Batch 4 — the step and the attestation (`feat/doc-d-g1-to-fix-b4`)
+
+*Usable:* a walked step whose control was renamed is retargeted on the walker's answer, and one the product dropped is removed. A page whose claims no walk can observe reaches `verified` by the walker's attested answers, each with its basis. **Where F8-D3's stop fires**, the first sentence alone holds, and Tasks 4.4 to 4.7 do not run.
+
+**Order.** Task 4.1 starts first. Tasks 4.2 and 4.3 (F7) run while it runs. Tasks 4.4 to 4.7 (F8) wait on its decision.
+
+### Task 4.1: The uncoverable-claims measurement (F8-D3) [controller, first]
+
+**Files:** none in the tree but, on a tightening round, `agents/walkthrough-composer.md` Method step 5; the progress file.
+
+- [ ] **Step 1: The population** (R20). Check the DOC-D-G4 entry for a live project with drafted user units, and take it where one stands. Otherwise take the proxy:
+  - three public products whose user documentation is Markdown in a public repository with `tutorials/`, `how-to/`, `reference/` and `explanation/` directories (a code search for that layout, sorted by stars, the first three holding at least ten pages in each);
+  - the first ten pages of each type in file order — 40 pages, ten of each type.
+
+  The proxy's limit (not `/docs-write` output) is stated with the results.
+- [ ] **Step 2: The dispatches.** `walkthrough-composer` in `compose`, with the handoff DV Phase 5 writes for a page, `model` on the §2 Opus chain. Each return is held by DV's return test and claim test, run as programs on the held file. Ten pages are dispatched twice. About 50 Opus dispatches.
+- [ ] **Step 3: The tallies.**
+  - Per page: claims; covered; uncoverable, by class (R18).
+  - Per type: the share of pages with at least one uncoverable claim.
+  - Overall: the median and the 90th percentile of attestable claims on a page that has any.
+
+  Add pages by the same rule until at least 50 uncoverable entries stand.
+- [ ] **Step 4: The two readers** (R24). The measurer, then a fresh Fable reviewer, blind, each judge every uncoverable entry: could a five-verb step state it? Record each disagreement with both reasons. Compute R19's rates, overall and per class, and the stability of the ten pages.
+- [ ] **Step 5: Decide**, by the design's table:
+  - **misclassification at most 1 in 10:** F8 ships; Tasks 4.4 to 4.7 run.
+  - **above 1 in 10:** tighten WC Method step 5 with examples drawn from half the sample's pages, chosen by even page index, and re-measure the other half alone. **At most two rounds.**
+    - Reached at most 1 in 10: F8 ships, with the tightened step 5, committed as this task's own commit, `fix(doc-d-g1): walkthrough-composer's uncoverable classes, tightened by the F8-D3 measurement`.
+    - Not reached: **F8's stop.** F8 returns to the controller and the maintainer with both rounds' results. Tasks 4.4 to 4.7 do not run. Tasks 4.2, 4.3 and 4.8 to 4.11 take their *stop* clauses, and the tightened step 5 is reverted.
+  - **A class the readers judge walkable in most of its entries:** it leaves the attestable set, as classes 4 and 5. Task 4.5's `class` set and Task 4.6's exit say so, and the design's class list is narrowed in the pull request.
+  - **The other rows** are recorded: the class-1 ARD count, which is not measurable on the proxy; stability; and each type's exit rate, for Task 4.8's page and the to-test entry.
+- [ ] **Step 6: Record** in the progress file. Task 4.9's commit message carries the results.
+
+### Task 4.2: The walkthrough's step results and verbs — `renamed`, `gone`, retarget, remove, restore (F7-D1, F7-D2, F7-D4, F7-D5) [security-sensitive]
+
+**Files:**
+- `plugins/docs-workflows/scripts/backlog-lines.py`:
+  - `walk-record`'s answer form (`renamed` on `differs` alone, a line of 1 to 500 characters in the answer test's text class; `gone: true` on `blocked` alone);
+  - `walk-check`'s `renamed` and `gone`, and `--record` refusing either key with `class`;
+  - `walk-retarget` (R15), `walk-remove` and `walk-restore` (*Shared names*), with their usage lines at the docstring's head;
+  - the caller rule (BL:426-427): "save the verify commit's copy, which `walk-restore` writes back";
+  - the self-test, pinned to EC's new text.
+- `references/docs-audit/evidence-contract.md` §4 (the result keys, *Who writes a walkthrough* :164) and §5 (the `differs` and `blocked` rows, *Recording results by hand*). **Where F8-D3's stop fires**, EC §4's shape change is split here: the result keys alone.
+
+**Interfaces:**
+- `walk-retarget` sets the step's target to its recorded `renamed`: a mapping's `label`, or the `navigate` string. In another step, an `expect` value equal, whole, to the old name becomes the new name only where that step's recorded result is `differs`; one answered `confirmed` is listed in `conflicts`.
+- `walk-remove` deletes the step, and sets each other step's reach `expect` naming the gone label (`{kind: "visible", label: <it>}` and nothing more) to the gone step's own `expect`. Nothing is renumbered.
+- `walk-restore` writes the copy's bytes only where the file's `git hash-object --no-filters` equals `--blob`.
+
+- [ ] **Step 1: The failing cases** (11 new):
+  - `walk_record_renamed`: `differs` with `renamed` written and read back; `renamed` on `confirmed` gives exit 3 `result`.
+  - `walk_record_gone`: `blocked` with `gone: true`; `gone` on `differs` refused.
+  - `walk_retarget_label`: a mapping target's `label` set, and the changed lines printed.
+  - `walk_retarget_route`: a `navigate` string set.
+  - `walk_retarget_expect_rule`: the step before, answered `differs`, has its `expect` retargeted; answered `confirmed`, it is kept and listed in `conflicts`.
+  - `walk_retarget_refused`: a target of neither form gives `target`; no `renamed` gives `renamed`; a walkthrough out of shape gives `shape`. Nothing is written.
+  - `walk_remove_step`: the step is gone, the step before's reach `expect` is the gone step's own, no number changes, and `blob` is printed.
+  - `walk_restore_blob_guard`: the right blob restores; another blob gives exit 3 `blob`, nothing written.
+  - `walk_check_renamed_gone`: the two lists.
+  - `walk_check_record_refuses_rename`: a record carrying `renamed` gives form out, `class`.
+  - `walk_rename_name_text` (RF5): names holding `"`, `#`, `: `, a leading `-` and non-ASCII are recorded, read back in shape, and retargeted exactly.
+
+  `walk_shape_paragraph_pinned` reads EC's new §4. Run: FAIL.
+- [ ] **Step 2: Implement. Run:** `selftest: 284 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough step can be retargeted, removed and restored, each on a recorded answer`.
+
+### Task 4.3: `/docs-verify` retargets and removes a step (F7) [security-sensitive]
+
+**Files:**
+- `commands/docs-verify.md`:
+  - Phase 3's consent (:220, *Exact copy*);
+  - *The walk*'s opening (:418);
+  - the composed-steps question's text (:520);
+  - step 6's follow-up questions (*Exact copy*, F7) and the answer test (:550-584);
+  - step 8's move test (:824), with F7-D3's four conditions, each failing one keeping the step blocked with its report line;
+  - Phase 6's apply brief (the gone step's instruction, and the step before's `differs` text for the words that follow);
+  - Phase 10 (F7-D5): copy the walkthrough, run `walk-retarget` and `walk-remove` after the backlog's edit and before §6.3's `add`, inside the final hold, then the three failure paths with `walk-restore`, and `DOCS_VERIFY_WALK_WRITE`'s new alternative;
+  - *The prepare*'s checklist (`renamed: "<the name now>"`);
+  - the report's *Walk* section.
+- `references/docs-iteration/unit-brief.md`: §2.1 (`answers.steps` may carry `renamed` and `gone`), §3.4 (the gone instruction removed, the following words held to the step before's observed text), and §4.6 (the reviewer checks both).
+- `references/docs-audit/backlog-format.md`:148 (*Exact copy*).
+- `references/finish-and-handoff.md` §6.6's DV draft (FH:222): retargets and removals listed.
+
+**Interfaces:** consumes Task 4.2. **Where F8-D3's stop fires**, F7-D5's verbs are these two alone, and no sentence names `walk-attest`.
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-S1:** a renamed button, answered `differs` and *Yes*. The page and the target carry the new name in the verify commit; a fixture walk of the walkthrough, on a copy of the unit set back to `drafted`, answers it `confirmed`.
+  - **T-S2 (RF5):** a name typed with `"` and `#`, end to end.
+  - **T-S3:** the step before answered `differs` is retargeted; answered `confirmed`, it is kept and the conflict reported.
+  - **T-S4:** a rename ended by *Stop* and taken by the next run. The retarget lands in that run's verify commit.
+  - **T-S5:** a `navigate` route moved. Retargeted.
+  - **T-S6:** a gone confirmation dialog, the step before answered `differs`. The instruction leaves the page, the following words are held to the observed text, the step is removed, the step before reaches what followed, and no number changes.
+  - **T-S7:** a gone step whose step before was answered `confirmed` stays blocked; a gone first step stays blocked.
+  - **T-S8:** a gone step with a capture after it fails the move test.
+  - **T-S9:** a refused verify commit after `walk-retarget`. The walkthrough is restored, and the record commit holds the original.
+  - **T-S10:** `walk-remove` exiting 3 after `walk-retarget` exited 0. Restored to the walkthrough before both.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-verify retargets a renamed step and removes a gone one, on the walker's answer`.
+
+### Task 4.4: The attestations block — EC and BL (F8-D1, F8-D2, F8-D5) [security-sensitive]
+
+Runs only where Task 4.1 decided F8 ships.
+
+**Files:**
+- `references/docs-audit/evidence-contract.md`:
+  - §1's table (*Exact copy*);
+  - §3 (:63);
+  - §4: the `attestations:` block in the shape paragraph, its out-of-shape reasons, its example, a walkthrough of no step that holds an attestation, *Who writes a walkthrough*, and *The record*'s "less three";
+  - §5: the second table, *Which recorded results count*, *Recording results by hand*, and *v2* (:196);
+  - §6's two lines.
+- `plugins/docs-workflows/scripts/backlog-lines.py`:
+  - `walk-attest`, both forms, with its usage lines;
+  - `walk-record --attestation`;
+  - `walk-stamp` clearing attestation results;
+  - `walk-new` taking 0 steps only where `--from` holds at least one attestation, writing `steps: []` then the block;
+  - `walk-append` onto `steps: []` in `walk-new`'s form, numbered from 1;
+  - `walk-check`'s attestation members and `--claims` (R17);
+  - a record's form refusing `attestations`;
+  - the self-test, pinned to EC.
+
+**Interfaces:**
+- **An entry** opens `- n: <n>` and holds `claim`, `class`, `why` and, once answered, `result:` in flow form. An answer file is `{outcome, basis | observed | note}`; `basis` is a line of 1 to 2,000 characters.
+- **`--from`** for `walk-attest` is `{"attestations": [{"claim", "class", "why"}...]}`, written by DV's return-test program from the held return.
+- **`--keep`** is `{"keep": [<n>...]}`, written by a program from the coverage map.
+
+- [ ] **Step 1: The failing cases** (11 new):
+  - `walk_attest_append`: entries are numbered after the last, and from 1 on an empty block.
+  - `walk_attest_never_rewrites`: existing entries are byte-equal after an append.
+  - `walk_attest_prune`: entries `--keep` does not name are removed; the rest are unchanged and keep their numbers.
+  - `walk_record_attestation`: `attested` with `basis`, `differs` with `observed`, and `blocked` with `note` are each written and read back.
+  - `walk_record_attestation_refused`: `attested` without `basis`, a multi-line `basis`, one over 2,000 characters, and `--attestation 9` absent each give exit 3.
+  - `walk_stamp_clears_attestations`.
+  - `walk_new_no_step`: 0 steps and 2 attestations give `steps: []` then the block, in shape.
+  - `walk_new_no_step_refused`: 0 steps with no attestation gives exit 2 `--from`.
+  - `walk_append_onto_no_step`: `steps:` written in `walk-new`'s form, numbered from 1, the block after it unchanged.
+  - `walk_check_attestations`: the members, and `--claims` writing the claims to a new file with no text on stdout.
+  - `walk_attestations_shape_pinned`: EC §4's block paragraph and example, read from EC, hold the verbs.
+
+  Run: FAIL.
+- [ ] **Step 2: Implement. Run:** `selftest: 295 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough's attestations block, its verbs, and a walkthrough of no step`.
+
+### Task 4.5: `walkthrough-composer` — the class word, the mapping, no step (F8-D1, F8-D2, F8-D5) [security-sensitive]
+
+**Files:** `agents/walkthrough-composer.md`:
+- the coverage entry's `class` (*Shared names*), in *Output* and Method step 5, each class's word beside its bullet;
+- in `extend`, the block read as the steps are, and a coverage entry `attestation: <n>` for a claim an entry states;
+- F8-D5's entry validation (a walkthrough with no step and no attestation entry is the fault);
+- Method step 6 and *Output* numbering from 1 where there is no step.
+
+The composer still never rewrites, renumbers or removes a step (*Hard rules*).
+
+- [ ] **Step 1: Edit.**
+- [ ] **Step 2: Re-check (R18).** Re-dispatch the composer on ten of Task 4.1's pages (the first ten by sample order). Record, per uncoverable entry, the composer's `class` beside the measured one. More than one in ten differing goes to the controller before Task 4.6.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): walkthrough-composer classes each uncoverable claim, and maps a claim to its attestation`.
+
+### Task 4.6: `/docs-verify`'s walk — the attestation questions and *Can't tell* (F8-D1, F8-D2, F8-D4 to F8-D6) [security-sensitive]
+
+**Files:** `commands/docs-verify.md`:
+- Phase 1 test 2's `claims-unresolved` line (:155), naming the new end;
+- test 6 (:174);
+- Phase 3's consent (:220, *Exact copy*);
+- *The walk* step 3's return test (the class word; F8-D2's mapping test, using `walk-check --claims`; `steps: []` where every entry is uncoverable of an attestable class and `unmapped` names nothing; numbering from 1), *Then show* (:518), and the composed-steps question's text (:520);
+- step 4;
+- step 5 (`walk-new` with the block in `compose`, `walk-attest` in `extend`);
+- the attestation questions after the last step question and before the images (*Exact copy*);
+- step 8's move test (F8-D6), and the *Can't tell* end: `edit --from drafted --status drafted --block claims-unresolved`, a record commit holding the walkthrough and the backlog, and the report's line;
+- *The prepare* (the attestations checklist);
+- the report's *Walk* section.
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-T1:** a how-to with one sentence of why. Its steps are walked and the sentence attested.
+  - **T-T2:** class 4 and class 5 claims. The unresolved exit, as today, the remedy named.
+  - **T-T3:** *Not true*. The claim rewritten (through Task 4.7's apply).
+  - **T-T4:** *Can't tell*. The record commit with the token; `--next` passes the unit over; the token cleared, the next run asks only that claim.
+  - **T-T5:** *Stop* during the attestations, then *Take these answers*. Only the unanswered entries are asked.
+  - **T-T6:** a return mapping `attestation: 2` to a claim whose line lacks entry 2's `claim`. Unusable, nothing written.
+  - **T-T7:** `--prepare`, a hand-recorded `attested` taken; one with no basis asked again.
+  - **T-T8:** a page changed since the stamp. Every attestation result is cleared and asked again; an entry whose claim left the page is never asked.
+  - **T-T9:** a marked claim the map leaves out. Still the unresolved exit.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-verify asks the walker to attest each claim no walk can observe, and ends a walk at Can't tell with its token`.
+
+### Task 4.7: The apply, the commit and the readers of a stepless walkthrough (F8-D2, F8-D5, F8-D7) [security-sensitive]
+
+**Files:**
+- `commands/docs-verify.md`: Phase 6's apply brief (`answers.attestations`); Phase 10's `walk-attest --prune --keep` with F7-D5's verbs and paths.
+- `references/docs-iteration/unit-brief.md`: §2.1 (`coverage` carries `steps` or `attestation`; `answers.attestations`), §3.4 (validation and apply, F8-D7) and §4.6.
+- `references/finish-and-handoff.md`: §6.3 step 1 (:178), the *Can't tell* record commit's paths; §6.6 (:222), each attested claim and its basis, and the token.
+- `references/docs-audit/backlog-format.md` §3 (:113), and §4 (:148) with the *Can't tell* end; :119 and :132 re-read.
+- `commands/docs-write.md`: reads a stepless walkthrough as data for a `missing` unit; unit test 7 for `captured` still requires a step (DW:107).
+- `commands/docs-capture.md`:1700 and :1924 (*Exact copy*).
+
+- [ ] **Step 1: Edit. Step 2: Traces:**
+  - **T-T10:** a pure-rationale `explanation` page. A walkthrough of no step; its claims attested; the apply passes validation and removes each claim's marker; the unit `verified`; the page-level marker removed; the report and the draft list each attested claim; the commit message holds none.
+  - **T-T11:** `walk-append` onto a walkthrough of no step, end to end.
+  - **T-T12:** the design's fixture: a walk that retargets a step and attests a claim, ended by *Stop* and resumed.
+- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): an attested claim is applied as a confirmed one, its basis in the draft and never in a commit message`.
+
+### Task 4.8: Pages, rules and sweep, batch 4 [mechanical]
+
+**Files:**
+- the `/docs-verify` page (the walk, *Limits*, Task 4.1's exit rate per type), the `/docs-capture` page (*Limits*), and `docs/docs-workflow.md` step 6 (an `explanation` page is walked and attested);
+- `docs/reference/docs-evidence.md`;
+- BKR:21 (*Exact copy*) and BKR:15 (EC's new keys);
+- BKM's `/docs-verify` line (split first where needed);
+- the dated lines under S2's Goal 3 (F7-D6's text), S2-D3, S2's Q1 and its non-goal, and S2's Goal 4.
+
+- [ ] **Step 1: The sweep**, batch 4's five rows, and the probe. **Step 2: Edits; after counts; sizes. Step 3: Gates, with the mermaid gate. Step 4: Commit:** `docs(doc-d-g1): batch 4 on the pages and in the rules — a step retargeted or removed, a claim attested`.
+
+**Where F8-D3's stop fires:** only the F7 rows and F7's dated lines.
+
+### Task 4.9: Release, batch 4 [mechanical]
+
+- [ ] **Step 1: Merge; re-derive. Step 2: Version:** `docs-workflows`' next free minor (1.54.0). The CHANGELOG names:
+  - what `verified` now asserts;
+  - each attested claim's record;
+  - MD7 and MD8(a) to MD8(c);
+  - the design's *Risks* for F7 and F8;
+  - Task 4.1's results.
+- [ ] **Step 3: The coupling bullet** (*Exact copy*, batch 4, or its stop form).
+- [ ] **Step 4: TF:** delete STEP-RETARGET and UNWALKABLE-CLAIMS; the sentence. **Where F8-D3's stop fires**, UNWALKABLE-CLAIMS stays, gaining the measurement's results. **To-test:** the design's check 4, its rename rate unmeasured (R23). **Feature-gaps:** the version.
+- [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X> — the to-fix batch 4: a step retargeted or removed, a claim attested`. Its body carries Task 4.1's results.
+
+### Task 4.10: Close, batch 4 [security-sensitive]
+
+- [ ] **Step 1: Consistency.**
+  - Every array and line verbatim.
+  - EC §4's examples are each `ok` under `walk-check`.
+  - The class set is equal in WC, DV's return test and EC (`command grep -F` on each word).
+- [ ] **Step 2: No regression.** Every earlier batch's traces. sp2's T-U1 and T-E1. sp3's capture to `/docs-verify` (T-V1).
+- [ ] **Step 3: Fail-closed.**
+  - A recorded `attested` result whose basis is blank is not counted.
+  - A `gone` on a step whose target is a digest-shaped string is refused.
+  - `walk-restore` with a blob outside `OBJECT_ID` is exit 2.
+  - A composer return with an unknown class word is unusable.
+- [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list.**
+- [ ] **Step 6: The PR text:**
+  - MD7 and MD8;
+  - R15's departure from F7-D2's signature;
+  - the design's departures this batch makes (S2's Goals 3 and 4, Q1, DV:418, BKR:21, BF:148, EC §4, BL:426-427);
+  - Task 4.1's results, and whether F8 shipped;
+  - the coupling;
+  - the attribution lines.
+
+### Task 4.11: Verification record, batch 4 [mechanical]
+
+As Task 1.11, at `…-batch4.md`, with Task 4.1's tallies. Every earlier batch's traces are re-run. Commit: `docs(doc-d-g1): to-fix batch 4 verification record`.
