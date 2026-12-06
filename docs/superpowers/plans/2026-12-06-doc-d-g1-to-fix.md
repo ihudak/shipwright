@@ -2,12 +2,32 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Revision 3 (2026-12-06)**, the final revision, answers the Opus re-review of revision 2 (`cd9a447ce`; the same file, *Plan re-review (Opus)*: *Ready with changes*, I1–I17 and I19 resolved, I18 in part, five new Important and ten Minor), under the controller's rulings on it. **Self-test counts from batch 2 on move by one**, for N4's new case: 254, 268, 275, 286 and 297, or 286 on F8-D3's stop.
+
+| Finding | Where it is settled |
+|---|---|
+| **N1** DW:3's description past 600 | *Exact copy*, F6: `(none for a release page)`, 564 → 590 by `validate-catalog.py`'s own `frontmatter_description` |
+| **N2** the D17 and D20 extension on the pages | *Exact copy*, F6: the three command sites alone (AUD:97, `docs-init.md`:57, `docs-brand.md`:55); the pages left; *The sweep*'s row, 0 → 3; Task 3.7 |
+| **N3** R20's page rule | R20 and Task 4.1 Step 1: `_index.md` and `README.md` alone dropped, a bundle's `index.md` or `index.mdx` its page, `.mdx` taken, each type directory read by its own tree sha, the round robin skipping a product with none left. Verified through `gh api` (R20's last paragraph): the 40 pages and the 4/3/3 split form |
+| **N4** the allowlist against `jekyll-data` | R8: continuation lines; Task 2.2's new case `nav_added_continuation_lines`; Task 2.1's fourth condition takes `nav-added`'s rules |
+| **N5** the dropped row's forms | R8, R9, Task 2.1 Step 4, Task 2.7 Steps 1 and 6 |
+| **M1** the existing cases batch 1 rewrites | Tasks 1.3 and 1.4, Step 1 |
+| **M2** `--root` | R8 |
+| **M3** the safe parsers | R10: `json`, `tomllib`, and PyYAML's `yaml.safe_load` in a scratch venv |
+| **M4** prefix matches, `.vitepress/`, fewer than three | Task 2.1 Steps 1 and 3 |
+| **M5** FH:80's citation | Task 1.5 Step 2 |
+| **M6** `gone` and `renamed` on a step not retargetable | Task 4.2's interfaces and cases |
+| **M7** `--was` | Task 4.10's PR text |
+| **M8** `--title`'s `null` print; Task 3.4's order | R11; Task 3.4 |
+| **M9** RAT:759 | *Exact copy*, F6; Task 3.3 |
+| **M10** the base's records under the budgets; denylist before allowlist | R5; Task 1.4's case; R8 |
+
 **Revision 2 (2026-12-06)** answers Fable's plan review (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/plan-review.md`: *Ready with changes*, 0 Critical, 19 Important, and Minors), under the controller's ten rulings on it. Revision 1 (`7f480a286`) was written from the design's approved revision 4.
 
 | Finding or ruling | Where it is settled |
 |---|---|
 | **I1** the `undo failed` count | *The sweep*, batch 1's first row; Task 1.2 Step 6: the needle `so the backlog still holds the edit, unchecked` |
-| **I2** no pin of the lifecycle order | Task 1.3's tenth case, `moved_lifecycle_order_pinned`; counts 236, 253, 274, 296 (285 on the stop) — ruling 6 |
+| **I2** no pin of the lifecycle order | Task 1.3's tenth case, `moved_lifecycle_order_pinned`; counts 236, 253, 274, 296 (285 on the stop) — ruling 6; revision 3 moves each after batch 1 by one |
 | **I3** the budget's start; the worktree order | R5; Task 1.3 Step 2; Task 1.4 Step 2; `worktrees_unknown` (R6); *Exact copy*, F3's budget line — ruling 6 |
 | **I4** the decline line on `/docs-verify` | *Exact copy*, F3; Task 1.5 |
 | **I5** the mermaid gate before the commit | *Gates*; every pages task and Task 3.6 |
@@ -148,9 +168,9 @@ m=$(command mktemp -d -p '<the session scratchpad>') && git -C '<worktree>' arch
 - `backlog-lines.py --selftest` prints `selftest: <n> passed`:
   - 216 at base;
   - 236 after batch 1 (Task 1.3 adds 10, Task 1.4 adds 10);
-  - 253 after batch 2 (Task 2.2 adds 17);
-  - 274 after batch 3 (Task 3.1 adds 14, Task 3.2 adds 7);
-  - 296 after batch 4 (Task 4.2 adds 11, Task 4.4 adds 11); 285 where F8-D3's stop fires.
+  - 254 after batch 2 (Task 2.2 adds 18);
+  - 275 after batch 3 (Task 3.1 adds 14, Task 3.2 adds 7);
+  - 297 after batch 4 (Task 4.2 adds 11, Task 4.4 adds 11); 286 where F8-D3's stop fires.
 
   A task that lands more or fewer cases than its list names says why in its report, and every later expected count moves with it.
 
@@ -206,7 +226,7 @@ Traces are named by family:
 | 3 | who renders a *What's new* page, and how many per release | ST:73 (whole paragraph), ST §3.10, CM:33, `ia-planner`:48, DW:100, DV:156, DC:126, the route page, RAT:759 | `pasted by hand` (→ 0 outside history); `one per major version` (→ 0 outside history); `DOCS_WRITE_RELEASE_UNIT` (→ 0 outside history) |
 | 3 | which specs documents a backlog run reads | BKR:19, BR §3 and §8, DW:519, RAT:759 | `one kind of specs document` (→ 0 outside history) |
 | 3 | the readers of `release-notes.md` | PH:435, PH:472, RN:786, RN:791, RNT §1, `.claude/rules/release-notes.md`:35, `workflows-core/docs/family-map.md`:169 | in PH alone: `the two readers` (1 → 0) and `the three readers` (0 → 1); `/docs-workflows:docs-write` in PH (1 at base, PH:692 → 3), in `handoff-to-main.md` (0 → 1) and in `require-on-main.md` (1, unchanged) |
-| 3 | who writes and who reviews a drafted page | BKR:20, DW:3 (the command's `description`), DW:174, the `/docs-write` page's diagram nodes `p5` and `p8`, FH §6.6, `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts, AUD:97 and the same D17 and D20 sentence in `commands/docs-init.md`, `commands/docs-brand.md` and the three commands' pages, UB §1 | `every \`/docs-write\` dispatch` (BKR, 1 → 0); `one Opus write and one Opus review` (1, extended); `passes a high-tier review with no tiering by unit` (6, each extended: `save \`/docs-write\`'s release page` 0 → 6); `each unit's verdict` (FH, 1, extended) |
+| 3 | who writes and who reviews a drafted page | BKR:20, DW:3 (the command's `description`), DW:174, the `/docs-write` page's diagram nodes `p5` and `p8`, FH §6.6, `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts, AUD:97 and the same D17 and D20 sentence in `commands/docs-init.md`:57 and `commands/docs-brand.md`:55 (the three commands' pages re-read and left), UB §1 | `every \`/docs-write\` dispatch` (BKR, 1 → 0); `one Opus write and one Opus review` (1, extended); `passes a high-tier review with no tiering by unit` (6, unchanged; `save \`/docs-write\`'s release page` 0 → 3, in the commands alone); `each unit's verdict` (FH, 1, extended) |
 | 3 | a release surface's title | `agents/docs-auditor.md`:72, its handoff, `agents/ia-planner.md`:42 | `what a reader would call it` (each hit read) |
 | 4 | who changes an existing walkthrough step, and whether a copy is taken | S2's Goal 3, EC:164, DV:220, DV:418, DV:520, DV:824, WC's *Hard rules*, BL:426-427, BF:148 ("is mended by hand first"), the `/docs-verify` page | `never a step rewritten, renumbered or removed` (→ 0); `no copy of a walkthrough is taken` (1 → 0); `frozen` (EC:164 and `docs/docs-workflow.md`:161, each re-read against the changed shape) |
 | 4 | what `verified` asserts for a user page | EC:23, EC:63, BF:113, BF:119, BF:132, BKR:21, the route's step 6 | `observed in a walk` (each hit read); `observed or attested` (0 → each site) |
@@ -295,7 +315,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`. Every task that edits one o
 | `release-drafts --specs <abs> --commit <oid> --path <rel> … [--title <version>]` | 3 | `{"absent": [<rel>...], "outside_class": <n>, "versions": [{"heading": <text>, "files": [<rel>...]}...]}`; with `--title`, also `"title_index": <k>\|null` (1-based) and, for that entry, `"files"`, `"lacking"`, `"sections"`, `"keys_twice"` and `"major": <digits>\|null`, writing nothing (R11) | `outline` (`path`, `line`, `reason`); `file` (`path`, `reason`: `too-large`, `not-utf8`, `not-regular`) |
 | `release-drafts … --version-index <k> --out <abs>` | 3 | `{"version_index": <k>, "files": [...], "lacking": [...], "sections": {"Breaking changes": <n>, "Feature updates": <n>, "Fixes": <n>}, "keys_twice": [<key>...], "sha256": <hex>}` | as above |
 | `release-page --repo <top> --id <unit> --root <rel> --page <rel> --version <version> --commit <oid> --path <rel> … --review-by <date> --today <date> --body <abs> --sha256 <hex> [--order --major <digits>]` | 3 | `{"page": <rel>, "sha256": <the page's hex>, "published": <bool>, "meta": <bool>, "order": <n>\|null, "created_dirs": [<rel>...]}` | `exists`, `hash`, `marker`, `unit`, `version`, `place`, `order` (R12) |
-| `walk-record … --n <n> --answer <file>` (answer gains `renamed` or `gone`) | 4 | as today | as today, `result` for a key on the wrong outcome |
+| `walk-record … --n <n> --answer <file>` (answer gains `renamed` or `gone`) | 4 | as today | as today, `result` for a key on the wrong outcome or on a step absent from `retargetable` |
 | `walk-retarget --repo <top> --id <wid> --n <n>` | 4 | `{"n": <n>, "lines": [<line>...], "expect_retargeted": [<m>...], "conflicts": [<m>...], "blob": <oid>}` | `target` (neither form), `renamed` (no `renamed` result), `name` (outside the class), `shape` |
 | `walk-remove --repo <top> --id <wid> --n <n>` | 4 | `{"removed": <n>, "expect_set": [<m>...], "blob": <oid>}` | `step`, `kept` (not gone, or held by R27's test, with its `why` and `by`), `shape` |
 | `walk-restore --repo <top> --id <wid> --from <abs> --blob <oid> --was <oid>` | 4 | `{"restored": true, "blob": <the copy's oid>}` | `blob` (the file holds another blob than `--blob`), `copy` (the copy's blob is not `--was`, the blob the run held before its first verb) |
@@ -473,8 +493,9 @@ GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.au
 - **BR §8** (Task 3.3): it resolves `<default-ref>`'s commit and names a copy only the working tree holds, for both kinds; an `ard.md` is read by `git show` as today, and **a `release-notes.md` is read by `release-drafts` alone**, never by `git show` into the orchestrator.
 - **BKR:20:** `a brief without \`answers\` — every \`/docs-write\` dispatch — reads both agents by` becomes `a brief without \`answers\` — every \`/docs-write\` dispatch but a release brief, which reads \`doc-writer\` by §3.5 and dispatches no \`doc-reviewer\` — reads both agents by`.
 - **DW:174:** `For a batch, that each unit takes one Opus write and one Opus review.` becomes `For a batch, that each unit takes one Opus write and one Opus review, save a release unit, whose page a program writes, which takes one Opus placement write where it has a placement target, and no review.`
-- **DW:3, the command's `description`:** `runs the build and an Opus review` becomes `runs the build and an Opus review (none for a release version's page, which is its drafts' bytes)`.
-- **The D17 and D20 sentence**, in AUD:97, `commands/docs-init.md`:57, `commands/docs-brand.md`, and those three commands' docs pages: `passes a high-tier review with no tiering by unit` becomes `passes a high-tier review with no tiering by unit, save \`/docs-write\`'s release page, whose body is its drafts' bytes, held byte for byte, so no review runs on it`.
+- **DW:3, the command's `description`:** `runs the build and an Opus review` becomes `runs the build and an Opus review (none for a release page)`. Measured with `validate-catalog.py`'s own `frontmatter_description`: 564 → 590, under its `ENTRY_DESC_WARN` of 600.
+- **The D17 and D20 sentence**, in the three command sites alone — AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, whose set includes "the artefact-writing commands that design plans after them": `passes a high-tier review with no tiering by unit` becomes `passes a high-tier review with no tiering by unit, save \`/docs-write\`'s release page, whose body is its drafts' bytes, held byte for byte, so no review runs on it`. **The three commands' docs pages are re-read and left**: their sentence's set is the three portal-building commands, which never held `/docs-write`.
+- **RAT:759** (Task 3.3), whole: `**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a \`release\` unit's \`release-notes.md\`, is read at the specs default branch by \`backlog-lines.py release-drafts\` alone, never into the orchestrator, and \`workflows-core:phase-handoff\`'s row for that file names \`/docs-write\` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).` The old reason, that reading the file would add a third reader and so a `release` unit is refused, leaves with the refusal.
 - **FH §6.6:** `each unit's verdict` becomes `each unit's verdict, or, for a release page, that no review ran (\`/docs-workflows:docs-write\` Phase 8)`.
 - **The `/docs-write` page's diagram:** node `p5`'s label `Phase 5 — Write: doc-writer @Opus, the tree read before and after` becomes `Phase 5 — Write: doc-writer @Opus, the tree read before and after; a release page by program`, and node `p8`'s `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review` becomes `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review; none for a release page`, each label quoted as it stands.
 - **The family map** (`plugins/workflows-core/docs/family-map.md`), a new line after :169:
@@ -616,7 +637,10 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
 - **R4 — the local-only form's trigger.** It applies where `base.moved[<id>]` names `<base>` and not `origin/<base>`, and `git -C '<top>' rev-parse --verify --quiet 'refs/remotes/origin/<base>'` finds it. This is FH:161's own test, so the caller never tells a base by a printed name.
 - **R5 — the constants and the budget's start.** As *Shared names* gives them. A self-test lowers one with `_with`; `moved_records_caps_pinned` pins every value, and Tasks 2.2 and 3.1 extend it with their own constants.
   - **`MOVED_BUDGET`'s clock starts with the verb, and is checked before each git call after the ref listing.** The three calls that make the listing possible — HEAD's `symbolic-ref`, the base's `rev-parse` and the `for-each-ref` listing — take `GIT_TIMEOUT` alone, so a spent budget still leaves a base name and a ref list to count.
-  - **The records read's order** is the base and the local `<base>` first, then the other worktrees, then the refs, newest first, all inside `RECORDS_BUDGET`. Worktrees come before refs because a machine holds few of them, and a capture in flight there is the likelier case.
+  - **The records read's order** is the base and the local `<base>` first, then the other worktrees, then the refs, newest first. Worktrees come before refs because a machine holds few of them, and a capture in flight there is the likelier case.
+  - **The budgets over it.** The base's and the local `<base>`'s records reads, one `ls-tree` each, are under `MOVED_BUDGET` alone. The worktrees and the refs are inside `RECORDS_BUDGET` too.
+    - So under `RECORDS_BUDGET` 0 the base's records are read as today, and `why` gains nothing for the records read: `worktrees_unknown` is `"budget"`, and every ref is counted in `unread`.
+    - Under `MOVED_BUDGET` 0 no records read is made. The base, undecided, stands in `base.unreadable` with `why: "git"`, its records unknown, as any base `moved` could not read.
 - **R6 — three worktree members the design leaves to the JSON.**
   - `worktrees_outside_class` counts a worktree whose path fails `abs-path`; it is never read, and never printed.
   - `worktrees_unknown` is `"git"` for git before 2.36, or `git worktree list --porcelain -z` exiting other than 0; `"budget"` where `MOVED_BUDGET` or `RECORDS_BUDGET` ended before the list; `null` otherwise. Each value has its own consent line (*Exact copy*, F3).
@@ -624,15 +648,24 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
   - A worktree marked `prunable` is skipped and counted nowhere, since its directory is gone.
 - **R7 — F4's two programs are BL verbs**, `nav-test` and `nav-added`, not inline programs. Both tests need the row's reference forms. As verbs, the forms have one implementation (P-D4) and a self-test CI runs, which F6-D4's reasoning gives for `release-drafts`. The command's own BR §3 rel-path and containment tests run first; `nav-test` makes tests 1 (link, regular, size), 2, 3, 4 and 5.
 - **R8 — an existing `nav:` config's form, and a YAML target's added lines** (F4-D4).
-  - **The form.** A `nav:` config has no table row. Under row `nav-config` it accepts the page's path relative to `--root`, with and without its extension, as well as every shipped row's forms. **`--root` is the content root the profile records for that config's `builds[]` entry**, or the content root the page lies under where the profile records no `builds[]`. No `docs_dir`, and no YAML, is parsed.
-  - **The allowlist (the controller's ruling 3).** In a `.yml` or `.yaml` target, each added line, after its indent, opens with `- `, and holds no `!`, `&` or `*` outside a quoted scalar. Any other added line is `yaml`. This shuts out a tag such as `!!python/…`, `!ENV`, an anchor and an alias, which MkDocs's own loader (PyYAML's unsafe `Loader`) would honour at Phase 7's build.
-  - **The denylist stays as well.** Under `nav-config`, an added line whose key is `hooks`, `plugins`, `markdown_extensions`, `theme` or `INHERIT` is `changed`.
+  - **The form.** A `nav:` config has no table row. Under row `nav-config` it accepts the page's path relative to `--root`, with and without its extension, as well as the four candidate rows' reference forms together (*Shared names*; N5). **`--root` is the one content root that config's builds render**: the profile's `builds[]` entries carry no content root (PS:120, `{id, config, command, out, visibility}`), since a `builds[]` list is for a repository whose one content root renders into more than one output. Where the profile records no `builds[]`, `--root` is the content root the page lies under. No `docs_dir`, and no YAML, is parsed.
+  - **The allowlist (the controller's ruling 3, widened by its ruling on N4).** In a `.yml` or `.yaml` target, the added run is one or more list items:
+    - each item's first line, after its indent, opens with `- `;
+    - each further line of that item is a **continuation line**: indented deeper than its item's `- `, and of the form `<key>: <scalar>`, as a Jekyll `_data/navigation.yml` entry's `  url: /foo/` is;
+    - no added line holds `!`, `&` or `*` outside a quoted scalar.
+
+    Any other added line is `yaml`. This shuts out a tag such as `!!python/…`, `!ENV`, an anchor and an alias, which MkDocs's own loader (PyYAML's unsafe `Loader`) would honour at Phase 7's build.
+  - **The denylist stays as well, and is tested first.** Under `nav-config`, an added line whose key — after a `- ` where it opens one — is `hooks`, `plugins`, `markdown_extensions`, `theme` or `INHERIT` is `changed`, before the allowlist is tested, so a `hooks:` line reads `changed`, never `yaml`.
   - This tightens F4-D4 beyond MD3's wording, in its spirit, and batch 2's pull request names it.
-- **R9 — row names** are *Shared names*' four, plus `profile` and `nav-config`. A row Task 2.1 drops is removed from the verb, KD and the page. A form Task 2.1 adds takes the next free name the controller approves.
-- **R10 — F4-D2's fourth test is a safe parse, never a build** (the controller's ruling 4). Building a public repository runs its code, so Task 2.1 builds none. "The copied entry builds" becomes: the navigation file, with an entry added in a sibling's form, still parses under a safe parser for its format — YAML by `yaml.safe_load`, JSON by `json.loads`, and a `SUMMARY.md` by mdBook's list form (each entry line `- [<text>](<path>)` or `* [<text>](<path>)`, any indent). The candidate set, the zero-row outcome and the `SUMMARY.md`-only outcome are Task 2.1's.
+- **R9 — row names** are *Shared names*' four, plus `profile` and `nav-config`. **A row Task 2.1 drops loses its row name (`--row`), its table row, its KD glob and its page line; its reference form stays under `profile` and `nav-config`** (*Shared names*). This departs from F4-D3 test 4's "every row's forms together", which would drop the form with the row, and batch 2's pull request names it. A form Task 2.1 adds takes the next free name the controller approves.
+- **R10 — F4-D2's fourth test is a safe parse and a held write, never a build** (the controller's ruling 4, and its ruling on N4). Building a public repository runs its code, so Task 2.1 builds none. "The copied entry builds" becomes two tests:
+  - the navigation file, with an entry added in a sibling's form, still parses under a safe parser for its format;
+  - that added entry passes `nav-added`'s rules (R8 and Task 2.2's interfaces), applied by hand, since the verb is Task 2.2's: a row whose entry cannot take a write is dropped.
+
+  **The safe parsers**, named: JSON by `json.loads`; TOML by `tomllib.loads` (Python's standard library); a `SUMMARY.md` by mdBook's list form (each entry line `- [<text>](<path>)` or `* [<text>](<path>)`, any indent); and **YAML by PyYAML's `yaml.safe_load`, run in a throwaway venv in the session scratchpad** (`python3 -m venv`, then `pip install PyYAML==6.0.2`), since PyYAML is not installed on this machine. The version is recorded. The candidate set, the zero-row outcome and the `SUMMARY.md`-only outcome are Task 2.1's.
 - **R11 — the index program is `release-drafts --title`** (the controller's ruling 7). Given the surface's title, already in `VERSION`, it prints, writing nothing:
   - `title_index`, the 1-based index of the entry equal to the title, or `null`;
-  - for that entry, the `files`, `lacking`, `sections` and `keys_twice` the body call will print, so the consent shows them before Phase 5;
+  - for that entry, the `files`, `lacking`, `sections` and `keys_twice` the body call will print, so the consent shows them before Phase 5. **Where `title_index` is `null`**, these print as `"files": []`, `"lacking"` every file read at the commit (the absent ones stay in `absent`), each section `0`, and `"keys_twice": []`;
   - `major`: the version's leading ASCII digits after one optional leading `v`, as a string, or `null` where it opens with no digit (`v2` gives `"2"`, `2026.12` gives `"2026"`, `1.24.0` gives `"1"`).
 
   The run passes the index alone to `--version-index`, and the major alone to `release-page --major` (F6-D2). Phase 5 compares the body call's printed `files`, `lacking`, `sections` and `keys_twice` with the title call's; any difference is a unit-level end.
@@ -647,7 +680,7 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
 - **R13 — `release-drafts` refuses a file it cannot read as text**, exit 3 `refused: file`, with `DOCS_WRITE_RELEASE_SHAPE`'s second form. The design's "at most 1 MiB, strict UTF-8" gives no route for the failure.
 - **R14 — a version heading** is a line opening `# ` at column 0, outside a fence, its text the rest of the line with trailing spaces and tabs stripped. No setext heading counts. A `# ` heading whose text is outside `VERSION` is counted in `outside_class` and never printed. **The title line** is line 1 where it opens `# Release notes — ` (RNT:31, RN:134), set aside, never a version; a `# Release notes — ` line anywhere else is outside the class.
 - **R15 — `walk-retarget` takes no `--to`.** It reads the new name from the step's own recorded `renamed`, which *Take these answers* carries across runs. A `--to` file would be a second copy that a program would have to write from the walkthrough. This departs from F7-D2's signature, and batch 4's pull request names the departure.
-- **R16 — the blob `walk-restore` needs** (F7-D5) is the one each of `walk-retarget`, `walk-remove` and `walk-attest --prune` prints as `blob`.
+- **R16 — the blob `walk-restore` needs** (F7-D5) is the one each of `walk-retarget`, `walk-remove` and `walk-attest --prune` prints as `blob`. Its `--was`, the blob the run held before its first verb, against which it tests the copy, is a second argument F7-D5's signature lacks; batch 4's pull request names that departure beside R15's.
 - **R17 — `walk-check --claims <abs>`** writes the attestation entries' claims to a new file for DV's mapping test (F8-D2), so BL stays the walkthrough's one reader. It prints no text.
 - **R18 — F8-D3's classes come from the reasons, and the composer is dispatched from the worktree.**
   - The measurement runs before any F8 code, so the composer has no `class` word yet. Each reader assigns each uncoverable entry the class of WC Method step 5's bullet its reason fits, or `unclassed`.
@@ -659,7 +692,20 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
   - **Istio's documentation** (`istio/istio.io`, Apache-2.0): `content/en/docs/examples/` (tutorial), `tasks/` (how-to), `reference/` (reference), `concepts/` (explanation).
   - **Gatsby's documentation** (`gatsbyjs/gatsby`, MIT): `docs/docs/tutorial/` (tutorial), `docs/docs/how-to/` (how-to), `docs/docs/reference/` (reference), `docs/docs/conceptual/` (explanation).
 
-  Task 4.1 Step 1 gives the round-robin rule and the halves.
+  **The page rule** (the controller's ruling on N3):
+  - Each type directory's tree is read by **its own tree sha** — `gh api repos/<r>/contents/<parent>?ref=<commit>` gives the directory's sha, then `gh api 'repos/<r>/git/trees/<sha>?recursive=1'` — so it is never the whole repository's tree, which comes back `truncated` for Istio.
+  - **A page** is a `*.md` or `*.mdx` blob under that directory, less `_index.md` and `README.md`, and less any above 100 KiB (a generated reference), each skip recorded. A leaf bundle's `index.md` or `index.mdx` is that bundle's page, as Istio's pages and Gatsby's tutorials are.
+  - Pages are sorted by path in byte order. The round robin skips a product with no page left of a type.
+
+  **Verified through `gh api` on 2026-12-06** (`/tmp/claude-1000/s/169491817995/scratchpad/n3/n3.json`), at `kubernetes/website` `ee8a16e892f4`, `istio/istio.io` `d00577c855e1` and `gatsbyjs/gatsby` `0ac6c88a72c4`, no tree truncated. Pages per type:
+
+  | Product | tutorial | how-to | reference | explanation |
+  |---|---|---|---|---|
+  | Kubernetes | 31 | 197 | 1,089 | 165 |
+  | Istio (bundles) | 14 | 64 | 135 | 4 |
+  | Gatsby | 19 (all `index.mdx`) | 145 | 117 | 19 |
+
+  So the 40 pages and the 4/3/3 split of each type form. Istio's four explanation pages cover its three, and only a third extension round would find it empty, where the round robin skips it. Task 4.1 Step 1 gives the round-robin rule and the halves.
 - **R21 — the BKM split moves `/docs-capture`'s block.** It is BKM's largest (about 9,050 characters), and this track grows `/docs-write`'s and `/docs-verify`'s lines, which stay together with `/docs-audit`'s.
 - **R22 — the coupling rotation** moves the 1.108.0 bullet into `-history-9.md` (the controller's ruling 2). That file has room (5,382 characters), and the tree's practice, each history file's header says, is a new file only where the newest one has none. This departs from the design's "a new history file", and batch 3's pull request names it.
 - **R23 — the i18n proxy for F7** (the design: "may") is not measured. It gates nothing, and batch 4's to-test entry says the rate is unmeasured.
@@ -798,7 +844,12 @@ The inputs a person will meet that no gate exercises, most likely first. Each ha
   - `moved_dropped_needs_reflog`: the same with the reflog expired (`git reflog expire --expire=now --all`) reads the local `main` as today, unpushed, with `dropped []`.
   - `moved_budget_spent`: `_with("MOVED_BUDGET", 0, …)` exits 0. The listing is made (R5), the base is undecided, `why: {"origin/main": "git"}`; `more` counts every listed ref; no ref is named.
 
-  `moved_without_records_unchanged`'s literal gains `"presumed": {}, "why": {}, "dropped": []` inside `base`. Run: FAIL naming `moved_lifecycle_order_pinned`.
+  **Existing cases this task rewrites** (M1), each named in the task report with what changed:
+  - `case_base_shallow_unknown`: U-001, `drafted` on the base and `missing` on the branch, is now presumed, its base out of `base.unreadable` with `why` `merge-base`, no longer unreadable;
+  - every literal of `moved`'s full output gains `"presumed": {}, "why": {}, "dropped": []` inside `base` (or the members the case makes): `moved_without_records_unchanged`, `case_ref_name_outside_class` (BL:4622), `case_moved_records_base_and_refs` (:9675), `case_moved_records_one_ls_tree_per_ref` (:9912, :9967) and `case_moved_records_unreadable_base` (:10053, :10077);
+  - `_moved_ok`'s check of `base` compares the two members it reads today and ignores the three new ones, which the new cases check.
+
+  Run: FAIL naming `moved_lifecycle_order_pinned`.
 - [ ] **Step 2: Implement.**
   - **The order** is BF §3's five, `missing` < `captured` < `drafted` < `verified` < `published`, held to BF's text by `moved_lifecycle_order_pinned`.
   - **The budget** (R5): its clock starts with the verb; HEAD's `symbolic-ref`, the base's `rev-parse` and the `for-each-ref` listing take `GIT_TIMEOUT` alone; every git call after the listing is checked against it first.
@@ -824,7 +875,7 @@ Runs after Task 1.1's decision.
 - [ ] **Step 1: The failing cases** (10 new):
   - `moved_records_past_sixty`: a record on the 61st newest ref is listed in `refs`.
   - `moved_records_cap_counted`: under `_with("RECORDS_REFS_CAP", 3, …)`, with four refs, `unread` is 1 and the fourth ref is named nowhere.
-  - `moved_records_budget_counted`: under `_with("RECORDS_BUDGET", 0, …)`, and again under `_with("MOVED_BUDGET", 0, …)` (F2-D5), every ref is counted in `unread`, its records unknown, none is named, and `worktrees_unknown` is `"budget"`.
+  - `moved_records_budget_counted` (R5, M10): under `_with("RECORDS_BUDGET", 0, …)`, the base's records are read as without the budget, `why` holds nothing for it, `worktrees_unknown` is `"budget"`, and every ref is counted in `unread`, none named. Under `_with("MOVED_BUDGET", 0, …)` (F2-D5), no records read is made: the base stands in `base.unreadable` with `why: "git"`, its records unknown, and every ref is counted, none named.
   - `moved_records_outside_class_counted`: a ref `refs/heads/x$(id)` (a name git takes and the branch class refuses, as the existing outside-class case uses), which holds a record and a commit HEAD lacks, gives `outside_class {U-1: [{ahead: true}]}`, and its name is in no output byte.
   - `moved_records_blobless_hundredth`: a `--filter=blob:none` clone whose 100th ref holds a record lists it.
   - `moved_records_worktree_uncommitted`: `git worktree add` a second worktree and write `records/U-1.yml` there, untracked. `worktrees {U-1: [<its path>]}`.
@@ -833,9 +884,9 @@ Runs after Task 1.1's decision.
   - `moved_records_worktree_unreadable`: a worktree whose `.git` file is made unreadable is listed in `unreadable_worktrees`, never as holding none; one marked `prunable` is skipped.
   - `moved_records_caps_pinned`: the batch 1 constants hold *Shared names*' values, and `EXAMINE_CAP` and `READ_REFS_CAP` hold 60 and 20. Tasks 2.2 and 3.1 extend it with `NAV_FILE_CAP`, `NAV_RUN_CAP` and `DRAFTS_FILE_CAP`.
 
-  `moved_records_one_ls_tree_per_ref` and the other `moved_records_*` literals gain the new members, empty (`worktrees_unknown: null`). Run: FAIL naming `moved_records_past_sixty`.
+  **Existing cases this task rewrites** (M1): `case_moved_records_unkept_ref_seen`, whose "one past them is not" and `examined` 58 assume the 60-ref cap, now reads every ref and counts them all in `examined`; and `moved_records_one_ls_tree_per_ref` and the other `moved_records_*` literals gain the new members, empty (`worktrees_unknown: null`). Run: FAIL naming `moved_records_past_sixty`.
 - [ ] **Step 2: Implement.**
-  - **The order** (R5): the base and the local `<base>`, then the other worktrees, then the refs, newest first, all inside `RECORDS_BUDGET`.
+  - **The order and the budgets** (R5): the base and the local `<base>`, under `MOVED_BUDGET` alone; then the other worktrees, then the refs, newest first, inside `RECORDS_BUDGET` too.
   - **The worktree read:** list with `git worktree list --porcelain -z`, and skip the worktree `--repo` names by `os.path.realpath`. Hold each path to `abs-path`. Make the two calls F3-D3 gives, each under `GIT_TIMEOUT` and the records budget. A budget that ends before the list sets `worktrees_unknown: "budget"`; one that ends partway puts each listed worktree not yet read in `unreadable_worktrees`.
   - **A worktree counts** where the status prints anything, or HEAD is detached and `git -C '<worktree>' ls-tree -z HEAD -- <path>` lists an entry.
 
@@ -856,7 +907,7 @@ Runs after Task 1.1's decision.
 - Produces FH §6.5's decline line, printed only for `/docs-workflows:docs-capture`'s interactive record commit (*Exact copy*, F3), never for a `/docs-verify` `record` commit.
 
 - [ ] **Step 1: Before counts.** `nothing here fetches` (FH, 1), `as last fetched` (FH:161, 2), and `backlog-run` in BRUN (0).
-- [ ] **Step 2: BR §4** (*Exact copy*, F2). The step runs once per run, after `<base>` resolves and before the first `moved` call, only in a run whose base read leads to a consent. Its output is discarded as FH §3 discards every fetch's (FH:80), and the fetch touches no branch, index or working tree.
+- [ ] **Step 2: BR §4** (*Exact copy*, F2). The step runs once per run, after `<base>` resolves and before the first `moved` call, only in a run whose base read leads to a consent. Its output is discarded, as FH §3's rule (FH:80) discards the output of every fetch, pull and push that reference runs — FH itself runs no fetch, only §6.2's pull and §3's push — since git can print a credential `origin`'s URL carries. The fetch touches no branch, index or working tree.
 - [ ] **Step 3: FH and BRUN** (*Exact copy*). In FH §6.2 step 1, where `base.unreadable` lists a base, the question names its cause in `base.why`'s words and recommends neither answer.
 - [ ] **Step 4: Traces**, each on a throwaway repository:
   - **T-B9:** `origin` set to a path that does not exist. `fetch exit 128`, and the consent's second clause.
@@ -995,20 +1046,22 @@ Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
 
 **Files:** none in the tree; the progress file.
 
-**Nothing is cloned, built or run** (the controller's ruling 4; R10). Every file is read through `env -u GITHUB_TOKEN gh api repos/<r>/contents/<path>`, and a repository's tracked pages through `env -u GITHUB_TOKEN gh api 'repos/<r>/git/trees/<default branch>?recursive=1'`. Each repository's commit read is recorded.
+**Nothing is cloned, built or run** (the controller's ruling 4; R10). Every file is read through `env -u GITHUB_TOKEN gh api repos/<r>/contents/<path>`, and a repository's tracked pages through `env -u GITHUB_TOKEN gh api 'repos/<r>/git/trees/<sha>?recursive=1'`, `<sha>` the content root's own tree where the whole repository's comes back `truncated` (as R20 reads a type directory). Each repository's commit read is recorded.
+
+**What a search result counts as** (M4): `--filename` matches by prefix, so a result counts only where its path's last segment equals the name searched, exactly (`mkdocs.yml.in` and `mkdocs.yml~` do not). **Fewer than three qualifying** among the 100: take those that qualify and record the shortfall; for a row, Step 4 decides on what was found.
 
 - [ ] **Step 1: The census** (F4-D2's sample). The candidate set is fixed before any repository is read:
   - For each generator, the first 100 results of `env -u GITHUB_TOKEN gh search code --filename <name> --limit 100 --json repository,path`, ordered by the repository's full name.
-  - The names searched: MkDocs (`mkdocs.yml`, taking only a config with no `nav:` key), mdBook (`book.toml`), GitBook (`.gitbook.yaml`), Docusaurus (`docusaurus.config.js`, then `docusaurus.config.ts`), Jekyll (`_config.yml`), Hugo (`hugo.toml`, then `config.toml`), VitePress (`config.mts`, then `config.ts`, `config.js` and `config.mjs`, each under `.vitepress/`) and Sphinx (`conf.py`).
-  - Take the first three repositories that hold a documentation site `/docs-init` did not scaffold. That gives 24. Each result skipped is recorded with why.
+  - The names searched: MkDocs (`mkdocs.yml`, taking only a config with no `nav:` key), mdBook (`book.toml`), GitBook (`.gitbook.yaml`), Docusaurus (`docusaurus.config.js`, then `docusaurus.config.ts`), Jekyll (`_config.yml`), Hugo (`hugo.toml`, then `config.toml`) and Sphinx (`conf.py`). **VitePress** is searched with the query `path:.vitepress` beside `--filename` (`config.mts`, then `config.ts`, `config.js` and `config.mjs`), and a result counts only where its path ends `.vitepress/config.<ext>`.
+  - Take the first three repositories that hold a documentation site `/docs-init` did not scaffold. That gives 24, or fewer where a generator's search falls short. Each result skipped is recorded with why.
 - [ ] **Step 2: Per census repository, record** where navigation lives (a data file, a Markdown list, code, page frontmatter, or the directory listing), its path, and what `nav-test`'s sibling rule finds for three of its pages, applied by hand to the forms of F4-D1's last column.
 - [ ] **Step 3: Per row, the four conditions** (F4-D2, the fourth as R10 rewrites it):
   - **The row's candidates:** the first 100 results of `env -u GITHUB_TOKEN gh search code --filename <the row's file name> --limit 100 --json repository,path` (`.pages`, `SUMMARY.md`, `navigation.yml`, `sidebars.json`), ordered by the repository's full name. Keep those at the row's fixed path, and take the first three that pass the row's sibling test.
-  - **The conditions:** the form is data or a Markdown list; the generator's documentation fixes the path (cited in the progress file); the sibling test finds a sibling; and the file, with an entry added in a sibling's form for a new page, still parses under R10's safe parser.
+  - **The conditions:** the form is data or a Markdown list; the generator's documentation fixes the path (cited in the progress file); the sibling test finds a sibling; and the fourth, R10's two tests — the file, with an entry added in a sibling's form for a new page, still parses under R10's safe parser, **and that added entry passes `nav-added`'s rules** (R8's allowlist and denylist, one run of at most 20 lines, a whole-token reference), applied by hand. A row whose own entries cannot take a write fails the fourth.
   - A form the census shows that meets all four is a candidate row too, its candidates found the same way.
 - [ ] **Step 4: Decide:**
   - **A row meeting all four on at least one candidate** ships.
-  - **A row that does not** is dropped from Task 2.2's forms, Task 2.3's table, KD and the page, and *Residuals*' NO-PLACEMENT-TARGET row names its form.
+  - **A row that does not** loses its row name (Task 2.2's `--row`), its table row (Task 2.3), its KD glob and its page line, and *Residuals*' NO-PLACEMENT-TARGET row names its path. **Its reference form stays** under `profile` and `nav-config` (R9).
   - **A new form meeting all four** joins, with its path, its form and its reference column, the controller approving its row name (R9). Task 2.2 implements it as a row.
   - **Only `SUMMARY.md` survives:** that row ships alone.
   - **No row survives:** F4 ships the `nav:` config path — F4-D4's added-lines test on every existing `nav:` config, with R8 — and F5-D1's profile-named files under F4-D3's tests. F4-D1's table ships empty, its code forms still named. NO-PLACEMENT-TARGET is **narrowed in TF, not deleted** (Task 2.6), its residual stated: a repository whose navigation is in a data or list file at a generator's fixed path gets no entry unless its profile names that file.
@@ -1031,11 +1084,12 @@ Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
   - the copy's lines stand in order, unchanged;
   - one run of added lines, at most `NAV_RUN_CAP`, holds the page's reference as a whole token in the row's forms, its path read relative to `--root` (R8);
   - the line before the run differs at most by a trailing comma;
-  - **in a `.yml` or `.yaml` file**, each added line, after its indent, opens with `- ` and holds no `!`, `&` or `*` outside a quoted scalar (`yaml`, R8's allowlist);
-  - under `nav-config`, no added line's key is `hooks`, `plugins`, `markdown_extensions`, `theme` or `INHERIT` (`changed`, R8's denylist).
+  - under `nav-config`, no added line's key is `hooks`, `plugins`, `markdown_extensions`, `theme` or `INHERIT` (`changed`, R8's denylist), **tested before the allowlist**;
+  - **in a `.yml` or `.yaml` file**, the run is list items, each opening `- ` after its indent, with continuation lines indented deeper than their item's `- ` in the form `<key>: <scalar>`, and no added line holds `!`, `&` or `*` outside a quoted scalar (`yaml`, R8's allowlist).
+- `nav-test` and `nav-added` under `profile` and `nav-config` take the four candidate rows' reference forms whatever Task 2.1 ships (R9).
 - `moved_records_caps_pinned` gains `NAV_FILE_CAP` and `NAV_RUN_CAP` (R5).
 
-- [ ] **Step 1: The failing cases** (17 new):
+- [ ] **Step 1: The failing cases** (18 new):
   - `nav_test_rows`: one fixture per row Task 2.1 ships (where none ships, the same four forms under `--row profile`). `.pages` by file name; `SUMMARY.md` with `./guides/foo.md` and with `guides/foo.md`; `_data/navigation.yml` by permalink; `sidebars.json` by doc id. Each gives `target: true` and its sibling.
   - `nav_test_profile_forms`: a `data/navigation.yml` named by the profile matches any row's form.
   - `nav_test_executed_refused`: `package.json`, `pyproject.toml`, `mkdocs.yml`, `docs/mkdocs.insiders.yml` and `conf.py` each give `executed`.
@@ -1048,14 +1102,15 @@ Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
   - `nav_test_implicit_listing` (RF1): `.pages` holding `nav: [index.md, ...]`, and `sidebars.json` holding only an autogenerated item, each give `sibling`.
   - `nav_added_one_run_held`.
   - `nav_added_trailing_comma_held`: a JSON list's last line gains a comma.
-  - `nav_added_changed_or_yaml_refused`: another line changed gives `changed`; under `nav-config`, a `hooks:` or `theme:` line added in `mkdocs.yml` gives `changed`; in a YAML target, an added `- !!python/name:os.system foo.md`, `- !ENV X`, `- &a foo.md` or `- *a` gives `yaml`, and a line not opening `- ` gives `yaml`; `- "a!b": foo.md`, the `!` inside quotes, is held.
+  - `nav_added_changed_or_yaml_refused`: another line changed gives `changed`; under `nav-config`, a `hooks:` or `theme:` line added in `mkdocs.yml` gives `changed`, not `yaml`, the denylist tested first; in a YAML target, an added `- !!python/name:os.system foo.md`, `- !ENV X`, `- &a foo.md` or `- *a` gives `yaml`, and a line at the item's own indent not opening `- ` gives `yaml`; `- "a!b": foo.md`, the `!` inside quotes, is held.
+  - `nav_added_continuation_lines`: a Jekyll `_data/navigation.yml` entry, `- title: "Foo"` then `  url: /foo/`, is held; a continuation line at the item's indent or shallower, one not `<key>: <scalar>` (a nested `- ` or a bare scalar), and `  url: !!python/name:x` each give `yaml`.
   - `nav_added_run_too_long_refused`: 21 lines give `long`.
   - `nav_added_two_runs_refused` gives `runs`.
   - `nav_added_no_reference_refused` gives `reference`.
   - `nav_added_crlf_held` (RF2): a CRLF `SUMMARY.md` with an entry in CRLF is held; one whose other lines turned LF gives `changed`.
 
   Run: FAIL naming `nav_test_rows`.
-- [ ] **Step 2: Implement. Run:** `selftest: 253 passed`.
+- [ ] **Step 2: Implement. Run:** `selftest: 254 passed`.
 - [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py nav-test and nav-added, one reading of a navigation file's entries`.
 
 ### Task 2.3: `/docs-write` places into a navigation file (F4-D1, F4-D3, F4-D4, F5-D1) [security-sensitive]
@@ -1130,7 +1185,7 @@ Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
 
 ### Task 2.7: Close, batch 2 [security-sensitive]
 
-- [ ] **Step 1: Consistency.** Every batch 2 line verbatim. KD's globs equal the shipped rows. The verb's forms equal the table's last column.
+- [ ] **Step 1: Consistency.** Every batch 2 line verbatim. KD's globs equal the shipped rows. **Each shipped row's forms in the verb equal its table cell** (F4-D1's last column), and **`profile` and `nav-config` take all four candidate rows' forms**, whatever Task 2.1 shipped (R9).
 - [ ] **Step 2: No regression.** Batch 1's traces. A scaffolded repository, where regenerate applies, has no placement target (DW:172). A `linked_from` page keeps the frontmatter test.
 - [ ] **Step 3: Fail-closed.**
   - A navigation file swapped for a link between Phase 2 and Phase 5 gives `link`.
@@ -1139,7 +1194,8 @@ Commit: `docs(doc-d-g1): to-fix batch 1 verification record`.
 - [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list. Step 6: The PR text:**
   - Task 2.1's table and decisions, and that it built no public repository (R10);
   - MD3, both parts;
-  - the YAML allowlist, which tightens F4-D4 beyond MD3's wording in its spirit (R8, the controller's ruling 3);
+  - the YAML allowlist, with its continuation lines, which tightens F4-D4 beyond MD3's wording in its spirit (R8, the controller's ruling 3 and its ruling on N4), and Task 2.1's fourth condition taking `nav-added`'s rules;
+  - the departure from F4-D3 test 4's "every row's forms together": a dropped row's form stays under `profile` and `nav-config` (R9);
   - F5-D1's departure from TF:274's words;
   - the attribution lines.
 
@@ -1180,7 +1236,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `release_drafts_rnt_pinned`: RNT §1's outline paragraph and its scope-comment example, read from the reference, hold the verb's levels and both comment openings.
 
   `moved_records_caps_pinned` gains `DRAFTS_FILE_CAP` (R5). Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 267 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
+- [ ] **Step 2: Implement. Run:** `selftest: 268 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
 
 ### Task 3.2: `release-page` (F6-D5 step 5, R12) [security-sensitive]
 
@@ -1207,7 +1263,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `release_page_yaml_quoting`: `--version 1.0` writes `title: "1.0"`; a version holding `+` is quoted.
 
   Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 274 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-page writes a release page whose body is its drafts' bytes`.
+- [ ] **Step 2: Implement. Run:** `selftest: 275 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-page writes a release page whose body is its drafts' bytes`.
 
 ### Task 3.3: The release unit's references — BR, RNT, `docs-auditor`, `ia-planner`, CM, ST (F6-D1, F6-D2, F6-D7, F6-D8) [security-sensitive]
 
@@ -1220,7 +1276,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
 - **RNT** §1: it names `/docs-write` among the readers of the outline and of both comment openings, so a change to either is a change to `release-drafts`.
 - **`agents/docs-auditor.md`** step 5 (:72), and `references/handoff/docs-auditor.md`: a `release` surface's `title` is its version heading's text exactly.
 - **`agents/ia-planner.md`**:48 (both its sentence and its quote of CM), CM:33, ST:73, ST §3.10's per-major page and its hub (*Exact copy*, F6).
-- **BKR:19** (*Exact copy*, F6, its four edits) and **RAT:759**, rewritten to the set of two, keeping its reasons. They are the invariant on what a backlog run may read from the specs repository, so they ride with the references that change it.
+- **BKR:19** (*Exact copy*, F6, its four edits) and **RAT:759** (*Exact copy*, F6, whole). They are the invariant on what a backlog run may read from the specs repository, so they ride with the references that change it.
 
 - [ ] **Step 1: Edit; measure BKR. Step 2: Traces:**
   - **T-W1:** `docs-auditor`'s handoff on a drafts file holding `# 1.24.0` gives a surface titled `1.24.0`.
@@ -1234,10 +1290,10 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
 - the candidates (:138);
 - *Sources* (:146-149), unit test 9 for a release unit, in this order:
   1. the title's `VERSION` test, `DOCS_WRITE_RELEASE_VERSION`;
-  2. `release-drafts --title` at the held commit, `<default-ref>` resolved once and held for every later phase; its print (R11) is held to a scratch file for Phase 5's comparison;
-  3. each absent file tested in the working tree, for the `Specs:` line;
-  4. `title_index` `null`: not actionable, with the pass-over reason or `DOCS_WRITE_RELEASE_SOURCE`;
-  5. exit 3: `DOCS_WRITE_RELEASE_SHAPE`.
+  2. `release-drafts --title` at the held commit, `<default-ref>` resolved once and held for every later phase;
+  3. **its exit first**: exit 3 is `DOCS_WRITE_RELEASE_SHAPE`, in its `outline` or `file` form, and anything but 0 or 3 is a stop; only an exit 0 print is read, and it is held to a scratch file for Phase 5's comparison (R11);
+  4. each absent file tested in the working tree, for the `Specs:` line;
+  5. `title_index` `null` (its print then as R11 gives it): not actionable, with the pass-over reason or `DOCS_WRITE_RELEASE_SOURCE`, each file named from `absent` or `lacking`.
 - the consent's release clause (*Exact copy*), its files, lacking files, section counts and twice-drafted keys from that print;
 - the invariants (:519, :522).
 
@@ -1271,7 +1327,7 @@ A `release` unit holds no code entry, so no clone is resolved.
   - **Phase 8:** no review; the report's line; the gate ledger printed.
   - **Phase 9:** the page test before `unit:`, then as any page.
   - DW:174's batch sentence and DW:3's `description` (*Exact copy*, F6).
-- The D17 and D20 sentence in AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`, and FH §6.6's verdict line (*Exact copy*, F6): executed prose, so here rather than in the pages task.
+- The D17 and D20 sentence in AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, and FH §6.6's verdict line (*Exact copy*, F6): executed prose, so here rather than in the pages task.
 - `references/docs-iteration/unit-brief.md`:
   - §1 names §3.5;
   - §2's `release_page: true`;
@@ -1312,7 +1368,7 @@ A `release` unit holds no code entry, so no clone is resolved.
 **Files:**
 - the `/docs-write` page (a release unit), the `/docs-verify` and `/docs-capture` pages (their reworded stops), and `docs/docs-workflow.md`, its *What's new* step and step 4, plus a sentence that an older scaffold's per-major page keeps its paste text until edited by hand;
 - `commands/docs-verify.md`:156 and `commands/docs-capture.md`:126 (*Exact copy*);
-- *The sweep*'s batch 3 row on who writes and reviews a drafted page (*Exact copy*, F6), its rules and pages: BKR:20, the D17 and D20 sentence in the three commands' docs pages, the `/docs-write` page's diagram nodes, and `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts (Task 3.5 makes the row's command and reference edits);
+- *The sweep*'s batch 3 row on who writes and reviews a drafted page (*Exact copy*, F6), its rules and pages: BKR:20, the `/docs-write` page's diagram nodes, and `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts (Task 3.5 makes the row's command and reference edits);
 - batch 3's BKR:15 sentence (*Exact copy*, *BKR's sentences*);
 - `.claude/rules/release-notes.md`:35 (`/docs-write` among the readers);
 - BKM's `/docs-write` line (split first where needed);
@@ -1374,8 +1430,8 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
 **Files:** none in the tree but, on a tightening round, `agents/walkthrough-composer.md` Method step 5; the progress file.
 
 - [ ] **Step 1: The population** (R20). Check the DOC-D-G4 entry for a live project with drafted user units, and take it where one stands. Otherwise take the proxy, R20's three products, each read at its default branch's commit, recorded:
-  - **The pages of a type** in a product are the `*.md` files under that type's directory (R20), recursively, sorted by path in byte order, less `_index.md`, `index.md` and `README.md`, and less any page above 100 KiB (a generated reference), each skip recorded.
-  - **Round robin:** for each type in the order tutorial, how-to, reference, explanation, take that type's pages in turn — Kubernetes' first, Istio's first, Gatsby's first, Kubernetes' second, and so on — until ten of the type are taken (four, three and three). That gives 40 pages.
+  - **The pages of a type** in a product are R20's page rule's: the type directory read by its own tree sha; each `*.md` or `*.mdx` blob under it, a leaf bundle's `index.md` or `index.mdx` being that bundle's page; less `_index.md` and `README.md`, and less any page above 100 KiB, each skip recorded; sorted by path in byte order.
+  - **Round robin:** for each type in the order tutorial, how-to, reference, explanation, take that type's pages in turn — Kubernetes' first, Istio's first, Gatsby's first, Kubernetes' second, and so on — until ten of the type are taken (four, three and three), skipping a product with no page of that type left. That gives 40 pages; R20's plan-time read shows each split forms.
   - **Each page's index** is its place, 1 to 10, among its type's pages. The **even half** is the pages with an even index (20), and the **odd half**, held out, those with an odd index (20).
   - **More pages, where the minimums are short:** at least 50 uncoverable entries over the sample, and at least 25 in the odd half on its own. Short of either, continue each type's round robin, one page per type at a time, indices 11, 12, …, falling into the halves by the same parity, until both hold.
 
@@ -1393,13 +1449,14 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
     - Not reached: **F8's stop.** F8 returns to the controller and the maintainer with both rounds' results. Tasks 4.4 to 4.7 do not run. Tasks 4.2, 4.3 and 4.8 to 4.11 take their *stop* clauses, and the tightened step 5 is reverted.
   - **A class the readers judge walkable in most of its entries:** it leaves the attestable set, as classes 4 and 5. Task 4.5's `class` set and Task 4.6's exit say so; every three-class wording in *Exact copy*, F8 — EC §1's cell, DV:220's sentence, DC:1700 and DC:1924's clause, and the question's text — takes the classes that remain; and the design's class list is narrowed in the pull request.
   - **The other rows** are recorded: the class-1 ARD count, which is not measurable on the proxy; stability; and each type's exit rate, for Task 4.8's page and the to-test entry.
+  - **Stability is round 1's alone.** A tightening round does not re-run it on the odd half: stability decides nothing (the design's table), and the round's dispatches are spent on the held-out measure.
 - [ ] **Step 6: Record** in the progress file. Task 4.9's commit message carries the results.
 
 ### Task 4.2: The walkthrough's step results and verbs — `renamed`, `gone`, retarget, remove, restore (F7-D1, F7-D2, F7-D4, F7-D5) [security-sensitive]
 
 **Files:**
 - `plugins/docs-workflows/scripts/backlog-lines.py`:
-  - `walk-record`'s answer form (`renamed` on `differs` alone, a line of 1 to 500 characters in the answer test's text class; `gone: true` on `blocked` alone);
+  - `walk-record`'s answer form (`renamed` on `differs` alone, a line of 1 to 500 characters in the answer test's text class; `gone: true` on `blocked` alone), and **both refused, exit 3 `result`, on a step absent from `retargetable`** — a target neither a `label` mapping nor a `navigate` string, a digest-shaped one among them (M6);
   - `walk-check`'s `renamed`, `gone`, `retargetable` and `gone_kept`, and `--record` refusing `renamed` or `gone` with `class`;
   - **one function** computing `retargetable` and `gone_kept` (R27), which `walk-check` prints and `walk-remove` calls;
   - `walk-retarget` (R15), `walk-remove` and `walk-restore` (*Shared names*), with their usage lines at the docstring's head;
@@ -1413,8 +1470,8 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
 - `walk-restore` writes the copy's bytes only where the file's `git hash-object --no-filters` equals `--blob`, and the copy's own blob equals `--was`, the blob the run held for the walkthrough before its first verb (DV's final hold); otherwise it refuses `blob` or `copy`, writing nothing.
 
 - [ ] **Step 1: The failing cases** (11 new):
-  - `walk_record_renamed`: `differs` with `renamed` written and read back; `renamed` on `confirmed` gives exit 3 `result`.
-  - `walk_record_gone`: `blocked` with `gone: true`; `gone` on `differs` refused.
+  - `walk_record_renamed`: `differs` with `renamed` written and read back; `renamed` on `confirmed` gives exit 3 `result`; `renamed` on a step whose target is neither a `label` mapping nor a `navigate` string gives exit 3 `result`.
+  - `walk_record_gone`: `blocked` with `gone: true`; `gone` on `differs` refused; `gone` on a step absent from `retargetable` — a digest-shaped target among them — gives exit 3 `result`.
   - `walk_retarget_label`: a mapping target's `label` set, and the changed lines printed.
   - `walk_retarget_route`: a `navigate` string set.
   - `walk_retarget_expect_rule`: the step before, answered `differs`, has its `expect` retargeted; answered `confirmed`, it is kept and listed in `conflicts`.
@@ -1426,7 +1483,7 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
   - `walk_rename_name_text` (RF5): names holding `"`, `#`, `: `, a leading `-` and non-ASCII are recorded, read back in shape, and retargeted exactly.
 
   `walk_shape_paragraph_pinned` reads EC's new §4. Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 285 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough step can be retargeted, removed and restored, each on a recorded answer`.
+- [ ] **Step 2: Implement. Run:** `selftest: 286 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough step can be retargeted, removed and restored, each on a recorded answer`.
 
 ### Task 4.3: `/docs-verify` retargets and removes a step (F7) [security-sensitive]
 
@@ -1500,7 +1557,7 @@ Runs only where Task 4.1 decided F8 ships.
   - `walk_attestations_shape_pinned`: EC §4's block paragraph and example, read from EC, hold the verbs.
 
   Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 296 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough's attestations block, its verbs, and a walkthrough of no step`.
+- [ ] **Step 2: Implement. Run:** `selftest: 297 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough's attestations block, its verbs, and a walkthrough of no step`.
 
 ### Task 4.5: `walkthrough-composer` — the class word, the mapping, no step (F8-D1, F8-D2, F8-D5) [security-sensitive]
 
@@ -1599,7 +1656,7 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
 - [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list.**
 - [ ] **Step 6: The PR text:**
   - MD7 and MD8;
-  - R15's departure from F7-D2's signature;
+  - R15's departure from F7-D2's signature, and `walk-restore`'s `--was`, a departure from F7-D5's (R16; M7);
   - F8-D3's measurement as run: R18 (classes from the reasons; the worktree composer dispatched by a `general-purpose` Opus agent, and that limit), R19 (the rate's denominator), R20 (the three named products, the round robin and the halves), and the second reader, a fresh Opus reviewer where the design says "the batch's reviewer" (R24);
   - R27, one script function for the retarget trigger and F7-D3's conditions;
   - the design's departures this batch makes (S2's Goals 3 and 4, Q1, DV:418, BKR:21, BF:148, EC §4, BL:426-427);
