@@ -572,7 +572,11 @@ recorded as the default branch holds it. The profile and the baseline are read a
 they stand. **At the default branch a symlink or a submodule is no file**, so nothing is read through
 it and it is no input; `land` names one standing where the working tree holds an input, at its path or
 a folder above it, so the run can say to commit the file itself. A file name
-there that is not UTF-8 stops the run only where it is an input's, as on disk. **On a specs tree that is no git repository** there is no other copy: the files are read
+there that is not UTF-8 stops the run only where it is an input's, as on disk. **So does an input's
+path, there or on disk, with a part that is empty, `.` or `..`, or that holds a backslash, a colon or
+a NUL** — a backslash or a colon is a separator, a drive or a stream to Windows, and git reads such
+a name from a crafted commit although a Windows checkout refuses it — since the record could not name
+it as one file under the folder on every system, nor `land` write it under its directory. **On a specs tree that is no git repository** there is no other copy: the files are read
 and recorded as they stand, a symlink counting as the file or directory it points at — the pricing
 reads through it, so the record does too — a dangling one being no input, a directory reached twice
 through links walked once, by the path a sorted walk meets first, and a link up to the folder or
@@ -647,7 +651,8 @@ and gated with it.
 
 **A record that does not parse is no record** — not the last thing in the file, not closed, a line
 that is not `<path> <id>` (or an umbrella's `<slice>/brd-link.md <id> excluded`), an id of any other
-length, a path recorded twice, a path stepping out with `..`. The reader falls back to the time rule and says the record is
+length, a path recorded twice, a path with a part that is empty, `.` or `..`, or that holds a backslash, a
+colon or a NUL (§15.1). The reader falls back to the time rule and says the record is
 unreadable.
 
 ### 15.3 The script, and who runs what
@@ -677,7 +682,8 @@ recordless proposal is a result, not a failure. **With `--ref`, the record read 
 commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
 copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote
 and has not handed off. Exit 2 when it could not run — a `--ref` naming no commit, a slice folder at
-the commit named outside `workflows-core:addressing` §2's class, and, for `record` and `land`, a slice
+the commit named outside `workflows-core:addressing` §2's class, an input whose path §15.1 refuses,
+`land`'s write of an input that would resolve outside `--into`, and, for `record` and `land`, a slice
 the commit or the working tree holds that neither `--included` nor `--excluded` names (one only the
 commit holds printed as `slices not checked out:`) among the causes — the cause on stderr.
 A caller treats any non-zero exit as could-not-run: a missing `python3` exits otherwise.

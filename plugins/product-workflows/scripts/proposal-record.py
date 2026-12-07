@@ -1156,6 +1156,81 @@ def case_land_names_a_symlink_at_the_ref_apart(tmp):
     assert out["not_landed"] == [], out
 
 
+def case_a_tree_path_some_system_reads_as_leaving_its_folder(tmp):
+    # M10: a part holding '\' or ':' is a separator, a drive or a stream to Windows, and git reads one out of
+    # a crafted tree even where a checkout would refuse it -- refused on every system, before anything is written
+    specs, folder = _slice(tmp)
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    head = _commit(specs)
+    rel = os.path.relpath(folder, specs).replace(os.sep, "/")
+    prop, _ = _stamped(tmp, specs, folder)
+    into = os.path.join(tmp, "deep", "landed")
+    for name in ("grounding/a\\..\\..\\x.md", "grounding/x:y.md", "grounding/C:x.md", "EPIC-1:2/epic.md"):
+        bad = _crafted(specs, {rel + "/" + name: b"crafted\n"}, parent=head)
+        for call in (lambda: record(specs, folder, None, [], ref=bad),
+                     lambda: land(specs, folder, None, [], bad, into),
+                     lambda: check(specs, prop, None, ref=bad, working_copy=True)):
+            _refused(call, "cannot record")
+        assert not os.path.exists(os.path.join(tmp, "deep")), ("something was written", name)
+    specs2, brd = _brd(os.path.join(tmp, "u"))
+    head2 = _commit(specs2)
+    uprop, urec = os.path.join(brd, "proposal.md"), os.path.join(tmp, "urec.txt")
+    _put(uprop, "# Umbrella\n")
+    _put(urec, record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=head2, included=["PRD-1-01", "PRD-1-02"]))
+    stamp(uprop, urec)
+    for name in ("grounding/a\\b.md", "grounding/x:y.md"):
+        bad = _crafted(specs2, {"specifications/BRD-1/" + name: b"x\n"}, parent=head2)
+        for call in (lambda: record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=bad, included=["PRD-1-01", "PRD-1-02"]),
+                     lambda: land(specs2, brd, "BRD-1", ["PRD-1-03"], bad, into, included=["PRD-1-01", "PRD-1-02"]),
+                     lambda: check(specs2, uprop, "BRD-1", ref=bad, working_copy=True)):
+            _refused(call, "cannot record")
+        assert not os.path.exists(os.path.join(tmp, "deep")), ("something was written", name)
+    # a name that is no umbrella input is passed over, as the walk passes it on disk
+    odd = _crafted(specs2, {"specifications/BRD-1/EPIC-1:2/epic.md": b"x\n"}, parent=head2)
+    assert record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=odd, included=["PRD-1-01", "PRD-1-02"]) == \
+        record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=head2, included=["PRD-1-01", "PRD-1-02"])
+    # a record holding such a path does not parse, so no baseline path from one is ever opened
+    pid = re.search(r"^prd\.md ([0-9a-f]{40})$", _read(prop), re.M).group(1)
+    for line in ("grounding/x:y.md %s" % pid, "grounding/a\\b.md %s" % pid, "C:x.md %s baseline" % pid):
+        _put(prop, _read(prop).replace("prd.md %s\n" % pid, "prd.md %s\n%s\n" % (pid, line)))
+        got = check(specs, prop, None)
+        assert got["basis"] == "none" and got["reason"] == "unreadable", (line, got)
+        _stamped(tmp, specs, folder)
+
+
+def case_the_containment_check_normalises_the_path(tmp):
+    # M10, the backstop: containment is judged on the normalised, resolved path, never on one holding '..'
+    home = os.path.realpath(tmp)
+    assert not _contained(home, os.path.join(home, "a", "..", "..", "x.md")), "a '..'-bearing join read as inside"
+    assert _contained(home, os.path.join(home, "a", "..", "b.md"))
+    assert _contained(home, os.path.join(home, "PRD-1-01", "proposal.md"))
+    # a link inside home: after its links, link/.. is the link target's parent; lexically, it is home
+    outside = os.path.join(tmp, "elsewhere", "deep")
+    os.makedirs(outside)
+    os.makedirs(os.path.join(home, "in", "deep", "er"))
+    home = os.path.join(home, "in")
+    os.symlink(outside, os.path.join(home, "out"))
+    assert not _contained(home, os.path.join(home, "out", "..", "x.md")), "read only lexically"
+    os.symlink(os.path.join(home, "deep", "er"), os.path.join(home, "down"))
+    assert os.path.realpath(os.path.join(home, "down", "..", "..", "x.md")) == os.path.join(home, "x.md")
+    assert not _contained(home, os.path.join(home, "down", "..", "..", "x.md")), "read only after its links"
+    assert _contained(home, os.path.join(home, "down", "x.md"))
+    # a path the rule passes still lands outside through a link already in --into: the backstop's case
+    _refused(lambda: _landing(home, "out/x.md"), "outside --into")
+    assert _landing(home, "down/x.md") == os.path.join(home, "down", "x.md")
+    for path in ("a\\b.md", "C:x.md", "x:y", "a\0b.md", "a/../b.md", "./x.md"):
+        _refused(lambda: _landing(home, path), "outside --into")
+        _refused(lambda: _recordable([path]), "cannot record")
+    # this system's own separators, where they are not '/', are held too: one a system reads, here '|'
+    altsep = os.altsep
+    try:
+        os.altsep = "|"
+        _refused(lambda: _recordable(["grounding/a|b.md"]), "cannot record")
+    finally:
+        os.altsep = altsep
+    assert _unsafe("grounding/a|b.md") is None
+
+
 def selftest():
     os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
     os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
@@ -1295,6 +1370,20 @@ def umbrella_inputs(specs, folder, brd_key, unpriced=()):
     return out
 
 
+def _unsafe(path):
+    """Why a '/'-separated path cannot be turned into a file path under its folder on every system, or
+    None: a part that is empty, '.' or '..', or one holding a backslash, a colon or a NUL -- which Windows
+    reads as a separator, a drive or a stream -- or this system's own separators where they are not '/'."""
+    seps = ["\\", ":", "\0"] + [sep for sep in (os.sep, os.altsep) if sep and sep != "/"]
+    for part in path.split("/"):
+        if part in ("", ".", ".."):
+            return "an empty, '.' or '..' part"
+        held = [sep for sep in seps if sep in part]
+        if held:
+            return "a part holding %r" % held[0]
+    return None
+
+
 def _recordable(paths):
     for path in paths:
         if len(path.splitlines()) != 1 or CLOSE in path:
@@ -1303,8 +1392,10 @@ def _recordable(paths):
             path.encode("utf-8")
         except UnicodeEncodeError:
             raise Unrunnable("cannot record %r: a file name that is not UTF-8 cannot sit in the record" % path)
-        if any(part in ("", ".", "..") for part in path.split("/")):
-            raise Unrunnable("cannot record %r: a path with an empty, '.' or '..' part leaves its folder" % path)
+        why = _unsafe(path)
+        if why:
+            raise Unrunnable("cannot record %r: a path with %s names no file under its folder on some system"
+                             % (path, why))
 
 
 def hash_ids(specs, inputs):
@@ -1425,9 +1516,13 @@ def _ref_kind(sub):
 
 
 def _ref_slice(tree, prefix=""):
-    """A slice's input set at the ref, less the profile: {record path: blob id}."""
-    return {path: oid for path, oid in tree.files.items()
-            if path.startswith(prefix) and _ref_kind(path[len(prefix):])}
+    """A slice's input set at the ref, less the profile: {record path: blob id}. An input whose path
+    _recordable refuses stops it before any caller reads, compares or lands one; every other name is
+    passed over, as the working tree's walk passes it."""
+    out = {path: oid for path, oid in tree.files.items()
+           if path.startswith(prefix) and _ref_kind(path[len(prefix):])}
+    _recordable(out)
+    return out
 
 
 def _in_class(name):
@@ -1465,6 +1560,7 @@ def _ref_umbrella(tree, brd_key, unpriced):
     for path, oid in tree.files.items():
         if path in ("coverage-ledger.md", "code-defect-log.md") or _ref_kind(path) in ("grounding", "self-review"):
             out[path] = oid
+    _recordable(out)  # as _ref_slice holds its own
     return out
 
 
@@ -1565,8 +1661,8 @@ def parse(text, umbrella):
             detail = "not a '<path> <id>' line: %r" % line
         elif m.group("path") in entries:
             detail = "a path recorded twice: %s" % m.group("path")
-        elif ".." in m.group("path").split("/"):
-            detail = "a path stepping out with '..': %s" % m.group("path")
+        elif _unsafe(m.group("path")):
+            detail = "a path with %s: %s" % (_unsafe(m.group("path")), m.group("path"))
         elif m.group("flag") == "excluded" and not (umbrella and BRD_LINK_RE.fullmatch(m.group("path"))):
             detail = "'excluded' on a line that is not an umbrella's <slice>/brd-link.md: %s" % m.group("path")
         elif m.group("flag") == "baseline" and (umbrella or any(e[2] for e in entries.values())):
@@ -1637,10 +1733,28 @@ def record(specs, folder, brd_key, excluded, baseline=None, ref=None, included=N
     return render(ids, set(excluded), key)
 
 
+def _contained(home, where):
+    """Whether where is home or under it, read both ways a system resolves a '..': lexically, before its
+    links (normalised, then resolved), and after its links (resolved as it stands). A path still
+    holding '..' shares home's leading parts while naming a file outside it."""
+    home = os.path.realpath(home)
+    for real in (os.path.realpath(os.path.normpath(where)), os.path.realpath(where)):
+        try:
+            if os.path.commonpath([home, real]) != home:
+                return False
+        except ValueError:  # another drive
+            return False
+    return True
+
+
 def _landing(home, path):
-    """Where a folder-relative path lands under --into; one that would land outside it cannot run."""
+    """Where a folder-relative path lands under --into; one that would land outside it cannot run. The
+    path's parts are the rule (_unsafe); the resolved containment is the backstop."""
+    why = _unsafe(path)
+    if why:
+        raise Unrunnable("%s would land outside --into on some system: %s" % (path, why))
     where = os.path.join(home, *path.split("/"))
-    if ".." in path.split("/") or os.path.commonpath([home, where]) != home:
+    if not _contained(home, where):
         raise Unrunnable("%s would land outside --into" % path)
     return where
 
