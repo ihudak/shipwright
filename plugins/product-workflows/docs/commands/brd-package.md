@@ -198,9 +198,10 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
   `[V]` deferred only on questions held for the customer, which is admitted, never sent to the
   customer, and named in the run's final report as waiting on their answers. The stop names
-  `/brd-interview <BRD-KEY> --round <N>` for each round holding such a question, since a bare
-  `/brd-interview` works the lowest open round, which may hold only questions held for the customer
-  and so move nothing — see
+  `/brd-interview <BRD-KEY> --round <N>` for each round holding such a question, lowest first, so
+  you see which run settles which round; a bare `/brd-interview` would reach the same rounds, one a
+  run and lowest first, since it works the lowest open round holding such a question, passing over one that
+  holds only questions waiting on the customer — see
   [Gates](#gates) for why *held for the customer* is the one holding state this command admits,
   with a `[V]` whose deferral waits on such questions alone.
 - **Something for the customer to decide.** No `[C]` question, no open `[AS#n]` and no `[VD#n]` at
