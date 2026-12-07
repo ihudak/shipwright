@@ -497,8 +497,9 @@ The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, 
 exiting anything but 0 is a stop, never a skip: never read as in shape, as no duplicate, as nothing moved or, under
 --records, as no record held. Under --records a base named in base's unreadable, a ref named in unreadable, a worktree
 named in records.unreadable_worktrees or counted in records.worktrees_outside_class, and, where
-records.worktrees_unknown is not null, every other worktree, holds records unknown, never read as holding none. A base
-in base's unreadable has its records unread, and is counted nowhere in records: records.unread counts refs alone. A
+records.worktrees_unknown is not null, every other worktree, holds records unknown, never read as holding none -- save
+that a base records.base, or a ref records.refs, names for an id holds that id's record, since a tree can be read where
+a status could not. A base in base's unreadable is counted nowhere in records: records.unread counts refs alone. A
 worktree records.worktrees names for an id holds that id's record, even where records.unreadable_worktrees names it too,
 another id's answer there being unknown. A unit in base's presumed, or one only the local <base> moved -- base's moved
 naming <base> and not origin/<base>, where refs/remotes/origin/<base> resolves -- is passed over by --next and --batch,
