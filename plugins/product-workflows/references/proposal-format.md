@@ -569,8 +569,10 @@ default branch holds** — the only copy either command reads (`commands/prd-pro
 step 6, `commands/brd-proposal.md` Phases 3 and 5), since a proposal goes to a customer and prices
 what landed. An input only the working tree holds is no input, and one whose working copy differs is
 recorded as the default branch holds it. The profile and the baseline are read and recorded where
-they stand. **At the default branch a symlink is no file**, so nothing is read through it and it is
-no input. **On a specs tree that is no git repository** there is no other copy: the files are read
+they stand. **At the default branch a symlink or a submodule is no file**, so nothing is read through
+it and it is no input; `land` names one standing where the working tree holds an input, at its path or
+a folder above it, so the run can say to commit the file itself. A file name
+there that is not UTF-8 stops the run only where it is an input's, as on disk. **On a specs tree that is no git repository** there is no other copy: the files are read
 and recorded as they stand, a symlink counting as the file or directory it points at — the pricing
 reads through it, so the record does too — a dangling one being no input, a directory reached twice
 through links walked once, by the path a sorted walk meets first, and a link up to the folder or
@@ -593,6 +595,12 @@ It may never be the folder's own `proposal.md` or `proposal-brief.md`, which the
 | `code-defect-log.md`, every `.md` file under `grounding/` and every `self-review-<YYYYMMDD>.md` in the BRD folder itself, read as a slice's are | the container's own defect sources, which `commands/brd-proposal.md` Phase 6 step 3 sweeps |
 | for every slice the umbrella excluded that holds no `proposal.md`: that slice's own input set above, its paths under `<slice>/` (the profile once, for all) | an excluded unpriced slice whose inputs moved, so it may be estimable now; one excluded although estimable reads stale only when its inputs move |
 | `$SPECS_PATH/.dev-workflows/proposal-profile.yml` | team shape and calendar: peak concurrency and the schedule |
+
+**At the default branch the positive test runs over the commit's tree**, each folder there holding a
+`brd-link.md` held to `workflows-core:addressing` §2's class first, and **every slice it finds must be
+one `commands/brd-proposal.md`'s walk included or excluded**. The walk reads the working tree, so a
+slice only the default branch holds — a checkout behind it — is one it never saw: `record` and `land`
+refuse it (§15.3), and the run stops rather than record it as included or roll up without it.
 
 **Not inputs:** `proposal.md` and `proposal-brief.md` (the output, and §8's stability anchor),
 `revisions/`, and — in a slice — `brd-link.md` and `coverage-ledger.md`, which `/prd-proposal` reads
@@ -626,10 +634,10 @@ umbrella included; that word appears on no other line. The id is git's because i
 `hash-object` applies the clean filters a commit would — a CRLF and an LF checkout of one file hash
 alike — and outside one it still runs. **A record an earlier release took from the working tree
 therefore reads current against an unchanged default branch**, with two exceptions, each read as
-`changed` until the proposal is re-priced once: a file committed with CRLF line endings while
-`core.autocrlf` was `true` or `input`, which `hash-object` read with LF endings and so to another id,
-and a working copy a filter driver had smudged, recorded once that driver was gone from the
-configuration. An input such a
+`changed` until the proposal is re-priced once: a file whose committed blob holds CRLF line endings,
+recorded where git converts line endings — `core.autocrlf` `true` or `input`, or a `text`,
+`text=auto` or `eol` attribute — which `hash-object` read with LF endings and so to another id, and a
+working copy a filter driver had smudged, recorded once that driver was gone from the configuration. An input such a
 record took through a symlink, or from a working copy no merge carried, reads `removed` or `changed`
 for the same reason. The paths are folder-relative so a folder moved with `git mv`
 keeps its record; the profile, which sits outside every folder, keeps its literal `$SPECS_PATH/`
@@ -652,11 +660,11 @@ itself**, and no run enumerates the copies it reads.
 
 | Subcommand | What it does | Run by |
 |---|---|---|
-| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed` and `differs` paths, relative to `$SPECS_PATH`, `differs` by `workflows-core:phase-handoff` §3.2's worktree test; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
+| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed`, `not_regular` and `differs` paths, relative to `$SPECS_PATH`: `not_regular` each symlink or submodule the commit holds at a working-tree input's path or a folder above it, never also `not_landed`, and `differs` by `workflows-core:phase-handoff` §3.2's worktree test; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
-| `record … --brd-key <KEY> [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked | `/brd-proposal`, end of Phase 5 |
+| `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref>` | compares the record with the inputs the ref's commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, with the inputs on disk | the authoring phase; `/brd-proposal` Phase 2; `/prd-proposal` Phase 11 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref> [--working-copy]` | compares the record of the proposal the ref's commit holds — or, with `--working-copy`, of its working copy — with the inputs that commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, the working copy's record with the inputs on disk | the authoring phase and `/brd-proposal` Phase 2's umbrella, with `--working-copy`; `/brd-proposal` Phase 2's slices; `/prd-proposal` Phase 11 |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
 umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
@@ -665,8 +673,13 @@ slice whose own record reads stale, with why — which also makes `current` fals
 `unverifiable_slices` (each included slice's own `unverifiable`), and on a slice's, `unverifiable` where
 its baseline cannot be compared here — or `basis: none` with
 `reason: no-record`, or `reason: unreadable` and a `detail`. **Exit 0 whenever it ran**: a stale or
-recordless proposal is a result, not a failure. Exit 2 when it could not run — a `--ref` naming no
-commit among the causes — the cause on stderr.
+recordless proposal is a result, not a failure. **With `--ref`, the record read is the one the
+commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
+copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote
+and has not handed off. Exit 2 when it could not run — a `--ref` naming no commit, a slice folder at
+the commit named outside `workflows-core:addressing` §2's class, and, for `record` and `land`, a slice
+the commit or the working tree holds that neither `--included` nor `--excluded` names (one only the
+commit holds printed as `slices not checked out:`) among the causes — the cause on stderr.
 A caller treats any non-zero exit as could-not-run: a missing `python3` exits otherwise.
 
 ### 15.4 When the ids are taken
@@ -686,8 +699,12 @@ would claim the run priced content it may only partly have seen.
 **A slice's proposal is current** where `check` returns `basis: content` and `current: true`, and
 **stale** where it returns `current: false`, each path it lists being why. **What the default
 branch holds counts, and a working copy no merge carried does not**: a re-run prices what landed, so
-every caller passes `check` the default branch as `--ref`. Where `check` returns `basis: none`,
-`commands/brd-proposal.md` Phase 2's time rule decides.
+every caller passes `check` the default branch as `--ref`, and the record read is the one in the
+proposal the default branch holds — a slice re-priced on a branch nobody has merged is judged as the
+copy an umbrella rolls up. Only a check of a record its own run just stamped (the authoring phase),
+and `commands/brd-proposal.md` Phase 2's of the umbrella on disk, read the working copy's record,
+with `--working-copy`. Where `check` returns `basis: none`, `commands/brd-proposal.md` Phase 2's time
+rule decides, finding a proposal the default branch does not hold undecidable.
 
 **An umbrella is current** where `check --brd-key` returns `current: true` — which the script already
 makes false while any included slice's own record reads stale, naming it under `stale_slices` — **and**
