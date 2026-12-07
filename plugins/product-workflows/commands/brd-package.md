@@ -539,10 +539,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
    — one `--round` command per round the questions it names sit in, `<N1>`, `<N2>`, … those rounds in
    ascending order, read off the questions' own addresses, and a single command where one round holds
    them all: `/product-workflows:brd-interview` resumes an open round it is named, and naming each
-   says which run settles which round. Its bare run reaches the same rounds, one a run and lowest first: it works
-   the lowest open round holding a question this gate refuses — `<N1>` — passing over a lower round
-   that holds only questions waiting on the customer, such as one
-   `/product-workflows:brd-reconcile` reopened by holding a question in it again.
+   says which run settles which round. Its bare run reaches the same rounds, one a run and lowest
+   first, passing over a round that holds only questions waiting on the customer, such as one
+   `/product-workflows:brd-reconcile` reopened by holding a question in it again — but it may work a
+   lower round first, one owed a requirement-defect question or defect line this gate does not read
+   (its *Some round is open* bullet).
    **A `[V]` this admits goes to the customer in no artifact this run writes** — no part of the
    prompt renders a `[V]` question, and the delivery note is the customer's — and the final report
    names each one, with the held questions it waits on, as a delivery decision waiting on the

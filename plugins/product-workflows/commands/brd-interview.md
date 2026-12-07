@@ -804,18 +804,34 @@ the round record*), and where the two disagree the dispositions win.
 
 **No `--round` flag:**
 
-- **Some round is open** → work the lowest-numbered open round that holds a question whose last
-  state is a holding state other than *held for the customer* — save a `[V]` deferred only on
-  questions held for the customer: its last state *deferred*, with the `- **Blocked-on:**` line
-  written on the line after that state naming one or more `<round>/<position>` addresses, each a
-  question whose last state in its own round's record is *held for the customer* (the line *A
-  deferred `[V]` whose wait is over*, below, reads). Where no open round holds one, work the
-  lowest-numbered open round: every open round then holds only questions waiting on the customer —
-  held for them, or a `[V]` deferred only on questions held for them. The test mirrors
-  `/product-workflows:brd-package`'s rounds gate (its Phase 0 step 7), which refuses the package
-  over exactly the questions it picks out, so a bare run works the lowest round holding a question
-  that gate refuses, never a round holding only questions waiting on the customer while another
-  holds one. Resume the round this bullet chooses at its first question
+- **Some round is open** → work the lowest-numbered open round with **something this run can
+  move**, which is any of three:
+  1. a question there whose last state is a holding state other than *held for the customer* — save a
+     `[V]` deferred only on questions held for the customer: its last state *deferred*, with the
+     `- **Blocked-on:**` line written on the line after that state naming one or more
+     `<round>/<position>` addresses, each a question whose last state in its own round's record is
+     *held for the customer* (the line *A deferred `[V]` whose wait is over*, below, reads);
+  2. on round 1, a question the round-1 test below would add to it — round 1's record carrying no
+     requirement-defect account line, and a requirement defect this BRD owns, that is open and that
+     is not asked, which *One question per row* does not send to a held entry;
+  3. a `- **Requirement defect:**` line *One question per row*, below, would append to a question
+     there that is *held for the customer*.
+
+  Where no open round has one, work the lowest-numbered open round: every open round then holds
+  only questions waiting on the customer — held for them, or a `[V]` deferred only on questions held
+  for them — and is owed nothing. **The first case mirrors `/product-workflows:brd-package`'s rounds
+  gate** (its Phase 0 step 7), which refuses the package over exactly the questions it picks out.
+  **The second and third are this bullet's one deliberate difference from that gate**: the gate
+  reads what is asked, and cannot see a question no round holds yet, while this bullet also reads
+  what is owed, so a bare run adds what this BRD owes the customer before the gate would let a
+  package out without it. **Work out the second and third before choosing, from what this phase
+  reads anyway**: the round-1 test and *One question per row* run on every run, whichever round the
+  run works, and what they read — round 1's account line, the requirement defects this BRD owns,
+  that are open and that are not asked, and the held entry, where one is chosen, on each one's
+  rejected row — depends on no round choice, so read that here once, and those two steps act on
+  what was read. So a bare run works the lowest round with something to move, never a round holding
+  only questions waiting on the customer while another has something to move. Resume the round this bullet
+  chooses at its first question
   carrying **no terminal disposition** — which is exactly the question a holding state is holding —
   do not restart the round, and do not re-ask a question that already carries a terminal
   disposition. Re-asking a `[C]` is the case §5 singles out, and the register is the reason: two customer answers to one
@@ -1022,7 +1038,8 @@ the round record*), and where the two disagree the dispositions win.
   `BRD_INTERVIEW_ROUND_STILL_OPEN: <BRD-KEY> cannot open round N while round <open> is open — it still holds <each holding state a question in it is in>. <remedy> A new round opens once every round is closed.`
   `<remedy>` names one step per holding state the round holds, every one that applies, since each
   moves only by its own run — and, where it names the package, a step for each open round above it
-  that the package's gate would refuse (*That gate reads every round*, below). A round can hold any of four holding states (the table in *Terminal
+  that the package's gate would refuse, and for each open round owed what that gate cannot see
+  (*That gate reads every round*, below). A round can hold any of four holding states (the table in *Terminal
   dispositions and holding states*), and a deferral takes one of two steps:
   - *needs grounding* → `Ground the questions no finding bears on with '/product-workflows:prd-ground <BRD-KEY>'.`;
   - *deferred* — save the last case below — or *untagged* — or *needs grounding*, once grounded → `Resume round <open> with '/product-workflows:brd-interview <BRD-KEY>'.` — the operator answers a deferred question there, an untagged one is rewritten there, and a grounded one is answered there;
@@ -1040,12 +1057,19 @@ the round record*), and where the two disagree the dispositions win.
   **That gate reads every round, not round `<open>` alone.** Where `<remedy>` names the package and
   an open round `<M>` above round `<open>` holds a question whose last state is a holding state
   other than *held for the customer* — save a `[V]` deferred only on questions held for the
-  customer — name, after round `<open>`'s resume where one is named and before the package, for
-  each such round in ascending order,
-  `Resume round <M> with '/product-workflows:brd-interview <BRD-KEY> --round <M>'.`, with the
+  customer — name, for each such round in ascending order,
+  `Resume round <M> with '/product-workflows:brd-interview <BRD-KEY> --round <M>'.`, placed after a
+  resume of round `<open>` named before the package, where one is, and before the package, with the
   grounding step named first where one of those rounds holds a *needs grounding* question and
-  `<remedy>` does not name that step already: without them the package would stop with `BRD_PACKAGE_ROUND_UNSETTLED` over a
-  question this stop never named.
+  `<remedy>` does not name that step already: without them the package would stop with
+  `BRD_PACKAGE_ROUND_UNSETTLED` over a question this stop never named. **What is owed is named
+  there too, though that gate passes a package without it**: where `<remedy>` names the package and
+  the *Some round is open* bullet's second or third case holds for an open round — round 1 owed a
+  question, or a held question owed a defect line — name that round's resume in the same place and
+  the same ascending order, each round once: for round `<open>`,
+  `Resume round <open> with '/product-workflows:brd-interview <BRD-KEY>'.`, where `<remedy>` names
+  no resume of it before the package, and for a round `<M>` above it the `--round <M>` form above —
+  a package built first goes out without what is owed there.
   Nothing else here forbids two open rounds at once: a `--round N` re-open of a closed round while a
   later one is open is deliberate (the round-1 test below, and *Next steps*' `defects-unasked`).
 
@@ -1075,23 +1099,25 @@ already open — and by nothing else either:
   waits, as a changed finding does, since that round's question set was settled without this defect
   in it and a later round is where what became askable since belongs. A defect that waits is
   **reported, never silent**: name each waiting `[DEF#n]`, *asked
-  in round `<highest + 1>`, once round `<open>` closes*, in the final report and beside the *Next
-  steps* list, and withhold it in this run's account line with the cause `waits — round <open>
-  still open`, since a package built meanwhile goes out without it.
+  in round `<highest + 1>`, once every open round closes — rounds `<list>`*, in the final report
+  and beside the *Next steps* list, and withhold it in this run's account line with the cause
+  `waits — round(s) <list> still open`, `<list>` every round open once this run's writes land,
+  since a new round opens only once every round is closed and a package built meanwhile goes out
+  without it.
 - **Round 1's record carries no line** → this slice was interviewed before the requirement-defect
   source existed, so every such defect belongs in **round 1** — a question round 1 could have asked
   stays in round 1, never in a new round (*Generate the round's question set*: a later round holds
   only what became askable after the previous round's questions were written):
-  - **Round 1 is open** → no re-open is needed. Where this run works round 1 — the bare path does
-    wherever the *Some round is open* bullet chooses it, which is unless round 1 holds only
-    questions waiting on the customer and a later open round holds a question
-    `/product-workflows:brd-package`'s rounds gate refuses, and so does a run that has just
-    re-opened it — add a question for each to round 1's set now, numbered after its last question and never
+  - **Round 1 is open** → no re-open is needed. Where this run works round 1 — the bare path
+    always does where this test would add a question to round 1, since the *Some round is open*
+    bullet counts that as something to move (its second case) and round 1 is the lowest round, and
+    so does a run that has just re-opened it — add a question for each to round 1's set now, numbered after its last question and never
     renumbering one, and hold them, with round 1's account line, for the *Write the register and
     the round record* phase, which appends both to round 1's record. Nothing is written now. A run
-    working another open round — a `--round N` run, or a bare run that bullet sent to a later
-    round — leaves them for the next run that works round 1, and names each as waiting on round 1,
-    as *Next steps* names every defect this test leaves waiting on an open round.
+    working another open round — only a `--round N` run does, where this test would add one —
+    leaves them for the next run that works round 1, names each as waiting on round 1, as *Next
+    steps* names every defect this test leaves waiting on an open round, and withholds each in
+    this run's account line with the cause `waits — round 1 open, not worked by this run`.
   - **Round 1 is closed** → open no round for them. Report each `[DEF#n]` and name the re-open that
     asks them: `/product-workflows:brd-interview <BRD-KEY> --round 1`, with the cause *requirement
     defects became a question source*. A round this run opens or resumes for any other cause
@@ -1108,8 +1134,12 @@ its `- **Defect image:**` line after it where the defect sits on a row drawn fro
 every `[C]`*) — not by a question of its own. The question text is not rewritten; the line is an
 addition, and it is what makes the defect **asked** and lets `/brd-reconcile` settle it from the
 answer. The run that works the round holding the entry makes the addition and records the defect
-asked in that round's account line; a run working another round leaves it for that one, and reports
-it as waiting on that round. **The addition is decided here and held, not written**: the *Write the
+asked in that round's account line. A run working another round — a `--round N` run, or a bare run
+the *Some round is open* bullet sent to a lower round with something to move — leaves it for the
+run that works the entry's round, reports it as waiting on that round, and withholds it in this
+run's account line with the cause `waits — round <N> open, not worked by this run`, `<N>` the
+entry's round; the bare run reaches the entry's round once no lower round has something to move, since the bullet counts the line owed there
+(its third case). **The addition is decided here and held, not written**: the *Write the
 register and the round record* phase appends the line with the rest of the round's deliverables,
 and the account line naming it goes into the round record that phase writes last
 (`decision-register-format.md` §8), so a run that stops first leaves the entry as it found it.
@@ -1560,8 +1590,8 @@ no successor will come to, or a plain one its successors do not confirm — is
 a question that makes a new round askable (*Resolve the round*, the *Every round is closed*
 bullet), and **it is raised in the round this run opens**, one question per record, never in a round
 it resumes or re-opens — that round's question set is settled — and where this run works an open
-round instead, it is reported as waiting on that round, like a changed finding, and raised (a plain
-record reopened with it) in the next one opened. The question:
+round instead, it is reported as waiting on every open round, like a changed finding, and raised (a plain
+record reopened with it) in the next one opened, once every round is closed. The question:
 
 - **carries the tag of the question it re-puts** — `[V]` for a `[VD#n]`, `[C]` for a `[CD#n]` — and
   arrives at *Tag every question* carrying it, which that phase records rather than re-derives. **The
@@ -1709,8 +1739,8 @@ cannot put one decision twice.
 bullet), and **it is raised in the round this run opens**, one question per record, round 1
 included where a register is on file before any round. It is never raised in a round this run
 resumes or re-opens, whose question set is settled. **A record reopened, or whose basis moved,
-while a round is open waits**: where this run works an open round instead, it is reported as waiting on that round, as a
-changed finding is, and raised in the next round opened. The question:
+while a round is open waits**: where this run works an open round instead, it is reported as waiting on every open round, as a
+changed finding is, and raised in the next round opened, once every round is closed. The question:
 
 - **carries the record's own tag** — `[V]` for a `[VD#n]`, `[C]` for a `[CD#n]` — and arrives at
   *Tag every question* carrying it, which that phase records rather than re-derives. The tag never
@@ -3689,8 +3719,8 @@ Where the round recorded no `[VD#n]` or `[AS#n]` — a round of nothing but `[C]
 questions answered from findings, or one that raised no question — that line is the whole file.
 Without the file, `/product-workflows:brd-package` Phase 0 step 6 stops with
 `BRD_PACKAGE_NEEDS_INTERVIEW` as though no interview had written one, and a further run of this
-command, where no open round holds a question `/product-workflows:brd-package`'s rounds gate
-refuses, would resume a round holding only questions waiting on the customer and again record
+command, where no open round has something to move (*Resolve the round*, the *Some round is
+open* bullet), would resume a round holding only questions waiting on the customer and again record
 nothing — a loop. A register already on file is
 never rewritten to its header: this run's records are added after those on file.
 
@@ -3884,8 +3914,11 @@ or, none being live, is its carrier — and asks it),
 carries it — each is `superseded-by`, never delegated, or rejected citing something else — so no
 slice owns it and this route will not put it to the customer), `undecidable — <why>` (the
 unallocated row, or the sibling whose ledger, question set or round record could not be read, named),
-`belongs to round 1 — re-open named`, or `waits — round <open> still open` (a defect for a new round
-that cannot open yet). Either half is left out where it is empty, and where there is no such defect
+`belongs to round 1 — re-open named`, `waits — round(s) <list> still open` (a defect for a new round
+that cannot open yet, `<list>` every open round), or `waits — round <N> open, not worked by this run`
+(a defect owed to open round `<N>` — a question for round 1 the round-1 test adds, or a defect line
+*One question per row* appends to a held question there — left by a run that worked another
+round). Either half is left out where it is empty, and where there is no such defect
 at all the line reads `requirement defects: none this BRD asks`. **Never
 `none open in this BRD's scope`**: that is false wherever an in-scope row carries a defect a sibling
 asks. *Resolve the round* reads this line on round 1's record and on no other round's — whether round 1's record carries it is
@@ -4261,9 +4294,12 @@ step 7 passes and step 8 fails →
 settled from verified findings and the delivery team owes the customer no decision — save a
 reopened `[CD#n]` waiting on the round this run worked, which the customer re-decides and which
 takes the list of its own below. **Whatever the
-state, name beside its list every requirement defect the round-1 test left waiting on an open
-round** (*Resolve the round*), with the round it will be asked in: a package offered now goes out
-without it, and the next one carries it. **Name beside it, too, every reopened record *A decision
+state, name beside its list every requirement defect the round-1 test or *One question per row*
+left waiting on an open round** (*Resolve the round*), with the round it will be asked in: a
+package offered now goes out without it, and one built after the run that asks it carries it. For
+a defect owed to an open round — round 1's question, or a held question's defect line — name too
+the bare `/product-workflows:brd-interview <BRD-KEY>`, which works that round once no lower round
+has something to move, since the *Some round is open* bullet counts what is owed there. **Name beside it, too, every reopened record *A decision
 reopened elsewhere* left waiting on the round this run worked**, with the bare
 `/product-workflows:brd-interview <BRD-KEY>` that puts its question once every round is closed: it
 may not be consumed downstream while it reads `reopened` (`decision-register-format.md` §3).

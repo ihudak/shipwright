@@ -199,9 +199,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   `[V]` deferred only on questions held for the customer, which is admitted, never sent to the
   customer, and named in the run's final report as waiting on their answers. The stop names
   `/brd-interview <BRD-KEY> --round <N>` for each round holding such a question, lowest first, so
-  you see which run settles which round; a bare `/brd-interview` would reach the same rounds, one a
-  run and lowest first, since it works the lowest open round holding such a question, passing over one that
-  holds only questions waiting on the customer — see
+  you see which run settles which round; a bare `/brd-interview` reaches the same rounds, one a run
+  and lowest first, passing over a round that holds only questions waiting on the customer, but may
+  first work a lower round owed a requirement-defect question, which this check does not read — see
   [Gates](#gates) for why *held for the customer* is the one holding state this command admits,
   with a `[V]` whose deferral waits on such questions alone.
 - **Something for the customer to decide.** No `[C]` question, no open `[AS#n]` and no `[VD#n]` at

@@ -48,11 +48,14 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   for the customer, which the packaging step admits, and which is resumed once their answers are
   recorded. Where it names the package and a later open round holds a question the packaging step
   refuses, it names that round's `--round` resume before the package too, since that step reads
-  every round. With no flag the run works the lowest open round holding a question the packaging
-  step would refuse — deferred, needing grounding or untagged, save a question deferred only on
-  questions held for the customer — or, where no open round holds one, the lowest open round, every
-  open round then waiting on the customer alone; it resumes that round at its first question without
-  a terminal disposition. With every round closed it generates the
+  every round — and likewise for an open round owed a question or a defect line, which that step
+  cannot see. With no flag the run works the lowest open round with something to move: a
+  question the packaging step would refuse — deferred, needing grounding or untagged, save a
+  question deferred only on questions held for the customer — or a requirement-defect question
+  round 1 owes, or a defect line a question held for the customer owes. Where no open round has
+  one, it works the lowest open round, every open round then waiting on the customer alone and owed
+  nothing. It
+  resumes that round at its first question without a terminal disposition. With every round closed it generates the
   next round's questions from what changed after the last one was generated — a finding added or
   superseded, or its verdict or verifier outcome changed, whenever that happened, read against the
   `generated against:` line the last round's record carries (a record without that line
@@ -104,9 +107,9 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   sibling's ledger or question set unreadable — the run withholds the defect and says why. **Round
   1's record decides which round a defect goes into.** Where round 1's record has no requirement-defect
   line, its defects belong in round 1: an
-  open round 1 takes them on the next run that works it — a bare run works round 1 unless round 1
-  waits on the customer alone while a later open round holds a question the packaging step would
-  refuse, and a run working another round names them as waiting on round 1 — and a closed one is
+  open round 1 takes them on the next run that works it — which a bare run always is, round 1 being
+  the lowest round and owed them, while a `--round N` run working another round names them as
+  waiting on round 1 — and a closed one is
   re-opened with `--round 1` and the cause
   *requirement defects became a question source* — a bare run names those defects and offers that
   re-open rather than asking them itself, and a new round it opens for a changed finding or decision

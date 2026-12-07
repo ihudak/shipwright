@@ -2182,8 +2182,8 @@ Then, in the same phase and from the same confirmed set:
    moves to *answered by the customer*, naming that `[CD#n]`, and counts toward closing its round
    as above. Holding it would chase nothing, and would keep the round open around a question no
    package can settle — and `/product-workflows:brd-interview` works an open round while one is
-   open, the lowest of them where each holds only questions waiting on the customer, and proposes
-   a new one only once every round is closed, so the later round the will-change rule
+   open, the lowest of them where each holds only questions waiting on the customer and is owed
+   nothing, and proposes a new one only once every round is closed, so the later round the will-change rule
    names as this record's exit could never be proposed. The record itself stays `open`, and the
    reconciliation record lists it under *what still needs a human* with that exit.
 2. **Supersede the assumptions the customer settled.** An `[AS#n]` the customer confirms does not
@@ -2783,7 +2783,7 @@ human* with the customer's words and their reason, so the customer's condition f
 is listed there too, as closed with no reply. Held, it would keep its round open for an answer that
 can settle nothing — `/product-workflows:brd-interview` would never propose the next round, and
 would resume that round, moving nothing, wherever it is the lowest open round and every open round
-holds only questions waiting on the customer — and every later package would put the customer a question about a requirement they no
+holds only questions waiting on the customer and is owed nothing — and every later package would put the customer a question about a requirement they no
 longer ask for. **An entry that does carry a record of its own stays held**, its record as it
 stands — a later answer settles it by step 1 — and the reconciliation record names it under *what
 still needs a human*: its requirement was withdrawn while its record still stands, whatever that
@@ -4468,9 +4468,10 @@ decision reopened elsewhere*); with a round still open, the bare run works an op
 - **A *needs grounding* question** → it fires as that resume too, and
   `/product-workflows:prd-ground <BRD-KEY>` is named beside the list as the step before it, so the
   resume finds a finding that answers that question or names why it cannot.
-- **Only questions *held for the customer*** → it does not fire: the bare run works such a round
-  only where every open round holds only questions waiting on the customer, and there it reports
-  the record waiting, the no-op offer this phase refuses to make (below). Name the
+- **Only questions *held for the customer*** → it does not fire: the bare run puts no question
+  held for the customer, and puts the reopened decision's question only in a round it opens once
+  every round is closed, so working such a round it reports the record waiting, which moves
+  nothing for it — the no-op offer this phase refuses to make (below). Name the
   reopened record beside the list as waiting behind *Package again*: the package carries the held
   questions, this command records their answers and closes the round, and the next
   `/brd-interview` run puts the reopened decision's question.
@@ -4489,9 +4490,10 @@ the bullets above: *Work another round* fires where any of them holds a *deferre
 grounding* or *untagged* question, save a `[V]` deferred only on questions held for the customer — a
 question `/product-workflows:brd-package`'s rounds gate refuses (its Phase 0 step 7) — and
 `<round-flag>` is ` --round <N>`, `<N>` the lowest-numbered open round holding one, which that
-command resumes as an open round. Its bare run would work that same round (its *Some round is
-open* bullet), passing over a lower round that holds only questions waiting on the customer; the
-flag names it so the option says which of the open rounds it works. Where no round is open, or only
+command resumes as an open round. Its bare run passes over a lower round that holds only questions
+waiting on the customer, but may first work a lower round owed a requirement-defect question or
+defect line, which this command does not read (its *Some round is open* bullet), so the flag names
+the round the option is for. Where no round is open, or only
 one, `<round-flag>` is empty.
 And beside the list — whichever re-entries fired, and ahead of *Package again* where it is offered —
 name `/product-workflows:brd-interview <BRD-KEY> --round <N>` for each open round holding such a
