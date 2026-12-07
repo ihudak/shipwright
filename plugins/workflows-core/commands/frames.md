@@ -354,7 +354,8 @@ would fire on an unchanged re-run): it is **absent** where
 worktree test the consumer gate, `require-on-main`, makes: where
 `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints nothing,
 `git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1, and where it prints the
-path `git -C "$SPECS_PATH" hash-object -- "./<path>"` prints other than
+path `test -h "$SPECS_PATH/<path>"` exits 0 — a symbolic link, whatever it points at — or
+`git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
 `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints. `diff --quiet`
 alone cannot see an index that is untracked: it exits 0 for a path in neither the ref nor the
 index, which the absent test catches first and would otherwise read as already on the default

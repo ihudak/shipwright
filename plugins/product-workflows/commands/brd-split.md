@@ -207,7 +207,8 @@ four-resolution one.
      its copy differs from `<default-ref>`'s: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"`
      prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and
      where it prints the path — an untracked copy, which `diff` reads as deleted whatever its bytes —
-     `git -C "$SPECS_PATH" hash-object -- "./<path>"` prints other than
+     `test -h "$SPECS_PATH/<path>"` exits 0, a symbolic link whatever it points at, or
+     `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
      `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints; `<path>` the file's
      path relative to `$SPECS_PATH` — of `grounding/baselines.md`, `grounding/code-grounding.md`,
      `grounding/design-grounding.md`, `brd-link.md` and `coverage-ledger.md`, `<gated-file>`, the

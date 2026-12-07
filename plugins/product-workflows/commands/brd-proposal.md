@@ -341,9 +341,10 @@ and every slice under `unrecorded_slices` the time rule finds not current, with 
   "<default-ref>:./<path>" 2>/dev/null` — non-zero prints *the default branch holds no umbrella* —
   then the worktree test: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints
   nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"`, and where it prints the
-  path — an untracked copy, which `diff` reads as deleted whatever its bytes — `git -C "$SPECS_PATH"
-  hash-object -- "./<path>"` beside `git -C "$SPECS_PATH" rev-parse --verify --quiet
-  "<default-ref>:./<path>"`. A `diff` exiting 0, or the two exiting 0 and printing one id, prints *the default
+  path — an untracked copy, which `diff` reads as deleted whatever its bytes — `test -h
+  "$SPECS_PATH/<path>"`, then, where that exits non-zero, `git -C "$SPECS_PATH" hash-object --
+  "<path>"` beside `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"`. A
+  `diff` exiting 0, or `test -h` exiting non-zero and the two exiting 0 and printing one id, prints *the default
   branch holds this umbrella as it stands*; anything else *the default branch holds a different
   umbrella — the one on disk is not merged*. Print the result beside the verdict, and where it is anything but
   the one that holds this umbrella as it stands, say that **Stop** leaves it so: current is a
