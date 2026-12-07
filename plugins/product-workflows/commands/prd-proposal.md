@@ -492,6 +492,23 @@ only hard refusal on readiness is the absent `prd.md` Phase 0 already performed.
 highest grade any package may carry at this tier (§5's second table) and say that evidence can only
 push a package lower, never higher.
 
+**Then name each file the ladder read that no merge carried.** For each of the two grounding files,
+`decisions.md`, each `interview/round-<N>.md`, `ard.md` and `specification.md` that the folder holds,
+`<path>` its path relative to `$SPECS_PATH` and `<default-ref>` the ref
+`workflows-core:specs-repo-git` §3.2 names: where `git -C "$SPECS_PATH" cat-file -e
+"<default-ref>:./<path>" 2>/dev/null` fails, or where its working copy differs from `<default-ref>`'s
+— where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints nothing,
+`git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and where it prints the
+path, an untracked copy, which `diff` reads as deleted whatever its bytes,
+`git -C "$SPECS_PATH" hash-object -- "./<path>"` prints other than
+`git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints — print
+`Tier: <path> was graded as the working tree holds it, which the default branch does not — this
+proposal prices a copy no merge carried; merge it, then re-run to price what landed`. **The grade
+still reads the working copy**, and so does every later phase: Phase 2's `priced-against` record
+holds the working copy's blob, and a grade read from another copy would let `check` call this
+proposal current once that copy moved. On a specs tree that is no git repository there is no other
+copy, and nothing is printed.
+
 **Two consequences the later phases execute rather than decide:** at tier 1 the document carries **at
 most one document-level** re-estimate gate, written only where the thing that would lift the cap has a
 producer on this folder's own route — rather than §8's no-hours commitment attached per package

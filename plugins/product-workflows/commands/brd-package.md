@@ -352,7 +352,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    beside `decisions.md`, each other file of the round in the folder and not as `<default-ref>`
    holds it — each `interview/round-<N>.md`, and `interview/customer-questions.md` and
    `code-defect-log.md`, for which `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<file>" 2>/dev/null`
-   exits non-zero or `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<file>"` exits 1,
+   exits non-zero or its copy differs from `<default-ref>`'s — where
+   `git -C "$SPECS_PATH" ls-files --others -- "./<file>"` prints nothing,
+   `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<file>"` exits 1, and where it prints the
+   path, an untracked copy, which `diff` reads as deleted whatever its bytes,
+   `git -C "$SPECS_PATH" hash-object -- "./<file>"` prints other than
+   `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<file>"` prints —
    `<file>` its path relative to `$SPECS_PATH` — and prints §4.4's row-C″ commands with every one of
    them wherever a command names a file, each on a line of its own and each alternative introduced
    by a line saying when it applies: the commit — `git -C "<SPECS_PATH>" add -f -- "<path>" "<file>" …`
@@ -700,6 +705,31 @@ cannot review, and they will not tell you that — they will review it anyway, b
     are inputs, never scratch: nothing below deletes, renames or rewrites a dated artifact another run
     wrote, save step 11's same-dated scratch.
 
+    **Read the five this run ships ungated as `<default-ref>` holds them.**
+    `grounding/code-grounding.md`, `grounding/design-grounding.md`, `grounding/baselines.md`,
+    `brd/brd-inventory.md` and `coverage-ledger.md` go into the customer's bundle (Phase 8), and no
+    gate above covers them, so what the customer receives is what landed. Make a directory with
+    `command mktemp -d -t brd-package-landed-XXXXXX`, and for each of the five that `<default-ref>`
+    holds — `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>`
+    its path relative to `$SPECS_PATH` — write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s
+    standard output to its path relative to the folder under that directory, creating `grounding/`
+    and `brd/` there first. **Every later read of the five — this step's and step 9's, the
+    self-review's (Phase 3 passes it these copies' paths), the prompt's, the final report's and
+    Phase 8's rendered copy — is of that copy, never of the working copy**, and one `<default-ref>`
+    holds none of is read nowhere and shipped nowhere. Then, for each the folder holds: where
+    `<default-ref>` holds none, print `Landed copy: <path> is not on the default branch — not read
+    and not shipped; merge it first for this package to carry it`; where it holds one the working
+    copy differs from, by step 5c's test, print `Landed copy: <path> differs from the default
+    branch's copy — the default branch's copy is read and shipped; merge the working copy first for
+    this package to carry it`. Where `<default-ref>` holds neither grounding file, the self-review has
+    no grounding to read: stop, `BRD_PACKAGE_GROUNDING_NOT_LANDED: <BRD-KEY>'s default branch holds
+    no grounding file, so there is no landed grounding to review or ship. Merge the grounding
+    /product-workflows:prd-ground wrote, then re-run '/product-workflows:brd-package <BRD-KEY>'.
+    Nothing was written.` On a specs tree that is no git repository there is no other copy, and the
+    folder's own files are read. The directory is removed, `command rm -rf -- "<the path mktemp
+    printed>"`, where Phase 8 removes its working directory, and by every stop before that, before it
+    reports.
+
     **Resolve `brd/source/<basename>`, `brd/brd-defect-log.md` and — where it exists —
     `brd/brd-figures.md` here too**, even though no phase before *Assemble the bundle* reads their
     *content*: all three go into the bundle (`${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`
@@ -872,9 +902,9 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
   > brd_dir:    [absolute path to the resolved BRD folder]
   > package:
   >   decisions:      [path to decisions.md]
-  >   grounding:      [paths to grounding/code-grounding.md and grounding/design-grounding.md]
+  >   grounding:      [paths to Phase 0 step 10's landed copies of grounding/code-grounding.md and grounding/design-grounding.md, as it made them]
   >   seeds:          [paths to prd-seed.md / ard-seed.md / spec-seed.md, as they exist]
-  >   ledger:         [path to coverage-ledger.md]
+  >   ledger:         [path to Phase 0 step 10's landed copy of coverage-ledger.md, or omit where it made none]
   >   defects:        [path to code-defect-log.md, or omit when the folder holds none]
   >   questions:      [path to interview/customer-questions.md, or omit when the folder holds none]
   >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]"
@@ -1895,7 +1925,7 @@ after rule 9). A dated bundle is never rewritten (Phase 0 step 11), so a build t
 part-way inside the BRD folder would leave a directory a re-run on the same date refuses, for a
 bundle nobody sent. **Every stop from here to that move** — a rule's stop, *Hold the package* at
 the operator's ruling, an exit 2 of the scanner, a failed copy — removes the working directory, and
-the `place` call's plan directory and record with it, `command rm -rf -- "<each path mktemp printed>"` and no
+the `place` call's plan directory and record and Phase 0 step 10's landed-copy directory with it, `command rm -rf -- "<each path mktemp printed>"` and no
 other path, before it reports, so a stopped build leaves nothing in the BRD folder.
 
 **What goes in is `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1's allow-list, applied
@@ -1904,7 +1934,9 @@ verbatim** — the rendered prompt; the customer's own source document, every ot
 it exists, `brd/brd-figures.md` (**the parent's on a slice**, one hop, since a slice holds none of
 them — `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1, §2.1, §4);
 `brd/brd-inventory.md`; `coverage-ledger.md`; `code-defect-log.md`, when the folder holds one;
-`grounding/code-grounding.md`, `grounding/design-grounding.md` and `grounding/baselines.md`;
+`grounding/code-grounding.md`, `grounding/design-grounding.md` and `grounding/baselines.md` —
+these three and the two before `code-defect-log.md` rendered from Phase 0 step 10's landed copies,
+and one it made no copy of left out, as the line it printed says;
 `decisions.md`; `interview/customer-questions.md`; every prerequisite package resolved above, its
 own files copied in (rule 5) and marked **not for re-review**; every image those documents reference — including one a
 captured file reaches through a `[[wikilink]]` or from outside the document's own directory, found
@@ -2381,7 +2413,7 @@ Otherwise move every entry of the working directory into the target — `command
 mktemp printed>"/* "<BRD-dir>/bundle-<YYYYMMDD>"/`, every bundled name starting with its key, so the
 glob misses none, and the glob handing `mv` each name as an argument, never as text the shell reads
 again, so a name holding `$(` is moved as it stands — and remove the now-empty working directory,
-and the `place` call's plan directory and record. Where the move fails, remove
+the `place` call's plan directory and record, and Phase 0 step 10's landed-copy directory. Where the move fails, remove
 `<BRD-dir>/bundle-<YYYYMMDD>`, which this run's own `mkdir` created, so nothing of another run's is
 in it, and the working directory, and stop, naming the error: a move between file systems copies
 before it deletes, and a copy cut off part-way is the partial bundle this order exists to prevent.

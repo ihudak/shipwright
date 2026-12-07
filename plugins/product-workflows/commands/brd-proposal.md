@@ -339,9 +339,13 @@ and every slice under `unrecorded_slices` the time rule finds not current, with 
   run `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>"` — non-zero prints *the
   default branch cannot be resolved* — then `git -C "$SPECS_PATH" cat-file -e
   "<default-ref>:./<path>" 2>/dev/null` — non-zero prints *the default branch holds no umbrella* —
-  then `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "<path>"`: exit 0 prints *the default
-  branch holds this umbrella as it stands*, non-zero *the default branch holds a different umbrella —
-  the one on disk is not merged*. Print the result beside the verdict, and where it is anything but
+  then the worktree test: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints
+  nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"`, and where it prints the
+  path — an untracked copy, which `diff` reads as deleted whatever its bytes — `git -C "$SPECS_PATH"
+  hash-object -- "./<path>"` beside `git -C "$SPECS_PATH" rev-parse --verify --quiet
+  "<default-ref>:./<path>"`. A `diff` exiting 0, or the two exiting 0 and printing one id, prints *the default
+  branch holds this umbrella as it stands*; anything else *the default branch holds a different
+  umbrella — the one on disk is not merged*. Print the result beside the verdict, and where it is anything but
   the one that holds this umbrella as it stands, say that **Stop** leaves it so: current is a
   statement about its content, not about whether anyone has received it. Print, too, every slice
   under `unverifiable_slices` with what it lists — a slice whose baseline this machine cannot

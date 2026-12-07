@@ -350,11 +350,16 @@ Test each index Phase 2 wrote, by its path relative to `$SPECS_PATH`, written wi
 that `phase-handoff`'s *Every `<ref>:` object name below is written `<ref>:./<path>`* rule requires
 (without it a specs tree inside a larger repository reads every index as absent, and the handoff
 would fire on an unchanged re-run): it is **absent** where
-`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>"` fails, and otherwise **differs** where
-`git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1 (the test
-`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §2.3 uses for *already on `<default>`*). Both are
-asked because `diff --quiet` alone cannot see an index that is new and untracked: it exits 0 for a
-path in neither the ref nor the index, which would read as already on the default branch. An index
+`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>"` fails, and otherwise **differs** by the
+worktree test the consumer gate, `require-on-main`, makes: where
+`git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints nothing,
+`git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1, and where it prints the
+path `git -C "$SPECS_PATH" hash-object -- "./<path>"` prints other than
+`git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints. `diff --quiet`
+alone cannot see an index that is untracked: it exits 0 for a path in neither the ref nor the
+index, which the absent test catches first and would otherwise read as already on the default
+branch, and 1 for an untracked copy of the ref's whatever its bytes, which the blob test reads
+instead and would otherwise fire the handoff on an unchanged re-run. An index
 committed on a plugin branch that was never pushed is absent from `<default-ref>`, so it still fires.
 
 A run that wrote no index at all — no `design/`, no set, every set empty — has no deliverable, offers
