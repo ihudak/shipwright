@@ -1,6 +1,6 @@
 # References reference
 
-`product-workflows` bundles 12 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
+`product-workflows` bundles 13 files under `references/`, all top-level markdown, no bundled subtrees. This page enumerates every one, grouped by concern below.
 
 The shared corpus every plugin in this family reads — the addressing grammar, the git and phase-handoff entry points, model routing, escalation and triage, cost/feedback/follow-up emission, the grounding and grilling conventions, and the PRD format — ships in the companion `workflows-core` plugin and is enumerated on its own references page; a command here reaches it through that plugin's loader skill rather than by path. Some of those references load by part, as that page says: where a command here cites one rule of such a reference, it loads only the part holding that rule, and it loads the whole reference where it cites no particular rule or asks for all of it. What is listed here is what `product-workflows` itself carries.
 
@@ -30,10 +30,16 @@ The canonical structure each artifact of the idea → PRD → ARD → specificat
 - `ard-format.md` — canonical structure and rules for an Architecture Requirements/Decision Document — **ard.md**, or **ard-\<area\>.md** for an area-scoped one — plus its `kind:`/`key:` frontmatter; `ard-reviewer` reviews against it and `dev-workflows:ready` reads its `grounded_repos:` frontmatter. At PRD level it also carries `components:` — the components the PRD touches — and, with two or more code components, a `## Contracts` section fixing the interfaces between them, which `/epics`, `/specify`, `/design`, `/ready` and `/implement` read.
 - `specification-format.md` — canonical structure and per-stage rules for a product specification — **specification.md** — plus its `kind:`/`key:` frontmatter; `/specify` authors against it, `/update-spec` revises a merged one against it, and `spec-reviewer` reviews against it; it also holds the lineage record's place in the frontmatter and the legacy `inputs_at` field, the superseded and withdrawn markers, the live-items rule and the archive rule. An embedded snapshot, not a net-new format.
 
+## A command's own phase
+
+Text a command reads at the point a run first needs it, so that a run that never needs it does not carry it.
+
+- `create-ard-threat-model.md` — the rules and steps of `/create-ard`'s Phase 4.3, the threat model, that only a run which checks, drafts or refines a model needs: what a held threat is, the one-marker rule for a Disposition, the one-line rule and the backstop on `threat-modeler`'s reply, loading the format, checking a folder's model and taking in the threats sent back (steps 2 and 3), and the dispatch, the walk, re-disposition, the draft and its check, and the confirmation gate (steps 5 to 9). The command keeps the phase's record and steps 1 and 4, reads this file where step 1 hands a run on to step 3 or step 4's *Add a threat model* is taken, and reads it again after a context compaction, never from memory; a run with no component set, or one with no model to check that declines the offer, never reads it. Step numbers are the phase's, so a citation of `/create-ard`'s Phase 4.3 step N still names the same step.
+
 ## Effort-proposal format
 
 The canonical structure of the two customer-facing estimate artifacts, and the rules a reviewer checks them against.
 
 - `proposal-format.md` — the section set of **proposal.md** and its derived **proposal-brief.md**, the `[WP#n]` work-package and `[ED#n]` estimate-driver namespaces, the four readiness tiers and the ceiling each puts on per-package confidence, the three confidence grades with their default ranges and the tiered severity of a deviation from one, the closed three-class set of evidence a cost driver may cite, the rule that a defect-remediation package is never a scope lever, the range's own exclusions as a section distinct from exclusions-from-scope, the rule that a requirement is cited in the form its source artifact carries it — and why that puts these two artifacts deliberately outside the auto-link collision check of the shared pre-lint pass — and the correction-versus-re-estimate classification a revision's changelog computes. `/prd-proposal` and `/brd-proposal` author against it and `proposal-reviewer` reviews against it.
 
-Every one of the 12 files above is cited by at least one command or agent. The engineering-design counterpart one altitude down — the format an implementation design is authored against — ships in the companion `dev-workflows` plugin and is not part of this one.
+Every one of the 13 files above is cited by at least one command or agent. The engineering-design counterpart one altitude down — the format an implementation design is authored against — ships in the companion `dev-workflows` plugin and is not part of this one.

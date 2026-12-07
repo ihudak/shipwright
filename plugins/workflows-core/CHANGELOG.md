@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.7] — 2026-12-07
+
+B66, EPIC-ARD-UNGATED-READS's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §5 rule 2 now names an Epic-level `/product-workflows:create-ard` run among the consumers that read a gated deliverable only as the default branch holds it, and so execute no gate on it — its Epic's `specification.md` and `design.md` at its Phase 2, and that `design.md` again at its Phase 4.3 — as `product-workflows` 3.98.3's `/create-ard` does; and it names the grounding files three `product-workflows` commands read from the working tree, ungated by design, which it had forbidden.
+
+### Changed
+
+- **`references/phase-handoff.md` §5 rule 2**, with its generated `require-on-main` file: one sentence, after the one naming the PRD-level run's read, names the Epic-level run's reads. A GIT-G1 edit the maintainer approved by name on 2026-12-07. §4.0's register needs no change: its row for `specification.md` and `design.md` names no reader, only the §3.4 rows that gate them.
+
+### Fixed
+
+- **`references/phase-handoff.md` §5 rule 2** (pre-existing), with its generated `require-on-main` file: §4.0 classes `grounding/code-grounding.md` and `grounding/design-grounding.md` as gated, yet `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:update-prd` read the PRD folder's copies from the working tree at their Phase 2 and never gate on them, which the rule's opening forbids. One sentence now names those reads as ungated by design — grounding is optional evidence to each, a copy not landed is reported and never stopped on, each writes its `consumed_by` stamps into the working copy, and §2.2's stack test is how such a run builds on an unmerged grounding branch — as the `architecture/**` row of §4.0 names its readers. Covered by the maintainer's 2026-12-07 instruction to fix these bugs, a GIT-G1 edit. No run changes. `CLAUDE.md`'s line on consumers names the exception.
+
+Released with `product-workflows` 3.98.3; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.6] — 2026-12-07
 
 B65, its share in this plugin. **What changes for you.** Nothing a run does. Before, the openings of `threat-model-format` §10 and of `threat-intake` said `/dev-workflows:design` and `/dev-workflows:conformance` each kept their own copy of those rules. Now they say both commands cite them, as `dev-workflows` 4.72.10's do. The `next-phase-offer` Dev lane and format §11 now say when `/dev-workflows:conformance` routes the architect for a threat `open` on a decision, which matches what 4.72.10 does.
