@@ -254,7 +254,13 @@ the transcription covers — one the latest intake did not capture only where a 
 anchors on it; and the manifest, which maps each captured file's path — the form a transcription,
 an anchor or a question names it by — to its bundled filename. The customer's own files go in byte
 for byte, unrendered. A document reaches the bundle only where a part of the prompt sends the
-reviewer to it — everything else in the folder is a working record and stays.
+reviewer to it — everything else in the folder is a working record and stays. The inventory, the
+coverage ledger and the three grounding files, which no gate of the run covers, are read and shipped
+as the default branch holds them: one the default branch does not hold is left out, and one whose
+working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
+neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`.
+On a specs tree that is no git repository there is no default branch, and the folder's own files
+are read and shipped, with no line and no stop.
 
 Behind a consent choice, these are committed, pushed, and a pull request opened against the specs
 repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix. The committed bundle

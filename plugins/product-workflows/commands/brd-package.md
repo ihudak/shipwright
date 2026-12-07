@@ -51,7 +51,8 @@ The sentence is written here because leaving it unwritten is exactly how the gap
 shipped.
 
 **No repository is opened, at any point.** Every commit this package cites was pinned and proven
-clean by `/prd-ground`, and the repo→SHA table is read from that run's `grounding/baselines.md`. So
+clean by `/prd-ground`, and the repo→SHA table is read from that run's `grounding/baselines.md`, as
+the default branch holds it (Phase 0 step 8a). So
 there is no baseline gate here, no dirty-tree stop, and no `$REPOS_PATH` requirement. The three
 `baseline-integrity` commands are not re-run by this command — they are **handed to the customer's
 reviewer**, written out with the repository and the commit substituted, so the customer re-derives
@@ -352,7 +353,13 @@ cannot review, and they will not tell you that — they will review it anyway, b
    beside `decisions.md`, each other file of the round in the folder and not as `<default-ref>`
    holds it — each `interview/round-<N>.md`, and `interview/customer-questions.md` and
    `code-defect-log.md`, for which `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<file>" 2>/dev/null`
-   exits non-zero or `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<file>"` exits 1,
+   exits non-zero or its copy differs from `<default-ref>`'s — where
+   `git -C "$SPECS_PATH" ls-files --others -- "./<file>"` prints nothing,
+   `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<file>"` exits 1, and where it prints the
+   path, an untracked copy, which `diff` reads as deleted whatever its bytes,
+   `test -h "$SPECS_PATH/<file>"` exits 0 — a symbolic link, whatever it points at — or
+   `git -C "$SPECS_PATH" hash-object -- "<file>"` prints other than
+   `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<file>"` prints —
    `<file>` its path relative to `$SPECS_PATH` — and prints §4.4's row-C″ commands with every one of
    them wherever a command names a file, each on a line of its own and each alternative introduced
    by a line saying when it applies: the commit — `git -C "<SPECS_PATH>" add -f -- "<path>" "<file>" …`
@@ -683,14 +690,47 @@ cannot review, and they will not tell you that — they will review it anyway, b
    thing a customer review is for (`interview-tagging.md` §1 — a `[V]` may be *shown* as a position,
    it is merely never *handed over* as a question), and a review that only confirms scope,
    traceability and grounding is a review worth having.
-9. **Do not re-gate allocation.** Read `coverage-ledger.md` for the review-scope part of the prompt
+8a. **Make the landed copies of the five this run ships ungated, before anything reads them.**
+   `grounding/code-grounding.md`, `grounding/design-grounding.md`, `grounding/baselines.md`,
+   `brd/brd-inventory.md` and `coverage-ledger.md` go into the customer's bundle (Phase 8), and no
+   gate above covers them, so what the customer receives is what landed. **Every read of the five
+   from here on — step 9's and step 10's, the self-review's (Phase 3 passes it these copies' paths),
+   the tier's (Phase 5), the prompt's (Phase 6), Phase 8's rendered copy and the final report's — is
+   of the file's landed copy, which this step settles, never of the working copy**, and one with no
+   landed copy is read nowhere and shipped nowhere. The reads before this step are of the folder's
+   own files, by design: step 5b's test of which of them the folder holds, which says what kind of
+   folder this is, and step 5c's orphan-row test, which refuses a torn write in the working tree
+   before any gate's remedy can land it.
+   **On a specs tree that is no git repository** there is no other copy: each of the five the folder
+   holds is its own landed copy, read where it stands, and nothing else in this step runs — no
+   directory, no line printed, no stop.
+   **On a git tree**, make a directory with `command mktemp -d -t brd-package-landed-XXXXXX`, and for
+   each of the five that `<default-ref>` holds — `git -C "$SPECS_PATH" cat-file -e
+   "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` — write
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to its path relative to the
+   folder under that directory, creating `grounding/` and `brd/` there first: that file is its
+   landed copy. Then, for each the folder holds: where `<default-ref>` holds none, print `Landed
+   copy: <path> is not on the default branch — not read and not shipped; merge it first for this
+   package to carry it`; where it holds one the working copy differs from, by the worktree test step
+   6's row-C″ form writes out (`workflows-core:phase-handoff` §3.2's primitive), `<file>` being
+   `<path>`, print `Landed copy: <path> differs from the default branch's copy — the default
+   branch's copy is read and shipped; merge the working copy first for this package to carry it`.
+   Where `<default-ref>` holds neither grounding file, the self-review has no grounding to read:
+   stop, `BRD_PACKAGE_GROUNDING_NOT_LANDED: <BRD-KEY>'s default branch holds no grounding file, so
+   there is no landed grounding to review or ship. Merge the grounding
+   /product-workflows:prd-ground wrote, then re-run '/product-workflows:brd-package <BRD-KEY>'.
+   Nothing was written.`, removing the directory first. The directory is removed, `command rm -rf --
+   "<the path mktemp printed>"`, where Phase 8 removes its working directory, and by every stop after
+   this step, before it reports.
+9. **Do not re-gate allocation.** Read `coverage-ledger.md`'s landed copy (step 8a) for the review-scope part of the prompt
    and for the final report's ledger line, but do not gate on it: `/brd-interview` already refused to
    run against an unallocated ledger, and `decisions.md` cannot exist on main without that gate
    having passed. Re-gating here would add a second, differently-worded copy of a rule
    `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6.1 already owns, and the two would
    eventually disagree. Where the ledger is read at all, the **dispositions in the file** are read
    and never the ledger line, for the reason that section gives.
-10. **Read the inputs the rest of the run works from**, all from the gated folder:
+10. **Read the inputs the rest of the run works from**, all from the gated folder, the five step 8a
+    names from their landed copies:
     `decisions.md` (every `[VD#n]`, `[CD#n]` and `[AS#n]` with its `status`, `evidence`, `argumentation`,
     `conditional_on`, `altitude`, `round`, `taken`, `applied_from` and `contract_source` **where it carries one**); every verified
     `[CG#n]`/`[DG#n]` with its `verdict`, `evidence`, `control` where it carries one, `horizon` and
@@ -875,9 +915,9 @@ Dispatch `brd-package-reviewer` once, over the whole package, pinned to the Opus
   > brd_dir:    [absolute path to the resolved BRD folder]
   > package:
   >   decisions:      [path to decisions.md]
-  >   grounding:      [paths to grounding/code-grounding.md and grounding/design-grounding.md]
+  >   grounding:      [paths to Phase 0 step 8a's landed copies of grounding/code-grounding.md and grounding/design-grounding.md, each that has one]
   >   seeds:          [paths to prd-seed.md / ard-seed.md / spec-seed.md, as they exist]
-  >   ledger:         [path to coverage-ledger.md]
+  >   ledger:         [path to Phase 0 step 8a's landed copy of coverage-ledger.md, or omit where it has none]
   >   defects:        [path to code-defect-log.md, or omit when the folder holds none]
   >   questions:      [path to interview/customer-questions.md, or omit when the folder holds none]
   >   prior_reviews:  [paths to every self-review-<YYYYMMDD>.md dated before this run's, or omit when none]"
@@ -1144,8 +1184,8 @@ The tier records **what the reviewer was actually able to be given**, it is a fa
 established here, and it is written into the prompt along with the sentence the reviewer's own
 evidence-limitations section must then carry (`bundle-packaging.md` §3).
 
-Read `grounding/baselines.md` for the repositories this package cites and the commit each is pinned
-to. Then:
+Read `grounding/baselines.md`'s landed copy (Phase 0 step 8a) for the repositories this package
+cites and the commit each is pinned to; with none, no repository is on file. Then:
 
 - **No repository in `baselines.md` at all** → the tier is **Documents only**, and the answer is
   determined, so no list is presented. Use the inline-confirmation form the
@@ -1225,6 +1265,11 @@ is removed, with `command rm -f -- "<that file>"`, where the run ends, and the p
 `command rm -rf -- "<the path mktemp printed>"` once Phase 8 has moved the bundle into place or the
 run has ended.
 
+**Every part filled from one of the five Phase 0 step 8a names reads that file's landed copy,
+never the working copy** — part 4's `grounding/baselines.md`, part 6's ledger dispositions and
+inventory, part 11's ledger, and the findings parts 5 and 6 restate from the grounding files — and
+so does each part's own text below.
+
 | # | Part | Filled from |
 |---|---|---|
 | 1 | Setup | the tier; the fixed capability line, locating instruction and OS note below |
@@ -1299,8 +1344,8 @@ cannot be obtained after all — *review the documents and record in your sectio
 was independently verified; do not skip the review*; and, once, the rule that governs the whole
 session: **read the bundle, write exactly one new file, and modify nothing in the package** (D13).
 
-**Part 6 — Review scope.** State what this BRD is answerable for and what it is not, from
-`coverage-ledger.md`'s `disposition` column: the rows reading `covered-here`, `deferred-to`,
+**Part 6 — Review scope.** State what this BRD is answerable for and what it is not, from the
+`disposition` column of `coverage-ledger.md`'s landed copy: the rows reading `covered-here`, `deferred-to`,
 `rejected` or `superseded-by` are this package's scope, and a row reading `covered-by: <OTHER-KEY>`
 is **out of it**, as is every **orphan row** whatever it reads — a row for a `[BR#n]` this slice's
 `claims:` no longer names, which carries the fate its parent's walk settled —
@@ -1898,7 +1943,7 @@ after rule 9). A dated bundle is never rewritten (Phase 0 step 11), so a build t
 part-way inside the BRD folder would leave a directory a re-run on the same date refuses, for a
 bundle nobody sent. **Every stop from here to that move** — a rule's stop, *Hold the package* at
 the operator's ruling, an exit 2 of the scanner, a failed copy — removes the working directory, and
-the `place` call's plan directory and record with it, `command rm -rf -- "<each path mktemp printed>"` and no
+the `place` call's plan directory and record and Phase 0 step 8a's landed-copy directory with it, `command rm -rf -- "<each path mktemp printed>"` and no
 other path, before it reports, so a stopped build leaves nothing in the BRD folder.
 
 **What goes in is `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1's allow-list, applied
@@ -1907,7 +1952,9 @@ verbatim** — the rendered prompt; the customer's own source document, every ot
 it exists, `brd/brd-figures.md` (**the parent's on a slice**, one hop, since a slice holds none of
 them — `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1, §2.1, §4);
 `brd/brd-inventory.md`; `coverage-ledger.md`; `code-defect-log.md`, when the folder holds one;
-`grounding/code-grounding.md`, `grounding/design-grounding.md` and `grounding/baselines.md`;
+`grounding/code-grounding.md`, `grounding/design-grounding.md` and `grounding/baselines.md` —
+these three and the two before `code-defect-log.md` rendered from their landed copies (Phase 0
+step 8a), and one with none left out, as the line that step printed says;
 `decisions.md`; `interview/customer-questions.md`; every prerequisite package resolved above, its
 own files copied in (rule 5) and marked **not for re-review**; every image those documents reference — including one a
 captured file reaches through a `[[wikilink]]` or from outside the document's own directory, found
@@ -2384,7 +2431,7 @@ Otherwise move every entry of the working directory into the target — `command
 mktemp printed>"/* "<BRD-dir>/bundle-<YYYYMMDD>"/`, every bundled name starting with its key, so the
 glob misses none, and the glob handing `mv` each name as an argument, never as text the shell reads
 again, so a name holding `$(` is moved as it stands — and remove the now-empty working directory,
-and the `place` call's plan directory and record. Where the move fails, remove
+the `place` call's plan directory and record, and Phase 0 step 8a's landed-copy directory. Where the move fails, remove
 `<BRD-dir>/bundle-<YYYYMMDD>`, which this run's own `mkdir` created, so nothing of another run's is
 in it, and the working directory, and stop, naming the error: a move between file systems copies
 before it deletes, and a copy cut off part-way is the partial bundle this order exists to prevent.
@@ -2686,12 +2733,12 @@ baselines: <repo> @ <commit> (<how it was verified>)
            <repo> @ <commit> (<how it was verified>)
 ```
 
-One row per repository in `grounding/baselines.md`, printed here as well as in the prompt because it
+One row per repository in `grounding/baselines.md`'s landed copy (Phase 0 step 8a), printed here as well as in the prompt because it
 is what a reader of this run's own output needs in order to answer "what was this package pinned
 to?" without opening the bundle. No repository on file → one line saying so, and naming the
 documents-only tier it forced.
 
-End with the ledger line, read fresh from the (unmodified-by-this-run) `coverage-ledger.md`, exactly
+End with the ledger line, read fresh from `coverage-ledger.md`'s landed copy (Phase 0 step 8a), which this run never modifies, exactly
 per `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6:
 
 ```

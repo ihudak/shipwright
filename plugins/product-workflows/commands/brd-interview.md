@@ -313,13 +313,20 @@ and nothing downstream can tell the difference afterwards.
      `/product-workflows:prd-ground`'s handoff on the BRD route (its Phase 9, *`route: brd`*) that
      are in this folder and not as `<default-ref>` holds them —
      `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits non-zero, or
-     `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, `<path>` the file's
+     its copy differs from `<default-ref>`'s: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"`
+     prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and
+     where it prints the path — an untracked copy, which `diff` reads as deleted whatever its bytes —
+     `test -h "$SPECS_PATH/<path>"` exits 0, a symbolic link whatever it points at, or
+     `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+     `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints; `<path>` the file's
      path relative to `$SPECS_PATH` — of `grounding/baselines.md`, `grounding/code-grounding.md`,
      which is always among them, `grounding/design-grounding.md`, `brd-link.md` and
      `coverage-ledger.md`. That handoff stages the last two only where its run changed them, and
      this stop, which cannot read what that run did, lands each where its copy differs from
-     `<default-ref>`'s. **Save a file `<default-ref>` holds whose working copy is HEAD's** —
-     `git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exiting 0, the state a hand commit of
+     `<default-ref>`'s. **Save a file `<default-ref>` holds whose working copy is HEAD's** — HEAD
+     holds it (`git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null` exits 0, since `diff`
+     reads an untracked copy of a file HEAD lacks as no change) and
+     `git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exits 0, the state a hand commit of
      `brd-link.md` or `coverage-ledger.md` leaves, or a branch cut before `<default-ref>` changed it: the uncommitted form's `switch` puts
      `<default-ref>`'s copy in its place, so that form leaves the file out of `<files>` and its
      commands, and says, where `git -C "$SPECS_PATH" diff --quiet "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>")" HEAD -- "./<path>"`

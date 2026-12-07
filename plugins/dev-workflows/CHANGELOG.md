@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.11] — 2026-12-07
+
+B67's fix pass. **What changes for you.** Nothing a run does: one sentence of `/ready` stops describing a case its gate no longer reaches.
+
+### Fixed
+
+- **`commands/ready.md` Phase 1's map of `require-on-main`'s stopping rows**: it listed among row B′'s states a branch holding only an untracked copy identical to the default branch's, a finding `workflows-core` 1.109.8 retires, since its gate now passes such a copy on row A. The sentence now names B′'s two states.
+
+Released with `workflows-core` 1.109.8 and `product-workflows` 3.98.4; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.10] — 2026-12-07
 
 B65, DESIGN-ON-S10 and CONFORMANCE-ON-INTAKE. `/design` and `/conformance` now cite the shared threat rules they used to state in their own words. Those rules are which threats land on a unit, how a pair is read, how a design's threat-review entries and a threat's pairs are read, and which conformance-record entry nominates a decision. The batch's review pass also fixed one pre-existing defect in `/conformance`'s routes, and removed `/design`'s dead branches for an older threat model format.
