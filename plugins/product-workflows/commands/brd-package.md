@@ -475,7 +475,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      branch no plugin prefix names that HEAD is not on, which the gate's scan does not read, leaves
      the same state. There is nothing in the folder to land, and `/brd-interview` is the command that
      writes that round's record (its *A later round is generated from what changed*):
-     `BRD_PACKAGE_ROUND_NOT_RECORDED: <BRD-KEY>'s decisions.md names rounds <list> through <records>, each a re-decision, and no interview/round-<N>.md for <these> is on <default>, on a branch this plugin hands off, or in this folder — ordinarily an interrupted /product-workflows:brd-interview run left the re-decision standing and never wrote the record. Run '/product-workflows:brd-interview <BRD-KEY>' and merge its handoff, then re-run this command: once every round is closed, the round it opens records each such re-decision; while a round is still open it resumes that round instead, and the re-decision is recorded in the round it opens once that one closes. Where you committed a record of <these> on a branch of your own, land that branch instead, then re-run this command.`
+     `BRD_PACKAGE_ROUND_NOT_RECORDED: <BRD-KEY>'s decisions.md names rounds <list> through <records>, each a re-decision, and no interview/round-<N>.md for <these> is on <default>, on a branch this plugin hands off, or in this folder — ordinarily an interrupted /product-workflows:brd-interview run left the re-decision standing and never wrote the record. Run '/product-workflows:brd-interview <BRD-KEY>' and merge its handoff, then re-run this command: once every round is closed, the round it opens records each such re-decision; while a round is still open it resumes an open round instead, and the re-decision is recorded in the round it opens once every round is closed. Where you committed a record of <these> on a branch of your own, land that branch instead, then re-run this command.`
    Where both kinds are collected, print both stops, the second first.
 
    **A round that only re-decided is in the set, and the round it re-decided out of may not be.** A
@@ -538,9 +538,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `BRD_PACKAGE_ROUND_UNSETTLED: N questions in <BRD-KEY>'s rounds are still deferred, needs-grounding or untagged — run /product-workflows:brd-interview <BRD-KEY> --round <N1>, then /product-workflows:brd-interview <BRD-KEY> --round <N2>, … (a needs-grounding question is answered by /product-workflows:prd-ground <BRD-KEY> first).`
    — one `--round` command per round the questions it names sit in, `<N1>`, `<N2>`, … those rounds in
    ascending order, read off the questions' own addresses, and a single command where one round holds
-   them all: `/product-workflows:brd-interview` resumes an open round it is named, and its bare run
-   works the lowest open round, which may hold only questions held for the customer — one
-   `/product-workflows:brd-reconcile` held again, its round open again — and so move nothing.
+   them all: `/product-workflows:brd-interview` resumes an open round it is named, and naming each
+   says which run settles which round. Its bare run reaches the same rounds, one a run and lowest
+   first, passing over a round that holds only questions waiting on the customer, such as one
+   `/product-workflows:brd-reconcile` reopened by holding a question in it again — but it may work a
+   lower round first, one owed a requirement-defect question or defect line this gate does not read
+   (its *Some round is open* bullet).
    **A `[V]` this admits goes to the customer in no artifact this run writes** — no part of the
    prompt renders a `[V]` question, and the delivery note is the customer's — and the final report
    names each one, with the held questions it waits on, as a delivery decision waiting on the
