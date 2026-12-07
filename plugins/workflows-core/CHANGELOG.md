@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.109.6] — 2026-12-07
 
-B65, its share in this plugin. **What changes for you.** Nothing a run does. Before, the openings of `threat-model-format` §10 and of `threat-intake` said `/dev-workflows:design` and `/dev-workflows:conformance` each kept their own copy of those rules. Now they say both commands cite them, as `dev-workflows` 4.72.10's do.
+B65, its share in this plugin. **What changes for you.** Nothing a run does. Before, the openings of `threat-model-format` §10 and of `threat-intake` said `/dev-workflows:design` and `/dev-workflows:conformance` each kept their own copy of those rules. Now they say both commands cite them, as `dev-workflows` 4.72.10's do. The `next-phase-offer` Dev lane and format §11 now say when `/dev-workflows:conformance` routes the architect for a threat `open` on a decision, which matches what 4.72.10 does.
 
 ### Fixed
 
@@ -17,6 +17,7 @@ B65, its share in this plugin. **What changes for you.** Nothing a run does. Bef
   - each command tests the first line;
   - every other rule, and every line the reference has a run print, is `/product-workflows:create-ard`'s alone.
 - **`references/threat-intake.md` §3 and §4.** *An entry* and *The deferred part* name `/dev-workflows:conformance` as a reader by those paragraphs, where each said "as `/dev-workflows:conformance` reads one". §4's line-forms paragraph names `/product-workflows:create-ard` as the run that cannot load `conformance-format`, where it said "this run".
+- **`references/next-phase-offer.md`, the *Dev — build, verify & deliver* lane, with its generated `dev` part, and `references/threat-model-format.md` §11 *Its readers*: the architect's route for `open` on a decision (pre-existing).** Each named the state `open` on a decision the team will not build and gave no test for it. `/dev-workflows:conformance` routed the architect there for any entry not, whole, `fix-code`, a wider set than the refine puts. Each now says the route is taken where an entry of the run's record on a decision the threat's pairs name nominates, by `threat-intake` §4, as `dev-workflows` 4.72.10 routes.
 
 ### Changed
 
