@@ -157,7 +157,7 @@ Three rules bind the backstop:
 
 ## 10. The threats that land on a unit
 
-This section says which threats of a model land on a unit: the design `/dev-workflows:design` authors, or the Epic or PRD `/dev-workflows:conformance` checks. **`/dev-workflows:design` states the same rule in its own Phase 2.5, step 7, and does not yet cite this section**; the two sentences marked below as `/dev-workflows:conformance`'s alone are no part of what it states.
+This section says which threats of a model land on a unit: the design `/dev-workflows:design` authors, or the Epic or PRD `/dev-workflows:conformance` checks. **Both cite it, and neither states it in its own words**: each tests the format it loaded for this section's heading, and offers no threat review (`/dev-workflows:design`) or traces no threat (`/dev-workflows:conformance`) where it is absent. `/dev-workflows:design` applies neither of the two sentences marked below as `/dev-workflows:conformance`'s alone.
 
 From each model, its live threats that are not stale — a threat, as each `### [TH#N]:` heading at the start of a line under the model's `## Threats` heads one, `N` matching `^[1-9][0-9]*$`, live where its block holds no `- **Superseded by:**` or `- **Withdrawn:**` list item at the start of a line, one written inline inside another field being text (format §4) — that land on the unit:
 - **An Epic folder's own model:** every live threat.
