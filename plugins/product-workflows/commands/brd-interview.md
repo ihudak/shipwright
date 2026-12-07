@@ -184,7 +184,7 @@ and nothing downstream can tell the difference afterwards.
 2. **`--round N`.** Optional, consuming the next token, which must be a positive integer. Malformed
    or absent value → stop, rather than silently falling back to the no-flag behaviour, which would
    run a different round from the one that was asked for:
-   `BRD_INTERVIEW_BAD_ROUND: --round takes a positive integer round number — re-run '/product-workflows:brd-interview <KEY> --round <N>', or omit the flag to continue at the first round still holding a question without a terminal disposition.`
+   `BRD_INTERVIEW_BAD_ROUND: --round takes a positive integer round number — re-run '/product-workflows:brd-interview <KEY> --round <N>', or omit the flag and the run picks the round itself.`
    What the flag then does is the *Resolve the round* phase's business.
 
    **`--budget <N>`.** Optional, consuming the next token: the run's budget
@@ -763,8 +763,21 @@ and a holding state keeps the round open:
 | *needs grounding* | no finding bears on a `[G]` yet; only a `/prd-ground` run can move it |
 | *untagged* | the §2 test could not resolve it into exactly one tag; what is wrong with it is recorded and it is rewritten before it is asked |
 
+**A `[C]` closed with nothing frozen can be held again.** Where `/product-workflows:brd-reconcile`
+closed a held `[C]` *answered by the customer* with nothing frozen, every requirement defect it
+carries withdrawn with its requirement (the table of terminal dispositions above), that command
+holds it for the customer again, on any of its runs in either mode, where one of those defects reads
+`open` again in the parent's `brd/brd-defect-log.md`, as its put-back of a withdrawal leaves one: it
+appends `- **State:** held for the customer — held again: its requirement defects <[DEF#n], …> were
+put back` beneath the question's last line, in its round record and in
+`interview/customer-questions.md` alike, where both hold it, a sibling slice's entry by that
+slice's own run (its *Resolve the defects the review settled*;
+`decision-register-format.md` §9). That line being the question's last, the question is *held for
+the customer* again, and its round is open again, as any round holding a held `[C]` is, whatever
+that round's last `Status:` line says — no `Status:` line is written on its account.
+
 **Why the distinction is load-bearing rather than tidy.** Every rule that reads a question's state
-— this phase's resume rule, the *Write the register and the round record* phase's closure rule,
+— this phase's round choice and resume rule, the *Write the register and the round record* phase's closure rule,
 `/product-workflows:brd-package`'s gate on the rounds, and `/product-workflows:brd-reconcile`'s
 closing of a round its answers settle or whose questions stopped applying — is stated in this one
 vocabulary, so they cannot drift apart. Were a holding state counted as a disposition, a round whose remainder sat in any holding
@@ -791,7 +804,18 @@ the round record*), and where the two disagree the dispositions win.
 
 **No `--round` flag:**
 
-- **Some round is open** → work the lowest-numbered open round. Resume at its first question
+- **Some round is open** → work the lowest-numbered open round that holds a question whose last
+  state is a holding state other than *held for the customer* — save a `[V]` deferred only on
+  questions held for the customer: its last state *deferred*, with the `- **Blocked-on:**` line
+  written on the line after that state naming one or more `<round>/<position>` addresses, each a
+  question whose last state in its own round's record is *held for the customer* (the line *A
+  deferred `[V]` whose wait is over*, below, reads). Where no open round holds one, work the
+  lowest-numbered open round: every open round then holds only questions waiting on the customer —
+  held for them, or a `[V]` deferred only on questions held for them. The test mirrors
+  `/product-workflows:brd-package`'s rounds gate (its Phase 0 step 7), which refuses the package
+  over exactly the questions it picks out, so a bare run works the lowest round holding a question
+  that gate refuses, never a round holding only questions waiting on the customer while another
+  holds one. Resume the round this bullet chooses at its first question
   carrying **no terminal disposition** — which is exactly the question a holding state is holding —
   do not restart the round, and do not re-ask a question that already carries a terminal
   disposition. Re-asking a `[C]` is the case §5 singles out, and the register is the reason: two customer answers to one
@@ -956,9 +980,10 @@ the round record*), and where the two disagree the dispositions win.
 
 **`--round N` given:**
 
-- **Round `N` is open** → resume it, exactly as the no-flag path resumes it. The flag is not needed
-  for this case; it is honoured for it so that naming a round is never a way to accidentally do
-  something else.
+- **Round `N` is open** → resume it, exactly as the no-flag path resumes the round it works. The
+  flag is needed for this case only where round `N` is not the round the no-flag path chooses (the
+  *Some round is open* bullet); where it is, the flag is honoured so that naming a round is never a
+  way to accidentally do something else.
 - **Round `N` is closed** → **re-open it, and record the re-open with its cause.** Prompt for the
   cause and refuse to proceed without one. This is the same rule that governs reopening a decision
   (`decision-register-format.md` §4): a re-open whose cause is unnamed is indistinguishable from
@@ -981,7 +1006,7 @@ the round record*), and where the two disagree the dispositions win.
   the run resumes it.
 - **Round `N` does not exist** → stop rather than creating it out of order, which would break the
   contiguity §5 depends on:
-  `BRD_INTERVIEW_NO_SUCH_ROUND: <BRD-KEY> has no round N — rounds on file: <list, or "none">. Omit --round to continue at the first round still holding a question without a terminal disposition.`
+  `BRD_INTERVIEW_NO_SUCH_ROUND: <BRD-KEY> has no round N — rounds on file: <list, or "none">. Omit --round and the run picks the round itself.`
   The one exception: `N` is exactly `<highest + 1>` (or `1` when none exists), which is a request to
   open the next round, and takes **whichever branch the no-flag path would take for that same
   request** — the *Every round is closed* branch where rounds are on file and every one is closed,
@@ -990,12 +1015,14 @@ the round record*), and where the two disagree the dispositions win.
   flag must not reach a different answer than the bare command would. Naming a round is never a way
   to accidentally do something else, and that cuts both ways: it must also never be a way to
   accidentally do *less*. **Where a lower round is open — some question in it carries no terminal
-  disposition — the request has no branch to mirror**: the no-flag path would resume that round and
-  open none, so opening round `<highest + 1>` beside it would be a different answer. Stop, naming
+  disposition — the request has no branch to mirror**: the no-flag path would work the round the
+  *Some round is open* bullet chooses and open none, so opening round `<highest + 1>` beside it
+  would be a different answer. Stop, naming
   the lowest-numbered open round and what holds it open:
   `BRD_INTERVIEW_ROUND_STILL_OPEN: <BRD-KEY> cannot open round N while round <open> is open — it still holds <each holding state a question in it is in>. <remedy> A new round opens once every round is closed.`
   `<remedy>` names one step per holding state the round holds, every one that applies, since each
-  moves only by its own run. A round can hold any of four holding states (the table in *Terminal
+  moves only by its own run — and, where it names the package, a step for each open round above it
+  that the package's gate would refuse (*That gate reads every round*, below). A round can hold any of four holding states (the table in *Terminal
   dispositions and holding states*), and a deferral takes one of two steps:
   - *needs grounding* → `Ground the questions no finding bears on with '/product-workflows:prd-ground <BRD-KEY>'.`;
   - *deferred* — save the last case below — or *untagged* — or *needs grounding*, once grounded → `Resume round <open> with '/product-workflows:brd-interview <BRD-KEY>'.` — the operator answers a deferred question there, an untagged one is rewritten there, and a grounded one is answered there;
@@ -1010,6 +1037,15 @@ the round record*), and where the two disagree the dispositions win.
   step 7) refuses a BRD while any question is *deferred* — save a `[V]` deferred only on questions
   held for the customer — *needs grounding* or *untagged*, so the package can only follow the
   grounding pass and the resume.
+  **That gate reads every round, not round `<open>` alone.** Where `<remedy>` names the package and
+  an open round `<M>` above round `<open>` holds a question whose last state is a holding state
+  other than *held for the customer* — save a `[V]` deferred only on questions held for the
+  customer — name, after round `<open>`'s resume where one is named and before the package, for
+  each such round in ascending order,
+  `Resume round <M> with '/product-workflows:brd-interview <BRD-KEY> --round <M>'.`, with the
+  grounding step named first where one of those rounds holds a *needs grounding* question and
+  `<remedy>` does not name that step already: without them the package would stop with `BRD_PACKAGE_ROUND_UNSETTLED` over a
+  question this stop never named.
   Nothing else here forbids two open rounds at once: a `--round N` re-open of a closed round while a
   later one is open is deliberate (the round-1 test below, and *Next steps*' `defects-unasked`).
 
@@ -1046,12 +1082,16 @@ already open — and by nothing else either:
   source existed, so every such defect belongs in **round 1** — a question round 1 could have asked
   stays in round 1, never in a new round (*Generate the round's question set*: a later round holds
   only what became askable after the previous round's questions were written):
-  - **Round 1 is open** → no re-open is needed. Where this run works round 1 — the bare path always
-    does, round 1 being the lowest-numbered open round, and so does a run that has just re-opened
-    it — add a question for each to round 1's set now, numbered after its last question and never
+  - **Round 1 is open** → no re-open is needed. Where this run works round 1 — the bare path does
+    wherever the *Some round is open* bullet chooses it, which is unless round 1 holds only
+    questions waiting on the customer and a later open round holds a question
+    `/product-workflows:brd-package`'s rounds gate refuses, and so does a run that has just
+    re-opened it — add a question for each to round 1's set now, numbered after its last question and never
     renumbering one, and hold them, with round 1's account line, for the *Write the register and
-    the round record* phase, which appends both to round 1's record. Nothing is written now. A `--round N` run
-    working another open round leaves them for the next run that works round 1.
+    the round record* phase, which appends both to round 1's record. Nothing is written now. A run
+    working another open round — a `--round N` run, or a bare run that bullet sent to a later
+    round — leaves them for the next run that works round 1, and names each as waiting on round 1,
+    as *Next steps* names every defect this test leaves waiting on an open round.
   - **Round 1 is closed** → open no round for them. Report each `[DEF#n]` and name the re-open that
     asks them: `/product-workflows:brd-interview <BRD-KEY> --round 1`, with the cause *requirement
     defects became a question source*. A round this run opens or resumes for any other cause
@@ -3649,7 +3689,9 @@ Where the round recorded no `[VD#n]` or `[AS#n]` — a round of nothing but `[C]
 questions answered from findings, or one that raised no question — that line is the whole file.
 Without the file, `/product-workflows:brd-package` Phase 0 step 6 stops with
 `BRD_PACKAGE_NEEDS_INTERVIEW` as though no interview had written one, and a further run of this
-command would resume the same round and again record nothing — a loop. A register already on file is
+command, where no open round holds a question `/product-workflows:brd-package`'s rounds gate
+refuses, would resume a round holding only questions waiting on the customer and again record
+nothing — a loop. A register already on file is
 never rewritten to its header: this run's records are added after those on file.
 
 Every `[AS#n]` this round recorded carries the two fields §7 gives a different meaning: `evidence`
