@@ -1343,8 +1343,22 @@ fresh, adds, and writes back.
 For every declared prerequisite (this run's plus any already on file):
 
 1. `resolve-address <PREREQ-KEY>`. Absent → report `<PREREQ-KEY> — BRD not found`.
-2. Found → look for `decisions.md` in its folder. Absent → report
-   `<PREREQ-KEY> — no decisions.md yet; contributes no will-change horizons` (per
+2. Found → read its folder's `decisions.md` **as landed**: as `<default-ref>` holds it,
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output where
+   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its
+   path relative to `$SPECS_PATH`. Where the folder holds one and `<default-ref>` does not, print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
+   where the working copy differs from `<default-ref>`'s — where `git -C "$SPECS_PATH" ls-files
+   --others -- "./<path>"` prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" --
+   "./<path>"` exits 1, and where it prints the path, an untracked copy, `test -h
+   "$SPECS_PATH/<path>"` exits 0 or `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+   `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints
+   (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*) — print `Landed copy: <path>
+   differs from the default branch's copy — the default branch's copy is read; merge the working copy
+   first for this run to read it`. On a specs tree that is no git repository, read the file where it
+   stands. A frozen decision moves a finding this run writes to `horizon: will-change` (Phase 6), so
+   only one that has landed may. No copy to read → report
+   `<PREREQ-KEY> — no landed decisions.md yet; contributes no will-change horizons` (per
    `workflows-core:grounding-format` §5: a prerequisite whose decisions are not yet frozen contributes none).
 3. Present → read only the decisions that are **frozen, which is a field test and not a judgement:
    `status: decided`**, the second of the five statuses
@@ -1354,7 +1368,12 @@ For every declared prerequisite (this run's plus any already on file):
    terminal and describe a position that is no longer held; and an `[AS#n]` never reaches `decided`
    at all (§7), so an assumption is never a frozen decision however confidently it is written. **Nor
    does a torn write** (§8) — a record a `/brd-interview` run left when it stopped before writing the
-   round record that would name it, read here from the prerequisite's own `interview/` records — which
+   round record that would name it, read here from the prerequisite's own `interview/` records as
+   landed, as step 2 reads the register: those `<default-ref>` holds, listed by
+   `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<its folder>/interview/"`,
+   `<its folder>` relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's class
+   as Phase 6's record holds one, or, on a specs tree that is no git repository, those the folder
+   holds — which
    counts for nothing whatever its `status` reads.
    **Read the status, do not infer it from how settled a record sounds** — the register carries the
    answer in a field precisely so that this reader does not have to weigh prose, and
@@ -1384,7 +1403,7 @@ prerequisite's report above, for the final report; Phase 6 also uses it to decid
 `horizon: will-change`, and Phase 10 to decide whether its offer names deciding a prerequisite
 first. **That offer reads one set, the undecided prerequisites**: each declared prerequisite whose
 folder step 1 resolved to a slice — its `brd-link.md` names a `parent:` — and whose report above
-reads anything but `decisions frozen`: no `decisions.md` yet, none frozen yet, or unparseable. A
+reads anything but `decisions frozen`: no landed `decisions.md` yet, none frozen yet, or unparseable. A
 prerequisite reported `BRD not found`, or resolved to a folder that is not a slice, is never in it:
 `/product-workflows:brd-interview`, the command that writes a slice's decisions, has no folder to
 run in there, or refuses the one it is given.
@@ -1926,10 +1945,13 @@ The record is `scratch/phase6.json`, named by fact `phase6` as a path relative t
 one JSON object holding `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
 `interview/` (the round records that tell a torn write, Phase 4 step 3), each by its path relative
-to `$SPECS_PATH` and its blob, `git hash-object --no-filters -- "<its path>"` — each file's name
+to `$SPECS_PATH` and its blob — `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>"`,
+the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
 under `interview/` held first to `workflows-core:addressing` §2's class, checked as text for a `'`,
 then with §2's program, and one outside it recorded by its position alone, `entry <n> of the
-checkout's listing of <P>'s files` (§2, *A file refused by its name*), `<P>` that `interview/`
+checkout's listing of <P>'s files` (§2, *A file refused by its name*) — or, where Phase 4 listed the
+files `<default-ref>` holds, `entry <n> of <default-ref>'s listing of <P>'s files`, `<n>` its place,
+counting from 1, among the names that listing prints — `<P>` that `interview/`
 folder's path, with no blob, since no command is built from its name and no round record is so
 named — and
 `findings`, one entry per finding judged: its stable number (Phase 5; a `[DG#n]`'s with its frame

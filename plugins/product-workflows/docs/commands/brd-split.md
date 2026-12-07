@@ -114,8 +114,9 @@ does not read `covered-by: <A>` here to begin with. That is what makes this the 
 (Phase 4.5).
 
 **The receiver has not been interviewed.** An eligible receiver is a child of this same parent holding no
-`decisions.md` with a `[VD#n]` or `[CD#n]` record in it and no `interview/round-*.md` on disk, and
-missing neither its inventory nor its ledger — or a slice this same run carves, which has none of these
+`decisions.md` with a `[VD#n]` or `[CD#n]` record in it and no `interview/round-*.md`, in your
+working tree or on the specs repo's default branch — either one showing an interview disqualifies
+it — and missing neither its inventory nor its ledger — or a slice this same run carves, which has none of these
 by construction. A register that exists and holds decisions is closed to added scope, since adding
 scope is neither of the two causes that may reopen a decision; and a child missing
 a file is never reconciled, so it could never take the row. Being interviewed disqualifies a
@@ -150,7 +151,9 @@ a `[VD#n]` or a frozen `[CD#n]` about deferring the row records *the donor's ref
 move acts on rather than reverses. The run **reports** every decision in the donor's register whose
 `evidence` touches the moved row, by `id` and `statement`, resolved in two hops — a decision's `evidence`
 names findings, and a finding's `claim` names the `[BR#n]` it was derived against — and a donor holding none
-is reported as holding none rather than omitted. Nothing here edits a decision, a register or a grounding
+is reported as holding none rather than omitted. The donor's register, its round records and its
+grounding files are read as the default branch holds them, with a `Landed copy:` line for one your
+working tree holds differently or alone. Nothing here edits a decision, a register or a grounding
 file.
 
 **On the re-cut path an unplaced candidate is not walked at all**, and that is a resolution of a
@@ -359,6 +362,10 @@ reads was already independently verified by `/prd-ground`'s own agents.
   grounding covers. A
   set the operator explicitly skipped with `--no-design` passes, and is recorded in `slices.md` as
   a limit on what the split could check.
+- **On a slice: which design findings the next two gates read.** Where the design-grounding gate
+  above ran, the copy it passed; where it did not — no frame set under `design/` — the design
+  findings as the default branch holds them, with a `Landed copy:` line for a file your working tree
+  holds differently or alone.
 - **On a slice: every finding verified.** A finding with no recorded verifier outcome (`agree` /
   `extend` / `contradict` / `unprovable`) is not evidence this command may act on. Any such finding
   on file stops the run with `BRD_SPLIT_UNVERIFIED: N findings have no verifier verdict — run

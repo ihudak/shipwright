@@ -32,7 +32,8 @@ questions it held, are what this command gates on and packages.
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
   sibling express identically; the declarer is always the slice being packaged. Each resolved prerequisite's own files are copied into the bundle and marked *not
   for re-review*, and each one whose decisions are not yet customer-reviewed is named to the
-  customer under *what could still move*.
+  customer under *what could still move* — the test read off its register as the default branch
+  holds it, so a customer decision only your working tree holds does not count.
 
 There is **no `--no-docs` flag**, because this command does no documentation grounding at all — see
 [What it does not do](#what-it-does-not-do).
@@ -255,8 +256,8 @@ anchors on it; and the manifest, which maps each captured file's path — the fo
 an anchor or a question names it by — to its bundled filename. The customer's own files go in byte
 for byte, unrendered. A document reaches the bundle only where a part of the prompt sends the
 reviewer to it — everything else in the folder is a working record and stays. The inventory, the
-coverage ledger and the three grounding files, which no gate of the run covers, are read and shipped
-as the default branch holds them: one the default branch does not hold is left out, and one whose
+coverage ledger, the three grounding files and the parent's defect log, which no gate of the run
+covers, are read and shipped as the default branch holds them: one the default branch does not hold is left out, and one whose
 working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
 neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`.
 On a specs tree that is no git repository there is no default branch, and the folder's own files
@@ -382,7 +383,8 @@ mark on it.
   rules nothing verified. The prompt's plugin-free scan reads the copied block as it reads the rest.
 - **Phase 0 and Phase 6 — a proposal whose decision no longer stands.** Phase 0 reads the decision
   each proposal follows — in this slice's register, or in a sibling's or prerequisite's, resolved
-  by its key there, so a key naming more than one folder, or a folder named outside the allowed
+  by its key there and read as the default branch holds it, with a `Landed copy:` line where your
+  working copy differs or the default branch holds none, so a key naming more than one folder, or a folder named outside the allowed
   characters, stops the run before the self-review, while one naming no folder only leaves that
   decision unread — and Phase 6 shows a proposal only where that decision reads decided and no
   withdrawal line follows it, and, for a sibling's or prerequisite's decision, only where it

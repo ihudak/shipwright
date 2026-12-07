@@ -97,7 +97,10 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   BRD. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
-  that merely reads as settled. A prerequisite declared while it is still in flight carries `open`
+  that merely reads as settled. The register, and the round records that tell a torn write, are read
+  as the specs repo's default branch holds them, with a `Landed copy:` line for one your working tree
+  holds differently or alone, so only a decision that has landed sets a horizon; on a specs tree that
+  is no git repository the folder's files are read. A prerequisite declared while it is still in flight carries `open`
   records and contributes nothing, which is ordinary and is reported as its own state rather than as
   a silent absence. A horizon a new prerequisite moves on a finding an earlier run wrote — an
   on-file finding — is never rewritten in place: the finding is superseded and a successor with the

@@ -729,8 +729,9 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6.1 already owns, and the two would
    eventually disagree. Where the ledger is read at all, the **dispositions in the file** are read
    and never the ledger line, for the reason that section gives.
-10. **Read the inputs the rest of the run works from**, all from the gated folder, the five step 8a
-    names from their landed copies:
+10. **Read the inputs the rest of the run works from**, from the folder — the files steps 6 to 7a
+    gated, as those gates passed them; the five step 8a names, from their landed copies; and the
+    rest where they stand:
     `decisions.md` (every `[VD#n]`, `[CD#n]` and `[AS#n]` with its `status`, `evidence`, `argumentation`,
     `conditional_on`, `altitude`, `round`, `taken`, `applied_from` and `contract_source` **where it carries one**); every verified
     `[CG#n]`/`[DG#n]` with its `verdict`, `evidence`, `control` where it carries one, `horizon` and
@@ -756,6 +757,20 @@ cannot review, and they will not tell you that — they will review it anyway, b
     figures file is never a gate, any more than an absent `code-defect-log.md` is: an intake that
     copied no image writes none (`commands/brd-intake.md` Phase 2.5), and a BRD intaken before the
     figures file existed holds none, however many images it links.
+
+    **The defect log is resolved, and shipped, as `<default-ref>` holds it**, as step 8a's five
+    are: it is `/product-workflows:brd-intake`'s deliverable, which `/product-workflows:brd-reconcile`
+    and `/product-workflows:brd-interview` write resolutions into, and no gate of this run covers it.
+    On a git tree, make its landed copy in step 8a's directory, at `brd/brd-defect-log.md` there — a
+    slice holds no log of its own, so the name is free — by step 8a's `cat-file -e` and `show`,
+    `<path>` the log's path relative to `$SPECS_PATH`, printing step 8a's two `Landed copy:` lines
+    for it as that step prints them; every later read of the log — *Assemble the bundle*'s copy and
+    its scans — is of that copy, and a log `<default-ref>` does not hold is reported absent here and
+    ships nowhere. Only its presence is read before that phase, so nothing this step reports needs
+    the working copy. On a specs tree that is no git repository it is read and shipped where it
+    stands. The customer's document, the files `/brd-intake` captured beside it and the figures file
+    are advisory deliverables, which no command gates on any ref, and ship as the parent's folder
+    holds them.
 
     **`<basename>` is read off the inventory's `document:`, one hop up on a slice as the three above
     are** — it names which file under `brd/source/` is the customer's document, the one the rows
@@ -788,7 +803,15 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `— follows <decision-id>`, read the decision it follows: a bare id in this slice's
     `decisions.md`, read above; `<BRD-KEY> [VD#n]` in that BRD's `decisions.md`, its folder resolved
     with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`,
-    §3) and read as it stands in that folder, as step 7a reads another folder's records. An
+    §3) and **read as landed**: as `<default-ref>` holds it, `git -C "$SPECS_PATH" show
+    "<default-ref>:./<path>"`'s standard output where `git -C "$SPECS_PATH" cat-file -e
+    "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` relative to `$SPECS_PATH`, printing
+    `Landed copy: <path> is not on the default branch — not read; merge it first for this package to
+    read it` where `<default-ref>` holds none and the folder does, and `Landed copy: <path> differs
+    from the default branch's copy — the default branch's copy is read; merge the working copy first
+    for this package to read it` where the working copy differs, by step 8a's test; one
+    `<default-ref>` does not hold is read as a register missing; and, on a specs tree that is no git
+    repository, where it stands — so the customer is shown a basis that has landed. An
     `ambiguous`, `misnamed` or `misrooted` resolution stops the run with `resolve-address`'s own
     stop, as everywhere; `absent` or `invalid`, a register missing or unreadable, or no record of
     that id leaves the decision unread, which is no stop. Carry, per such proposal, the decision's
@@ -877,7 +900,7 @@ For every declared prerequisite (this run's plus any already on file):
    could still move* as a prerequisite whose state is unknown, and do not stop: a prerequisite the
    delivery team cannot resolve is exactly the kind of thing the customer should be told about.
 2. Found → determine **whether its decisions have been customer-reviewed**. They have been if and
-   only if that folder's `decisions.md` holds at least one `[CD#n]` not taken `contract` — a customer decision enters the
+   only if that folder's `decisions.md`, read as landed (Phase 0 step 10), holds at least one `[CD#n]` not taken `contract` — a customer decision enters the
    register only once the customer answered and an operator confirmed it (D14,
    `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), so such a `[CD#n]` on file is the
    only evidence a review actually came back. One taken `contract` records an answer the customer gave in a contract document before any package (§10 there), which reviewed none of that folder's positions, so a register whose only `[CD#n]` records are taken `contract` is not customer-reviewed. Anything less — an open round, a package that was sent
@@ -1948,7 +1971,8 @@ other path, before it reports, so a stopped build leaves nothing in the BRD fold
 
 **What goes in is `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md` §1.1's allow-list, applied
 verbatim** — the rendered prompt; the customer's own source document, every other markdown file
-`/brd-intake` captured under `brd/source/` or `brd/source-external/`, the defect log and, only where
+`/brd-intake` captured under `brd/source/` or `brd/source-external/`, the defect log — from its
+landed copy (Phase 0 step 10), and left out where it has none — and, only where
 it exists, `brd/brd-figures.md` (**the parent's on a slice**, one hop, since a slice holds none of
 them — `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §1.1, §2.1, §4);
 `brd/brd-inventory.md`; `coverage-ledger.md`; `code-defect-log.md`, when the folder holds one;

@@ -647,7 +647,10 @@ means:
 
 **A reader never counts a torn write.** A torn record is read as absent from the register, a torn
 entry as absent from the question set, and a torn defect line as absent from its entry. The test
-reads the worktree's round records, never a ref: whether a round record has merged is
+reads the round records from the copy the item was read from — the worktree's, or, for a reader
+that reads the register, question set or log only as `<default-ref>` holds it
+(`workflows-core:phase-handoff` §5 rule 2), that ref's — so an item and the round that would name it
+come from one tree; whether a round record has merged is otherwise
 `workflows-core:phase-handoff`'s question and not this one. A round record that exists and cannot be
 read decides nothing; a reader that needs the answer treats the item as undecidable, by its own rule
 for an unreadable input.
