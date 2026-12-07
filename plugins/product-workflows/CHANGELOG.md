@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.98.3] — 2026-12-07
+
+B66, EPIC-ARD-UNGATED-READS. **What changes for you.** An Epic-level `/create-ard` reads its Epic's `specification.md` and `design.md` as context only as the specs repository's default branch holds them, never from your working tree, so an ARD no longer draws on a specification or a design that has not landed; where your working tree holds one the default branch does not, or a copy that differs from it, the run says so in one line.
+
+### Fixed
+
+- **`commands/create-ard.md` Phase 2** (pre-existing, older than 3.84.0): an Epic-level run read its Epic's `specification.md` and `design.md` from the working tree, as context, with no gate, though both are gated deliverables, so its ARD could draw on a file the default branch did not hold, or on a working copy that differed from the merged one. *The Epic's specification and design* now reads each with `git show` at `<default-ref>` alone — the file itself on a specs tree that is no git repository, or under a PRD folder outside the specs repository's work tree — as `workflows-core:phase-handoff` §5 rule 2 has a consumer that executes no gate read one. Where the working tree holds a copy the default branch does not, the run reads nothing of it and prints `Epic context: <path> is not on the default branch — not read; merge it first for this ARD to draw on it`; where both hold one and they differ, it reads the default branch's and prints `Epic context: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this ARD to draw on it`. The Final report repeats each line. A read at the ref adds nothing to `inputs_read`, so a run whose checkout stands on its Epic's unmerged `spec/` or `design/` branch no longer cuts its `ard/` branch from that branch because it read those files. Phase 0's *Gate the Epic* says its fallback reads the two files so too.
+- **Pages.** The `/create-ard` page's *What it needs* names the Epic's specification and design, read from the default branch alone, and the two lines.
+
+Released with `workflows-core` 1.109.7, whose §5 rule 2 names these reads; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.98.1] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`

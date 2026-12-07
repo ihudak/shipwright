@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.7] — 2026-12-07
+
+B66, EPIC-ARD-UNGATED-READS's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §5 rule 2 now names an Epic-level `/product-workflows:create-ard` run among the consumers that read a gated deliverable only as the default branch holds it, and so execute no gate on it — its Epic's `specification.md` and `design.md` at its Phase 2, and that `design.md` again at its Phase 4.3 — as `product-workflows` 3.98.3's `/create-ard` does.
+
+### Changed
+
+- **`references/phase-handoff.md` §5 rule 2**, with its generated `require-on-main` file: one sentence, after the one naming the PRD-level run's read, names the Epic-level run's reads. A GIT-G1 edit the maintainer approved by name on 2026-12-07. §4.0's register needs no change: its row for `specification.md` and `design.md` names no reader, only the §3.4 rows that gate them.
+
+Released with `product-workflows` 3.98.3; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.5] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`
