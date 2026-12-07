@@ -19,6 +19,26 @@ B66, EPIC-ARD-UNGATED-READS's share in this plugin. **What changes for you.** No
 
 Released with `product-workflows` 3.98.3; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [1.109.6] — 2026-12-07
+
+B65, its share in this plugin. **What changes for you.** Nothing a run does. Before, the openings of `threat-model-format` §10 and of `threat-intake` said `/dev-workflows:design` and `/dev-workflows:conformance` each kept their own copy of those rules. Now they say both commands cite them, as `dev-workflows` 4.72.10's do. The `next-phase-offer` Dev lane and format §11 now say when `/dev-workflows:conformance` routes the architect for a threat `open` on a decision, which matches what 4.72.10 does.
+
+### Fixed
+
+- **`references/threat-model-format.md` §10, opening.** It said `/dev-workflows:design` states the rule in its own Phase 2.5 step 7 and does not yet cite the section. It now says both commands cite it, each testing the loaded format for the section's heading and doing no threat work where the heading is absent. `/dev-workflows:design` applies neither of the two sentences marked as `/dev-workflows:conformance`'s alone.
+- **`references/threat-intake.md`, opening.** It said `/product-workflows:create-ard` alone loads it, and that `/dev-workflows:conformance` states its rules and does not cite it. It now says:
+  - `/dev-workflows:conformance` loads it too and applies only the rules the two commands share: §3's entry reading, deferred part and kinds 1 and 2, and §4's reading of a threat's pairs and its test of an entry that nominates;
+  - each command tests the first line;
+  - every other rule, and every line the reference has a run print, is `/product-workflows:create-ard`'s alone.
+- **`references/threat-intake.md` §3 and §4.** *An entry* and *The deferred part* name `/dev-workflows:conformance` as a reader by those paragraphs, where each said "as `/dev-workflows:conformance` reads one". §4's line-forms paragraph names `/product-workflows:create-ard` as the run that cannot load `conformance-format`, where it said "this run".
+- **`references/next-phase-offer.md`, the *Dev — build, verify & deliver* lane, with its generated `dev` part, and `references/threat-model-format.md` §11 *Its readers*: the architect's route for `open` on a decision (pre-existing).** Each named the state `open` on a decision the team will not build and gave no test for it. `/dev-workflows:conformance` routed the architect there for any entry not, whole, `fix-code`, a wider set than the refine puts. Each now says the route is taken where an entry of the run's record on a decision the threat's pairs name nominates, by `threat-intake` §4, as `dev-workflows` 4.72.10 routes.
+
+### Changed
+
+- **Pages.** The references page says `/dev-workflows:conformance` reads `threat-intake` too, for the rules it shares with `/product-workflows:create-ard`, where it said only that command reads it.
+
+Released with `dev-workflows` 4.72.10; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.5] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`
