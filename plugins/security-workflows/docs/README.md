@@ -39,4 +39,4 @@ This plugin is the security audit of a family. Four plugins matter to it — two
 
 ## Status
 
-This plugin ships one command, `/security-workflows:scan`, and two scripts: `register.py`, the register's only writer, and the capped-call helper every family plugin carries. It ships 0 bundled skills, no agents, no hooks and no reference files of its own: the register's format is a `workflows-core` reference, since a reference does not cross a plugin boundary and any family plugin can load one from there.
+This plugin ships one command, `/security-workflows:scan`, and three scripts: `register.py`, the register's only writer, and its copies of two `workflows-core` scripts, the capped-call helper every family plugin carries and the run-folder helper its scan calls. It ships 0 bundled skills, no agents, no hooks and no reference files of its own: the register's format is a `workflows-core` reference, since a reference does not cross a plugin boundary and any family plugin can load one from there.

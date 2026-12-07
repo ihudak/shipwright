@@ -38,6 +38,25 @@ B66, EPIC-ARD-UNGATED-READS and PHASE-43-WEIGHT. **What changes for you.** An Ep
 
 Released with `workflows-core` 1.109.7, whose §5 rule 2 names these reads; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [3.98.2] — 2026-12-07
+
+B64, found in B62's review. **What changes for you.** Since 3.97.0, `/brd-reconcile` can hold a question it had closed for the customer again, which reopens a lower round. A bare `/brd-interview <BRD-KEY>` worked the lowest open round, so where that round held only questions waiting on the customer it moved nothing, while a later open round held a question you could settle now. The bare run now works the lowest open round with something to move: a question `/brd-package` refuses — deferred, needing grounding or untagged, save a `[V]` deferred only on questions held for the customer — or a requirement defect the round owes the customer, which `/brd-package` cannot see: a question round 1 owes a slice interviewed before requirement defects were asked, or a defect line owed to a question held for the customer. Where no open round holds any of these, it works the lowest open round, as before. The `--round <N>` commands `/brd-package` and `/brd-reconcile` name stay; only their reasons change.
+
+### Fixed
+
+- **`commands/brd-interview.md`** *Resolve the round*, the *Some round is open* bullet: the round choice above. Its first case is stated in the command's own holding states, naming `/brd-package`'s rounds gate (its Phase 0 step 7) as the rule it mirrors; its second and third, what the round-1 test and *One question per row* owe a round, are read before the round is chosen, from what those two steps read on every run; the resume within the round is unchanged. The `BRD_INTERVIEW_ROUND_STILL_OPEN` reasoning now says the bare run would work the round that bullet chooses, and `BRD_INTERVIEW_BAD_ROUND` and `BRD_INTERVIEW_NO_SUCH_ROUND` no longer say the bare run continues at the first open round. The *Round `N` is open* bullet no longer says the flag is never needed there: it is needed where round `N` is not the round the bare run chooses. The round-1 test and *One question per row* say a bare run reaches the round owed, and *Next steps* names the bare run beside a defect owed to an open round. The note on a run that records nothing says when a further run loops.
+- **`commands/brd-interview.md`** `BRD_INTERVIEW_ROUND_STILL_OPEN` (pre-existing): where the remedy named the package while an open round above the one it named held a question the package refuses, the package stopped with `BRD_PACKAGE_ROUND_UNSETTLED` over a question the stop never named. The remedy now names `--round <M>`'s resume for each such round, in ascending order, after any resume of the named round that comes before the package and before the package itself, with the grounding step first where one of them needs it; and it names, in the same place, the resume of an open round owed a requirement defect, which the package cannot see.
+- **`commands/brd-interview.md`** the requirement-defect account line (pre-existing): a defect waiting for a new round was described as asked *once round `<open>` closes*, with the cause `waits — round <open> still open`, though a new round opens only once every round is closed. It now reads *once every open round closes — rounds `<list>`* and `waits — round(s) <list> still open`, and a record reopened, or whose basis moved, while a round is open is reported as waiting on every open round, and raised once every round is closed.
+- **`commands/brd-interview.md`** the requirement-defect account line (pre-existing): no cause fitted a defect owed to an open round this run did not work — a question owed to round 1, or a defect line owed to a held question. The new cause `waits — round <N> open, not worked by this run` does. After this release only a `--round N` run leaves round 1's questions so; a bare run can still leave a defect line owed to a higher round while it works a lower one.
+
+### Added
+
+- **`commands/brd-interview.md`** *Terminal dispositions and holding states*: a paragraph saying a `[C]` `/brd-reconcile` closed with nothing frozen can be held for the customer again, on any of its runs, where one of its requirement defects reads `open` again, and that the line it appends reopens its round whatever the round's last `Status:` line says.
+
+### Changed
+
+- **`commands/brd-package.md`** `BRD_PACKAGE_ROUND_UNSETTLED`, **`commands/brd-reconcile.md`** *Freeze the customer decisions*, *Resolve the defects the review settled* and *Next steps*, and the `/brd-interview`, `/brd-package` and `/brd-reconcile` pages and the BRD workflow page: the reasons given for `--round <N>`, and every account of which round the bare `/brd-interview` run works, now describe the round choice above.
+
 ## [3.98.1] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`

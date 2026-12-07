@@ -39,14 +39,23 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `BRD_INTERVIEW_TWO_ADDRESSES`.
 - **`--round N`** (optional) — target one round: resume it if it is open, or re-open it if it is
   closed, recorded as a re-open with its cause. Naming the next round opens it only where every
-  round is closed: beside an open round it stops with `BRD_INTERVIEW_ROUND_STILL_OPEN`, naming the
-  open round, since the bare command would resume that one, and the step each of its holding states
-  needs, in the order they must run — a grounding pass for a question that needs grounding, then the
-  bare resume for a deferred, untagged or newly grounded one, then the package and the
-  reconciliation for a question held for the customer, since the packaging step refuses a round
-  still holding any of the others — save a question deferred only on questions held for the
-  customer, which the packaging step admits, and which is resumed once their answers are recorded. With no flag the run continues at the first round
-  still holding a question without a terminal disposition; with every round closed it generates the
+  round is closed: beside an open round it stops with `BRD_INTERVIEW_ROUND_STILL_OPEN`, since the
+  bare command would work an open round and open none, naming the lowest open round and the step
+  each of its holding states needs, in the order they must run — a grounding pass for a question that
+  needs grounding, then the bare resume for a deferred, untagged or newly grounded one, then the
+  package and the reconciliation for a question held for the customer, since the packaging step
+  refuses a round still holding any of the others — save a question deferred only on questions held
+  for the customer, which the packaging step admits, and which is resumed once their answers are
+  recorded. Where it names the package and a later open round holds a question the packaging step
+  refuses, it names that round's `--round` resume before the package too, since that step reads
+  every round — and likewise for an open round owed a question or a defect line, which that step
+  cannot see. With no flag the run works the lowest open round with something to move: a
+  question the packaging step would refuse — deferred, needing grounding or untagged, save a
+  question deferred only on questions held for the customer — or a requirement-defect question
+  round 1 owes, or a defect line a question held for the customer owes. Where no open round has
+  one, it works the lowest open round, every open round then waiting on the customer alone and owed
+  nothing. It
+  resumes that round at its first question without a terminal disposition. With every round closed it generates the
   next round's questions from what changed after the last one was generated — a finding added or
   superseded, or its verdict or verifier outcome changed, whenever that happened, read against the
   `generated against:` line the last round's record carries (a record without that line
@@ -98,7 +107,10 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   sibling's ledger or question set unreadable — the run withholds the defect and says why. **Round
   1's record decides which round a defect goes into.** Where round 1's record has no requirement-defect
   line, its defects belong in round 1: an
-  open round 1 takes them at once, and a closed one is re-opened with `--round 1` and the cause
+  open round 1 takes them on the next run that works it — which a bare run always is, round 1 being
+  the lowest round and owed them, while a `--round N` run working another round names them as
+  waiting on round 1 — and a closed one is
+  re-opened with `--round 1` and the cause
   *requirement defects became a question source* — a bare run names those defects and offers that
   re-open rather than asking them itself, and a new round it opens for a changed finding or decision
   proceeds without them. Where round 1's record carries that line, a defect that becomes its to ask later goes
