@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """proposal-record.py — which version of each input an effort proposal priced.
 
-  proposal-record.py record --specs <root> --folder <folder> [--baseline <file>] [--brd-key <KEY> [--excluded <dir>[,<dir>...]]] [--ref <ref>]
+  proposal-record.py record --specs <root> --folder <folder> [--baseline <file>] [--brd-key <KEY> --included <dirs> [--excluded <dirs>]] [--ref <ref>]
   proposal-record.py stamp --proposal <proposal.md> --record <file> [--excluded <dir>[,<dir>...]]
-  proposal-record.py check --specs <root> --proposal <proposal.md> [--brd-key <KEY>] [--ref <ref>]
-  proposal-record.py land --specs <root> --folder <folder> [--brd-key <KEY> [--excluded <dir>[,<dir>...]]] --ref <ref> --into <dir>
+  proposal-record.py check --specs <root> --proposal <proposal.md> [--brd-key <KEY>] [--ref <ref> [--working-copy]]
+  proposal-record.py land --specs <root> --folder <folder> [--brd-key <KEY> --included <dirs> [--excluded <dirs>]] --ref <ref> --into <dir>
   proposal-record.py --selftest
 
 record: prints the priced-against record of the inputs -- a slice's input set, or with --brd-key an
-umbrella's, over the slices whose brd-link.md names that key as its parent:; --excluded names the
-slice folders, by directory name, the umbrella excluded; --baseline (a slice's only) adds the prior
+umbrella's, over the slices whose brd-link.md names that key as its parent:; --included and --excluded
+name, by directory name and comma-separated, the slice folders the umbrella included and excluded --
+every slice the commit or the working tree holds must be in exactly one, and one the commit holds that
+the working tree lacks, which the walk never saw, cannot run ("slices not checked out:"); a slice
+folder at the commit named outside workflows-core:addressing section 2's class cannot run; --baseline (a slice's only) adds the prior
 estimate a proposal reconciles against -- by its $SPECS_PATH/ path under the specs root, else as
 <outside>, its line flagged "baseline"; an <outside> baseline, or one missing on this machine, is
 recorded but never compared (check lists it as "unverifiable").
@@ -22,15 +25,20 @@ check: parses the record <proposal.md> ends with and compares it with the inputs
 "excluded", "stale_slices" (each included slice whose own record reads stale, with why) and
 "unrecorded_slices" (included slices whose proposal carries no readable record), its "current" also
 false while any included slice is stale -- or {"basis": "none", "reason": "no-record"} or {"basis": "none", "reason":
-"unreadable", "detail"}.
+"unreadable", "detail"}. With --ref the record read is the one the commit holds at <proposal.md>'s
+path -- "no-record" where it holds none -- and with --working-copy too the working copy's: the proposal
+a run wrote and has not handed off.
 land: writes each input the ref holds to <into>, at its path relative to the folder -- an umbrella's
-included slices' prd.md with them -- and prints {"commit", "landed", "not_landed", "differs"}: the
-commit the ref named, then paths relative to the specs root -- what it wrote, each input the working
-tree holds that the ref holds no file for, and each it wrote whose working copy is absent or differs.
+included slices' prd.md with them -- and prints {"commit", "landed", "not_landed", "not_regular",
+"differs"}: the commit the ref named, then paths relative to the specs root -- what it wrote, each input
+the working tree holds that the ref holds nothing for, each entry the ref holds as no regular file (a
+symbolic link or a submodule) at a working-tree input's path or a folder above it, and each it wrote
+whose working copy is absent or differs.
 
 --ref: the folder's inputs are those the commit the ref names holds, each identified by its blob id
 there and enumerated by the same rules as on disk; a symlink at the commit is no input, since nothing
-is read through one there. The profile and the baseline are always the working tree's. With no --ref,
+is read through one there. A file name at the commit that is not UTF-8 stops the run only where it is
+an input's, as on disk. The profile and the baseline are always the working tree's. With no --ref,
 the inputs are those on disk now. On a specs root that is no git work tree there is no other copy:
 --ref is ignored there, and land writes and names nothing. A ref naming no commit cannot run.
 
@@ -51,6 +59,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 OPEN = "<!-- priced-against"
 CLOSE = "-->"
@@ -457,7 +466,8 @@ def case_cli(tmp):
 
     r = run("record", "--specs", specs, "--folder", os.path.join(brd, "nope"))
     assert r.returncode == 2 and r.stderr.startswith("proposal-record: "), r
-    r = run("record", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-9-01")
+    r = run("record", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-9-01",
+            "--included", "PRD-1-01")
     assert r.returncode == 2 and "not a slice" in r.stderr, r
     r = run("record", "--specs", specs, "--folder", os.path.join(brd, "PRD-1-01"), "--excluded", "x")
     assert r.returncode == 2 and "--brd-key" in r.stderr, r
@@ -470,6 +480,9 @@ def case_cli(tmp):
     r = run("stamp", "--proposal", prop, "--record", bad)
     assert r.returncode == 2 and _read(prop) == "# P\n", r
     r = run("record", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-1-03, PRD-1-02")
+    assert r.returncode == 2 and "--included" in r.stderr, ("the walk's sets are named explicitly", r)
+    r = run("record", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-1-03, PRD-1-02",
+            "--included", "PRD-1-01")
     assert r.returncode == 0 and r.stdout.startswith(OPEN + "\n"), r
     rec = os.path.join(tmp, "rec.txt")
     _put(rec, r.stdout)
@@ -487,13 +500,19 @@ def case_cli(tmp):
     got = json.loads(r.stdout)
     assert r.returncode == 0 and got["current"] is True and got["excluded"] == ["PRD-1-02", "PRD-1-03"], r
     _commit(specs)
-    r = run("check", "--specs", specs, "--proposal", prop, "--brd-key", "BRD-1", "--ref", "HEAD")
+    r = run("check", "--specs", specs, "--proposal", prop, "--brd-key", "BRD-1", "--ref", "HEAD", "--working-copy")
     assert r.returncode == 0 and json.loads(r.stdout)["current"] is True, r
+    r = run("check", "--specs", specs, "--proposal", os.path.join(brd, "PRD-1-01", "nowhere", "proposal.md"),
+            "--ref", "HEAD")
+    assert r.returncode == 2, ("a proposal under no folder cannot be checked", r)
     r = run("record", "--specs", specs, "--folder", s1, "--ref", "nowhere")
     assert r.returncode == 2 and "nowhere" in r.stderr, r
     into = os.path.join(tmp, "landed")
     r = run("land", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-1-02,PRD-1-03",
             "--ref", "HEAD", "--into", into)
+    assert r.returncode == 2 and "--included" in r.stderr, r
+    r = run("land", "--specs", specs, "--folder", brd, "--brd-key", "BRD-1", "--excluded", "PRD-1-02,PRD-1-03",
+            "--included", "PRD-1-01", "--ref", "HEAD", "--into", into)
     got = json.loads(r.stdout)
     assert r.returncode == 0 and got["differs"] == [] and os.path.isfile(os.path.join(into, "coverage-ledger.md")), r
     r = run("land", "--specs", specs, "--folder", brd, "--into", into)
@@ -837,19 +856,19 @@ def case_check_at_the_ref_compares_with_the_ref(tmp):
     prop = os.path.join(folder, "proposal.md")
     rec = os.path.join(tmp, "rec.txt")
     _put(rec, record(specs, folder, None, [], ref=head))
-    stamp(prop, rec)
-    assert check(specs, prop, None, ref=head)["current"] is True
+    stamp(prop, rec)  # the proposal a run wrote and has not handed off: its record is the working copy's
+    assert check(specs, prop, None, ref=head, working_copy=True)["current"] is True
     _put(os.path.join(folder, "decisions.md"), "# Decision register, edited and not committed\n")
     _put(os.path.join(folder, "ard.md"), "an ARD on no branch\n")
-    got = check(specs, prop, None, ref=head)
+    got = check(specs, prop, None, ref=head, working_copy=True)
     assert got["current"] is True, ("a working copy the ref does not hold moved the verdict", got)
     assert check(specs, prop, None)["current"] is False, "the working-tree check still sees the edit"
     _git(specs, "add", "--", os.path.relpath(os.path.join(folder, "decisions.md"), specs),
          os.path.relpath(os.path.join(folder, "ard.md"), specs))
     _git(specs, "commit", "-q", "-m", "landed")
-    got = check(specs, prop, None, ref="HEAD")
+    got = check(specs, prop, None, ref="HEAD", working_copy=True)
     assert got["current"] is False and got["changed"] == ["decisions.md"] and got["added"] == ["ard.md"], got
-    assert check(specs, prop, None, ref=head)["current"] is True, "a pinned commit does not move"
+    assert check(specs, prop, None, ref=head, working_copy=True)["current"] is True, "a pinned commit does not move"
 
 
 def case_an_input_only_in_the_working_tree_is_not_in_the_set(tmp):
@@ -893,7 +912,8 @@ def case_land_names_what_did_not_land_and_passes_an_identical_untracked_copy(tmp
     _git(specs, "rm", "-q", "--cached", "--", rel + "/decisions.md")  # untracked now, its bytes the ref's
     into = os.path.join(tmp, "landed")
     out = land(specs, folder, None, [], head, into)
-    assert out["not_landed"] == [rel + "/ard.md", rel + "/grounding/link.md"], out
+    assert out["not_landed"] == [rel + "/ard.md"], out
+    assert out["not_regular"] == [rel + "/grounding/link.md"], "a symlink at the ref is no file, and is not unlanded"
     assert out["differs"] == [], out
     assert sorted(out["landed"]) == sorted(rel + "/" + k for k in SLICE_EXPECTED
                                            if k not in (PROFILE_TOKEN, "grounding/link.md")), out
@@ -910,7 +930,7 @@ def case_a_non_git_tree_falls_back_to_the_working_tree(tmp):
     assert check(specs, prop, None, ref="origin/main")["changed"] == ["grounding/link.md", "prd.md"]
     into = os.path.join(tmp, "landed")
     assert land(specs, folder, None, [], "origin/main", into) == {"commit": None, "landed": [], "not_landed": [],
-                                                                  "differs": []}
+                                                                  "not_regular": [], "differs": []}
     assert not os.path.exists(into), "a non-git tree has no other copy, so nothing is written"
 
 
@@ -924,7 +944,7 @@ def case_the_ref_and_the_working_tree_agree_on_a_clean_tree(tmp):
                 "grounding/code-grounding.md", "self-review-20261001.md"):
         _put(os.path.join(brd, rel), "x\n")
     head2 = _commit(specs2)
-    assert (record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=head2)
+    assert (record(specs2, brd, "BRD-1", ["PRD-1-03"], ref=head2, included=["PRD-1-01", "PRD-1-02"])
             == record(specs2, brd, "BRD-1", ["PRD-1-03"])), "the two enumerations disagree"
 
 
@@ -934,18 +954,19 @@ def case_an_umbrella_at_the_ref(tmp):
     head = _commit(specs)
     _put(os.path.join(brd, "PRD-1-01", "proposal.md"), "p1, re-priced on no branch\n")
     _put(os.path.join(brd, "PRD-1-04", "brd-link.md"), "---\nkind: brd\nkey: PRD-1-04\nparent: BRD-1\n---\n")
-    got = _entries(record(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], ref=head), umbrella=True)
+    both = ["PRD-1-01", "PRD-1-02"]
+    got = _entries(record(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], ref=head, included=both), umbrella=True)
     assert "PRD-1-04/brd-link.md" not in got, "a slice carved on no branch has no line"
     assert got["PRD-1-01/proposal.md"] == _at(specs, head, "specifications/BRD-1/PRD-1-01/proposal.md")
     prop = os.path.join(brd, "proposal.md")
     _put(prop, "# Umbrella\n")
     rec = os.path.join(tmp, "rec.txt")
-    _put(rec, record(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], ref=head))
+    _put(rec, record(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], ref=head, included=both))
     stamp(prop, rec)
-    got = check(specs, prop, "BRD-1", ref=head)
+    got = check(specs, prop, "BRD-1", ref=head, working_copy=True)
     assert got["current"] is True and got["included"] == ["PRD-1-01", "PRD-1-02"], got
     into = os.path.join(tmp, "landed")
-    out = land(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], head, into)
+    out = land(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-04"], head, into, included=both)
     root = "specifications/BRD-1/"
     assert out["differs"] == [root + "PRD-1-01/proposal.md"], out
     assert out["not_landed"] == [root + "PRD-1-04/brd-link.md"], out
@@ -953,7 +974,7 @@ def case_an_umbrella_at_the_ref(tmp):
     assert _read(os.path.join(into, "PRD-1-01", "prd.md")).startswith("---\ndepends_on"), "an included slice's prd.md is landed"
     assert root + "PRD-1-01/prd.md" in out["landed"], out
     try:
-        record(specs, brd, "BRD-1", ["PRD-9-01"], ref=head)
+        record(specs, brd, "BRD-1", ["PRD-9-01"], ref=head, included=both)
     except Unrunnable as e:
         assert "not a slice" in str(e), e
     else:
@@ -971,6 +992,168 @@ def case_a_ref_that_names_no_commit_cannot_run(tmp):
             assert "origin/nowhere" in str(e), e
         else:
             raise AssertionError("a ref naming no commit was accepted")
+
+
+def _git_in(cwd, data, *args):
+    return subprocess.run(["git", "-c", "user.name=selftest", "-c", "user.email=selftest@example.invalid", *args],
+                          cwd=cwd, check=True, capture_output=True, input=data).stdout
+
+
+def _crafted(specs, files, parent="HEAD"):
+    """A commit on top of parent whose tree is parent's plus files ({path: bytes}), built with git mktree so
+    a name git's own index refuses -- '..' among them -- can sit in it. Returns the commit."""
+    tree = {}
+    for path, data in files.items():
+        node, parts = tree, path.split("/")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = _git_in(specs, data, "hash-object", "-w", "--stdin").strip().decode()
+
+    def build(node, base):
+        lines = []
+        old = {}
+        if base:
+            for item in _git_in(specs, b"", "ls-tree", "-z", base).split(b"\0"):
+                if item:
+                    meta, name = item.split(b"\t", 1)
+                    old[name.decode("utf-8", "surrogateescape")] = meta.decode().split()
+        for name, (mode, kind, oid) in old.items():
+            if name not in node:
+                lines.append(b"%s %s %s\t%s" % (mode.encode(), kind.encode(), oid.encode(), os.fsencode(name)))
+        for name, sub in node.items():
+            if isinstance(sub, dict):
+                prior = old.get(name)
+                oid = build(sub, prior[2] if prior and prior[1] == "tree" else None)
+                lines.append(b"040000 tree %s\t%s" % (oid.encode(), os.fsencode(name)))
+            else:
+                lines.append(b"100644 blob %s\t%s" % (sub.encode(), os.fsencode(name)))
+        return _git_in(specs, b"\0".join(lines) + b"\0", "mktree", "-z").strip().decode()
+
+    base = _git(specs, "rev-parse", parent + "^{tree}").strip()
+    top = build(tree, base)
+    return _git_in(specs, b"", "commit-tree", top, "-p", parent, "-m", "crafted").strip().decode()
+
+
+def _refused(call, *words):
+    try:
+        call()
+    except Unrunnable as e:
+        for word in words:
+            assert word in str(e), (word, str(e))
+        return str(e)
+    raise AssertionError("accepted, where it must refuse: " + " ".join(words))
+
+
+def case_a_slice_only_the_ref_holds_is_never_recorded_as_included(tmp):
+    # I1: a checkout behind the default branch lacks a slice the commit holds; the walk never saw it
+    specs, brd = _brd(tmp)
+    _put(os.path.join(brd, "PRD-1-05", "brd-link.md"), "---\nkind: brd\nkey: PRD-1-05\nparent: BRD-1\n---\n")
+    _put(os.path.join(brd, "PRD-1-05", "proposal.md"), "p5\n")
+    head = _commit(specs)
+    shutil.rmtree(os.path.join(brd, "PRD-1-05"))  # the checkout as it stood before the slice landed
+    walk = (["PRD-1-03"], ["PRD-1-01", "PRD-1-02"])
+    for call in (lambda: record(specs, brd, "BRD-1", walk[0], ref=head, included=walk[1]),
+                 lambda: land(specs, brd, "BRD-1", walk[0], head, os.path.join(tmp, "x"), included=walk[1])):
+        _refused(call, "slices not checked out:", "PRD-1-05")
+    assert not os.path.exists(os.path.join(tmp, "x")), "nothing is landed for a walk the commit outran"
+    _refused(lambda: record(specs, brd, "BRD-1", walk[0], ref=head), "--included")
+    _refused(lambda: record(specs, brd, "BRD-1", [], ref=head, included=["PRD-1-01", "PRD-1-05"]),
+             "unsettled slices:", "PRD-1-02", "PRD-1-03")
+    _refused(lambda: record(specs, brd, "BRD-1", ["PRD-1-03", "PRD-1-02"], ref=head,
+                            included=["PRD-1-01", "PRD-1-02", "PRD-1-05"]), "PRD-1-02")
+    _refused(lambda: record(specs, brd, "BRD-1", walk[0], ref=head, included=walk[1] + ["PRD-1-05", "PRD-7-01"]),
+             "not a slice", "PRD-7-01")
+    got = _entries(record(specs, brd, "BRD-1", walk[0], ref=head, included=walk[1] + ["PRD-1-05"]), umbrella=True)
+    assert "PRD-1-05/proposal.md" in got, "named, a slice only the commit holds is recorded as the commit holds it"
+    _put(os.path.join(brd, "PRD-1-06", "brd-link.md"), "---\nkind: brd\nkey: PRD-1-06\nparent: BRD-1\n---\n")
+    out = land(specs, brd, "BRD-1", walk[0] + ["PRD-1-06"], head, os.path.join(tmp, "y"),
+               included=walk[1] + ["PRD-1-05"])
+    assert out["not_landed"] == ["specifications/BRD-1/PRD-1-06/brd-link.md"], "a slice carved on disk is listed"
+
+
+def case_a_slice_name_at_the_ref_is_held_to_the_class(tmp):
+    # I1 and M8: a name git's index refuses, put in a commit by mktree, never reaches a record or a landing
+    specs, brd = _brd(tmp)
+    _commit(specs)
+    link = b"---\nkind: brd\nparent: BRD-1\n---\n"
+    walk = (["PRD-1-03"], ["PRD-1-01", "PRD-1-02"])
+    into = os.path.join(tmp, "deep", "landed")
+    for name in ("..", "PRD 1-07", "x'y"):
+        bad = _crafted(specs, {"specifications/BRD-1/%s/brd-link.md" % name: link,
+                               "specifications/BRD-1/%s/proposal.md" % name: b"escaped\n"})
+        for call in (lambda: record(specs, brd, "BRD-1", walk[0], ref=bad, included=walk[1] + [name]),
+                     lambda: land(specs, brd, "BRD-1", walk[0], bad, into, included=walk[1] + [name])):
+            _refused(call, "addressing")
+        assert not os.path.exists(os.path.join(tmp, "deep")), "nothing is written"
+    # the guards behind the class: record refuses every path land refuses, and land never writes outside --into
+    for path in ("../proposal.md", "PRD-1-01/../../x.md", "./prd.md", "/etc/x.md", "a//b.md"):
+        _refused(lambda: _recordable([path]), "cannot record")
+    home = os.path.realpath(tmp)
+    for path in ("../x.md", "a/../../x.md"):
+        _refused(lambda: _landing(home, path), "outside --into")
+    assert _landing(home, "PRD-1-01/proposal.md") == os.path.join(home, "PRD-1-01", "proposal.md")
+
+
+def case_check_at_the_ref_reads_the_proposal_the_ref_holds(tmp):
+    # I3: a slice's currency is its proposal's record as the default branch holds it, never the working copy's
+    specs, brd = _brd(tmp)
+    s1 = os.path.join(brd, "PRD-1-01")
+    _put(os.path.join(s1, "prd.md"), "# PRD\n")
+    head0 = _commit(specs)
+    rec = os.path.join(tmp, "rec.txt")
+    _put(rec, record(specs, s1, None, [], ref=head0))
+    p1 = os.path.join(s1, "proposal.md")
+    stamp(p1, rec)
+    head = _commit(specs)
+    assert check(specs, p1, None, ref=head)["current"] is True
+    _put(p1, "p1, re-priced on no branch and not stamped\n")
+    got = check(specs, p1, None, ref=head)
+    assert got["basis"] == "content" and got["current"] is True, ("the working copy's record was read", got)
+    assert check(specs, p1, None, ref=head, working_copy=True) == {"basis": "none", "reason": "no-record"}, \
+        "--working-copy reads it"
+    assert check(specs, p1, None)["reason"] == "no-record", "no --ref: the working copy"
+    p2 = os.path.join(brd, "PRD-1-03", "proposal.md")
+    _put(p2, _read(p1))
+    assert check(specs, p2, None, ref=head) == {"basis": "none", "reason": "no-record"}, "the ref holds none"
+    os.remove(p2)
+    assert check(specs, p2, None, ref=head) == {"basis": "none", "reason": "no-record"}
+    # the umbrella: each included slice's record is read as the commit holds it (mutation M7 reads the file)
+    prop = os.path.join(brd, "proposal.md")
+    _put(prop, "# Umbrella\n")
+    _put(rec, record(specs, brd, "BRD-1", ["PRD-1-03"], ref=head, included=["PRD-1-01", "PRD-1-02"]))
+    stamp(prop, rec)
+    got = check(specs, prop, "BRD-1", ref=head, working_copy=True)
+    assert got["current"] is True and got["stale_slices"] == {} and got["unrecorded_slices"] == ["PRD-1-02"], got
+    assert check(specs, prop, "BRD-1", ref=head) == {"basis": "none", "reason": "no-record"}, "the umbrella too"
+
+
+def case_a_name_that_is_not_utf8_at_the_ref(tmp):
+    # M4: only an input whose name is not UTF-8 stops the run; any other such name at the ref is passed over
+    specs, folder = _slice(tmp)
+    os.remove(os.path.join(folder, "grounding", "link.md"))
+    with open(os.fsencode(folder) + b"/notes-\xff.txt", "wb") as fh:
+        fh.write(b"not an input\n")
+    head = _commit(specs)
+    assert record(specs, folder, None, [], ref=head) == record(specs, folder, None, [])
+    with open(os.fsencode(folder) + b"/grounding/\xfe-grounding.md", "wb") as fh:
+        fh.write(b"an input\n")
+    head = _commit(specs)
+    os.remove(os.fsencode(folder) + b"/grounding/\xfe-grounding.md")
+    _refused(lambda: record(specs, folder, None, [], ref=head), "not UTF-8")
+    _refused(lambda: land(specs, folder, None, [], head, os.path.join(tmp, "x")), "not UTF-8")
+
+
+def case_land_names_a_symlink_at_the_ref_apart(tmp):
+    # M5: an input the default branch holds as a symlink is not unlanded: merging changes nothing
+    specs, folder = _slice(tmp)
+    _put(os.path.join(specs, "shared", "x.md"), "shared\n")
+    os.symlink(os.path.join("..", "..", "..", "..", "shared"), os.path.join(folder, "grounding", "ext"))
+    head = _commit(specs)
+    rel = os.path.relpath(folder, specs)
+    assert "grounding/ext/x.md" in slice_inputs(specs, folder), "the working tree reads through the link"
+    out = land(specs, folder, None, [], head, os.path.join(tmp, "x"))
+    assert out["not_regular"] == [rel + "/grounding/ext", rel + "/grounding/link.md"], out
+    assert out["not_landed"] == [], out
 
 
 def selftest():
@@ -1120,6 +1303,8 @@ def _recordable(paths):
             path.encode("utf-8")
         except UnicodeEncodeError:
             raise Unrunnable("cannot record %r: a file name that is not UTF-8 cannot sit in the record" % path)
+        if any(part in ("", ".", "..") for part in path.split("/")):
+            raise Unrunnable("cannot record %r: a path with an empty, '.' or '..' part leaves its folder" % path)
 
 
 def hash_ids(specs, inputs):
@@ -1187,18 +1372,29 @@ def _commit_at(specs, ref):
 
 class RefTree:
     """A folder as a commit holds it: {folder-relative path: blob id} over its regular files. A symlink
-    or a submodule at the commit is no file, so nothing is read through one."""
+    or a submodule at the commit is no file, so nothing is read through one: each is kept apart, in
+    others. The listing is read as bytes and each name decoded as the working tree's walk decodes one,
+    so a name that is not UTF-8 stops the run only where _recordable meets it -- an input's."""
 
     def __init__(self, specs, commit, folder):
         self.specs, self.commit = specs, commit
         rel = os.path.relpath(folder, specs).replace(os.sep, "/")
         self.prefix = "" if rel == "." else rel + "/"
-        self.files = {}
-        for item in _z(_git_out(specs, "ls-tree", "-r", "-z", commit, "--", "./" + self.prefix)):
-            meta, path = item.split("\t", 1)
-            mode, kind, oid = meta.split()
-            if kind == "blob" and mode in ("100644", "100755") and path.startswith(self.prefix):
-                self.files[path[len(self.prefix):]] = oid
+        self.files, self.others = {}, {}
+        prefix = os.fsencode(self.prefix)
+        listing = _git_out(specs, "ls-tree", "-r", "-z", commit, "--", "./" + self.prefix, binary=True)
+        for item in listing.split(b"\0"):
+            if not item:
+                continue
+            meta, raw = item.split(b"\t", 1)
+            mode, kind, oid = meta.decode("ascii").split()
+            if not raw.startswith(prefix):
+                continue
+            path = raw[len(prefix):].decode("utf-8", "surrogateescape")
+            if kind == "blob" and mode in ("100644", "100755"):
+                self.files[path] = oid
+            else:
+                self.others[path] = mode
 
     def raw(self, path):
         return _git_out(self.specs, "cat-file", "blob", self.files[path], binary=True)
@@ -1234,8 +1430,26 @@ def _ref_slice(tree, prefix=""):
             if path.startswith(prefix) and _ref_kind(path[len(prefix):])}
 
 
+def _in_class(name):
+    """workflows-core:addressing section 2's class, tested as that section's program tests it."""
+    try:
+        n = os.fsencode(name).decode("utf-8")
+    except UnicodeError:
+        return False
+    return (n != "" and ".." not in n and (n[0] == "_" or n[0].isalnum())
+            and all(c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in n))
+
+
 def _ref_slices(tree, brd_key):
-    names = sorted({path.split("/", 1)[0] for path in tree.files if BRD_LINK_RE.fullmatch(path)})
+    """The slices the commit holds: brd-proposal Phase 2's positive test, each folder holding a
+    brd-link.md held to the class before it is read -- as the walk holds the working tree's."""
+    names = sorted({path.split("/", 1)[0] for path in tree.files if BRD_LINK_RE.fullmatch(path)},
+                   key=os.fsencode)
+    for place, name in enumerate(names, 1):
+        if not _in_class(name):
+            raise Unrunnable("%s holds a folder under %s named outside workflows-core:addressing section 2's "
+                             "class -- place %d, in byte order, of the folders there holding a brd-link.md -- which "
+                             "may be a slice; rename it on that branch" % (tree.commit, tree.prefix or "./", place))
     return [name for name in names if _parent_in(tree.text(name + "/brd-link.md")) == brd_key]
 
 
@@ -1254,15 +1468,38 @@ def _ref_umbrella(tree, brd_key, unpriced):
     return out
 
 
-def _excluded_at(specs, folder, tree, brd_key, excluded):
-    """The excluded slices the ref holds no proposal.md for -- each watched through its own inputs --
-    once every name is checked against the slices the ref or the working tree holds. A slice carved
-    only in the working tree is accepted and gets no line: the ref holds nothing of it."""
-    at_ref = _ref_slices(tree, brd_key)
-    stray = sorted(set(excluded) - set(at_ref) - set(slices(folder, brd_key)))
+def _settle(folder, tree, brd_key, excluded, included):
+    """The excluded slices holding no proposal.md -- each watched through its own inputs -- once the
+    walk's two sets are checked against the slices the commit (tree, where there is one) and the
+    working tree hold: every name a slice, none in both sets, and every slice in one. A slice only the
+    commit holds is one the walk never saw, since it walks the working tree, so it cannot run. A slice
+    carved only in the working tree is accepted and gets no line at the commit: it holds nothing of it."""
+    at_ref = _ref_slices(tree, brd_key) if tree else []
+    on_disk = slices(folder, brd_key)
+    named = set(excluded) | set(included or ())
+    stray = sorted(named - set(at_ref) - set(on_disk))
     if stray:
-        raise Unrunnable("--excluded names a folder that is not a slice of %s: %s" % (brd_key, ", ".join(stray)))
-    return [name for name in excluded if name in at_ref and name + "/proposal.md" not in tree.files]
+        raise Unrunnable("--excluded or --included names a folder that is not a slice of %s: %s"
+                         % (brd_key, ", ".join(stray)))
+    if included is None:
+        if tree:
+            raise Unrunnable("--brd-key with --ref needs --included: the slices the walk included, so a slice "
+                             "the commit holds and the walk never saw is not recorded as included")
+    else:
+        both = sorted(set(excluded) & set(included))
+        if both:
+            raise Unrunnable("--included and --excluded both name %s" % ", ".join(both))
+        behind = sorted(set(at_ref) - set(on_disk) - named)
+        if behind:
+            raise Unrunnable("slices not checked out: %s holds slices of %s that the working tree lacks, so the "
+                             "walk never saw them -- %s" % (tree.commit, brd_key, ", ".join(behind)))
+        unsettled = sorted((set(at_ref) | set(on_disk)) - named)
+        if unsettled:
+            raise Unrunnable("unsettled slices: neither --included nor --excluded names %s of %s"
+                             % (", ".join(unsettled), brd_key))
+    if tree:
+        return [name for name in excluded if name in at_ref and name + "/proposal.md" not in tree.files]
+    return [name for name in excluded if not _plain_file(os.path.join(folder, name, "proposal.md"))]
 
 
 def _differs(specs, commit, paths):
@@ -1364,30 +1601,32 @@ def _baseline_input(specs, folder, baseline):
     return OUTSIDE_TOKEN, real
 
 
-def record(specs, folder, brd_key, excluded, baseline=None, ref=None):
+def _slice_sets(brd_key, excluded, included):
+    if excluded and not brd_key:
+        raise Unrunnable("--excluded needs --brd-key: only an umbrella excludes slices")
+    if included is not None and not brd_key:
+        raise Unrunnable("--included needs --brd-key: only an umbrella includes slices")
+
+
+def record(specs, folder, brd_key, excluded, baseline=None, ref=None, included=None):
     specs, folder = os.path.realpath(specs), os.path.realpath(folder)
     _under(specs, folder)
     if baseline and brd_key:
         raise Unrunnable("--baseline is a slice proposal's: an umbrella reconciles against no prior estimate")
-    if excluded and not brd_key:
-        raise Unrunnable("--excluded needs --brd-key: only an umbrella excludes slices")
+    _slice_sets(brd_key, excluded, included)
     commit, ids = _commit_at(specs, ref), {}
     if commit:
         # the folder's inputs as the commit holds them; the profile and the baseline stay the working tree's
         tree = RefTree(specs, commit, folder)
         if brd_key:
-            ids = _ref_umbrella(tree, brd_key, _excluded_at(specs, folder, tree, brd_key, excluded))
+            ids = _ref_umbrella(tree, brd_key, _settle(folder, tree, brd_key, excluded, included))
         else:
             ids = _ref_slice(tree)
         _recordable(ids)
         inputs = {}
         _add_profile(specs, inputs)
     elif brd_key:
-        stray = sorted(set(excluded) - set(slices(folder, brd_key)))
-        if stray:
-            raise Unrunnable("--excluded names a folder that is not a slice of %s: %s" % (brd_key, ", ".join(stray)))
-        unpriced = [name for name in excluded if not _plain_file(os.path.join(folder, name, "proposal.md"))]
-        inputs = umbrella_inputs(specs, folder, brd_key, unpriced)
+        inputs = umbrella_inputs(specs, folder, brd_key, _settle(folder, None, brd_key, excluded, included))
     else:
         inputs = slice_inputs(specs, folder)
     key = None
@@ -1398,46 +1637,57 @@ def record(specs, folder, brd_key, excluded, baseline=None, ref=None):
     return render(ids, set(excluded), key)
 
 
-def land(specs, folder, brd_key, excluded, ref, into):
+def _landing(home, path):
+    """Where a folder-relative path lands under --into; one that would land outside it cannot run."""
+    where = os.path.join(home, *path.split("/"))
+    if ".." in path.split("/") or os.path.commonpath([home, where]) != home:
+        raise Unrunnable("%s would land outside --into" % path)
+    return where
+
+
+def land(specs, folder, brd_key, excluded, ref, into, included=None):
     """Write each input the ref holds to <into>/<its folder-relative path> -- an umbrella's included
     slices' prd.md beside its set, which brd-proposal Phase 6 reads -- and name, relative to the specs
-    root, what landed, each working-tree input the ref holds no file for, and each landed input whose
-    working copy is absent or differs. A specs root that is no git work tree has no other copy:
-    nothing is written and nothing named."""
+    root, what landed, each working-tree input the ref holds nothing for, each entry the ref holds as
+    no regular file at a working-tree input's path or above it, and each landed input whose working
+    copy is absent or differs. A specs root that is no git work tree has no other copy: nothing is
+    written and nothing named."""
     specs, folder = os.path.realpath(specs), os.path.realpath(folder)
     _under(specs, folder)
-    if excluded and not brd_key:
-        raise Unrunnable("--excluded needs --brd-key: only an umbrella excludes slices")
+    _slice_sets(brd_key, excluded, included)
     commit = _commit_at(specs, ref)
     if not commit:
-        return {"commit": None, "landed": [], "not_landed": [], "differs": []}
+        return {"commit": None, "landed": [], "not_landed": [], "not_regular": [], "differs": []}
     tree = RefTree(specs, commit, folder)
     if brd_key:
-        at_ref = _ref_umbrella(tree, brd_key, _excluded_at(specs, folder, tree, brd_key, excluded))
+        at_ref = _ref_umbrella(tree, brd_key, _settle(folder, tree, brd_key, excluded, included))
         on_disk = umbrella_inputs(specs, folder, brd_key, [name for name in excluded
                                   if not _plain_file(os.path.join(folder, name, "proposal.md"))])
-        for name in _ref_slices(tree, brd_key):
-            if name not in excluded and name + "/prd.md" in tree.files:
+        for name in included:
+            if name + "/prd.md" in tree.files:
                 at_ref[name + "/prd.md"] = tree.files[name + "/prd.md"]
-        for name in slices(folder, brd_key):
-            if name not in excluded and _plain_file(os.path.join(folder, name, "prd.md")):
+            if _plain_file(os.path.join(folder, name, "prd.md")):
                 on_disk[name + "/prd.md"] = os.path.join(folder, name, "prd.md")
     else:
         at_ref, on_disk = _ref_slice(tree), slice_inputs(specs, folder)
     on_disk.pop(PROFILE_TOKEN, None)
     _recordable(at_ref)
     home = os.path.realpath(into)
-    for path in sorted(at_ref):
-        where = os.path.join(home, *path.split("/"))
-        if ".." in path.split("/") or os.path.commonpath([home, where]) != home:
-            raise Unrunnable("%s would land outside --into" % path)
+    landing = {path: _landing(home, path) for path in sorted(at_ref)}
+    for path, where in landing.items():
         os.makedirs(os.path.dirname(where), exist_ok=True)
         with open(where, "wb") as fh:
             fh.write(tree.raw(path))
+    # an input the working tree holds where the ref holds a symlink or a submodule -- at its path or a
+    # folder above it -- is not unlanded: no merge makes the ref hold a file there (section 15.1)
+    others = sorted(entry for entry in tree.others
+                    if any(path == entry or path.startswith(entry + "/") for path in on_disk))
+    covered = {path for path in on_disk for entry in others if path == entry or path.startswith(entry + "/")}
     own = tree.prefix
     return {"commit": commit,
             "landed": sorted(own + path for path in at_ref),
-            "not_landed": sorted(own + path for path in on_disk if path not in at_ref),
+            "not_landed": sorted(own + path for path in on_disk if path not in at_ref and path not in covered),
+            "not_regular": [own + entry for entry in others],
             "differs": sorted(_differs(specs, commit, {own + path: oid for path, oid in at_ref.items()}))}
 
 
@@ -1518,19 +1768,45 @@ def stamp(proposal, record_file, excluded=None):
     return {"written": new != text}
 
 
-def check(specs, proposal, brd_key, ref=None):
+def _blob_at(specs, commit, rel):
+    """The bytes of the regular file the commit holds at the specs-relative path, or None."""
+    listing = _git_out(specs, "ls-tree", "-z", commit, "--", "./" + rel, binary=True)
+    for item in listing.split(b"\0"):
+        if item:
+            mode, kind, oid = item.split(b"\t", 1)[0].decode("ascii").split()
+            if kind == "blob" and mode in ("100644", "100755"):
+                return _git_out(specs, "cat-file", "blob", oid, binary=True)
+    return None
+
+
+def check(specs, proposal, brd_key, ref=None, working_copy=False):
+    """With a commit, the record read is the one the commit holds at the proposal's path, as every
+    input is -- a proposal no merge carried has none there -- unless working_copy names the proposal a
+    run wrote and has not handed off, whose record is its working copy's."""
     specs, proposal = os.path.realpath(specs), os.path.realpath(proposal)
-    return _check_text(specs, os.path.dirname(proposal), _read(proposal), brd_key, ref, None)
+    folder = os.path.dirname(proposal)
+    commit = _commit_at(specs, ref)
+    if not commit or working_copy:
+        return _check_text(specs, folder, _read(proposal), brd_key, commit)
+    _under(specs, folder)
+    rel = os.path.relpath(proposal, specs).replace(os.sep, "/")
+    raw = _blob_at(specs, commit, rel)
+    if raw is None:
+        return {"basis": "none", "reason": "no-record"}
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise Unrunnable("%s at %s is not UTF-8 text" % (rel, commit))
+    return _check_text(specs, folder, text, brd_key, commit)
 
 
-def _check_text(specs, folder, text, brd_key, ref, commit):
+def _check_text(specs, folder, text, brd_key, commit):
     found = parse(text, umbrella=brd_key is not None)
     if found["status"] == "no-record":
         return {"basis": "none", "reason": "no-record"}
     if found["status"] == "unreadable":
         return {"basis": "none", "reason": "unreadable", "detail": found["detail"]}
     _under(specs, folder)
-    commit = commit or _commit_at(specs, ref)
     tree = RefTree(specs, commit, folder) if commit else None
     unpriced = []
     if brd_key:
@@ -1576,7 +1852,7 @@ def _check_text(specs, folder, text, brd_key, ref, commit):
             if tree:
                 if name + "/proposal.md" not in tree.files:
                     continue  # its proposal.md is listed as removed already
-                own = _check_text(specs, os.path.join(folder, name), tree.text(name + "/proposal.md"), None, None, commit)
+                own = _check_text(specs, os.path.join(folder, name), tree.text(name + "/proposal.md"), None, commit)
             elif not _plain_file(path):
                 continue
             else:
@@ -1618,6 +1894,7 @@ def main(argv):
     rec.add_argument("--folder", required=True)
     rec.add_argument("--brd-key")
     rec.add_argument("--excluded", default="")
+    rec.add_argument("--included")
     rec.add_argument("--baseline")
     rec.add_argument("--ref")
     stm = sub.add_parser("stamp")
@@ -1629,29 +1906,39 @@ def main(argv):
     chk.add_argument("--proposal", required=True)
     chk.add_argument("--brd-key")
     chk.add_argument("--ref")
+    chk.add_argument("--working-copy", action="store_true")
     lnd = sub.add_parser("land")
     lnd.add_argument("--specs", required=True)
     lnd.add_argument("--folder", required=True)
     lnd.add_argument("--brd-key")
     lnd.add_argument("--excluded", default="")
+    lnd.add_argument("--included")
     lnd.add_argument("--ref", required=True)
     lnd.add_argument("--into", required=True)
     args = parser.parse_args(argv)
+
+    def names(value):
+        return None if value is None else [name.strip() for name in value.split(",") if name.strip()]
+
     try:
+        if args.command in ("record", "land") and args.brd_key and args.included is None:
+            raise Unrunnable("--brd-key needs --included: the slices the walk included, comma-separated, "
+                             "--included \"\" where it included none")
         if args.command == "record":
-            excluded = [name.strip() for name in args.excluded.split(",") if name.strip()]
-            sys.stdout.write(record(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key, excluded,
-                                    args.baseline, args.ref))
+            sys.stdout.write(record(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key,
+                                    names(args.excluded), args.baseline, args.ref, names(args.included)))
         elif args.command == "stamp":
             excluded = None if args.excluded is None else [n.strip() for n in args.excluded.split(",") if n.strip()]
             print(json.dumps(stamp(_file(args.proposal, "--proposal"), _file(args.record, "--record"), excluded)))
         elif args.command == "land":
-            excluded = [name.strip() for name in args.excluded.split(",") if name.strip()]
-            print(json.dumps(land(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key, excluded,
-                                  args.ref, args.into), ensure_ascii=False))
+            print(json.dumps(land(_dir(args.specs, "--specs"), _dir(args.folder, "--folder"), args.brd_key,
+                                  names(args.excluded), args.ref, args.into, names(args.included)), ensure_ascii=False))
         else:
-            print(json.dumps(check(_dir(args.specs, "--specs"), _file(args.proposal, "--proposal"), args.brd_key,
-                                   args.ref), ensure_ascii=False))
+            # with --ref the proposal may be one no working tree holds, but its folder must be one
+            proposal = args.proposal if args.ref and not args.working_copy else _file(args.proposal, "--proposal")
+            _dir(os.path.dirname(os.path.abspath(proposal)), "--proposal's folder")
+            print(json.dumps(check(_dir(args.specs, "--specs"), proposal, args.brd_key, args.ref, args.working_copy),
+                             ensure_ascii=False))
     except Unrunnable as e:
         print("proposal-record: %s" % e, file=sys.stderr)
         return 2
