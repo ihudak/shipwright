@@ -7,7 +7,7 @@ paths:
 
 # Plugin updates — which plugins to update together (continued, 1.107.5 to 1.108.0)
 
-This file continues `.claude/rules/plugin-updates-coupling.md`, whose `paths:` it shares and whose rules bind it: the three bullets for `workflows-core` 1.107.5 — with `product-workflows` 3.94.5, `docs-workflows` 1.47.1 and `dev-workflows` 4.72.3 — moved here on 2026-12-04 to keep that file under 20,000 characters when it took the two bullets for `product-workflows` 3.98.0, since `.claude/rules/plugin-updates-coupling-history-8.md`, which holds the ones before them, would have stood above its own 20,000-character warning with the first of the three alone; the bullet for `workflows-core` 1.108.0 followed on 2026-12-07, when that file took the bullet for `workflows-core` 1.109.8. New bullets go to `plugin-updates-coupling.md`.
+This file continues `.claude/rules/plugin-updates-coupling.md`, whose `paths:` it shares and whose rules bind it: the three bullets for `workflows-core` 1.107.5 — with `product-workflows` 3.94.5, `docs-workflows` 1.47.1 and `dev-workflows` 4.72.3 — moved here on 2026-12-04 to keep that file under 20,000 characters when it took the two bullets for `product-workflows` 3.98.0, since `.claude/rules/plugin-updates-coupling-history-8.md`, which holds the ones before them, would have stood above its own 20,000-character warning with the first of the three alone. The bullet for `workflows-core` 1.108.0 — with `dev-workflows` 4.72.4, `docs-workflows` 1.47.2 and `product-workflows` 3.94.6 — followed them here on 2026-12-07, when that file took the bullet for `dev-workflows` 4.72.10. New bullets go to `plugin-updates-coupling.md`.
 
 ## Releases to update together
 
