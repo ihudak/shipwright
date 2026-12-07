@@ -333,17 +333,23 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
 
    It writes each input `<default-ref>` holds to its path relative to the folder under that
    directory — that file is its landed copy — and prints `commit`, the commit it read, which Phase 2's
-   record names, and three lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
-   a working-tree input the default branch holds no file for, print `Landed copy: <path> is not on
+   record names, and four lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
+   a working-tree input the default branch holds nothing for, print `Landed copy: <path> is not on
    the default branch — not read and not priced; merge it first for this proposal to price it`; for
-   each under `differs`, a landed input whose working copy is absent or other than the default
+   each under `not_regular`, an entry the default branch holds as a symbolic link or a submodule where
+   the working tree holds an input — at its path or a folder above it — print `Landed copy: the
+   default branch holds <path> as a symbolic link or a submodule, which is never priced (proposal
+   format §15.1) — commit the file itself for this proposal to price it`; for each under `differs`, a
+   landed input whose working copy is absent or other than the default
    branch's by `workflows-core:phase-handoff` §3.2's worktree test, which the script applies, print
    `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read
    and priced; merge the working copy first for this proposal to price it`. **No input's absence
    stops the run** — Phase 3 grades on what landed (*A tier input that has not landed*). The
    command failing — any non-zero exit — stops the run with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2),
    the directory removed first. The directory is removed, `command rm -rf -- "<the path mktemp
-   printed>"`, once Phase 9 is done, and by every stop after this step, before it reports.
+   printed>"`, at the head of Phase 10, once Phase 9's reviews and the edits they led to are done —
+   its unspent re-review offer included, since a re-review reads these copies too — and by every stop
+   after this step, before it reports.
 
 **`--baseline <path>` may sit outside `$SPECS_PATH`, and is read strictly read-only.** Nothing is
 copied, committed or rewritten. The reconciliation section cites a baseline under `$SPECS_PATH` by
@@ -720,10 +726,13 @@ Write the whole file as prose that is never hard-wrapped (`workflows-core:prose-
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" stamp --proposal "<the resolved folder's absolute path>/proposal.md" --record "<the record file Phase 2 printed>"
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<default-ref>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the resolved folder's absolute path>/proposal.md" --ref "<default-ref>" --working-copy
 ```
 
-`--ref` is omitted on a specs tree that is no git repository, as in Phase 2. The record holds the ids
+`--ref` is omitted on a specs tree that is no git repository, as in Phase 2. **`--working-copy` reads
+the record from the `proposal.md` this run just stamped**, which no merge has carried yet — without
+it `check --ref` reads the record of the proposal the default branch holds, as a sibling's check does
+(Phase 11) — while every input is still read as `<default-ref>` holds it. The record holds the ids
 Phase 2 took, so `check` returning `current: false` means an input moved while this run was pricing —
 the default branch, or the profile or the baseline where they stand: name each path it lists — changed, added or removed — in the final
 report, and say that the proposal will read as stale to `/product-workflows:brd-proposal` and to a
@@ -834,12 +843,20 @@ the counts, the survivors, the unverified findings, every dismissal with its rea
 prompt's answer: a triage that reports only survivors is indistinguishable from a reviewer that found
 less.
 
-**Then remove the landed copies' directory** (Phase 0 step 6), `command rm -rf -- "<the path mktemp
-printed>"`: no later phase reads a copy.
+**Every re-review this phase dispatches — after a `BLOCK`'s fix cycle, or taken at the unspent
+re-review offer before the handoff — is dispatched as step 2 dispatches the review, with the same
+`Sources:` line**, so it reads the copies the first review read, and so does every edit a review
+leads to. The landed copies' directory therefore stands until that offer is settled; Phase 10
+removes it.
 
 ---
 
 ## Phase 10 — Handoff
+
+**First — once the unspent re-review offer Phase 9 names is settled, taken, declined or never made,
+any re-review it dispatched triaged, and every edit Phase 9's reviews led to applied — remove the
+landed copies' directory** (Phase 0 step 6), `command rm -rf -- "<the path mktemp printed>"`: no
+step from here on reads a copy. On a specs tree that is no git repository step 6 made none.
 
 Invoke `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and run its §4.3 push-target probe, then present its §4.3 choice array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 
@@ -920,10 +937,12 @@ to `workflows-core:addressing` §2's class before any command names it, as §4.1
 container's slices, and one outside it counted as not current, never handed to the script, and named
 by its position, with its remedy, beside the option — has its `proposal.md`, and
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" check --specs "$SPECS_PATH" --proposal "<the sibling folder's absolute path>/proposal.md" --ref "<default-ref>"`,
-`--ref` omitted on a specs tree that is no git repository, returns `basis: content` with `current: true` — or, where it returns `basis: none` (a proposal
-written before the record existed, or one whose record does not parse), the times
+`--ref` omitted on a specs tree that is no git repository, returns `basis: content` with `current: true` — reading the record of the
+sibling's `proposal.md` as `<default-ref>` holds it, the copy `/product-workflows:brd-proposal` rolls up, never its working copy —
+or, where it returns `basis: none` (a proposal written before the record existed, one whose record does not parse, or one
+`<default-ref>` does not hold, which `/product-workflows:brd-proposal` Phase 2's time rule finds `undecidable`), the times
 `/product-workflows:brd-proposal` Phase 2 records show it is not older than that sibling's `prd.md`,
-`decisions.md` or `grounding/`. A time that cannot be ordered (a tie, a shallow clone), and a `check`
+`decisions.md` or `grounding/`. A time that cannot be ordered (a tie, a shallow clone, a proposal `<default-ref>` does not hold), and a `check`
 that cannot run (any non-zero exit), count as not current here, so the option stands for it — this phase never
 stops the run. **That reads the sibling's `priced-against` record and nothing else of its
 proposal** — no figure, no section — the one record-only read the census at the top of this file

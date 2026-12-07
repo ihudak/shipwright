@@ -24,8 +24,9 @@ B68, the proposal commands' share in this plugin. **What changes for you.** Noth
 
 ### Fixed
 
-- **`references/phase-handoff.md` §5 rule 2** named no ref read of `/prd-proposal`'s or `/brd-proposal`'s; one sentence each now says which inputs each reads, and from which copies, `/prd-proposal`'s gate on `prd.md` deciding only whether the run goes on.
+- **`references/phase-handoff.md` §5 rule 2** named no ref read of `/prd-proposal`'s or `/brd-proposal`'s; one sentence each now says which inputs each reads, and from which copies, `/prd-proposal`'s gate on `prd.md` deciding only whether the run goes on, and a third that `/brd-proposal`'s walk and `/prd-proposal`'s offer of a sibling read a slice's `priced-against` record from the proposal `<default-ref>` holds.
 - **§4.0's `interview/customer-questions.md` and `code-defect-log.md` rows** named `/prd-proposal`'s defect sweep and `proposal-reviewer` among the readers, and the second called every read beyond `/brd-package`'s gate a plain worktree read. Both now name the proposal commands' reads — the open-items sweep and `/brd-proposal`'s container sweep among them — as reads of `<default-ref>`'s copy.
+- **§4.0's root `coverage-ledger.md` row** (pre-existing) named `/brd-intake` and `/brd-split` alone; it now names `/brd-proposal`'s Phase 7 and `proposal-reviewer`'s check 9, each a read of `<default-ref>`'s copy.
 - **`reference-parts/phase-handoff/require-on-main.md`**, generated from the reference, carries §5 rule 2's new sentences.
 
 Released with `product-workflows` 3.98.5; see `.claude/rules/plugin-updates-coupling.md`.
