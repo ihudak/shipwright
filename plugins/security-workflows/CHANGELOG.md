@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.12] — 2026-12-07
+
+### Fixed
+
+- **`docs/README.md`** *Status* said this plugin ships two scripts, `register.py` and the capped-call helper. It ships three (`ls plugins/security-workflows/scripts/*.py`): the page now names its copy of `workflows-core`'s run-folder helper too, which its scan calls. Page only; nothing a run does or prints changes, and this release needs no other plugin's, nor any other plugin's it.
+
 ## [0.13.11] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`
