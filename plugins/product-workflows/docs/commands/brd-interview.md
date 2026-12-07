@@ -323,6 +323,18 @@ parent's defect log where Phase 10 wrote a resolution into it.
   the same key, which accepts the folder, then — once its handoff is merged, since both gate
   `prd.md` on the default branch — [`/create-ard`](create-ard.md) or [`/specify`](specify.md); where it holds its PRD under its file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD. Such a folder carries neither a coverage ledger nor an inventory,
   so it is no BRD container, and [`/brd-intake`](brd-intake.md) refuses to re-run over it (`BRD_INTAKE_NOT_A_BRD`).
+- **The design findings, the inventory and the ledger as the default branch holds them.** The run
+  writes none of the three and its grounding gate covers none of them, so from Phase 0 step 6a on it
+  reads each only as the specs repo's default branch holds it — every later gate, question source
+  and the lineage record included — printing a `Landed copy:` line for one your working tree holds
+  differently or alone. A design-grounding file the default branch lacks is read nowhere, so no
+  `[G]` is answered from it; an inventory or ledger your folder holds and the default branch does
+  not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files, since there is no
+  landed claim list or allocation to interview against: land the `/brd-split` or `/prd-ground`
+  handoff that wrote them, and re-run. Every other slice's question set and register, with the
+  round records beside each, are read the same way, so an answer applied from a sibling's decision
+  and a defect counted as asked there rest on what has landed. On a specs tree that is no git
+  repository the folder's own files are read, with no line and no stop.
 - **Every finding verified.** A finding with no recorded verifier outcome is not evidence, and a
   decision's `evidence` list is a list of findings — so any such finding on file stops the run with
   `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that is on the default branch and records **no**
@@ -335,8 +347,9 @@ parent's defect log where Phase 10 wrote a resolution into it.
   here than anywhere else on the route: every `[G]` is answered from the findings and from nothing
   else, so such a finding freezes a `[VD#n]` against whichever half the run happened to read, and
   [`/brd-package`](brd-package.md) then puts that decision in front of the customer.
-- **A fully-allocated coverage ledger.** Any row still `unallocated` stops the run with
-  `BRD_INTERVIEW_UNALLOCATED`, naming `/brd-split` as the fix.
+- **A fully-allocated coverage ledger.** Any row still `unallocated` on the default branch's copy
+  stops the run with `BRD_INTERVIEW_UNALLOCATED`, naming `/brd-split` as the fix, or merging the
+  handoff of the run that already allocated it.
 - **At least one row this BRD is answerable for.** A slice every one of whose ledger rows is an
   orphan row — every claim it made withdrawn by its parent's walk, the row now covered by another BRD
   or given a fate the parent settled — kept none of its requirements, so it has nothing of its own to

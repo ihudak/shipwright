@@ -19,8 +19,8 @@ wrote only where it writes into it. Nothing gates on this command's own inventor
 all: `/brd-split`, run on the root, reads both from the working tree and stops on what they contain
 rather than on where they have been merged. Every command after that gates on a later hop
 (`/prd-ground` on the slice's own ledger `/brd-split` copied, `/brd-split` again on `/prd-ground`'s
-findings, `/brd-interview` on those findings — it reads the ledger from the working tree for its
-allocation gate — `/brd-package` on `/brd-interview`'s register, and `/brd-reconcile` on
+findings, `/brd-interview` on those findings — it reads the ledger as the default branch holds it
+for its allocation gate — `/brd-package` on `/brd-interview`'s register, and `/brd-reconcile` on
 `/brd-package`'s sent prompt). The exception is this command's defect log, which two commands write
 into. Each slice's [`/brd-reconcile`](brd-reconcile.md) writes its defect resolutions into
 `brd/brd-defect-log.md`, so it gates on that log too, before it confirms any answer from the
