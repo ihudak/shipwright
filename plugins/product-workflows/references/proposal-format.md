@@ -32,7 +32,8 @@ whether to offer pricing it, and stops nothing.
 ## 1. What this format governs, and the two quantities it must never conflate
 
 An effort proposal states **what human delivery time a requirement set will take, in hours** — by
-work package, by role, as a range, with an argument for the number that resolves to records on disk.
+work package, by role, as a range, with an argument for the number that resolves to records on the specs repository's default
+branch.
 
 **The family already measures a different quantity called "cost".** `workflows-core:cost-emission`
 records **model spend in USD** for a run of a command. The two are unrelated, and no sentence in
@@ -161,6 +162,12 @@ every question a verified finding settled leaves a register holding its header l
 
 **The tier caps confidence; it never sets it.** Range width is computed bottom-up from per-package
 confidence (§6). The tier is a ceiling: evidence can only push a package lower.
+
+**What the folder holds is what the specs repository's default branch holds of it** (§15.1): a
+grounding file, a register, a round, an `ard.md` or a `specification.md` only the working tree holds
+grades as absent, and one whose working copy differs is graded as the default branch holds it — a
+proposal prices what landed. A folder whose tier inputs have not landed grades tier 1, and the run
+says why rather than stopping.
 
 **Both tables above are read over a `PRD-` folder.** A `BRD-` container holds no `prd.md`, `ard.md`
 or `specification.md` of its own — those are authored in the slices under it — so an umbrella's tier
@@ -320,8 +327,8 @@ option.
 if read at face value, with no correctness, completeness or enforcement obligation. It is the anchor
 that makes the real number legible — without it the driver table has no subject.
 
-**Every driver cites evidence from a closed set of three classes**, each resolving to something on
-disk an independent reader can open:
+**Every driver cites evidence from a closed set of three classes**, each resolving to something an
+independent reader can open on the specs repository's default branch (§15.1):
 
 1. a **verified grounding finding** — `[CG#n]` or `[DG#n]`, carrying the verifier outcome without
    which `workflows-core:grounding-format` says it is not evidence, cited with the `file:line` the
@@ -532,10 +539,10 @@ the umbrella over it.
 
 **Whether a proposal is current is decided by content, not by time.** Every `proposal.md` either
 command writes ends with one HTML comment recording the git blob id of every input the run priced,
-and a later reader compares those ids with the inputs on disk. A time — a commit's or a file's —
-records no version: an input edited locally is newer only than its own last commit, a squash merge
-can carry a proposal and the change it never priced in one commit, and a shallow clone gives every
-file one time. **A proposal written before this record existed carries none**, and
+and a later reader compares those ids with the inputs as the specs repository's default branch holds
+them. A time — a commit's or a file's — records no version: a commit time says when a change landed,
+never whether a proposal landed after it priced it, a squash merge can carry a proposal and the
+change it never priced in one commit, and a shallow clone gives every file one time. **A proposal written before this record existed carries none**, and
 `commands/brd-proposal.md` Phase 2 decides it by the times it always did, over `prd.md`,
 `decisions.md` and `grounding/` alone.
 
@@ -557,9 +564,17 @@ file one time. **A proposal written before this record existed carries none**, a
 | `$SPECS_PATH/.dev-workflows/proposal-profile.yml` | productivity basis, roles, calendar, engagement model |
 | the `--baseline` file, where one was given | section 22's reconciliation to a prior estimate |
 
-**A symlink counts as the file or directory it points at** — the pricing reads through it, so the
-record does too — and a dangling one is no input; a directory reached twice through links is walked
-once, by the path a sorted walk meets first, and a link up to the folder or above it is not followed.
+**Every input in both sets but the profile and the baseline is the copy the specs repository's
+default branch holds** — the only copy either command reads (`commands/prd-proposal.md` Phase 0
+step 6, `commands/brd-proposal.md` Phases 3 and 5), since a proposal goes to a customer and prices
+what landed. An input only the working tree holds is no input, and one whose working copy differs is
+recorded as the default branch holds it. The profile and the baseline are read and recorded where
+they stand. **At the default branch a symlink is no file**, so nothing is read through it and it is
+no input. **On a specs tree that is no git repository** there is no other copy: the files are read
+and recorded as they stand, a symlink counting as the file or directory it points at — the pricing
+reads through it, so the record does too — a dangling one being no input, a directory reached twice
+through links walked once, by the path a sorted walk meets first, and a link up to the folder or
+above it not followed.
 **The `--baseline` file is recorded by where it sits**, on a line flagged `baseline`: inside the
 folder by its folder-relative path, so a moved folder keeps it; elsewhere under `$SPECS_PATH` by its
 `$SPECS_PATH/` path; outside it as `<outside>` — its id recorded, its path not, since a local path
@@ -572,7 +587,7 @@ It may never be the folder's own `proposal.md` or `proposal-brief.md`, which the
 
 | Input | What a change to it means |
 |---|---|
-| `<slice>/brd-link.md`, for every slice `commands/brd-proposal.md` Phase 2 enumerates | a slice carved or removed since |
+| `<slice>/brd-link.md`, for every slice `commands/brd-proposal.md` Phase 2's positive test finds | a slice carved or removed since |
 | `<slice>/proposal.md`, for every slice holding one, included or excluded | a slice re-priced since, or one excluded then and priced since |
 | `coverage-ledger.md`, the root ledger | the coverage statement (§14) |
 | `code-defect-log.md`, every `.md` file under `grounding/` and every `self-review-<YYYYMMDD>.md` in the BRD folder itself, read as a slice's are | the container's own defect sources, which `commands/brd-proposal.md` Phase 6 step 3 sweeps |
@@ -601,13 +616,22 @@ coverage-ledger.md <id>
 
 That one is an umbrella's; a slice's has the same shape over its own set, and never an `excluded`.
 **The block is the last thing in the file** — only whitespace may follow it — and holds one line per
-input present when the run recorded: the path as §15.1 writes it, one space, and the id
-`git hash-object` gives the file's content — 40 lowercase hexadecimal characters, or 64 in a
+input present when the run recorded: the path as §15.1 writes it, one space, and the file's git
+blob id — the one the default branch's commit holds it under, or, for the profile, the baseline and
+every input on a specs tree that is no git repository, the one `git hash-object` gives the file's
+content — 40 lowercase hexadecimal characters, or 64 in a
 repository using SHA-256 objects — sorted by path in byte order. **In an umbrella's record an excluded
 slice's `brd-link.md` line ends ` excluded`**, which is how a later reader knows which slices the
 umbrella included; that word appears on no other line. The id is git's because inside a repository
 `hash-object` applies the clean filters a commit would — a CRLF and an LF checkout of one file hash
-alike — and outside one it still runs. The paths are folder-relative so a folder moved with `git mv`
+alike — and outside one it still runs. **A record an earlier release took from the working tree
+therefore reads current against an unchanged default branch**, with two exceptions, each read as
+`changed` until the proposal is re-priced once: a file committed with CRLF line endings while
+`core.autocrlf` was `true` or `input`, which `hash-object` read with LF endings and so to another id,
+and a working copy a filter driver had smudged, recorded once that driver was gone from the
+configuration. An input such a
+record took through a symlink, or from a working copy no merge carried, reads `removed` or `changed`
+for the same reason. The paths are folder-relative so a folder moved with `git mv`
 keeps its record; the profile, which sits outside every folder, keeps its literal `$SPECS_PATH/`
 prefix, as does a baseline elsewhere under the specs root, and one outside it is `<outside>` (§15.1). **An HTML comment** because a proposal is a document a vendor sends a customer: it is
 invisible wherever the markdown renders, archived with the revision it belongs to (§2), and committed
@@ -622,15 +646,17 @@ unreadable.
 
 **One bundled script computes, writes and compares the record, and nothing else does**:
 `${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py`, Python standard library only, self-tested in CI.
-Enumerating §15.1, hashing, sorting and parsing are exactly what a run re-deriving them from prose
-gets subtly wrong, so **no run computes, copies or edits an id itself**.
+Enumerating §15.1, listing what the default branch holds, hashing, sorting and parsing are exactly
+what a run re-deriving them from prose gets subtly wrong, so **no run computes, copies or edits an id
+itself**, and no run enumerates the copies it reads.
 
 | Subcommand | What it does | Run by |
 |---|---|---|
-| `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>]` | prints a slice's record for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
-| `record … --brd-key <KEY> [--excluded <slice-dir>,…]` | prints an umbrella's, the excluded slices marked | `/brd-proposal`, end of Phase 5 |
+| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed` and `differs` paths, relative to `$SPECS_PATH`, `differs` by `workflows-core:phase-handoff` §3.2's worktree test; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
+| `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
+| `record … --brd-key <KEY> [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
-| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>]` | compares the record with the inputs on disk | the authoring phase; `/brd-proposal` Phase 2; `/prd-proposal` Phase 11 |
+| `check --specs <SPECS_PATH> --proposal <proposal.md> [--brd-key <KEY>] --ref <default-ref>` | compares the record with the inputs the ref's commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, with the inputs on disk | the authoring phase; `/brd-proposal` Phase 2; `/prd-proposal` Phase 11 |
 
 `check` prints `basis: content` with `current` and the `changed`, `added` and `removed` paths — an
 umbrella's adding the `included` and `excluded` slices its record names, `stale_slices` (each included
@@ -639,25 +665,28 @@ slice whose own record reads stale, with why — which also makes `current` fals
 `unverifiable_slices` (each included slice's own `unverifiable`), and on a slice's, `unverifiable` where
 its baseline cannot be compared here — or `basis: none` with
 `reason: no-record`, or `reason: unreadable` and a `detail`. **Exit 0 whenever it ran**: a stale or
-recordless proposal is a result, not a failure. Exit 2 when it could not run, the cause on stderr.
+recordless proposal is a result, not a failure. Exit 2 when it could not run — a `--ref` naming no
+commit among the causes — the cause on stderr.
 A caller treats any non-zero exit as could-not-run: a missing `python3` exits otherwise.
 
 ### 15.4 When the ids are taken
 
 **Once, when pricing begins, and never again for the same proposal.** `record` writes the block to a
 temp file (`command mktemp`, never inside a repository) — `/prd-proposal` at the end of Phase 2, once
-the profile is settled and before Phase 3 reads the folder; `/brd-proposal` at the end of Phase 5,
-once the walk has settled which slices are excluded and the profile is settled, and before Phase 6
-reads a slice's figures. The authoring phase stamps that file's block and runs `check`: where an
-input moved while the run was pricing, the record still holds the ids the run began from, so the
+the profile is settled and before Phase 3 reads the landed copies; `/brd-proposal` at the end of
+Phase 5, once the walk has settled which slices are excluded and the profile is settled, and before
+Phase 6 reads a slice's figures — each at the commit its landed copies came from, so the record names
+exactly the copies the run reads. The authoring phase stamps that file's block and runs `check`
+against the default branch: where it, the profile or the baseline moved while the run was pricing, the record still holds the ids the run began from, so the
 proposal reads as stale at once and the final report names each moved input. A record of later ids
 would claim the run priced content it may only partly have seen.
 
 ### 15.5 What current means
 
 **A slice's proposal is current** where `check` returns `basis: content` and `current: true`, and
-**stale** where it returns `current: false`, each path it lists being why. The working-tree content
-counts, committed or not: a re-run prices what is on disk. Where `check` returns `basis: none`,
+**stale** where it returns `current: false`, each path it lists being why. **What the default
+branch holds counts, and a working copy no merge carried does not**: a re-run prices what landed, so
+every caller passes `check` the default branch as `--ref`. Where `check` returns `basis: none`,
 `commands/brd-proposal.md` Phase 2's time rule decides.
 
 **An umbrella is current** where `check --brd-key` returns `current: true` — which the script already

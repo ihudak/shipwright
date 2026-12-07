@@ -43,7 +43,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/harvest-decisions`](commands/harvest-decisions.md) — harvest every merged ARD's decisions into the team architecture knowledge base `/create-ard`, `/specify` and `/dev-workflows:design` ground on.
 - [`/promote-decisions`](commands/promote-decisions.md) — rank the team's decisions and the ADRs teams depart from, draft the organisation ADRs the architect picks, and record the outcome on the records.
 - [`/idea`](commands/idea.md) — refine a raw prompt or a markdown file — a note, a saved community post, product feedback or an existing PRD — into a one-page idea brief.
-- [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on disk.
+- [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on the specs repository's default branch.
 - [`/specify`](commands/specify.md) — author an org-standard specification for one item through a relentless grill.
 - [`/update-prd`](commands/update-prd.md) — refresh an existing Product Requirements Document.
 - [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and the notes other commands left, its IDs kept.
