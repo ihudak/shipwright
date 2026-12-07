@@ -162,8 +162,11 @@ sweep alone would have left the other paths open, which is exactly how the secon
 exist.
 
 **What is *not* covered, deliberately:** every artifact inside the BRD folder this run was given.
-Those are gated once, in the *Resolve inputs and gate the sent package* phase, and re-gating each
-write would re-ask a question already answered.
+Of them, the interview's question set, round records and register, and the coverage ledger, are
+gated once, before anything is written into them, in the *Resolve inputs and gate the sent package*
+phase — in contract mode the first three by *Contract mode*'s gate, and otherwise by that phase's
+step 6d, which gates the ledger in either mode and says what a run adopting a stopped run's pass
+leaves ungated — and re-gating each write would re-ask a question already answered.
 
 ---
 
@@ -187,14 +190,14 @@ write would re-ask a question already answered.
 - **in contract mode**, in `interview/customer-questions.md` and an `interview/round-<N>.md`, each appended and none changed: a `- **State:** answered by the customer — [CD#n]` line beneath the question a `- **Frozen:**` entry answers, naming that entry's id, where its record passes the field test; and a round's `Status: closed <YYYYMMDD> — …` line, the round record's last, dated the date of a reconciliation record holding an adopted pass, where every question of the round holds a terminal disposition once the lines this test takes are counted — the state in which *Freeze the customer decisions* writes it. A `- **State:** answered by the customer — nothing frozen: …` line is not among them: *Resolve the defects the review settled* writes it where every requirement defect of an entry with no record of its own reads `withdrawn`, a closing that turns on the whole log and on that entry's records, which no test re-derives. Nor is a `- **State:** held for the customer — held again: …` line, which that phase writes where a defect of such an entry reads `open` again, on the same reading;
 - **in either mode**, in the parent's `brd/brd-defect-log.md`: an entry's row changed in its `resolution` cell alone, from `open`, as HEAD's copy reads it — or from `withdrawn` there, where an adopted pass's `- **Resolved:** [DEF#n] — open` line records that entry put back (*Resolve the defects the review settled*, *Put back a withdrawal no answer still stands on*) — to exactly the cell one of the adopted passes' `- **Resolved:** [DEF#n] — <cell>` lines records for that entry's `[DEF#n]` — the last such line, or an earlier one where each line after it records a cell never written, the run cut off between a line and its cell (*Each cell's line goes on this run's open pass before the cell*); on a put-back, the `open` itself, or a resolution a later line records over it. The entry may be raised on a row this slice does not hold — a defect is put to the slice holding the lowest-numbered live row it joins, which may be a row it only `names` (`/product-workflows:brd-interview`) — so the line, the one cell changed and HEAD's `open`, or HEAD's `withdrawn` beside a recorded `open`, are what confine the take to what the stopped run wrote. *Resolve the defects the review settled* writes that line before each cell it writes — a `resolved-by`, a `customer-amended`, a `withdrawn` and a put-back's `open` alike — so the test reads what the stopped run wrote off its pass, and reads no register for it. It takes a put-back's cells on its lines' word, as it takes every other: it does not test again whether the grounds the stopped run found gone are gone, which this run's own *Resolve the defects the review settled* does not test again for that pass's line either. In contract mode a `resolved-by: <BRD-KEY>/[CD#n]` cell is taken only where `[CD#n]` is also one of the adopted passes' `- **Frozen:**` records that passes the field test, as before — or, for a cell recorded after that entry's `open` line, a put-back's resolution, where `[CD#n]` is the first in target order of the working copy's records reading `decided` whose `settles` names that `[DEF#n]`, leaving out the adopted passes' `- **Frozen:**` records and every record whose lines HEAD's `decisions.md` does not hold unchanged: the choice *Put back a withdrawal no answer still stands on* makes at its step 6, over the register it reads, re-derived from records the stopped run did not write. **An adopted pass carrying no `- **Resolved:**` line** — one opened before 3.96.0, which records none, or one that stopped before that phase wrote anything — has its `resolved-by` cells read by its records instead: a cell changed from `open` to `resolved-by: <BRD-KEY>/[CD#n]`, where `[CD#n]` is, of that pass's `- **Frozen:**` records — in contract mode those that pass the field test, in review mode those *Confirm every candidate* counts as written (*A listed entry was not written*), as `decisions.md` holds them — read `decided` and name that entry's `[DEF#n]` in their `settles`, the first in that phase's target order. A `withdrawn` or `customer-amended` cell, which such a pass records nowhere, is not among them.
 
-**Review mode has no field test.** A record frozen from a returned review takes its `statement`, `chosen` and `argumentation` from what the operator confirmed or corrected (*Confirm every candidate*), and no file on record gives them again; nor does review mode gate `decisions.md`. Its log test needs no record: a `- **Resolved:**` line records the cell itself. Only for a pass carrying no such line does it fall back on the adopted records as the register's working copy holds them, from which *Resolve the defects the review settled* would write the very `resolved-by` cells that fallback takes — so taking them trusts the register no further than every review-mode run already does.
+**Review mode has no field test.** A record frozen from a returned review takes its `statement`, `chosen` and `argumentation` from what the operator confirmed or corrected (*Confirm every candidate*), and no file on record gives them again; nor does a review-mode run that adopts a pass gate `decisions.md` (Phase 0 step 6d). Its log test needs no record: a `- **Resolved:**` line records the cell itself. Only for a pass carrying no such line does it fall back on the adopted records as the register's working copy holds them, from which *Resolve the defects the review settled* would write the very `resolved-by` cells that fallback takes — so taking them trusts the register no further than that run already does, writing into it ungated.
 
 **The field test, in contract mode.** A record a `- **Frozen:**` entry lists is the pass's own only where it is, field for field, the record its freeze writes from what is on file. Contract mode mints every record it freezes, and *Freeze the customer decisions* takes each field from a source this run can read again, so re-derive each and compare it with the record in the working copy, value for value as YAML reads the field:
 
 - `id`: the id the `- **Frozen:**` entry gives;
 - `statement`, `chosen`, `argumentation` and `contract_source`, from the entry of the contract-answer record the pass is over that sits under the heading of the question the `- **Frozen:**` entry answers: its `- **Statement:**` value; its `- **Chosen:**` value, qualified as `options_considered` is, or, where that reads `outside the options`, `outside the options: ` followed by the passage; the passage in its fence, verbatim, and nothing else; and its `- **Document:**` value, its `- **Version or date:**` value — `""` where that reads `none stated` — and its `- **Location:**` value, in that order;
 - `options_considered`, `evidence`, `defects`, `settles`, `altitude` and `round`, from that question's entry in `interview/customer-questions.md`, as that phase's table takes each: the options listed under the question, `["yes", "no"]` where none is listed, a `[BR#n]` this slice does not claim written `<PARENT-KEY> [BR#n]`; the ids on its `- **Findings:**` line, `[]` where it reads `none`; no `defects` field; the ids on its `- **Requirement defect:**` lines, and no `settles` field where it has none; its `- **Altitude:**` value; and the round its heading names;
-- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it as it now stands — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
+- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it as `<default-ref>` holds that file — the copy that phase reads (Phase 0 step 7b) — or, on a specs tree that is no git repository, as it now stands — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
 - `taken: contract`, `consumed_by: none`, and no `applied_from`.
 
 A value that differs, a field the record carries that this list does not give it, or one the list gives that it lacks, and the record fails. So does one for which any source cannot give its value mechanically: no entry of the contract-answer record under that heading; a question entry with no `- **Findings:**` or no `- **Altitude:**` line, written before 3.7.0, whose values that phase reads from its prose or decides; one naming a `[CDF#n]` anywhere, whose `defects` that phase would read from its prose; options it does not list as that phase reads a list; or a finding of the `evidence` that no grounding file holds. A record that fails takes none of its lines, nor any line the list of lines a pass records writing takes on its account.
@@ -351,7 +354,7 @@ Anything else in that difference — an edit by hand, another session's write, w
 
 6. **Gate the sent package on main — unless `--sent` supplied one.**
 
-   **In contract mode this step and steps 6a and 6b do not run**: no package is reconciled, and *Contract mode*'s gate takes their place, step 6c following it.
+   **In contract mode this step and steps 6a and 6b do not run**: no package is reconciled, and *Contract mode*'s gate takes their place, steps 6c and 6d following it.
 
    **In review mode the passes this run adopts are found first**, before anything else this step reads or asks, and on a `--sent` run too: *The passes a re-run adopts*, whose *An unfinished pass is found before the first gate* stops the run here or says which passes it adopts, whose test the ordinary gate below runs on each prompt where it adopts one, and whose *A review answered from sent material stays a `--sent` review* makes this a `--sent` run, from here on, where a pass over the review records its sent material.
 
@@ -685,8 +688,33 @@ EOF
    loop, and never take an answer for a state the gate did not find. *Cancel* stops the run before
    anything is written: `BRD_RECONCILE_PARENT_LOG_UNSETTLED: <path> — <what the gate reported>.
    Settle it, then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
+6d. **Gate what this run writes into in its own folder, before anything is written.** *Freeze the
+   customer decisions* writes into `decisions.md`, `interview/customer-questions.md` and the round
+   records `/product-workflows:brd-interview` wrote and handed off, and *Resolve the defects the
+   review settled* and *Update the coverage ledger* into `coverage-ledger.md`, each written over as
+   this checkout holds it. Written into while still off the default branch, any of them would stack
+   this run on work not yet landed, and land that work through this run's handoff, which declares
+   all four. So execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+   — in review mode against `interview/customer-questions.md`, then `decisions.md`, then every
+   `interview/round-<N>.md`, then `coverage-ledger.md`; in contract mode against `coverage-ledger.md`
+   alone, *Contract mode*'s gate having gated the other three — each where it is on disk, since a
+   slice never interviewed holds no question set and no round, and a `--sent` run admits one (step
+   2). Map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message)
+   and `unmanaged` → go on; any stopping row, or `absent` (row F), → stop on that file, before
+   anything is written, naming the concrete branch, pull request or repository state the gate
+   reported:
+   `BRD_RECONCILE_NOT_ON_MAIN: <path> — <what the gate reported>. This run writes into the slice's question set, round records, register and coverage ledger, and only once they are on <default>. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:prd-ground or /product-workflows:brd-split run, each of which writes this ledger; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, by committing it and landing it on <default> yourself; then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
+   **A run that adopts a stopped run's pass gates none of them here**: in review mode none of the
+   four, and in contract mode not the ledger, the other three being *Contract mode*'s gate's to
+   take by its field test. Review mode has no field test (*The passes a re-run adopts*), and not
+   every move a pass makes in the ledger is on a line of that pass — a `deferred-to` *Update the
+   coverage ledger* writes is on none — so no test can tell what the stopped run wrote into these
+   files from any other change, and a gate here would refuse the very re-run that finishes its pass.
+   A stopped run that had this step passed it before it wrote anything; a change made in these
+   files since is read and written over as it stands, as before this step existed.
 7. **Do not re-gate allocation, and do not re-gate the rounds.** Read `coverage-ledger.md` for the
-   rows this run may move and for the final report's ledger line, but do not gate on it:
+   rows this run may move and for the final report's ledger line, but do not gate on what it
+   allocates — step 6d gates it for landing alone:
    `/brd-interview` already refused to run against an unallocated ledger, `/brd-package` refused to
    build against an unsettled round, and neither the register nor the package could be on main
    without both gates having passed. A `--sent` run cannot lean on either — its package was not built
@@ -713,9 +741,47 @@ EOF
     *The lineage frontmatter*), and a register this run creates stays unrecorded until that command
     stamps it. Its error tokens are `BRD_RECONCILE_LINEAGE_FAILED` and
     `BRD_RECONCILE_UPSTREAM_STALE`.
-8. **Read the inputs the rest of the run works from**, from the resolved folder — **"the gated
-   folder" on the ordinary path; on a `--sent` run the folder was never gated, and step 6 says what
-   stood in for that**: `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
+7b. **Make the landed copies of what this run reads and never writes, before step 8 reads.**
+    `grounding/code-grounding.md`, `grounding/design-grounding.md` and `brd/brd-inventory.md` are
+    `/product-workflows:prd-ground`'s and `/product-workflows:brd-split`'s deliverables: this run
+    reads their findings' `horizon` for the will-change rule and their `[BR#n]` rows for every
+    requirement a review row or a record names, writes none of them — *Apply the required
+    corrections* refuses an edit under `grounding/` and to an inventory row — and no gate above
+    covers them. **Every read of the three from here on — step 8's and every later phase's, save *The
+    stale cross-reference sweep*'s, which reads every file under the parent as the tree holds it to
+    find what still asserts a superseded position — is of the file's landed copy, which this step
+    settles, never of the working copy**, and one with no landed copy is read nowhere.
+    **On a specs tree that is no git repository** there is no other copy: each of the three the
+    folder holds is its own landed copy, read where it stands, and nothing else in this step runs —
+    no directory and no line printed.
+    **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and
+    for each of the three that `<default-ref>` holds — `git -C "$SPECS_PATH" cat-file -e
+    "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` —
+    write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to `<path>` under
+    that directory, creating its parent directories first: that file is its landed copy. Then, for
+    each the folder holds: where `<default-ref>` holds none, print `Landed copy: <path> is not on the
+    default branch — not read; merge it first for this run to read it`; where it holds one the
+    working copy differs from — where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints
+    nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and where it
+    prints the path, an untracked copy, `test -h "$SPECS_PATH/<path>"` exits 0 or
+    `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+    `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints
+    (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*) — print `Landed copy: <path>
+    differs from the default branch's copy — the default branch's copy is read; merge the working
+    copy first for this run to read it`. The directory is removed,
+    `command rm -rf -- "<the path mktemp printed>"`, once the *Final report* is printed, and by
+    every stop after this step, before it reports.
+    **Another folder's file a later phase reads and this run does not write** — a register a package
+    proposal follows (*Ingest the review*), a sibling slice's records (*Resolve the defects the
+    review settled*), a dependent's grounding files (*The propagation sweep*) — is **read as
+    landed**: as `<default-ref>` holds it, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s
+    standard output, where `cat-file -e` above exits 0, with the same `Landed copy:` line where
+    `<default-ref>` holds none and the folder does, or the working copy differs; and, on a specs tree
+    that is no git repository, where it stands. One `<default-ref>` does not hold is read as absent.
+8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
+   to 6d gated, as those gates passed them; the three step 7b names, from their landed copies; and
+   the rest where they stand, none of which this run gates (on a `--sent` run step 6 gated no
+   package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a
    `--sent` run can find none (step 2); `code-defect-log.md`, **when it exists** — every
    `[CDF#n]` with its `disposition`, `statement`, `intent` and `blocked_on`, so a record's `defects`
@@ -1164,7 +1230,7 @@ a decision, note:
   paragraph dated on or after the package's date — reopened since, and re-decided where it reads
   `decided` again. It is read as `/product-workflows:brd-package` Phase 0 step 10 reads it: a bare
   id in this slice's `decisions.md`; `<BRD-KEY> [VD#n]` in that BRD's, its folder resolved with
-  `resolve-address` (`workflows-core:addressing` §3) and read as it stands there — an `ambiguous`,
+  `resolve-address` (`workflows-core:addressing` §3) and read as landed (Phase 0 step 7b) — an `ambiguous`,
   `misnamed` or `misrooted` resolution stopping the run with `resolve-address`'s own stop, and
   `absent`, `invalid`, a register missing or unreadable, or no record of that id leaving the
   decision unread, which is no stop.
@@ -2023,7 +2089,8 @@ this phase writes is written `decided` — a new `[CD#n]`, and an `open` one thi
 test its `evidence` list against `decision-register-format.md` §6, by the test
 `/product-workflows:brd-interview`'s *The will-change rule* phase applies and by no other: it fires
 when *every* finding in the list carries `horizon: will-change` (`workflows-core:grounding-format`
-§5), read off each finding in the grounding file that holds it. It does **not** fire on a list
+§5), read off each finding in the grounding file that holds it, from that file's landed copy (Phase
+0 step 7b). It does **not** fire on a list
 holding one `current` finding beside `will-change` ones — the `current` finding is ground that
 holds — nor on `evidence: []`, which rests on no `will-change` finding either (§6). **The customer
 answered; the ground under the answer is about to move**, and a customer's authority does not make a
@@ -2989,7 +3056,10 @@ that withdrew it — and on every run while a defect it cites is owed, by the sa
 - **Siblings.** No other slice under the same parent — a folder directly under the parent's whose
   `brd-link.md` names the parent's key as its `parent:` — holds an open span on the requirement in
   which a ground stands, by the test above run on that slice's own reconciliation records and its own
-  `decisions.md`, save that a ground there moved only by a `Reverted` paragraph, or unread there by
+  `decisions.md` twice, read as landed (Phase 0 step 7b) and as the working tree holds them, a
+  ground standing in either standing — a ground landed that this checkout lacks, and one this
+  checkout holds that has not landed, both still a ground the put-back would undo — save that a
+  ground there moved only by a `Reverted` paragraph, or unread there by
   the test above, is read as standing: reading it again is that slice's own run's, and reading it
   as standing names the requirement rather than putting it back. A sibling whose records cannot be read fails the guard.
 
@@ -3093,7 +3163,8 @@ supersedes or re-decides in place a ground of this slice's open span on a requir
 ground of that span standing, and a sibling slice holds an open span on the requirement that owes an
 item and in which no ground stands — read as the sibling guard reads one, save that a ground unread
 there, or moved there only by a `Reverted` paragraph, a ground this run's own sweep moves (*The
-propagation sweep*) among them, counts as gone here, since only that slice's own run reads it again
+propagation sweep*) among them, or standing in only one of the two copies the guard reads, counts
+as gone here, since only that slice's own run reads it again
 and naming that run is the safe side; the guard itself, which holds this slice's own put-back, still
 reads such a ground as standing — that slice's guard, which this slice's standing ground held, no
 longer holds its put-back, which its own next run of this command makes. Where a ground of its own
@@ -3489,7 +3560,8 @@ this pass reopened again: it is to be decided again whole. A record whose `appli
 decision this run did not move is no item of this pass.
 
 **Then the citation pass:** every decision and every `[AS#n]` in every dependent BRD naming an id
-in the changed set, plus every finding those decisions rest on. **Which fields are read is derived
+in the changed set, plus every finding those decisions rest on, each read as landed (Phase 0 step
+7b) in the dependent's grounding file that holds it. **Which fields are read is derived
 from `decision-register-format.md` §1 rather than kept as a list here**, because a list written
 here goes stale against §1 the first time a field is added, and the field it omits is the one
 nobody notices. **Read every field §1 defines. Skip exactly two kinds and read the rest:**
@@ -3606,7 +3678,7 @@ value no reader downstream can act on or left out of the sweep's own account.
 | Disposition | Recorded as |
 |---|---|
 | `inherited-unchanged` | **nothing is written into the dependent's record**, which is unchanged; the row is this run's, in the reconciliation record (*Write the reconciliation record*, *The sweeps*), naming the dependent's record and what was considered against it — the changed id, or, for a `conditional_on` position this run's changes never reached, the prerequisite decision its field names and the fact that this run did not move it — each qualified (below), and why the position does not move. **That case takes this disposition and no other**, and by the other three rows' own definitions rather than by a rule here: each of them records a cause that *is* a changed id — the prerequisite's move, §4's incoming customer decision, the withdrawal's driver — so an item the field alone reached, with nothing of this run's inside it, has no cause to write into them. **The row is written even so** — an item checked and found unaffected and an item never reached are different facts |
-| `reverted` | the record returns to the position that stood before the prerequisite moved it, **each of its fields under the rule `decision-register-format.md` §4 gives that field** — the seven a decision's own writing fills restored (on an `[AS#n]`, only those of them §7 admits), `consumed_by` back to `none`, `round` the restored position's, `altitude`, `id` and `settles` standing — and the changed id, qualified (below), is named in a closing `Reverted <YYYYMMDD>:` paragraph appended to its `argumentation`, beneath everything that field already holds, which this write never rewrites (§4). **Where the position being restored is read from, and what a reversion therefore cannot recover, is §4's rule and is not re-derived here.** Where the record does not establish what a restored field's value was, this disposition is **not available** for that item: say so where the array is presented, take one of the survivors, and name the item in *what still needs a human* with the prerequisite, the field and what the record does not say. A record whose reversion the run cannot write is not a record it may mark `reverted`, and a field it cannot recover is never invented and never left half-written. **§4 writes `evidence` and `conditional_on` under §6's will-change rule, and a reversion is one of those writes**: test the restored `evidence` by the test the *Freeze the customer decisions* phase applies, read off the dependent's own grounding files. Where it fires and the restored position does not already carry one of §6's resolutions — a `conditional_on` naming the prerequisite decision, or `status: open` — `reverted` is **not available** for that item either: a reversion restores a position and decides nothing, so it cannot choose a resolution on the dependent's behalf. Say so where the array is presented, take one of the survivors, and name the item in *what still needs a human* with the findings the rule fired on |
+| `reverted` | the record returns to the position that stood before the prerequisite moved it, **each of its fields under the rule `decision-register-format.md` §4 gives that field** — the seven a decision's own writing fills restored (on an `[AS#n]`, only those of them §7 admits), `consumed_by` back to `none`, `round` the restored position's, `altitude`, `id` and `settles` standing — and the changed id, qualified (below), is named in a closing `Reverted <YYYYMMDD>:` paragraph appended to its `argumentation`, beneath everything that field already holds, which this write never rewrites (§4). **Where the position being restored is read from, and what a reversion therefore cannot recover, is §4's rule and is not re-derived here.** Where the record does not establish what a restored field's value was, this disposition is **not available** for that item: say so where the array is presented, take one of the survivors, and name the item in *what still needs a human* with the prerequisite, the field and what the record does not say. A record whose reversion the run cannot write is not a record it may mark `reverted`, and a field it cannot recover is never invented and never left half-written. **§4 writes `evidence` and `conditional_on` under §6's will-change rule, and a reversion is one of those writes**: test the restored `evidence` by the test the *Freeze the customer decisions* phase applies, read off the dependent's own grounding files, read as landed (Phase 0 step 7b). Where it fires and the restored position does not already carry one of §6's resolutions — a `conditional_on` naming the prerequisite decision, or `status: open` — `reverted` is **not available** for that item either: a reversion restores a position and decides nothing, so it cannot choose a resolution on the dependent's behalf. Say so where the array is presented, take one of the survivors, and name the item in *what still needs a human* with the findings the rule fired on |
 | `reopened` | `status: reopened` on that record, its cause — this run's `[CD#n]`, qualified (below) — named in the closing `Reopened <YYYYMMDD>:` paragraph `decision-register-format.md` §4 appends to its `argumentation`: an incoming customer decision is exactly one of the two causes §4 admits |
 | `withdrawn` | `status: withdrawn`, its reason — naming the changed id, qualified (below) — in a closing `Withdrawn <YYYYMMDD>:` paragraph appended to its `argumentation` (`decision-register-format.md` §4): the question stopped applying rather than being answered differently. It is **not** a tidier spelling of `superseded` (§3), and it is what stops a request from reappearing in the next customer package after the customer has already dealt with it |
 
