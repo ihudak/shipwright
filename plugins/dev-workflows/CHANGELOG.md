@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.10] — 2026-12-07
+
+B65, DESIGN-ON-S10 and CONFORMANCE-ON-INTAKE. `/design` and `/conformance` now cite the shared threat rules they used to state in their own words. Those rules are which threats land on a unit, how a pair is read, how a design's threat-review entries and a threat's pairs are read, and which conformance-record entry nominates a decision. **What changes for you.** Beside `workflows-core` 1.106.0 or later, nothing a run does, with two small exceptions in `/conformance`: an entry heading inside a fenced block in a design's `## Threat review` is no longer read as an entry, and an entry answers a threat only where its block holds `- **Answers:**` exactly once. Both follow the threat intake's own reading. Beside an older `workflows-core`, each command says so and does less, never guesses:
+- Beside one older than 1.95.0, `/design` offers no threat review, printing `Threat review: not offered — the installed workflows-core's threat-model-format has no section 10 (the threats that land on a unit) — update workflows-core`.
+- Beside 1.95.0 to 1.105.x, whose §10 finds an accepted rest, or an acceptance faulted for its review date alone, in none of the format's forms, `/design` puts such a threat to you as deferred and not in the format, where 4.72.9 classed it by its form.
+- Beside one older than 1.96.0, `/conformance` traces no threat, printing `Threats: not traced — update workflows-core`. Its `/product-workflows:create-ard` line then counts every record entry on a Rule a threat rests on as one that sends the threat back.
+
+Size, by Python `len`: `commands/design.md` 239,680 → 237,702 characters; `commands/conformance.md` 238,610 → 239,004. `/conformance` grows: it now loads and tests the threat intake, reloads it after a resume, and has a fail-closed rule for a run that traced no threats.
+
+### Fixed
+
+- **`commands/design.md` Phase 2.5, steps 4, 6 and 7.**
+  - Step 7 cites `workflows-core:threat-model-format` §10 (*The threats that land on a unit*) for which threats land on the design, save the two sentences §10 marks as `/dev-workflows:conformance`'s alone. It no longer restates §10's three landing bullets, its whole-match comparisons, the rule that the PRD folder's model is read itself, or the malformed rule with its four causes.
+  - Step 6 cites format §10 for how a threat is read and format §6 for how a pair is read, in place of its copy of §6's sentence.
+  - Step 4 tests the loaded format for §10's heading. Where the heading is absent, the review is `not-offered`, with the line above, and every entry keeps its capture.
+  - Step 7 keeps what §10 leaves to the command: the Epic's target from step 5, `contracts` from Phase 2.5, each threat's class (a faulted acceptance classed by the form it keeps), and the malformed line.
+  - Phase 5 now reads a deferred threat's Where "as format §10 reads a Where", and its backstop paragraph names step 4's test "of section 9's heading", now that step 4 holds two heading tests.
+- **`commands/conformance.md` Phase 1 (b), Phase 5 and Phase 6.**
+  - Step 3 loads `workflows-core:threat-intake` where the format holds §10, and tests its first line as `/product-workflows:create-ard` does. Where the reference is missing, does not load, or its first line is not the heading, the run is `not-traced`. A later phase that no longer holds the intake's text loads it again.
+  - Step 7 cites the intake's §3 *An entry* for entries, live, answering and *M*. Step 6 reads answering as step 7 does.
+  - Step 8 cites the intake's §4 for a threat's pairs.
+  - Phase 5 rule 4's deferred part cites §3's *The deferred part*, and takes `returned to the architect` and `no design takes it` from §3's kinds 1 and 2. `answered elsewhere` and `no design answers it` stay the command's own.
+  - Phase 6's *The `/product-workflows:create-ard` line* cites §4's test of an entry that nominates, and §4's *A limit* for the legacy form. On a `not-traced` run, every entry on a Rule a threat rests on counts as one that nominates, a `resolved` one included: the safe direction.
+  - The routes of `### Next step`, and an entry's being on a Rule, stay the command's own.
+
+### Changed
+
+- **Pages.**
+  - The `/design` page says which threats land on a design is the threat model format's rule, read from the installed `workflows-core`. The review is not offered, and the line asks you to update `workflows-core`, where that `workflows-core` is too old to say.
+  - The `/conformance` page names the threat intake among what an older `workflows-core` may lack. It also says that a run whose threats are not traced counts any entry on such a Rule toward the `/product-workflows:create-ard` line.
+
+Released with `workflows-core` 1.109.6; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.9] — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`
