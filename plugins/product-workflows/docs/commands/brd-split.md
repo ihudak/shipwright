@@ -328,11 +328,11 @@ reads was already independently verified by `/prd-ground`'s own agents.
   branch is protected, a new `brd/` branch and a pull request — and it names `/prd-ground` only to
   warn against it, since only the landing of the findings written is missing, which a re-run
   reaches only through the same handoff. Where your branch committed a change to the slice's `brd-link.md` or `coverage-ledger.md` that the default branch does not hold, while the grounding files are uncommitted, the new `brd/` branch starts from the default branch's copy of that file, so the stop leaves it out of what it lands and says to land your branch too where that change is wanted. A BRD that has never been grounded at all — no `code-grounding.md` in the slice's folder
-  either — stops naming the fix — but which fix depends on why no findings exist. With at least one `[BR#n]` row in the inventory, grounding simply has
+  either — stops naming the fix — but which fix depends on why no findings exist, and the inventory that decides it is the copy on the default branch, the one `/prd-ground` reads: an inventory in the slice's folder that the default branch does not hold stops the run with `BRD_SPLIT_INVENTORY_NOT_LANDED`, naming the parent run's handoff to land, and a working copy that differs from the default branch's gets a `Landed copy:` line beside the stop the default branch's copy picks. With at least one `[BR#n]` row in the inventory, grounding simply has
   not run: `BRD_SPLIT_NEEDS_GROUNDING`, naming `/prd-ground`. With **no** row, there is nothing to
   ground and `/prd-ground` would stop on the same emptiness (`PRD_GROUND_EMPTY_INVENTORY`), so
   naming it would be a loop: `BRD_SPLIT_EMPTY_INVENTORY (split_mode: allocate-only)` instead, naming
-  `/brd-split` on the parent, or no form of it where the parent's ledger cannot be read. With **no inventory file** at all — never written, by a `/brd-split` run on
+  `/brd-split` on the parent, or no form of it where the parent's ledger cannot be read. With **no inventory file** at all, in the folder or on the default branch — never written, by a `/brd-split` run on
   the parent interrupted after it wrote this slice's `brd-link.md`, or lost after it was written —
   `/prd-ground` stops with
   `PRD_GROUND_NO_INVENTORY`, so this run stops with `BRD_SPLIT_NO_INVENTORY (split_mode:

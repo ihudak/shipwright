@@ -193,10 +193,14 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   is named by no register record and no held question, so this gate checks it itself, and one on no
   ref stops with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`, whose commands land it as
   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`'s land the register, in the same two forms.
-- **An interview that happened at all.** A BRD whose **interview/** holds no round record stops
+- **An interview that happened at all.** A BRD whose **interview/** holds no round record on the
+  specs repo's default branch — the only round records a package reads — stops
   with `BRD_PACKAGE_NOT_INTERVIEWED`, naming `/brd-interview`, whatever its register holds — an open
   `[AS#n]` that [`/create-prd`](create-prd.md) wrote included — rather than being reported as a
-  finished state it never reached.
+  finished state it never reached. Where the folder holds round records the default branch does not,
+  the stop also names them with a `Landed copy:` line, saying to land the `/brd-interview` handoff
+  that wrote them rather than run it again. On a specs tree that is no git repository the folder's
+  own `interview/` is tested.
 - **Every interview question settled, or held for the customer.** Any question still *deferred*,
   *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
   `[V]` deferred only on questions held for the customer, which is admitted, never sent to the

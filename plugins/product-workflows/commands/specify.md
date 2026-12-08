@@ -676,6 +676,30 @@ Epic folder is no Epic of this run's set — never picked, specified or counted 
 its position, with its remedy, in one line before the branch, as §2's *A folder refused by its name*
 says, `<P>` the PRD folder's path (`workflows-core:epic-picker` step 1).
 
+**Then check the listing against the default branch**, every time this step renders, Phase 7's
+*Next Epic* re-render included: list the `EPIC-` folders `<default-ref>` holds under the PRD folder
+as `workflows-core:components` §3's `epics_at` lists them —
+`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d --name-only "<default-ref>" -- "./<P>/"`,
+`<P>` here relative to `$SPECS_PATH`, a line counting only where it is, whole, `<P>/` followed by one
+path component, that component held to the same class before it is used. **A folder that listing
+holds and the working tree does not stops the run**, before the branch below, every such folder
+named:
+
+```
+SPECIFY_EPICS_NOT_CHECKED_OUT: <P> holds <folder>[, <folder>…] on the default branch and not in this checkout — because the checkout is behind the default branch, or because its branch removed the folder and has not landed — so this run offered no Epic and specified nothing. Check out the default branch as <default-ref> holds it, or land the removal first, and re-run.
+```
+
+The branch below counts the set: without such an Epic it would recommend splitting a PRD already
+split, offer a broad PRD-level spec beside Epics it never named, or let a picked Epic be specified
+into a folder this checkout does not hold. **A folder the working tree holds and the ref does not list
+stays in the set**: *Gate the Epic*, which gates each `epic.md` before Step B reads it, specifies from
+such a folder as it stands on its `absent` row, reported — the fallback
+`workflows-core:phase-handoff` §3.4's Epic row keeps — and stops on one an unmerged `epics/` branch
+carries. Each listed folder's `key` and title are read from its working-tree frontmatter, which that
+gate tests before anything else of it is read. On a specs tree that is no git repository, on
+`prd_outside`, or where `<default-ref>` does not exist, no ref is listed and this check stops
+nothing.
+
 **A missing folder and a folder holding no `prd.md` are two different states, and only the first is a
 stop here.** If the folder is missing, surface the `key dir not found` rule in
 `workflows-core:escalation-rules` (`["Re-enter key (you'll be prompted)", "Cancel"]`; *Cancel* ends the run) — reachable only

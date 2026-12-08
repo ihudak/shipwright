@@ -262,8 +262,15 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   whether a withdrawal is put back, are read both as the default branch holds them and as your
   working tree does, a ground standing in either keeping the put-back from being made; and the
   sibling slices the propagation sweep takes are found in both, a sibling whose register applies
-  from this slice's in either copy being swept — its writes still guarded. On a specs tree that is
-  no git repository the folder's own files are read, with no line.
+  from this slice's in either copy being swept — its writes still guarded. So are the slice's
+  `brd-link.md`, for its claims and declared dependents, each package's bundle manifest, and each
+  self-review, whose findings the review reader is handed as the default branch's copy: a missing
+  self-review or bundle of the package the review answers is checked for on the default branch, and
+  reported, never stopped on. The run's own files — its reconciliation records, canonicalised
+  reviews and contract-answer records, and on a `--sent` run the sent files it commits — are read
+  as your working tree holds them, as are the dated package files it banners, a banner being written
+  into the working copy. On a specs tree that is no git repository the folder's own files are read,
+  with no line.
 - **`python3`, to put a withdrawal back and to check the ledger.** A run that [puts back a withdrawal no answer still stands on](#it-puts-back-a-withdrawal-no-answer-still-stands-on) restores its ledger row through the plugin's own `scripts/split-rows.py`; where `python3` is missing or the script refuses, nothing more is written for that requirement and it is named for you. Every run also reads the ledger through that script, once its own moves have landed, to [name a superseded row whose answer no longer stands](#it-names-a-superseded-row-whose-answer-no-longer-stands); where it cannot, the run says those checks were not made.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **No repository, and no `$REPOS_PATH`.** Every finding this run reads was pinned and independently
