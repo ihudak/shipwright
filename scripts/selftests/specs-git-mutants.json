@@ -870,5 +870,29 @@
     "old": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": rescue, \"<branch>\": rejoin or \"\"}",
     "new": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": day, \"<branch>\": rejoin or \"\"}",
     "fails": "e_g0_rescue: rescue/<date> taken"
+  },
+  {
+    "id": "end_refused_name_taken",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            v[\"<YYYY-MM-DD>\"] = _session_files_day(f.get(\"specs\"))",
+    "new": "            v[\"<YYYY-MM-DD>\"] = _today()",
+    "fails": "e_refused_name: session-files-<date> taken, the remedy names session-files-<date>-2"
+  },
+  {
+    "id": "end_refused_name_remote",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "              for ref in (\"refs/heads/\", \"refs/remotes/origin/\")):",
+    "new": "              for ref in (\"refs/heads/\",)):",
+    "fails": "e_refused_name: session-files-<date> taken on origin alone"
+  },
+  {
+    "id": "end_refused_chain_unguarded",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
+    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   }
 ]
