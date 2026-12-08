@@ -700,10 +700,10 @@ One line per such folder. Each folder's `<cause>` and `<command>` are the first 
   safe class** — the states its G0 blocks, `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing
   nothing or a name outside that class → `not in the commit this checkout stands on, which no branch
   the run can name holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`,
-  `<keep>` reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>'), then `
+  `<keep>` reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
   where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
   prints nothing — commits a switch would leave reachable from no ref — and nothing otherwise, the
-  recipe and the order `workflows-core:phase-handoff` §4.4's row I gives, `<YYYY-MM-DD>` today's date;
+  recipe and the order `workflows-core:phase-handoff` §4.4's row I gives;
 - **the commit HEAD forked from the default branch at holds it** —
   `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<folder>" 2>/dev/null`
   exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
@@ -715,7 +715,7 @@ One line per such folder. Each folder's `<cause>` and `<command>` are the first 
   a fast-forward cannot carry, and the pull would fail, so the cause goes on `, and <n> commit(s)
   committed on your local <default> and not pushed`, `<n>` what
   `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
-  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land rescue/<YYYY-MM-DD> as any branch is landed`
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land <rescue> as any branch is landed`
   — never the rebase git's own hint on the failed pull offers, which would rewrite those commits
   under a run that never saw them. With no `origin`, `<default-ref>` is that local `<default>` itself (its
   §3.2), so the first case has already taken every such folder;
@@ -724,7 +724,11 @@ One line per such folder. Each folder's `<cause>` and `<command>` are the first 
 
 `<P>` here is the PRD folder's path relative to `$SPECS_PATH`; `<branch>` is what
 `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class wherever a case
-after the second prints it; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
+after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
+`git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
+and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
+reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
+commands after it, on that refusal, have nothing to run on; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
 `workflows-core:phase-handoff` §3.3's *A switch onto `<default>` that a stop names* selects; and
 `<ADDRESS>` is the address as typed. The opening's first form is for the run's first rendering, and
 its second for Phase 7's *Next Epic* re-render, where Epics this run specified earlier have already

@@ -295,9 +295,9 @@ and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_
   safe class** — `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing nothing or a name
   outside that class → `not in the commit this checkout stands on, which no branch the run can name
   holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`, `<keep>`
-  reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>'), then `
+  reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
   where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
-  prints nothing, and nothing otherwise, `<YYYY-MM-DD>` today's date — the recipe
+  prints nothing, and nothing otherwise — the recipe
   `workflows-core:specs-repo-git` §5's G0 notice gives, before the switch that would strand them;
 - **the commit HEAD forked from the default branch at holds it** —
   `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<slice>" 2>/dev/null`
@@ -309,13 +309,17 @@ and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_
   catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, the cause goes on
   `, and <n> commit(s) committed on your local <default> and not pushed`, `<n>` what
   `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
-  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land rescue/<YYYY-MM-DD> as any branch is landed`
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land <rescue> as any branch is landed`
   — never the rebase git's own hint on a failed fast-forward offers;
 - **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
   as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
 
 `<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class
-wherever a case after the second prints it, and `<switch>` is
+wherever a case after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
+`git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
+and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
+reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
+commands after it, on that refusal, have nothing to run on; and `<switch>` is
 `'git -C "$SPECS_PATH" switch <default>'` in the form that §6.1 stop prints it, the branch-check
 this command runs at Phase 0 having loaded it.
 
