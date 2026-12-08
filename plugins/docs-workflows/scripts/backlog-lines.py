@@ -68,7 +68,8 @@ one that is no ancestor of origin/<base>, moved reads the 100 newest entries of 
 --no-show-signature --format=%H -n 100 refs/remotes/origin/<base> --`, and runs `git merge-base --is-ancestor <local
 tip> <entry>` on each entry but origin/<base>'s own tip, each once, until one exits 0; where one does, origin/<base>
 once held the local <base>'s tip and, force-pushed, holds it no longer, so the local <base> is not read -- its records
-neither -- and is named in dropped. No reflog, an expired one, or no entry that holds the tip leaves it read. A limit: a
+neither -- and is named in dropped. No reflog, an expired one, one git does not give, one holding an entry outside the
+object-id class, whose entries are then never asked, or no entry that holds the tip leaves it read. A limit: a
 branch merged into the local <base> alone, its pull request then closed, was never on origin/<base>, so its move is
 named as an unpushed move is, since nothing either history holds tells the two apart. It lists `git for-each-ref
 --sort=-committerdate` over refs/heads and refs/remotes/origin, each ref with its object id, full name and short name,
