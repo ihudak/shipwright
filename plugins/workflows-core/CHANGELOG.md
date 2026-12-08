@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.11] — 2026-12-08
+
+DOC-D-G1's to-fix batch, batch 1, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: two lists now name the calls `docs-workflows` 1.51.0's backlog runs make to `origin` before they read the default branch.
+
+### Fixed
+
+- **`references/bounded-run.md`'s consumer list**, among the capped fetches, now names `docs-workflows:docs-iteration/backlog-run` §4's: the fetch of `origin` that `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` make once before their base read, and, in a partial clone, the call after it, each under `scripts/bounded.py`'s 60-second cap.
+- **`references/session-hygiene.md` §7** — a truth edit under GIT-G1's standing approval for DOC-D-G1. Its list of the calls whose git output is read redacted or not at all, every `fetch`, `pull`, `push`, `ls-remote` and `remote set-head --auto` the family runs by hand, now also names `backlog-run` §4's `cat-file --batch-check`, which in a partial clone fetches from a promisor remote what the clone lacks, and whose output that section discards; and its test for an `origin` that prints nothing gives that section's `git -C … remote 2>/dev/null | command grep -qxF origin` beside `test -n "$(git -C … remote get-url origin 2>/dev/null)"`.
+- **`reference-parts/session-hygiene/env-check.md`**, generated from the reference, carries the changed text.
+
+Released with `docs-workflows` 1.51.0; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.10] — 2026-12-08
 
 B69, the BRD route's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the default-branch reads `product-workflows` 3.98.6's BRD-route commands make, the gate its `/brd-reconcile` runs on the files it writes into, and the gates its `/brd-interview`, `/brd-reconcile` and `/brd-split` run on the grounding.
