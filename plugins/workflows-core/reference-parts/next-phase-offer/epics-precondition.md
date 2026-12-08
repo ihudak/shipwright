@@ -53,7 +53,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 **Every `/product-workflows:epics` option the routing graph names is conditional on the folder it names
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
-stops while that `prd.md` is on no ref or only on an unmerged branch, and after a revision it stops
+stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
 on the difference or reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the

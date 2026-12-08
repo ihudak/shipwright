@@ -304,8 +304,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
      with `BRD_INTERVIEW_ALL_DELEGATED` and writes nothing, because this slice kept no requirement of
      its own and there is nothing to package.
      `BRD_PACKAGE_NEEDS_INTERVIEW: no decision register on file for <BRD-KEY> — run /product-workflows:brd-interview <BRD-KEY>; it writes the register, with nothing in it where its rounds recorded no decision, and hands it off. Where it stops with BRD_INTERVIEW_ALL_DELEGATED instead, <BRD-KEY> kept no requirement of its own and has nothing to package.`
-   - **A register is in the folder, and on no ref** — the run that wrote it had its handoff
-     declined: the interview, ordinarily, or `/product-workflows:create-prd` or
+   - **A register is in the folder, and on no branch this plugin hands off** — the run that wrote it never handed it off
+     (its handoff declined, say): the interview, ordinarily, or `/product-workflows:create-prd` or
      `/product-workflows:brd-reconcile` where either created the register
      (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1). **Do not send the
      operator back to `/brd-interview`**: whether it opens a new round is
@@ -323,7 +323,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` that
      file's path relative to `$SPECS_PATH`, exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of
      them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch — its handoff was declined. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
+     `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<path>" "<round-file>" …
@@ -395,12 +395,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
     (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against it and map the
     §3.7 return by `stopped` first: any stopping row → stop, naming the file and the branch/PR state
     it reports; `pass` / `pass_amending` / `unmanaged` → proceed as step 6 does; `absent` (row F — in
-    the folder and on no ref) → collect it, and stop once after both naming every file collected,
+    the folder and on no branch this plugin hands off) → collect it, and stop once after both naming every file collected,
     in the form the HEAD test selects — made before the stop prints, as §4.4's row F makes it for a
     stop that lands several files, on each file collected, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`,
     `<file>` that file's path relative to `$SPECS_PATH`, exit 0 where HEAD holds it. Where HEAD holds
     none of them — untracked, or staged and never committed — the uncommitted form:
-    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are written in the folder but on no branch, while its decisions.md is on the default branch — the run that wrote them had its handoff declined, or a later run landed the register without them. This package would ship what no branch holds. This run built no package and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
+    `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF: <BRD-KEY>'s <files> are written in the folder but on no branch this plugin hands off, while its decisions.md is on the default branch — the run that wrote them never handed them off (a declined handoff, a hand edit or a specs repository whose .git cannot be written leaves files so), or a later run landed the register without them. This package would ship what neither the default branch nor a branch this plugin hands off holds. This run built no package and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview for this, which stages only the files it writes itself. Ignored, every /brd-package run on this slice stops here until <files> are on <default>.`
     ```
     git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
     git -C "<SPECS_PATH>" add -f -- "<file>" …
@@ -454,13 +454,13 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `absent` (row F) → collect it, and stop **once** at the end of the loop naming **every** round
    that came back absent. **Split the collected rounds on a worktree test row F cannot make**:
    whether `interview/round-<N>.md` exists in the folder at all.
-   - **Present in the worktree, on no ref** — the record was written and its handoff declined, or
+   - **Present in the worktree, on no branch this plugin hands off** — the record was written and never handed off (its handoff declined, say), or
      the run stopped after writing it; landing it is the fix, in the form the HEAD test selects —
      made before the stop prints, as §4.4's row F makes it for a stop that lands several files, on
      each such `interview/round-<N>.md`, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`,
      `<file>` its path relative to `$SPECS_PATH`, exit 0 where HEAD holds it. Where HEAD holds none
      of them — untracked, or staged and never committed — the uncommitted form:
-     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on any ref — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
+     `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s decisions.md and held [C] questions name rounds <list>, but <these> have no interview/round-<N>.md on the default branch or a branch this plugin hands off — the records those decisions and questions came from never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until the records of <these> are on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<round-file>" …
@@ -593,11 +593,11 @@ cannot review, and they will not tell you that — they will review it anyway, b
    dependency not yet declared — and from this slice's round records. **A round record that answers a flag and is not in step 7's set
    is gated as step 7 gates that set** — a round that only answered flags names no register record
    and no `[C]` entry, so step 7 never reaches it — with the same `require-on-main` mapped the same way before its answer counts — any stopping row
-   stops, naming that round, and every one on no ref is collected and stops once, with this message —
+   stops, naming that round, and every one on no branch this plugin hands off is collected and stops once, with this message —
    the record is in the folder, since step 7a read the answer there — in the form the HEAD test
    selects, made on each such record as step 7 makes it. Where HEAD holds none of them, the
    uncommitted form:
-   `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s round(s) <list> answered code-defect flags, but their interview/round-<N>.md is on no ref — the records never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until those records are on <default>.`
+   `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN: <BRD-KEY>'s round(s) <list> answered code-defect flags, but their interview/round-<N>.md is on no branch this plugin hands off — the records never merged. This run built no package and wrote nothing. Land them on the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'. Ignored, every /brd-package run on this slice stops here until those records are on <default>.`
    ```
    git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
    git -C "<SPECS_PATH>" add -f -- "<round-file>" …
@@ -671,7 +671,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    `BRD_PACKAGE_NOT_INTERVIEWED: <BRD-KEY> has no interview/ round record — this BRD has not been interviewed, so there is nothing yet to put in front of a customer, whatever its register holds. Where it holds an open [AS#n] written by /product-workflows:create-prd, that assumption still needs the interview it never had: a package carries a customer's decisions against a record of what was asked, and there is no such record here. Run '/product-workflows:brd-interview <BRD-KEY>' first.`
    **The round records tested are the ones a package reads**: step 7 gates a round only where a
    record of the register or a held `[C]` entry names it, and step 10 reads every other only as
-   `<default-ref>` holds it, so a round on no ref puts nothing into a package. On a git tree, list
+   `<default-ref>` holds it, so a round on no branch this plugin hands off puts nothing into a package. On a git tree, list
    them as step 10 does — `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`,
    `<dir>` this folder relative to `$SPECS_PATH`, taking each name whose last component is
    `round-<N>.md`, each held to `workflows-core:addressing` §2's class — and stop where it takes
@@ -2707,7 +2707,7 @@ missing or malformed key, an unresolved BRD, a resolved root BRD, a resolved Epi
 (`BRD_PACKAGE_EPIC_LEVEL`), an idea-route PRD folder
 (`BRD_PACKAGE_NOT_A_SLICE`), a slice whose `brd-link.md` names no `parent:`
 (`BRD_PACKAGE_BRD_LINK_NO_PARENT`), an ungated, absent or unmerged
-register or round record, a shipped question set or log on no ref (`BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF`),
+register or round record, a shipped question set or log on no branch this plugin hands off (`BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF`),
 a round a standing re-decision names and no record holds
 (`BRD_PACKAGE_ROUND_NOT_RECORDED`), a folder holding a torn write (`BRD_PACKAGE_TORN_WRITES`), a
 round record on disk that cannot be read (`BRD_PACKAGE_ROUND_UNREADABLE`), an unsettled or uninterviewed round, nothing to review, a bundle directory

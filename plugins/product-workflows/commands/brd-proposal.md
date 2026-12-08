@@ -598,7 +598,7 @@ collected slice's `proposal.md`, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<prop
 none of them — untracked, or staged and never committed — the uncommitted form:
 
 ```
-BRD_PROPOSAL_SLICE_NOT_HANDED_OFF: these included slices have a proposal.md on disk that is on no ref — <keys> — so the umbrella would roll up numbers no later reader can reproduce. This run rolled up nothing and wrote no umbrella.
+BRD_PROPOSAL_SLICE_NOT_HANDED_OFF: these included slices have a proposal.md on disk that is on no branch this plugin hands off — <keys> — so the umbrella would roll up numbers no later reader can reproduce. This run rolled up nothing and wrote no umbrella.
   Land each one with the commands below, printed once for each slice with that slice's own values, or re-run this command and exclude it.
 
 git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>

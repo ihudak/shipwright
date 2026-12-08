@@ -199,7 +199,7 @@ array carries every option.
   `/product-workflows:create-prd <KEY> @<path to idea.md>` beside it where the handoff was declined
   or its gate failed; draft → `/product-workflows:idea <KEY> <the same source>` (PM, refine) or
   `/product-workflows:create-prd <KEY> @<path to idea.md>` (PM, proceed on a draft — not recommended).
-  The `@<path>` is what reads an `idea.md` on no ref directly: `/create-prd <KEY>` alone names such a
+  The `@<path>` is what reads an `idea.md` on no branch this plugin hands off directly: `/create-prd <KEY>` alone names such a
   file and does not read it in contract — it reaches it only through its same-session rung or a path
   the operator types (`/product-workflows:idea` Phase 5).
 - `/product-workflows:create-prd <ADDRESS>`:
@@ -292,7 +292,7 @@ array carries every option.
     every route (its Phase 0, *Gate the PRD*): on a slice that passed the tests and holds no
     `prd.md` the gate's `absent` branch proceeds — the ordinary state for both, since
     `/product-workflows:create-prd` is a prerequisite for neither on a slice — while a `prd.md` the
-    slice holds and never handed off, on an unmerged branch or in the folder and on no ref, stops
+    slice holds and never handed off, on an unmerged branch or in the folder and on no branch this plugin hands off, stops
     both, as it does on the idea route, naming its landing. `/product-workflows:create-prd`, which
     writes that file and gates no copy of it, does not stop on one, but counts it as found and opens
     on its existing-PRD question (`/product-workflows:create-prd` Phase 0 step 6, Phase 1 step 2),
@@ -323,13 +323,13 @@ array carries every option.
     `prd.md` by its state, as `phase-handoff.md` §4.4's *The first missing document* reads a
     document — with `phase-handoff.md` §3.2's read-only primitives and a look in the slice folder,
     one that is nowhere being no gap on a slice that passed the tests. Then:
-    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no ref — the
+    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is
       on `<default-ref>`, in whose place the offering run names `/product-workflows:update-prd <SLICE-KEY>`
       in prose: that run counts the file as found and opens on its existing-PRD question, whose
       recommended answer stops for `/product-workflows:update-prd`, as it does beside an unlanded one.
     - **Not landed** — on a plugin branch and not on `<default-ref>` (`phase-handoff.md` §3.3's rows
-      D and E), or in the slice folder and on no ref (row F) — none of the three is named. In their
+      D and E), or in the slice folder and on no branch this plugin hands off (row F) — none of the three is named. In their
       place the offering run prints
       `<SLICE-KEY>'s prd.md is not on the specs repository's default branch yet, and /product-workflows:create-ard and /product-workflows:specify stop until it is — land it first:`,
       `<SLICE-KEY>` being the key the offer names, then its landing as that rule names it: the file
@@ -398,8 +398,8 @@ array carries every option.
   *(No `/dev-workflows:design` — no Epics yet.)*
 - `/product-workflows:create-ard <EPIC>` (Epic-level) → `/product-workflows:specify <EPIC>` (recommended) or Dev →
   `/dev-workflows:design <EPIC>` — the second only where the Epic's `specification.md` is on the default branch, since
-  `/dev-workflows:design` stops without one: its Phase 0 step 3's gate stops with `DESIGN_NO_SPEC` where no ref carries
-  the Epic's `specification.md` (none written, or written and never committed), and with `require-on-main`'s stop naming
+  `/dev-workflows:design` stops without one: its Phase 0 step 3's gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries
+  the Epic's `specification.md` (none written, or written and never handed off), and with `require-on-main`'s stop naming
   the branch or pull request where a plugin branch carries it.
 <!-- /part -->
 
@@ -413,8 +413,8 @@ array carries every option.
   one: on the PRD's address, its Phase 0 step 4 stops with the excluded-count report, naming, for
   each Epic whose `specification.md` is not on the default branch, what that Epic needs first, as
   that step words it; on an Epic's own address, step 3's
-  gate stops with `DESIGN_NO_SPEC` where no ref carries the Epic's `specification.md` (none written,
-  or written and never committed), and with `require-on-main`'s stop naming the branch or pull
+  gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries the Epic's `specification.md` (none written,
+  or written and never handed off), and with `require-on-main`'s stop naming the branch or pull
   request where a plugin branch carries it.
 - `/product-workflows:epics <PRD>` → `/product-workflows:specify <EPIC>` (per Epic); optional PA → `/product-workflows:create-ard <EPIC>`.
   Both stop on the PRD folder until its `prd.md` is on the default branch, wherever the specs tree
@@ -449,7 +449,7 @@ array carries every option.
 **Every `/product-workflows:epics` option the routing graph names is conditional on the folder it names
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
-stops while that `prd.md` is on no ref or only on an unmerged branch, and after a revision it stops
+stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
 on the difference or reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the

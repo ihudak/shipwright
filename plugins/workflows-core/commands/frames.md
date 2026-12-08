@@ -386,7 +386,7 @@ list is one that never reaches the default branch: the set stays `NO_INDEX` for 
 operator who ran this command, which is the exact state the run set out to repair. Pass the list
 Phase 2 held, unchanged.
 
-**Decline and the indexes are written but on no ref.** They are still on disk, and a grounding pass
+**Decline and the indexes are written but not committed.** They are still on disk, and a grounding pass
 reads a frame set from the working tree rather than off a ref, so a declined handoff is an unshared
 repair rather than a blocked one. Say that, and say one thing more, because it is not free: each
 index is an OTHER path under `design/**`, so on the next run of any command sharing this repo

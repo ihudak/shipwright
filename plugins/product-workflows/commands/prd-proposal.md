@@ -214,7 +214,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    `unmanaged` → proceed.
 
    **Row F splits into two stops on a test the gate cannot make**, exactly as `/prd-ground`'s
-   idea-route row does — *never produced* and *produced, handoff declined* name different fixes. Test
+   idea-route row does — *never produced* and *produced, never handed off* name different fixes. Test
    whether a `prd.md` is in the worktree at all. Where none is but the folder holds a legacy
    `<KEY>_<slug>.md` PRD — a top-level `.md` file whose name is the resolved key followed by `_`,
    other than `<KEY>_ARD.md` — stop with the same code and its own message, naming no other remedy:
@@ -242,7 +242,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    Otherwise:
 
    ```
-   PRD_PROPOSAL_NEEDS_PRD: no prd.md on any ref for <KEY>, and none in <path> either — there is nothing to estimate yet. This run read nothing further and priced nothing.
+   PRD_PROPOSAL_NEEDS_PRD: no prd.md on the default branch or a branch this plugin hands off for <KEY>, and none in <path> either — there is nothing to estimate yet. This run read nothing further and priced nothing.
      <remedy>
      Ignored, every /prd-proposal run on this folder stops here until it holds a merged prd.md.
    ```
@@ -276,7 +276,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    | A `brd-link.md`; no gate-set row `covered-here`, and the gate set is **empty** | Not `/create-prd`, which raises `CREATE_PRD_BRD_NOT_ELIGIBLE`: `This slice claims nothing: keep or remove it with /product-workflows:brd-split <PARENT-KEY>`, `<PARENT-KEY>` read off the same `brd-link.md` the `claims:` list came from — in the form the **parent's** own ledger decides, exactly as `/product-workflows:create-prd` Phase 0 step 7's empty-gate-set row decides it: where that ledger still holds an `unallocated` row, name `/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"` instead, since that run walks the row too and stops with `BRD_SPLIT_NEEDS_INSTRUCTION` without an instruction; where it holds none, the bare form above; where it cannot be read, report it by path and name neither form |
    | A `brd-link.md`; no gate-set row `covered-here` and none `unallocated`, and the gate set is **non-empty** | Name no command, and say why: this slice holds no PRD of its own and none can be authored in it, `/create-prd` would raise `CREATE_PRD_BRD_NOT_ELIGIBLE`, and nothing in this plugin moves a slice's terminal row back to `unallocated` — report what its gate-set rows resolved to |
 
-   Where a `prd.md` is in the folder but on no ref, which of the stop's two forms to print turns on
+   Where a `prd.md` is in the folder but on no branch this plugin hands off, which of the stop's two forms to print turns on
    the HEAD test, made before it prints: `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>/prd.md" 2>/dev/null`,
    `<path>` there the folder's path relative to `$SPECS_PATH`, so that `<path>/prd.md` is the gate's
    own `path` input, written with `./` before it as §3.2 writes every `<ref>:` object name — whatever
@@ -284,7 +284,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    it — an untracked file, or one staged and never committed — the uncommitted form:
 
    ```
-   PRD_PROPOSAL_PRD_NOT_HANDED_OFF: <path>/prd.md exists but is on no ref — it was written and its handoff was declined. This run read none of it and priced nothing.
+   PRD_PROPOSAL_PRD_NOT_HANDED_OFF: <path>/prd.md is in its folder and not committed — it was written and never handed off: a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and priced nothing.
      Land the file that is already on disk by running these; re-running /product-workflows:create-prd would author a second PRD rather than land this one.
 
    git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>

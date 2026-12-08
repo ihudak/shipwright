@@ -124,8 +124,7 @@ record, and the parent's defect log waits (below).** They are:
 **The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), recorded by its finding. Before writing into an artifact that belongs to a BRD other than
 the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that artifact. Any **stopping** row → **record, never write**: the intended change, the
 artifact, and the concrete branch/PR state the gate reported all go into the reconciliation record
-and the final report, and the file is left exactly as it was. Row F (`absent` — the artifact is on no
-ref at all) is treated the same way and for the same reason: an artifact nobody has handed off is an
+and the final report, and the file is left exactly as it was. Row F (`absent` — the artifact is on no branch this plugin hands off at all) is treated the same way and for the same reason: an artifact nobody has handed off is an
 artifact somebody is still working on. `pass`, `pass_amending` and `unmanaged` → write — save an artifact whose working copy already differs from HEAD's when this run first comes to write into it, on a specs tree that is a git repository (`git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exits 1, or `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints it, `<path>` relative to `$SPECS_PATH`), which is recorded as a stopping row is, naming that uncommitted difference as its state: none of that difference is this run's, and `pass_amending` — row B — owns the branch this run stands on, never another run's uncommitted edit of another BRD's file. **The parent's defect log is the one exception: the run waits for it rather than record.**
 The *Resolve inputs and gate the sent package* phase's step 6c settles it before any answer is confirmed, and the *Resolve the defects the review settled* phase writes into it without a second
 test; no resolution is recorded for a later run to write.
@@ -197,7 +196,7 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 - `id`: the id the `- **Frozen:**` entry gives;
 - `statement`, `chosen`, `argumentation` and `contract_source`, from the entry of the contract-answer record the pass is over that sits under the heading of the question the `- **Frozen:**` entry answers: its `- **Statement:**` value; its `- **Chosen:**` value, qualified as `options_considered` is, or, where that reads `outside the options`, `outside the options: ` followed by the passage; the passage in its fence, verbatim, and nothing else; and its `- **Document:**` value, its `- **Version or date:**` value — `""` where that reads `none stated` — and its `- **Location:**` value, in that order;
 - `options_considered`, `evidence`, `defects`, `settles`, `altitude` and `round`, from that question's entry in `interview/customer-questions.md`, as that phase's table takes each: the options listed under the question, `["yes", "no"]` where none is listed, a `[BR#n]` this slice does not claim written `<PARENT-KEY> [BR#n]`; the ids on its `- **Findings:**` line, `[]` where it reads `none`; no `defects` field; the ids on its `- **Requirement defect:**` lines, and no `settles` field where it has none; its `- **Altitude:**` value; and the round its heading names;
-- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it, in the copy that phase reads — the file where it stands, as Phase 0 step 6d's grounding gate passed it, which in contract mode runs before this test, and none that gate found on no ref — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
+- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it, in the copy that phase reads — the file where it stands, as Phase 0 step 6d's grounding gate passed it, which in contract mode runs before this test, and none that gate found on no branch this plugin hands off — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
 - `taken: contract`, `consumed_by: none`, and no `applied_from`.
 
 A value that differs, a field the record carries that this list does not give it, or one the list gives that it lacks, and the record fails. So does one for which any source cannot give its value mechanically: no entry of the contract-answer record under that heading; a question entry with no `- **Findings:**` or no `- **Altitude:**` line, written before 3.7.0, whose values that phase reads from its prose or decides; one naming a `[CDF#n]` anywhere, whose `defects` that phase would read from its prose; options it does not list as that phase reads a list; or a finding of the `evidence` that no grounding file holds. A record that fails takes none of its lines, nor any line the list of lines a pass records writing takes on its account.
@@ -440,8 +439,8 @@ Anything else in that difference — an edit by hand, another session's write, w
 
    - **No `customer-review-prompt-<YYYYMMDD>.md` in the folder at all** — no package was ever built.
      `BRD_RECONCILE_NEEDS_PACKAGE: no customer package on file for <BRD-KEY> — run /product-workflows:brd-package <BRD-KEY> first, and reconcile the review that comes back from it. If this review answers a package sent before the route existed, re-run with --sent <path> naming what the customer was actually sent.`
-   - **A prompt is in the folder, and on no ref** — the package was built and its handoff was
-     declined. **Do not send the operator back to `/brd-package`**: that command refuses to rewrite a
+   - **A prompt is in the folder, and on no branch this plugin hands off** — the package was built and never handed
+     off (its handoff declined, say). **Do not send the operator back to `/brd-package`**: that command refuses to rewrite a
      dated bundle, so re-running it today stops outright and re-running it on another date builds a
      *different* package from the one the customer was actually sent. What is needed is the package
      already on disk, landed. Which of the stop's two forms to print turns on the HEAD test, made
@@ -450,7 +449,7 @@ Anything else in that difference — an edit by hand, another session's write, w
      `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` that file's path
      relative to `$SPECS_PATH`, exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them —
      untracked, or staged and never committed — the uncommitted form:
-     `BRD_RECONCILE_PACKAGE_NOT_HANDED_OFF: <BRD-KEY>'s package is written at <BRD-dir> but is on no branch — its handoff was declined. This run reconciled nothing and wrote nothing. Commit and merge the package's files to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run; do not re-run /product-workflows:brd-package, which will not rewrite a dated bundle. Ignored, every /brd-reconcile run on this slice that gates this package stops here until it is on <default>.`
+     `BRD_RECONCILE_PACKAGE_NOT_HANDED_OFF: <BRD-KEY>'s package is written at <BRD-dir> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run reconciled nothing and wrote nothing. Commit and merge the package's files to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run; do not re-run /product-workflows:brd-package, which will not rewrite a dated bundle. Ignored, every /brd-reconcile run on this slice that gates this package stops here until it is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/customer-review-prompt-<date>.md" "<BRD-dir>/self-review-<date>.md" "<BRD-dir>/customer-delivery-note-<date>.md" "<bundle-file>" …
@@ -672,7 +671,7 @@ EOF
    (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that log — the parent's, which `brd-link.md`'s `parent:` names, one hop — now, while nothing is written: `pass`, `pass_amending` and `unmanaged` → go on. **A run that adopts a stopped run's pass, in either mode, first tests the log for that run's own defect-log writes** — each a cell an adopted pass's `- **Resolved:**` line records, a put-back's `open` among them — and gates no log whose working copy differs from HEAD's by those alone, HEAD's copy being `<default-ref>`'s (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — before this gate and before each check-again below; a run that adopts none tests nothing first. Where that test ran and did not take the log, say what it could not take, in the words that section gives. Any stopping
    row, or `absent`, means this run cannot write the log safely: it is edited in this checkout and
    not handed off — a run whose handoff was declined leaves it so — or on a branch the default
-   branch does not have, or on no branch at all, or the repository itself cannot be
+   branch does not have, or on no branch this plugin hands off, or the repository itself cannot be
    checked (no default branch, a detached HEAD or one on a branch no command may name), or it changed on `<default>` after this run's own
    branch was cut, whatever that branch holds of it (row B′, whose message names the merge
    of `<default>` into the branch, save where no merge can run). Say what the gate reported — the files, branch or
@@ -703,8 +702,8 @@ EOF
    the run adopts are found and before anything there is tested, since its field test reads the
    findings — and not again here. Map each return by `stopped` first: `pass`, `pass_amending`
    (printing the §3.3 row-B message) and `unmanaged` → every later read of that file is of it where
-   it stands, as the gate passed it; `absent` (row F — in the folder and on no ref) → **read it
-   nowhere**, printing `<path> is in <BRD-dir> and on no branch — not read; merge it first for this
+   it stands, as the gate passed it; `absent` (row F — in the folder and on no branch this plugin hands off) → **read it
+   nowhere**, printing `<path> is in <BRD-dir> and on no branch this plugin hands off — not read; merge it first for this
    run to read it`, and go on — a `--sent` slice may never have been grounded, so grounding is no
    prerequisite (`workflows-core:phase-handoff` §5 rule 3), and a finding read nowhere is one no
    grounding file holds; any stopping row → collect the file with the state the gate reported, gate
@@ -724,19 +723,18 @@ EOF
    alone, *Contract mode*'s gate having gated the other three — each where it is on disk, since a
    slice never interviewed holds no question set and no round, and a `--sent` run admits one (step
    2). Map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message)
-   and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on
-   no ref), → collect the file with the state the gate reported, and go on to the next, **so every
+   and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no branch this plugin hands off), → collect the file with the state the gate reported, and go on to the next, **so every
    file is gated before the run stops** and one stop names them all. Where any was collected, stop
    once, before anything is written:
    `BRD_RECONCILE_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, folder-relative, with what the gate reported>. This run writes into the slice's question set, round records, register and coverage ledger, and only once they are on <default>, so it reconciled nothing and wrote nothing. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:prd-ground or /product-workflows:brd-split run, each of which writes this ledger; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, <landing>; then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
    **`<landing>`, and the commands beneath the stop.** Where row F collected no file, `<landing>`
    reads `by committing it and landing it on <default> yourself`, and no command is printed. Where
-   it collected any — files in the folder and on no ref, which a declined handoff or an edit by hand
+   it collected any — files in the folder and on no branch this plugin hands off, which a declined handoff or an edit by hand
    leaves — the stop prints the commands that land them, on lines of their own beneath the message,
    in the form the HEAD test selects, made before it prints as `workflows-core:phase-handoff`
    §4.4's row F makes it for a stop that lands several files: on each such file,
    `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` its path relative to
-   `$SPECS_PATH`, exit 0 where HEAD holds it; the stop names each such file `on no ref`, and
+   `$SPECS_PATH`, exit 0 where HEAD holds it; the stop names each such file `on no branch this plugin hands off`, and
    `committed on <branch>` beside it where HEAD holds it. **Where HEAD holds none of them**,
    `<landing>` reads `by committing and merging <those files> with the commands printed beneath this
    message, then opening a pull request from <new-branch> into <default> and merging it`, and the
@@ -859,8 +857,7 @@ EOF
     `--sent` run commits — as do the dated prompts, delivery notes and self-reviews *Banner the
     superseded dated snapshots* reads to banner, save the self-review findings above.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
-   to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
-   no ref read nowhere; the inventory, `code-defect-log.md`, `brd-link.md`'s `claims:`, each bundle
+   to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on no branch this plugin hands off read nowhere; the inventory, `code-defect-log.md`, `brd-link.md`'s `claims:`, each bundle
    manifest and each self-review, from step 7b's landed copies; and the rest where they stand,
    `brd-link.md`'s `depends-on:` among them, this run's own
    files, none of which this run gates (on a `--sent` run step 6 gated no
@@ -961,7 +958,7 @@ routing is allowed to risk.
 
 **Then the grounding**, gated as Phase 0 step 6d's *The grounding first* says, with its stop and its `absent` reading, before anything below is tested: the field test of what those passes wrote re-derives the freeze's `status` from the findings' `horizon`, so it reads them in the copy that gate passes.
 
-Then execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no ref), → collect the file with the state the gate reported, and go on to the next, **so every file is gated before the run stops** and one stop names them all. Where any was collected, stop once, before anything is written:
+Then execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no branch this plugin hands off), → collect the file with the state the gate reported, and go on to the next, **so every file is gated before the run stops** and one stop names them all. Where any was collected, stop once, before anything is written:
 `BRD_RECONCILE_CONTRACT_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, folder-relative, with what the gate reported>. Contract mode writes into the interview's question set, round records and register, and only once they are on <default>, so it recorded nothing and wrote nothing. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, <landing>; then re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract[ @<record>]'.`
 `<landing>`, and the commands printed beneath the stop over the files row F collected, are Phase 0 step 6d's, the commit message `"<BRD-KEY> interview records"`. The bracketed part is printed, `<record>` being the record `@<record>` names, on a run given one, and dropped on any other. Where that test ran on a collected file and did not take it, the stop says after that message, for each such file, what it could not take, in the words that section gives.
 
@@ -2175,7 +2172,7 @@ test its `evidence` list against `decision-register-format.md` §6, by the test
 `/product-workflows:brd-interview`'s *The will-change rule* phase applies and by no other: it fires
 when *every* finding in the list carries `horizon: will-change` (`workflows-core:grounding-format`
 §5), read off each finding in the grounding file that holds it, in the copy Phase 0 step 6d's
-grounding gate passed, a file it found on no ref read nowhere. It does **not** fire on a list
+grounding gate passed, a file it found on no branch this plugin hands off read nowhere. It does **not** fire on a list
 holding one `current` finding beside `will-change` ones — the `current` finding is ground that
 holds — nor on `evidence: []`, which rests on no `will-change` finding either (§6). **The customer
 answered; the ground under the answer is about to move**, and a customer's authority does not make a
@@ -4468,8 +4465,7 @@ this phase offers.
   PRD*), and neither waits on a PRD the slice has not got: on a slice holding no `prd.md` that
   passed the tests, that gate's `absent` branch proceeds and reports, so `/create-prd` on the BRD
   route is still not a prerequisite for either. What makes either stop on that gate is a `prd.md`
-  that exists and was never handed off — on an unmerged branch, or in the slice folder and on no
-  ref, where each stops with its `*_PRD_NOT_HANDED_OFF` — a file this run does not write, and which
+  that exists and was never handed off — on an unmerged branch, or in the slice folder and on no branch this plugin hands off, where each stops with its `*_PRD_NOT_HANDED_OFF` — a file this run does not write, and which
   it reads, before naming any of the three, only to know where it stands, as that condition says.
   `/create-prd`, which writes that file and gates no copy of it, is dropped there with the two: it
   counts the file as found and opens on its existing-PRD question, whose recommended answer stops for
