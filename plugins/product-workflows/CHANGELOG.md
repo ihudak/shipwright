@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.98.9] — 2026-12-08
+
+B72, NO-REF-WORDING. **What changes for you.** A stop on a file the specs repository's default branch and this plugin's branches do not hold no longer says the file is "on no ref" or that "its handoff was declined": the gate searches only those branches, so a file committed on a branch of your own is in that state too. The stops now say what the gate knows — `is on no branch this plugin hands off`, `in its folder and not committed`, `none on the default branch or a branch this plugin hands off` — and name a declined handoff as one way a file comes to be uncommitted, beside a hand edit and a specs repository whose `.git` cannot be written. The commands each stop prints are unchanged.
+
+### Fixed
+
+- **The printed stops** (pre-existing): `/create-ard`'s and `/specify`'s `*_NEEDS_PRD`, `*_PRD_NOT_HANDED_OFF` and register stops and their `epic.md` report; `/create-prd`'s register stops and its rung-1 notice, which made no HEAD test and so could fire on an `idea.md` committed on HEAD's own branch, now `is not on the default branch or a branch this plugin hands off`; `/epics`' and `/prd-proposal`'s `*_PRD_NOT_HANDED_OFF` and `PRD_PROPOSAL_NEEDS_PRD`; `/prd-ground`'s `PRD_GROUND_NEEDS_PRD`, `_PRD_NOT_HANDED_OFF`, `_NOT_HANDED_OFF`, `_INVENTORY_NOT_HANDED_OFF`, `_CARVE_UNFINISHED` and `_NEEDS_SPLIT`; `/brd-package`'s register, shipped-file and rounds stops; `/brd-reconcile`'s package stop and its grounding line; `/brd-split`'s and `/brd-interview`'s grounding stops and lines; and `/brd-proposal`'s slice stop. Each said "on no ref", "none on any ref", "on no branch" or "its handoff was declined" of a state `workflows-core:phase-handoff` §3.3's row F reaches by searching only the default branch and the plugin's branches.
+- **The descriptions of those states** in the same commands, `/idea`, `/update-prd` and `/update-spec`, in `references/decision-register-format.md` §8, and in the command pages and *Roles and phases*, which said the same: each now reads *on no branch this plugin hands off*, the row-F noun `phase-handoff` uses from `workflows-core` 1.109.13, and the stop-state labels read *produced, never handed off*.
+
+Released with `workflows-core` 1.109.13 and `dev-workflows` 4.72.14; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.98.8] — 2026-12-08
 
 B71, the rest of the working-tree reads for `product-workflows`. **What changes for you.** Several reads that chose a stop, an offer or a listing from your working tree now read what the specs repository's default branch holds, naming a copy not landed or differing; `/specify` stops where that branch holds an Epic folder your checkout lacks, naming the git command that brings each in; `/brd-package` stops with `BRD_PACKAGE_ROUNDS_NOT_LANDED` where your interview rounds have not landed; and `/update-prd` still lists a downstream draft that has not landed, telling you to refine it before landing it.

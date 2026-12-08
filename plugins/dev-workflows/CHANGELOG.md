@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.14] — 2026-12-08
+
+B72, NO-REF-WORDING. **What changes for you.** `/implement`'s, `/design`'s and `/conformance`'s stops on a specification, design or Epic file the specs repository's default branch and this plugin's branches do not hold no longer say it is "on no ref": the gate searches only those branches, so a file committed on a branch of your own is in that state too. They say `in its folder and not committed` for a file HEAD does not hold, `none on the default branch or a branch this plugin hands off` where there is none, and name a declined handoff as one way a file comes to be uncommitted, beside a hand edit and a specs repository whose `.git` cannot be written. The commands each stop prints are unchanged.
+
+### Fixed
+
+- **`/implement`'s `IMPLEMENT_SPEC_NOT_HANDED_OFF`, `IMPLEMENT_DESIGN_NOT_HANDED_OFF`, `IMPLEMENT_NEEDS_SPEC` and `IMPLEMENT_NEEDS_DESIGN`** (pre-existing): their uncommitted forms said `exists but is on no ref — … its handoff was declined`, and the two `NEEDS` stops `none on any ref`, of a state `workflows-core:phase-handoff` §3.3's row F reaches by searching only the default branch and the plugin's branches.
+- **`/design`'s `DESIGN_NO_SPEC` and `DESIGN_EPIC_NOT_LANDED` state slots, and `/conformance`'s** (pre-existing): the uncommitted state read `in its folder and on no ref`; it now reads `in its folder and not committed`, as `phase-handoff` §4.4's *Naming a landing* reads, and `/design`'s description of `DESIGN_NO_SPEC` names the specification neither the default branch nor a branch this plugin hands off carries.
+
+Released with `workflows-core` 1.109.13 and `product-workflows` 3.98.9; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.13] — 2026-12-08
 
 B71, the rest of the working-tree reads for `dev-workflows`. **What changes for you.** `/ready` reads each Epic's `epic.md` as the specs repository's default branch holds it, once, for its coverage map, its repository check, its reviewer and its multi-component table alike, and `/implement` and `/vuln` take a commit's `Work-Item:` trailer from that branch's copy of the unit's `epic.md` or `prd.md`; each prints a `Landed copy:` line for a copy your working tree holds differently or alone.
