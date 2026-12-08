@@ -336,8 +336,8 @@ parent's defect log where Phase 10 wrote a resolution into it.
   report's ledger line and the lineage record included — printing a `Landed copy:` line for one
   your working tree holds differently or alone. An inventory or ledger your folder holds and the
   default branch does not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files,
-  since there is no landed claim list or allocation to interview against: land the `/brd-split` or
-  `/prd-ground` handoff that wrote them, and re-run. Every other slice's question set, register and
+  since there is no landed claim list or allocation to interview against, with each one's state and
+  the commands that land it: land them, and re-run. Every other slice's question set, register and
   coverage ledger are read the same way, with the round records the default branch holds beside
   each, and the slices under the parent are found on the default branch as well as in your
   checkout, so an answer applied from a sibling's decision, a defect counted as asked there and a

@@ -388,8 +388,10 @@ reads was already independently verified by `/prd-ground`'s own agents.
   its parent wrote and this run only reads, is read from here on as the default branch holds it — a
   copy made in a temporary directory, which every row-script call passes as `--inventory`. A working
   copy that differs gets a `Landed copy:` line and the default branch's is read; one the default
-  branch does not hold stops the run with `BRD_SPLIT_INVENTORY_NOT_LANDED`, naming the parent run's
-  handoff to land. The ledger, which this run writes, is read where it stands. On a specs tree that
+  branch does not hold stops the run with `BRD_SPLIT_INVENTORY_NOT_LANDED`, naming the file's state —
+  uncommitted, committed on a branch, or on a branch with a pull request open — and the commands that
+  land it, since a declined handoff, a repository that cannot be written to or a hand edit leaves no
+  handoff to name. The ledger, which this run writes, is read where it stands. On a specs tree that
   is no git repository the folder's own inventory is read.
 - **On a root: the inventory is non-empty.** A root is never ground, so there is no grounding gate
   here at all — `/brd-intake`'s inventory is what this mode reads. Zero `[BR#n]` rows stops with

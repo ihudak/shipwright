@@ -202,6 +202,11 @@ path; and, where the slice's `coverage-ledger.md` is missing or unreadable while
 rows, no option either, the file reported by path and `/product-workflows:prd-ground <PRD>` named
 beside the dropped option, in prose, never as an option or `(Recommended)`, as the run whose stop
 tells an interrupted carve from a lost file and names the repair, saying it stops there by design.
+Where the slice's folder holds its `brd-link.md` or its `coverage-ledger.md` and the default branch
+does not — that rung's *not landed* state, which reads no test — there is no option either: the offer
+names in its place each such file by path, its state and its landing, as that rung words them; and
+where a failing outcome is read past a working copy of either that differs from the default branch's,
+the offer prints, after what that outcome names, that rung's landing line and its landing.
 Where the caller's PRD folder holds a `prd.md` asserting no `kind: prd`
 — which `/epics` reads as no PRD and `/product-workflows:create-prd` counts as found, offering
 `/product-workflows:update-prd` or an overwrite — the offer names neither: in their place it says
