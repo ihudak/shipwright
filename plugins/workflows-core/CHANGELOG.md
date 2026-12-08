@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.12] — 2026-12-08
+
+B71, the rest of the working-tree reads UNGATED-READS-REST listed. **What changes for you.** A stop or an offer that chooses between `/product-workflows:epics <PRD>` and `/dev-workflows:design <PRD>` on a multi-component PRD reads its Epics as the specs repository's default branch holds them, the copy that `/design` run reads.
+
+### Fixed
+
+- **`references/phase-handoff.md` §4.4, *The first missing document*** (pre-existing): its `multi-component-test` passed no `epics_at`, reading every `epic.md` from the working tree to choose what a stop or an offer names, while the `/dev-workflows:design <PRD>` run it names reads them at `<default-ref>`. It now passes `<default-ref>`.
+- **`references/components.md`, *A caller that passes neither***, and the statements naming the default readers — §5 rule 2's `components` sentence, §4.0's `epic.md` row and the References page — named §4.4 as reading the working tree; `/docs-workflows:document` is now the one caller that passes neither.
+- **§5 rule 2** names each read this batch moved to `<default-ref>`: `/product-workflows:update-prd` Phase 0 step 5a's downstream `ard.md`, `specification.md`, `design.md` and `epic.md`; `/dev-workflows:ready`'s `epic.md`; the `workitem_key` `/dev-workflows:implement` and `/dev-workflows:vuln` copy into a trailer; `/product-workflows:brd-reconcile`'s `brd-link.md`, bundle manifests and self-reviews; the `[BR#n]` count `/product-workflows:brd-split` and `/product-workflows:brd-interview` split row F on; and `/product-workflows:brd-package`'s round-record test. It names three reads that stay in the working tree, with the reason: `/product-workflows:specify` Step A's Epic listing, before *Gate the Epics first* re-tests each file, with its new stop where the default branch holds an Epic folder the checkout lacks; `/product-workflows:create-ard` Phase 0 step 5's grounding count, which takes the copy its Phase 2 grounds on; and the team decision records under `architecture/**`, read as architecture grounding's team root.
+- **§4.0's `architecture/**` row** (pre-existing) named `/create-ard`, `/specify` and `/design` as reading the team root, not `/update-spec`, which reads it through the same `resolve-architecture-grounding`; its rows for `epic.md`, the PRD and its siblings, a slice's `brd/brd-inventory.md`, `interview/round-<N>.md`, `brd-link.md` and the self-reviews and bundles name the new default-branch readers.
+- **§3.4's `/brd-split` and `/brd-interview` grounding rows** count the slice inventory's `[BR#n]` rows at `<default-ref>`, the copy `/prd-ground`'s gate reads, stopping where only the folder holds the inventory — declared, 2026-12-08; its Epic row names `/update-prd` step 5a's default-branch read.
+- **`reference-parts/phase-handoff/require-on-main.md`**, generated, carries the changed text.
+
+Released with `product-workflows` 3.98.8 and `dev-workflows` 4.72.13; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.11] — 2026-12-08
 
 B70, the rest of UNGATED-READS in this plugin. **What changes for you.** A multi-component PRD's Epics, and the component each targets, are read from the specs repository's default branch for every command but `/product-workflows:epics`, with a `Landed copy:` line for an `epic.md` your working tree holds differently or alone; an Epic not yet landed adds no target, no target row and no coverage. A stop or an offer that names a run for a BRD slice reads the slice's `brd-link.md` and coverage ledger as the default branch holds them, the copies that run's own stop reads, and where your working copy differs it says to land the run whose work it holds first.
