@@ -4402,8 +4402,9 @@ record* writes both on every run that reaches that phase, and the no-new-round p
 register where none was and found every round already recorded — and every run that stops before
 writing them, the all-delegated stop among them, never reaches this phase. Both are among what
 this run's handoff carries, whose merge each offer's `<merge-clause>` names. So no offer made here
-meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED`, which fires where `interview/` holds no round
-record as the default branch holds it, whatever the register holds, once that merge is made, and
+meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED` or `BRD_PACKAGE_ROUNDS_NOT_LANDED`, which fire
+where `interview/` holds no round record as the default branch holds it, whatever the register
+holds, once that merge is made, and
 there is no `not-interviewed` value to compute. Otherwise,
 step 7 passes and step 8 fails →
 `package_offerable: nothing-to-review`, which is not a defect in this run: every question was

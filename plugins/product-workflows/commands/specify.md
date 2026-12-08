@@ -685,15 +685,36 @@ as `workflows-core:components` §3's `epics_at` lists them —
 `<P>` here relative to `$SPECS_PATH`, a line counting only where it is, whole, `<P>/` followed by one
 path component, that component held to the same class before it is used. **A folder that listing
 holds and the working tree does not stops the run**, before the branch below, every such folder
-named:
+named with its cause and the command that brings it into this checkout:
 
 ```
-SPECIFY_EPICS_NOT_CHECKED_OUT: <P> holds <folder>[, <folder>…] on the default branch and not in this checkout — because the checkout is behind the default branch, or because its branch removed the folder and has not landed — so this run offered no Epic and specified nothing. Check out the default branch as <default-ref> holds it, or land the removal first, and re-run.
+SPECIFY_EPICS_NOT_CHECKED_OUT: <P> holds <n> Epic folder(s) on the default branch that this checkout does not, so <this run offered no Epic and specified nothing | this run offers no further Epic — each Epic it specified before this listing, and that Epic's handoff, stands as reported above>:
+  <folder> — <cause>: <command>
+Then re-run '/product-workflows:specify <ADDRESS>'.
 ```
 
-The branch below counts the set: without such an Epic it would recommend splitting a PRD already
-split, offer a broad PRD-level spec beside Epics it never named, or let a picked Epic be specified
-into a folder this checkout does not hold. **A folder the working tree holds and the ref does not list
+One line per such folder. Each folder's `<cause>` and `<command>` are the first of these that holds:
+- **HEAD holds it** — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<P>/<folder>" 2>/dev/null` exits
+  0 → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<folder>"'), or commit its removal and land it`;
+- **the commit HEAD forked from the default branch at holds it** —
+  `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<folder>" 2>/dev/null`
+  exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
+  reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<folder>"')`;
+- **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
+  and `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`,
+  the catch-up `workflows-core:specs-repo-git` §3.4 names — with no `origin`, `<default-ref>` is
+  that local `<default>` itself (its §3.2), so the first case has already taken every such folder;
+- **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
+  as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
+
+`<P>` here is the PRD folder's path relative to `$SPECS_PATH`; `<branch>` is what
+`git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and `HEAD's commit` where it prints
+nothing; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
+`workflows-core:phase-handoff` §3.3's *A switch onto `<default>` that a stop names* selects; and
+`<ADDRESS>` is the address as typed. The opening's first form is for the run's first rendering, and
+its second for Phase 7's *Next Epic* re-render, where Epics this run specified earlier have already
+been handed off. The branch below counts the set: without such an Epic it would recommend splitting a
+PRD already split, or offer a broad PRD-level spec beside Epics it never named. **A folder the working tree holds and the ref does not list
 stays in the set**: *Gate the Epic*, which gates each `epic.md` before Step B reads it, specifies from
 such a folder as it stands on its `absent` row, reported — the fallback
 `workflows-core:phase-handoff` §3.4's Epic row keeps — and stops on one an unmerged `epics/` branch

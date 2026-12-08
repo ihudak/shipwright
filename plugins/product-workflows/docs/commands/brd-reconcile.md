@@ -263,7 +263,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   working tree does, a ground standing in either keeping the put-back from being made; and the
   sibling slices the propagation sweep takes are found in both, a sibling whose register applies
   from this slice's in either copy being swept — its writes still guarded. So are the slice's
-  `brd-link.md`, for its claims and declared dependents, each package's bundle manifest, and each
+  `brd-link.md`, for its claims — its declared dependents, which this run itself adds to, being read
+  as your working tree holds them — each package's bundle manifest, and each
   self-review, whose findings the review reader is handed as the default branch's copy: a missing
   self-review or bundle of the package the review answers is checked for on the default branch, and
   reported, never stopped on. The run's own files — its reconciliation records, canonicalised

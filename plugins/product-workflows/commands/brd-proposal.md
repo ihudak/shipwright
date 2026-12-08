@@ -268,12 +268,21 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" slices --specs "$SPEC
 It lands and records nothing, and `--ref` is omitted on a specs tree that is no git repository,
 where there is no other copy to settle against. Exit 0 goes on. **A cause beginning `slices not
 checked out:`** names each slice the default branch holds that this checkout lacks — because the
-checkout is behind the default branch, or because its branch removed the slice and has not landed —
-and stops the run, the cause printed whole after the colon and never parsed:
+checkout is behind the default branch, or because its branch, or its working tree, removed the slice
+and has not landed that — and stops the run, the cause printed whole after the colon and never
+parsed:
 
 ```
-BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. Check out the default branch as <default-ref> holds it, or land the removal first, and re-run.
+BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. <bring-in> Where this checkout removed the slice, restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "<folder>"', <folder> each folder named above) or land the removal first. Then re-run.
 ```
+
+`<bring-in>` reads, where HEAD is `<default>`, `Bring <default> up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>').`,
+the catch-up `workflows-core:specs-repo-git` §3.4 names, and on any other branch
+`Switch to <default> (<switch>), whose preflight brings it up to date.`, as
+`workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on, `<switch>`
+being `'git -C "$SPECS_PATH" switch <default>'` in the form that stop prints it, the branch-check
+this command runs at Phase 0 having loaded it. `<folder>` is printed as it stands, for the operator
+to fill: the run never parses the cause, so it builds no command from the names in it.
 
 Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, below.
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a

@@ -836,9 +836,9 @@ EOF
     before anything is read through it — or, on a specs tree that is no git repository, with those
     its folder holds.
     **This folder's files that another command wrote and this run reads, ungated, are read as landed
-    too**, in the same way, with the same `Landed copy:` lines: `brd-link.md`, `/product-workflows:brd-split`'s,
-    every correction to which this run refuses (*Apply the required corrections*), for its `claims:`
-    and `depends-on:`; the manifest of each `bundle-<YYYYMMDD>/`, which no run writes into, since
+    too**, in the same way, with the same `Landed copy:` lines: `brd-link.md`'s `claims:`,
+    `/product-workflows:brd-split`'s, every correction to which this run refuses (*Apply the required
+    corrections*), its `differs` line printed only where the two copies' `claims:` differ; the manifest of each `bundle-<YYYYMMDD>/`, which no run writes into, since
     *Banner the superseded dated snapshots* refuses a banner there; and each `self-review-<YYYYMMDD>.md`,
     `/product-workflows:brd-package`'s, for the `[SR#n]` findings this run resolves — the one the
     *Ingest the review* phase resolves handed to `customer-review-reader` as a copy written under this
@@ -848,15 +848,20 @@ EOF
     a working copy differing from the default branch's by a banner alone gets the `differs` line all
     the same. `brd-link.md`'s `parent:` is not read so: the route test above takes it from the
     folder's own file, as every BRD-route command's detection does, and step 6c's gate and every read
-    through the parent follow that. **This run's own files stay where they stand** — every
+    through the parent follow that. Nor is its `depends-on:`, the one field of `brd-link.md` this
+    command writes — *Apply the required corrections* merges an addition into it additively, as
+    `/product-workflows:prd-ground` and `/product-workflows:brd-package` do — which is read where it
+    stands, as this run's own files are: an addition an earlier run made and has not landed is one
+    this run would otherwise not see. **This run's own files stay where they stand** — every
     `reconciliation-<YYYYMMDD>.md`, canonicalised review and contract-answer record, which this
     command writes, a stopped run's pass among them, and the `customer-sent-<YYYYMMDD>/` files a
     `--sent` run commits — as do the dated prompts, delivery notes and self-reviews *Banner the
     superseded dated snapshots* reads to banner, save the self-review findings above.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
    to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
-   no ref read nowhere; the inventory, `code-defect-log.md`, `brd-link.md`, each bundle manifest and
-   each self-review, from step 7b's landed copies; and the rest where they stand, this run's own
+   no ref read nowhere; the inventory, `code-defect-log.md`, `brd-link.md`'s `claims:`, each bundle
+   manifest and each self-review, from step 7b's landed copies; and the rest where they stand,
+   `brd-link.md`'s `depends-on:` among them, this run's own
    files, none of which this run gates (on a `--sent` run step 6 gated no
    package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a

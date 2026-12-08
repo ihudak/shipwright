@@ -667,7 +667,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
    at all — no rounds, no `customer-questions.md` for part 7 to draw on, and a customer prompt built
    from a single assumption. **A BRD with no interview record is not packageable whatever else its
    register holds**, so where `interview/` holds no round record **as `<default-ref>` holds it**, stop
-   here before the test above runs:
+   here before the test above runs, in one of two forms. Where the folder holds none either:
    `BRD_PACKAGE_NOT_INTERVIEWED: <BRD-KEY> has no interview/ round record — this BRD has not been interviewed, so there is nothing yet to put in front of a customer, whatever its register holds. Where it holds an open [AS#n] written by /product-workflows:create-prd, that assumption still needs the interview it never had: a package carries a customer's decisions against a record of what was asked, and there is no such record here. Run '/product-workflows:brd-interview <BRD-KEY>' first.`
    **The round records tested are the ones a package reads**: step 7 gates a round only where a
    record of the register or a held `[C]` entry names it, and step 10 reads every other only as
@@ -675,11 +675,17 @@ cannot review, and they will not tell you that — they will review it anyway, b
    them as step 10 does — `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`,
    `<dir>` this folder relative to `$SPECS_PATH`, taking each name whose last component is
    `round-<N>.md`, each held to `workflows-core:addressing` §2's class — and stop where it takes
-   none. **Where the folder holds a round record that ref does not**, the stop prints after its
-   message, naming each such record by its path,
-   `Landed copy: <path>[, <path>…] in <BRD-KEY>'s interview/ are not on the default branch, which this test reads: they hold a /product-workflows:brd-interview run's rounds not yet landed. Land that run's handoff and re-run '/product-workflows:brd-package <BRD-KEY>' — running /product-workflows:brd-interview again, with no new round, stages none of them.`
-   — the remedy that names the interview is for a slice no one has interviewed, and a re-run
-   would not land rounds already on disk. **On a specs tree that is no git repository** there is no
+   none. **Where the folder holds a round record that ref does not**, the slice has been
+   interviewed and its record has not landed, so the stop is not the one above, whose remedy is for
+   a slice no one has interviewed, but:
+   `BRD_PACKAGE_ROUNDS_NOT_LANDED: <BRD-KEY>'s <path>[, <path>…] <is | are> in its folder and not on the default branch, the only copy of a round a package reads, so this run has no interview record to package. <path> is <its state>[, and <path> is <its state>…]; land <it | them> — the work of a /product-workflows:brd-interview run, or an edit of your own — then re-run '/product-workflows:brd-package <BRD-KEY>'. Nothing was written.`,
+   followed by their landing, each command on a line of its own — each `<path>` a `round-<N>.md`
+   the folder's `interview/` holds and that ref does not, held to the class above; `<its state>` and
+   the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a
+   `<new-branch>` under `brd/`, never a handoff assumed to have written them, since a declined one
+   leaves them uncommitted and another `/product-workflows:brd-interview` run asking no new round
+   stages none of them; and `<is | are>` and `<it | them>` the first forms for one record.
+   **On a specs tree that is no git repository** there is no
    other copy, and the test reads the folder's own `interview/`: stop where it is absent or holds no
    round record. The nothing-to-review stop above then serves only the case it was written for: an
    `interview/` that holds rounds whose every question a verified finding settled.

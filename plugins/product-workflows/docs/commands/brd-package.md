@@ -198,8 +198,10 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   with `BRD_PACKAGE_NOT_INTERVIEWED`, naming `/brd-interview`, whatever its register holds — an open
   `[AS#n]` that [`/create-prd`](create-prd.md) wrote included — rather than being reported as a
   finished state it never reached. Where the folder holds round records the default branch does not,
-  the stop also names them with a `Landed copy:` line, saying to land the `/brd-interview` handoff
-  that wrote them rather than run it again. On a specs tree that is no git repository the folder's
+  the BRD has been interviewed and its record has not landed, so the run stops instead with
+  `BRD_PACKAGE_ROUNDS_NOT_LANDED`, naming each such record, where it stands — uncommitted, or on
+  which branch — and the commands that land it, never a re-run of `/brd-interview`, which asking no
+  new round would land none of them. On a specs tree that is no git repository the folder's
   own `interview/` is tested.
 - **Every interview question settled, or held for the customer.** Any question still *deferred*,
   *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
