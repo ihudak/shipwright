@@ -256,6 +256,18 @@ this stage). Zero external calls.
      `grounding/baselines.md` pinned, when the folder holds those;
    - the number of candidate repositories, as defined above.
 
+   **The grounding files are counted as Phase 2 reads them** — where they stand, the copy that phase
+   grounds the ARD on, reports and stamps `consumed_by` into (`workflows-core:phase-handoff` §5 rule
+   2's grounding exception) — so the advisory never sizes the item on findings Phase 2 does not read.
+   An operator who answers *Stop — no ARD needed* never reaches that phase's report, so the note says,
+   beside the choice, of each grounding file the count read that `<default-ref>` does not hold —
+   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exiting non-zero, `<path>`
+   its path relative to `$SPECS_PATH` — `<path> is not on the default branch — counted as this folder
+   holds it`, and of each whose working copy differs from that ref's, by
+   `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test, `<path> differs from the
+   default branch's copy — counted as this folder holds it`. On a specs tree that is no git
+   repository, on `prd_outside`, or where `<default-ref>` does not exist, no such clause is written.
+
    **The folder gauged is the resolved folder, and on an Epic-level run that is deliberate** — it is
    the one count of grounding findings in this command that does not take `prd_dir`. The advisory sizes the item this ARD is
    for, and the PRD folder's findings and register size the whole PRD, so counting them for one Epic

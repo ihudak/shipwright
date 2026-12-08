@@ -268,12 +268,60 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" slices --specs "$SPEC
 It lands and records nothing, and `--ref` is omitted on a specs tree that is no git repository,
 where there is no other copy to settle against. Exit 0 goes on. **A cause beginning `slices not
 checked out:`** names each slice the default branch holds that this checkout lacks — because the
-checkout is behind the default branch, or because its branch removed the slice and has not landed —
-and stops the run, the cause printed whole after the colon and never parsed:
+checkout is behind the default branch, or because its branch, or its working tree, removed the slice
+and has not landed that — and stops the run, the cause printed whole after the colon and never
+parsed:
 
 ```
-BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. Check out the default branch as <default-ref> holds it, or land the removal first, and re-run.
+BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. Each slice this checkout lacks, and what brings it in:
+  <slice> — <cause>: <command>
+Then re-run.
 ```
+
+One line per slice the run's own read finds — never a name taken from `<the cause>`, which is
+printed and never parsed: each folder
+`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d --name-only "<default-ref>" -- "./<P>/"`
+lists, a line counting only where it is, whole, `<P>/` followed by one path component, that
+component held to `workflows-core:addressing` §2's class, whose `brd-link.md` that ref holds
+(`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<P>/<slice>/brd-link.md" 2>/dev/null` exits 0)
+and which the working tree does not hold; a default branch that moved between the script's read
+and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_PATH`. Each line's
+`<cause>` and `<command>` are the first of these that holds:
+- **HEAD holds it** — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<P>/<slice>" 2>/dev/null` exits 0
+  → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<slice>"'), or commit its removal and land it`
+  — HEAD's copy, never the default branch's, which would stage that branch's copy over the
+  branch's own committed edits;
+- **HEAD is detached, or on a branch whose name is outside `workflows-core:specs-repo-git` §3.2's
+  safe class** — `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing nothing or a name
+  outside that class → `not in the commit this checkout stands on, which no branch the run can name
+  holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`, `<keep>`
+  reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
+  where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
+  prints nothing, and nothing otherwise — the recipe
+  `workflows-core:specs-repo-git` §5's G0 notice gives, before the switch that would strand them;
+- **the commit HEAD forked from the default branch at holds it** —
+  `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<slice>" 2>/dev/null`
+  exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
+  reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<slice>"')`;
+- **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
+  and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
+  `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`, the
+  catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, the cause goes on
+  `, and <n> commit(s) committed on your local <default> and not pushed`, `<n>` what
+  `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land <rescue> as any branch is landed`
+  — never the rebase git's own hint on a failed fast-forward offers;
+- **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
+  as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
+
+`<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class
+wherever a case after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
+`git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
+and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
+reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
+commands after it, on that refusal, have nothing to run on; and `<switch>` is
+`'git -C "$SPECS_PATH" switch <default>'` in the form that §6.1 stop prints it, the branch-check
+this command runs at Phase 0 having loaded it.
 
 Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, below.
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a

@@ -1885,7 +1885,7 @@ def _values(line):
 
 
 def _g0_block(lines, specs, default):
-    """specs-repo-git §5's G0 block for the checkout at <specs>: its HEAD's sha7, today's date for the rescue branch,
+    """specs-repo-git §5's G0 block for the checkout at <specs>: its HEAD's sha7, the lowest free rescue branch name,
     and the default branch to rejoin -- where there is none, the first local branch in the safe class; where there is
     neither, the If ignored part names none (g0.if_ignored.no-rejoin). Where HEAD is on a branch, which G0 holds only for
     a name outside §3.2's safe class (_head_branch), its Found, Not done and If ignored parts are the g0.unsafe ones,
@@ -1894,7 +1894,12 @@ def _g0_block(lines, specs, default):
     # lstrip=2, never :short -- which prints heads/<name> where a tag shares the name: the branch's own name
     heads = sb.text(sb.git(specs, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")).splitlines()
     rejoin = default or next((b for b in heads if safe_branch(b)), None)
-    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": _today(), "<branch>": rejoin or ""}
+    # the Fix's rescue/<YYYY-MM-DD>, else the lowest free rescue/<YYYY-MM-DD>-<m> from 2: switch -c refuses a name taken
+    day = rescue = _today()
+    m = 2
+    while sb.git(specs, "show-ref", "--verify", "--quiet", "refs/heads/rescue/" + rescue, check=False).returncode == 0:
+        rescue, m = "%s-%d" % (day, m), m + 1
+    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": rescue, "<branch>": rejoin or ""}
     block = lines.fill("g0", values)
     unsafe = sb.git(specs, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0
     if unsafe:

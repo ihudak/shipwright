@@ -5147,6 +5147,22 @@ def selftest(groups=None):
         block = _g0_block(lines, rj.path, None)
         check(block.endswith(lines.T["g0.unsafe.if_ignored.no-rejoin"]) and "$(" not in block,
               "e_unsafe_names: HEAD on an unsafe branch with nothing to rejoin, If ignored names no branch (%r)" % block)
+        # ... and its Fix names a free rescue branch: rescue/<date> where it is free, else the lowest -<m> from 2, since
+        # switch -c refuses a name already taken and the operator would be left with no next step
+        fr = new_repo(tmp, "e-g0-rescue")
+        fr.git("switch", "-q", "--detach")
+        d = utc_day()
+        block = _g0_block(lines, fr.path, None)
+        check("switch -c rescue/%s\n" % d in block + "\n" or utc_day() != d,
+              "e_g0_rescue: a free rescue/<date> is the Fix's name (%r)" % block)
+        fr.git("branch", "rescue/" + d)
+        block = _g0_block(lines, fr.path, None)
+        check("switch -c rescue/%s-2\n" % d in block + "\n" or utc_day() != d,
+              "e_g0_rescue: rescue/<date> taken, the Fix names rescue/<date>-2 (%r)" % block)
+        fr.git("branch", "rescue/%s-2" % d)
+        block = _g0_block(lines, fr.path, None)
+        check("switch -c rescue/%s-3\n" % d in block + "\n" or utc_day() != d,
+              "e_g0_rescue: rescue/<date> and -2 taken, the Fix names rescue/<date>-3 (%r)" % block)
         # ... and an end with no record, HEAD on such a branch with something to stage, blocks as on a detached HEAD
         u.git("switch", "-q", bad)
         hu = head(u)

@@ -149,8 +149,8 @@ refusal on readiness is the absence of the caller's own gated input, which that 
 carries a verifier outcome — `workflows-core:grounding-format`'s rule that a finding without an
 outcome is not evidence. *A settled register* means **a `decisions.md` is present, `interview/`
 holds at least one `round-<N>.md` record, and every round is settled** — the tests
-`commands/brd-package.md` already applies, its `BRD_PACKAGE_NOT_INTERVIEWED` stop for the middle
-one, a torn write (`references/decision-register-format.md` §8) naming no round. **The presence half
+`commands/brd-package.md` already applies, its `BRD_PACKAGE_NOT_INTERVIEWED` and
+`BRD_PACKAGE_ROUNDS_NOT_LANDED` stops for the middle one, a torn write (`references/decision-register-format.md` §8) naming no round. **The presence half
 and the round half are not redundant**: a folder holding no register has no round to settle, and
 neither has a register `commands/create-prd.md` created holding only an open `[AS#n]` for a
 customer-authority gap, before any interview — so a condition worded only as *every round is

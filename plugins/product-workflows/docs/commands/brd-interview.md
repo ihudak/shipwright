@@ -300,7 +300,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   pull request — and it names `/prd-ground` only to warn against it, since only the landing of
   the findings written is missing, which a re-run reaches only through the same handoff. Where your branch committed a change to the slice's `brd-link.md` or `coverage-ledger.md` that the default branch does not hold, while the grounding files are uncommitted, the new `brd/` branch starts from the default branch's copy of that file, so the stop leaves it out of what it lands and says to land your branch too where that change is wanted. A BRD never grounded at all — no
   `code-grounding.md` in a slice's folder either — stops naming the
-  fix that actually applies: `BRD_INTERVIEW_NEEDS_GROUNDING` when the inventory holds at least one
+  fix that actually applies, read off the inventory the default branch holds, the one `/prd-ground` reads: an inventory in the folder that the default branch does not hold stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the handoff to land, and a working copy that differs from the default branch's gets a `Landed copy:` line beside the stop the default branch's copy picks. `BRD_INTERVIEW_NEEDS_GROUNDING` when the inventory holds at least one
   `[BR#n]` row and grounding has simply not run; `BRD_INTERVIEW_NO_INVENTORY` when a slice has no
   `brd/brd-inventory.md` at all — never written, by an interrupted `/brd-split` on the parent, or
   written and since lost — with a remedy that

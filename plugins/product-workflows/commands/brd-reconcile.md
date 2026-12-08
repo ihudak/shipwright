@@ -423,7 +423,10 @@ Anything else in that difference — an edit by hand, another session's write, w
    this command's own second stop below sends an operator down a hand-committed one: files landed by
    hand can land in any grouping, or partially. So once the gate passes, **verify the siblings rather
    than inferring them** — check that `self-review-<YYYYMMDD>.md` and `bundle-<YYYYMMDD>/` of the same
-   date are present, and report by name any that are not. A missing sibling never stops the run — the
+   date are present as `<default-ref>` holds them — `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null`
+   exiting 0 for each, `<path>` the self-review's and the bundle directory's path relative to
+   `$SPECS_PATH` — the copies step 7b reads — or, on a
+   specs tree that is no git repository, in the folder — and report by name any that are not. A missing sibling never stops the run — the
    customer's answer is still their answer — but it is carried into the reconciliation record and the
    final report as a limit on what this run could check the review against, because a returned
    quotation with no committed bundle behind it cannot be matched to the document it came from
@@ -833,10 +836,34 @@ EOF
     its folder relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's class
     before anything is read through it — or, on a specs tree that is no git repository, with those
     its folder holds.
+    **This folder's files that another command wrote and this run reads, ungated, are read as landed
+    too**, in the same way, with the same `Landed copy:` lines: `brd-link.md`'s `claims:`,
+    `/product-workflows:brd-split`'s, every correction to which this run refuses (*Apply the required
+    corrections*), its `differs` line printed only where the two copies' `claims:` differ; the manifest of each `bundle-<YYYYMMDD>/`, which no run writes into, since
+    *Banner the superseded dated snapshots* refuses a banner there; and each `self-review-<YYYYMMDD>.md`,
+    `/product-workflows:brd-package`'s, for the `[SR#n]` findings this run resolves — the one the
+    *Ingest the review* phase resolves handed to `customer-review-reader` as a copy written under this
+    step's directory, as above. A self-review is the one of them this run writes into, and only a
+    banner above its first line, which leaves the findings beneath it as they were: *Banner the
+    superseded dated snapshots* reads and banners the file where it stands, its own write target, and
+    a working copy differing from the default branch's by a banner alone gets the `differs` line all
+    the same. `brd-link.md`'s `parent:` is not read so: the route test above takes it from the
+    folder's own file, as every BRD-route command's detection does, and step 6c's gate and every read
+    through the parent follow that. Nor is its `depends-on:`, the one field of `brd-link.md` this
+    command writes — *Apply the required corrections* merges an addition into it additively, as
+    `/product-workflows:prd-ground` and `/product-workflows:brd-package` do — which is read where it
+    stands, as this run's own files are: an addition an earlier run made and has not landed is one
+    this run would otherwise not see. **This run's own files stay where they stand** — every
+    `reconciliation-<YYYYMMDD>.md`, canonicalised review and contract-answer record, which this
+    command writes, a stopped run's pass among them, and the `customer-sent-<YYYYMMDD>/` files a
+    `--sent` run commits — as do the dated prompts, delivery notes and self-reviews *Banner the
+    superseded dated snapshots* reads to banner, save the self-review findings above.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
    to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
-   no ref read nowhere; the inventory and `code-defect-log.md`, from step 7b's landed copies; and
-   the rest where they stand, none of which this run gates (on a `--sent` run step 6 gated no
+   no ref read nowhere; the inventory, `code-defect-log.md`, `brd-link.md`'s `claims:`, each bundle
+   manifest and each self-review, from step 7b's landed copies; and the rest where they stand,
+   `brd-link.md`'s `depends-on:` among them, this run's own
+   files, none of which this run gates (on a `--sent` run step 6 gated no
    package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a
    `--sent` run can find none (step 2); `code-defect-log.md`'s landed copy (step 7b), **when it exists** — every
@@ -1210,7 +1237,7 @@ Dispatch `customer-review-reader` **once**, at `detection_model`:
   > package:
   >   questions:   [path to interview/customer-questions.md, when one is on file]
   >   assumptions: [path to decisions.md, when one is on file]
-  >   self_review: [path to the self-review of the package this review answers, resolved below — omitted where it cannot be determined]
+  >   self_review: [path to the landed copy (Phase 0 step 7b) of the self-review of the package this review answers, resolved below — omitted where it cannot be determined, or where the default branch holds none]
   > mode: [auto, or free-text where --free-text was given]"
 
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is

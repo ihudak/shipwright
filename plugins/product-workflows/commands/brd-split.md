@@ -190,11 +190,24 @@ four-resolution one.
    grounding findings are on no branch the commands cut) → **split it before stopping, on two tests row F cannot
    make**, the way `/brd-reconcile` splits its own row F. Row F covers four states here. **Test
    first whether `<BRD-dir>/grounding/code-grounding.md` is in the folder**: where it is, the
-   findings were written and never landed, the first bullet below; where it is not, read
-   `<BRD-dir>/brd/brd-inventory.md` from the worktree and count its `[BR#n]` rows, on which the
-   other three split. In the first only the landing is missing, which a `/prd-ground` re-run
-   reaches only through the same handoff, and in the last two it would stop rather than produce the
-   findings this gate wants, so none of those three messages may name it as the fix:
+   findings were written and never landed, the first bullet below; where it is not, count the
+   `[BR#n]` rows of `<BRD-dir>/brd/brd-inventory.md` as `<default-ref>` holds it —
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, `<path>` its path relative to
+   `$SPECS_PATH`, an inventory that ref does not hold counting as none — on which the other three
+   split. That is the copy `/product-workflows:prd-ground`'s own gate on the inventory reads
+   (`workflows-core:phase-handoff` §3.4), so the stop the count picks is the one that run's state
+   bears out. **Where the folder holds the inventory and `<default-ref>` does not**, what is missing
+   is the carve's own landing, which none of the three names: print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop with step 7a's `BRD_SPLIT_INVENTORY_NOT_LANDED`, worded as that step words it. **Where
+   `<default-ref>` holds one the working copy differs from**, by the test the first bullet below
+   writes out — the working copy missing from the folder among it — the bullet the default branch's
+   count picks prints, after its message,
+   `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`,
+   since the working copy may already hold what the run that bullet names would write. In the first
+   bullet only the landing is missing, which a `/prd-ground` re-run reaches only through the same
+   handoff, and in the last two it would stop rather than produce the findings this gate wants, so
+   none of those three messages may name it as the fix:
    - **`grounding/code-grounding.md` in the folder** — written and never handed off: the
      `/prd-ground` run that wrote it did not land it, its handoff declined or never reached. What is
      missing is the landing, so **name landing what is already on disk as the action**, and name
@@ -248,7 +261,7 @@ four-resolution one.
      In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s <gated-file> at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:prd-ground`. **Where HEAD holds some of the files and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/<file>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>`, each that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> grounding findings"`. **A file of those that `<default-ref>` holds is one that commit takes** wherever its working copy is not HEAD's — HEAD lacks it, or that `diff` exits 1 — since landing `<branch>` carries only what is committed on it; where HEAD holds every one `<default-ref>` lacks, those three changes are made for such files alone, and the reads row F names count that `commit` too among the commits `origin` lacks, so the stop never prints no command there. `<gated-file>`, `<files>`, the paths, the *Ignored* clause at step 7b and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
    - **One or more rows** — grounding simply has not run yet, and running it is the fix:
      `BRD_SPLIT_NEEDS_GROUNDING: no grounding findings on file for <BRD-KEY> — run /product-workflows:prd-ground <BRD-KEY> first.`
-   - **No `brd/brd-inventory.md` in the folder at all** — not an empty inventory, and not a slice
+   - **No `brd/brd-inventory.md` on the default branch, and none in the folder** — not an empty inventory, and not a slice
      that claims nothing. Two causes leave claims with no inventory beside them, and the remedy below
      tells them apart: a `/brd-split` run on the parent interrupted after it wrote this slice's
      `brd-link.md`, so the file was never written, or a file lost after it was written. `/prd-ground` stops on it with
@@ -258,7 +271,7 @@ four-resolution one.
      `PRD_GROUND_NO_INVENTORY` on a slice, read the same way and never restated here: it branches on
      this slice's `claims:` and on `<PARENT-KEY>`'s own ledger, and its first row, for a slice whose
      `claims:` names nothing, is the remedy of the stop below.
-   - **The inventory present with zero rows** — there is nothing to ground, so `/prd-ground` stops with
+   - **The default branch's inventory with zero rows** — there is nothing to ground, so `/prd-ground` stops with
      `PRD_GROUND_EMPTY_INVENTORY` rather than producing the findings this gate wants. Naming it here
      would be the loop, so name the upstream fix instead — this step now runs only in
      `split_mode: allocate-only`, so the fix is always the parent.
@@ -433,8 +446,9 @@ four-resolution one.
    writes it, and a re-cut on that parent run adds to it — and this run, which takes its claim list
    from it, writes nothing into it; steps 6 and 7 gate the grounding, never the inventory. **Every
    read of it from here on — the row script's and *Mark superseded*'s — is of its landed
-   copy, which this step settles, never of the working copy.** Step 6's row-F split, which counts the
-   working copy's rows to choose a stop, ran before this step, by design. The ledger is not copied:
+   copy, which this step settles, never of the working copy.** Step 6's row-F split, which ran before
+   this step, counts the rows of the copy `<default-ref>` holds to choose a stop, and stops with
+   `BRD_SPLIT_INVENTORY_NOT_LANDED` where only the folder holds one. The ledger is not copied:
    this run writes it, and reads it where it stands (*The row script*).
    **On a specs tree that is no git repository**, or where `<default-ref>` does not exist, there is
    no other copy: the folder's own file is its landed copy, read where it stands, and nothing else

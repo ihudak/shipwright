@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.13] — 2026-12-08
+
+B71, the rest of the working-tree reads for `dev-workflows`. **What changes for you.** `/ready` reads each Epic's `epic.md` as the specs repository's default branch holds it, once, for its coverage map, its repository check, its reviewer and its multi-component table alike, and `/implement` and `/vuln` take a commit's `Work-Item:` trailer from that branch's copy of the unit's `epic.md` or `prd.md`; each prints a `Landed copy:` line for a copy your working tree holds differently or alone.
+
+### Fixed
+
+- **`commands/ready.md`** (pre-existing): Phase 3(a)'s coverage grep, Phase 3(c)'s `target:` read and the reviewer read each in-scope `epic.md` from the working tree, while Phase 3(d)'s targets table reads it at `<default-ref>`, so 3(c) and 3(d) could disagree on an Epic whose refine had not landed. Phase 2 now reads each Epic's `epic.md` once, at `<default-ref>`, and every later read takes that copy — the reviewer through a saved copy its brief names; a copy not landed, or differing, caps the verdict at `PARTIAL`.
+- **`references/code-handoff.md` §2.11, `commands/implement.md` and `commands/vuln.md`** (pre-existing): the `workitem_key` a commit's trailer carries was read from the working tree's `epic.md` or `prd.md`. It is now read as the default branch holds the file — on a specs tree that is no git repository, for a folder outside its work tree, or with no default branch, where it stands — and an unlanded or differing value is named in a `Landed copy:` line.
+- **`commands/conformance.md` Phase 0 step 5** (pre-existing): `CONFORMANCE_RECORD_BEHIND` on the default branch named `pull --ff-only`, which fails where your local default branch holds commits the remote does not. That case now names a move of those commits onto a `rescue/` branch, the lowest free name, and puts the default branch back where the remote has it.
+- **The `/ready`, `/implement`, `/vuln` and `/conformance` pages, and the commit convention page**, say which copy each reads, or what each stop names.
+
+Released with `workflows-core` 1.109.12 and `product-workflows` 3.98.8; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.12] — 2026-12-08
 
 B70, UNGATED-READS for `dev-workflows`. **What changes for you.** `/ready` now judges coverage against the PRD the specs repository's default branch holds, and `/implement`'s scan of the PRD and its Epics reads what the default branch holds too, each printing a `Landed copy:` line for a copy your working tree holds differently or alone. A PRD written and not landed leaves `/ready` with no requirements to assess, and it names the PRD's landing; an edited, unlanded `prd.md` caps the verdict at PARTIAL. Which Epics a multi-component PRD has, and which component each targets, is read from the default branch's `epic.md` files by every command here, and `/design` gates its own Epic's `epic.md` as it gates the specification, before Phase 1's questions: where your copy differs from the default branch's it stops or offers to switch your checkout, save on the run's own `design/` branch, where it reads the default branch's copy with a `Landed copy:` line; and it stops where the file sits on an unmerged branch, or is in the Epic's folder and on no branch the commands cut — naming its state and the commands that land it, which first commit any edit made to it after it was committed. Where a BRD slice's allocation is not on the default branch, or your copy of it differs, what `/design`, `/implement`, `/conformance` and `/ready` name in place of a run that would stop says so, with the commands that land it, rather than naming a run that stops on it.

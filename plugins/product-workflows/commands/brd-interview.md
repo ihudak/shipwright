@@ -305,8 +305,21 @@ and nothing downstream can tell the difference afterwards.
    findings already written is missing, must not name it as the fix. **On a slice — the resolved folder's `brd-link.md`
    naming a `parent:` — test first whether `<BRD-dir>/grounding/code-grounding.md` is in the
    folder**: where it is, the findings were written and never landed, the first bullet below. Where
-   it is not, or on a folder carrying no `brd-link.md`, read `<BRD-dir>/brd/brd-inventory.md` from the
-   worktree and count its `[BR#n]` rows, on which the other bullets split. A folder carrying no
+   it is not, or on a folder carrying no `brd-link.md`, count the `[BR#n]` rows of
+   `<BRD-dir>/brd/brd-inventory.md` as `<default-ref>` holds it —
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, `<path>` its path relative to
+   `$SPECS_PATH`, an inventory that ref does not hold counting as none — on which the other bullets
+   split. That is the copy `/product-workflows:prd-ground`'s own gate on the inventory reads
+   (`workflows-core:phase-handoff` §3.4), so the stop the count picks is the one that run's state
+   bears out. **Where the folder holds the inventory and `<default-ref>` does not**, what is missing
+   is the carve's own landing, which none of those bullets names: print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop with step 6a's `BRD_INTERVIEW_INPUTS_NOT_LANDED`, worded as that step words it, naming
+   that file. **Where `<default-ref>` holds one the working copy differs from**, by the test the first
+   bullet below writes out — the working copy missing from the folder among it — the bullet the
+   default branch's count picks prints, after its message,
+   `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`,
+   since the working copy may already hold what the run that bullet names would write. A folder carrying no
    `brd-link.md` is read on its inventory below whatever grounding it holds: it is no slice this
    command could interview, and landing what it holds would not make it one.
    - **A slice, and `grounding/code-grounding.md` in the folder** — written and never handed off:
@@ -365,10 +378,11 @@ and nothing downstream can tell the difference afterwards.
    - **Zero rows, or no inventory file at all** — `/prd-ground` would not produce the findings this
      gate wants, and naming it here would be the loop. The fix is upstream, so read the resolved
      folder's `brd-link.md` and branch on its `parent:` field — and, on a slice, on whether the
-     inventory file is there at all, because an absent inventory and an empty one are different
+     inventory file is on the default branch at all, because an absent inventory and an empty one are different
      states with different fixes, exactly as `/product-workflows:prd-ground` Phase 0 step 6 splits
-     them (`PRD_GROUND_NO_INVENTORY` against step 8's `PRD_GROUND_EMPTY_INVENTORY`). This read is a
-     bare worktree read with no gate ahead of it. 5a's own legacy-fallback test lets a folder
+     them (`PRD_GROUND_NO_INVENTORY` against step 8's `PRD_GROUND_EMPTY_INVENTORY`). The
+     `brd-link.md` read here has no gate ahead of it, and the inventory is the copy `<default-ref>`
+     holds, as above. 5a's own legacy-fallback test lets a folder
      carrying **neither** `coverage-ledger.md` **nor** `brd/brd-inventory.md` through unrefused
      (`coverage-ledger-format.md` §5.1), and step 5b refuses such a folder only where it holds a
      `prd.md` asserting `kind: prd`, so a folder reaching this branch is not always the slice step 5a
@@ -396,7 +410,7 @@ and nothing downstream can tell the difference afterwards.
        `idea.md` or without one — which `/create-prd` would never read, writing a second PRD beside
        it, so the stop prints the rename that makes it `prd.md`, and names `/create-ard` or
        `/specify` as the way on.
-     - **`parent: <PARENT-KEY>` present, and no `brd/brd-inventory.md` in the folder** — a slice
+     - **`parent: <PARENT-KEY>` present, and no `brd/brd-inventory.md` on the default branch or in the folder** — a slice
        with no inventory file at all, which is not the same as one whose inventory holds no row
        (below). Two causes reach it, and the remedy table cited below tells them apart by this slice's
        `claims:` and the parent's ledger: the inventory was
@@ -407,7 +421,7 @@ and nothing downstream can tell the difference afterwards.
        `PRD_GROUND_NO_INVENTORY` on a slice, read the same way and never restated here — that
        table is the one place the remedy for each cause above is fixed, so a change to it reaches
        this stop without a second copy to drift.
-     - **`parent: <PARENT-KEY>` present, and the inventory present with no row** — this is a slice
+     - **`parent: <PARENT-KEY>` present, and the default branch's inventory with no row** — this is a slice
        that claims nothing.
        Where `<PARENT-KEY>`'s own `coverage-ledger.md` cannot be read, the stop names neither `/brd-split` form: replace its text from `Re-run /product-workflows:brd-split on <PARENT-KEY>` to the end exactly as `/product-workflows:prd-ground` Phase 0 step 8 replaces its own copy's, since which form runs is that ledger's to say. Where this slice's own `coverage-ledger.md` is missing or cannot be read, drop and replace as that step does for its own copy, since a run on the parent marks such a slice unreconcilable and offers it no row.
        Otherwise:
@@ -431,9 +445,10 @@ and nothing downstream can tell the difference afterwards.
    and its allocation from the ledger, writes neither, and step 6's gate covers neither. **Every read
    of the two from here on — steps 7 to 9's, the lineage record's, every question source's and every
    later phase's — is of the file's landed copy, which this step settles, never of the working
-   copy**, and one with no landed copy is read nowhere. The reads before this step are of the
-   folder's own files, by design: step 5b's test of which of them the folder holds, which says what
-   kind of folder this is, and step 6's row-F split, which chooses the stop.
+   copy**, and one with no landed copy is read nowhere. The one read before this step of the
+   folder's own files is step 5b's test of which of them the folder holds, which says what kind of
+   folder this is, by design; step 6's row-F split, which chooses a stop, counts the copy
+   `<default-ref>` holds, and stops where only the folder holds the inventory.
    **On a specs tree that is no git repository** there is no other copy: each of the two the
    folder holds is its own landed copy, read where it stands, and nothing else in this step runs —
    no directory, no line printed, no stop.
@@ -968,8 +983,8 @@ the round record*), and where the two disagree the dispositions win.
     other, and the offer it ends on is whichever *Next steps* selects from the `/brd-package` gates
     it checks — step 6's register, which this path has just written, and steps 7 and 8. With an open
     `[AS#n]` on file the packaging step is offered; with an empty register the run reports the BRD
-    decided. The round record this path writes is also what step 8's interview test reads, so
-    `BRD_PACKAGE_NOT_INTERVIEWED` bears on neither.
+    decided. The round record this path writes, once the handoff that carries it lands, is also what
+    step 8's interview test reads, so `BRD_PACKAGE_NOT_INTERVIEWED` bears on neither.
 
   **That record is not the empty round record the all-delegated stop forbids, and the difference is
   the whole of why one is written here and not there.** That rule refuses a record that *"would sit
@@ -4385,9 +4400,12 @@ step 8's test for an `interview/` round record, need no value of their own: ever
 this phase has left a register and a round record on file** — *Write the register and the round
 record* writes both on every run that reaches that phase, and the no-new-round path writes the
 register where none was and found every round already recorded — and every run that stops before
-writing them, the all-delegated stop among them, never reaches this phase. So no offer made here
-meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED`, which fires where `interview/` holds no round
-record whatever the register holds, and there is no `not-interviewed` value to compute. Otherwise,
+writing them, the all-delegated stop among them, never reaches this phase. Both are among what
+this run's handoff carries, whose merge each offer's `<merge-clause>` names. So no offer made here
+meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED` or `BRD_PACKAGE_ROUNDS_NOT_LANDED`, which fire
+where `interview/` holds no round record as the default branch holds it, whatever the register
+holds, once that merge is made, and
+there is no `not-interviewed` value to compute. Otherwise,
 step 7 passes and step 8 fails →
 `package_offerable: nothing-to-review`, which is not a defect in this run: every question was
 settled from verified findings and the delivery team owes the customer no decision — save a
