@@ -568,7 +568,7 @@ On `prd_outside` (Phase 0, *Gate the PRD*) skip this phase, setting `vi_spec_pre
 
 ## Phase 2.7 — Multi-component prerequisites
 
-Runs here only where Phase 2.5 supplied a known set; otherwise skip silently, and Phase 5.5 runs this phase once it has confirmed a set. Run `multi-component-prereqs` (`Skill(skill: "workflows-core:reference", args: "components multi-component-prereqs")`, §6) at `epics` scope. On `multi_component: false`, or where every prerequisite row is `present` or `unmanaged`, say nothing and continue.
+Runs here only where Phase 2.5 supplied a known set; otherwise skip silently, and Phase 5.5 runs this phase once it has confirmed a set. Run `multi-component-prereqs` (`Skill(skill: "workflows-core:reference", args: "components multi-component-prereqs")`, §6) at `epics` scope, `epics_at` `worktree`, since this run writes the Epics. On `multi_component: false`, or where every prerequisite row is `present` or `unmanaged`, say nothing and continue.
 
 Otherwise the PRD spans two or more code components without the artifacts that fix how they fit together — the ARD's `## Contracts` and a PRD-level `specification.md`. Ask once, naming each row that is neither `present` nor `unmanaged`, with its state:
 
@@ -761,7 +761,7 @@ Handle per-repo status after the batch returns:
 
 Skip where Phase 2.5 supplied a known set.
 
-1. **The targets the PRD's existing Epics already carry** (`workflows-core:components` §3's `epic-targets` source), and any component a Phase 2 split names, are proposed first, whatever the scan shows, so a re-run never drops a component an earlier run confirmed. Where code scan is ON, add to them: for each repository Phase 5 scanned, run `enumerate-components` (§2) and place each scanner evidence path with `component-of` (§1.1), proposing the components that evidence and the PRD themes touch — never every module a repository declares. Where code scan is OFF, the existing targets and any component a Phase 2 split names are the whole proposal, and with none the run has **no known set**: Phase 6 writes no `target:`, and Phase 9's `### Targets` says so.
+1. **The targets the PRD's existing Epics already carry** (`workflows-core:components` §3's `epic-targets` source, read with `epics_at` `worktree`: the `epic.md` files are this run's own to refine, landed or not), and any component a Phase 2 split names, are proposed first, whatever the scan shows, so a re-run never drops a component an earlier run confirmed. Where code scan is ON, add to them: for each repository Phase 5 scanned, run `enumerate-components` (§2) and place each scanner evidence path with `component-of` (§1.1), proposing the components that evidence and the PRD themes touch — never every module a repository declares. Where code scan is OFF, the existing targets and any component a Phase 2 split names are the whole proposal, and with none the run has **no known set**: Phase 6 writes no `target:`, and Phase 9's `### Targets` says so.
 2. **One component proposed** → it is the run's known set, and nothing is asked: a one-component PRD meets no question it did not meet before.
 3. **Two or more** → show each with the themes and evidence paths that placed it, and ask:
    ```
