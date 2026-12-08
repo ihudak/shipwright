@@ -338,7 +338,8 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   branch this run reuses, where the file was on the default branch already when that branch was
   cut (one that arrived after the cut stops the gate itself, which names the merge that brings it
   in), and there the run stops with `PRD_GROUND_RESTORE_FROM_DEFAULT`, naming the
-  restore, rather than reading a missing inventory as an empty set and sending the operator to a
+  restore — on a specs tree that is no git repository a missing one stops it the same way, the
+  stop saying there is no default branch to restore from — rather than reading a missing inventory as an empty set and sending the operator to a
   `/brd-split` run that writes nothing into a slice with a file missing. Both must also be readable:
   one in the folder that the run cannot read stops with `PRD_GROUND_SLICE_FILE_UNREADABLE`, naming
   the file and the error, rather than failing at the last write of a spent run. Then the run compares three sets of

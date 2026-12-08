@@ -467,10 +467,25 @@ and nothing downstream can tell the difference afterwards.
    presence relations.
 
    a. **There is code grounding.** Read `<BRD-dir>/grounding/code-grounding.md` from the worktree —
-      step 6 already proved it is on `origin/<default>` — and count its `[CG#n]` blocks, parsed per
-      `workflows-core:grounding-format` §2.1. Zero → stop. Step 6's row-F branch catches the file
-      being on no ref; nothing until now caught it being on main and holding nothing:
-      `BRD_INTERVIEW_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md is on main but records no [CG#n] finding — re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before interviewing. Every [G] is answered from the findings and from nothing else.`
+      the copy step 6's gate let the run on with, which is, by that gate's result: on `pass`, the
+      default branch's copy; on `pass_amending`, this run's own branch's amendment of a file the
+      default branch holds, which may have removed it from the folder; on `unmanaged`, whatever the
+      folder holds, the specs tree being no git repository and no gate having looked — and count its
+      `[CG#n]` blocks, parsed per `workflows-core:grounding-format` §2.1, a file not in the folder
+      counting none. Zero → stop. Step 6's row-F branch catches the file being on no ref; nothing
+      until now caught it passing that gate and holding nothing:
+      `BRD_INTERVIEW_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md <state> — <remedy> Every [G] is answered from the findings and from nothing else.`
+      `<state>` and `<remedy>` follow step 6's result on that file, and whether the folder holds it;
+      `<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints:
+      - `pass` — `<state>` is `is on the default branch but records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before interviewing.`
+      - `pass_amending`, the file in the folder — `<state>` is `records no [CG#n] finding as this run's own branch <branch> amends it, the copy this run reads`, and `<remedy>` is as on `pass`.
+      - `pass_amending`, the file not in the folder — `<state>` is `is on the default branch but missing from this working tree, on this run's own branch <branch>`, and `<remedy>` is `restore it from the default branch, then re-run '/product-workflows:brd-interview <BRD-KEY>'.`
+      - `unmanaged`, the file in the folder — `<state>` is `records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' before interviewing.`, there
+        being no handoff to merge on a specs tree that is no git repository.
+      - `unmanaged`, the file not in the folder — `<state>` is `is not in the folder`, and `<remedy>`
+        is as on `unmanaged` with the file in the folder.
    b. **Every finding carries a verifier outcome.** Read every `[CG#n]` and `[DG#n]` on file and
       count those carrying no recorded verifier `outcome` (one of the four in
       `workflows-core:grounding-format` §8). Any count `N` greater than zero →
@@ -4652,8 +4667,8 @@ operator's argument are argument halts — a missing or malformed key, `--round`
 key naming a folder no BRD carved), a slice whose `brd-link.md` names no `parent:`
 (`BRD_INTERVIEW_BRD_LINK_NO_PARENT`), and the no-parent form of `BRD_INTERVIEW_EMPTY_INVENTORY`, whose
 key names a folder that is neither a slice nor a BRD container. The rest of that phase's stops are
-environment / sequencing halts: an ungated or absent grounding deliverable, a grounding file on main
-recording no finding (`BRD_INTERVIEW_NO_FINDINGS`), a slice's inventory carrying no claim at all
+environment / sequencing halts: an ungated or absent grounding deliverable, a grounding file the
+code findings' gate let through recording no finding (`BRD_INTERVIEW_NO_FINDINGS`), a slice's inventory carrying no claim at all
 (`BRD_INTERVIEW_EMPTY_INVENTORY`'s slice form — a fact about what the parent allocated to this slice,
 never about this plugin), a slice's inventory absent (`BRD_INTERVIEW_NO_INVENTORY` — never written,
 by an interrupted `/brd-split` on the parent, or written and since lost), unverified findings, an unallocated ledger, and an unset `$SPECS_PATH`.
@@ -4813,8 +4828,8 @@ ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> 
 `/brd-interview` never changes a ledger disposition — the line simply reports where allocation
 stands. **Reporting it reads one ledger per `covered-by` row**, one hop, from the working tree
 via `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), per `coverage-ledger-format.md` §6.1 — this run always stands on a slice
-(step 6 already confirmed `grounding/code-grounding.md` is on main, and that file is created only
-by `/prd-ground`, which itself refuses to run on a root — every later writer only stamps
+(step 7a counted `[CG#n]` findings in the copy of `grounding/code-grounding.md` step 6's gate let the
+run on with, whatever that gate returned, and that file is created only by `/prd-ground`, which itself refuses to run on a root — every later writer only stamps
 `consumed_by` on findings already in it), so that is always a sibling or
 the parent (§3); a ledger that cannot
 be read there contributes `unresolved`, never `covered` (§6.2). This adds no precondition and no

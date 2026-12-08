@@ -5,13 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.109.10] — 2026-12-07
+## [1.109.10] — 2026-12-08
 
-B69, the BRD route's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the default-branch reads `product-workflows` 3.98.6's BRD-route commands make, the gate its `/brd-reconcile` runs on the files it writes into, and the gates its `/brd-interview` and `/brd-reconcile` run on the grounding.
+B69, the BRD route's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the default-branch reads `product-workflows` 3.98.6's BRD-route commands make, the gate its `/brd-reconcile` runs on the files it writes into, and the gates its `/brd-interview`, `/brd-reconcile` and `/brd-split` run on the grounding.
 
 ### Fixed
 
-- **`references/phase-handoff.md` §3.4** had no row for `/brd-reconcile`'s review mode writing into the question set, the register and the round records, or for either mode writing into the coverage ledger. A new row names its Phase 0 step 6d gate on the four, a run adopting a stopped run's pass excepted, and declares the behaviour change. Two more rows name the grounding gates: `/brd-interview`'s on `grounding/design-grounding.md`, the second artifact of its step 6 gate, and `/brd-reconcile`'s step 6d gate on both grounding files, each reading a file on no ref nowhere and each declaring its behaviour change.
+- **`references/phase-handoff.md` §3.4** had no row for `/brd-reconcile`'s review mode writing into the question set, the register and the round records, or for either mode writing into the coverage ledger. A new row names its Phase 0 step 6d gate on the four, a run adopting a stopped run's pass excepted, and declares the behaviour change. Three more rows name the grounding gates: `/brd-interview`'s on `grounding/design-grounding.md`, the second artifact of its step 6 gate, `/brd-split`'s on that file where `design/` holds no frame set, and `/brd-reconcile`'s step 6d gate on both grounding files, each reading a file on no ref nowhere and each declaring its behaviour change.
 - **§5 rule 2** named none of the BRD route's reads; one sentence each now says which files `/brd-package`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground` and `/create-prd` read as `<default-ref>` holds them — the round records among them those `<default-ref>` holds — and which slices `/brd-interview` and `/brd-reconcile` find in either copy, and a closing sentence names the adopted-pass exception to `/brd-reconcile`'s gate.
 - **§4.0's rows** for `interview/round-<N>.md`, `interview/customer-questions.md`, `brd/brd-defect-log.md`, a slice's `coverage-ledger.md` and `grounding/design-grounding.md` name the new gates and the default-branch reads, and no longer say `/brd-package` ships the log, or review mode and other slices' `/brd-interview` read the question set, from the worktree. *Never infer*'s example of a knowing worktree read no longer names `/brd-interview` on `coverage-ledger.md` as current.
 - **`reference-parts/phase-handoff/require-on-main.md`**, generated from the reference, carries the changed text.

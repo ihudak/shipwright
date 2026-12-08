@@ -184,9 +184,7 @@ four-resolution one.
    before anything else reads a file. Execute it against the resolved BRD folder's
    `grounding/code-grounding.md`. A `--no-code` `/prd-ground` run's `deliverable_paths` is
    `grounding/design-grounding.md` alone, landing in its own later commit, so a BRD can legitimately
-   have `code-grounding.md` merged and `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from this gate: step 7b gates them where `design/` holds a frame set, and otherwise tests c and d read them as landed (step 7). And since `/prd-ground` Phase 0 step 6 already required
-   `coverage-ledger.md` on `origin/<default>` before grounding itself would run, `code-grounding.md`'s presence implies
-   `/brd-intake`'s ledger was on main before this BRD was ever grounded. Map the §3.7 return by
+   have `code-grounding.md` merged and `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from this gate: step 7 gates them in their own right — test b as a requirement where `design/` holds a frame set, and otherwise, where the folder holds the file, as the optional evidence tests c and d read (step 7, *Which copy of the design findings tests c and d read*). And `/prd-ground`'s own gate on the slice's `coverage-ledger.md` had already run before those findings existed at all. Map the §3.7 return by
    `stopped` first: any stopping row → stop, naming the concrete branch/PR state it reports;
    `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `absent` (row F —
    grounding findings are on no branch the commands cut) → **split it before stopping, on two tests row F cannot
@@ -278,11 +276,26 @@ four-resolution one.
    comes up empty rather than passing.
 
    a. **There is code grounding.** Read `<BRD-dir>/grounding/code-grounding.md` from the worktree —
-      step 6 already proved it is on `origin/<default>` — and count its `[CG#n]` blocks, parsed per
-      `workflows-core:grounding-format` §2.1. Zero → stop. Step 6's row-F branch catches the file
-      being on no ref; nothing until now caught it being on main and holding nothing, which is the
-      same state one commit later:
-      `BRD_SPLIT_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md is on main but records no [CG#n] finding — re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before splitting.`
+      the copy step 6's gate let the run on with, which is, by that gate's result: on `pass`, the
+      default branch's copy; on `pass_amending`, this run's own branch's amendment of a file the
+      default branch holds, which may have removed it from the folder; on `unmanaged`, whatever the
+      folder holds, the specs tree being no git repository and no gate having looked — and count its
+      `[CG#n]` blocks, parsed per `workflows-core:grounding-format` §2.1, a file not in the folder
+      counting none. Zero → stop. Step 6's row-F branch catches the file being on no ref; nothing
+      until now caught it passing that gate and holding nothing, which is the same state one commit
+      later:
+      `BRD_SPLIT_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md <state> — <remedy>`
+      `<state>` and `<remedy>` follow step 6's result on that file, and whether the folder holds it;
+      `<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints:
+      - `pass` — `<state>` is `is on the default branch but records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before splitting.`
+      - `pass_amending`, the file in the folder — `<state>` is `records no [CG#n] finding as this run's own branch <branch> amends it, the copy this run reads`, and `<remedy>` is as on `pass`.
+      - `pass_amending`, the file not in the folder — `<state>` is `is on the default branch but missing from this working tree, on this run's own branch <branch>`, and `<remedy>` is `restore it from the default branch, then re-run '/product-workflows:brd-split <BRD-KEY>'.`
+      - `unmanaged`, the file in the folder — `<state>` is `records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' before splitting.`, there
+        being no handoff to merge on a specs tree that is no git repository.
+      - `unmanaged`, the file not in the folder — `<state>` is `is not in the folder`, and `<remedy>`
+        is as on `unmanaged` with the file in the folder.
 
    b. **Design grounding covers every frame set on disk, and is on main.** List every immediate
       subdirectory of `<BRD-dir>/design/` in the worktree — the reserved location
@@ -329,8 +342,10 @@ four-resolution one.
         below, which names that re-run.
       - **Not in the folder** → stop with the message below.
 
-      Then read that merged file's `## Frame sets covered` section (`/prd-ground` Phase 8 writes one
-      entry per subdirectory on disk, covered or not) and resolve each subdirectory against it:
+      Then read the `## Frame sets covered` section (`/prd-ground` Phase 8 writes one entry per
+      subdirectory on disk, covered or not) of the copy that gate let the run on with — on `pass`
+      the default branch's, on `pass_amending` this run's own branch's, on `unmanaged` the folder's
+      — and resolve each subdirectory against it:
       - **The file is absent, or `require-on-main` returned row F and the file is not in the
         folder** → stop. Designs on disk, and nothing reconciling them on main or written beside them.
       - **The file is present and carries no `## Frame sets covered` section at all** → this BRD was
@@ -356,14 +371,26 @@ four-resolution one.
         the pre-section pass above can let one through too, but unknown, which is why that pass is
         recorded as unchecked rather than as a limit.
 
-      `BRD_SPLIT_DESIGN_NOT_GROUND: <BRD-KEY> has frame sets on disk that no design grounding on main covers (<names>) — re-run '/product-workflows:prd-ground <BRD-KEY> --no-code' to ground them without re-deriving the code findings already on file, and accept its handoff. Where a set is listed as having no index, run '/workflows-core:frames <BRD-KEY>' first, which writes the index that lets the set be reconciled at all. Where a set is listed as having a stale index, restore its missing frames first — /workflows-core:frames writes nothing over a set whose frames are gone. Where a set is listed by its position, it is named outside workflows-core:addressing §2's class and nothing reads it: rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of design/, then run '/workflows-core:frames <BRD-KEY>' before the re-run.`
+      `BRD_SPLIT_DESIGN_NOT_GROUND: <BRD-KEY> has frame sets on disk that no design grounding this run read covers (<names>) — re-run '/product-workflows:prd-ground <BRD-KEY> --no-code' to ground them without re-deriving the code findings already on file, and accept its handoff. Where a set is listed as having no index, run '/workflows-core:frames <BRD-KEY>' first, which writes the index that lets the set be reconciled at all. Where a set is listed as having a stale index, restore its missing frames first — /workflows-core:frames writes nothing over a set whose frames are gone. Where a set is listed by its position, it is named outside workflows-core:addressing §2's class and nothing reads it: rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of design/, then run '/workflows-core:frames <BRD-KEY>' before the re-run.`
 
    **Which copy of the design findings tests c and d read.** Where test b gated
-   `grounding/design-grounding.md`, the copy that gate passed; where it gated nothing — no frame set
-   under `design/` — the file **read as landed**, as this command reads every other folder's
-   deliverable it does not write (Phase 4's Step 1 and Step 2R; step 9a's receiver test reads the
-   working tree beside it, either copy disqualifying): as
-   `<default-ref>` holds it, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output
+   `grounding/design-grounding.md`, the copy that gate passed. Where it gated nothing — no frame set
+   under `design/` — and the folder holds that file, execute `require-on-main` against it here, as
+   `/product-workflows:brd-interview` Phase 0 step 6 gates its own design findings, so that both
+   grounding files come from the copy their gates' results pick: on a branch of the run's own that
+   amends both, the branch's copy of each. Map the §3.7 return by `stopped` first: any stopping row
+   → stop, naming this file and the concrete branch/PR state the gate reported; `pass`,
+   `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → tests c and d read the file
+   where it stands; `absent` (row F — in the folder and on no ref) → **read it nowhere**, printing
+   `grounding/design-grounding.md is in <BRD-dir> and on no branch — not read; merge it first for
+   this run to read it`, and go on: with no frame set on disk the design findings are optional
+   evidence, which no consumer makes a prerequisite of its own accord
+   (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no ref is tested nowhere. A folder
+   holding no design-grounding file has nothing to gate or read.
+
+   **Every other folder's deliverable this command does not write is read as landed** (Phase 4's
+   Step 1 and Step 2R; step 9a's receiver test reads the working tree beside it, either copy
+   disqualifying): as `<default-ref>` holds it, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output
    where `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>`
    its path relative to `$SPECS_PATH`; printing `Landed copy: <path> is not on the default branch —
    not read; merge it first for this run to read it` where the folder holds it and `<default-ref>`
@@ -1919,10 +1946,11 @@ not a BRD container and holds no `[BR#n]` row (`BRD_SPLIT_EMPTY_INVENTORY`'s sec
 are argument or environment halts; a missing instruction on a root with a row still `unallocated`
 (`BRD_SPLIT_NEEDS_INSTRUCTION`) is the operator's own argument left out; a missing grounding
 deliverable (`BRD_SPLIT_NEEDS_GROUNDING`) or one written and never handed off
-(`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file on main recording no finding
-(`BRD_SPLIT_NO_FINDINGS`), frame sets no design grounding on main covers
+(`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file the code findings' gate let through
+recording no finding (`BRD_SPLIT_NO_FINDINGS`), frame sets no design grounding the run read covers
 (`BRD_SPLIT_DESIGN_NOT_GROUND`) and unverified findings (`BRD_SPLIT_UNVERIFIED`) are sequencing
-halts, each naming what clears it — a run, or the landing of what is already written; and an inventory carrying no claim at all
+halts, each naming what clears it — a run, the landing of what is already written, or the restore
+of a file the run's own branch removed; and an inventory carrying no claim at all
 (`BRD_SPLIT_EMPTY_INVENTORY` — step 8's container form on a root, step 6's row-F branch on a slice) is a
 fact about the customer's document or about what the parent allocated, never about this plugin;
 nor is a slice with no inventory in its folder (`BRD_SPLIT_NO_INVENTORY`, step 6's row-F branch),

@@ -345,10 +345,12 @@ parent's defect log where Phase 10 wrote a resolution into it.
   folder's own files are read, with no line and no stop.
 - **Every finding verified.** A finding with no recorded verifier outcome is not evidence, and a
   decision's `evidence` list is a list of findings — so any such finding on file stops the run with
-  `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that is on the default branch and records **no**
-  `[CG#n]` at all stops first, with `BRD_INTERVIEW_NO_FINDINGS`: the outcome count is satisfied by an
-  empty finding set, and every `[G]` this command answers is answered from the findings and from
-  nothing else.
+  `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that the code gate let through and that records
+  **no** `[CG#n]` at all stops first, with `BRD_INTERVIEW_NO_FINDINGS`: the outcome count is
+  satisfied by an empty finding set, and every `[G]` this command answers is answered from the
+  findings and from nothing else. Its message says which copy that was — the default branch's, your
+  own branch's amendment of it, or, on a specs tree that is no git repository, the folder's — and
+  where your own branch removed the file, it says to restore it from the default branch.
 - **Every finding block is well-formed.** The record's field set is closed to the finding record's own —
   `id`, `claim`, `verdict`, `prior_verdict`, `evidence`, `control`, `commit`, `altitude`, `horizon`, `class`, `cites`, `prerequisite` and `consumed_by` — plus `outcome` and `notes`; a block carrying any other
   key stops the run with `BRD_INTERVIEW_MALFORMED_FINDING`. The keys that occur are the verifier's own return fields — `own_verdict` above all, and `control_outcome` beside it, the verifier's own judgement of whether a finding's `control` fired. `own_verdict` is a

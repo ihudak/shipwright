@@ -342,8 +342,11 @@ reads was already independently verified by `/prd-ground`'s own agents.
 - **On a slice: there is grounding to verify.** Two presence tests run before the count below,
   because a count is vacuously satisfied by an empty set — a BRD with two indexed frame sets and no
   design grounding at all would pass it, and its
-  slices could reach build with their designs never reconciled. A `code-grounding.md` that is on
-  main but records no `[CG#n]` stops with `BRD_SPLIT_NO_FINDINGS`. Where the folder's **design/**
+  slices could reach build with their designs never reconciled. A `code-grounding.md` that the
+  code gate let through but that records no `[CG#n]` stops with `BRD_SPLIT_NO_FINDINGS`, whose
+  message says which copy that was — the default branch's, your own branch's amendment of it, or,
+  on a specs tree that is no git repository, the folder's — and, where your own branch removed the
+  file, says to restore it from the default branch. Where the folder's **design/**
   holds any frame set, `design-grounding.md` must itself be on the default branch — the run
   executes `require-on-main` against it rather than trusting the code gate's single-commit
   implication, which `/prd-ground --no-code` breaks by design. A `design-grounding.md` written in
@@ -363,9 +366,13 @@ reads was already independently verified by `/prd-ground`'s own agents.
   set the operator explicitly skipped with `--no-design` passes, and is recorded in `slices.md` as
   a limit on what the split could check.
 - **On a slice: which design findings the next two gates read.** Where the design-grounding gate
-  above ran, the copy it passed; where it did not — no frame set under `design/` — the design
-  findings as the default branch holds them, with a `Landed copy:` line for a file your working tree
-  holds differently or alone.
+  above ran, the copy it passed. Where it did not — no frame set under `design/` — the run gates a
+  `design-grounding.md` your folder holds in its own right, as `/brd-interview` gates its design
+  findings, so both grounding files come from the copy their gates pick — on a branch of your own
+  that amends both, that branch's copy of each. One the gate stops on — a copy on a branch not yet
+  merged, say, or one your working tree changed outside a branch of your own — stops the run,
+  naming the file and its state; one on no branch is read nowhere, with a line saying so, and the
+  run goes on: with no frame set on disk the design findings are optional evidence.
 - **On a slice: every finding verified.** A finding with no recorded verifier outcome (`agree` /
   `extend` / `contradict` / `unprovable`) is not evidence this command may act on. Any such finding
   on file stops the run with `BRD_SPLIT_UNVERIFIED: N findings have no verifier verdict — run

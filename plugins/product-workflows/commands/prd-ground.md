@@ -532,7 +532,10 @@ behaviour, not the behaviour.
    reason: *never produced* and *produced but never handed off* are different facts, and a stop that
    collapses them names a command that does nothing in the state it is reporting.
 6a. **On `route: brd`, once both of step 6's gates pass, test this slice against its parent — the
-    reconciliation test.** The gates prove the slice's ledger and inventory are on main; they cannot prove those
+    reconciliation test.** The gates prove at most that the slice's ledger and inventory are on the
+    default branch — on `pass` as the working tree holds them, on `pass_amending` with this run's own
+    branch's amendment of them in the working tree — and on `unmanaged`, a specs tree that is no git
+    repository, they prove nothing; none can prove those
     files, or the `claims:` read beside them, are the allocation that produced them. `/brd-split` writes a slice's three files
     provisionally in its Phase 3 and reconciles them against the parent's ledger in its Phase 4
     Step 3, so a carve stopped between the two leaves files that agree with each other and not with
@@ -548,6 +551,12 @@ behaviour, not the behaviour.
     `brd/brd-inventory.md`, `coverage-ledger.md` or both are not in the folder, stop instead, naming
     each missing one (a file in the folder that cannot be read is the stop after this one):
     `PRD_GROUND_RESTORE_FROM_DEFAULT: <BRD-KEY>'s <missing file(s)> <is|are> on the specs repo's default branch but missing from this working tree, on the branch this run reuses — nothing here can be tested against its parent or ground from a file that is not on disk, and nothing was written. Restore <it|them> from the default branch, then re-run '/product-workflows:prd-ground <BRD-KEY>'. No /product-workflows:brd-split run re-creates either file.`
+    Where step 6's gates returned `unmanaged`, no gate placed either file on any branch, so the stop
+    names none: `<is|are> on the specs repo's default branch but missing from this working tree, on
+    the branch this run reuses` reads `<is|are> not in the folder, and the specs tree is no git
+    repository, so there is no default branch to restore <it|them> from`, and `Restore <it|them> from
+    the default branch` reads `Restore <it|them> from wherever this specs tree is kept, or report
+    <it|them> lost`.
 
     **Then both must be readable.** A gate tests a file's presence and its bytes against a ref,
     never whether this run can read it, so a `coverage-ledger.md` or `brd/brd-inventory.md` that is
@@ -777,10 +786,9 @@ behaviour, not the behaviour.
    rest of the run:
    - `depends-on:` — any prerequisite already recorded by an earlier run. Phase 4 merges this run's
      `--depends-on` into it additively, never replacing it.
-   - `parent:` — always present: by this step, step 6's gates have already guaranteed
-     `coverage-ledger.md` and `brd/brd-inventory.md` are both on main — positive evidence 5a's
-     legacy-fallback test would have refused had this BRD been a root — and `/brd-split` always
-     writes `parent:` into a genuine slice. Carried forward for the messages elsewhere in this run
+   - `parent:` — always present: *The no-`parent:` stop* (after step 5a) stopped every `route: brd`
+     folder whose `brd-link.md` names none, whatever step 6's gates then returned, and `/brd-split`
+     always writes `parent:` into a genuine slice. Carried forward for the messages elsewhere in this run
      that name `<PARENT-KEY>` (steps 6 and 8's stops, when reached). **Where `--from-split` was
      given, it must name this `parent:`** — the root *Ground now* split is this slice's own parent,
      or the run is not the continuation it says it is — else stop:
@@ -3120,10 +3128,9 @@ At least one requirement claim `CONFIRMED`:
 choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Recommended — <N> requirement claim(s) came back CONFIRMED)", "Specify it anyway — /product-workflows:specify <KEY> (PE) <merge-clause>", "Architect it anyway — /product-workflows:create-ard <KEY> (PA, optional) <merge-clause>", "Stop here"]
 ```
 
-**On `route: brd`, this run always stands on a slice** — by the time Phase 10 runs, step 6's gates have already
-guaranteed `coverage-ledger.md` and `brd/brd-inventory.md` are both on main, which is positive
-evidence 5a's legacy-fallback test would have refused had this BRD been a root — so there is no
-level branch to take here. **Which of the six arrays below is presented** is settled by the two
+**On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
+no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
+6's gates returned — so there is no level branch to take here. **Which of the six arrays below is presented** is settled by the two
 tests that follow.
 
 **That offer carries two qualifying tests, and this run holds the answer to both.** **The
@@ -3457,9 +3464,8 @@ prevent (design §9). Where at least one claim came back anything other than a v
 line is simply omitted; a mixed result speaks for itself in the verdict counts already reported above.
 
 **On `route: brd`, reporting it can read ledgers beyond this slice's own.** This run always stands
-on a slice — by Final-report time, step 6's gates have long since guaranteed `coverage-ledger.md` and
-`brd/brd-inventory.md` are both on main, positive evidence 5a would have refused had this BRD been a
-root — and a slice does **not** always reach this with nothing to resolve: it can hold **orphan
+on a slice — step 5a refused a root, and *The no-`parent:` stop* every `route: brd` folder whose
+`brd-link.md` names no `parent:`, whatever step 6's gates returned — and a slice does **not** always reach this with nothing to resolve: it can hold **orphan
 rows** (`coverage-ledger-format.md` §2) — ledger rows for a `[BR#n]` this slice no longer claims,
 reached by any of §2's three routes. §6.1 counts every one of them through the parent's current
 disposition for its `[BR#n]`, never as it reads, and resolves a `covered-by` that disposition maps

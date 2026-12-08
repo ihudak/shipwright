@@ -3318,10 +3318,11 @@ assumption's, or any other held `[C]` question's — is a section-7 answer like 
 
 **The roll-up, and what this phase must not do with it** (D23, `coverage-ledger-format.md` §6.1).
 The ledger line resolves every `covered-by: <BRD-KEY>` row **one hop** through the named BRD's
-own ledger — this run always stands on a slice (on the ordinary path, step 6 already confirmed a
-`customer-review-prompt-<YYYYMMDD>.md` is on main, and that file is created only by
+own ledger — this run always stands on a slice (on the ordinary path, where step 6's gate returned
+`pass` or `pass_amending`, a `customer-review-prompt-<YYYYMMDD>.md` is on the default branch — on
+`pass_amending` amended on this run's own branch — and that file is created only by
 `/brd-package`, which itself refuses to run on a root — this command later banners it, and refuses a
-root too; on every path, `--sent` and contract mode among them, Phase 0 step 5a refuses a root), so that is always
+root too; on every path and every result of that gate, `--sent` and contract mode among them, Phase 0 step 5a refuses a root), so that is always
 the named sibling or parent (`coverage-ledger-format.md` §3) — and every term in it is a *resolved*
 count rather than a census of what the file says.
 Two consequences bind this phase:
@@ -4359,10 +4360,11 @@ under the parent checked for a position the answer overturned. That is the state
 route's exit was waiting for, and **all three BRD routes ship** — so this phase offers them,
 each under the precondition the offered command actually enforces rather than under an assumed one:
 
-**This run always stands on a slice** — on the ordinary path, step 6 already confirmed a
-`customer-review-prompt-<YYYYMMDD>.md` is on main, and that file is created only by
+**This run always stands on a slice** — on the ordinary path, where step 6's gate returned `pass` or
+`pass_amending`, a `customer-review-prompt-<YYYYMMDD>.md` is on the default branch — on
+`pass_amending` amended on this run's own branch — and that file is created only by
 `/brd-package`, which itself refuses to run on a root (this command later banners it, and refuses a
-root too); on every path, `--sent` and contract mode among them, Phase 0 step 5a refuses a root — so there is no level branch
+root too); on every path and every result of that gate, `--sent` and contract mode among them, Phase 0 step 5a refuses a root — so there is no level branch
 to take here, and none of the three commands' own container refusals
 (`CREATE_PRD_BRD_NOT_SLICED`, `CREATE_ARD_BRD_NOT_SLICED`, `SPECIFY_BRD_NOT_SLICED`;
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5) can fire against the `<SLICE-KEY>`
@@ -4869,9 +4871,10 @@ ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> 
 
 **Reporting it reads one ledger per `covered-by` row**, one hop, from the working tree via
 `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), per `coverage-ledger-format.md` §6.1 — this run always stands on a slice
-(on the ordinary path, step 6 already confirmed a `customer-review-prompt-<YYYYMMDD>.md` is on main,
-and that file is created only by `/brd-package`, which itself refuses to run on a root — this
-command later banners it, and refuses a root too; on every path, `--sent` and contract mode among them, Phase 0 step 5a refuses a root), so
+(on the ordinary path, where step 6's gate returned `pass` or `pass_amending`, a
+`customer-review-prompt-<YYYYMMDD>.md` is on the default branch — on `pass_amending` amended on this
+run's own branch — and that file is created only by `/brd-package`, which itself refuses to run on a root — this
+command later banners it, and refuses a root too; on every path and every result of that gate, `--sent` and contract mode among them, Phase 0 step 5a refuses a root), so
 that is always a sibling or the parent (§3); a ledger that cannot be
 read there contributes `unresolved`, never `covered` (§6.2). Every term is a **resolved** count, and
 the `unallocated` term does not track the allocation gate — a non-zero one here is a row this BRD

@@ -2772,7 +2772,9 @@ ledger: <N> requirements — <covered> covered, <deferred> deferred, <rejected> 
 `/brd-package` never changes a ledger disposition — the line simply reports where allocation stands.
 **Reporting it reads one ledger per `covered-by` row**, one hop, from the working tree via
 `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), per `coverage-ledger-format.md` §6.1 — this run always stands on a slice
-(step 6 already confirmed `decisions.md` is on main, and every command that writes that file —
+(step 5a refused a root; and where step 6's gate returned `pass` or `pass_amending`, `decisions.md`
+is on the default branch — on `pass_amending` amended on this run's own branch — and every command
+that writes that file —
 `/brd-interview`, `/create-prd` (an `[AS#n]`, and its own `consumed_by` stamps), `/brd-reconcile`, and the
 `consumed_by` stamps of `/create-ard` and `/specify` — itself refuses to run on a root), so that is always a sibling or the parent
 (§3); a ledger that cannot be
