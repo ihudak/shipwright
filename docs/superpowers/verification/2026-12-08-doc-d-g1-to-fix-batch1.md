@@ -1,6 +1,13 @@
 # DOC-D-G1 to-fix, batch 1 — `edit`'s exit 5, the fetch, the base's causes, the records read — verification record
 
-**Plan:** `docs/superpowers/plans/2026-12-06-doc-d-g1-to-fix.md` at its final revision `b723fa8a5`, amended once by `cfb5fdbea` (section 5): its *Global Constraints* (:100), with *Gates* (:144), *Traces* (:183), *Release* (:203), *The sweep* (:213) and *Exact copy* (:340), and batch 1, Tasks 1.1 to 1.11 (:779–:1040). **Design:** `docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, revision 4 (`c91806d80`), approved by the maintainer on 2026-12-06 (`30ab75b93`), with the dated lines, *Departures* rows and *Residuals* rows that batch 1's rulings added. **Release:** `docs-workflows` 1.51.0 and `workflows-core` 1.109.13, each section dated 2026-12-08. **Branch:** `feat/doc-d-g1-to-fix-b1`, cut from `main` at `745c8d5c3`. `origin/main` was merged in twice: `aa6c4599a` (at `0ae474cfa`) and `784a97c4f` (at `8d053b660`, which renumbered `workflows-core` from 1.109.11 to 1.109.13). The coupling rotation `a67a0142e` followed. **Measured at `a67a0142e`**, the head, against `origin/main` at `8d053b660`, which is also the merge base. That is after the final whole-branch review (Fable), its fix wave of three commits (`0d7029a5e`, `1c724c896` and `92e1017e4`) with two scoped re-reviews, the second merge and the rotation.
+**Plan:** `docs/superpowers/plans/2026-12-06-doc-d-g1-to-fix.md` at its final revision `b723fa8a5`, amended once by `cfb5fdbea` (section 5): its *Global Constraints* (:100), with *Gates* (:144), *Traces* (:183), *Release* (:203), *The sweep* (:213) and *Exact copy* (:340), and batch 1, Tasks 1.1 to 1.11 (:779–:1040). **Design:** `docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, revision 4 (`c91806d80`), approved by the maintainer on 2026-12-06 (`30ab75b93`), with the dated lines, *Departures* rows and *Residuals* rows that batch 1's rulings added. **Release:** `docs-workflows` 1.51.0 and `workflows-core` 1.109.14, each section dated 2026-12-08. **Branch:** `feat/doc-d-g1-to-fix-b1`, cut from `main` at `745c8d5c3`. `origin/main` was merged in three times:
+- `aa6c4599a`, at `0ae474cfa`;
+- `784a97c4f`, at `8d053b660`, which renumbered `workflows-core` from 1.109.11 to 1.109.13; the coupling rotation `a67a0142e` followed it;
+- `9f7764cb0`, at `59d0c1088` (B72), which renumbered `workflows-core` to 1.109.14 and moved the coupling file's 1.109.6 bullet to a new `-history-10.md` (V9).
+
+**Measured at `9f7764cb0`**, the head, against `origin/main` at `59d0c1088`, which is also the merge base. That is after the final whole-branch review (Fable), its fix wave of three commits (`0d7029a5e`, `1c724c896` and `92e1017e4`) with two scoped re-reviews, and the three merges.
+
+**This is the record's second version.** The first, `36a7e8936`, measured `a67a0142e` against `8d053b660`, and its full CI list there printed `CHAIN EXIT=0`, `AP EXIT=0` and `MERMAID EXIT=0`. B72 then landed on `main`, and every value this version measures was re-derived at `9f7764cb0`. Where the third merge changed a value, the record says what it was before.
 
 `W` below is the SDD folder `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/`. It is git-ignored and is not part of the tree, so its files are cited by name.
 
@@ -10,16 +17,26 @@
 
 - **The machine.** 12 cores (`nproc`), Linux 6.18.66, git 2.56.1, Python 3.15.2, and Node 26.14.0 with npm 11.21.3, loaded through nvm (`export NVM_DIR="$HOME/.config/nvm"; . "$NVM_DIR/nvm.sh"`).
 - **Where.** Every command ran from the worktree root unless it says otherwise. Python called directly ran as `python3 -I` with `PYTHONDONTWRITEBYTECODE=1`. Counts over a tree read git's own objects (`git ls-tree -r`, `git cat-file --batch`) at the ref named, so they are independent of the working tree. No subagent and no `claude -p` was run. Nothing was pushed or merged.
-- **The remote.** The one call that reached a remote was `env -u DISPLAY -u WAYLAND_DISPLAY SSH_ASKPASS_REQUIRE=never GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= timeout 120 git -c credential.interactive=false fetch --quiet --no-tags origin main`, at 13:17:03 UTC. It exited 0.
-- **Scratch.** `$S` is `…/scratchpad/vr111`, outside the repository. It holds the tools written for this record: `v111.py` (V6), `sizes111.py` (V9), `sweep111.py` with its literal lists `lits.json` and `lits-ret.json` and the attribution `attr.py` (V11), `ciextract111.py` (V13), and `ci-chain-111.sh` (V13 to V15). It also holds their outputs, the mermaid gate's archive copy (V15) and `main/`, a `git archive` of `origin/main`'s `plugins/docs-workflows` (V10).
+- **The remote.** The one call that reached a remote was `env -u DISPLAY -u WAYLAND_DISPLAY SSH_ASKPASS_REQUIRE=never GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= timeout 120 git -c credential.interactive=false fetch --quiet --no-tags origin main`, at 14:20:13 UTC for this version (and at 13:17:03 UTC for the first). It exited 0.
+- **Scratch.** `$S` is `…/scratchpad/vr111`, outside the repository. It holds the tools written for this record: `v111.py` (V6), `sizes111.py` (V9), `sweep111.py` with its literal lists `lits.json` and `lits-ret.json` and the attribution `attr.py` (V11), `ciextract111.py` (V13), and `ci-chain-111.sh` (V13 to V15). This version's outputs are in `$S/b72/`:
+  - `ci-chain-b72.sh`, `ci-chain-111.sh` with its logs moved there;
+  - the chain's logs, and the mermaid gate's archive copy (V15);
+  - `sweep.out` (V11);
+  - `main/`, a `git archive` of `59d0c1088`'s `plugins/docs-workflows` (V10).
+
+  The first version's outputs are in `$S` itself.
 
 ## 1. The tree
 
-- **V1. The branch, the head, a clean tree.** Commands: `git branch --show-current`, `git rev-parse HEAD`, `git status --short`. Expected: `feat/doc-d-g1-to-fix-b1`, `a67a0142e`, nothing. Result: `feat/doc-d-g1-to-fix-b1`; `a67a0142e`; nothing, both before the CI run (V13) and after it.
-- **V2. `main` merged, and no movement since.** Commands: the fetch above, then `git rev-parse origin/main`, `git merge-base HEAD origin/main`, `git merge-base --is-ancestor origin/main HEAD`, `git rev-list --count HEAD..origin/main`. Expected: `8d053b660`, the base the ledger's merge line names (`W/progress.md`:190). Result: `origin/main` is `8d053b6605e4657f5efb600af77407733992d6b9`, and so is the merge base. The ancestry test exits 0, and the branch is **0 commits behind**. The second merge brought `main`'s two pull requests since the first, #256 and #257 (`git log --first-parent 0ae474cfa..8d053b660`). Their 81 files (`git diff --name-only 0ae474cfa 8d053b660`, by top two path parts) are: 30 in `product-workflows`, 17 in `workflows-core`, 14 in `dev-workflows`, 4 in `security-workflows`, 10 rules files, 2 under `scripts/selftests`, and one each in `CLAUDE.md`, `marketplace.json`, `docs/maintainers` and `docs/superpowers`. **None is under `plugins/docs-workflows/`, and neither of the two `workflows-core` references this batch edits is among them.**
-- **V3. The commits on top of `main`.** Commands: `git rev-list --count origin/main..HEAD`, the same with `--first-parent` and `--merges`; `git log --oneline --first-parent origin/main..HEAD`. Result: **40 commits, all 40 on the first-parent chain, 2 of them merges**:
+- **V1. The branch, the head, a clean tree.** Commands: `git branch --show-current`, `git rev-parse HEAD`, `git status --short`. Expected: `feat/doc-d-g1-to-fix-b1`, `9f7764cb0`, nothing. Result: `feat/doc-d-g1-to-fix-b1`; `9f7764cb0c8cdeb4dfbd8bf81966ec5acc92c6c8`, a merge whose parents are `36a7e8936` (this record's first version) and `59d0c1088` (`origin/main`); nothing, both before the CI run (V13) and after it.
+- **V2. `main` merged, and no movement since.** Commands: the fetch above, then `git rev-parse origin/main`, `git merge-base HEAD origin/main`, `git merge-base --is-ancestor origin/main HEAD`, `git rev-list --count HEAD..origin/main`. Expected: `59d0c1088`, the base the ledger's second merge line names (`W/progress.md`:198). Result: `origin/main` is `59d0c108895d11acadfce6e936ee53a0ee5ecc6b`, and so is the merge base. The ancestry test exits 0, and the branch is **0 commits behind**. What each later merge brought (`git log --first-parent` and `git diff --name-only` between the two `main`s, files counted by their top two path parts):
+  - **The third merge** brought B72, #258: 67 files, of them 31 in `product-workflows`, 17 in `workflows-core`, 9 rules files, 5 in `dev-workflows`, 2 under `scripts/selftests`, and one each in `marketplace.json`, `docs/maintainers` and `docs/superpowers` (TF). Among its `workflows-core` files are `phase-handoff.md` and `specs-repo-git.md`, which are `main`'s changes and in no diff against `origin/main` (V5).
+  - **The second merge** brought #256 and #257: 81 files, of them 30 in `product-workflows`, 17 in `workflows-core`, 14 in `dev-workflows`, 4 in `security-workflows`, 10 rules files, 2 under `scripts/selftests`, and one each in `CLAUDE.md`, `marketplace.json`, `docs/maintainers` and `docs/superpowers`.
+
+  **Neither brought a file under `plugins/docs-workflows/`, or either of the two `workflows-core` references this batch edits.**
+- **V3. The commits on top of `main`.** Commands: `git rev-list --count origin/main..HEAD`, the same with `--first-parent` and `--merges`; `git log --oneline --first-parent origin/main..HEAD`. Result: **42 commits, all 42 on the first-parent chain, 3 of them merges**:
   - **8 planning commits**, from `2e92729fc` (the design) to `b723fa8a5` (the plan's final revision): the design and its revisions 2 to 4, the approval `30ab75b93`, and the plan with its two revisions.
-  - **32 from Task 1.2 on**, each the one the ledger names:
+  - **34 from Task 1.2 on**, each the one the ledger names:
     - Task 1.2: `966e57aa6`, `cfb5fdbea` (`W/progress.md`:26);
     - Task 1.3: `d15127e17`, `553b42590` (:31);
     - Task 1.4: `d1e971c75`, `b04f4b27f`, `8490b9643` (:53);
@@ -31,18 +48,30 @@
     - Task 1.9: the merge `aa6c4599a`, the release `d5d2c427e`, `87e9ff57c`, `829602252` (:173);
     - Task 1.10: `c21345203` (:177);
     - the final fix wave: `0d7029a5e`, `1c724c896`, `92e1017e4` (:189);
-    - the merge `784a97c4f` (:190) and the rotation `a67a0142e` (:191).
+    - the merge `784a97c4f` (:190) and the rotation `a67a0142e` (:191);
+    - this record's first version `36a7e8936` (:194) and the merge `9f7764cb0` (:198).
 
-  8 + 32 = 40. Task 1.1 was the controller's measurement and made no commit (section 7).
-- **V4. The files.** Commands: `git diff --stat origin/main...HEAD | tail -1`, `--name-status` and `--numstat`, grouped by area. Result: **`48 files changed, 5614 insertions(+), 664 deletions(-)`**. Of the 48, 3 are added (the plan, the design and `.claude/rules/docs-workflows-backlog-map-2.md`), and the other 45 are modified. By area:
+  8 + 34 = 42. Task 1.1 was the controller's measurement and made no commit (section 7).
+- **V4. The files.** Commands: `git diff --stat origin/main...HEAD | tail -1`, `--name-status` and `--numstat`, grouped by area. Each runs once whole and once with this record left out (`-- . ':(exclude)<this record>'`), since the record's own size changes as it is written. Result:
+  - **`49 files changed`** in all, the 49th this record.
+  - Without it, **`48 files changed, 5626 insertions(+), 662 deletions(-)`**. Of the 48, 4 are added — the plan, the design, `.claude/rules/docs-workflows-backlog-map-2.md` and `.claude/rules/plugin-updates-coupling-history-10.md` — and the other 44 are modified.
+  - Against `8d053b660`, the first version counted 48 files, `+5614 −664`. The third merge took `main`'s `-history-9.md` whole, so it no longer differs, and added `-history-10.md` (V9).
+
+  By area:
   - 26 under `plugins/docs-workflows/` (`+2,852 −620`). BL is `+2,414 −399`. The commands: DC `+87 −57`, DW `+53 −23`, DV `+51 −37`, `docs-profile.md` `+12 −11`, `docs-init.md` `+4 −4`, `docs-brand.md` `+3 −3`, `docs-audit.md` and `document.md` `+1 −1` each. The references: BR `+43`, FH `+11 −7`, and `evidence-contract.md`, `gate-ledger.md` and `toolchain-preflight.md` `+1 −1` each. The pages: the `/docs-capture` page `+42 −24`, `/docs-write` `+35 −13`, `/docs-verify` `+24 −15`, the route page `+6 −6`, `/docs-brand`, `/docs-init` and `/docs-profile` `+4 −4` each, and `/docs-audit`, `getting-started.md` and `reference/references.md` `+1 −1` each. Then its CHANGELOG `+46` and `plugin.json` `+1 −1`.
-  - 5 under `plugins/workflows-core/` (`+15 −4`): `references/bounded-run.md` `+1 −1`; `references/session-hygiene.md` `+1 −1`, with its generated `reference-parts/session-hygiene/env-check.md` `+1 −1`; the CHANGELOG `+11`; and `plugin.json` `+1 −1`.
-  - 9 rules files (`+35 −18`), covered in V9, and `CLAUDE.md` (`+1 −1`): the rules table's row gains `` `-backlog-map-2.md` `` (`git diff --word-diff=plain`).
+  - 5 under `plugins/workflows-core/` (`+16 −4`): `references/bounded-run.md` `+1 −1`; `references/session-hygiene.md` `+1 −1`, with its generated `reference-parts/session-hygiene/env-check.md` `+1 −1`; the CHANGELOG `+12`; and `plugin.json` `+1 −1`.
+  - 9 rules files (`+46 −16`), covered in V9:
+    - `-history-10.md` `+14`, new;
+    - `-backlog-map-2.md` `+19`;
+    - BKM `+3 −6`, BKR `+3 −3`;
+    - `docs-workflows.md` and the coupling file `+2 −2` each;
+    - `docs-workflows-gates.md`, `-history.md` and `plugin-updates.md` `+1 −1` each.
+  - `CLAUDE.md` (`+1 −1`): the rules table's row gains `` `-backlog-map-2.md` `` (`git diff --word-diff=plain`).
   - `.claude-plugin/marketplace.json` (`+2 −2`, the two versions).
   - 6 under `docs/superpowers/` (`+2,709 −19`): the plan `+1,669`, the design `+1,014`, TF `+13 −16`, `to-test-on-real-project.md` `+6`, the S3 design's dated lines `+4`, and the feature-gaps review `+3 −3`.
 
-  26 + 5 + 9 + 1 + 1 + 6 = 48. Nothing under `.github/` or `scripts/` changed (`git diff --stat origin/main...HEAD -- .github scripts` prints nothing).
-- **V5. The GIT-G1 audit.** Command: V4's `--name-status`. Expected: no file of the design's GIT-G1 definition (design :22). Result: the 48 hold no `plugins/workflows-core/references/phase-handoff.md`, nothing under `reference-parts/phase-handoff/`, no `specs-repo-git.md` and no `.claude/rules/workflows-core-git.md`. The five `workflows-core` files are those V4 names. `session-hygiene` §7 is a `workflows-core` reference outside GIT-G1's files. The final review's M6 ruled so (`W/progress.md`:180), and the pull request names its edit for review.
+  26 + 5 + 9 + 1 + 1 + 6 = 48, and this record makes 49. Nothing under `.github/` or `scripts/` changed (`git diff --stat origin/main...HEAD -- .github scripts` prints nothing).
+- **V5. The GIT-G1 audit.** Command: V4's `--name-status`. Expected: no file of the design's GIT-G1 definition (design :22). Result: the 49 hold no `plugins/workflows-core/references/phase-handoff.md`, nothing under `reference-parts/phase-handoff/`, no `specs-repo-git.md` and no `.claude/rules/workflows-core-git.md`. B72's edits to `phase-handoff.md` and `specs-repo-git.md` came in with the third merge, as `main`'s; they are in `origin/main` and in no diff against it. The five `workflows-core` files are those V4 names. `session-hygiene` §7 is a `workflows-core` reference outside GIT-G1's files. The final review's M6 ruled so (`W/progress.md`:180), and the pull request names its edit for review.
 
 ## 2. The release
 
@@ -51,20 +80,23 @@
   | Plugin | HEAD `plugin.json` | HEAD marketplace | `origin/main` | The step |
   |---|---|---|---|---|
   | `docs-workflows` | **1.51.0** | 1.51.0 | 1.50.1 | next minor |
-  | `workflows-core` | **1.109.13** | 1.109.13 | 1.109.12 | next patch |
-  | `dev-workflows`, `product-workflows`, `security-workflows`, `prose-style`, `guideline-reviewers`, `acli` | unchanged | unchanged | 4.72.13, 3.98.8, 0.13.13, 0.8.6, 1.2.13, 0.1.5 | — |
+  | `workflows-core` | **1.109.14** | 1.109.14 | 1.109.13 | next patch |
+  | `dev-workflows`, `product-workflows`, `security-workflows`, `prose-style`, `guideline-reviewers`, `acli` | unchanged | unchanged | 4.72.14, 3.98.9, 0.13.13, 0.8.6, 1.2.13, 0.1.5 | — |
 
-  The plugins released are exactly the two whose files changed (V4).
-- **V7. The two CHANGELOG sections.** Commands: `command grep -n -m3 '^## ' plugins/<p>/CHANGELOG.md`. Then, for each, the file's first seven lines joined to its rest from the second section, compared by SHA-256 with `origin/main`'s whole file. Then `command grep -n '^## .*Unreleased' plugins/*/CHANGELOG.md | wc -l`. Expected: one new section each, first, dated on landing day (plan :206); the rest byte-equal to `main`'s; no `Unreleased` heading. Result: **0 `Unreleased` headings**.
+  The plugins released are exactly the two whose files changed (V4). **The `workflows-core` number moved twice**, as `main` took the one before it: 1.109.11 at the release `d5d2c427e`, 1.109.13 at the second merge, and 1.109.14 at the third, after B72 took 1.109.13 (`W/progress.md`:190, :198). Each time, the merge renumbered the batch's other mentions with it. For the third merge, `git diff --word-diff=plain 36a7e8936 HEAD` shows:
+  - the `docs-workflows` 1.51.0 CHANGELOG's one mention, its only change under `plugins/docs-workflows/`;
+  - the coupling bullet (V8);
+  - four mentions in to-test and the feature-gaps review, files B72 did not touch.
+- **V7. The two CHANGELOG sections.** Commands: `command grep -n -m3 '^## ' plugins/<p>/CHANGELOG.md`. Then, for each, the file's first seven lines joined to its rest from the second section, compared by SHA-256 with `origin/main`'s whole file. Then `git grep -c '^## .*Unreleased' HEAD -- 'plugins/*/CHANGELOG.md' | wc -l`. Expected: one new section each, first, dated on landing day (plan :206); the rest byte-equal to `main`'s; no `Unreleased` heading. Result: **0 `Unreleased` headings**.
 
   | Plugin | Heading | Lines | The rest equals `main`'s |
   |---|---|---|---|
   | `docs-workflows` | `## [1.51.0] — 2026-12-08` | :8–53 (46) | yes |
-  | `workflows-core` | `## [1.109.13] — 2026-12-08` | :8–18 (11) | yes |
+  | `workflows-core` | `## [1.109.14] — 2026-12-08` | :8–19 (12) | yes |
 
-  `main`'s first headings are `## [1.50.1] — 2026-12-06` and `## [1.109.12] — 2026-12-08`. The date holds where the merge lands on 2026-12-08 (UTC); a merge after midnight UTC owes each heading a re-dating.
-- **V8. The coupling bullet.** Command: `command grep -n '1\.51\.0\|1\.109\.13' .claude/rules/plugin-updates-coupling.md`. Expected: one bullet for batch 1, two plugins, "Either side older breaks nothing; update both together" (design, *Release shape*, *Coupling*). Result: `plugin-updates-coupling.md`:22, "**Update `workflows-core` 1.109.13 with `docs-workflows` 1.51.0**: no run breaks in either direction", naming both of `workflows-core` 1.109.13's changes: `bounded-run`'s consumer list and `session-hygiene` §7.
-- **V9. The sizes the design budgets.** Command: `$S/sizes111.py`, which measures each file as `scripts/validate-catalog.py` does: `len()` of the text read as UTF-8 with universal newlines (validate-catalog.py:222 and :237), here from `git show <ref>:<path>`. It runs at the design's base `745c8d5c3`, at `origin/main` and at HEAD. `LC_ALL=C.UTF-8 wc -m` on the working tree gives the same three HEAD figures it was run on (`CLAUDE.md`, BKR and the coupling file). Expected: `CLAUDE.md` at most `CLAUDE_MD_WARN = 36_000`, and every rules file at most `RULES_FILE_WARN = 20_000` (validate-catalog.py:132–133). Result:
+  `main`'s first headings are `## [1.50.1] — 2026-12-06` and `## [1.109.13] — 2026-12-08`. Against the first version's section, the `workflows-core` one differs in its heading and in one blank line at its end, before `main`'s 1.109.13 heading (`diff` of the two sections). The date holds where the merge lands on 2026-12-08 (UTC); a merge after midnight UTC owes each heading a re-dating.
+- **V8. The coupling bullet.** Command: `git show HEAD:.claude/rules/plugin-updates-coupling.md | command grep -n '1\.51\.0\|1\.109\.14'`. Expected: one bullet for batch 1, two plugins, "Either side older breaks nothing; update both together" (design, *Release shape*, *Coupling*). Result: `plugin-updates-coupling.md`:23, "**Update `workflows-core` 1.109.14 with `docs-workflows` 1.51.0**: no run breaks in either direction". It names both of `workflows-core` 1.109.14's changes: `bounded-run`'s consumer list and `session-hygiene` §7. It stands after `main`'s 1.109.13 bullet; at `a67a0142e` it stood at :22 as the 1.109.13 bullet.
+- **V9. The sizes the design budgets.** Command: `$S/sizes111.py`, which measures each file as `scripts/validate-catalog.py` does: `len()` of the text read as UTF-8 with universal newlines (validate-catalog.py:222 and :237), here from `git show <ref>:<path>`. It runs at the design's base `745c8d5c3`, at `origin/main` (`59d0c1088`) and at HEAD. `LC_ALL=C.UTF-8 wc -m` on the working tree gives the same HEAD figures for the four files it was run on (`CLAUDE.md`, BKR, the coupling file and `-history-10.md`). Expected: `CLAUDE.md` at most `CLAUDE_MD_WARN = 36_000`, and every rules file at most `RULES_FILE_WARN = 20_000` (validate-catalog.py:132–133). Result:
 
   | File | `745c8d5c3` | `origin/main` | **HEAD** |
   |---|---|---|---|
@@ -74,33 +106,48 @@
   | `.claude/rules/docs-workflows-backlog-map-2.md` (new) | — | — | **10,431** |
   | `.claude/rules/docs-workflows.md` | 19,416 | 19,416 | **19,654** |
   | `.claude/rules/docs-workflows-gates.md` | 5,354 | 5,354 | **5,362** |
-  | `.claude/rules/plugin-updates-coupling.md` | 18,747 | 19,920 | **19,740** |
-  | `.claude/rules/plugin-updates-coupling-history-9.md` | 5,382 | 18,030 | **19,146** |
-  | `.claude/rules/plugin-updates-coupling-history.md` | 19,859 | 19,870 | **19,870** |
-  | `.claude/rules/plugin-updates.md` | 4,281 | 4,292 | **4,292** |
+  | `.claude/rules/plugin-updates-coupling.md` | 18,747 | 19,999 | **18,912** |
+  | `.claude/rules/plugin-updates-coupling-history-9.md` | 5,382 | 19,138 | **19,138** |
+  | `.claude/rules/plugin-updates-coupling-history-10.md` (new) | — | — | **2,704** |
+  | `.claude/rules/plugin-updates-coupling-history.md` | 19,859 | 19,870 | **19,948** |
+  | `.claude/rules/plugin-updates.md` | 4,281 | 4,292 | **4,363** |
   | `.claude/rules/workflows-core-git.md` (not to be edited) | 19,763 | 19,763 | **19,763** |
 
-  - **`CLAUDE.md` is 35,968, 32 under its warning.** The batch adds 21 characters to it (35,947 → 35,968), the BKM split's row (V4). The rest of the growth since the design's base, 102 characters, is `main`'s.
-  - **All 52 rules files are under 20,000** at HEAD. The largest is `dev-workflows.md` at 19,997, which the batch does not touch.
-  - **The coupling file and its rotation.** At the merge `784a97c4f` the coupling file was **20,540** characters, past the warning. The rotation `a67a0142e` moved its oldest bullet (1.109.4) to the end of `-history-9.md`, and the five places that name the moved range now say 1.109.4 where they said 1.109.3: `-history-9.md`'s heading and its move record, the coupling file's :10, `-history.md`:10 and `plugin-updates.md`:24 (`git show a67a0142e`). `-history.md` and `plugin-updates.md` keep their lengths, since only a digit changes. **The ledger's ruling says "main alone 20,055, past the 20,000 warning" (`W/progress.md`:191), and the rotation's commit message says "main alone stood at 20,055". That figure is the byte count** (`git show origin/main:… | wc -c` prints 20055). By `validate-catalog.py`'s count, `origin/main`'s file is 19,920, under the warning. The rotation was still needed for the merged tree, whose 20,540 is characters.
+  - **`CLAUDE.md` is 35,968, 32 under its warning.** The batch adds 21 characters to it (35,947 → 35,968), the BKM split's row (V4). The rest of the growth since the design's base, 102 characters, is `main`'s; B72 did not change it.
+  - **All 53 rules files are under 20,000** at HEAD (`git ls-tree --name-only HEAD .claude/rules/`, each measured as above). The largest is `dev-workflows.md` at 19,997, which the batch does not touch. `-history.md` is 52 under.
+  - **The coupling file's three rotations**, two of them now history:
+    1. **`a67a0142e`, on the second merge.** At `784a97c4f` the coupling file was **20,540** characters, past the warning. The rotation moved its oldest bullet (1.109.4) to the end of `-history-9.md`, and the five places that name the moved range said 1.109.4 where they had said 1.109.3: `-history-9.md`'s heading and its move record, the coupling file's :10, `-history.md`:10 and `plugin-updates.md`:24 (`git show a67a0142e`). It left the coupling file at 19,740 and `-history-9.md` at 19,146 (the first version of this record, at `a67a0142e`).
+       - The ledger's ruling said "main alone 20,055, past the 20,000 warning" (`W/progress.md`:191), and the rotation's message says "main alone stood at 20,055". **That figure is the byte count**: `git show 8d053b660:… | wc -c` prints 20055, where `validate-catalog.py`'s count is 19,920, under the warning. The ledger now says so (:195). The rotation was still needed for the merged tree, whose 20,540 is characters.
+    2. **B72's own, on `main`** (its release `e1b966519` and its fix pass `88a244f53`, the two commits between the two `main`s that touch `-history-9.md`). B72's bullet for its own 1.109.13 would have put the coupling file at 20,798, and at 20,799 once its fix pass lengthened that bullet, as `main`'s `-history-9.md` move record says. So B72 moved the same 1.109.4 bullet to `-history-9.md`.
+       - **The third merge took `main`'s coupling file and `-history-9.md` whole** (`W/progress.md`:198). That supersedes `a67a0142e`'s move: the 1.109.4 bullet stands in `-history-9.md` as B72 placed it. The two moves leave `-history-9.md` differing in one line alone, :10, its move record (`diff` of `a67a0142e`'s and `59d0c1088`'s), which now gives B72's reason, 20,798, where `a67a0142e`'s gave the 20,540 of batch 1's bullet.
+       - `git grep -n '20,540' HEAD -- .claude CLAUDE.md docs/maintainers plugins` prints nothing, so no live text keeps `a67a0142e`'s account.
+       - `-history-9.md` is 19,138 at both `59d0c1088` and HEAD.
+    3. **The third merge, `9f7764cb0`.** `main`'s coupling file stood at **19,999**, and batch 1's bullet (620 characters with its newline) put it at **20,619**, past the warning. `-history-9.md`, at 19,138, could not take another bullet under its own warning (:198). So the merge moved the 1.109.6 bullet (1,772 characters with its newline) to a new `.claude/rules/plugin-updates-coupling-history-10.md`, which shares its `paths:`.
+       - The bullet stands there byte for byte, and no longer in the coupling file.
+       - Three places now name the new file. Per line, against `59d0c1088` (`difflib` over the lines): the coupling file's :10 (`+65`), `plugin-updates.md`:24 (`+71`; its "ten" now "eleven") and `-history.md`:10 (`+78`).
+       - The coupling file's account closes: 19,999 + 65 + 620 − 1,772 = **18,912**, its measured size.
   - **The descriptions.** Measured with V6's script, as `len()`: `docs-workflows` **896** and `workflows-core` **585**, each equal in `plugin.json` and `marketplace.json`, and unchanged from `origin/main`. Every other plugin's description is unchanged too. All are under `DESCRIPTION_WARN = 900` (validate-catalog.py:107). The `docs-workflows` description is 4 under. The eight `docs-workflows` commands the batch edits keep their `description:` unchanged, from 428 (`/docs-brand`) to 594 (`/docs-capture`) by validate-catalog.py's own `frontmatter_description`, each under `ENTRY_DESC_WARN = 600`.
 
 ## 3. The self-test
 
 - **V10. 236 cases, 20 of them new.** Commands:
-  - `python3 -I plugins/docs-workflows/scripts/backlog-lines.py --selftest` at HEAD, as CI's step 31 and again at the end of `ci-chain-111.sh` (V13);
-  - the same in `$S/main`, the archive copy of `origin/main`, as the control;
+  - `python3 -I plugins/docs-workflows/scripts/backlog-lines.py --selftest` at HEAD, as CI's step 31 and again at the end of `ci-chain-b72.sh` (V13);
+  - the same in `$S/b72/main`, the archive copy of `origin/main`, as the control;
   - `command grep -o '^def case_[a-z0-9_]*'` of BL at each ref, compared with `comm`.
 
   Expected: the plan's "236 after batch 1 (Task 1.3 adds 10, Task 1.4 adds 10)" (:170), re-derived from the tree. Every case at `origin/main` still runs at HEAD; the cases only HEAD defines are the new ones, and each runs. Result:
-  - `origin/main` (the control, 13:21:15 to 13:21:33 UTC): **`selftest: 216 passed`**, exit 0, 216 `ok` lines, 216 `def case_`.
+  - `origin/main` (the control, 14:23:43 to 14:24:01 UTC at `59d0c1088`): **`selftest: 216 passed`**, exit 0, 216 `ok` lines, 216 `def case_`. Neither later merge changed `plugins/docs-workflows/` on `main` (V2).
   - HEAD: **236 `def case_`**, and none of `origin/main`'s 216 names is gone. **The 20 only HEAD defines** are Task 1.3's `moved_lifecycle_order_pinned`, `moved_presumed_shallow`, `moved_presumed_orphan`, `moved_presumed_status_outside_five`, `moved_presumed_order_untold`, `moved_why_causes`, `moved_base_read_to_shape_cap`, `moved_dropped_after_force_push`, `moved_dropped_needs_reflog` and `moved_budget_spent`, and Task 1.4's `moved_records_past_sixty`, `moved_records_cap_counted`, `moved_records_budget_counted`, `moved_records_outside_class_counted`, `moved_records_blobless_hundredth`, `moved_records_worktree_uncommitted`, `moved_records_worktree_detached`, `moved_records_worktree_merged_uncounted`, `moved_records_worktree_unreadable` and `moved_records_caps_pinned`. These are the names the close lists (`W/task-1.10-report.md`, Step 1b).
-  - HEAD's run: **`selftest: 236 passed`**, exit 0. It ran as CI's step 31 (40 s, 237 lines, 236 of them `ok`) and again at the chain's end (`BL EXIT=0`). **Each of the 20 new names prints `ok   <name>` exactly once** in step 31's output (`command grep -cE '^ok +<name>$'`, run for each name).
+  - HEAD's run: **`selftest: 236 passed`**, exit 0. It ran as CI's step 31 at `9f7764cb0` (39 s, 237 lines, 236 of them `ok`) and again at the chain's end (`BL EXIT=0`). The first version's run, at `a67a0142e`, printed the same. **Each of the 20 new names prints `ok   <name>` exactly once** in step 31's output (`command grep -cE '^ok +<name>$'`, run for each name).
   - BL is byte-equal at `c21345203` and at HEAD (`git diff --stat c21345203 HEAD -- …/backlog-lines.py` prints nothing), so the final fix wave changed no code. The cases the tasks rewrote kept their names, so the 216 names are `main`'s and their bodies may be the branch's.
 
 ## 4. The sweep's counts
 
-- **V11. The literals of the batch's sweep, counted.** Command: `$S/sweep111.py $S/lits.json 745c8d5c3 origin/main HEAD`. It covers claim-sweep refinement 4's scope at each ref: `plugins/` with every `CHANGELOG.md`, counted apart as history; the root `README.md`; `CLAUDE.md`; `.claude/rules/`; and `docs/maintainers/`. It collapses every whitespace run to one space in each file and in the literal, counts non-overlapping hits, and maps each hit back to the source line where it starts. Expected: the plan's *The sweep*, batch 1's rows (:219–:222), and each task report's after-count, re-derived where the literal names a subject that must be gone. A retired form is expected at **0 outside history**. A new form is expected at **each site the shipped text holds**, read here at HEAD. Result, each count "total (of which CHANGELOG)":
+- **V11. The literals of the batch's sweep, counted.** Command: `$S/sweep111.py $S/lits.json 745c8d5c3 origin/main HEAD`. It covers claim-sweep refinement 4's scope at each ref: `plugins/` with every `CHANGELOG.md`, counted apart as history; the root `README.md`; `CLAUDE.md`; `.claude/rules/`; and `docs/maintainers/`. It collapses every whitespace run to one space in each file and in the literal, counts non-overlapping hits, and maps each hit back to the source line where it starts. Expected: the plan's *The sweep*, batch 1's rows (:219–:222), and each task report's after-count, re-derived where the literal names a subject that must be gone. A retired form is expected at **0 outside history**. A new form is expected at **each site the shipped text holds**, read here at HEAD.
+
+  **This version re-ran it** at `745c8d5c3`, `59d0c1088` and `9f7764cb0` (`$S/b72/sweep.out`), and compared it, literal by literal, with the first version's run at `745c8d5c3`, `8d053b660` and `a67a0142e` (`$S/sweep.out`). **All 69 literals count the same at all three refs.** Two literals' hit places moved: `matched whole` and `at most twenty`. They moved only in other plugins' CHANGELOGs and in `specs-git.py`, which the tables below do not cite by line. Every place the tables cite is unchanged. The third merge brought no file under `plugins/docs-workflows/` but the CHANGELOG's one renumbered mention (V6).
+
+  Result, each count "total (of which CHANGELOG)", with `origin/main` now `59d0c1088`:
 
   *The plan's batch-1 rows.*
 
@@ -143,7 +190,7 @@
   | `*Cancel* ends the run with nothing written:` | 8 | 8 | **0** | `6ce0d928b`: 8 → 6; `337560fdd` (M1): 6 → 1; `92e1017e4` (the final re-review 2's R1): 1 → 0 |
   | `taking the stop route with nothing written` | 1 | 1 | **0** | `92e1017e4` (R2): 1 → 0 |
 
-  The plan's rows above that went down did so in one commit each: `matched whole` 15 → 10 outside history, `so the backlog still holds the edit, unchecked` 2 → 0, `says of that line` 1 → 0 and `the one §6.4 quotes` 3 → 0, all at `966e57aa6`, Task 1.2's first commit. Of the 23 literals the attribution ran over, none rose in any commit.
+  The plan's rows above that went down did so in one commit each: `matched whole` 15 → 10 outside history, `so the backlog still holds the edit, unchecked` 2 → 0, `says of that line` 1 → 0 and `the one §6.4 quotes` 3 → 0, all at `966e57aa6`, Task 1.2's first commit. Of the 23 literals the attribution ran over, none rose in any commit. The attribution ran up to `a67a0142e`. The two commits since, this record's first version and the third merge, leave every count as it was, since all 69 count the same at `a67a0142e` and at HEAD.
 
   Nineteen more forms that a task introduced and a later round retired stand at 0 at all three refs, never having reached `main`: `The --records read below is not under the budget`, `its --records read's aside` (Task 1.3 → 1.4), `where its fetch failed, as last fetched`, `here the fetch exited 0`, `one call apiece` (Task 1.5 → its fix round), `has its records unread`, `This clone fetches one branch` (Task 1.6 → its fix round), `2,000 branches`, `branches a second`, `twenty branches`, `leaves the refs as they were` (Task 1.8 → its fix round), `8.2 seconds`, `conflicts on the unit's record and walkthrough`, `the record and walkthrough the merged capture holds` (Task 1.9 → its fix rounds), `This git cannot list worktrees with -z`, `this git cannot list them with -z`, `an origin test printing neither line, which fetches nothing`, `a truth edit under GIT-G1's standing approval for DOC-D-G1` and `runs a test that prints nothing` (the final review → its fix wave).
 
@@ -167,7 +214,7 @@
   | `conflicts on the unit's record, and on its walkthrough where both captures completed` | 0 | **3 (1)** | the `/docs-capture` page :224 and the `/docs-write` page :154; CL:52 |
   | `at most twenty` | 10 (2) | **39 (2)** | 29 added: DW 10, DC 8, DV 4, the `/docs-write` page 4 and the `/docs-capture` page 3. Task 1.7's fix round counts its I1 cap as DV +3, DW +10 and DC +7 (`W/task-1.7-fix1-report.md`, *Counts*). `main`'s 10 include DV:154's two, the form I1 copied (`W/task-1.7-review.md`, I1's *Fix*), the `/docs-verify` page :45 and BR:406. The other 6 are in other plugins and their rules file. |
 
-  **"before anything is written"**, the M7 and M5 population: **79 (12) at `745c8d5c3`, 87 (13) at `0ae474cfa` and at `origin/main`, and 70 (15) at HEAD**, so 74 → 55 outside history against `origin/main`. Its 8 additions since the design's base came with the first merge, `aa6c4599a`, so the final review's M5 sweep at `0d7029a5e` ran over a tree that held them. The second merge added none. This record counted the population and read none of the 55.
+  **"before anything is written"**, the M7 and M5 population: **79 (12) at `745c8d5c3`; 87 (13) at `0ae474cfa`, at `8d053b660` and at `59d0c1088`; and 70 (15) at HEAD**, so 74 → 55 outside history against `origin/main`. Its 8 additions since the design's base came with the first merge, `aa6c4599a`, so the final review's M5 sweep at `0d7029a5e` ran over a tree that held them. Neither later merge added any. This record counted the population and read none of the 55.
 
 ## 5. Where the plan's wording is stale: the shipped form
 
@@ -498,10 +545,10 @@ Its concerns were accepted (:176).
 ## 9. The full CI list
 
 - **V13. Every `run:` step of `.github/workflows/validate-catalog.yml`, in order — all 40, under `set -o pipefail`.**
-  - **The command**: `$S/ci-chain-111.sh`, a copy of the controller's `…/scratchpad/ci-chain.sh` with its logs moved to `$S` and a timestamp on each step. It runs `…/scratchpad/ci-steps.sh`, in which each step's `run:` body is a block of its own, `( set -e -o pipefail … ) || { echo "STEP <n> FAILED"; exit 1; }`, run by `bash -o pipefail`. So a failing step ends the chain and names itself, and the chain's exit is printed as `CHAIN EXIT=`.
-  - **Checked before it ran**: `$S/ciextract111.py` took each `run:` value from the workflow's own lines, dedenting a block scalar's deeper lines, and compared it with each block of `ci-steps.sh`. Result: 40 steps and 40 blocks, in order, 0 differences.
-  - **How it ran**: the runner set no `ASSERT_PUBLISHED`, as a branch push leaves it empty; V14 arms it. Every step ran from the worktree root, the mermaid steps 13 to 15 included; V15 runs that gate again on an archive copy. The branch changes neither the workflow nor `scripts/` (V4).
-  - **When**: 13:18:45 to 14:02:36 UTC, at `a67a0142e`. HEAD was the same at the start and at the end of the script, and `git status --short` was empty both times. Nothing else wrote to the worktree meanwhile.
+  - **The command**: `$S/b72/ci-chain-b72.sh`, a copy of the controller's `…/scratchpad/ci-chain.sh` with its logs moved to `$S/b72` and a timestamp on each step. It runs `…/scratchpad/ci-steps.sh`, in which each step's `run:` body is a block of its own, `( set -e -o pipefail … ) || { echo "STEP <n> FAILED"; exit 1; }`, run by `bash -o pipefail`. So a failing step ends the chain and names itself, and the chain's exit is printed as `CHAIN EXIT=`.
+  - **Checked before it ran**, at `9f7764cb0`: `$S/ciextract111.py` took each `run:` value from the workflow's own lines, dedenting a block scalar's deeper lines, and compared it with each block of `ci-steps.sh`. Result: 40 steps and 40 blocks, in order, 0 differences. No merge changed the workflow.
+  - **How it ran**: the runner set no `ASSERT_PUBLISHED`, as a branch push leaves it empty; V14 arms it. Every step ran from the worktree root, the mermaid steps 13 to 15 included; V15 runs that gate again on an archive copy. The branch's diff against `origin/main` changes neither the workflow nor `scripts/` (V4).
+  - **When**: 14:20:34 to 15:04:00 UTC, at `9f7764cb0`. HEAD was the same at the start and at the end of the script, and `git status --short` was empty both times. Nothing wrote to the worktree meanwhile: this version was edited in a scratch copy and copied in afterwards.
   - **Expected**: every step exits 0, as the plan's *Gates* asks (:163–:173). `validate-catalog` prints 0 and 0; `check-questions` prints 40; `key-discovery` 77/77; `backlog-lines` 236 (V10).
   - **Result: `CHAIN EXIT=0`**, and no `STEP <n> FAILED` line in the log (`command grep -c FAILED` counts 0). Each step's time is the gap between its timestamp and the next one's; its last line is as printed:
 
@@ -512,16 +559,16 @@ Its concerns were accepted (:176).
   | 3 | Self-test the requirement-ID gate | 0 s | `SELFTEST PASS` |
   | 4 | Check requirement-ID grammar | 0 s | `PASS: no dash-form requirement IDs under .` |
   | 5 | Check the spec-ID census against its baseline | 0 s | `PASS: the spec-ID census under . equals scripts/spec-id-baseline.txt` |
-  | 6 | Self-test the docs gate | 1,506 s | `SELFTEST PASS` |
+  | 6 | Self-test the docs gate | 1,488 s | `SELFTEST PASS` |
   | 7 | Check docs against the plugin tree | 217 s | `PASS: docs are consistent with the plugin(s) under` the seven plugins |
   | 8 | Self-test the reference-parts gate | 10 s | `SELFTEST PASS` |
-  | 9 | Check the split references, the entry-point files and their generated files | 1 s | `reference-parts check-parts: PASS -- 4 split reference(s), 3 entry file(s), 36 generated file(s) fresh` |
+  | 9 | Check the split references, the entry-point files and their generated files | 0 s | `reference-parts check-parts: PASS -- 4 split reference(s), 3 entry file(s), 36 generated file(s) fresh` |
   | 10 | Check the callers of the split references and the entry-point files | 5 s | `reference-parts check-citations: PASS -- 4 split reference(s)` |
-  | 11 | Check every asking command loads the question rules first | 0 s | `reference-parts check-questions: PASS -- 40 command(s) load the question rules before their first question` |
-  | 12 | Check every resolving command runs branch-check | 1 s | `reference-parts check-branch-check: PASS -- 24 command(s) run branch-check` |
+  | 11 | Check every asking command loads the question rules first | 1 s | `reference-parts check-questions: PASS -- 40 command(s) load the question rules before their first question` |
+  | 12 | Check every resolving command runs branch-check | 0 s | `reference-parts check-branch-check: PASS -- 24 command(s) run branch-check` |
   | 13 | Install the mermaid gate's pinned parser | 2 s | `added 152 packages in 2s` |
   | 14 | Self-test the mermaid gate | 1 s | `SELFTEST PASS` |
-  | 15 | Check every mermaid diagram parses | 4 s | `PASS: all 53 mermaid blocks in 1320 tracked markdown files parse (mermaid 11.17.2, marked 16.4.2)` |
+  | 15 | Check every mermaid diagram parses | 4 s | `PASS: all 53 mermaid blocks in 1322 tracked markdown files parse (mermaid 11.17.2, marked 16.4.2)` |
   | 16 | Self-test the session-cost window splitter | 1 s | `SELFTEST PASS` |
   | 17 | Self-test the secret scan | 1 s | `secret-scan selftest: PASS` |
   | 18 | Self-test the run-state file | 3 s | `run-state selftest: PASS (270 checks)` |
@@ -537,33 +584,36 @@ Its concerns were accepted (:176).
   | 28 | Self-test the security register | 9 s | `selftest: 121/121 passed` |
   | 29 | Self-test the weakness classes reader | 2 s | `selftest: 57/57 passed` |
   | 30 | Self-test the key discovery | 5 s | `selftest: 77/77 passed` |
-  | 31 | Self-test the backlog line reader | 40 s | `selftest: 236 passed` |
+  | 31 | Self-test the backlog line reader | 39 s | `selftest: 236 passed` |
   | 32 | Self-test the bounded run | 12 s | `SELFTEST PASS (23 cases, 0 failed)` |
-  | 33 | Self-test the document lineage script | 3 s | `selftest: 71 passed` |
+  | 33 | Self-test the document lineage script | 4 s | `selftest: 71 passed` |
   | 34 | Self-test the tree snapshot | 1 s | `PASS` |
-  | 35 | Self-test the run folder | 35 s | `PASS writer-redo` |
+  | 35 | Self-test the run folder | 34 s | `PASS writer-redo` |
   | 36 | Self-test the status line's plan usage | 2 s | `statusline selftest: 19 passed, 0 failed` |
   | 37 | Every plugin's copied scripts are the same | 0 s | no output, so no `::error` line |
   | 38 | Self-test the session branch | 85 s | `session-branch selftest: PASS` |
-  | 39 | Self-test the specs-repo git primitives | 662 s | `specs-git selftest: PASS (1702 checks)` |
-  | 40 | Check the specs-git mutants are not stale | 1 s | `mutants: 109 checked, 0 stale` |
+  | 39 | Self-test the specs-repo git primitives | 656 s | `specs-git selftest: PASS (1715 checks)` |
+  | 40 | Check the specs-git mutants are not stale | 1 s | `mutants: 115 checked, 0 stale` |
 
   - **The other lines**: step 2 also prints `=== <the worktree>` and `OK`; step 7 prints check 9's two "not applicable" notes (`guideline-reviewers`, `prose-style`). Step 13 installed into `scripts/mermaid/node_modules/`, which git ignores.
-  - **Against the close's run** (`W/task-1.10-report.md`, Step 5, at `c21345203`): step 24 prints 30/30 where the close printed 29/29, step 39 1,702 checks where it printed 1,699, and step 40 109 mutants where it counted 108. The second merge accounts for all three: it brought `split-rows.py`, `specs-git.py`, `scripts/selftests/specs_git_selftest.py` and `specs-git-mutants.json` (`git diff --name-only 0ae474cfa 8d053b660 -- scripts plugins/*/scripts`), none of them this batch's.
-- **V14. The docs check armed as a push to `main` arms it.** Command: `ASSERT_PUBLISHED=1 ./scripts/check-docs.sh --root .`, from 14:02:36 to 14:06:16 UTC at `a67a0142e`. Expected: PASS, with check 18 finding no `— Unreleased` section (V7). Result: **`AP EXIT=0`**, `PASS: docs are consistent with the plugin(s) under` the seven plugins, its other lines check 9's notes.
+  - **Against the first version's run** (at `a67a0142e`, 13:18:45 to 14:02:36 UTC, every step exiting 0 and `CHAIN EXIT=0`, its logs in `$S`), three figures moved, each by a file the merges brought:
+    - step 39 prints 1,715 checks where it printed 1,702, and step 40 counts 115 mutants where it counted 109. B72 brought `specs-git.py`, `specs_git_lines.py`, `scripts/selftests/specs_git_selftest.py` and `specs-git-mutants.json` (`git diff --name-only 8d053b660 59d0c1088 -- scripts plugins/*/scripts`).
+    - steps 15 and V15 parse 1,322 tracked markdown files where they parsed 1,320. Since `a67a0142e` the tree gained exactly two, `-history-10.md` and this record (`git diff --name-status a67a0142e HEAD`, its added lines), and B72 added or removed none.
+  - **Against the close's run** (`W/task-1.10-report.md`, Step 5, at `c21345203`): step 24 printed 29/29 there, and steps 39 and 40 printed 1,699 checks and 108 mutants. The second merge accounts for 30/30, 1,702 and 109, by `split-rows.py` and the same two self-test files; B72 accounts for the rest.
+- **V14. The docs check armed as a push to `main` arms it.** Command: `ASSERT_PUBLISHED=1 ./scripts/check-docs.sh --root .`, from 15:04:00 to 15:07:37 UTC at `9f7764cb0`. Expected: PASS, with check 18 finding no `— Unreleased` section (V7). Result: **`AP EXIT=0`**, `PASS: docs are consistent with the plugin(s) under` the seven plugins, its other lines check 9's notes. The first version's run, at `a67a0142e`, also printed `AP EXIT=0`.
 - **V15. The mermaid gate on a `git archive HEAD` copy.** Commands:
-  1. `git archive HEAD | tar -x -C $S/arch.WbQi`;
-  2. there, `git init -q && git -c core.excludesFile=/dev/null add -f -A`, which puts 1,482 paths in `git ls-files`;
+  1. `git archive HEAD | tar -x -C $S/b72/arch.TqGp`;
+  2. there, `git init -q && git -c core.excludesFile=/dev/null add -f -A`, which puts 1,484 paths in `git ls-files`;
   3. `npm ci --prefix scripts/mermaid --ignore-scripts --no-audit --no-fund`;
   4. `node scripts/mermaid/check-mermaid.mjs --selftest`, then `--root .`.
 
-  Expected: every block parses. Result: `SELFTEST PASS`, then `PASS: all 53 mermaid blocks in 1320 tracked markdown files parse (mermaid 11.17.2, marked 16.4.2)`, and **`MERMAID EXIT=0`** at 14:06:24 UTC. The `add` printed git's CRLF warning for three `dev-workflows` reference files, which the batch does not touch. This record holds no mermaid block.
+  Expected: every block parses. Result: `SELFTEST PASS`, then `PASS: all 53 mermaid blocks in 1322 tracked markdown files parse (mermaid 11.17.2, marked 16.4.2)`, and **`MERMAID EXIT=0`** at 15:07:45 UTC. The first version's archive held 1,482 paths and 1,320 markdown files, and also printed `MERMAID EXIT=0`. The `add` printed git's CRLF warning for three `dev-workflows` reference files, which the batch does not touch. This record holds no mermaid block.
 
-**The printed EXITs, as printed:** `CHAIN EXIT=0`, `AP EXIT=0`, `MERMAID EXIT=0`, and `BL EXIT=0` for the self-test run again at the end.
+**The printed EXITs at `9f7764cb0`, as printed:** `CHAIN EXIT=0`, `AP EXIT=0`, `MERMAID EXIT=0`, and `BL EXIT=0` for the self-test run again at the end, at 15:08:25 UTC. Each step 31 `ok` line for the 20 new names stands once (V10).
 
 ## 10. The accepted residuals
 
-Statements: the twelve bullets batch 1 added to TF's *Accepted — known, not to fix*, at TF:341–352 (`command grep -n` at HEAD). Each carries its sign and is dated `docs-workflows` 1.51.0. The design's *Residuals* holds the same twelve rows (:861–:872). The plan foresaw eight, one per row the design then held (Task 1.9 Step 4). Row 5 came with Task 1.5's rulings (:63–:65), and the last three from the controller's rulings (the design's note at :875). The ledger accepted twelve (`W/progress.md`:163).
+Statements: the twelve bullets batch 1 added to TF's *Accepted — known, not to fix*, at TF:339–350 (`command grep -n` at HEAD). They stood at TF:341–352 until B72's edits above them came with the third merge. Each carries its sign and is dated `docs-workflows` 1.51.0. The design's *Residuals* holds the same twelve rows (:861–:872). The plan foresaw eight, one per row the design then held (Task 1.9 Step 4). Row 5 came with Task 1.5's rulings (:63–:65), and the last three from the controller's rulings (the design's note at :875). The ledger accepted twelve (`W/progress.md`:163).
 
 1. **BASE-MOVED-STALE**: a branch merged into the local `<base>` alone, its pull request closed, is named as an unpushed move. Sign: the `_BASE_MOVED` stop and the pass-over reason give both remedies.
 2. **BASE-MOVED-STALE**: the base `captured` and this branch `drafted` with no merge base readable leaves the unit untold. Sign: the base is listed unreadable, `base.why` `merge-base`, at the consent and the adopt question.
@@ -578,7 +628,7 @@ Statements: the twelve bullets batch 1 added to TF's *Accepted — known, not to
 11. **BASE-MOVED-STALE and CAPTURE-IN-FLIGHT**: in a partial clone, refs other than the base cannot be read. Sign: the same refs named unreadable, or counted, on every run. Remedy: a full clone.
 12. **CAPTURE-IN-FLIGHT**: a branch that resumed a capture but has not changed the record is left out, so a second run may capture the same unit. Sign: two capture branches for one unit, and a conflict once one merges. Remedy: keep one capture; revert and push the other's commits and close its pull request, or resolve the conflict by keeping the merged capture's record.
 
-The close checked all twelve against the tree at `829602252` and found each true. It traced bullet 10, and bullet 12's remedy was reproduced by Task 1.9's re-review (`W/task-1.10-report.md`, Step 1d). Since the close, TF has changed only by `main`'s entries (`git diff c21345203 HEAD -- docs/superpowers/to-fix.md`), and none of the twelve. The three entries they narrow — WHY-UNDO-COPY, BASE-MOVED-STALE and CAPTURE-IN-FLIGHT — are gone from TF: their headings count 3 at `origin/main` and 0 at HEAD (`git show <ref>:docs/superpowers/to-fix.md | command grep -c`).
+The close checked all twelve against the tree at `829602252` and found each true. It traced bullet 10, and bullet 12's remedy was reproduced by Task 1.9's re-review (`W/task-1.10-report.md`, Step 1d). Since the close, TF has changed only by `main`'s entries (`git diff c21345203 HEAD -- docs/superpowers/to-fix.md`). The twelve bullets are byte-equal at `c21345203` and at HEAD: their lines hash alike (`command grep '^- \*\*\(BASE-MOVED-STALE\|CAPTURE-IN-FLIGHT\)' | sha256sum` at each). The three entries they narrow — WHY-UNDO-COPY, BASE-MOVED-STALE and CAPTURE-IN-FLIGHT — are gone from TF: their headings count 3 at `origin/main` and 0 at HEAD (`git show <ref>:docs/superpowers/to-fix.md | command grep -c`).
 
 For a reader, the 1.51.0 CHANGELOG states them under *Known limits that ship with this release* (CL:37). The design's thirteenth *Residuals* row, NO-PLACEMENT-TARGET, is batch 2's.
 
@@ -601,7 +651,7 @@ Named here and out of this batch's scope. Each is the ledger's, with the line th
 **Carried elsewhere, also out of scope:**
 - Two `docs-workflows` defects from a peer session's B67 audit are scheduled as a small `docs-workflows` batch after DOC-D-G1 batch 4 (:100–:103). They are `docs-profile-schema.md`:32's untracked-profile compare, and the working-tree reads of gated deliverables, which TF now holds as DOCS-UNGATED-READS (TF:307, open).
 - Batch 3's coupling rotation is re-planned against this tree (:162, :191).
-- The second merge brought TF's *From B70* entry NO-REF-WORDING. It gives a `docs-workflows` share to that plugin's maintainer session (TF:325), and the ledger does not yet name it.
+- **NO-REF-WORDING**, TF's *From B70* entry, came with the second merge. B72 then reworded every other plugin's share, and the third merge brought the entry as it now stands: **`docs-workflows`' share alone**, two sites (TF:317–325, the entry at :321). The ledger carries that share to the same small `docs-workflows` batch (`W/progress.md`:196).
 
 ## After this record was written
 
@@ -614,4 +664,5 @@ Three gates — `python3 scripts/validate-catalog.py`, `./scripts/check-id-gramm
 - **The reviews' verdicts and counts** are their files' and the ledger's (section 8).
 - **The 25 new `as last fetched` hits and the 55 `before anything is written` hits outside history** were counted (V11), not read here. The `as last fetched` hits were read by the close. The `before anything is written` population was read by Task 1.8's fix round (its M7) and by the final fix wave's M5 sweep (`W/final-fix1-report.md`, its site table).
 - **The live check** batch 1 adds to `docs/superpowers/to-test-on-real-project.md`, a `--next` run in a shallow clone whose base drafted a unit, has not been run. It is the maintainer's manual list (`W/progress.md`:164).
-- **This record was not reviewed** before it was committed.
+- **The full CI list ran at `9f7764cb0`, before this version of the record was written** (V13). The record's own commit changes this one markdown file, which holds no mermaid block; the three gates above ran over it.
+- **This record was not reviewed** before it was committed: neither its first version nor this one.
