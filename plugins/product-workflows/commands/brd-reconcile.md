@@ -445,7 +445,7 @@ Anything else in that difference — an edit by hand, another session's write, w
      before it prints as `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands
      several files: on each file the commands below name that `<default-ref>` does not hold,
      `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` that file's path
-     relative to `$SPECS_PATH`, exit 0 where HEAD holds it. Where HEAD holds none of them —
+     relative to `$SPECS_PATH`, exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them —
      untracked, or staged and never committed — the uncommitted form:
      `BRD_RECONCILE_PACKAGE_NOT_HANDED_OFF: <BRD-KEY>'s package is written at <BRD-dir> but is on no branch — its handoff was declined. This run reconciled nothing and wrote nothing. Commit and merge the package's files to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run; do not re-run /product-workflows:brd-package, which will not rewrite a dated bundle. Ignored, every /brd-reconcile run on this slice that gates this package stops here until it is on <default>.`
      ```
@@ -454,7 +454,7 @@ Anything else in that difference — an edit by hand, another session's write, w
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> customer package" -- "<BRD-dir>/customer-review-prompt-<date>.md" "<BRD-dir>/self-review-<date>.md" "<BRD-dir>/customer-delivery-note-<date>.md" "<bundle-file>" …
      git -C "<SPECS_PATH>" push -u origin <new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<date>` is the date of the prompt whose result this stop reports (the gate tests several, newest first), `"<BRD-dir>/brd-link.md"` joins both path lists where `git -C "<SPECS_PATH>" diff --quiet <default-ref> -- "<BRD-dir>/brd-link.md"` exits 1, the file then differing from the default ref, or where `git -C "<SPECS_PATH>" ls-files --others --exclude-standard -- "<BRD-dir>/brd-link.md"` prints it, the file then untracked, which that diff does not see (the package's handoff declared it when that run added a prerequisite to it), the package's three dated files are named as above, and `<bundle-file>` is each file under `bundle-<date>/`, one quoted path each in place of the `…`; `<BRD-dir>` is the BRD folder. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<date>` is the date of the prompt whose result this stop reports (the gate tests several, newest first), `"<BRD-dir>/brd-link.md"` joins both path lists where `git -C "<SPECS_PATH>" diff --quiet <default-ref> -- "<BRD-dir>/brd-link.md"` exits 1, the file then differing from the default ref, or where `git -C "<SPECS_PATH>" ls-files --others --exclude-standard -- "<BRD-dir>/brd-link.md"` prints it, the file then untracked, which that diff does not see (the package's handoff declared it when that run added a prerequisite to it), the package's three dated files are named as above, and `<bundle-file>` is each file under `bundle-<date>/`, one quoted path each in place of the `…`; `<BRD-dir>` is the BRD folder. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — `brd-link.md` among them, which joins the lists wherever it is untracked — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -464,7 +464,7 @@ Anything else in that difference — an edit by hand, another session's write, w
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
-     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s package at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run.` alone, since the local merge row F selects there needs no pull request. Where the reads row F names select no command — `<branch>` on `origin`, and the local branch holding no commit `origin` lacks, never on row F's *some*, whose `commit` those reads count among the commits `origin` lacks — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:brd-package`. **Where HEAD holds some of the files and not the others** — row F's *some* — the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>` and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files HEAD lacks> onto <branch> and land that branch`; and the commands open with the `add -f` and `commit` row F gives for those files, `-m "<BRD-KEY> customer package"`. **`brd-link.md` counts among the files HEAD lacks** wherever the uncommitted form would name it and its working copy is not HEAD's — `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/brd-link.md"` exits 1, or it is untracked — even where `<default-ref>` holds a copy, since landing `<branch>` carries only what is committed on it. `<date>`, the paths and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s package at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:brd-package`. **Where HEAD holds some of the files and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, by row F's second read: the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>`, each that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> customer package"`. **`brd-link.md` is one that commit takes** wherever the uncommitted form would name it and its working copy is not HEAD's — `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/brd-link.md"` exits 1, or it is untracked — even where `<default-ref>` holds a copy, since landing `<branch>` carries only what is committed on it. `<date>`, the paths and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
      This is the state `--sent` is **not** for: the package exists and is the right one, so landing it is the fix. Admitting a copy of it under `--sent` would put the same document in the folder twice under two names.
 
    **Why the gate is the prompt and not the register.** The committed package is what makes a
@@ -741,13 +741,14 @@ EOF
    under that form's slot rules, its no-`origin` merge included — over those files alone, no
    `brd-link.md` joining them, the commit message `"<BRD-KEY> interview records and ledger"`.
    **Where HEAD holds all of them, or some**, the commands are those step 6's committed form prints,
-   under its slot rules — §4.4's row F's for a file HEAD holds, the `add -f` and `commit` for the
-   files HEAD lacks opening them on row F's *some*, under the same commit message — and `<landing>`
+   under its slot rules — §4.4's row F's for a file HEAD holds, the `add -f` and `commit` that form
+   opens with, where it opens with one, under the same commit message — and `<landing>`
    reads `by landing <branch> with the commands printed beneath this message, then opening a pull
    request from <branch> into <default> and merging it, or merging the one already open from
    <branch>`, changed on the same tests and in the same way as step 6's committed form changes its
-   sentences: on a local `<default>`, where the repository has no `origin`, and where the reads row
-   F names select no command, when none is printed. On a read-only specs mount (§3.6) every command
+   sentences: on a local `<default>`, where the repository has no `origin`, and where row F's form for
+   a file HEAD holds prints no command, the one case §4.4's row F defines, *Where the form for a
+   file HEAD holds prints no command*, when none is printed. On a read-only specs mount (§3.6) every command
    names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is
    read-only, as §4.4 words it.
    **A run that adopts a stopped run's pass gates none of the files it writes into here**: in
@@ -790,16 +791,20 @@ EOF
 7b. **Make the landed copy of what this run reads and never writes, before step 8 reads.**
     `brd/brd-inventory.md` is `/product-workflows:brd-split`'s deliverable: this run reads its
     `[BR#n]` rows for every requirement a review row or a record names, never writes it — *Apply the
-    required corrections* refuses an edit to an inventory row — and no gate above covers it. **Every
-    read of it from here on — step 8's and every later phase's, save *The stale cross-reference
-    sweep*'s, which reads every file under the parent as the tree holds it to find what still asserts
-    a superseded position — is of its landed copy, which this step settles, never of the working
-    copy**, and with no landed copy it is read nowhere.
-    **On a specs tree that is no git repository** there is no other copy: the inventory, where the
-    folder holds it, is its own landed copy, read where it stands, and nothing else in this step runs —
-    no directory and no line printed.
-    **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and
-    where `<default-ref>` holds the inventory — `git -C "$SPECS_PATH" cat-file -e
+    required corrections* refuses an edit to an inventory row — and no gate above covers it. The
+    folder's `code-defect-log.md` is `/product-workflows:brd-interview`'s, its only writer: this run
+    resolves a record's `defects` ids and a review row's `[CDF#n]` against it, and writes nothing
+    into it — a correction to it is `refused-with-reason` — and no gate above covers it either. **Every read of the two from
+    here on — step 8's and every later phase's, save *The stale cross-reference sweep*'s, which reads
+    every file under the parent as the tree holds it to find what still asserts a superseded position
+    (`workflows-core:phase-handoff` §5 rule 2 names why) — is of its landed copy, which this step
+    settles, never of the working copy**, and one with no landed copy is read nowhere — a
+    `code-defect-log.md` read nowhere being the absent log step 8 already takes as an ordinary state.
+    **On a specs tree that is no git repository** there is no other copy: each of the two the folder
+    holds is its own landed copy, read where it stands, and nothing else in this step runs — no
+    directory and no line printed.
+    **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and,
+    for each of the two, where `<default-ref>` holds it — `git -C "$SPECS_PATH" cat-file -e
     "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` —
     write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to `<path>` under
     that directory, creating its parent directories first: that file is its landed copy. Then, where
@@ -830,11 +835,11 @@ EOF
     its folder holds.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
    to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
-   no ref read nowhere; the inventory, from step 7b's landed copy; and
+   no ref read nowhere; the inventory and `code-defect-log.md`, from step 7b's landed copies; and
    the rest where they stand, none of which this run gates (on a `--sent` run step 6 gated no
    package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a
-   `--sent` run can find none (step 2); `code-defect-log.md`, **when it exists** — every
+   `--sent` run can find none (step 2); `code-defect-log.md`'s landed copy (step 7b), **when it exists** — every
    `[CDF#n]` with its `disposition`, `statement`, `intent` and `blocked_on`, so a record's `defects`
    list and a review row naming an entry both resolve to something rather than to a bare id; the file
    is absent on a BRD whose rounds raised no code defect, and that absence is an ordinary state and
@@ -3866,6 +3871,15 @@ register, the code-defect log, every round record, every dated snapshot, every e
 its brief with their archived revisions — a slice's and the umbrella's — and the customer's own
 captured files.
 
+**The sweep reads the working tree** — the inventory and `code-defect-log.md` included, which every
+other phase reads as Phase 0 step 7b's landed copies — and
+`workflows-core:phase-handoff` §5 rule 2 names it as an exception: a hit it marks `updated` is a
+correction written into the very copy it read, which reaches the default branch only through this
+run's handoff, so reading the default branch's copy instead would correct a text the working tree no
+longer holds; and every other hit — `still-true`, or `needs-a-human` for a file it may not write,
+another BRD's behind *The cross-BRD write guard* among them — is recorded for a person to read and
+decides nothing this run writes elsewhere.
+
 **The sweep's listing.** A folder's or a file's name below the parent is read back from the tree,
 so the scope is listed by this program, which walks the root itself and builds no command from any
 name it meets. **A name the family writes is held to `workflows-core:addressing` §2's class**
@@ -4372,8 +4386,12 @@ this phase offers.
 
 - **`/product-workflows:create-prd <SLICE-KEY>`, `/product-workflows:create-ard <SLICE-KEY>` and
   `/product-workflows:specify <SLICE-KEY>` are offered only where this slice passes its ledger
-  tests** — two tests, both read off `coverage-ledger.md` as this run left it and both owned by
-  `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5: **no** row of
+  tests** — two tests, both read off `coverage-ledger.md` as this run left it, since this run's
+  handoff carries it, and both owned by
+  `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5, with `claims:` read off
+  `brd-link.md`, which that handoff does not carry, as the lane reads such a file — `<default-ref>`'s
+  copy, one the default branch does not hold dropping all three and naming its landing, and one the
+  working copy differs from adding §5.2's *landing line* where a test fails: **no** row of
   this slice's ledger is still `unallocated`, and **at least one** of them is `covered-here`.
   **The rows are this slice's ledger rows, narrowed by its `brd-link.md` `claims:`.** This
   is the same gate set `/product-workflows:create-prd`'s Phase 0 step 7 defines, read the same way — and

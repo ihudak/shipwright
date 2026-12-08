@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """split-rows.py — /brd-split's mechanical reads and writes of a BRD's and its slices' rows.
 
-  split-rows.py rows --brd <dir> [--disposition <value>]... [--id <[BR#n]>]... [--ledger-only]
+  split-rows.py rows --brd <dir> [--disposition <value>]... [--id <[BR#n]>]... [--ledger-only | --inventory <file>]
   split-rows.py ranges                                       (the sets, one JSON object, on standard input)
   split-rows.py select              (a set and an answer, one JSON object, on standard input)
   split-rows.py seed --parent <BRD-dir> --child <dir> --key <CHILD-KEY> --parent-key <BRD-KEY>
@@ -33,7 +33,10 @@ ends before a space (U+0020) and is 110 characters or fewer, its trailing spaces
 where no space falls within its first 110 characters, or none follows them directly, it is cut after
 its 110th character, then "…". A disposition matches
 as a whole value, never as a prefix. inventory is false where no inventory was read -- under
---ledger-only, or where <dir> holds none.
+--ledger-only, or where <dir> holds none. --inventory <file> reads that file as the inventory in
+place of <dir>'s own -- a landed copy a caller made of it -- and a file it names that is missing or
+unreadable is refused (exit 2), never read as no inventory; it and --ledger-only together are
+refused (exit 3).
 
 ranges: reads {"<label>": ["[BR#n]", ...], ...} and prints, in the same order, {"<label>": {"count": N,
 "ranges": "<text>"}}: each list's ids by number, a run of two or more consecutive numbers written as
@@ -532,10 +535,15 @@ def _tally(table):
 
 # ---- rows and ranges ----
 
-def rows(d, dispositions=(), ids=(), ledger_only=False):
+def rows(d, dispositions=(), ids=(), ledger_only=False, inventory=None):
+    if inventory is not None and ledger_only:
+        raise InputRefused("--inventory names an inventory to read, and --ledger-only reads none: give one")
     ledger = _ledger(os.path.join(d, "coverage-ledger.md"), "the ledger")
     inv, have = None, False
-    if not ledger_only:
+    if inventory is not None:
+        inv, have = Table(_read(inventory, "the inventory --inventory names"), INVENTORY_COLUMNS,
+                          "the inventory --inventory names"), True
+    elif not ledger_only:
         if os.path.exists(os.path.join(d, "brd", "brd-inventory.md")):
             inv, have = _inventory(d, "the inventory"), True
     out = []
@@ -1043,6 +1051,26 @@ def case_rows_falls_back_to_the_ledger_for_an_orphan_and_under_ledger_only(tmp):
     assert lo["inventory"] is False and all(r["source_anchor"] is None for r in lo["rows"])
     os.remove(os.path.join(c, "brd", "brd-inventory.md"))
     assert rows(c)["inventory"] is False
+
+
+def case_rows_reads_the_inventory_inventory_names_in_place_of_the_folders(tmp):
+    p = _parent(tmp, ROWS)
+    c = _child(tmp, p, ["[BR#1]", "[BR#2]"])
+    inv = os.path.join(c, "brd", "brd-inventory.md")
+    landed = os.path.join(tmp, "landed", "brd-inventory.md")
+    os.makedirs(os.path.dirname(landed))
+    _put(landed, "".join(l for l in _get(inv).splitlines(True) if not l.startswith("| [BR#2] |")))
+    got = rows(c, inventory=landed)
+    assert got["inventory"] is True and [(r["id"], r["in_inventory"]) for r in got["rows"]] == [
+        ("[BR#1]", True), ("[BR#2]", False)], got
+    assert [r["in_inventory"] for r in rows(c)["rows"]] == [True, True], "the folder's own inventory was not read"
+    os.remove(landed)
+    _refused(rows, c, inventory=landed, want="missing")
+    _refused(rows, c, inventory=landed, ledger_only=True, want="--ledger-only", exc=InputRefused)
+    code, out, _err = _main_with(["rows", "--brd", c, "--inventory", landed + ".absent"])
+    assert code == 2 and out == "", (code, out)
+    code, out, _err = _main_with(["rows", "--brd", c, "--inventory", inv, "--id", "[BR#2]"])
+    assert code == 0 and json.loads(out)["rows"][0]["in_inventory"] is True, (code, out)
 
 
 def case_ranges_collapse_consecutive_numbers(tmp):
@@ -1571,6 +1599,7 @@ def main(argv):
     r.add_argument("--disposition", action="append", default=[])
     r.add_argument("--id", action="append", default=[])
     r.add_argument("--ledger-only", action="store_true")
+    r.add_argument("--inventory")
     sub.add_parser("ranges")
     sub.add_parser("select")
     for name in ("seed", "reconcile"):
@@ -1599,7 +1628,7 @@ def main(argv):
             for v in args.disposition:
                 _check_value(v, "--disposition", True)
             _id_list(args.id, "--id list")
-            result = rows(args.brd, args.disposition, args.id, args.ledger_only)
+            result = rows(args.brd, args.disposition, args.id, args.ledger_only, args.inventory)
         elif args.command == "ranges":
             result = ranges(_json(sys.stdin.read(), "sets"))
         elif args.command == "select":

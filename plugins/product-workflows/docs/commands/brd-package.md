@@ -176,7 +176,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   of your own, that branch to land. The
   set is derived from those two sources rather than from the **interview/** listing, which is what
   makes a partial merge visible — enumerating the directory finds the rounds that landed and never
-  learns a third was owed.
+  learns a third was owed. A round record outside that set, which no gate covers, is read only as
+  the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
+  differently; on a specs tree that is no git repository the folder's own records are read.
 - **No code-defect flag shipped unasked.** Where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
@@ -259,7 +261,10 @@ reviewer to it — everything else in the folder is a working record and stays. 
 coverage ledger, the three grounding files and the parent's defect log, which no gate of the run
 covers, are read and shipped as the default branch holds them: one the default branch does not hold is left out, and one whose
 working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
-neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`.
+neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`,
+naming each grounding file your folder holds, its state — uncommitted, committed on a branch, or on a
+branch with a pull request open — and the commands that land it, or, where it holds none,
+`/prd-ground` as the run that writes them.
 On a specs tree that is no git repository there is no default branch, and the folder's own files
 are read and shipped, with no line and no stop.
 
