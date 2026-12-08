@@ -261,7 +261,10 @@ reviewer to it — everything else in the folder is a working record and stays. 
 coverage ledger, the three grounding files and the parent's defect log, which no gate of the run
 covers, are read and shipped as the default branch holds them: one the default branch does not hold is left out, and one whose
 working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
-neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`.
+neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`,
+naming each grounding file your folder holds, its state — uncommitted, committed on a branch, or on a
+branch with a pull request open — and the commands that land it, or, where it holds none,
+`/prd-ground` as the run that writes them.
 On a specs tree that is no git repository there is no default branch, and the folder's own files
 are read and shipped, with no line and no stop.
 

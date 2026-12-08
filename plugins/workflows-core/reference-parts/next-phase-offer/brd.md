@@ -225,9 +225,7 @@ array carries every option.
     that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
     `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree. Where the slice's
     folder holds such another that `<default-ref>` does not, no test is read and all three are
-    dropped, the offering command naming in their place that file, by path, as in the folder and not
-    on the default branch, and the landing of the `/product-workflows:brd-split`,
-    `/product-workflows:prd-ground` or `/product-workflows:brd-reconcile` handoff that wrote it; where
+    dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
     `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree
     matches the ref* test — load `phase-handoff` whole for it
     (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), as *The landed condition*

@@ -452,7 +452,8 @@ and nothing downstream can tell the difference afterwards.
    read; merge the working copy first for this run to read it`. Where the folder holds
    `brd/brd-inventory.md` or `coverage-ledger.md` and `<default-ref>` does not, the run has no
    landed claim list or allocation to interview against: stop, removing the directory first,
-   `BRD_INTERVIEW_INPUTS_NOT_LANDED: <BRD-KEY>'s <path>[ and <path>] are in its folder and not on the default branch, so this run has no landed claim list or allocation to interview against. Land the /product-workflows:brd-split or /product-workflows:prd-ground handoff that wrote them, then re-run '/product-workflows:brd-interview <BRD-KEY>'. Nothing was written.`
+   `BRD_INTERVIEW_INPUTS_NOT_LANDED: <BRD-KEY>'s <path>[ and <path>] <is | are> in its folder and not on the default branch, so this run has no landed claim list or allocation to interview against. <path> is <its state>[, and <path> is <its state>]; land <it | them> — the work of a /product-workflows:brd-split or /product-workflows:prd-ground run, or an edit of your own — then re-run '/product-workflows:brd-interview <BRD-KEY>'. Nothing was written.`,
+   followed by their landing, each command on a line of its own — `<its state>` and the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`, never a handoff assumed to have written them, and `<is | are>` and `<it | them>` the first form for one such file.
    The directory is removed, `command rm -rf -- "<the path mktemp printed>"`, once the *Final
    report* is printed, and by every stop after this step, before it reports.
 7. **Gate on verification — and on there being grounding to verify.** Three tests, in this order,

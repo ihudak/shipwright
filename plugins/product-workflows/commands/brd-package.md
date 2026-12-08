@@ -719,9 +719,15 @@ cannot review, and they will not tell you that — they will review it anyway, b
    branch's copy is read and shipped; merge the working copy first for this package to carry it`.
    Where `<default-ref>` holds neither grounding file, the self-review has no grounding to read:
    stop, `BRD_PACKAGE_GROUNDING_NOT_LANDED: <BRD-KEY>'s default branch holds no grounding file, so
-   there is no landed grounding to review or ship. Merge the grounding
-   /product-workflows:prd-ground wrote, then re-run '/product-workflows:brd-package <BRD-KEY>'.
-   Nothing was written.`, removing the directory first. The directory is removed, `command rm -rf --
+   there is no landed grounding to review or ship. <its grounding>, then re-run
+   '/product-workflows:brd-package <BRD-KEY>'. Nothing was written.`, removing the directory first —
+   `<its grounding>` reading, where the folder holds one grounding file or both, `<path>[ and <path>]
+   <is | are> in its folder: <path> is <its state>[, and <path> is <its state>]; land <it | them>`,
+   the first forms for one file, and followed by the landing, each command on a line of its own —
+   `<its state>` and the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names
+   them, a `<new-branch>` under `brd/`, never a run assumed to have written them; and, where it
+   holds neither, `Run '/product-workflows:prd-ground <BRD-KEY>', which writes the grounding, and
+   merge its handoff`. The directory is removed, `command rm -rf --
    "<the path mktemp printed>"`, where Phase 8 removes its working directory, and by every stop after
    this step, before it reports.
 9. **Do not re-gate allocation.** Read `coverage-ledger.md`'s landed copy (step 8a) for the review-scope part of the prompt

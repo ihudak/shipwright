@@ -449,7 +449,8 @@ four-resolution one.
    Then, where the folder holds the inventory: where `<default-ref>` holds none, print
    `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
    and stop, removing the directory first:
-   `BRD_SPLIT_INVENTORY_NOT_LANDED (split_mode: allocate-only): <BRD-KEY>'s brd/brd-inventory.md is in its folder and not on the default branch, so this run has no landed claim list to allocate against. Land the /product-workflows:brd-split <PARENT-KEY> handoff that wrote it, then re-run '/product-workflows:brd-split <BRD-KEY>'. Nothing was written.`
+   `BRD_SPLIT_INVENTORY_NOT_LANDED (split_mode: allocate-only): <BRD-KEY>'s brd/brd-inventory.md is in its folder and not on the default branch, so this run has no landed claim list to allocate against. It is <its state>; land it — the work of a /product-workflows:brd-split <PARENT-KEY> run, or an edit of your own — then re-run '/product-workflows:brd-split <BRD-KEY>'. Nothing was written.`,
+   followed by its landing, each command on a line of its own — `<its state>` and the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`, never a handoff assumed to have written the file;
    — where it holds one the working copy differs from, by `workflows-core:phase-handoff` §3.2's
    *Worktree matches the ref* test, print `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`
    and go on. Where the folder holds none, a copy `<default-ref>` holds is the landed copy, read
