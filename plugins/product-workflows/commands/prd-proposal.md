@@ -333,7 +333,7 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
 
    It writes each input `<default-ref>` holds to its path relative to the folder under that
    directory — that file is its landed copy — and prints `commit`, the commit it read, which Phase 2's
-   record names, and four lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
+   record names, and five lists of paths relative to `$SPECS_PATH`. For each path under `not_landed`,
    a working-tree input the default branch holds nothing for, print `Landed copy: <path> is not on
    the default branch — not read and not priced; merge it first for this proposal to price it`; for
    each under `not_regular`, an entry the default branch holds as a symbolic link or a submodule where
@@ -343,7 +343,11 @@ folder holds and caps confidence accordingly, and no tier withholds permission t
    landed input whose working copy is absent or other than the default
    branch's by `workflows-core:phase-handoff` §3.2's worktree test, which the script applies, print
    `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read
-   and priced; merge the working copy first for this proposal to price it`. **No input's absence
+   and priced; merge the working copy first for this proposal to price it`; for each under
+   `unrecordable`, an entry the default branch or the working tree holds where an input would be,
+   whose name no proposal can record on every system, print `Landed copy: the default branch or the
+   working tree holds <path>, whose name no proposal can record on every system (proposal format
+   §15.1) — never priced; rename it for this proposal to price it`. **No input's absence
    stops the run** — Phase 3 grades on what landed (*A tier input that has not landed*). The
    command failing — any non-zero exit — stops the run with `PRD_PROPOSAL_RECORD_FAILED` (Phase 2),
    the directory removed first. The directory is removed, `command rm -rf -- "<the path mktemp
@@ -944,9 +948,15 @@ or, where it returns `basis: none` (a proposal written before the record existed
 `/product-workflows:brd-proposal` Phase 2 records show it is not older than that sibling's `prd.md`,
 `decisions.md` or `grounding/`. A time that cannot be ordered (a tie, a shallow clone, a proposal `<default-ref>` does not hold), and a `check`
 that cannot run (any non-zero exit), count as not current here, so the option stands for it — this phase never
-stops the run. **That reads the sibling's `priced-against` record and nothing else of its
-proposal** — no figure, no section — the one record-only read the census at the top of this file
-names. **Where
+stops the run. **That `check` reads the sibling's `priced-against` record and nothing else of its
+proposal** — the record of the copy `<default-ref>` holds, and of its working copy for `working_copy`
+below; no figure, no section — the one record-only read the census at the top of this file
+names. **A sibling whose `check` prints `working_copy: current` is never `<SIBLING-SLICE-KEY>`**:
+its working copy differs from the default branch's and its own record reads current there — a
+re-priced proposal not yet landed, which a pricing run would only repeat. Print, beside the array,
+`<its KEY>'s re-priced proposal is not on the default branch yet — land its handoff (merge its pull
+request) rather than price it again`, and count it as current for this option, which then names a
+sibling that needs a pricing run or is dropped. **Where
 dropping would leave fewer than two options, add** `"Re-derive it from scratch once the inputs move —
 /product-workflows:prd-proposal <KEY> --redo"`, which is available on every run, so the array never
 falls below the two options `AskUserQuestion` requires. Nothing is ever added beyond that, and no
