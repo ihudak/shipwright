@@ -14,8 +14,8 @@ B73, fix pass 1. **What changes for you.** A resumed `/security-workflows:scan` 
 - **`commands/scan.md` 7.6, the maintenance step's *Guarded* paragraph** (pre-existing since the step was guarded as `tail-maintenance`):
   - **Recording.** It records `report.md`'s kind, `fact <run folder> tail-maintenance-kind`, before `done`.
   - **The check.** Where it found the step `done`, or `started` with `report.md` standing, it reads that kind before anything reads the file. Where the kind is not the one its flag needs, it acts as `workflows-core` 1.109.15's `feedback-emission` *The report's kind* says.
-  - **Exceptions named.** Its `done` bullet names the exception, and the `emit-bugs` read is made once the kind is `defects`.
-- **Pages.** The `/scan` page's *Steps made once*, which said a resumed run skips the maintenance agents and feedback an earlier session finished, now says what a changed `--skip-feedback` does to the saved report.
+  - **Exceptions named.** Its `done` bullet names the exception, and the `emit-bugs` read is made once the kind is `defects`. Its `--skip-feedback` paragraph, which said a run whose `defect-reporter` returns no defect loads nothing, names the load of `workflows-core:feedback-emission` *Guarded* makes for the report's kind.
+- **Pages.** The `/scan` page's *Steps made once*, which said a resumed run skips the maintenance agents and feedback an earlier session finished, now says that the agent is dispatched again where a changed `--skip-feedback` setting, or a report whose agent the run does not know, needs the other report.
 
 Needs `workflows-core` 1.109.15 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.15 bullet).
 

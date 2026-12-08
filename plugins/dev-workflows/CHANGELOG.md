@@ -14,8 +14,8 @@ B73, fix pass 1. **What changes for you.** `/design`, `/ready`, `/conformance`, 
 - **`commands/design.md` Phase 8, `commands/ready.md` Phase 6, `commands/conformance.md` Phase 8, `commands/upgrade.md` step 8 and `commands/vuln.md`'s maintenance step, each *Guarded* paragraph** (pre-existing since each guarded its maintenance step as `tail-maintenance`):
   - **Recording.** Each records the saved report's kind, `fact <folder> tail-maintenance-kind`, before `done`.
   - **The check.** Where it found the step `done`, or `started` with the report standing, it reads that kind before anything reads the file. Where the kind is not the one its flag needs, it acts as `workflows-core` 1.109.15's `feedback-emission` *The report's kind* says.
-  - **Exceptions named.** `/ready`'s and `/conformance`'s `done` bullet, and `/upgrade`'s and `/vuln`'s "nothing is dispatched", say so, and the `emit-bugs` read is made once the kind is `defects`.
-- **Pages.** The five commands' *Side effects, each made once* items, which said a resumed run skips the maintenance and feedback an earlier session finished, now say what a changed `--skip-feedback` does to the saved report.
+  - **Exceptions named.** `/ready`'s and `/conformance`'s `done` bullet, and `/upgrade`'s and `/vuln`'s "nothing is dispatched", say so, and the `emit-bugs` read is made once the kind is `defects`. Each command's `--skip-feedback` paragraph, which said a run whose `defect-reporter` returns no defect loads nothing, names the load of `workflows-core:feedback-emission` its *Guarded* makes for the report's kind.
+- **Pages.** The five commands' *Side effects, each made once* items, which said a resumed run skips the maintenance and feedback an earlier session finished, now say that the agent is dispatched again where a changed `--skip-feedback` setting, or a report whose agent the run does not know, needs the other report.
 
 Needs `workflows-core` 1.109.15 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.15 bullet).
 

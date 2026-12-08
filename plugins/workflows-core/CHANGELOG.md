@@ -15,10 +15,11 @@ B73, fix pass 1: the saved maintenance report's kind. **What changes for you.** 
   - **Recording.** The caller now records `fact <folder> tail-maintenance-kind` — `lessons` or `defects` — after the `put` and before `tail-maintenance` is done, and never reads the kind out of the report's text.
   - **The check.** Where the caller's maintenance step did not save the file in this session, the caller compares that kind with the one this session's resolved flag needs. Where they differ, or no kind is recorded, it reads `tail-emit-auto`:
     - **not `done`:** the agent this session's flag names is dispatched again, its return `put` over the file and its kind recorded, before the feedback step;
-    - **`started`:** the same, and a line says an entry the earlier session logged from the other kind may stand beside this run's;
+    - **`started`:** the same, and a line says an entry the earlier session logged from an earlier report may stand beside this run's — naming no kind, since the recorded one need not be the report that session was logging from;
     - **`done`:** nothing is made again, and a line says an earlier session wrote the feedback.
   - **Neighbouring text.** The sentence saying a report generated again never takes the saved one's place, and `emit-bugs`' two paragraphs, now name the check.
 - **`references/run-flags.md` §4** names the check, and the load of `feedback-emission` it needs whatever the Defects list holds, where it said a run whose `defect-reporter` returns no defect never loads that reference.
+- **Pages.** The session feedback page said a run with no defects loads `feedback-emission` not at all; it now says only that such a run writes nothing.
 
 Released with `dev-workflows` 4.72.15, `security-workflows` 0.13.14 and `product-workflows` 3.98.10, which record the kind and cite the check; see `.claude/rules/plugin-updates-coupling.md`.
 
