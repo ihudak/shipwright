@@ -2243,7 +2243,7 @@ capability gap, so `emit-block` never fires from this command's own Phase 0. Nor
 as Phase 1 says where it stops; nor Phase 4's `BRD_INTAKE_WALK_STOPPED`, the operator's own choice
 between sittings. Phase 3's `BRD_INTAKE_DISPATCH_FAILED` does fire it, as its own text says; Phase 4's planner failing twice stops nothing, and fires none. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
-**Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
+**Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing — save as *Guarded* (below) has `workflows-core:feedback-emission` loaded for the report's kind. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
 **Guarded, where the run folder is open** (Phase 0 step 7), on a run that finishes — the tail
 before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--skip-feedback`
@@ -2251,15 +2251,20 @@ before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--s
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), its dispatch unsaved
 (`run-dispatch`): the agent's whole return is written with
 `put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
-and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*). Found `started`,
-it is dispatched again where that file does not stand — neither agent writes anything — then
-`done`; found `done`, nothing is dispatched. Whether `emit-bugs` is called is read from that file's
-Defects list, never from memory. Step 2's `emit-auto`, or `emit-bugs` in its place, is effect
+and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*), and its kind
+recorded — `fact <folder> tail-maintenance-kind --set lessons`, or `--set defects` for
+`defect-reporter`'s — before `done`. Found `started`, it is dispatched again where that file does
+not stand — neither agent writes anything — then `done`; found `done`, nothing is dispatched here.
+Found `done`, or `started` with that file standing, read `fact <folder> tail-maintenance-kind`
+before anything reads the file: where it is not `defects` under `--skip-feedback`, or not `lessons`
+without it, load `workflows-core:feedback-emission` and act as its *The report's kind* (`emit-auto`,
+*Guarded*) says. Whether `emit-bugs` is called is read from that file's Defects list once its kind
+is `defects`, never from memory. Step 2's `emit-auto`, or `emit-bugs` in its place, is effect
 `tail-emit-auto` there; step 3's `emit-cost` is effect `tail-cost` (`workflows-core:cost-emission`);
 and step 4's pointer is effect `tail-resume-pointer`, guarded by the resume-pointer entry point it
-runs. Each guard is its reference's, and on an effect an earlier session finished returns the line
-its fact holds, so a resumed run writes no second entry. Where the run folder is unavailable, this
-phase runs as below, unguarded.
+runs. Each guard is its reference's, so a resumed run writes no second entry: on an effect an
+earlier session finished, the first two return the line their fact holds, and the third skips the
+write. Where the run folder is unavailable, this phase runs as below, unguarded.
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model — §2.1 Sonnet chain>`) with a compact handoff: command `/brd-intake`; what was
