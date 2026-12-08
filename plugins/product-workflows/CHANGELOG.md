@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.98.10] — 2026-12-08
+
+B73, `/prd-ground`'s maintenance step made once. **What changes for you.** A `/prd-ground` run resumed after its closing steps began no longer dispatches its maintenance agent a second time where an earlier session finished that step: the step is recorded as made, as every other command that keeps a run folder already records it, and the agent's report is kept in the run folder as it returns. The feedback a resumed run logs — and, under `--skip-feedback`, whether it persists any defect — is read from that saved report, never from one generated again or from memory. A stop in Phase 3, 5 or 7 runs its maintenance as before.
+
+### Fixed
+
+- **`commands/prd-ground.md` Phase 11** (pre-existing: 3.87.0 opened the run folder before the run-folder design's D28 guarded the shared tail, and 3.88.0 named this its known limit): on a run that finishes with its folder open, step 1 — `impl-maintenance`, or under `--skip-feedback` `defect-reporter` — is effect `tail-maintenance`, its dispatch unsaved and its whole return written to `scratch/tail-maintenance/report.md` as it returns, the file `workflows-core:feedback-emission`'s guarded `emit-auto` and `emit-bugs` read. Found `started`, it is dispatched again only where that file does not stand; found `done`, not at all. Whether `emit-bugs` is called is read from that file's Defects list. The paragraph names steps 2, 3 and 4's guards too, each its reference's. A stop's tail, and a run whose folder is unavailable, run the phase unguarded, as before.
+- **`commands/prd-ground.md` Phase 5, *Saved dispatches***, says the maintenance dispatch runs unsaved with its step guarded whole, where it said only that it is not saved.
+- **Pages.** The `/prd-ground` page's *Stopping and resuming* said the maintenance step is not guarded and runs again on a resume, and that its dispatch runs again; the session cost and session feedback pages said it is not guarded yet; and the resume-and-checkpoints page left it out of the closing steps a resumed run skips. Each now says the maintenance step is made once, and the `/prd-ground` and session feedback pages say the feedback is drawn from its saved report.
+
+Needs no other plugin's release: the guards this relies on — `feedback-emission`'s guarded `emit-auto` reading `scratch/tail-maintenance/report.md`, and `run-folder`'s `run-effect` — are in every `workflows-core` from 1.100.0, below the 1.109.13 that 3.98.9 already needs (`.claude/rules/plugin-updates-coupling.md`, its 1.109.13 bullet).
+
 ## [3.98.9] — 2026-12-08
 
 B72, NO-REF-WORDING. **What changes for you.** A stop on a file the specs repository's default branch and this plugin's branches do not hold no longer says the file is "on no ref" or that "its handoff was declined": the gate searches only those branches, so a file committed on a branch of your own is in that state too. The stops now say what the gate knows — `is on no branch this plugin hands off`, `in its folder and not committed`, `none on the default branch or a branch this plugin hands off` — and name a declined handoff as one way a file comes to be uncommitted, beside a hand edit and a specs repository whose `.git` cannot be written. The commands each stop prints are unchanged.

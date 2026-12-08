@@ -1541,8 +1541,9 @@ same as on any other re-run.
 `design-grounder` dispatch below, Phase 4.5's one-claim re-dispatch and each `grounding-verifier`
 dispatch of Phase 7 goes through `run-dispatch`
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-dispatch")`), which says when a
-saved result is reused instead of dispatched. Phase 4.5's `docs-grounder` dispatch and Phase 11's
-maintenance dispatch are not saved. For each saved dispatch this command names:
+saved result is reused instead of dispatched. Phase 4.5's `docs-grounder` dispatch is not saved,
+and Phase 11's maintenance dispatch runs unsaved, its step guarded whole (Phase 11, *Guarded*). For
+each saved dispatch this command names:
 
 - **The id**, every name in it written in its id form (Phase 0 step 10): `p5-cg-<repository>` for
   a repository's `code-grounder`, `<repository>` its slug; `p45-cg-<repository>-<finding>` for
@@ -3314,6 +3315,31 @@ the rule is what binds: a Phase 0 stop added later is covered by it without bein
 fire `emit-block`. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines. `PRD_GROUND_RUN_TAKEN_OVER` never fires it: another session owning the run is no plugin gap, and that stop writes nothing (Phase 0 step 10).
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
+
+**Guarded, where the run folder is open** (Phase 0 step 10), on a run that finishes — the tail
+before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--skip-feedback`
+`defect-reporter` — is effect `tail-maintenance`
+(`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), its dispatch unsaved
+(`run-dispatch`; Phase 5, *Saved dispatches*): the agent's whole return — `impl-maintenance`'s
+Lessons Learned report, or `defect-reporter`'s — is written with
+`put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
+and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*). Read
+`effect <folder> tail-maintenance state`. On `none`: `effect <folder> tail-maintenance start`;
+dispatch it as below, its return written so; then `effect <folder> tail-maintenance done`. On
+`started` — an earlier session began it and never recorded its end — dispatch it again, its return
+written so, only where that file does not stand — neither agent writes anything, so dispatching
+either again is safe — then `effect <folder> tail-maintenance done`. On `done`, nothing is
+dispatched. Whether `emit-bugs` is called is read from that file's Defects list — at least one
+defect calls it, an empty one surfaces `— no defects` — never from memory, and so on a run whose
+step 1 an earlier session finished too. Step 2's `emit-auto`, or `emit-bugs` in its place, is
+effect `tail-emit-auto` there; step 3's `emit-cost` is effect `tail-cost`
+(`workflows-core:cost-emission`); and step 4's pointer is effect `tail-resume-pointer`, guarded by
+the resume-pointer entry point it runs. Each of those three guards is its reference's, and on an
+effect an earlier session finished returns the line its fact holds, so a resumed run writes no
+second entry. On every stop's tail — *Ending early*'s (above Phase 0), and that of a stop in
+Phase 3, 5 or 7, whose steps the paragraph opening *After a stop in Phase 3, 5 or 7* (above) names
+— and where the run folder is unavailable, none of this paragraph applies: the steps the run takes
+run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model>`) with a compact handoff: command `/prd-ground`; what was produced (baselines,

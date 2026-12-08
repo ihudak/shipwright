@@ -13,7 +13,7 @@ Two capture paths feed the same file, distinguished by their `origin`:
 
 None of this pauses the run for approval. Capture is silent and high-recall by design — curation is the maintainer's job centrally, at analysis time, not something to ask a non-expert engineer to triage mid-run.
 
-A [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming) run that is stopped and resumed writes its feedback and resume pointer once: the closing steps an earlier session finished are skipped. Its maintenance step, which produces the automatic entries, is not guarded yet and runs again on a resume, so a signal it had started to log may be logged a second time under a new slug.
+A [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming) run that is stopped and resumed runs its maintenance step and writes its feedback and resume pointer once: the closing steps an earlier session finished are skipped. The maintenance step's report, which the automatic entries are drawn from, is kept in the run's folder as it returns, and the feedback is written from that saved report — under `--skip-feedback`, so is whether any defect is persisted — never from a second report generated after it. A feedback step an earlier session began and never finished runs again on that report, so an entry it had logged is skipped as already logged, unless its short slug comes out differently this time, when it is logged a second time under the new slug.
 
 ## Bugs only (`--skip-feedback`)
 
