@@ -38,8 +38,8 @@ flowchart TD
     p0 --> p1["Phase 1 — Model routing: MODERATE, review pinned to Opus"]
     p1 --> p2["Phase 2 — Source repos, product and major version, toolchain preflight"]
     p2 -.->|"Cancel at the toolchain prompt — DOCS_INIT_TOOLCHAIN_INCOMPLETE"| p85
-    p2 --> p25{"Phase 2.5 — Branch, before any write"}
-    p25 -.->|"Cancel — nothing written"| p85
+    p2 --> p25{"Phase 2.5 — Branch, before the scaffold writes anything"}
+    p25 -.->|"Cancel — no scaffold written"| p85
     p25 -->|"branch created"| p34["Phase 3 — Scaffold / 4 — Vale"]
     p34 --> d5{"--no-brand?"}
     d5 -->|"no"| p5["Phase 5 — /docs-brand --inline"]
@@ -58,7 +58,7 @@ flowchart TD
 | 0 — Resolve and validate | Strip flags; resolve the target and report the rung; run the specs-repo preflight; establish a writable git work tree or offer to create one; refuse a directory carrying a docs signal. |
 | 1 — Model routing | Classify MODERATE and record the routing block. The review model is pinned to the Opus chain regardless (unless `--enforce-model` pins another). |
 | 2 — Source repos and toolchain preflight | Confirm the portal's code repositories — recorded at Phase 6 as `source_repos[]`, read by `/docs-audit`, `/docs-brand` and the three backlog runs — plus product name, version and toolchain. |
-| 2.5 — Branch | Create the branch, **before anything is written**, behind a clean-tree check that is only meaningful ahead of the first write. |
+| 2.5 — Branch | Create the branch, **before the scaffold writes anything**, behind a clean-tree check that is only meaningful ahead of the first write. |
 | 3 — Scaffold | Write the tree, the stubs, the generated navigation, both build configs, the visibility markers, and the CI workflow, resolving every substitution including the pinned Vale release. |
 | 4 — Vale | Create `.gitignore` or append the lines an existing one lacks; write `requirements-docs.txt` and `.vale.ini`, run `vale sync`, and seed the vocabulary with the product name and stub words. |
 | 5 — Branding | Run `/docs-brand --inline` on the new repo unless `--no-brand`. Its diff and contrast finding join this run's review and PR; if it cannot brand, the run continues as if `--no-brand` and says why. |
@@ -99,7 +99,7 @@ Every stop below except `DOCS_INIT_UNKNOWN_GENERATOR` still ends with the report
 - `DOCS_INIT_TOOLCHAIN_INCOMPLETE` — a required tool is missing and the operator cancelled at the preflight prompt. Proceeding anyway is allowed; Phase 7 then reports the affected step as unrun rather than as passed.
 - `DOCS_INIT_UNRESOLVED_BLOCKER` — a BLOCKER finding from `docs-scaffold-reviewer` was neither fixed nor explicitly overridden. The scaffold stays uncommitted on its branch, as at a stop at the review gate below.
 - A Cancel at the review gate, or keeping the review's verdict after triage left no finding behind it standing (every one dismissed or unverified), stops the run there: the scaffold stays uncommitted on its branch, no pull request is drafted, and the cost entry is still recorded. Settle the findings, check each written path with `git check-ignore <path>` and leave any it prints unstaged, after removing every config reference to it, then commit by hand — a re-run would refuse the scaffolded tree.
-- A cancelled Phase 2.5 is not a failure: nothing is written, no branch is created, and the report says so. The cost entry is still recorded.
+- A cancelled Phase 2.5 is not a failure: no file of the scaffold is written and the run's branch is not cut, and the report says so — naming too a repository the run created and initialised, and a stash it made, with its restore commands, or a switch to the default branch, with the way back. The cost entry is still recorded.
 - A branding phase that cannot brand is not a failure either. Whatever stopped `/docs-brand` — no MkDocs Material config, no code repository, nothing to apply (routine for an API or CLI product with no frontend), or a Cancel at one of its prompts — comes back as `no branding applied: <reason>`, and the scaffold carries on as if `--no-brand` had been passed, with the reason in the pull-request draft and the report.
 
 ## Example

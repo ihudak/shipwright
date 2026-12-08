@@ -94,6 +94,49 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 
 `workflows-core:read-only-repos` §3's chain on `<top>`, reads only, each name tested as that section says; `<base>` is the branch's **name** — rung 1's output without `origin/`, or the `main` or `master` rung 2 or 3 found. Where the chain is exhausted, the local `main`, then `master` (`git -C '<top>' rev-parse --verify --quiet 'refs/heads/main'`), as §6.2 of the finish cuts from it.
 
+**The fetch.** Once per run, after `<base>` resolves and before its base read — the first `backlog-lines.py moved` call the run makes on its way to its consent — the run fetches `origin`, so that a move another clone pushed after this machine's last fetch is seen by that read. The name is resolved before the fetch, by the chain above, which reads only; a run that resolves no `<base>` makes no base read and no fetch.
+
+**Nothing asks.** The fetch and step 4's call each run with git's and ssh's own questions shut off, since a question shown while the run works — a host key to accept, a password, a key's passphrase — is one the person may answer without knowing what asks it:
+
+- `GIT_TERMINAL_PROMPT=0` keeps git from asking on a terminal;
+- `GIT_ASKPASS=`, set and empty, keeps git from running an askpass program, whichever of `GIT_ASKPASS`, `core.askPass` and `SSH_ASKPASS` would name one, with a display or without;
+- `-c credential.interactive=false` tells git, and each credential helper that reads it, not to ask, while every helper is still consulted for a credential it holds;
+- `SSH_ASKPASS_REQUIRE=never` keeps ssh from asking through an askpass program — OpenSSH 8.4 or newer reads it, and an older ssh ignores it — and the cap's session, which has no controlling terminal, keeps it from asking on one.
+
+So git, and an ssh of OpenSSH 8.4 or newer, ask nothing, and a call that would need an answer fails instead. What can still show a window of its own: an older ssh's askpass, where a display is set; and, outside git and ssh both, a key agent's approval of a key's use (`ssh-add -c`, a gpg-agent's pinentry, a password manager's agent), a credential helper's own interface, and a program the person's own configuration runs — a `core.sshCommand` or `GIT_SSH_COMMAND`, an ssh `ProxyCommand`, a hook. Nothing the repository commits can set any of them, and the run waits on any of them only until the cap.
+
+1. **The origin test**, which prints nothing `git remote` lists, since a remote's name can be any text, a URL holding a credential among it: it holds the names in a shell variable that only `grep` reads, and keeps `git remote`'s own exit apart from `grep`'s, so that a `git remote` that fails is never read as a list without `origin`:
+
+   ```bash
+   r=$(git -C '<top>' remote 2>/dev/null) && { printf '%s\n' "$r" | command grep -qxF origin; printf 'origin test %s\n' "$?"; } || printf 'origin test unanswered\n'
+   ```
+
+   Where it prints `origin test 0`, the repository has an `origin`, and step 2 fetches it. Where it prints `origin test 1`, the repository has no `origin`: nothing is fetched, step 4 makes no call, and the consent says this repository has no `origin`. Where it prints `origin test unanswered` — `git remote` exited other than 0, a configuration git cannot read among the causes — or anything else, or nothing, the test did not answer: nothing is fetched and step 4 makes no call either, and the run reads it as a fetch that failed (step 3), never as no `origin`.
+2. **The fetch**, under `workflows-core:bounded-run`'s cap, the Bash tool's timeout at 65000 ms:
+
+   ```bash
+   GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.auto=0 -c maintenance.auto=false -c credential.interactive=false -c remote.origin.followRemoteHEAD=never -C '<top>' fetch --quiet --no-tags --no-prune-tags --no-recurse-submodules origin >/dev/null 2>&1; printf 'fetch exit %s\n' "$?"
+   ```
+
+   Its output is discarded, as `<plugin root>/references/finish-and-handoff.md` §3 discards git's output from every fetch, pull and push that file runs, since git can print a credential `origin`'s URL carries: the run reads the exit it prints, and nothing else. `gc.auto=0` and `maintenance.auto=false` keep git's automatic maintenance from running inside the cap, where it would make a fetch that succeeded read as failed. `remote.origin.followRemoteHEAD=never` keeps the fetch from creating or moving `refs/remotes/origin/HEAD`, which the chain above reads first; a git that predates the setting ignores it, as git ignores every setting it does not know. The refs the fetch does write can still change what the chain finds on a later run: they can change what rungs 2 and 3 find, and a prune can remove the branch rung 1 names, as `workflows-core:read-only-repos` §3 says. Under the refspec `git clone` sets, `--no-tags` and `--no-prune-tags` keep tags out of it: none is fetched, and none deleted, whatever the person's `fetch.pruneTags` says.
+
+   **What it writes**, beyond the object store: the refs the clone's `remote.origin.fetch` names — `origin`'s remote-tracking refs, `refs/remotes/origin/*`, as `git clone` sets it — with their reflogs, deleting each whose branch `origin` no longer has where the person's `fetch.prune` or `remote.origin.prune` says so; and `FETCH_HEAD`. Under that `remote.origin.fetch` it touches no branch, no tag, no index and no working tree. It fetches no deeper history, so a shallow clone stays shallow.
+3. **The outcome**, which the consent reports once. **Exit 0**: the run fetched `origin`. **Any other exit** — `124`, the 60-second cap, among them — **or no `fetch exit` line at all**, as where the Bash tool's timeout ended the call: the run goes on, and the consent says the fetch failed, naming the exit where one printed, and that some or all of the refs are as last fetched — `git fetch` exits other than 0 where one ref cannot be updated, having updated the others. No age is given: a failed fetch rewrites `FETCH_HEAD` too, and a linked worktree keeps its own, so its time says nothing true.
+4. **A partial clone.** Where the origin test printed `origin test 0`, the fetch printed any exit but `124`, and `git -C '<top>' config --get --type=bool remote.origin.promisor` prints `true` — a clone made with `--filter`, whose fetches bring `origin`'s commits without the files they hold, and, in a treeless clone, without their trees — the backlog `backlog-lines.py moved` reads at a base, or at a merge base of HEAD with one, can be absent here. `moved`, which never fetches an object a partial clone lacks, would then read that base as unreadable, its `why` `git`. That follows any fetch that moved `origin/<base>`, a failed one among them, since a fetch that exits 1 on one ref has updated the others. So the run has git fetch those backlogs, in one call under the same cap. First it reads which commits they are at, each by a call that reaches no remote, so the run reads what it prints, each object id held to `OBJECT_ID` by §3's class test, a line outside the class naming nothing:
+   - `origin/<base>`'s tip, `GIT_NO_LAZY_FETCH=1 git -C '<top>' rev-parse --verify --quiet 'refs/remotes/origin/<base>^{commit}'`, where it prints one;
+   - the local `<base>`'s tip, `GIT_NO_LAZY_FETCH=1 git -C '<top>' rev-parse --verify --quiet 'refs/heads/<base>^{commit}'`, where it prints one;
+   - each merge base of HEAD with each of those tips, `GIT_NO_LAZY_FETCH=1 git -C '<top>' merge-base --all HEAD '<tip>'`, `<tip>` the object id just read, none where it exits other than 0.
+
+   Each object id goes on the call's standard input once, however many of those name it; where none is read, no call is made. The Bash tool's timeout is 65000 ms:
+
+   ```bash
+   printf '%s:.dev-workflows/docs-backlog.yml\n' '<object id>' … | GIT_NO_LAZY_FETCH=0 GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= SSH_ASKPASS_REQUIRE=never python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.auto=0 -c maintenance.auto=false -c credential.interactive=false -c remote.origin.followRemoteHEAD=never -C '<top>' cat-file --batch-check >/dev/null 2>&1; printf 'blob exit %s\n' "$?"
+   ```
+
+   For each line, git looks the backlog up at that commit and fetches what the clone lacks of it — in a blobless clone the backlog itself; in a treeless one every tree of that commit as well — asking the clone's promisor remotes in git's order: the configuration's, save that a remote `extensions.partialClone` names is asked last, so that another promisor remote may be asked before `origin` and be the one that answers. So the call reaches a remote, and its output is discarded as the fetch's is. It writes the objects it brings, and no ref and no `FETCH_HEAD`: the person's `reference-transaction` hook, where there is one, runs on an empty transaction. Its printed exit decides nothing — a line naming nothing, a commit whose tree holds no backlog among them, leaves it going on to the next, and a fetch from the remote that fails ends it — and `moved`'s read tells what it brought: a backlog still absent leaves the base unreadable, its `why` `git`, as any base git could not read, until a run made again where `origin` answers in time fetches it. A clone that is not a partial one makes no such call, and nor does a run whose fetch the cap ended: an `origin` that stalled the fetch would stall this call too.
+
+**Not fetched:** a `moved` call made only to explain a stop, with no consent after it to report a fetch in, has no fetch before it. `/docs-workflows:docs-verify` Phase 1 test 1's missing clause is one: its line says the refs are as last fetched.
+
 ## 5. Sources
 
 For each selected unit, before any consent, so the consent shows what the run will read:

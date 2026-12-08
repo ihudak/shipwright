@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.14] — 2026-12-08
+
+DOC-D-G1's to-fix batch, batch 1, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: two lists now name the calls `docs-workflows` 1.51.0's backlog runs make to `origin` before they read the default branch, and the test, which reaches no remote, by which those runs find whether there is an `origin`.
+
+### Fixed
+
+- **`references/bounded-run.md`'s consumer list**, among the capped fetches, now names `docs-workflows:docs-iteration/backlog-run` §4's: the fetch of `origin` that `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` make once before their base read, and, in a partial clone, the call after it, each under `scripts/bounded.py`'s 60-second cap.
+- **`references/session-hygiene.md` §7** — a truth edit to a `workflows-core` reference outside GIT-G1's files, named in the pull request. Its list of the calls whose git output is read redacted or not at all, every `fetch`, `pull`, `push`, `ls-remote` and `remote set-head --auto` the family runs by hand, now also names `backlog-run` §4's `cat-file --batch-check`, which in a partial clone fetches from a promisor remote what the clone lacks, and whose output that section discards; and its test for an `origin`, which printed nothing in its one prescribed form, `test -n "$(git -C … remote get-url origin 2>/dev/null)"`, is now any test that prints none of git's output, that form or that section's `r=$(git -C … remote 2>/dev/null) && { printf '%s\n' "$r" | command grep -qxF origin; printf 'origin test %s\n' "$?"; } || printf 'origin test unanswered\n'`, which holds the remotes' names in a shell variable that only `grep` reads, keeps `git remote`'s own exit apart from `grep`'s, and prints a fixed line of its own.
+- **`reference-parts/session-hygiene/env-check.md`**, generated from the reference, carries the changed text.
+
+Released with `docs-workflows` 1.51.0; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.13] — 2026-12-08
 
 B72, NO-REF-WORDING and a free session-files name. **What changes for you.** A stop on a file the specs repository's default branch and this plugin's branches do not hold no longer says the file is "on no ref": the gate searches only those branches, so a file committed on a branch of your own is in that state too, and the stops say it is on no branch this plugin hands off. And where origin refuses pushes to a branch, the outcome line's remedy names a `session-files-` branch no earlier refusal took, and its `reset --keep` runs only once that branch is made and pushed, so pasting it after a second refusal the same day no longer leaves the commits on no branch; where another worktree has that branch checked out, the reset runs there, only while that worktree still has it checked out; and where git refuses a step after the push, the line says which steps to run once the way is clear.
