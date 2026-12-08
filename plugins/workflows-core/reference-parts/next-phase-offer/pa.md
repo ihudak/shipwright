@@ -162,14 +162,14 @@ array carries every option.
   *(No `/dev-workflows:design` — no Epics yet.)*
 - `/product-workflows:create-ard <EPIC>` (Epic-level) → `/product-workflows:specify <EPIC>` (recommended) or Dev →
   `/dev-workflows:design <EPIC>` — the second only where the Epic's `specification.md` is on the default branch, since
-  `/dev-workflows:design` stops without one: its Phase 0 step 3's gate stops with `DESIGN_NO_SPEC` where no ref carries
-  the Epic's `specification.md` (none written, or written and never committed), and with `require-on-main`'s stop naming
+  `/dev-workflows:design` stops without one: its Phase 0 step 3's gate stops with `DESIGN_NO_SPEC` neither the default branch nor a branch this plugin hands off carries
+  the Epic's `specification.md` (none written, or written and never handed off), and with `require-on-main`'s stop naming
   the branch or pull request where a plugin branch carries it.
 
 **Every `/product-workflows:epics` option the routing graph names is conditional on the folder it names
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
-stops while that `prd.md` is on no ref or only on an unmerged branch, and after a revision it stops
+stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
 on the difference or reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the
