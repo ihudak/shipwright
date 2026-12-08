@@ -572,15 +572,23 @@ recorded as the default branch holds it. The profile and the baseline are read a
 they stand. **At the default branch a symlink or a submodule is no file**, so nothing is read through
 it and it is no input; `land` names one standing where the working tree holds an input, at its path or
 a folder above it, so the run can say to commit the file itself. A file name
-there that is not UTF-8 stops the run only where it is an input's, as on disk. **So does an input's
-path, there or on disk, with a part that is empty, `.` or `..`, or that holds a backslash, a colon or
-a NUL** — a backslash or a colon is a separator, a drive or a stream to Windows, and git reads such
-a name from a crafted commit although a Windows checkout refuses it — since the record could not name
-it as one file under the folder on every system, nor `land` write it under its directory. **On a specs tree that is no git repository** there is no other copy: the files are read
+there that is not UTF-8 stops the run only where it is an input's, as on disk. **An entry whose path
+names no file under the folder on every system is no input either**, there or on disk — a part that is
+empty, `.` or `..`; one holding a backslash, a colon or a NUL, which Windows reads as a separator, a
+drive or a stream; one ending in a dot or a space, which Windows drops; or one naming a device Windows
+reserves (`con`, `prn`, `aux`, `nul`, `conin$`, `conout$`, `com1` to `com9` and `lpt1` to `lpt9`, and
+`com` or `lpt` with a superscript 1, 2 or 3), in any case and with any extension. A colon is an
+ordinary file name on macOS and Linux, and git reads any of these from a crafted commit although a
+Windows checkout refuses it, so the record never holds one, `land` never writes it — no run prices
+it — and the run goes on: `land` names each such entry the default branch or the working tree
+holds where an input would be, as it names a symlink, so the run can say to rename it. A `--baseline`
+file under the specs root whose path is one stops the run, since the operator named it; one outside
+the root is recorded as `<outside>`, below. **On a specs tree that is no git repository** there is no other copy: the files are read
 and recorded as they stand, a symlink counting as the file or directory it points at — the pricing
 reads through it, so the record does too — a dangling one being no input, a directory reached twice
-through links walked once, by the path a sorted walk meets first, and a link up to the folder or
-above it not followed.
+through links walked once, by the path a sorted walk meets first, a link up to the folder or
+above it not followed, and an entry whose path names no file under the folder on every system
+passed over unnamed — no line records it, so a change to it moves no verdict.
 **The `--baseline` file is recorded by where it sits**, on a line flagged `baseline`: inside the
 folder by its folder-relative path, so a moved folder keeps it; elsewhere under `$SPECS_PATH` by its
 `$SPECS_PATH/` path; outside it as `<outside>` — its id recorded, its path not, since a local path
@@ -603,8 +611,10 @@ It may never be the folder's own `proposal.md` or `proposal-brief.md`, which the
 **At the default branch the positive test runs over the commit's tree**, each folder there holding a
 `brd-link.md` held to `workflows-core:addressing` §2's class first, and **every slice it finds must be
 one `commands/brd-proposal.md`'s walk included or excluded**. The walk reads the working tree, so a
-slice only the default branch holds — a checkout behind it — is one it never saw: `record` and `land`
-refuse it (§15.3), and the run stops rather than record it as included or roll up without it.
+slice only the default branch holds — a checkout behind it, or one whose branch removed the slice and
+has not landed — is one it never saw: `slices` refuses it before the walk asks anything, `record` and
+`land` again at the commit they read (§15.3), and the run stops rather than record it as included or
+roll up without it.
 
 **Not inputs:** `proposal.md` and `proposal-brief.md` (the output, and §8's stability anchor),
 `revisions/`, and — in a slice — `brd-link.md` and `coverage-ledger.md`, which `/prd-proposal` reads
@@ -651,9 +661,10 @@ and gated with it.
 
 **A record that does not parse is no record** — not the last thing in the file, not closed, a line
 that is not `<path> <id>` (or an umbrella's `<slice>/brd-link.md <id> excluded`), an id of any other
-length, a path recorded twice, a path with a part that is empty, `.` or `..`, or that holds a backslash, a
-colon or a NUL (§15.1). The reader falls back to the time rule and says the record is
-unreadable.
+length, a path recorded twice. The reader falls back to the time rule and says the record is
+unreadable. **A line whose path names no file under the folder on every system (§15.1) parses, and
+is never joined into a path to open**: no input has that path, so the reader lists it as `removed`,
+and the proposal reads stale.
 
 ### 15.3 The script, and who runs what
 
@@ -665,7 +676,8 @@ itself**, and no run enumerates the copies it reads.
 
 | Subcommand | What it does | Run by |
 |---|---|---|
-| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed`, `not_regular` and `differs` paths, relative to `$SPECS_PATH`: `not_regular` each symlink or submodule the commit holds at a working-tree input's path or a folder above it, never also `not_landed`, and `differs` by `workflows-core:phase-handoff` §3.2's worktree test; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
+| `slices --specs <SPECS_PATH> --folder <BRD folder> --brd-key <KEY> --ref <default-ref>` | settles the slices the working tree holds against those the commit holds, landing and recording nothing, and prints the `commit` it read and the working tree's `slices`; one only the commit holds exits 2, `slices not checked out:`; on a specs tree that is no git repository it settles nothing | `/brd-proposal` Phase 2, before the walk asks anything |
+| `land --specs <SPECS_PATH> --folder <folder> [--brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…]] --ref <ref> --into <dir>` | writes each input the ref's commit holds under `<dir>`, at its folder-relative path — an umbrella's included slices' `prd.md` with them — and prints the `commit` it read and the `landed`, `not_landed`, `not_regular`, `differs` and `unrecordable` paths, relative to `$SPECS_PATH`: `not_regular` each symlink or submodule the commit holds at a working-tree input's path or a folder above it, never also `not_landed`; `differs` by `workflows-core:phase-handoff` §3.2's worktree test; and `unrecordable` each entry the commit or the working tree holds where an input would be whose path names no file under the folder on every system (§15.1), never also another list; on a specs tree that is no git repository it writes and names nothing | `/prd-proposal` Phase 0 step 6; `/brd-proposal` Phases 3 and 5 |
 | `record --specs <SPECS_PATH> --folder <folder> [--baseline <file>] --ref <commit>` | prints a slice's record for the inputs the commit holds, the profile and the baseline as they stand — or, on a specs tree that is no git repository, where `--ref` is ignored, for the inputs on disk now | `/prd-proposal`, end of Phase 2 |
 | `record … --brd-key <KEY> --included <slice-dir>,… [--excluded <slice-dir>,…] --ref <commit>` | prints an umbrella's, the excluded slices marked, once every slice the commit or the working tree holds is in exactly one of the walk's two sets | `/brd-proposal`, end of Phase 5 |
 | `stamp --proposal <proposal.md> --record <file> [--excluded <slice-dir>,…]` | makes the block in `<file>` the last thing in the proposal, replacing a record already ending it and removing any other — a damaged one's stray opening line, which hides what follows it, included — and preserving every other byte; `--excluded` sets an umbrella's excluded marks; prints whether it wrote | the authoring phase, the pre-lint, and after the triage's last edit |
@@ -677,15 +689,21 @@ slice whose own record reads stale, with why — which also makes `current` fals
 `unrecorded_slices` (each included slice whose proposal carries no readable record) and
 `unverifiable_slices` (each included slice's own `unverifiable`), and on a slice's, `unverifiable` where
 its baseline cannot be compared here — or `basis: none` with
-`reason: no-record`, or `reason: unreadable` and a `detail`. **Exit 0 whenever it ran**: a stale or
+`reason: no-record`, or `reason: unreadable` and a `detail`. **With `--ref` and without
+`--working-copy`, wherever the commit holds the proposal, the result adds `working_copy`**, the
+proposal's working copy against the commit's by that same worktree test: `same`; `current` where it
+differs and its own record reads current at the commit — a re-priced proposal not yet landed, which
+`commands/brd-proposal.md` Phases 3 and 12 and `commands/prd-proposal.md` Phase 11 name to land
+rather than to price again; or `other`. **Exit 0 whenever it ran**: a stale or
 recordless proposal is a result, not a failure. **With `--ref`, the record read is the one the
 commit holds at the proposal's path** — `reason: no-record` where it holds none — since that is the
 copy a reader rolls up or a sibling's offer weighs; `--working-copy` reads the proposal a run wrote
 and has not handed off. Exit 2 when it could not run — a `--ref` naming no commit, a slice folder at
-the commit named outside `workflows-core:addressing` §2's class, an input whose path §15.1 refuses,
-`land`'s write of an input that would resolve outside `--into`, and, for `record` and `land`, a slice
-the commit or the working tree holds that neither `--included` nor `--excluded` names (one only the
-commit holds printed as `slices not checked out:`) among the causes — the cause on stderr.
+the commit named outside `workflows-core:addressing` §2's class, a `--baseline` under the specs root
+whose path names no file under the folder on every system (§15.1), `land`'s write of an input that would resolve outside
+`--into` — through a link already there — and, for `record` and `land`, a slice the commit or the
+working tree holds that neither `--included` nor `--excluded` names, one only the commit holds
+printed as `slices not checked out:`, as `slices` prints it, among the causes — the cause on stderr.
 A caller treats any non-zero exit as could-not-run: a missing `python3` exits otherwise.
 
 ### 15.4 When the ids are taken
