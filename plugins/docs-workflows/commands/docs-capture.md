@@ -1521,7 +1521,7 @@ python3 -I -c 'if 1:
    choices: ["Write this walkthrough and this alignment", "Cancel — nothing is written to the walkthrough"]
    ```
 
-   *Write this walkthrough*, or *Write this walkthrough and this alignment*, goes on to step 5. *Cancel* ends the run with nothing written: print `Cancelled at the steps — nothing was written to the walkthrough.` and take the stop route. A free-text answer naming one of the two is that one; any other is asked again.
+   *Write this walkthrough*, or *Write this walkthrough and this alignment*, goes on to step 5. *Cancel* ends the run with nothing written to the walkthrough: print `Cancelled at the steps — nothing was written to the walkthrough.` and take the stop route. A free-text answer naming one of the two is that one; any other is asked again.
 
 5. **Each image to upload** — under `object-store` and `cdn`, each capture `captures.json` takes whose image is a file in the folder, by its `name`, in its order — in the `notes` form every capture, each aligned image a numbered screenshot you upload, whether or not `capture-reader` read it, its name in the folder the folder program's `images` entry at its copy's index in `copies`; under `in-repo` none, and none for a URL reference, held at Phase 2. One question per image. Its own text gives the slot; its `shows`, written as `backlog-run.md` §2 writes a free-text value read from data; the image's name in the folder; and the prefix its URL must open with — `images.internal_prefix` for an `internal` unit under `object-store`, else `images.public_prefix` — and, for an `internal` unit under `cdn`, that an image under that prefix is public, whatever the page's visibility, so that *Leave this image out* is the answer for one only internal readers may see:
 
