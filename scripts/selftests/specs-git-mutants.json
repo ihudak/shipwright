@@ -862,5 +862,13 @@
     "old": "                notice = [line for line in redact_text(sys.stdin.buffer.read().decode(\"utf-8\", \"replace\")).splitlines()",
     "new": "                notice = [line for line in (sys.stdin.buffer.read().decode(\"utf-8\", \"replace\")).splitlines()",
     "fails": "e_env_redacted: a notice whose credential a line break splits is printed redacted"
+  },
+  {
+    "id": "end_g0_rescue_taken",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": rescue, \"<branch>\": rejoin or \"\"}",
+    "new": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": day, \"<branch>\": rejoin or \"\"}",
+    "fails": "e_g0_rescue: rescue/<date> taken"
   }
 ]

@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.13] — 2026-12-08
+
+B70. **What changes for you.** Where `/security-workflows:scan`'s report names, in place of `/dev-workflows:implement` or of the architect's `/product-workflows:create-ard`, what a BRD slice needs first, it now names the two states `workflows-core`'s `phase-handoff` §4.4 gave that rung in 1.109.11: a slice whose `brd-link.md` or coverage ledger is in its folder and not on the specs repository's default branch is named with each file's state and the commands that land it, where the report named the specification's or the ARD's command, whose run then stopped on the slice; and a failing ledger test read past a working copy that differs is followed by the landing line.
+
+### Fixed
+
+- **`commands/scan.md`, the report's *findings went to fix* and *7.2 kept a sentence for the PA* lines** (B70's fix pass 2 review): each restated the rung's no-`parent:` line and a failing outcome and nothing else, so a slice whose allocation was unmerged fell through to the run that stops on it. Both name the *not landed* state and the landing line, in `<specs-default-ref>`'s terms.
+
+Released with `workflows-core` 1.109.11, `product-workflows` 3.98.7 and `dev-workflows` 4.72.12; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.12] — 2026-12-07
 
 ### Fixed

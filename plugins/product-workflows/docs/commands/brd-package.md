@@ -176,7 +176,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   of your own, that branch to land. The
   set is derived from those two sources rather than from the **interview/** listing, which is what
   makes a partial merge visible — enumerating the directory finds the rounds that landed and never
-  learns a third was owed.
+  learns a third was owed. A round record outside that set, which no gate covers, is read only as
+  the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
+  differently; on a specs tree that is no git repository the folder's own records are read.
 - **No code-defect flag shipped unasked.** Where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
@@ -191,10 +193,16 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   is named by no register record and no held question, so this gate checks it itself, and one on no
   ref stops with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`, whose commands land it as
   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`'s land the register, in the same two forms.
-- **An interview that happened at all.** A BRD whose **interview/** holds no round record stops
+- **An interview that happened at all.** A BRD whose **interview/** holds no round record on the
+  specs repo's default branch — the only round records a package reads — stops
   with `BRD_PACKAGE_NOT_INTERVIEWED`, naming `/brd-interview`, whatever its register holds — an open
   `[AS#n]` that [`/create-prd`](create-prd.md) wrote included — rather than being reported as a
-  finished state it never reached.
+  finished state it never reached. Where the folder holds round records the default branch does not,
+  the BRD has been interviewed and its record has not landed, so the run stops instead with
+  `BRD_PACKAGE_ROUNDS_NOT_LANDED`, naming each such record, where it stands — uncommitted, or on
+  which branch — and the commands that land it, never a re-run of `/brd-interview`, which asking no
+  new round would land none of them. On a specs tree that is no git repository the folder's
+  own `interview/` is tested.
 - **Every interview question settled, or held for the customer.** Any question still *deferred*,
   *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
   `[V]` deferred only on questions held for the customer, which is admitted, never sent to the
@@ -259,7 +267,10 @@ reviewer to it — everything else in the folder is a working record and stays. 
 coverage ledger, the three grounding files and the parent's defect log, which no gate of the run
 covers, are read and shipped as the default branch holds them: one the default branch does not hold is left out, and one whose
 working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
-neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`.
+neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`,
+naming each grounding file your folder holds, its state — uncommitted, committed on a branch, or on a
+branch with a pull request open — and the commands that land it, or, where it holds none,
+`/prd-ground` as the run that writes them.
 On a specs tree that is no git repository there is no default branch, and the folder's own files
 are read and shipped, with no line and no stop.
 

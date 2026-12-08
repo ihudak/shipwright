@@ -300,7 +300,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   pull request — and it names `/prd-ground` only to warn against it, since only the landing of
   the findings written is missing, which a re-run reaches only through the same handoff. Where your branch committed a change to the slice's `brd-link.md` or `coverage-ledger.md` that the default branch does not hold, while the grounding files are uncommitted, the new `brd/` branch starts from the default branch's copy of that file, so the stop leaves it out of what it lands and says to land your branch too where that change is wanted. A BRD never grounded at all — no
   `code-grounding.md` in a slice's folder either — stops naming the
-  fix that actually applies: `BRD_INTERVIEW_NEEDS_GROUNDING` when the inventory holds at least one
+  fix that actually applies, read off the inventory the default branch holds, the one `/prd-ground` reads: an inventory in the folder that the default branch does not hold stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the handoff to land, and a working copy that differs from the default branch's gets a `Landed copy:` line beside the stop the default branch's copy picks. `BRD_INTERVIEW_NEEDS_GROUNDING` when the inventory holds at least one
   `[BR#n]` row and grounding has simply not run; `BRD_INTERVIEW_NO_INVENTORY` when a slice has no
   `brd/brd-inventory.md` at all — never written, by an interrupted `/brd-split` on the parent, or
   written and since lost — with a remedy that
@@ -336,8 +336,8 @@ parent's defect log where Phase 10 wrote a resolution into it.
   report's ledger line and the lineage record included — printing a `Landed copy:` line for one
   your working tree holds differently or alone. An inventory or ledger your folder holds and the
   default branch does not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files,
-  since there is no landed claim list or allocation to interview against: land the `/brd-split` or
-  `/prd-ground` handoff that wrote them, and re-run. Every other slice's question set, register and
+  since there is no landed claim list or allocation to interview against, with each one's state and
+  the commands that land it: land them, and re-run. Every other slice's question set, register and
   coverage ledger are read the same way, with the round records the default branch holds beside
   each, and the slices under the parent are found on the default branch as well as in your
   checkout, so an answer applied from a sibling's decision, a defect counted as asked there and a
@@ -853,7 +853,7 @@ read becoming readable; and a reconciliation can reopen one of its decisions); n
 step nor another round of this command is offered, because both would stop or report a no-op —
 save where the run names a reopened decision that waited on the round it worked, when it says the
 BRD is not decided and offers, in a list of its own, the round that puts that decision's question.
-A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the conditions [`/brd-reconcile`](brd-reconcile.md) applies: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question beside a landing that says to land the file first. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place.
+A decided slice needs no reconciliation before authoring, so it is also offered the authoring ladder, on the conditions [`/brd-reconcile`](brd-reconcile.md) applies: [`/create-prd`](create-prd.md), [`/create-ard`](create-ard.md) and [`/specify`](specify.md) only where the slice is PRD-eligible — some row it claims is `covered-here`, which is what the slice's ledger tests come to here, since this command has already refused a row still `unallocated` — because each of the three refuses a slice that is not; and only where the slice's `prd.md`, where one is written, is on the specs repo's default branch, wherever the specs tree is a git repository, since `/create-ard` and `/specify` each stop on one written and never handed off, and `/create-prd` would open on its existing-PRD question beside a landing that says to land the file first. `/create-prd` is offered only where the slice holds no `prd.md` at all: beside a landed one it would open on that question too, so the run names [`/update-prd`](update-prd.md) in its place. Both tests read the slice's coverage ledger and `brd-link.md` as the default branch holds them, the copies the three commands read: where the folder holds either and the default branch does not, none of the three is offered and the run names that file's landing, and where your working copy of either differs and a test fails, the run adds a line saying to land the run whose work it holds before running what it names.
 Re-opening a closed round later, with its cause recorded:
 
 ```

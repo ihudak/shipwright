@@ -321,7 +321,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      `workflows-core:phase-handoff` §4.4's row F makes it for a stop that lands several files: on
      each of `decisions.md`, the `interview/round-<N>.md` files, `interview/customer-questions.md`
      and `code-defect-log.md` in the folder that `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` that
-     file's path relative to `$SPECS_PATH`, exit 0 where HEAD holds it. Where HEAD holds none of
+     file's path relative to `$SPECS_PATH`, exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of
      them — untracked, or staged and never committed — the uncommitted form:
      `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF: <BRD-KEY>'s decision register is written at <path> but is on no branch — its handoff was declined. This run built no package and wrote nothing. Commit and merge decisions.md, the interview/ round records and, where the folder holds them and <default> does not, interview/customer-questions.md and code-defect-log.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-package <BRD-KEY>'; do not re-run /product-workflows:brd-interview, whose no-new-round path never stages the round records already on disk. Ignored, every /brd-package run on this slice stops here until decisions.md is on <default>.`
      ```
@@ -330,7 +330,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> decision register" -- "<path>" "<round-file>" …
      git -C "<SPECS_PATH>" push -u origin <new-branch>
      ```
-     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<path>` is decisions.md's path and `<round-file>` is each `interview/round-<N>.md` in the folder, and each of `interview/customer-questions.md` and `code-defect-log.md` that is in the folder and that `<default-ref>` does not hold, one quoted path each in place of the `…`. **A file of them that `<default-ref>` holds and HEAD does not, its copy untracked or staged** — a round record among them, since `<round-file>` takes every round in the folder — is one the `switch` line would meet, and is moved aside as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file too, and the line opening it printed in place of the commands above. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -340,7 +340,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
-     **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where the reads row F names select no command — `<branch>` on `origin`, and the local branch holding no commit `origin` lacks, never on row F's *some*, whose `commit` those reads count among the commits `origin` lacks — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files HEAD lacks> onto <branch> and land that branch`; and the commands open with the `add -f` and `commit` row F gives for those files, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+     **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<path>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed and, where that commit takes a file HEAD holds, `<those files> changed in the folder since and are not committed`; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
    **Row C″ — the register on `<default>` and changed in the checkout of `<default>` — lands the
    round's other files with it.** A declined handoff of a second or later `/brd-interview` round
@@ -418,7 +418,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
     question set and one whose decisions turned on no code defect has no log, and neither absence
     is a decline.
 7. **Gate on the interview's rounds — and read the precondition the only way that is not a
-   deadlock.** Read every `interview/round-<N>.md`.
+   deadlock.** Read the round records as step 10's *The round records* says: each round in the set
+   below as its gate passes it, and every other as `<default-ref>` holds it.
 
    **First, derive which rounds must exist, then gate each one.** The set is not "whatever is on
    disk" — that is the thing being checked. `decisions.md` is already on main (step 6), and **every
@@ -531,7 +532,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
    testing that directory first, so the message does not congratulate an operator on finishing work
    nobody started.
 
-   Then, over the rounds that exist: stop unless **every question in every round
+   Then, over the rounds that exist — those of the set, and every other round record
+   `<default-ref>` holds (step 10's *The round records*) — stop unless **every question in every round
    carries either a terminal disposition or the holding state *held for the customer*** — the
    vocabulary `/brd-interview`'s *Resolve the round* phase fixes, and the state that phase's
    append-only record **last** records at that question's address, which is what a re-tagged
@@ -664,11 +666,29 @@ cannot review, and they will not tell you that — they will review it anyway, b
    nothing-to-review test because it has something to review, and ship a package with no `interview/`
    at all — no rounds, no `customer-questions.md` for part 7 to draw on, and a customer prompt built
    from a single assumption. **A BRD with no interview record is not packageable whatever else its
-   register holds**, so where `interview/` is absent or holds no round record, stop here before the
-   test above runs:
+   register holds**, so where `interview/` holds no round record **as `<default-ref>` holds it**, stop
+   here before the test above runs, in one of two forms. Where the folder holds none either:
    `BRD_PACKAGE_NOT_INTERVIEWED: <BRD-KEY> has no interview/ round record — this BRD has not been interviewed, so there is nothing yet to put in front of a customer, whatever its register holds. Where it holds an open [AS#n] written by /product-workflows:create-prd, that assumption still needs the interview it never had: a package carries a customer's decisions against a record of what was asked, and there is no such record here. Run '/product-workflows:brd-interview <BRD-KEY>' first.`
-   The nothing-to-review stop above then serves only the case it was written for: an `interview/`
-   that holds rounds whose every question a verified finding settled.
+   **The round records tested are the ones a package reads**: step 7 gates a round only where a
+   record of the register or a held `[C]` entry names it, and step 10 reads every other only as
+   `<default-ref>` holds it, so a round on no ref puts nothing into a package. On a git tree, list
+   them as step 10 does — `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`,
+   `<dir>` this folder relative to `$SPECS_PATH`, taking each name whose last component is
+   `round-<N>.md`, each held to `workflows-core:addressing` §2's class — and stop where it takes
+   none. **Where the folder holds a round record that ref does not**, the slice has been
+   interviewed and its record has not landed, so the stop is not the one above, whose remedy is for
+   a slice no one has interviewed, but:
+   `BRD_PACKAGE_ROUNDS_NOT_LANDED: <BRD-KEY>'s <path>[, <path>…] <is | are> in its folder and not on the default branch, the only copy of a round a package reads, so this run has no interview record to package. <path> is <its state>[, and <path> is <its state>…]; land <it | them> — the work of a /product-workflows:brd-interview run, or an edit of your own — then re-run '/product-workflows:brd-package <BRD-KEY>'. Nothing was written.`,
+   followed by their landing, each command on a line of its own — each `<path>` a `round-<N>.md`
+   the folder's `interview/` holds and that ref does not, held to the class above; `<its state>` and
+   the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a
+   `<new-branch>` under `brd/`, never a handoff assumed to have written them, since a declined one
+   leaves them uncommitted and another `/product-workflows:brd-interview` run asking no new round
+   stages none of them; and `<is | are>` and `<it | them>` the first forms for one record.
+   **On a specs tree that is no git repository** there is no
+   other copy, and the test reads the folder's own `interview/`: stop where it is absent or holds no
+   round record. The nothing-to-review stop above then serves only the case it was written for: an
+   `interview/` that holds rounds whose every question a verified finding settled.
 
    **Why the message hands the verdict to `/brd-interview`, and names grounding beside it.** Whether
    a settled BRD still has something to ask is decided by `/brd-interview`'s *Resolve the round*
@@ -717,9 +737,16 @@ cannot review, and they will not tell you that — they will review it anyway, b
    branch's copy is read and shipped; merge the working copy first for this package to carry it`.
    Where `<default-ref>` holds neither grounding file, the self-review has no grounding to read:
    stop, `BRD_PACKAGE_GROUNDING_NOT_LANDED: <BRD-KEY>'s default branch holds no grounding file, so
-   there is no landed grounding to review or ship. Merge the grounding
-   /product-workflows:prd-ground wrote, then re-run '/product-workflows:brd-package <BRD-KEY>'.
-   Nothing was written.`, removing the directory first. The directory is removed, `command rm -rf --
+   there is no landed grounding to review or ship. <its grounding>, then re-run
+   '/product-workflows:brd-package <BRD-KEY>'. Nothing was written.`, removing the directory first,
+   and, where the folder holds a grounding file, followed by its landing, each command on a line of
+   its own — `<its grounding>` reading, where the folder holds one grounding file or both,
+   `<path>[ and <path>] <is | are> in its folder: <path> is <its state>[, and <path> is
+   <its state>]; land <it | them>`, the first forms for one file, `<its state>` and the landing as
+   `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a `<new-branch>` under
+   `brd/`, never a run assumed to have written them; and, where it holds neither,
+   `Run '/product-workflows:prd-ground <BRD-KEY>', which writes the grounding, and merge its
+   handoff`. The directory is removed, `command rm -rf --
    "<the path mktemp printed>"`, where Phase 8 removes its working directory, and by every stop after
    this step, before it reports.
 9. **Do not re-gate allocation.** Read `coverage-ledger.md`'s landed copy (step 8a) for the review-scope part of the prompt
@@ -739,8 +766,29 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `[BR#n]` rows; `coverage-ledger.md`; every `[CDF#n]` in `code-defect-log.md` with its
     `disposition`, `statement`, `intent` and `blocked_on`, **read where the file is present** — it
     is absent on a package whose decisions turn on no code defect, and its absence is never a gate;
-    `brd-link.md`; `interview/customer-questions.md`; every `interview/round-<N>.md`; and, when this
-    is a re-package, every earlier-dated `self-review-<YYYYMMDD>.md`. A previous package's artifacts
+    `brd-link.md`; `interview/customer-questions.md`; every `interview/round-<N>.md`, read as *The
+    round records* below says; and, when this is a re-package, every earlier-dated
+    `self-review-<YYYYMMDD>.md`.
+
+    **The round records — each round step 7 gated as that gate passed it, and every other as
+    `<default-ref>` holds it.** A round no record of the register and no held `[C]` entry names is
+    outside step 7's set, so no gate covers it, and this run writes no round record: it is
+    `/product-workflows:brd-interview`'s deliverable, read here only as landed. On a git tree, list
+    the round records `<default-ref>` holds with
+    `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`, `<dir>`
+    this folder relative to `$SPECS_PATH`, taking each name whose last component is
+    `round-<N>.md`, each held to `workflows-core:addressing` §2's class before anything is read
+    through it, and read each outside the set with `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`
+    — a ref read, which adds nothing to `inputs_read`. Then, for each `interview/round-<N>.md` the
+    folder holds outside the set: where `<default-ref>` holds none, print
+    `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
+    where the working copy differs from the ref's, by `workflows-core:phase-handoff` §3.2's
+    *Worktree matches the ref* test, print
+    `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`.
+    A round record read nowhere puts no question into step 7's settledness test, nothing into
+    the prompt and nothing into the final report. **On a specs tree that is no git repository**, or
+    where step 7's gate returned `unmanaged`, every round record is read where it stands, and no
+    line is printed. A previous package's artifacts
     are inputs, never scratch: nothing below deletes, renames or rewrites a dated artifact another run
     wrote, save step 11's same-dated scratch.
 

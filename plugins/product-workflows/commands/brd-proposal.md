@@ -268,12 +268,60 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/proposal-record.py" slices --specs "$SPEC
 It lands and records nothing, and `--ref` is omitted on a specs tree that is no git repository,
 where there is no other copy to settle against. Exit 0 goes on. **A cause beginning `slices not
 checked out:`** names each slice the default branch holds that this checkout lacks — because the
-checkout is behind the default branch, or because its branch removed the slice and has not landed —
-and stops the run, the cause printed whole after the colon and never parsed:
+checkout is behind the default branch, or because its branch, or its working tree, removed the slice
+and has not landed that — and stops the run, the cause printed whole after the colon and never
+parsed:
 
 ```
-BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. Check out the default branch as <default-ref> holds it, or land the removal first, and re-run.
+BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT: <the cause> — that commit is the default branch's, so this run rolled up nothing. Each slice this checkout lacks, and what brings it in:
+  <slice> — <cause>: <command>
+Then re-run.
 ```
+
+One line per slice the run's own read finds — never a name taken from `<the cause>`, which is
+printed and never parsed: each folder
+`git -C "$SPECS_PATH" -c core.quotePath=false ls-tree -d --name-only "<default-ref>" -- "./<P>/"`
+lists, a line counting only where it is, whole, `<P>/` followed by one path component, that
+component held to `workflows-core:addressing` §2's class, whose `brd-link.md` that ref holds
+(`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<P>/<slice>/brd-link.md" 2>/dev/null` exits 0)
+and which the working tree does not hold; a default branch that moved between the script's read
+and this one can leave none. `<P>` is the BRD folder's path relative to `$SPECS_PATH`. Each line's
+`<cause>` and `<command>` are the first of these that holds:
+- **HEAD holds it** — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<P>/<slice>" 2>/dev/null` exits 0
+  → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<slice>"'), or commit its removal and land it`
+  — HEAD's copy, never the default branch's, which would stage that branch's copy over the
+  branch's own committed edits;
+- **HEAD is detached, or on a branch whose name is outside `workflows-core:specs-repo-git` §3.2's
+  safe class** — `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing nothing or a name
+  outside that class → `not in the commit this checkout stands on, which no branch the run can name
+  holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`, `<keep>`
+  reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c <rescue>'), then `
+  where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
+  prints nothing, and nothing otherwise — the recipe
+  `workflows-core:specs-repo-git` §5's G0 notice gives, before the switch that would strand them;
+- **the commit HEAD forked from the default branch at holds it** —
+  `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<slice>" 2>/dev/null`
+  exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
+  reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<slice>"')`;
+- **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
+  and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
+  `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`, the
+  catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, the cause goes on
+  `, and <n> commit(s) committed on your local <default> and not pushed`, `<n>` what
+  `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c <rescue>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land <rescue> as any branch is landed`
+  — never the rebase git's own hint on a failed fast-forward offers;
+- **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
+  as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
+
+`<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class
+wherever a case after the second prints it; `<rescue>` is `rescue/<YYYY-MM-DD>`, `<YYYY-MM-DD>` today's date, where
+`git -C "$SPECS_PATH" show-ref --verify --quiet "refs/heads/rescue/<YYYY-MM-DD>"` exits non-zero,
+and otherwise `rescue/<YYYY-MM-DD>-<m>`, `<m>` the lowest from 2 that the same read, of `refs/heads/rescue/<YYYY-MM-DD>-<m>`, finds free —
+reads the stop makes before it prints, since `switch -c` refuses a name already taken, and the
+commands after it, on that refusal, have nothing to run on; and `<switch>` is
+`'git -C "$SPECS_PATH" switch <default>'` in the form that §6.1 stop prints it, the branch-check
+this command runs at Phase 0 having loaded it.
 
 Any other failure — any non-zero exit — stops the run with `BRD_PROPOSAL_RECORD_FAILED`, below.
 Phase 5's `land` and `record` settle the walk's two sets again, at the commit they read, for a
@@ -577,7 +625,7 @@ BRD_PROPOSAL_SLICE_NOT_HANDED_OFF: these included slices have a proposal.md that
   Then open a pull request from <branch> into <default> and merge it, or merge the one already open from <branch>, and re-run this command. Ignored, every /brd-proposal run that includes these slices stops here until each one's proposal.md is on <default>.
 ```
 
-In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where the reads row F names select no command — `<branch>` on `origin`, and the local branch holding no commit `origin` lacks, never on row F's *some*, whose `commit` those reads count among the commits `origin` lacks — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the first sentence names the slices whose proposal HEAD holds as committed on `<branch>` and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal HEAD lacks> onto <branch> and land that branch`; and the commands open with the `add -f` and `commit` row F gives for those proposals, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is `prd/` and the `<KEY>-<slug>` of the first slice in `<keys>`, its free name found as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says those proposals are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run this command — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run this command.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its alternative of excluding them. **Where HEAD holds some of the proposals and not the others** — row F's *some* — the stop opens with row F's commit, over every proposal HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<proposal-path>"` exiting 1: the first sentence names the slices whose proposal HEAD holds as committed on `<branch>`, each whose proposal that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and the others as not committed; the sentence opening `Land that branch` opens `Commit the proposals of <the slices whose proposal that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> slice proposals"`. `<proposal-path>` and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
 **A slice with no `proposal.md` at all never reaches this gate**: Phase 3 already decided whether to
 stop for it or exclude it, so row F here means *written and not handed off* and nothing else. That

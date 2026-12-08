@@ -61,7 +61,10 @@ Work-Item: CU-8x9f2a1
 
 The plugin never mints, validates, or looks that identifier up — it records it as `workitem_key` in
 the folder's frontmatter if you put it there, preserves it across every rewrite, and includes it in
-the commit scan. Your own tracker integration can do whatever it likes with the trailer.
+the commit scan. The trailer takes the value from the `epic.md` or `prd.md` the specs repo's default
+branch holds, never an edit to it that has not landed, since a commit keeps it for good; a
+`Landed copy:` line names a working copy that differs or has not landed. Your own tracker
+integration can do whatever it likes with the trailer.
 
 ## Why the subject and not a trailer
 

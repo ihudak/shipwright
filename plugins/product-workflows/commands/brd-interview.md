@@ -305,8 +305,21 @@ and nothing downstream can tell the difference afterwards.
    findings already written is missing, must not name it as the fix. **On a slice — the resolved folder's `brd-link.md`
    naming a `parent:` — test first whether `<BRD-dir>/grounding/code-grounding.md` is in the
    folder**: where it is, the findings were written and never landed, the first bullet below. Where
-   it is not, or on a folder carrying no `brd-link.md`, read `<BRD-dir>/brd/brd-inventory.md` from the
-   worktree and count its `[BR#n]` rows, on which the other bullets split. A folder carrying no
+   it is not, or on a folder carrying no `brd-link.md`, count the `[BR#n]` rows of
+   `<BRD-dir>/brd/brd-inventory.md` as `<default-ref>` holds it —
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, `<path>` its path relative to
+   `$SPECS_PATH`, an inventory that ref does not hold counting as none — on which the other bullets
+   split. That is the copy `/product-workflows:prd-ground`'s own gate on the inventory reads
+   (`workflows-core:phase-handoff` §3.4), so the stop the count picks is the one that run's state
+   bears out. **Where the folder holds the inventory and `<default-ref>` does not**, what is missing
+   is the carve's own landing, which none of those bullets names: print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop with step 6a's `BRD_INTERVIEW_INPUTS_NOT_LANDED`, worded as that step words it, naming
+   that file. **Where `<default-ref>` holds one the working copy differs from**, by the test the first
+   bullet below writes out — the working copy missing from the folder among it — the bullet the
+   default branch's count picks prints, after its message,
+   `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`,
+   since the working copy may already hold what the run that bullet names would write. A folder carrying no
    `brd-link.md` is read on its inventory below whatever grounding it holds: it is no slice this
    command could interview, and landing what it holds would not make it one.
    - **A slice, and `grounding/code-grounding.md` in the folder** — written and never handed off:
@@ -340,7 +353,7 @@ and nothing downstream can tell the difference afterwards.
      print turns on the HEAD test, made before it prints as `workflows-core:phase-handoff` §4.4's
      row F makes it for a stop that lands several files: on each of those files that
      `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`,
-     exit 0 where HEAD holds it. Where HEAD holds none of them — untracked, or staged and never
+     exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them — untracked, or staged and never
      committed — the uncommitted form:
      `BRD_INTERVIEW_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s grounding/code-grounding.md is written at <BRD-dir> but is on no branch — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, decided nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-interview <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-interview run on this slice stops here until grounding/code-grounding.md is on <default>.`
      ```
@@ -349,7 +362,7 @@ and nothing downstream can tell the difference afterwards.
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> grounding findings" -- "<BRD-dir>/<file>" …
      git -C "<SPECS_PATH>" push -u origin <new-branch>
      ```
-     `<files>` is those files, folder-relative, and `"<BRD-dir>/<file>"` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<files>` is those files, folder-relative, and `"<BRD-dir>/<file>"` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **A file of `<files>` that `<default-ref>` holds and HEAD does not, its copy untracked or staged**, is one the `switch` line would meet: it is moved aside around the switch as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file of `<files>` too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -359,16 +372,17 @@ and nothing downstream can tell the difference afterwards.
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
-     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s grounding/code-grounding.md at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:brd-interview <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-interview <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where the reads row F names select no command — `<branch>` on `origin`, and the local branch holding no commit `origin` lacks, never on row F's *some*, whose `commit` those reads count among the commits `origin` lacks — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:prd-ground`. **Where HEAD holds some of the files and not the others** — row F's *some* — the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>` and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files HEAD lacks> onto <branch> and land that branch`; and the commands open with the `add -f` and `commit` row F gives for those files, `-m "<BRD-KEY> grounding findings"`. **A file of those that `<default-ref>` holds counts among the files HEAD lacks** wherever its working copy is not HEAD's — HEAD lacks it, or `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/<file>"` exits 1 — since landing `<branch>` carries only what is committed on it; where HEAD holds every one `<default-ref>` lacks, those three changes are made for such files alone, and the reads row F names count that `commit` too among the commits `origin` lacks, so the stop never prints no command there. `<files>`, the paths and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s grounding/code-grounding.md at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:brd-interview <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-interview <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:prd-ground`. **Where HEAD holds some of the files and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/<file>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>`, each that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> grounding findings"`. **A file of those that `<default-ref>` holds is one that commit takes** wherever its working copy is not HEAD's — HEAD lacks it, or that `diff` exits 1 — since landing `<branch>` carries only what is committed on it; where HEAD holds every one `<default-ref>` lacks, those three changes are made for such files alone, and the reads row F names count that `commit` too among the commits `origin` lacks, so the stop never prints no command there. `<files>`, the paths and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
    - **One or more rows** — grounding simply has not run yet, and running it is the fix:
      `BRD_INTERVIEW_NEEDS_GROUNDING: no grounding findings on file for <BRD-KEY> — run /product-workflows:prd-ground <BRD-KEY> first.`
    - **Zero rows, or no inventory file at all** — `/prd-ground` would not produce the findings this
      gate wants, and naming it here would be the loop. The fix is upstream, so read the resolved
      folder's `brd-link.md` and branch on its `parent:` field — and, on a slice, on whether the
-     inventory file is there at all, because an absent inventory and an empty one are different
+     inventory file is on the default branch at all, because an absent inventory and an empty one are different
      states with different fixes, exactly as `/product-workflows:prd-ground` Phase 0 step 6 splits
-     them (`PRD_GROUND_NO_INVENTORY` against step 8's `PRD_GROUND_EMPTY_INVENTORY`). This read is a
-     bare worktree read with no gate ahead of it. 5a's own legacy-fallback test lets a folder
+     them (`PRD_GROUND_NO_INVENTORY` against step 8's `PRD_GROUND_EMPTY_INVENTORY`). The
+     `brd-link.md` read here has no gate ahead of it, and the inventory is the copy `<default-ref>`
+     holds, as above. 5a's own legacy-fallback test lets a folder
      carrying **neither** `coverage-ledger.md` **nor** `brd/brd-inventory.md` through unrefused
      (`coverage-ledger-format.md` §5.1), and step 5b refuses such a folder only where it holds a
      `prd.md` asserting `kind: prd`, so a folder reaching this branch is not always the slice step 5a
@@ -396,7 +410,7 @@ and nothing downstream can tell the difference afterwards.
        `idea.md` or without one — which `/create-prd` would never read, writing a second PRD beside
        it, so the stop prints the rename that makes it `prd.md`, and names `/create-ard` or
        `/specify` as the way on.
-     - **`parent: <PARENT-KEY>` present, and no `brd/brd-inventory.md` in the folder** — a slice
+     - **`parent: <PARENT-KEY>` present, and no `brd/brd-inventory.md` on the default branch or in the folder** — a slice
        with no inventory file at all, which is not the same as one whose inventory holds no row
        (below). Two causes reach it, and the remedy table cited below tells them apart by this slice's
        `claims:` and the parent's ledger: the inventory was
@@ -407,7 +421,7 @@ and nothing downstream can tell the difference afterwards.
        `PRD_GROUND_NO_INVENTORY` on a slice, read the same way and never restated here — that
        table is the one place the remedy for each cause above is fixed, so a change to it reaches
        this stop without a second copy to drift.
-     - **`parent: <PARENT-KEY>` present, and the inventory present with no row** — this is a slice
+     - **`parent: <PARENT-KEY>` present, and the default branch's inventory with no row** — this is a slice
        that claims nothing.
        Where `<PARENT-KEY>`'s own `coverage-ledger.md` cannot be read, the stop names neither `/brd-split` form: replace its text from `Re-run /product-workflows:brd-split on <PARENT-KEY>` to the end exactly as `/product-workflows:prd-ground` Phase 0 step 8 replaces its own copy's, since which form runs is that ledger's to say. Where this slice's own `coverage-ledger.md` is missing or cannot be read, drop and replace as that step does for its own copy, since a run on the parent marks such a slice unreconcilable and offers it no row.
        Otherwise:
@@ -431,9 +445,10 @@ and nothing downstream can tell the difference afterwards.
    and its allocation from the ledger, writes neither, and step 6's gate covers neither. **Every read
    of the two from here on — steps 7 to 9's, the lineage record's, every question source's and every
    later phase's — is of the file's landed copy, which this step settles, never of the working
-   copy**, and one with no landed copy is read nowhere. The reads before this step are of the
-   folder's own files, by design: step 5b's test of which of them the folder holds, which says what
-   kind of folder this is, and step 6's row-F split, which chooses the stop.
+   copy**, and one with no landed copy is read nowhere. The one read before this step of the
+   folder's own files is step 5b's test of which of them the folder holds, which says what kind of
+   folder this is, by design; step 6's row-F split, which chooses a stop, counts the copy
+   `<default-ref>` holds, and stops where only the folder holds the inventory.
    **On a specs tree that is no git repository** there is no other copy: each of the two the
    folder holds is its own landed copy, read where it stands, and nothing else in this step runs —
    no directory, no line printed, no stop.
@@ -452,7 +467,8 @@ and nothing downstream can tell the difference afterwards.
    read; merge the working copy first for this run to read it`. Where the folder holds
    `brd/brd-inventory.md` or `coverage-ledger.md` and `<default-ref>` does not, the run has no
    landed claim list or allocation to interview against: stop, removing the directory first,
-   `BRD_INTERVIEW_INPUTS_NOT_LANDED: <BRD-KEY>'s <path>[ and <path>] are in its folder and not on the default branch, so this run has no landed claim list or allocation to interview against. Land the /product-workflows:brd-split or /product-workflows:prd-ground handoff that wrote them, then re-run '/product-workflows:brd-interview <BRD-KEY>'. Nothing was written.`
+   `BRD_INTERVIEW_INPUTS_NOT_LANDED: <BRD-KEY>'s <path>[ and <path>] <is | are> in its folder and not on the default branch, so this run has no landed claim list or allocation to interview against. <path> is <its state>[, and <path> is <its state>]; land <it | them> — the work of a /product-workflows:brd-split or /product-workflows:prd-ground run, or an edit of your own — then re-run '/product-workflows:brd-interview <BRD-KEY>'. Nothing was written.`,
+   followed by their landing, each command on a line of its own — `<its state>` and the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`, never a handoff assumed to have written them, and `<is | are>` and `<it | them>` the first form for one such file.
    The directory is removed, `command rm -rf -- "<the path mktemp printed>"`, once the *Final
    report* is printed, and by every stop after this step, before it reports.
 7. **Gate on verification — and on there being grounding to verify.** Three tests, in this order,
@@ -967,8 +983,8 @@ the round record*), and where the two disagree the dispositions win.
     other, and the offer it ends on is whichever *Next steps* selects from the `/brd-package` gates
     it checks — step 6's register, which this path has just written, and steps 7 and 8. With an open
     `[AS#n]` on file the packaging step is offered; with an empty register the run reports the BRD
-    decided. The round record this path writes is also what step 8's interview test reads, so
-    `BRD_PACKAGE_NOT_INTERVIEWED` bears on neither.
+    decided. The round record this path writes, once the handoff that carries it lands, is also what
+    step 8's interview test reads, so `BRD_PACKAGE_NOT_INTERVIEWED` bears on neither.
 
   **That record is not the empty round record the all-delegated stop forbids, and the difference is
   the whole of why one is written here and not there.** That rule refuses a record that *"would sit
@@ -4384,9 +4400,12 @@ step 8's test for an `interview/` round record, need no value of their own: ever
 this phase has left a register and a round record on file** — *Write the register and the round
 record* writes both on every run that reaches that phase, and the no-new-round path writes the
 register where none was and found every round already recorded — and every run that stops before
-writing them, the all-delegated stop among them, never reaches this phase. So no offer made here
-meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED`, which fires where `interview/` holds no round
-record whatever the register holds, and there is no `not-interviewed` value to compute. Otherwise,
+writing them, the all-delegated stop among them, never reaches this phase. Both are among what
+this run's handoff carries, whose merge each offer's `<merge-clause>` names. So no offer made here
+meets `/brd-package`'s `BRD_PACKAGE_NOT_INTERVIEWED` or `BRD_PACKAGE_ROUNDS_NOT_LANDED`, which fire
+where `interview/` holds no round record as the default branch holds it, whatever the register
+holds, once that merge is made, and
+there is no `not-interviewed` value to compute. Otherwise,
 step 7 passes and step 8 fails →
 `package_offerable: nothing-to-review`, which is not a defect in this run: every question was
 settled from verified findings and the delivery team owes the customer no decision — save a
@@ -4484,7 +4503,10 @@ left to read: the slice is PRD-eligible where at least one row of the gate set
 and not eligible where none is — a slice whose `claims:` names no row included, its gate set being
 empty whether or not its ledger file exists or can be read (§5.2). *The landed condition* is read
 only on an eligible slice. Both tests read `coverage-ledger.md`'s landed copy (*Resolve inputs and
-gate the grounded BRD* step 6a). **Where `coverage-ledger.md` is absent, or present and unreadable, while
+gate the grounded BRD* step 6a), and `claims:` off `brd-link.md` the same way, as the lane reads a
+file this run's handoff does not carry: where the folder holds either and the default branch does
+not, all three are dropped and its landing named, and where either's working copy differs from the
+default branch's and the test fails, §5.2's *landing line* follows the reason. **Where `coverage-ledger.md` is absent, or present and unreadable, while
 that `brd-link.md` claims rows**, neither test can be read: step 8 counts `unallocated` rows and
 states no stop for a ledger it cannot read, and this run never writes the ledger, so a run can reach
 this phase without a readable one. Drop all three options then, report the path, as missing or as unreadable with

@@ -213,12 +213,27 @@ array carries every option.
   settled, and an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships (`product-workflows:decision-register-format` §10). On an advancing slice run, each of the three carries two further conditions:
   - **The slice's ledger tests, for all three** — the reconciled ledger leaves no row the slice's
     `brd-link.md` `claims:` names `unallocated`, and at least one `covered-here`, read off the slice's
-    `coverage-ledger.md` as the offering run left it (`product-workflows:coverage-ledger-format` §5):
+    `coverage-ledger.md` (`product-workflows:coverage-ledger-format` §5):
     each of the three applies them in its own Phase 0, whatever the slice holds, and stops on a slice
     that fails them (`CREATE_PRD_BRD_UNALLOCATED`, `CREATE_PRD_BRD_NOT_ELIGIBLE`,
     `CREATE_ARD_BRD_UNALLOCATED`, `CREATE_ARD_BRD_NOT_ELIGIBLE`, `SPECIFY_BRD_UNALLOCATED`,
     `SPECIFY_BRD_NOT_ELIGIBLE`). Where they fail, or cannot be read, all three are dropped, and the
-    offering command says why in its own words.
+    offering command says why in its own words. **The two files are read as the three's stops will
+    read them** (`product-workflows:coverage-ledger-format` §5.2, *The tests are read as the default
+    branch holds the files*): one the offering run's own handoff carries — the one its
+    `<merge-clause>` resolves from — as that run left it, since it reaches the default branch with
+    that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
+    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree. Where the slice's
+    folder holds such another that `<default-ref>` does not, no test is read and all three are
+    dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
+    `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree
+    matches the ref* test — load `phase-handoff` whole for it
+    (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), as *The landed condition*
+    does — and the tests fail, the offering command prints §5.2's *landing line*
+    after saying why, since the working copy may already hold what the run it names would write. No
+    `Landed copy:` line is printed for them. On a specs tree that is no git repository, for a slice
+    folder outside the work tree of the repository `$SPECS_PATH` stands in, or where `<default-ref>`
+    does not exist, the files are read where they stand and neither applies.
   - ***The landed condition*, for all three** — the slice's `prd.md`, where one is written, is
     landed. `/product-workflows:create-ard` and `/product-workflows:specify` each run the PRD gate on
     every route (its Phase 0, *Gate the PRD*): on a slice that passed the tests and holds no
