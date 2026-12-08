@@ -4484,7 +4484,10 @@ left to read: the slice is PRD-eligible where at least one row of the gate set
 and not eligible where none is — a slice whose `claims:` names no row included, its gate set being
 empty whether or not its ledger file exists or can be read (§5.2). *The landed condition* is read
 only on an eligible slice. Both tests read `coverage-ledger.md`'s landed copy (*Resolve inputs and
-gate the grounded BRD* step 6a). **Where `coverage-ledger.md` is absent, or present and unreadable, while
+gate the grounded BRD* step 6a), and `claims:` off `brd-link.md` the same way, as the lane reads a
+file this run's handoff does not carry: where the folder holds either and the default branch does
+not, all three are dropped and its landing named, and where either's working copy differs from the
+default branch's and the test fails, §5.2's *landing line* follows the reason. **Where `coverage-ledger.md` is absent, or present and unreadable, while
 that `brd-link.md` claims rows**, neither test can be read: step 8 counts `unallocated` rows and
 states no stop for a ledger it cannot read, and this run never writes the ledger, so a run can reach
 this phase without a readable one. Drop all three options then, report the path, as missing or as unreadable with

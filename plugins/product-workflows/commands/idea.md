@@ -94,11 +94,21 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2 defines — this slice's own
    `coverage-ledger.md` rows narrowed by its `brd-link.md` `claims:`, read out of the ledger file
    and never off a `ledger:` line (§6.1) — exactly as `/product-workflows:update-prd` Phase 0 step 4
-   and `/product-workflows:epics` Phase 0 step 1b read it:
+   and `/product-workflows:epics` Phase 0 step 1b read it: the slice's `brd-link.md` and
+   `coverage-ledger.md`, and the parent's ledger the empty row reads, as `<default-ref>` holds each
+   (§5.2, *The tests are read as the default branch holds the files*), never from the working tree,
+   since that is the copy the stops of the runs the rows name read, and with no `Landed copy:` line.
+   Where `<default-ref>` holds one of the two and the folder's copy differs from it, by
+   `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test — load `phase-handoff` whole for it (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`) — a slice row holding no
+   `prd.md` that names anything but `/create-prd` is followed by `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2's *landing line*, read in that
+   file and printed from that read; on a specs tree that is no git repository, or where
+   `<default-ref>` does not exist, the files are read where they stand, the *not landed* row never
+   matches and no landing line is printed:
 
    | The folder is | `<remedy>` |
    |---|---|
    | a BRD-route slice already holding a `prd.md` | `Its PRD is already authored: revise it with '/product-workflows:update-prd <KEY>'.` |
+   | a BRD-route slice holding no `prd.md`, whose folder holds a `brd-link.md` or a `coverage-ledger.md` that `<default-ref>` does not hold, on a specs tree that is a git repository — tested before every slice row below it | Not `/create-prd`, which stops on it in its *not landed* form (`CREATE_PRD_BRD_NOT_ELIGIBLE`) before reading either test: name each such file by path, as in the folder and not on the default branch, and the landing of the `/product-workflows:brd-split`, `/product-workflows:prd-ground` or `/product-workflows:brd-reconcile` handoff that wrote it; no test is read, so no row below is named |
    | a BRD-route slice holding no `prd.md`, whose `coverage-ledger.md` is **absent**, or present and unreadable, while its `brd-link.md` claims rows | Report `<slice-dir>/coverage-ledger.md` by path, as missing or as unreadable with the read error, and name `/product-workflows:prd-ground <KEY>` as the run whose stop on this slice tells a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair for each — named in the stop's prose, saying that that run stops there by design. This is not an empty gate set — `claims:` names rows and the evidence for judging them is gone — so neither data refusal can be evaluated, and §5.2 forbids resolving it to the empty row's `/brd-split <PARENT-KEY>`, which writes nothing into a slice with a file missing (`/product-workflows:create-prd` Phase 0 step 7 names `/prd-ground` on it too) |
    | a BRD-route slice holding no `prd.md`, whose gate set leaves **no** row `unallocated` **and** at least one `covered-here` | `Its PRD is authored from its BRD: run '/product-workflows:create-prd <KEY>'.` |
    | a BRD-route slice holding no `prd.md`, a gate-set row still `unallocated` | Not `/create-prd`, which raises `CREATE_PRD_BRD_UNALLOCATED`: `Its rows are not all allocated yet: run '/product-workflows:brd-split <KEY>' (allocate-only on a slice; its own Phase 0 stops naming '/product-workflows:prd-ground <KEY>' where this slice's grounding findings do not each carry a verifier verdict), then '/product-workflows:create-prd <KEY>' where that walk leaves a claimed row covered-here.` |

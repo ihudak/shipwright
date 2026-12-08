@@ -308,7 +308,7 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    ```
    CREATE_PRD_BRD_NOT_ELIGIBLE: <path>[ and <path>] are in <SLICE-KEY>'s folder and not on the default branch, so its ledger tests cannot be read (coverage-ledger-format.md §5.2). This run read nothing further and wrote nothing: a PRD is not authored on a slice whose allocation has not landed. Land the /product-workflows:brd-split, /product-workflows:prd-ground or /product-workflows:brd-reconcile handoff that wrote them, then re-run '/product-workflows:create-prd <SLICE-KEY>'. Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, stops here the same way until they land.
    ```
-   `<path>` there is each of the two the folder holds and the default branch does not. **On a specs tree that is no git repository, or where `<default-ref>` does not exist**, there is no other copy: both, and the parent's and the siblings' ledgers, are read where they stand, no line is printed and this stop never fires.
+   `<path>` there is each of the two the folder holds and the default branch does not. **Where a *differs* line was printed for either of the two and refusal 1 or 2 below fires**, the stop ends with §5.2's *landing line*, read in that file and printed from that read, never from memory — `<landing line>` in each form below, a space and that line where it applies and nothing where it does not: the refusal's remedy is the default branch's copy's, and a working copy that already holds what its named run would write, a walk whose handoff is not merged among it, would otherwise send the operator back into that run and this stop again. **On a specs tree that is no git repository, or where `<default-ref>` does not exist**, there is no other copy: both, and the parent's and the siblings' ledgers, are read where they stand, no line is printed, this stop never fires and no landing line is printed.
 
    **The gate set is this slice's own ledger rows, narrowed by its `brd-link.md` `claims:`.** §5
    states eligibility over *its ledger rows*, and on a slice the narrowing does real work rather
@@ -343,7 +343,7 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
 
    **Refusal 1 — a row of the gate set is still `unallocated`.** Stop gracefully:
    ```
-   CREATE_PRD_BRD_UNALLOCATED: <SLICE-KEY>'s coverage-ledger.md still writes `unallocated` on <n> of the <total> requirement rows this slice claims — <[BR#n] list>. coverage-ledger-format.md §5 makes that a hard refusal: the allocation gate was never satisfied, and an unallocated row is neither an implicit `covered-here` nor an implicit `deferred-to` in either direction. Run '/product-workflows:brd-split <SLICE-KEY>' to walk each one to a terminal disposition, then re-run '/product-workflows:create-prd <SLICE-KEY>'.
+   CREATE_PRD_BRD_UNALLOCATED: <SLICE-KEY>'s coverage-ledger.md still writes `unallocated` on <n> of the <total> requirement rows this slice claims — <[BR#n] list>. coverage-ledger-format.md §5 makes that a hard refusal: the allocation gate was never satisfied, and an unallocated row is neither an implicit `covered-here` nor an implicit `deferred-to` in either direction. Run '/product-workflows:brd-split <SLICE-KEY>' to walk each one to a terminal disposition, then re-run '/product-workflows:create-prd <SLICE-KEY>'.<landing line>
    ```
    `/product-workflows:brd-split` is safe to name here **because there is something for it to do**: it is
    the command whose walk exists to move exactly these rows off `unallocated`, and on a slice it runs
@@ -374,11 +374,11 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    saying "the requirements were deferred" of a set holding no requirement would be false twice
    over. Stop as:
    ```
-   CREATE_PRD_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here`, so this slice holds no PRD of its own (coverage-ledger-format.md §5). <where the requirements went, per the row above that matches><on the empty-gate-set row, then §5.2's placed-row line where that row names one, its <re-run> '/product-workflows:create-prd <SLICE-KEY>'>
+   CREATE_PRD_BRD_NOT_ELIGIBLE: no row of <SLICE-KEY>'s coverage-ledger.md that its brd-link.md claims is `covered-here`, so this slice holds no PRD of its own (coverage-ledger-format.md §5). <where the requirements went, per the row above that matches><on the empty-gate-set row, then §5.2's placed-row line where that row names one, its <re-run> '/product-workflows:create-prd <SLICE-KEY>'><landing line>
    ```
    Where the ledger is missing or unreadable while `brd-link.md` claims rows, the stop is instead:
    ```
-   CREATE_PRD_BRD_NOT_ELIGIBLE: <SLICE-KEY>'s brd-link.md claims <n> requirement rows, and its coverage-ledger.md at <path> is <missing | unreadable (<error>)>, so the slice's ledger tests could not be read (coverage-ledger-format.md §5.2). Run '/product-workflows:prd-ground <SLICE-KEY>': it stops on this slice by design, telling a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair for each.
+   CREATE_PRD_BRD_NOT_ELIGIBLE: <SLICE-KEY>'s brd-link.md claims <n> requirement rows, and its coverage-ledger.md at <path> is <missing | unreadable (<error>)>, so the slice's ledger tests could not be read (coverage-ledger-format.md §5.2). Run '/product-workflows:prd-ground <SLICE-KEY>': it stops on this slice by design, telling a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair for each.<landing line>
    ```
 
    **What this stop may offer, and what it may not.** The empty-gate-set case — the table's

@@ -4385,8 +4385,12 @@ this phase offers.
 
 - **`/product-workflows:create-prd <SLICE-KEY>`, `/product-workflows:create-ard <SLICE-KEY>` and
   `/product-workflows:specify <SLICE-KEY>` are offered only where this slice passes its ledger
-  tests** — two tests, both read off `coverage-ledger.md` as this run left it and both owned by
-  `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5: **no** row of
+  tests** — two tests, both read off `coverage-ledger.md` as this run left it, since this run's
+  handoff carries it, and both owned by
+  `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5, with `claims:` read off
+  `brd-link.md`, which that handoff does not carry, as the lane reads such a file — `<default-ref>`'s
+  copy, one the default branch does not hold dropping all three and naming its landing, and one the
+  working copy differs from adding §5.2's *landing line* where a test fails: **no** row of
   this slice's ledger is still `unallocated`, and **at least one** of them is `covered-here`.
   **The rows are this slice's ledger rows, narrowed by its `brd-link.md` `claims:`.** This
   is the same gate set `/product-workflows:create-prd`'s Phase 0 step 7 defines, read the same way — and

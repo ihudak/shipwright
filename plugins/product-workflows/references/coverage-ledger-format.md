@@ -602,13 +602,15 @@ A prefixed tree never reaches this test at all, exactly as it never reaches `wor
 once it has tested all three. The container refusal is the one an offering command remembers,
 because it is usually the one that command took itself; the other two are `/create-prd`'s data refusals — its two stops for the slice's ledger tests (§5), read off the resolved slice's own
 `brd-link.md` and ledger (`commands/create-prd.md` Phase 0 step 7). The second row is the
-precondition the tests are read on (*The tests are read as the default branch holds the files*,
-below), and the rows after it are the tests' five outcomes:
+precondition the tests are read on, the third what a working copy unlike the default branch's adds
+to a failing outcome (*The tests are read as the default branch holds the files*, below), and the
+rows after them are the tests' five outcomes:
 
 | Tested on | Fires when | What `/create-prd` then names |
 |---|---|---|
 | the resolved folder's prefix, or §5.1's evidence where it has none (§5, §5.1) | it is a `BRD-` container | `CREATE_PRD_BRD_NOT_SLICED` — the `PRD-` slices under it, or `/brd-split <BRD-KEY> "<how to cut it>"` where there are none |
 | the slice's `brd-link.md` and `coverage-ledger.md`, against `<default-ref>` | *not landed* — the slice's folder holds one of the two and `<default-ref>` does not, on a specs tree that is a git repository | `CREATE_PRD_BRD_NOT_ELIGIBLE` in its *not landed* form — each such file by path, as in the folder and not on the default branch, and the landing of the `/product-workflows:brd-split`, `/product-workflows:prd-ground` or `/product-workflows:brd-reconcile` handoff that wrote it; no test is read, so no row below is named |
+| the slice's `brd-link.md` and `coverage-ledger.md`, against `<default-ref>` | *differs* — `<default-ref>` holds one of the two the folder holds, and the working copy differs from it, by `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test | nothing in place of an outcome: the tests are read on the default branch's copy, and a row below that fails names, after its remedy, *the landing line* (below) |
 | the gate set | *unallocated* — a row is still `unallocated` | `CREATE_PRD_BRD_UNALLOCATED` — `/brd-split <SLICE-KEY>`, whose walk moves exactly those rows; and beside it, that `/brd-split`'s own Phase 0 gates on this slice's grounding findings each carrying a verifier verdict and stops naming `/prd-ground <SLICE-KEY>` where they do not, so a slice that has only been carved reaches it through `/prd-ground` first |
 | the gate set | *none covered-here, gate set non-empty* — the ledger read, `claims:` naming rows, no row `covered-here` and none `unallocated` (the row above is tested first) | `CREATE_PRD_BRD_NOT_ELIGIBLE` — **no command at all**, and what each row resolved to (§5's table, its last row) |
 | `claims:` | *none covered-here, gate set empty* — `claims:` names no row: a *standing empty child*, whatever the state of its `coverage-ledger.md` — read, absent, or present and unreadable (the converse paragraph below) | `CREATE_PRD_BRD_NOT_ELIGIBLE` — `/brd-split <PARENT-KEY>`, in the form the parent's own ledger decides: `/brd-split <PARENT-KEY> "<how to cut it>"` where it still holds an `unallocated` row (a bare run stops there with `BRD_SPLIT_NEEDS_INSTRUCTION`); the bare `/brd-split <PARENT-KEY>` where it holds none, and beside it, where a sibling has recorded `deferred-to` on a row the parent delegated to it, `/brd-split <PARENT-KEY> "<what to peel off>"`, a run that still offers the keep-or-remove (its Phase 4.5) and can also re-cut that row onto this slice (§3.2), which needs this slice never to have been interviewed and not to be unreconcilable (§3.2) — an unreconcilable slice is no receiver (`commands/brd-split.md` Phase 0 steps 9 and 9a), so this form is named only where this slice's own ledger was read, the one part of that extent a stop can see, and a slice the run then finds unreconcilable for another of §3.2's reasons is named by that run as such; and neither form, the parent's ledger reported by path, where it cannot be read. After the form it names, a stop prints *the placed-row line* below, under its conditions |
@@ -681,7 +683,31 @@ an unmerged branch has not landed, and neither has the slice a carve left there.
 the folder holds: where `<default-ref>` holds none, print `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
 where it holds one the working copy differs from, by `workflows-core:phase-handoff` §3.2's
 *Worktree matches the ref* test, print `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`,
-and the default branch's copy decides. **A file of the two that the folder holds and `<default-ref>`
+and the default branch's copy decides. **A failing outcome read past a *differs* line names the
+landing too.** Where a *differs* line was printed for either of the two and an outcome of the five
+fails, the stop prints *the landing line* after that outcome's remedy — after the placed-row line
+where it prints one — and before its clause on what happens if it is ignored:
+
+`<path>[ and <path>] in <SLICE-KEY>'s folder differ from the default branch's copies, which these tests read: where the working copy holds a /product-workflows:brd-split, /product-workflows:prd-ground or /product-workflows:brd-reconcile run's work not yet on the default branch, land that run's handoff before running anything named here — until it lands, every run that applies these tests reads the default branch's copy, whatever the working copy holds.`
+
+`<path>` is each of the two whose *differs* line was printed. The remedy is the default branch's
+copy's, and a working copy can already hold what the run it names would write — an
+allocate-only `/product-workflows:brd-split <SLICE-KEY>` walk whose handoff is not merged has
+moved the very rows an *unallocated* outcome names, and a re-cut on an unmerged
+`/product-workflows:brd-split <PARENT-KEY>` branch has given a row to a slice the default branch
+still shows claiming none, whose empty-gate-set remedy offers to remove it. Running that remedy
+again changes nothing the stop reads, so the stop would recur until the work lands; and the remedy
+can still be the right one where the working copy holds something else, so the line names the
+landing beside it, never in its place. **Every reader that names what these tests name reads the
+two files as the stops do**, so what it names is what the named run's stop will read: the
+`prd.md` rung of `workflows-core:phase-handoff` §4.4's *The first missing document*, the remedy
+tables of `/product-workflows:update-prd` Phase 0 step 4, `/product-workflows:epics` Phase 0
+step 1b, `/product-workflows:idea`'s `IDEA_NOT_AN_IDEA_FOLDER` and `/product-workflows:prd-proposal`
+Phase 0 step 5, and the slice offers the BRD-route lane of `workflows-core:next-phase-offer` conditions,
+save a file the offering run's own handoff carries, which reaches the default branch with that
+handoff and is read as that run left it — each naming a file the folder holds and `<default-ref>`
+does not by its landing, in place of what a test would name, and printing the landing line where it
+applies. **A file of the two that the folder holds and `<default-ref>`
 does not leaves the tests unread** — the table's *not landed* row, tested after the container
 refusal and §5.3's stop, which read the folder's own files, and before the five outcomes: the run
 stops under its `*_BRD_NOT_ELIGIBLE` token in the *not landed* form, which names each such file by
@@ -701,7 +727,8 @@ next gate stops on it (`workflows-core:phase-handoff` §3.3's row G).
 run has a deliverable, a branch or a handoff, so there is no `Phase handoff:` outcome line for a
 clause to resolve from. The waits the placed-row line prints (above) are for the named runs' own
 handoffs, or their files where no handoff can be made, not such a clause, and the *not landed*
-form's landing is another run's handoff, named as its remedy, not such a clause either.
+form's landing and the landing line's are another run's handoff, named as a remedy, not such a
+clause either.
 
 **`<PARENT-KEY>` is read, never derived.** It is the `parent:` field of the same copy of
 `brd-link.md` the `claims:` list came from, the default branch's where the tests read it there
