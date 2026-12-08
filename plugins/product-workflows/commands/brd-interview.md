@@ -289,9 +289,12 @@ and nothing downstream can tell the difference afterwards.
 6. **Gate the grounding deliverable on main.** This command **consumes** a `$SPECS_PATH` deliverable
    it did not write, so per `workflows-core:phase-handoff` §5 rule 2 it executes
    `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here, before anything else reads a file. Execute it against the resolved
-   folder's `grounding/code-grounding.md` — the same file `/brd-split` gates, and for the same reason:
-   every deliverable one `handoff-to-main` run stages lands in a single commit, so its presence
-   on `origin/<default>` implies `grounding/design-grounding.md` and `brd-link.md` merged with it — **That implication holds for a full `/prd-ground` run and not for a `--no-code` one**, whose `deliverable_paths` is `grounding/design-grounding.md` alone and lands in its own later commit — so a BRD can legitimately have `code-grounding.md` merged and `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from this gate: it reads them only as `<default-ref>` holds them (step 6a). And
+   folder's `grounding/code-grounding.md` — the same file `/brd-split` gates. A `--no-code`
+   `/prd-ground` run's `deliverable_paths` is `grounding/design-grounding.md` alone, landing in its
+   own later commit, so a BRD can legitimately have `code-grounding.md` merged and
+   `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from
+   this gate: it gates them in their own right, with the code findings, at this step's end (*Then
+   the design findings*). And
    `/prd-ground`'s own gate on `coverage-ledger.md` had already run before those findings existed at
    all. Map the §3.7 return by `stopped` first: any stopping row → stop, naming the concrete branch/PR
    state it reports; `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message;
@@ -409,23 +412,36 @@ and nothing downstream can tell the difference afterwards.
        Where `<PARENT-KEY>`'s own `coverage-ledger.md` cannot be read, the stop names neither `/brd-split` form: replace its text from `Re-run /product-workflows:brd-split on <PARENT-KEY>` to the end exactly as `/product-workflows:prd-ground` Phase 0 step 8 replaces its own copy's, since which form runs is that ledger's to say. Where this slice's own `coverage-ledger.md` is missing or cannot be read, drop and replace as that step does for its own copy, since a run on the parent marks such a slice unreconcilable and offers it no row.
        Otherwise:
        `BRD_INTERVIEW_EMPTY_INVENTORY: <BRD-KEY> is a slice of <PARENT-KEY> and its inventory holds no [BR#n] row — it claims nothing, so there is nothing to ground and nothing to decide. Do not run /product-workflows:prd-ground, and do not run /product-workflows:brd-intake on a slice; it has no source document of its own. Re-run /product-workflows:brd-split on <PARENT-KEY>: either way it resolves every standing empty child, so it will offer to remove this slice or to keep it against its recorded reason. Which form to type depends on that parent's own ledger. Where it still holds an unallocated row, the run walks it too and will offer covered-by against this slice — and a run with rows still to place needs a slicing instruction to group them, so type '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'. Where no row is left unallocated, the bare '/product-workflows:brd-split <PARENT-KEY>' is the run, and removing this slice or keeping it against a recorded reason is the whole of what it offers here. Adding an instruction to that same run, '/product-workflows:brd-split <PARENT-KEY> "<what to peel off>"', can additionally re-cut onto this slice a row the parent delegated to a sibling that has since recorded it will not build it — the one case, apart from the key repair a removal performs, in which /brd-split re-allocates a row already carrying a fate, and the only third thing that can change this slice's state. That third one is not guaranteed to be on offer: it needs such a row to exist, and it needs this slice never to have been interviewed, so a slice emptied after its own interview can only be removed or kept.`
+   **Then the design findings.** Once the code findings' gate has let the run on, and where the
+   folder holds `grounding/design-grounding.md`, execute `require-on-main` against it too — the
+   second artifact of this step's gate, so that both grounding files come from the copy one gate's
+   result picks: on a branch of the run's own that amends both, the branch's copy of each. Map the
+   §3.7 return by `stopped` first: any stopping row → stop as on the code findings, naming this file
+   and the concrete branch/PR state it reports; `pass`, `pass_amending` (printing the §3.3 row-B
+   message) and `unmanaged` → every later read of the design findings is of the file where it
+   stands, as the gate passed it; `absent` (row F — in the folder and on no ref) → **read it
+   nowhere**, printing `grounding/design-grounding.md is in <BRD-dir> and on no branch — not read;
+   merge it first for this run to read it`, and go on: the design findings are optional evidence,
+   which a grounding run given `--no-design` never writes, and no consumer makes an optional input a
+   prerequisite of its own accord (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no
+   ref answers no question. A folder holding no design-grounding file has nothing to gate or read.
 6a. **Make the landed copies of what this run reads and never writes, before anything reads them.**
-   `grounding/design-grounding.md`, `brd/brd-inventory.md` and `coverage-ledger.md` are
-   `/product-workflows:prd-ground`'s and `/product-workflows:brd-split`'s deliverables: this run
-   answers `[G]` questions from the design findings, takes its claim list from the inventory and its
-   allocation from the ledger, writes none of them, and step 6's gate covers none of them — the
-   design findings can land in a `--no-code` run's own later commit (step 6). **Every read of the
-   three from here on — steps 7 to 9's, the lineage record's, every question source's and every later
-   phase's — is of the file's landed copy, which this step settles, never of the working copy**, and
-   one with no landed copy is read nowhere: a `[DG#n]` only the working tree holds answers no
-   question. The reads before this step are of the folder's own files, by design: step 5b's test of
-   which of them the folder holds, which says what kind of folder this is, and step 6's row-F split,
-   which chooses the stop.
-   **On a specs tree that is no git repository** there is no other copy: each of the three the
+   `brd/brd-inventory.md` and `coverage-ledger.md` are `/product-workflows:brd-split`'s and
+   `/product-workflows:prd-ground`'s deliverables: this run takes its claim list from the inventory
+   and its allocation from the ledger, writes neither, and step 6's gate covers neither. **Every read
+   of the two from here on — steps 7 to 9's, the lineage record's, every question source's and every
+   later phase's — is of the file's landed copy, which this step settles, never of the working
+   copy**, and one with no landed copy is read nowhere. The reads before this step are of the
+   folder's own files, by design: step 5b's test of which of them the folder holds, which says what
+   kind of folder this is, and step 6's row-F split, which chooses the stop.
+   **On a specs tree that is no git repository** there is no other copy: each of the two the
    folder holds is its own landed copy, read where it stands, and nothing else in this step runs —
    no directory, no line printed, no stop.
+   **Where this step runs again in the same run** — step 8a's row-C repair runs this phase again
+   from step 6 — first remove the directory its earlier pass made,
+   `command rm -rf -- "<the path mktemp printed then>"`, so a run leaves no directory behind.
    **On a git tree**, make a directory with `command mktemp -d -t brd-interview-landed-XXXXXX`, and
-   for each of the three that `<default-ref>` holds — `git -C "$SPECS_PATH" cat-file -e
+   for each of the two that `<default-ref>` holds — `git -C "$SPECS_PATH" cat-file -e
    "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` —
    write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to `<path>` under
    that directory, creating its parent directories first: that file is its landed copy. Then, for
@@ -527,16 +543,17 @@ and nothing downstream can tell the difference afterwards.
 8b. **Record and check lineage, before step 9 reads.** Execute `Skill(skill: "workflows-core:reference", args: "document-lineage record")`
     §5 step 1, capturing what the register's decisions are taken against
     (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1, *The lineage frontmatter*):
-    this folder's `grounding/code-grounding.md` `--from-disk`, where it is on disk, and its
-    `grounding/design-grounding.md` and `brd/brd-inventory.md` `--from-ref`, each where step 6a made
-    a landed copy of it — on a specs tree that is no git repository, `--from-disk`, each where it is
-    on disk. **Only this folder's own files**: never the parent's
+    this folder's `grounding/code-grounding.md` and `grounding/design-grounding.md` `--from-disk`,
+    each where step 6's gate on it returned `pass`, `pass_amending` or `unmanaged` — the copy every
+    later read takes — and its `brd/brd-inventory.md` `--from-ref`, where step 6a made a landed copy
+    of it, or, on a specs tree that is no git repository, `--from-disk`, where it is on disk.
+    **Only this folder's own files**: never the parent's
     defect log, inventory or ledger, a sibling's ledger, question set or reconciliation record, or a
     prerequisite's register or reconciliation record, which step 9 reads as context (`workflows-core:document-lineage` §4);
     nor `decisions.md`, `interview/` or `code-defect-log.md`, which this run writes. Then execute
     `Skill(skill: "workflows-core:reference", args: "document-lineage upstream-check")` §6 with
-    `docs` = `grounding/code-grounding.md` where step 6 returned `pass` or `pass_amending`, and
-    `grounding/design-grounding.md` where `<default-ref>` holds it; and `output` = `decisions.md` where it is
+    `docs` = `grounding/code-grounding.md` and `grounding/design-grounding.md`, each where step 6's
+    gate on it returned `pass` or `pass_amending`; and `output` = `decisions.md` where it is
     on disk. The check walks each grounding file's own record up to the inventory, so grounding built
     from an inventory a later `/product-workflows:brd-split` re-cut asks before this run decides
     anything against it. **The register's own links are never asked about**: grounding that moved
@@ -600,9 +617,9 @@ and nothing downstream can tell the difference afterwards.
       run, and the Final report's items from Phases 0 to 9 are read from
       `<folder>/scratch/p9/report.md`;
     - `p9-write` reads `none` — go on.
-9. **Read the inputs the rest of the run works from**, from the resolved folder — the code findings
-   as step 6's gate passed them, the design findings, the inventory and the ledger from step 6a's
-   landed copies, and the rest where they stand: every verified
+9. **Read the inputs the rest of the run works from**, from the resolved folder — the code and
+   design findings as step 6's gate passed them, design findings it found on no ref read nowhere;
+   the inventory and the ledger from step 6a's landed copies; and the rest where they stand: every verified
    `[CG#n]`/`[DG#n]` with its `verdict`, `evidence`, `control` where it carries one, `horizon` and
    verifier `outcome` (`workflows-core:grounding-format` §2, §2.2, §3, §5); `brd/brd-inventory.md`'s `[BR#n]` rows; `coverage-ledger.md`;
    `brd-link.md` (its `parent:` and any `depends-on:`); and, when they already exist, `decisions.md`,
@@ -612,7 +629,8 @@ and nothing downstream can tell the difference afterwards.
    `brd/brd-inventory.md` and `coverage-ledger.md` — and, from there, the `coverage-ledger.md` of each
    slice under the parent, **this one included**, that ledger records `covered-by` against a row an
    open requirement defect joins — the row its entry is raised on, or one its entry names — which is
-   how that source tells a live row from a settled one. **Read as *sibling* slices it is the wrong
+   how that source tells a live row from a settled one: this slice's own from step 6a's landed copy,
+   and each other slice's read as landed, as below. **Read as *sibling* slices it is the wrong
    set**, and on a parent carrying one slice it is the empty one: the source's own tests
    (*Round 1 is generated from the grounding*) say *any slice under the same parent, this one
    included*, and a run that dropped its own ledger from the input would answer every one of them
@@ -646,14 +664,25 @@ and nothing downstream can tell the difference afterwards.
    beside this one — each with the `interview/round-<N>.md` files beside it, through which §8 reads
    it; and every markdown file under each `bundle-*/` directory of this BRD's folder,
    which say which held `[C]` a package has already carried. A register or a bundle file that exists
-   and cannot be read is reported now, by path. **Every other slice's question set and register
-   this step reads, and the round records read beside each, are read as landed**: as `<default-ref>`
-   holds each, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output where
-   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, with step 6a's
-   `Landed copy:` line where `<default-ref>` holds none and the folder does, or where the working copy
-   differs; one `<default-ref>` does not hold is read as absent; and, on a specs tree that is no git
-   repository, each is read where it stands. So an answer this run applies from another slice's
-   decision, and a defect it counts as asked there, rest on what has landed. This slice's own
+   and cannot be read is reported now, by path. **Every other slice's question set, register and
+   coverage ledger this step reads, and the round records read beside each, are read as landed**:
+   as `<default-ref>` holds each, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard
+   output where `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0,
+   with step 6a's `Landed copy:` line where `<default-ref>` holds none and the folder does, or where
+   the working copy differs; one `<default-ref>` does not hold is read as absent; and, on a specs
+   tree that is no git repository, each is read where it stands. **The round records are those
+   `<default-ref>` holds**, listed by
+   `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`, `<dir>`
+   that slice's folder relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's
+   class before anything is read through it, or, on a specs tree that is no git repository, those
+   its folder holds. **The slices under the parent are those either copy holds**: the parent test
+   above run on the folders the working tree holds and on those `<default-ref>` holds — listed by
+   `git -C "$SPECS_PATH" ls-tree -z -d --name-only "<default-ref>" -- "<parent-dir>/"`,
+   `<parent-dir>` the parent's folder relative to `$SPECS_PATH`, each name held to that class, and
+   each such folder's `brd-link.md` read as landed — so a slice that has landed and
+   is missing from a checkout cut before it did is read all the same. So an answer this run applies
+   from another slice's decision, a defect it counts as asked there and a row it counts as live
+   there rest on what has landed. This slice's own
    register, round records, question set and code-defect log are this run's working state, which it
    writes, and are read where they stand. **Where fact `p0-read-date` is unset, set it to
    today's date, `<YYYYMMDD>`** — held by the run where the run folder is unavailable — so that it
@@ -1247,7 +1276,8 @@ numbered and addressed, and which round a question belongs in — binds that set
 one generated here.
 
 **Scope the set to the rows this BRD is answerable for, before generating anything.** Read
-`<BRD-dir>/coverage-ledger.md` and take the rows whose `disposition` is `covered-here`,
+`<BRD-dir>/coverage-ledger.md` — its landed copy (*Resolve inputs and gate the grounded BRD* step
+6a), as every read of it in this run is — and take the rows whose `disposition` is `covered-here`,
 `deferred-to`, `rejected` or `superseded-by`, **less every orphan row** — a ledger row for a
 `[BR#n]` this slice's `brd-link.md` `claims:` no longer names (`coverage-ledger-format.md` §2's
 term). **A row `covered-by: <OTHER-KEY>` is out of scope as a subject**: §3 of
@@ -1410,7 +1440,8 @@ would have to state:
   that row is one the entry names anyway. **Ownership is decided over the live ones only.** A row
   the defect joins is **live** where the parent's `coverage-ledger.md` records it `covered-by` a
   slice and that slice records it `covered-here` or `deferred-to` in its own ledger — read one hop,
-  from each such slice under the same parent, this one included. The defect is **owned** by the
+  from each such slice under the same parent, this one included, each ledger as *Resolve inputs and
+  gate the grounded BRD* step 9 reads it. The defect is **owned** by the
   slice holding the **lowest-numbered live row** it joins. A row the parent never delegated (no
   `covered-by`), or whose owning slice records it `rejected` or `superseded-by`, is not live.
   **Where no row it joins is live, the defect's carrier owns it** — the slice holding the
@@ -1741,7 +1772,8 @@ Only an answer to a question that puts such a record again re-decides it
 register (§8) — a decision of this register, named by its bare id, or, named in the cross-BRD form
 `<BRD-KEY>/<id>`, of the register of a sibling slice or a `depends-on:` slice whose key is
 `<BRD-KEY>`, read as *Resolve inputs and gate the grounded BRD*, step 9, reads it: as landed,
-through §8, with that slice's round records as landed too. **Named in the cross-BRD form, its basis has
+through §8, with the round records `<default-ref>` holds for that slice, listed and read as that
+step lists and reads them. **Named in the cross-BRD form, its basis has
 moved too where that decision reads `decided` again but carries a `Reopened <YYYYMMDD>:` paragraph
 dated on or after the date the record was applied** — the date its `argumentation` opens with,
 `Applied from <BRD-KEY> <its id> on <YYYYMMDD>:` (*Write the register and the round record*), a
@@ -2278,7 +2310,8 @@ made again. Otherwise, in order:
      `recommended` is one of them, beside a `reason` that is not empty, or `""` on a `V` entry;
    - **its `why` is checked** (`workflows-core:question-budget` §4: every claim a question makes
      about a `[BR#n]`, a finding or the code is checked before the question is written). Each fact
-     it states about a row is read against that row's text in `brd/brd-inventory.md`, and each fact
+     it states about a row is read against that row's text in `brd/brd-inventory.md`'s landed copy
+     (*Resolve inputs and gate the grounded BRD* step 6a), and each fact
      about a finding or the code against the findings its covered questions carry, by their verdict
      and evidence in the grounding files. An entry whose `why` those sources contradict is left
      out. Where its `why` states no such fact, or one those sources cannot settle, a `V` entry is
@@ -4435,7 +4468,8 @@ left to read: the slice is PRD-eligible where at least one row of the gate set
 `brd-link.md` `claims:`, so an orphan row reading `covered-here` never counts — is `covered-here`,
 and not eligible where none is — a slice whose `claims:` names no row included, its gate set being
 empty whether or not its ledger file exists or can be read (§5.2). *The landed condition* is read
-only on an eligible slice. **Where `coverage-ledger.md` is absent, or present and unreadable, while
+only on an eligible slice. Both tests read `coverage-ledger.md`'s landed copy (*Resolve inputs and
+gate the grounded BRD* step 6a). **Where `coverage-ledger.md` is absent, or present and unreadable, while
 that `brd-link.md` claims rows**, neither test can be read: step 8 counts `unallocated` rows and
 states no stop for a ledger it cannot read, and this run never writes the ledger, so a run can reach
 this phase without a readable one. Drop all three options then, report the path, as missing or as unreadable with
@@ -4768,7 +4802,8 @@ record whose successors confirmed it, which raised nothing; the count of decisio
 (`decision-register-format.md` §1); whether the round closed or stays open, and what it is waiting on;
 the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line (`workflows-core:phase-handoff` §4.1); the
 `Specs repo:` outcome line (`workflows-core:specs-repo-git` §6); the next-step recommendation; and end with the
-ledger line, read fresh from the (unmodified-by-this-run) `coverage-ledger.md`, exactly per
+ledger line, read from `coverage-ledger.md`'s landed copy (*Resolve inputs and gate the grounded
+BRD* step 6a), which this run never modifies, exactly per
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6:
 
 ```

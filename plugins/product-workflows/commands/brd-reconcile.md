@@ -197,7 +197,7 @@ leaves ungated — and re-gating each write would re-ask a question already answ
 - `id`: the id the `- **Frozen:**` entry gives;
 - `statement`, `chosen`, `argumentation` and `contract_source`, from the entry of the contract-answer record the pass is over that sits under the heading of the question the `- **Frozen:**` entry answers: its `- **Statement:**` value; its `- **Chosen:**` value, qualified as `options_considered` is, or, where that reads `outside the options`, `outside the options: ` followed by the passage; the passage in its fence, verbatim, and nothing else; and its `- **Document:**` value, its `- **Version or date:**` value — `""` where that reads `none stated` — and its `- **Location:**` value, in that order;
 - `options_considered`, `evidence`, `defects`, `settles`, `altitude` and `round`, from that question's entry in `interview/customer-questions.md`, as that phase's table takes each: the options listed under the question, `["yes", "no"]` where none is listed, a `[BR#n]` this slice does not claim written `<PARENT-KEY> [BR#n]`; the ids on its `- **Findings:**` line, `[]` where it reads `none`; no `defects` field; the ids on its `- **Requirement defect:**` lines, and no `settles` field where it has none; its `- **Altitude:**` value; and the round its heading names;
-- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it as `<default-ref>` holds that file — the copy that phase reads (Phase 0 step 7b) — or, on a specs tree that is no git repository, as it now stands — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
+- `status` and `conditional_on`: the will-change rule tested on that `evidence` as that phase tests it, each finding read in the grounding file that holds it, in the copy that phase reads — the file where it stands, as Phase 0 step 6d's grounding gate passed it, which in contract mode runs before this test, and none that gate found on no ref — `status: decided` and no `conditional_on` where the rule does not fire, and otherwise what that phase's resolution writes;
 - `taken: contract`, `consumed_by: none`, and no `applied_from`.
 
 A value that differs, a field the record carries that this list does not give it, or one the list gives that it lacks, and the record fails. So does one for which any source cannot give its value mechanically: no entry of the contract-answer record under that heading; a question entry with no `- **Findings:**` or no `- **Altitude:**` line, written before 3.7.0, whose values that phase reads from its prose or decides; one naming a `[CDF#n]` anywhere, whose `defects` that phase would read from its prose; options it does not list as that phase reads a list; or a finding of the `evidence` that no grounding file holds. A record that fails takes none of its lines, nor any line the list of lines a pass records writing takes on its account.
@@ -688,7 +688,28 @@ EOF
    loop, and never take an answer for a state the gate did not find. *Cancel* stops the run before
    anything is written: `BRD_RECONCILE_PARENT_LOG_UNSETTLED: <path> — <what the gate reported>.
    Settle it, then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
-6d. **Gate what this run writes into in its own folder, before anything is written.** *Freeze the
+6d. **Gate what this run reads and writes in its own folder, before anything is written.**
+   **The grounding first.** *Freeze the customer decisions* tests the will-change rule on each
+   finding's `horizon`, and *Contract mode*'s field test re-derives what that freeze wrote, each in
+   the grounding file that holds the finding — `/product-workflows:prd-ground`'s deliverables, which
+   this run never writes. So that both come from the copy the gates' results pick — on a branch of
+   the run's own that amends both, the branch's copy of each — execute `require-on-main`
+   (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against
+   `grounding/code-grounding.md`, then `grounding/design-grounding.md`, each where it is on disk: in
+   review mode here, and in contract mode at the start of *Contract mode*'s gate — once the passes
+   the run adopts are found and before anything there is tested, since its field test reads the
+   findings — and not again here. Map each return by `stopped` first: `pass`, `pass_amending`
+   (printing the §3.3 row-B message) and `unmanaged` → every later read of that file is of it where
+   it stands, as the gate passed it; `absent` (row F — in the folder and on no ref) → **read it
+   nowhere**, printing `<path> is in <BRD-dir> and on no branch — not read; merge it first for this
+   run to read it`, and go on — a `--sent` slice may never have been grounded, so grounding is no
+   prerequisite (`workflows-core:phase-handoff` §5 rule 3), and a finding read nowhere is one no
+   grounding file holds; any stopping row → collect the file with the state the gate reported, gate
+   the other, and stop once, before anything is written, naming each collected file folder-relative:
+   `BRD_RECONCILE_GROUNDING_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, with what the gate reported>. This run tests the customer's answers against the slice's grounding findings, and reads them only as they are on <default> or on this run's own branch, so it reconciled nothing and wrote nothing. Land what is there first — a /product-workflows:prd-ground run's handoff, or an edit by hand — by merging the pull request its run opened, or, where none was opened, by committing it and landing it on <default> yourself; then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
+   A run that adopts a stopped run's pass gates the grounding all the same: this run writes nothing
+   there, so nothing there is that run's.
+   **Then what this run writes into.** *Freeze the
    customer decisions* writes into `decisions.md`, `interview/customer-questions.md` and the round
    records `/product-workflows:brd-interview` wrote and handed off, and *Resolve the defects the
    review settled* and *Update the coverage ledger* into `coverage-ledger.md`, each written over as
@@ -700,12 +721,37 @@ EOF
    alone, *Contract mode*'s gate having gated the other three — each where it is on disk, since a
    slice never interviewed holds no question set and no round, and a `--sent` run admits one (step
    2). Map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message)
-   and `unmanaged` → go on; any stopping row, or `absent` (row F), → stop on that file, before
-   anything is written, naming the concrete branch, pull request or repository state the gate
-   reported:
-   `BRD_RECONCILE_NOT_ON_MAIN: <path> — <what the gate reported>. This run writes into the slice's question set, round records, register and coverage ledger, and only once they are on <default>. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:prd-ground or /product-workflows:brd-split run, each of which writes this ledger; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, by committing it and landing it on <default> yourself; then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
-   **A run that adopts a stopped run's pass gates none of them here**: in review mode none of the
-   four, and in contract mode not the ledger, the other three being *Contract mode*'s gate's to
+   and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on
+   no ref), → collect the file with the state the gate reported, and go on to the next, **so every
+   file is gated before the run stops** and one stop names them all. Where any was collected, stop
+   once, before anything is written:
+   `BRD_RECONCILE_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, folder-relative, with what the gate reported>. This run writes into the slice's question set, round records, register and coverage ledger, and only once they are on <default>, so it reconciled nothing and wrote nothing. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:prd-ground or /product-workflows:brd-split run, each of which writes this ledger; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, <landing>; then re-run /product-workflows:brd-reconcile <BRD-KEY> with the same arguments.`
+   **`<landing>`, and the commands beneath the stop.** Where row F collected no file, `<landing>`
+   reads `by committing it and landing it on <default> yourself`, and no command is printed. Where
+   it collected any — files in the folder and on no ref, which a declined handoff or an edit by hand
+   leaves — the stop prints the commands that land them, on lines of their own beneath the message,
+   in the form the HEAD test selects, made before it prints as `workflows-core:phase-handoff`
+   §4.4's row F makes it for a stop that lands several files: on each such file,
+   `git -C "$SPECS_PATH" cat-file -e "HEAD:./<file>" 2>/dev/null`, `<file>` its path relative to
+   `$SPECS_PATH`, exit 0 where HEAD holds it; the stop names each such file `on no ref`, and
+   `committed on <branch>` beside it where HEAD holds it. **Where HEAD holds none of them**,
+   `<landing>` reads `by committing and merging <those files> with the commands printed beneath this
+   message, then opening a pull request from <new-branch> into <default> and merging it`, and the
+   commands are step 6's uncommitted form's four — its `switch`, `add -f`, `commit` and `push`,
+   under that form's slot rules, its no-`origin` merge included — over those files alone, no
+   `brd-link.md` joining them, the commit message `"<BRD-KEY> interview records and ledger"`.
+   **Where HEAD holds all of them, or some**, the commands are those step 6's committed form prints,
+   under its slot rules — §4.4's row F's for a file HEAD holds, the `add -f` and `commit` for the
+   files HEAD lacks opening them on row F's *some*, under the same commit message — and `<landing>`
+   reads `by landing <branch> with the commands printed beneath this message, then opening a pull
+   request from <branch> into <default> and merging it, or merging the one already open from
+   <branch>`, changed on the same tests and in the same way as step 6's committed form changes its
+   sentences: on a local `<default>`, where the repository has no `origin`, and where the reads row
+   F names select no command, when none is printed. On a read-only specs mount (§3.6) every command
+   names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is
+   read-only, as §4.4 words it.
+   **A run that adopts a stopped run's pass gates none of the files it writes into here**: in
+   review mode none of the four, and in contract mode not the ledger, the other three being *Contract mode*'s gate's to
    take by its field test. Review mode has no field test (*The passes a re-run adopts*), and not
    every move a pass makes in the ledger is on a line of that pass — a `deferred-to` *Update the
    coverage ledger* writes is on none — so no test can tell what the stopped run wrote into these
@@ -741,25 +787,23 @@ EOF
     *The lineage frontmatter*), and a register this run creates stays unrecorded until that command
     stamps it. Its error tokens are `BRD_RECONCILE_LINEAGE_FAILED` and
     `BRD_RECONCILE_UPSTREAM_STALE`.
-7b. **Make the landed copies of what this run reads and never writes, before step 8 reads.**
-    `grounding/code-grounding.md`, `grounding/design-grounding.md` and `brd/brd-inventory.md` are
-    `/product-workflows:prd-ground`'s and `/product-workflows:brd-split`'s deliverables: this run
-    reads their findings' `horizon` for the will-change rule and their `[BR#n]` rows for every
-    requirement a review row or a record names, writes none of them — *Apply the required
-    corrections* refuses an edit under `grounding/` and to an inventory row — and no gate above
-    covers them. **Every read of the three from here on — step 8's and every later phase's, save *The
-    stale cross-reference sweep*'s, which reads every file under the parent as the tree holds it to
-    find what still asserts a superseded position — is of the file's landed copy, which this step
-    settles, never of the working copy**, and one with no landed copy is read nowhere.
-    **On a specs tree that is no git repository** there is no other copy: each of the three the
-    folder holds is its own landed copy, read where it stands, and nothing else in this step runs —
+7b. **Make the landed copy of what this run reads and never writes, before step 8 reads.**
+    `brd/brd-inventory.md` is `/product-workflows:brd-split`'s deliverable: this run reads its
+    `[BR#n]` rows for every requirement a review row or a record names, never writes it — *Apply the
+    required corrections* refuses an edit to an inventory row — and no gate above covers it. **Every
+    read of it from here on — step 8's and every later phase's, save *The stale cross-reference
+    sweep*'s, which reads every file under the parent as the tree holds it to find what still asserts
+    a superseded position — is of its landed copy, which this step settles, never of the working
+    copy**, and with no landed copy it is read nowhere.
+    **On a specs tree that is no git repository** there is no other copy: the inventory, where the
+    folder holds it, is its own landed copy, read where it stands, and nothing else in this step runs —
     no directory and no line printed.
     **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and
-    for each of the three that `<default-ref>` holds — `git -C "$SPECS_PATH" cat-file -e
+    where `<default-ref>` holds the inventory — `git -C "$SPECS_PATH" cat-file -e
     "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` —
     write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to `<path>` under
-    that directory, creating its parent directories first: that file is its landed copy. Then, for
-    each the folder holds: where `<default-ref>` holds none, print `Landed copy: <path> is not on the
+    that directory, creating its parent directories first: that file is its landed copy. Then, where
+    the folder holds it: where `<default-ref>` holds none, print `Landed copy: <path> is not on the
     default branch — not read; merge it first for this run to read it`; where it holds one the
     working copy differs from — where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints
     nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and where it
@@ -778,8 +822,15 @@ EOF
     standard output, where `cat-file -e` above exits 0, with the same `Landed copy:` line where
     `<default-ref>` holds none and the folder does, or the working copy differs; and, on a specs tree
     that is no git repository, where it stands. One `<default-ref>` does not hold is read as absent.
+    A register read so is read through `decision-register-format.md` §8 with the round records
+    `<default-ref>` holds beside it, listed by
+    `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`, `<dir>`
+    its folder relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's class
+    before anything is read through it — or, on a specs tree that is no git repository, with those
+    its folder holds.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
-   to 6d gated, as those gates passed them; the three step 7b names, from their landed copies; and
+   to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
+   no ref read nowhere; the inventory, from step 7b's landed copy; and
    the rest where they stand, none of which this run gates (on a `--sent` run step 6 gated no
    package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a
@@ -876,9 +927,11 @@ routing is allowed to risk.
 
 **The passes this run adopts are found next, before the gate**, as *The passes a re-run adopts* sets out for both modes — its *An unfinished pass is found before the first gate* applied here, the contract-answer record standing for the review: the gate below reads what those passes wrote, and *Freeze the customer decisions* opens this run's pass adopting them.
 
-Then execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on; any stopping row, or `absent` (row F), → stop on that file, before anything is written, naming the concrete branch, pull request or repository state the gate reported:
-`BRD_RECONCILE_CONTRACT_NOT_ON_MAIN: <path> — <what the gate reported>. Contract mode writes into the interview's question set, round records and register, and only once they are on <default>. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, by committing it and landing it on <default> yourself; then re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract[ @<record>]'.`
-The bracketed part is printed, `<record>` being the record `@<record>` names, on a run given one, and dropped on any other. Where that test ran on `<path>` and did not take it, the stop says after that message what it could not take, in the words that section gives.
+**Then the grounding**, gated as Phase 0 step 6d's *The grounding first* says, with its stop and its `absent` reading, before anything below is tested: the field test of what those passes wrote re-derives the freeze's `status` from the findings' `horizon`, so it reads them in the copy that gate passes.
+
+Then execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against `interview/customer-questions.md`, then `decisions.md` where it is on disk, then every `interview/round-<N>.md`, in that order — save a file the test of what those passes wrote takes (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*) — and map each return by `stopped` first: `pass`, `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → go on to the next; any stopping row, or `absent` (row F — in the folder and on no ref), → collect the file with the state the gate reported, and go on to the next, **so every file is gated before the run stops** and one stop names them all. Where any was collected, stop once, before anything is written:
+`BRD_RECONCILE_CONTRACT_NOT_ON_MAIN: <BRD-KEY>'s <each collected file, folder-relative, with what the gate reported>. Contract mode writes into the interview's question set, round records and register, and only once they are on <default>, so it recorded nothing and wrote nothing. Land what is there first, whichever wrote it — a /product-workflows:brd-interview round; a /product-workflows:create-prd run that recorded a new [AS#n] in decisions.md; an earlier /product-workflows:brd-reconcile run on this slice; a sibling slice's /product-workflows:brd-reconcile, whose propagation sweep writes into this register; or an edit by hand — by merging the pull request its run opened, or, where none was opened, <landing>; then re-run '/product-workflows:brd-reconcile <BRD-KEY> --contract[ @<record>]'.`
+`<landing>`, and the commands printed beneath the stop over the files row F collected, are Phase 0 step 6d's, the commit message `"<BRD-KEY> interview records"`. The bracketed part is printed, `<record>` being the record `@<record>` names, on a run given one, and dropped on any other. Where that test ran on a collected file and did not take it, the stop says after that message, for each such file, what it could not take, in the words that section gives.
 
 **Before the walk.** *Confirm every candidate*'s *A re-run never re-asks what an earlier pass over the same review already settled* applies as written to a `@<record>` run's entries, the contract-answer record standing for the review; the passes the run adopts were found before the gate (*The passes a re-run adopts*).
 
@@ -2089,8 +2142,8 @@ this phase writes is written `decided` — a new `[CD#n]`, and an `open` one thi
 test its `evidence` list against `decision-register-format.md` §6, by the test
 `/product-workflows:brd-interview`'s *The will-change rule* phase applies and by no other: it fires
 when *every* finding in the list carries `horizon: will-change` (`workflows-core:grounding-format`
-§5), read off each finding in the grounding file that holds it, from that file's landed copy (Phase
-0 step 7b). It does **not** fire on a list
+§5), read off each finding in the grounding file that holds it, in the copy Phase 0 step 6d's
+grounding gate passed, a file it found on no ref read nowhere. It does **not** fire on a list
 holding one `current` finding beside `will-change` ones — the `current` finding is ground that
 holds — nor on `evidence: []`, which rests on no `will-change` finding either (§6). **The customer
 answered; the ground under the answer is about to move**, and a customer's authority does not make a
@@ -3054,7 +3107,8 @@ that withdrew it — and on every run while a defect it cites is owed, by the sa
   allocates nothing (*Update the coverage ledger*). A row reading any other value is done, and no
   write is made to it.
 - **Siblings.** No other slice under the same parent — a folder directly under the parent's whose
-  `brd-link.md` names the parent's key as its `parent:` — holds an open span on the requirement in
+  `brd-link.md` names the parent's key as its `parent:`, in either copy, as *The propagation
+  sweep*'s sibling source finds them — holds an open span on the requirement in
   which a ground stands, by the test above run on that slice's own reconciliation records and its own
   `decisions.md` twice, read as landed (Phase 0 step 7b) and as the working tree holds them, a
   ground standing in either standing — a ground landed that this checkout lacks, and one this
@@ -3487,14 +3541,21 @@ satisfied, with a dropped class left unsearched.
    because this relation *is* listed in this BRD's own folder — which is exactly why it was missed:
    the paragraph above defines a dependent as something that declares itself, and a child is
    carved with `parent:` and `claims:` and no `depends-on:` naming the BRD it was carved from.
-3. **Sibling slices applied from this one — a read of the parent's known slices.** Every slice
-   under this slice's parent — those the positive `brd-link.md` parent test finds against that
-   `parent:` (`commands/brd-split.md` Phase 0), this slice left out, each subdirectory's name held
+3. **Sibling slices applied from this one — a read of the parent's known slices, in both copies.**
+   Every slice under this slice's parent — those the positive `brd-link.md` parent test finds against that
+   `parent:` (`commands/brd-split.md` Phase 0), this slice left out, **in either copy**: among the
+   folders the working tree holds, each `brd-link.md` read there, and, on a specs tree that is a git
+   repository, among those `<default-ref>` holds, listed by
+   `git -C "$SPECS_PATH" ls-tree -z -d --name-only "<default-ref>" -- "<parent-dir>/"`, `<parent-dir>`
+   the parent's folder relative to `$SPECS_PATH`, each `brd-link.md` read as landed (Phase 0 step
+   7b) — each subdirectory's name held
    to `workflows-core:addressing` §2's class before its `brd-link.md` is read, as
    `${CLAUDE_PLUGIN_ROOT}/references/code-defect-log-format.md` §7 holds a source slice's: one
    outside the class that §7 tells may be a slice stops the run with `BRD_RECONCILE_DEPENDENT_NAME`
    above, `<P>` the parent's folder, and one that may not is passed over — whose `decisions.md`,
-   read through `decision-register-format.md` §8, holds a record taken `applied` whose
+   read through `decision-register-format.md` §8 in either copy — as the working tree holds it, with
+   the round records beside it there, and as landed (Phase 0 step 7b), with those `<default-ref>`
+   holds — holds a record taken `applied` whose
    `applied_from` is `<BRD-KEY>/<id>`, this run's own `<BRD-KEY>` and an id of the applied-from
    pass's trigger set (below) — the whole value, never a prefix of it. **A sibling need not name
    this slice in `depends-on:`**: `/product-workflows:brd-interview` applies an answer from any
@@ -3502,7 +3563,13 @@ satisfied, with a dropped class left unsearched.
    records the link in `applied_from` alone, so the scan never reaches it. The key is matched
    against this run's own, which the run already holds; nothing is read out of a folder's name. A
    sibling found so is a dependent BRD from here on, in this phase and wherever a later phase names
-   one, and one the scan also found is swept once. **A sibling whose `decisions.md` exists and
+   one, and one the scan also found is swept once. **Either copy finds one**: a sibling that has
+   landed and is missing from a checkout cut before it did, or whose record this checkout lacks, is
+   a dependent all the same, and so is one this checkout holds that has not landed. The
+   applied-from pass below reads a sibling found so in both copies too, a record taken `applied`
+   from this run's in either being an item of it; every write into such a sibling stays behind *The
+   cross-BRD write guard*, whose gate decides it on the register as this checkout holds it, as for
+   every dependent. **A sibling whose `decisions.md` exists and
    cannot be read is reported, never passed over in silence**: named by its path relative to the
    parent's folder, in the reconciliation record's *what still needs a human* and the final report,
    as a register this sweep could not search for a record applied from this run's; the sibling's
@@ -3547,7 +3614,8 @@ record applied from it elsewhere may never have been reached; this run withdraws
 own register. For a dependent an earlier pass recorded not written, the ids of those kinds in the
 set carried in for it count as well. **Every record of a dependent's register taken `applied` whose
 `applied_from` is `<BRD-KEY>/<id>` for an id of that set** — the whole value — and every record of
-that register applied from one of those, by its bare id, in turn, is an item of this pass, and
+that register applied from one of those, by its bare id, in turn, is an item of this pass — in
+both copies of a sibling source 3 found, as that source says — and
 **§4 disposes it, so it is not presented**: a `decided` one is written `reopened`, its closing
 `Reopened <YYYYMMDD>:` paragraph naming the decision its `applied_from` names — this run's in the
 qualified prose form below, one of its own register by its bare id — and how that decision moved,

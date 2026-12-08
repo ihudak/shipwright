@@ -1357,7 +1357,9 @@ For every declared prerequisite (this run's plus any already on file):
    differs from the default branch's copy — the default branch's copy is read; merge the working copy
    first for this run to read it`. On a specs tree that is no git repository, read the file where it
    stands. A frozen decision moves a finding this run writes to `horizon: will-change` (Phase 6), so
-   only one that has landed may. No copy to read → report
+   only one that has landed may. **A prerequisite for which this step prints a `Landed copy:` line
+   is held as *unlanded*** — its folder holds a register the default branch does not hold, or holds
+   differently — so that Phase 10's offer names landing it rather than deciding it. No copy to read → report
    `<PREREQ-KEY> — no landed decisions.md yet; contributes no will-change horizons` (per
    `workflows-core:grounding-format` §5: a prerequisite whose decisions are not yet frozen contributes none).
 3. Present → read only the decisions that are **frozen, which is a field test and not a judgement:
@@ -2961,7 +2963,8 @@ The object holds:
 - `frame_sets` — each row of the `## Frame sets covered` section this phase wrote, with a stale
   set's index path, or its line saying `design/` could not be listed, and `images` — every customer image no frame set holds, with the `[BR#n]`
   citing it: Phase 10's frame-set test and the lines above its array.
-- `undecided` — Phase 4's undecided prerequisites, by key: Phase 10's prerequisite test.
+- `undecided` — Phase 4's undecided prerequisites, by key, each with whether Phase 4 held it as
+  *unlanded*: Phase 10's prerequisite test, and which line its offer prints for each.
 - `confirmed` — on `route: idea`, Phase 10's `<N>`, counted from the findings this phase wrote.
 - `model_routing` — the block as Phase 2 recorded it and Phase 4.5 updated it: Phase 11 step 1's
   `detection_model`.
@@ -3152,16 +3155,20 @@ holds**, each with the `[BR#n]` citing it and its route — a report, which sele
 first*.** It does only where Phase 4's set of undecided prerequisites holds at least one — a declared
 prerequisite slice whose report does not read `decisions frozen`. Grounding a prerequisite would not
 be the step: Phase 6 sets `horizon: will-change` only from a prerequisite's frozen `status: decided`
-records, and grounding freezes none. `/product-workflows:brd-interview` on that slice is the step
-that writes them — its own Phase 0 gates on that slice being ground and allocated first, and its stop
-names what is missing. A run that declared none, or whose declared prerequisites all read `decisions
+records on the default branch, and grounding freezes none. `/product-workflows:brd-interview` on
+that slice is the step that writes them — its own Phase 0 gates on that slice being ground and
+allocated first, and its stop names what is missing — and, for a prerequisite Phase 4 held as
+*unlanded*, landing what its folder already holds is the step before it, since re-running
+`/brd-interview` there would decide again what may already be decided. A run that declared none, or whose declared prerequisites all read `decisions
 frozen`, has nothing to offer there, so of each pair below the first carries no such option and the
 second carries it. The option names the command in words rather than as `/product-workflows:brd-interview`: it runs on another slice, whose own gate this run's pull request does not feed, so it carries no `<merge-clause>` — a clause there would name a wait on this run's merge that does not exist. **On that answer the run prints, and runs nothing**: one line per undecided
-prerequisite, `/product-workflows:brd-interview <PREREQ-KEY>`, with its key, then
-`re-run '/product-workflows:prd-ground <BRD-KEY>' once its decisions are frozen, so this slice's
+prerequisite, `/product-workflows:brd-interview <PREREQ-KEY>`, with its key — or, for one Phase 4
+held as *unlanded*, `<PREREQ-KEY>: its decisions.md is in its folder and not on <default> as written — land the handoff of the run that wrote it, by merging the pull request that run opened, or, where none was opened, by committing it and landing it on <default>; where its decisions are still not frozen once it has landed, run '/product-workflows:brd-interview <PREREQ-KEY>'`
+in its place — then
+`re-run '/product-workflows:prd-ground <BRD-KEY>' once its decisions are frozen and on the default branch, so this slice's
 horizons can move` — a plain re-run reassesses the findings on file against a prerequisite's frozen
 decisions (Phase 3, Phase 6) — and Phase 11 then ends the run. Each `/brd-interview` line is another
-slice's run, and the re-run is a later run of this command; none of them is started here. **Selecting between
+slice's run and each landing line another slice's handoff, and the re-run is a later run of this command; none of them is started here. **Selecting between
 the written arrays is how this branch is taken, never by editing
 one**: `workflows-core:escalation-rules`' *Choice lists are presented verbatim* puts an array's
 options, their order, their wording and the `(Recommended)` marker outside the orchestrator's
@@ -3203,7 +3210,7 @@ choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KE
 
 No frame set left unreconciled, and at least one undecided prerequisite:
 ```
-choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `skipped: no index`, or on disk and missing from Phase 8's census — and no undecided prerequisite:
@@ -3213,7 +3220,7 @@ choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY
 
 At least one frame set recorded `skipped: no index`, or on disk and missing from Phase 8's census, and at least one undecided prerequisite:
 ```
-choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY> (Recommended — nothing can reconcile a frame set that has no index; re-ground it here with --no-code afterwards)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY> (Recommended — nothing can reconcile a frame set that has no index; re-ground it here with --no-code afterwards)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `skipped: stale index`, none recorded `skipped: no index` or `refused: name` or missing from Phase 8's census, and the census does not say `design/` could not be listed — and no undecided prerequisite:
@@ -3223,7 +3230,7 @@ choices: ["Restore the missing frames, then re-ground the set — /product-workf
 
 At least one frame set recorded `skipped: stale index`, none recorded `skipped: no index` or `refused: name` or missing from Phase 8's census, and the census does not say `design/` could not be listed, and at least one undecided prerequisite:
 ```
-choices: ["Restore the missing frames, then re-ground the set — /product-workflows:prd-ground <BRD-KEY> --no-code (Recommended — its index is intact and its frames are gone, so /workflows-core:frames would write nothing; run it only if the set changed while they were away)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Restore the missing frames, then re-ground the set — /product-workflows:prd-ground <BRD-KEY> --no-code (Recommended — its index is intact and its frames are gone, so /workflows-core:frames would write nothing; run it only if the set changed while they were away)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `refused: name`, or a census saying `design/` could not be listed, and none recorded `skipped: no index` or missing from Phase 8's census — and no undecided prerequisite:
@@ -3233,7 +3240,7 @@ choices: ["Repair the frame sets nothing can read — prints each, with its repa
 
 At least one frame set recorded `refused: name`, or a census saying `design/` could not be listed, and none recorded `skipped: no index` or missing from Phase 8's census, and at least one undecided prerequisite:
 ```
-choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 **On *Repair the frame sets nothing can read* the run prints, and runs nothing**: one line per set

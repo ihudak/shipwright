@@ -323,18 +323,26 @@ parent's defect log where Phase 10 wrote a resolution into it.
   the same key, which accepts the folder, then — once its handoff is merged, since both gate
   `prd.md` on the default branch — [`/create-ard`](create-ard.md) or [`/specify`](specify.md); where it holds its PRD under its file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD. Such a folder carries neither a coverage ledger nor an inventory,
   so it is no BRD container, and [`/brd-intake`](brd-intake.md) refuses to re-run over it (`BRD_INTAKE_NOT_A_BRD`).
-- **The design findings, the inventory and the ledger as the default branch holds them.** The run
-  writes none of the three and its grounding gate covers none of them, so from Phase 0 step 6a on it
-  reads each only as the specs repo's default branch holds it — every later gate, question source
-  and the lineage record included — printing a `Landed copy:` line for one your working tree holds
-  differently or alone. A design-grounding file the default branch lacks is read nowhere, so no
-  `[G]` is answered from it; an inventory or ledger your folder holds and the default branch does
-  not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files, since there is no
-  landed claim list or allocation to interview against: land the `/brd-split` or `/prd-ground`
-  handoff that wrote them, and re-run. Every other slice's question set and register, with the
-  round records beside each, are read the same way, so an answer applied from a sibling's decision
-  and a defect counted as asked there rest on what has landed. On a specs tree that is no git
-  repository the folder's own files are read, with no line and no stop.
+- **The design findings gated with the code findings.** Once the code findings' gate lets the run
+  on, `require-on-main` runs against `grounding/design-grounding.md` too, where the folder holds
+  it, so both grounding files come from the copy one gate's result picks — on a `brd/` branch of
+  the run's own that changes both, that branch's copy of each. An unmerged pull request or a branch
+  never handed off stops the run as on the code findings; a design-grounding file in the folder and
+  on no branch is read nowhere, with a line saying so, and no `[G]` is answered from it — the design
+  findings are optional evidence, which a grounding run given `--no-design` never writes.
+- **The inventory and the ledger as the default branch holds them.** The run writes neither and
+  no gate covers them, so from Phase 0 step 6a on it reads each only as the specs repo's default
+  branch holds it — every later gate, question source, the scope of the question set, the final
+  report's ledger line and the lineage record included — printing a `Landed copy:` line for one
+  your working tree holds differently or alone. An inventory or ledger your folder holds and the
+  default branch does not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files,
+  since there is no landed claim list or allocation to interview against: land the `/brd-split` or
+  `/prd-ground` handoff that wrote them, and re-run. Every other slice's question set, register and
+  coverage ledger are read the same way, with the round records the default branch holds beside
+  each, and the slices under the parent are found on the default branch as well as in your
+  checkout, so an answer applied from a sibling's decision, a defect counted as asked there and a
+  row counted as live there rest on what has landed. On a specs tree that is no git repository the
+  folder's own files are read, with no line and no stop.
 - **Every finding verified.** A finding with no recorded verifier outcome is not evidence, and a
   decision's `evidence` list is a list of findings — so any such finding on file stops the run with
   `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that is on the default branch and records **no**

@@ -151,8 +151,8 @@ a `[VD#n]` or a frozen `[CD#n]` about deferring the row records *the donor's ref
 move acts on rather than reverses. The run **reports** every decision in the donor's register whose
 `evidence` touches the moved row, by `id` and `statement`, resolved in two hops — a decision's `evidence`
 names findings, and a finding's `claim` names the `[BR#n]` it was derived against — and a donor holding none
-is reported as holding none rather than omitted. The donor's register, its round records and its
-grounding files are read as the default branch holds them, with a `Landed copy:` line for one your
+is reported as holding none rather than omitted. The donor's register, its round records — those the default
+branch holds — and its grounding files are read as the default branch holds them, with a `Landed copy:` line for one your
 working tree holds differently or alone. Nothing here edits a decision, a register or a grounding
 file.
 
