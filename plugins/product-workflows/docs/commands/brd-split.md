@@ -371,7 +371,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   findings, so both grounding files come from the copy their gates pick — on a branch of your own
   that amends both, that branch's copy of each. One the gate stops on — a copy on a branch not yet
   merged, say, or one your working tree changed outside a branch of your own — stops the run,
-  naming the file and its state; one on no branch is read nowhere, with a line saying so, and the
+  naming the file and its state; one on no branch this plugin hands off is read nowhere, with a line saying so, and the
   run goes on: with no frame set on disk the design findings are optional evidence.
 - **On a slice: every finding verified.** A finding with no recorded verifier outcome (`agree` /
   `extend` / `contradict` / `unprovable`) is not evidence this command may act on. Any such finding

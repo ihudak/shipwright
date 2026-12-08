@@ -184,7 +184,7 @@ four-resolution one.
    before anything else reads a file. Execute it against the resolved BRD folder's
    `grounding/code-grounding.md`. A `--no-code` `/prd-ground` run's `deliverable_paths` is
    `grounding/design-grounding.md` alone, landing in its own later commit, so a BRD can legitimately
-   have `code-grounding.md` merged and `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from this gate: step 7 gates them in their own right — test b as a requirement where `design/` holds a frame set, and otherwise, where the folder holds the file, as the optional evidence tests c and d read (step 7, *Which copy of the design findings tests c and d read*). And `/prd-ground`'s own gate on the slice's `coverage-ledger.md` had already run before those findings existed at all. Map the §3.7 return by
+   have `code-grounding.md` merged and `design-grounding.md` on no branch this plugin hands off at all. So this run infers nothing about the design findings from this gate: step 7 gates them in their own right — test b as a requirement where `design/` holds a frame set, and otherwise, where the folder holds the file, as the optional evidence tests c and d read (step 7, *Which copy of the design findings tests c and d read*). And `/prd-ground`'s own gate on the slice's `coverage-ledger.md` had already run before those findings existed at all. Map the §3.7 return by
    `stopped` first: any stopping row → stop, naming the concrete branch/PR state it reports;
    `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `absent` (row F —
    grounding findings are on no branch the commands cut) → **split it before stopping, on two tests row F cannot
@@ -241,7 +241,7 @@ four-resolution one.
      `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`,
      exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them — untracked, or staged and never
      committed — the uncommitted form:
-     `BRD_SPLIT_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s <gated-file> is written at <BRD-dir> but is on no branch — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, allocated nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-split <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-split run on this slice stops here until <gated-file> is on <default>.`
+     `BRD_SPLIT_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s <gated-file> is written at <BRD-dir> but is on no branch this plugin hands off — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, allocated nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-split <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-split run on this slice stops here until <gated-file> is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/<file>" …
@@ -294,7 +294,7 @@ four-resolution one.
       default branch holds, which may have removed it from the folder; on `unmanaged`, whatever the
       folder holds, the specs tree being no git repository and no gate having looked — and count its
       `[CG#n]` blocks, parsed per `workflows-core:grounding-format` §2.1, a file not in the folder
-      counting none. Zero → stop. Step 6's row-F branch catches the file being on no ref; nothing
+      counting none. Zero → stop. Step 6's row-F branch catches the file being on no branch this plugin hands off; nothing
       until now caught it passing that gate and holding nothing, which is the same state one commit
       later:
       `BRD_SPLIT_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md <state> — <remedy>`
@@ -394,11 +394,11 @@ four-resolution one.
    amends both, the branch's copy of each. Map the §3.7 return by `stopped` first: any stopping row
    → stop, naming this file and the concrete branch/PR state the gate reported; `pass`,
    `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → tests c and d read the file
-   where it stands; `absent` (row F — in the folder and on no ref) → **read it nowhere**, printing
-   `grounding/design-grounding.md is in <BRD-dir> and on no branch — not read; merge it first for
+   where it stands; `absent` (row F — in the folder and on no branch this plugin hands off) → **read it nowhere**, printing
+   `grounding/design-grounding.md is in <BRD-dir> and on no branch this plugin hands off — not read; merge it first for
    this run to read it`, and go on: with no frame set on disk the design findings are optional
    evidence, which no consumer makes a prerequisite of its own accord
-   (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no ref is tested nowhere. A folder
+   (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no branch this plugin hands off is tested nowhere. A folder
    holding no design-grounding file has nothing to gate or read.
 
    **Every other folder's deliverable this command does not write is read as landed** (Phase 4's
@@ -469,7 +469,7 @@ four-resolution one.
    *Worktree matches the ref* test, print `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`
    and go on. Where the folder holds none, a copy `<default-ref>` holds is the landed copy, read
    with no line; where neither holds one, the first `rows` call refuses, exit 2, and *The row
-   script*'s `BRD_SPLIT_ROWS_SCRIPT` stops the run — save where the grounding is on no ref, where step 6's row-F branch has already
+   script*'s `BRD_SPLIT_ROWS_SCRIPT` stops the run — save where the grounding is on no branch this plugin hands off, where step 6's row-F branch has already
    stopped it with `BRD_SPLIT_NO_INVENTORY`. The directory is
    removed, `command rm -rf -- "<the path mktemp printed>"`, before every stop this run takes after
    this step, and once the Final report is printed.
@@ -487,8 +487,7 @@ four-resolution one.
    in step 5 leaves undecided — `<what it carries>` being its top-level files and subdirectories, as read:
    `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full): <BRD-KEY> resolves to <path>, which carries <what it carries> and no [BR#n] row in any brd/brd-inventory.md — it is not a BRD container, so there is nothing to allocate, and /product-workflows:brd-intake would refuse to re-run over it. Nothing was written. Do not run /product-workflows:prd-ground, which refuses this folder too. To intake a customer's BRD, run '/product-workflows:brd-intake <NEW-KEY> @<brd-file>' with a key no folder under $SPECS_PATH/specifications/ asserts; this folder is left exactly as it stands.<where the folder holds its PRD under its pre-rename file name and no prd.md, append workflows-core:addressing §4.1's The rename, its way on run '/product-workflows:create-ard <BRD-KEY>' or '/product-workflows:specify <BRD-KEY>'; otherwise, where the folder holds an idea.md and no prd.md, append:> It holds an idea.md and no prd.md, so the idea route goes on from it: run '/product-workflows:create-prd <BRD-KEY>', merge its handoff, then '/product-workflows:create-ard <BRD-KEY>' or '/product-workflows:specify <BRD-KEY>'.`
    **On a slice this check is not made, and nothing here stops an empty inventory.** Step 6's row-F
-   branch stops a slice whose inventory is absent or holds no row only where its grounding is on no
-   ref. A slice whose grounding is on main while its inventory holds no row — the parent's walk
+   branch stops a slice whose inventory is absent or holds no row only where its grounding is on no branch this plugin hands off. A slice whose grounding is on main while its inventory holds no row — the parent's walk
    having withdrawn every claim after the slice was ground — passes steps 6 and 7 and reaches this
    step, which reads its ledger exactly as on any other slice: each withdrawn claim left an orphan
    row there (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2), which is never left

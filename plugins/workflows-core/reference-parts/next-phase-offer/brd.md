@@ -239,7 +239,7 @@ array carries every option.
     every route (its Phase 0, *Gate the PRD*): on a slice that passed the tests and holds no
     `prd.md` the gate's `absent` branch proceeds — the ordinary state for both, since
     `/product-workflows:create-prd` is a prerequisite for neither on a slice — while a `prd.md` the
-    slice holds and never handed off, on an unmerged branch or in the folder and on no ref, stops
+    slice holds and never handed off, on an unmerged branch or in the folder and on no branch this plugin hands off, stops
     both, as it does on the idea route, naming its landing. `/product-workflows:create-prd`, which
     writes that file and gates no copy of it, does not stop on one, but counts it as found and opens
     on its existing-PRD question (`/product-workflows:create-prd` Phase 0 step 6, Phase 1 step 2),
@@ -270,13 +270,13 @@ array carries every option.
     `prd.md` by its state, as `phase-handoff.md` §4.4's *The first missing document* reads a
     document — with `phase-handoff.md` §3.2's read-only primitives and a look in the slice folder,
     one that is nowhere being no gap on a slice that passed the tests. Then:
-    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no ref — the
+    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is
       on `<default-ref>`, in whose place the offering run names `/product-workflows:update-prd <SLICE-KEY>`
       in prose: that run counts the file as found and opens on its existing-PRD question, whose
       recommended answer stops for `/product-workflows:update-prd`, as it does beside an unlanded one.
     - **Not landed** — on a plugin branch and not on `<default-ref>` (`phase-handoff.md` §3.3's rows
-      D and E), or in the slice folder and on no ref (row F) — none of the three is named. In their
+      D and E), or in the slice folder and on no branch this plugin hands off (row F) — none of the three is named. In their
       place the offering run prints
       `<SLICE-KEY>'s prd.md is not on the specs repository's default branch yet, and /product-workflows:create-ard and /product-workflows:specify stop until it is — land it first:`,
       `<SLICE-KEY>` being the key the offer names, then its landing as that rule names it: the file

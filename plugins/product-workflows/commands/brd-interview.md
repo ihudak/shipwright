@@ -292,13 +292,13 @@ and nothing downstream can tell the difference afterwards.
    folder's `grounding/code-grounding.md` — the same file `/brd-split` gates. A `--no-code`
    `/prd-ground` run's `deliverable_paths` is `grounding/design-grounding.md` alone, landing in its
    own later commit, so a BRD can legitimately have `code-grounding.md` merged and
-   `design-grounding.md` on no ref at all. So this run infers nothing about the design findings from
+   `design-grounding.md` on no branch this plugin hands off at all. So this run infers nothing about the design findings from
    this gate: it gates them in their own right, with the code findings, at this step's end (*Then
    the design findings*). And
    `/prd-ground`'s own gate on `coverage-ledger.md` had already run before those findings existed at
    all. Map the §3.7 return by `stopped` first: any stopping row → stop, naming the concrete branch/PR
    state it reports; `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message;
-   `unmanaged` → proceed as before this feature; `absent` (row F — grounding findings are on no ref at
+   `unmanaged` → proceed as before this feature; `absent` (row F — grounding findings are on no branch this plugin hands off at
    all) → **split it before stopping, on tests row F cannot make**, the way `/brd-reconcile` splits
    its own row F. Row F covers more than one state here, and the message for any state in which
    `/prd-ground` would not produce the findings this gate wants, or in which only the landing of
@@ -355,7 +355,7 @@ and nothing downstream can tell the difference afterwards.
      `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`,
      exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them — untracked, or staged and never
      committed — the uncommitted form:
-     `BRD_INTERVIEW_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s grounding/code-grounding.md is written at <BRD-dir> but is on no branch — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, decided nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-interview <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-interview run on this slice stops here until grounding/code-grounding.md is on <default>.`
+     `BRD_INTERVIEW_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s grounding/code-grounding.md is written at <BRD-dir> but is on no branch this plugin hands off — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, decided nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-interview <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-interview run on this slice stops here until grounding/code-grounding.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/<file>" …
@@ -433,12 +433,11 @@ and nothing downstream can tell the difference afterwards.
    §3.7 return by `stopped` first: any stopping row → stop as on the code findings, naming this file
    and the concrete branch/PR state it reports; `pass`, `pass_amending` (printing the §3.3 row-B
    message) and `unmanaged` → every later read of the design findings is of the file where it
-   stands, as the gate passed it; `absent` (row F — in the folder and on no ref) → **read it
-   nowhere**, printing `grounding/design-grounding.md is in <BRD-dir> and on no branch — not read;
+   stands, as the gate passed it; `absent` (row F — in the folder and on no branch this plugin hands off) → **read it
+   nowhere**, printing `grounding/design-grounding.md is in <BRD-dir> and on no branch this plugin hands off — not read;
    merge it first for this run to read it`, and go on: the design findings are optional evidence,
    which a grounding run given `--no-design` never writes, and no consumer makes an optional input a
-   prerequisite of its own accord (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no
-   ref answers no question. A folder holding no design-grounding file has nothing to gate or read.
+   prerequisite of its own accord (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no branch this plugin hands off answers no question. A folder holding no design-grounding file has nothing to gate or read.
 6a. **Make the landed copies of what this run reads and never writes, before anything reads them.**
    `brd/brd-inventory.md` and `coverage-ledger.md` are `/product-workflows:brd-split`'s and
    `/product-workflows:prd-ground`'s deliverables: this run takes its claim list from the inventory
@@ -488,7 +487,7 @@ and nothing downstream can tell the difference afterwards.
       default branch holds, which may have removed it from the folder; on `unmanaged`, whatever the
       folder holds, the specs tree being no git repository and no gate having looked — and count its
       `[CG#n]` blocks, parsed per `workflows-core:grounding-format` §2.1, a file not in the folder
-      counting none. Zero → stop. Step 6's row-F branch catches the file being on no ref; nothing
+      counting none. Zero → stop. Step 6's row-F branch catches the file being on no branch this plugin hands off; nothing
       until now caught it passing that gate and holding nothing:
       `BRD_INTERVIEW_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md <state> — <remedy> Every [G] is answered from the findings and from nothing else.`
       `<state>` and `<remedy>` follow step 6's result on that file, and whether the folder holds it;
@@ -649,7 +648,7 @@ and nothing downstream can tell the difference afterwards.
       `<folder>/scratch/p9/report.md`;
     - `p9-write` reads `none` — go on.
 9. **Read the inputs the rest of the run works from**, from the resolved folder — the code and
-   design findings as step 6's gate passed them, design findings it found on no ref read nowhere;
+   design findings as step 6's gate passed them, design findings it found on no branch this plugin hands off read nowhere;
    the inventory and the ledger from step 6a's landed copies; and the rest where they stand: every verified
    `[CG#n]`/`[DG#n]` with its `verdict`, `evidence`, `control` where it carries one, `horizon` and
    verifier `outcome` (`workflows-core:grounding-format` §2, §2.2, §3, §5); `brd/brd-inventory.md`'s `[BR#n]` rows; `coverage-ledger.md`;

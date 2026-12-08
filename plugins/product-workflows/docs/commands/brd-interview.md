@@ -328,7 +328,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   it, so both grounding files come from the copy one gate's result picks — on a `brd/` branch of
   the run's own that changes both, that branch's copy of each. An unmerged pull request or a branch
   never handed off stops the run as on the code findings; a design-grounding file in the folder and
-  on no branch is read nowhere, with a line saying so, and no `[G]` is answered from it — the design
+  on no branch this plugin hands off is read nowhere, with a line saying so, and no `[G]` is answered from it — the design
   findings are optional evidence, which a grounding run given `--no-design` never writes.
 - **The inventory and the ledger as the default branch holds them.** The run writes neither and
   no gate covers them, so from Phase 0 step 6a on it reads each only as the specs repo's default

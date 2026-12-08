@@ -709,7 +709,7 @@ again, since nothing counted ever named it, and one assigned after it before the
 gap. That gap is the only break in §1's contiguity, and in `references/code-defect-log-format.md` §2's.
 
 **A round record written and not yet handed off is not a torn write.** Its items are named, and they
-count. They are simply on no ref — the state a declined handoff leaves, with the same remedy, which
+count. They are simply on no branch this plugin hands off — the state a declined handoff leaves, among others, with the same remedy, which
 `commands/brd-package.md` names where it gates the register, the question set and log, and the
 round records (Phase 0 steps 6, 6b and 7).
 

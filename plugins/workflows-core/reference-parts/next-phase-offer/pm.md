@@ -162,7 +162,7 @@ array carries every option.
   `/product-workflows:create-prd <KEY> @<path to idea.md>` beside it where the handoff was declined
   or its gate failed; draft → `/product-workflows:idea <KEY> <the same source>` (PM, refine) or
   `/product-workflows:create-prd <KEY> @<path to idea.md>` (PM, proceed on a draft — not recommended).
-  The `@<path>` is what reads an `idea.md` on no ref directly: `/create-prd <KEY>` alone names such a
+  The `@<path>` is what reads an `idea.md` on no branch this plugin hands off directly: `/create-prd <KEY>` alone names such a
   file and does not read it in contract — it reaches it only through its same-session rung or a path
   the operator types (`/product-workflows:idea` Phase 5).
 - `/product-workflows:create-prd <ADDRESS>`:
@@ -173,7 +173,7 @@ array carries every option.
 **Every `/product-workflows:epics` option the routing graph names is conditional on the folder it names
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
-stops while that `prd.md` is on no ref or only on an unmerged branch, and after a revision it stops
+stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
 on the difference or reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the
