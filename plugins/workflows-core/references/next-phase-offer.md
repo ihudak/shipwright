@@ -352,7 +352,8 @@ array carries every option.
   (PM), where the folder has a parent BRD, **carrying `<merge-clause>`**: that command runs
   `require-on-main` against the very `proposal.md` this run wrote. **Breadth** →
   `/product-workflows:prd-proposal <SIBLING-SLICE-KEY>` (PM), for the next sibling holding no current
-  proposal. And, below tier 4, **the command that would raise the tier** —
+  proposal — never one whose re-priced proposal reads current and only waits to land, which the run
+  names with its landing instead. And, below tier 4, **the command that would raise the tier** —
   `/product-workflows:create-ard <KEY>` at tier 2, `/product-workflows:specify <KEY>` at tier 3 — named
   together with the plain statement that re-running the proposal afterwards narrows the range. Neither
   of those two carries a clause: both gate on `prd.md`, which a proposal run does not write. On a

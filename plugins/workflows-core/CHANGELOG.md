@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.9] — 2026-12-08
+
+B68, the proposal commands' share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the reads `product-workflows` 3.98.5's `/prd-proposal` and `/brd-proposal` make of the default branch's copies, and `next-phase-offer` the sibling it never offers to price.
+
+### Fixed
+
+- **`references/phase-handoff.md` §5 rule 2** named no ref read of `/prd-proposal`'s or `/brd-proposal`'s; one sentence each now says which inputs each reads, and from which copies, `/prd-proposal`'s gate on `prd.md` deciding only whether the run goes on, and a third that `/brd-proposal`'s walk and `/prd-proposal`'s offer of a sibling read a slice's `priced-against` record from the proposal `<default-ref>` holds.
+- **§4.0's `interview/customer-questions.md` and `code-defect-log.md` rows** named `/prd-proposal`'s defect sweep and `proposal-reviewer` among the readers, and the second called every read beyond `/brd-package`'s gate a plain worktree read. Both now name the proposal commands' reads — the open-items sweep and `/brd-proposal`'s container sweep among them — as reads of `<default-ref>`'s copy.
+- **§4.0's root `coverage-ledger.md` row** (pre-existing) named `/brd-intake` and `/brd-split` alone; it now names `/brd-proposal`'s Phase 7 and `proposal-reviewer`'s check 9, each a read of `<default-ref>`'s copy.
+- **`references/phase-handoff.md` §4.1** names `/brd-proposal`'s new *Land it first* among the walk's ends that write nothing and offer no handoff, beside *Price the slice first* and *Re-price it first*.
+- **`references/next-phase-offer.md`**, the effort proposals' lane: the breadth offer never names a sibling whose re-priced proposal reads current and only waits to land; `/prd-proposal` names that landing instead.
+- **`reference-parts/phase-handoff/require-on-main.md`** and **`handoff-to-main.md`**, and **`reference-parts/next-phase-offer/proposals.md`**, generated from the references, carry those sentences.
+
+Released with `product-workflows` 3.98.5; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.8] — 2026-12-07
 
 B67, UNTRACKED-DIFF's share in this plugin. **What changes for you.** A copy of a file that git does not track, whose bytes are the ones the specs repository's default branch holds, now reads as that branch's copy: `require-on-main` no longer stops on it as an unlanded change, `/frames` no longer offers a handoff for an index it rewrote unchanged, the lineage check of `/docs-workflows:document` and `/docs-workflows:release-notes` no longer says such a copy differs, and architecture grounding no longer says your branch carries an edit to the team knowledge base because of one. Where the copy differs, or the default branch holds none, nothing changes.
