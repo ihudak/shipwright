@@ -332,9 +332,31 @@ falls to the Sonnet floor — record the degradation in `notes` and the final re
 **Read the PRD folder** — `<PRD-dir>` (Phase 0 step 4), the resolved folder on a PRD-level run and
 its parent on an Epic-level one. Its `prd.md`, and every `EPIC-` folder directly under it — the
 Epic set Phase 1 step 2 located, in the working tree and on `<default-ref>`, is the Epic set this
-command judges, and each folder's `epic.md` supplies its title and its own `key`, read at
-`<default-ref>` for a folder only the ref holds, whose row carries the ⚠ its gated documents
-returned. **The broad PRD-level slice has neither** — it is the PRD folder, which holds no
+command judges, and each folder's `epic.md` supplies its title, its own `key` being the one Phase 1
+step 2 keyed the folder by; a folder only the ref holds carries on its row the ⚠ its gated
+documents returned.
+
+**Each in-scope Epic's `epic.md` is read as `<default-ref>` holds it, once, here** — its **landed
+copy**, `git -C "$SPECS_PATH" show "<default-ref>:./<folder, relative to $SPECS_PATH>/epic.md"`, a
+ref read, which adds nothing to `inputs_read`. This command writes no `epic.md`, and every later read
+of one takes this copy alone: its title here, Phase 3(a)'s grep, Phase 3(c)'s `target:`, and the
+reviewer's, whose brief names the copy (Phase 4) — the copy Phase 3(d)'s targets table reads through
+`workflows-core:components` §6 at `epics_at` `<default-ref>`, so 3(c) and 3(d) never read two copies
+of one Epic. Then, where the working tree holds the folder's `epic.md`: where `<default-ref>` holds
+none, print `Landed copy: <folder>/epic.md is not on the default branch — not read; merge it first for this run to read it`
+and carry the readiness finding `epic.md authored, not landed — not read`, its row's title
+`(not landed)`; where the working copy differs from the ref's, by the test the PRD's paragraph below
+makes, print `Landed copy: <folder>/epic.md differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`
+and carry `epic.md edited, not landed — read as <default-ref> holds it` — each finding capping the
+verdict at `PARTIAL`, as an unmerged artifact does (Phase 3(b)), and each line one §6 would print for
+the same file, so printed once in the run. **Where there is no other copy** — as for `prd.md` below —
+each `epic.md` is read where it stands, that text is its landed copy, and no line is printed. The
+run carries each landed copy as text, as it carries the PRD's, and writes it to a file only for the
+reviewer: to `scratch/p3-<c>/epics/<folder name>/epic.md` at Phase 3's *The reading*, where the run
+folder is open, and otherwise, when Phase 4's brief is built, under one directory
+`command mktemp -d -t ready-epics-XXXXXX` makes outside every repository — `TMPDIR` set as
+`workflows-core:run-flags` §7 says — removed with `command rm -rf -- "<that path>"` wherever the PRD's
+`mktemp` file is removed. **The broad PRD-level slice has neither** — it is the PRD folder, which holds no
 `epic.md` and can hold none (`${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md`, Epic ladder) —
 so where Phase 2 carries a slice row, its label is the literal `broad slice` and its key is the PRD
 folder's own, taken from the folder's carrier (`workflows-core:addressing` §4) exactly as `<PRD>`
@@ -492,7 +514,7 @@ somebody's bookkeeping.
 Mechanically build three inputs for the reviewer — four on a multi-component PRD, (d) below — orchestrator-inline, no subagent, no user prompt.
 
 **(a) Coverage map.** For each requirement in Phase 2's `requirements[]` (by `id`), grep its ID token
-across the in-scope Epic `.md` file(s) and any `specification.md`(s)/`design.md`(s) Phase 1 found locally
+across the in-scope Epics' landed `epic.md` copies (Phase 2) and any `specification.md`(s)/`design.md`(s) Phase 1 found locally
 — grepping a ⚠ artifact only where its file exists on disk, tested per artifact rather than assumed from
 its reason. **Authored only on `<branch>`, not merged** (rows D/E) never has one on the checked-out
 `<default>`. Rows G and I stop before any presence test, so a ⚠ from either can name a path that is not on
@@ -518,7 +540,7 @@ this run. This is the mechanical half of that dimension. **The optional rung is 
 
 **(c) Repo-availability presence-check (best-effort, presence only — never scanning).**
 
-1. Derive candidate repo names from: each in-scope Epic's `target:` repository (the id up to any `:`, `workflows-core:components` §1); each in-scope Epic's `implementation.md` entries, and the
+1. Derive candidate repo names from: each in-scope Epic's `target:` repository (the id up to any `:`, `workflows-core:components` §1), read off its landed copy (Phase 2) — the copy (d)'s targets table reads; each in-scope Epic's `implementation.md` entries, and the
    broad slice's where Phase 2 carried one, where one exists (each entry's
    own `repo:` field — that record carries no URL, per `workflows-core:implementation-format` §1); the confirmed-repos line of any `design.md`
    found (`design-format.md`'s header `- **Repos**: <the confirmed implementation repos this design
@@ -549,7 +571,7 @@ this run. This is the mechanical half of that dimension. **The optional rung is 
 
    It is made once, with the brief: it names each file as the brief was built from it, and a review dispatched in a later session reads the files as they then stand, which Phase 0 step 1b's question names wherever one differs.
 2. **`workflow-states.md`** — the rubric, copied: `put <folder> 'scratch/p3-<c>/workflow-states.md' --from "${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md"`. The brief names this copy, never the plugin's file, whose directory is per plugin version and may be gone after an update; so the review a resumed run dispatches or reuses applies the rubric the brief was built against.
-3. **`prd.md`** — Phase 2's landed copy of the PRD, written with `put <folder> 'scratch/p3-<c>/prd.md' --from -` from the text Phase 2 read. The brief names this copy, never the working tree's `prd.md`, so the review reads the requirements the coverage was built from, in a later session too.
+3. **`prd.md`** — Phase 2's landed copy of the PRD, written with `put <folder> 'scratch/p3-<c>/prd.md' --from -` from the text Phase 2 read. The brief names this copy, never the working tree's `prd.md`, so the review reads the requirements the coverage was built from, in a later session too. Then each in-scope Epic's landed copy (Phase 2), written the same way to `scratch/p3-<c>/epics/<folder name>/epic.md`, which the brief's `Epics:` paths name.
 4. **`record.md`** — what a later step takes from Phase 0 and Phases 1 to 3 that the brief does not hold, in this form, each bracket replaced by its value, written with `put <folder> 'scratch/p3-<c>/record.md' --from -`:
 
    ```
@@ -593,7 +615,7 @@ and a pointer to the rubric.
   > artifact paths:
   >   PRD:      [the path of Phase 2's landed copy of the PRD — `<folder>/scratch/p3-<c>/prd.md`, the run folder's own path, where the run folder is open, and otherwise a file `command mktemp -t ready-prd-XXXXXX` makes outside every repository, holding that text — `TMPDIR` set as `workflows-core:run-flags` §7 says — and removed with `command rm -f -- "<that path>"` once Phase 5 step 4's report has printed, or right after the plugin-gap halt's message, the one stop the run can take once the file is made]
   >   ARD:     [absolute path(s), or 'none']
-  >   Epics:   [absolute path(s) in scope]
+  >   Epics:   [the path of each in-scope Epic's landed copy of its epic.md (Phase 2) — under `<folder>/scratch/p3-<c>/epics/` where the run folder is open, and otherwise under the `mktemp -d` directory Phase 2 names, made now]
   >   specs:   [absolute path(s) in scope]
   >   designs: [absolute path(s) in scope]
   > derived_phase:           [PRD: <phase>; Epics: <key>=<phase>, …; broad slice: <phase>, where Phase 2 carried one — each naming the artifacts that placed it, per Phase 3(0)]
@@ -601,7 +623,7 @@ and a pointer to the rubric.
   > claimed_status:          [the --claimed value verbatim — omit this line entirely when the flag was absent]
   > applicable_ard:          [the Phase 2.5 invariants, or omit entirely if status was none]
   > workflow_states_rubric:  ${CLAUDE_PLUGIN_ROOT}/references/workflow-states.md
-  > read_scope:              Never read <PRD-dir>/prd.md, for which the PRD path above stands, nor <PRD-dir>/_conformance.md, for which the delivery line stands, nor <PRD-dir>/pr-draft.md or <PRD-dir>/release-notes.md, for which status_expectation stands. Read every artifact path this brief names, and the rubric; every artifact derived_phase names, each in-scope implementation.md included; and the dev-workflows/ bookkeeping of [the resolved folder's absolute path, and on an Epic-level run <PRD-dir>'s]. Read no file of a code repository outside [the absolute path of $SPECS_PATH]. A fact you cannot see in those — one only a code repository would show, or only a specs file outside this scope — report as unverified, never as present or absent."
+  > read_scope:              Never read <PRD-dir>/prd.md, for which the PRD path above stands, nor an Epic folder's epic.md, for which the Epics paths above stand, nor <PRD-dir>/_conformance.md, for which the delivery line stands, nor <PRD-dir>/pr-draft.md or <PRD-dir>/release-notes.md, for which status_expectation stands. Read every artifact path this brief names, and the rubric; every artifact derived_phase names, each in-scope implementation.md included; and the dev-workflows/ bookkeeping of [the resolved folder's absolute path, and on an Epic-level run <PRD-dir>'s]. Read no file of a code repository outside [the absolute path of $SPECS_PATH]. A fact you cannot see in those — one only a code repository would show, or only a specs file outside this scope — report as unverified, never as present or absent."
 
 **There is no `declared_status` field, and adding one back would be the defect this pair replaced.** Nothing in `$SPECS_PATH` declares a per-PRD or per-Epic workflow phase for this run to paste (Phase 1 step 3, Phase 2) — `prd.md`'s frontmatter `status:` (`workflows-core:prd-format`) is never read as one — so the two phase fields above are the whole of what the run holds: `derived_phase`, which Phase 3(0) derived from the artifacts, and `claimed_status`, which exists only on a `--claimed` run. `delivery` is no phase: it is the note Phase 3(0) read the optional rung from, and `derived_phase` already reflects it. The reviewer's own dimension 1 compares `claimed_status` against `derived_phase`; sending neither, or sending a field with nothing to fill it, silently degrades that comparison to "absent, there is nothing to diverge from".
 
@@ -622,7 +644,8 @@ run that returns without a verdict or without the derived-phase/`requirements[]`
 plugin-gap halt (see Invariants). **Where the brief's `PRD:` path is a `mktemp` file** — the run
 folder unavailable — the halt removes it right after its message, `command rm -f -- "<that path>"`,
 and a run that goes on removes it once Phase 5 step 4's report has printed (that step): the reviewer
-is its one reader.
+is its one reader. The `mktemp -d` directory holding the Epics' landed copies (Phase 2) is removed
+at the same two points, `command rm -rf -- "<that path>"`.
 
 ---
 
@@ -861,7 +884,7 @@ Content this run reads — files, issue exports, pages, and what an agent's repl
 
    **Where the run folder is open** (Phase 0 step 1b), the report is the snapshot's (step 1, *The snapshot*). On a run that resumed, first read `kept <folder>` and hold the `Kept from earlier agent instructions or models:` line where it returns any id (`workflows-core:run-folder`, `changed-agents`). Then print `## Readiness Report`, `### Classification`, `### Model Routing` and, on a run that resumed, `### Resumed run`, each as this session holds it; then `scratch/p5/report.md` as it stands, each `@@SPECS_PATH@@` in it replaced by `$SPECS_PATH` as this session has it (Phase 0 step 1b), its `### Phase handoff` section filled with step 3's outcome — fact `handoff`'s, on a run whose handoff an earlier session made — and its `### Pre-handoff maintenance (step 2a)` section with the lines of `scratch/p5-maintenance/report.md`, their `@@SPECS_PATH@@` replaced the same way, each `[its fate]` filled from that outcome as the template above says; and, beneath the notices `report.md` ends with, each distinct `Untrusted-content notice:` line this session's agents added. Nothing of the snapshot's part is composed again.
 
-   **Where the run folder is unavailable**, Phase 4's brief named a `mktemp` copy of the PRD as its `PRD:` path; once the report has printed, remove it, `command rm -f -- "<that path>"`, the path the `mktemp` call printed — nothing after this step reads it.
+   **Where the run folder is unavailable**, Phase 4's brief named a `mktemp` copy of the PRD as its `PRD:` path, and a `mktemp -d` directory holding the Epics' landed copies under its `Epics:` paths; once the report has printed, remove them, `command rm -f -- "<that path>"` and `command rm -rf -- "<that path>"`, each the path its `mktemp` call printed — nothing after this step reads either.
 
 `/ready` **NEVER** writes outside `$SPECS_PATH`, save three kinds of file: what it keeps under
 `~/.claude/` — Phase 6's knowledge-base entries under `~/.claude/memory/`, and the cost state
