@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.12] — 2026-12-08
+
+B70, UNGATED-READS for `dev-workflows`. **What changes for you.** `/ready` now judges coverage against the PRD the specs repository's default branch holds, and `/implement`'s scan of the PRD and its Epics reads what the default branch holds too, each printing a `Landed copy:` line for a copy your working tree holds differently or alone. A PRD written and not landed leaves `/ready` with no requirements to assess, and it names the PRD's landing; an edited, unlanded `prd.md` caps the verdict at PARTIAL. Which Epics a multi-component PRD has, and which component each targets, is read from the default branch's `epic.md` files by every command here.
+
+### Fixed
+
+- **`commands/ready.md`** (pre-existing): Phase 2 read the PRD folder's `prd.md` — the requirements it judges coverage against — from the working tree, ungated, the one read `phase-handoff` §4.0 named. It now reads `prd.md` as `<default-ref>` holds it, with the `Landed copy:` lines: one the default branch does not hold leaves the requirements empty, `not assessed — prd.md not on the default branch`, and the finding names its landing as `phase-handoff` §4.4's *The first missing document* words one; one that differs is read as the default branch holds it, with a finding that caps the verdict at PARTIAL. Phase 3's reading keeps that copy as a fifth file, and Phase 4's reviewer reads it in place of the working tree's, its brief's `read_scope` saying so. On a specs tree that is no git repository, or with no `<default-ref>`, the file is read where it stands.
+- **`commands/implement.md` Phase 1.7** (pre-existing): the fan-out scan read `prd.md` and every Epic's `epic.md`, `specification.md` and `design.md` from the working tree, though only the unit's own pair is gated. It now reads them as `<default-ref>` holds them, listing a PRD's Epic folders at that ref, and prints the `Landed copy:` lines — on a focus run, only for the files the scoping keeps — so a theme only an unlanded copy states is no theme of the scan. The unit's own pair is read as its Phase 0 gate let the run on with it.
+- **`commands/ready.md`, `implement.md`, `design.md` and `conformance.md`** (pre-existing): every run of `workflows-core:components` §3 and §6 read every `epic.md` from the working tree, so an unlanded Epic could add a target, a target row or contract coverage. Each now passes `epics_at` `<default-ref>`, and `/conformance`'s Epic run takes as siblings only the Epics the default branch holds, a part on an unlanded Epic's component judged rather than left to it.
+- **Pages.** The `/ready`, `/implement` and `/conformance` pages describe the default-branch reads.
+
+Released with `workflows-core` 1.109.11 and `product-workflows` 3.98.7; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.11] — 2026-12-07
 
 B67's fix pass. **What changes for you.** Nothing a run does: one sentence of `/ready` stops describing a case its gate no longer reaches.

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.11] — 2026-12-08
+
+B70, the rest of UNGATED-READS in this plugin. **What changes for you.** A multi-component PRD's Epics, and the component each targets, are read from the specs repository's default branch for every command but `/product-workflows:epics`, with a `Landed copy:` line for an `epic.md` your working tree holds differently or alone; an Epic not yet landed adds no target, no target row and no coverage.
+
+### Fixed
+
+- **`references/components.md` §3 and §6** (pre-existing): source 3, `epic-targets`, and §6's target rows and contract coverage read every `epic.md` from the working tree, not tested on a ref, for `/create-ard`, `/specify`, `/design`, `/implement`, `/ready` and `/conformance`. Both now take an `epics_at` input: `<default-ref>` lists the Epic folders at that ref and reads each `epic.md` there, an Epic the ref does not hold taking `not_on_default` or `missing`; `worktree` is `/epics`' own working state; a caller passing neither reads as `worktree`. `threat-model-format` §4 passes `<default-ref>`.
+- **`references/phase-handoff.md` §5 rule 2** named none of these reads. One sentence each now names the default-branch reads of `/dev-workflows:ready`, `/dev-workflows:implement` Phase 1.7, `/product-workflows:specify` Step B, `components` and its callers, the slice's ledger tests, `/brd-split` in `split_mode: allocate-only`, `/brd-reconcile`'s `code-defect-log.md` and `/brd-package`'s rounds; and three exceptions are stated: a **report-only class**, worded so it cannot take a read that steers a test, an offer, a remedy or a component set, with its members; two presence tests a later gate re-tests, by name; and `/brd-reconcile`'s stale cross-reference sweep.
+- **§4.0's rows** for the PRD, `specification.md` and `design.md`, `epic.md`, `interview/round-<N>.md`, a slice's `brd/brd-inventory.md` and `coverage-ledger.md`, `brd-link.md` and `code-defect-log.md` name the new readers; *Never infer*'s example no longer names `/ready` on its PRD as a knowing worktree read.
+- **§3.4's Epic row** said a PRD-level `/create-ard` reads no Epic; it now names Phase 3's proposal, read as `<default-ref>` holds each `epic.md`. **§4.4** says the three commands' ledger-test stops read the default branch's copies, so a run its rung names off a working copy reads the default branch's on arrival.
+- **`reference-parts/phase-handoff/require-on-main.md`**, generated from the reference, carries the changed text; the References page describes `epics_at`.
+
+Released with `product-workflows` 3.98.7 and `dev-workflows` 4.72.12; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.10] — 2026-12-08
 
 B69, the BRD route's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the default-branch reads `product-workflows` 3.98.6's BRD-route commands make, the gate its `/brd-reconcile` runs on the files it writes into, and the gates its `/brd-interview`, `/brd-reconcile` and `/brd-split` run on the grounding.
