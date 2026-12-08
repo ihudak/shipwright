@@ -1080,7 +1080,7 @@ model_routing:
   current_model: <the model this orchestrator is running under>
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # docs-grounder (Phase 4.5) — retrieval, not adjudication; also the Phase 9 impl-maintenance dispatch
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # docs-grounder (Phase 4.5) — retrieval, not adjudication; also the Phase 11 impl-maintenance dispatch
   review_model:    <§2 Opus chain>     # code-grounder, design-grounder (Phase 5), grounding-verifier (Phase 7, both steps) — all three frontmatter-pinned; recorded, no override unless §10 enforces a model
   ground_tier:     <the tier the [CG#n]/[DG#n] corpus was actually ground at — the resolved review_model, or the degraded model where no Opus resolved>
   opus_available: <true if a §2 Opus model resolved, else false>
@@ -1542,8 +1542,8 @@ same as on any other re-run.
 dispatch of Phase 7 goes through `run-dispatch`
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-dispatch")`), which says when a
 saved result is reused instead of dispatched. Phase 4.5's `docs-grounder` dispatch is not saved,
-and Phase 11's maintenance dispatch runs unsaved, its step guarded whole (Phase 11, *Guarded*). For
-each saved dispatch this command names:
+and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a run that finishes
+(Phase 11, *Guarded*). For each saved dispatch this command names:
 
 - **The id**, every name in it written in its id form (Phase 0 step 10): `p5-cg-<repository>` for
   a repository's `code-grounder`, `<repository>` its slug; `p45-cg-<repository>-<finding>` for
@@ -3323,20 +3323,26 @@ before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--s
 (`run-dispatch`; Phase 5, *Saved dispatches*): the agent's whole return — `impl-maintenance`'s
 Lessons Learned report, or `defect-reporter`'s — is written with
 `put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
-and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*). Read
-`effect <folder> tail-maintenance state`. On `none`: `effect <folder> tail-maintenance start`;
-dispatch it as below, its return written so; then `effect <folder> tail-maintenance done`. On
-`started` — an earlier session began it and never recorded its end — dispatch it again, its return
-written so, only where that file does not stand — neither agent writes anything, so dispatching
-either again is safe — then `effect <folder> tail-maintenance done`. On `done`, nothing is
-dispatched. Whether `emit-bugs` is called is read from that file's Defects list — at least one
-defect calls it, an empty one surfaces `— no defects` — never from memory, and so on a run whose
-step 1 an earlier session finished too. Step 2's `emit-auto`, or `emit-bugs` in its place, is
-effect `tail-emit-auto` there; step 3's `emit-cost` is effect `tail-cost`
-(`workflows-core:cost-emission`); and step 4's pointer is effect `tail-resume-pointer`, guarded by
-the resume-pointer entry point it runs. Each of those three guards is its reference's, and on an
-effect an earlier session finished returns the line its fact holds, so a resumed run writes no
-second entry. On every stop's tail — *Ending early*'s (above Phase 0), and that of a stop in
+and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*), and its kind
+recorded — `fact <folder> tail-maintenance-kind --set lessons`, or `--set defects` for
+`defect-reporter`'s — before `done`. Read `effect <folder> tail-maintenance state`. On `none`:
+`effect <folder> tail-maintenance start`; dispatch it as below, its return written and its kind
+recorded so; then `effect <folder> tail-maintenance done`. On `started` — an earlier session began
+it and never recorded its end — dispatch it again, its return written and its kind recorded so,
+only where that file does not stand — neither agent writes anything, so dispatching either again
+is safe — then `effect <folder> tail-maintenance done`. On `done`, nothing is dispatched here.
+Found `done`, or `started` with that file standing, read `fact <folder> tail-maintenance-kind`
+before anything reads the file: where it is not `defects` under `--skip-feedback`, or not `lessons`
+without it, load `workflows-core:feedback-emission` and act as its *The report's kind* (`emit-auto`,
+*Guarded*) says, which dispatches the agent this run's flag names again where the feedback is not
+yet written. Whether `emit-bugs` is called is read from that file's Defects list once its kind is
+`defects` — at least one defect calls it, an empty one surfaces `— no defects` — never from
+memory, and so on a run whose step 1 an earlier session finished too. Step 2's `emit-auto`, or
+`emit-bugs` in its place, is effect `tail-emit-auto` there; step 3's `emit-cost` is effect
+`tail-cost` (`workflows-core:cost-emission`); and step 4's pointer is effect `tail-resume-pointer`,
+guarded by the resume-pointer entry point it runs. Each of those three guards is its reference's,
+so a resumed run writes no second entry: on an effect an earlier session finished, the first two
+return the line their fact holds, and the third skips the write. On every stop's tail — *Ending early*'s (above Phase 0), and that of a stop in
 Phase 3, 5 or 7, whose steps the paragraph opening *After a stop in Phase 3, 5 or 7* (above) names
 — and where the run folder is unavailable, none of this paragraph applies: the steps the run takes
 run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.

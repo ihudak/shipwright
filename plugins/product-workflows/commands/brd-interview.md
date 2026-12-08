@@ -4707,15 +4707,20 @@ before `close-run`, never a stop's. Step 1 — `impl-maintenance`, or under `--s
 (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), its dispatch unsaved
 (`run-dispatch`): the agent's whole return is written with
 `put <folder> 'scratch/tail-maintenance/report.md' --from -` as it returns, the file `emit-auto`
-and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*). Found `started`,
-it is dispatched again where that file does not stand — neither agent writes anything — then
-`done`; found `done`, nothing is dispatched. Whether `emit-bugs` is called is read from that file's
-Defects list, never from memory. Step 2's `emit-auto`, or `emit-bugs` in its place, is effect
+and `emit-bugs` read (`workflows-core:feedback-emission`, `emit-auto`, *Guarded*), and its kind
+recorded — `fact <folder> tail-maintenance-kind --set lessons`, or `--set defects` for
+`defect-reporter`'s — before `done`. Found `started`, it is dispatched again where that file does
+not stand — neither agent writes anything — then `done`; found `done`, nothing is dispatched here.
+Found `done`, or `started` with that file standing, read `fact <folder> tail-maintenance-kind`
+before anything reads the file: where it is not `defects` under `--skip-feedback`, or not `lessons`
+without it, load `workflows-core:feedback-emission` and act as its *The report's kind* (`emit-auto`,
+*Guarded*) says. Whether `emit-bugs` is called is read from that file's Defects list once its kind
+is `defects`, never from memory. Step 2's `emit-auto`, or `emit-bugs` in its place, is effect
 `tail-emit-auto` there; step 3's `emit-cost` is effect `tail-cost` (`workflows-core:cost-emission`);
 and step 4's pointer is effect `tail-resume-pointer`, guarded by the resume-pointer entry point it
-runs. Each guard is its reference's, and on an effect an earlier session finished returns the line
-its fact holds, so a resumed run writes no second entry. Where the run folder is unavailable, this
-phase runs as below, unguarded.
+runs. Each guard is its reference's, so a resumed run writes no second entry: on an effect an
+earlier session finished, the first two return the line their fact holds, and the third skips the
+write. Where the run folder is unavailable, this phase runs as below, unguarded.
 
 1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model:
    `<detection_model>`) with a compact handoff: command `/brd-interview`; what was produced (the round

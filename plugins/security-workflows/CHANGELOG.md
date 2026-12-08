@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.14] — 2026-12-08
+
+B73, fix pass 1. **What changes for you.** A resumed `/security-workflows:scan` whose `--skip-feedback` setting differs from the session that saved Agent 4's report — the flag typed, or `WORKFLOWS_SKIP_FEEDBACK` changed — no longer reads a Lessons Learned report as a Defects list, or the reverse. It dispatches Agent 4, or `defect-reporter`, again where the feedback is not yet written, and says so where it is.
+
+### Fixed
+
+- **`commands/scan.md` 7.6, the maintenance step's *Guarded* paragraph** (pre-existing since the step was guarded as `tail-maintenance`):
+  - **Recording.** It records `report.md`'s kind, `fact <run folder> tail-maintenance-kind`, before `done`.
+  - **The check.** Where it found the step `done`, or `started` with `report.md` standing, it reads that kind before anything reads the file. Where the kind is not the one its flag needs, it acts as `workflows-core` 1.109.15's `feedback-emission` *The report's kind* says.
+  - **Exceptions named.** Its `done` bullet names the exception, and the `emit-bugs` read is made once the kind is `defects`.
+- **Pages.** The `/scan` page's *Steps made once*, which said a resumed run skips the maintenance agents and feedback an earlier session finished, now says what a changed `--skip-feedback` does to the saved report.
+
+Needs `workflows-core` 1.109.15 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.15 bullet).
+
 ## [0.13.13] — 2026-12-08
 
 B70. **What changes for you.** Where `/security-workflows:scan`'s report names, in place of `/dev-workflows:implement` or of the architect's `/product-workflows:create-ard`, what a BRD slice needs first, it now names the two states `workflows-core`'s `phase-handoff` §4.4 gave that rung in 1.109.11: a slice whose `brd-link.md` or coverage ledger is in its folder and not on the specs repository's default branch is named with each file's state and the commands that land it, where the report named the specification's or the ARD's command, whose run then stopped on the slice; and a failing ledger test read past a working copy that differs is followed by the landing line.
