@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.109.11] — 2026-12-08
 
-DOC-D-G1's to-fix batch, batch 1, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: two lists now name the calls `docs-workflows` 1.51.0's backlog runs make to `origin` before they read the default branch.
+DOC-D-G1's to-fix batch, batch 1, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: two lists now name the calls `docs-workflows` 1.51.0's backlog runs make to `origin` before they read the default branch, and the test, which reaches no remote, by which those runs find whether there is an `origin`.
 
 ### Fixed
 
