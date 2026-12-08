@@ -3956,9 +3956,12 @@ def selftest(groups=None):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
                     "pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u origin "
-                    "session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; once origin takes "
-                    "pushes to %s again, %s"
-                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, branch, clear))
+                    "session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; "
+                    "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
+                    "are on session-files-%s already: clear the way, then run git -C \"%s\" switch %s && git -C \"%s\" "
+                    "reset --keep origin/%s on its own, not the whole line again; once origin takes pushes to %s again, %s"
+                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, day, specs, branch,
+                       specs, branch, branch, clear))
 
         def appended(paths_text):
             return "; the deliverable at %s remains uncommitted, as you asked" % paths_text
@@ -4203,7 +4206,7 @@ def selftest(groups=None):
 
         def chain():
             got = _row_line(lines, "push-refused", nf)
-            m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); once origin", got)
+            m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); where git refuses", got)
             return (m.group(1) if m else None), got
 
         c1, got = chain()
@@ -4226,6 +4229,72 @@ def selftest(groups=None):
               and r.git("symbolic-ref", "--short", "HEAD") == PLUGIN,
               "e_refused_chain: the next free name, run from main where origin takes it, pushes the commits there and "
               "moves the branch back to origin's (%r, rc %r)" % (got, rc3))
+
+        # e_refused_clause: where git refuses the switch -- a file in the working tree in its way -- the chain stops
+        # there, the commits on the session-files branch, local and on origin, and still on PLUGIN; pasted again it
+        # stops at its branch, whose name is taken. Its last two steps, which the line names on their own, run once the
+        # way is clear, move PLUGIN back to origin's, on PLUGIN.
+        r, env = plugin_world("e-refused-clause")
+        r.write("specifications/PRD-ACME-1-x/a.md", "a\n")
+        tip = r.commit_all("ACME-1 a")
+        hook(os.path.join(r.bare, "hooks", "pre-receive"),
+             "while read o n ref; do [ \"$ref\" = refs/heads/%s ] && exit 1; done\nexit 0\n" % PLUGIN)
+        r.git("switch", "-q", "main")
+        r.write("specifications/PRD-ACME-1-x/a.md", "mine\n")  # untracked on main; the switch would overwrite it
+        nf = dict(nf, specs=r.path)
+        c1, got = chain()
+        name1 = re.search(r" push -u origin (session-files-\S+) && ", c1 or "")
+        m = re.search(r"clear the way, then run (git -C .*? reset --keep origin/\S+) on its own, not the whole line again",
+                      got)
+        rc1 = shell(c1, env)["_rc"] if c1 else None
+        rc2 = shell(c1, env)["_rc"] if c1 else None
+        check(c1 is not None and name1 is not None and rc1 != 0 and rc2 != 0 and r.git("rev-parse", PLUGIN) == tip
+              and on_origin(r, name1.group(1)) == tip == r.git("rev-parse", name1.group(1))
+              and r.git("symbolic-ref", "--short", "HEAD") == "main",
+              "e_refused_clause: a switch git refuses stops the line there, the commits on the session-files branch and "
+              "still on the branch, and pasted again it stops at its branch (%r, rc %r, %r)" % (got, rc1, rc2))
+        os.remove(os.path.join(r.path, "specifications/PRD-ACME-1-x/a.md"))
+        rc3 = shell(m.group(1), env)["_rc"] if m else None
+        check(m is not None and m.group(1) == 'git -C "%s" switch %s && git -C "%s" reset --keep origin/%s'
+              % (r.path, PLUGIN, r.path, PLUGIN) and rc3 == 0 and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
+              and r.git("symbolic-ref", "--short", "HEAD") == PLUGIN,
+              "e_refused_clause: its last two steps, run on their own once the way is clear, move the branch back to "
+              "origin's (%r, rc %r)" % (got, rc3))
+
+        # e_refused_elsewhere: where another worktree has PLUGIN checked out and the checkout at SPECS_PATH does not
+        # (specs-repo-git §6, *Where another worktree has the branch*), the remedy names no switch, which git refuses
+        # there, but runs its reset in that worktree, its path shell-quoted: run as printed from main, it pushes PLUGIN's
+        # commits to the session-files branch and moves PLUGIN back to origin's in that worktree, whose HEAD stays on
+        # it and whose files follow. Where the checkout at SPECS_PATH has PLUGIN itself, the remedy switches there.
+        r, env = plugin_world("e-refused-elsewhere")
+        r.write("specifications/PRD-ACME-1-x/a.md", "a\n")
+        tip = r.commit_all("ACME-1 a")
+        hook(os.path.join(r.bare, "hooks", "pre-receive"),
+             "while read o n ref; do [ \"$ref\" = refs/heads/%s ] && exit 1; done\nexit 0\n" % PLUGIN)
+        nf = dict(nf, specs=r.path)
+        got = _row_line(lines, "push-refused", nf)
+        check(' && git -C "%s" switch %s && ' % (r.path, PLUGIN) in got and "another worktree" not in got,
+              "e_refused_elsewhere: standing on the branch, the remedy switches in SPECS_PATH itself (%r)" % got)
+        r.git("switch", "-q", "main")
+        wt = os.path.join(os.path.dirname(r.path), "e-refused-elsewhere wt")  # a space: the path is shell-quoted
+        r.git("worktree", "add", "-q", wt, PLUGIN)
+        listed = [x[len("worktree "):] for x in r.git("worktree", "list", "--porcelain").split("\n")
+                  if x.startswith("worktree ") and os.path.realpath(x[len("worktree "):]) == os.path.realpath(wt)]
+        q = shlex.quote(listed[0]) if listed else None
+        got = _row_line(lines, "push-refused", nf)
+        m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); another worktree", got)
+        name = re.search(r" push -u origin (session-files-\S+) && ", got)
+        rc = shell(m.group(1), env)["_rc"] if m else None
+        w = Repo(wt)
+        check(m is not None and name is not None and q is not None and " switch " not in m.group(1)
+              and m.group(1).endswith(" && git -C %s reset --keep origin/%s" % (q, PLUGIN))
+              and "another worktree, %s, has %s checked out, so the reset runs there" % (q, PLUGIN) in got
+              and "clear the way, then run git -C %s reset --keep origin/%s on its own" % (q, PLUGIN) in got
+              and rc == 0 and on_origin(r, name.group(1)) == tip and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
+              and w.git("symbolic-ref", "--short", "HEAD") == PLUGIN and w.git("status", "--porcelain") == ""
+              and r.git("symbolic-ref", "--short", "HEAD") == "main",
+              "e_refused_elsewhere: another worktree has the branch, so the remedy resets it there, run as printed "
+              "(%r, rc %r)" % (got, rc))
 
         # e_scope
         r, env = world(tmp, "e-scope")
@@ -9029,9 +9098,13 @@ def selftest(groups=None):
             return ("to land the commits on local %s, put them on a branch of their own and open a pull request from it, "
                     "then move local %s back to origin's — one line, whose reset runs only once that branch is made and "
                     "pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u origin "
-                    "session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; once origin takes "
-                    "pushes to %s again, rm \"%s\""
-                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, branch, record_path))
+                    "session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; "
+                    "where git refuses the switch or the reset, a change in the working tree being in its way, the commits "
+                    "are on session-files-%s already: clear the way, then run git -C \"%s\" switch %s && git -C \"%s\" "
+                    "reset --keep origin/%s on its own, not the whole line again; once origin takes pushes to %s again, "
+                    "rm \"%s\""
+                    % (branch, branch, specs, day, branch, specs, day, specs, branch, specs, branch, day, specs, branch,
+                       specs, branch, branch, record_path))
 
         def other_pushes(r, name, path, body="o\n", branch="main"):
             o = clone(r, name)
@@ -10348,9 +10421,12 @@ def selftest(groups=None):
                  "recorded so no later run pushes it; to land the commits on local %s, put them on a branch of their own and "
                  "open a pull request from it, then move local %s back to origin's — one line, whose reset runs only once "
                  "that branch is made and pushed: git -C \"%s\" branch --no-track session-files-%s %s && git -C \"%s\" push -u "
-                 "origin session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; once origin "
-                 "takes pushes to %s again, rm \"%s\""
-                 % (PLUGIN, PLUGIN, PLUGIN, p, d, PLUGIN, p, d, p, PLUGIN, p, PLUGIN, PLUGIN, rec_file)]
+                 "origin session-files-%s && git -C \"%s\" switch %s && git -C \"%s\" reset --keep origin/%s; where git "
+                 "refuses the switch or the reset, a change in the working tree being in its way, the commits are on "
+                 "session-files-%s already: clear the way, then run git -C \"%s\" switch %s && git -C \"%s\" reset --keep "
+                 "origin/%s on its own, not the whole line again; once origin takes pushes to %s again, rm \"%s\""
+                 % (PLUGIN, PLUGIN, PLUGIN, p, d, PLUGIN, p, d, p, PLUGIN, p, PLUGIN, d, p, PLUGIN, p, PLUGIN, PLUGIN,
+                    rec_file)]
                 for d in days]
         check(got.get("print") in want and os.path.isfile(rec_file) and on_origin(r, PLUGIN) != head(r)
               and got.get("branch") == PLUGIN, "t_flush_refused: the refusal in its Specs preflight: form, recorded (%r)" % got)

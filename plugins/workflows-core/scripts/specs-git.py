@@ -1299,6 +1299,24 @@ def _session_files_day(specs):
     return name
 
 
+def _refused_elsewhere(specs, branch):
+    """specs-repo-git §6's *Where another worktree has the branch*: the worktree the refused rows' remedy resets
+    <branch> in -- the first worktree list --porcelain -z names with refs/heads/<branch> checked out, where the checkout
+    at <specs> is not one of them -- else None, and the remedy switches to <branch> in <specs> itself. git refuses to
+    switch to a branch another worktree has checked out, so a switch there would stop the line with no way to finish.
+    None too where git cannot list the worktrees or name <specs>' top level."""
+    if not specs or not branch:
+        return None
+    try:
+        where = sb.checked_out_at(specs, branch)
+        top = os.path.realpath(sb.text(sb.git(specs, "rev-parse", "--show-toplevel")))
+    except NotRun:
+        return None
+    if not where or any(os.path.realpath(w) == top for w in where):
+        return None
+    return where[0]
+
+
 def _swap(text, old, new):
     """<text> with its one <old> replaced by <new>: how a renderer puts a template's variant in (specs_git_lines'
     comments name each); ValueError where <old> is not there, so a reworded template never renders unchanged."""
@@ -1757,8 +1775,8 @@ def _remote_refusal(summary):
 
 def _row_line(lines, row, f):
     """specs-repo-git §6's line for <row>, from the facts <f>: sha7, files, branch, default and specs (<SPECS_PATH> as
-    the run holds it, and the checkout the refused rows' remedy reads its free session-files branch in), and as the
-    row needs them -- remote; record, record_kind (file, config, or None for a refusal
+    the run holds it, and the checkout the refused rows' remedy reads its free session-files branch and its worktrees
+    in), and as the row needs them -- remote; record, record_kind (file, config, or None for a refusal
     step 6 could not record), record_error and date; reason; error (Commit failed, and session-not-run's stderr line);
     scope (push_check's), subject (its failed commit's) and hook (the paths a pre-commit hook added to this run's own
     commit, naming the hook variant). In session-branch mode (§8): session_branch, where <branch> is the session
@@ -1806,6 +1824,13 @@ def _row_line(lines, row, f):
                 t, v["<identity>"] = t[:t.index("to land the commits")] + remedy, f.get("identity")
             if f.get("record_kind") == "config" and 'rm "<record>"' in t:
                 t = _swap(t, 'rm "<record>"', T["app.record-unset"]).replace("<record>", T["app.record-key"])
+        here = 'git -C "<SPECS_PATH>" switch <branch>'
+        if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
+            elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
+            if elsewhere is not None:
+                end = "not the whole line again"
+                i, j = t.index(here), t.index(end) + len(end)
+                t, v["<path>"] = t[:i] + T["remedy.refused.elsewhere"] + t[j:], lines.shell_path(elsewhere)
         if "session-files-<YYYY-MM-DD>" in t:  # the remedy's own branch: the lowest free name, read before it prints
             v["<YYYY-MM-DD>"] = _session_files_day(f.get("specs"))
     elif row == "scope":
