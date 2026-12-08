@@ -244,15 +244,21 @@ choices: ["Revise the spec — /product-workflows:update-spec <KEY> (PE, if one 
 
 **The offer is conditional on Phase 0 step 5a, not flat.** A route's artifact exists where step 5a listed a hit for it, landed, differing or not landed — *Epics exist* where it listed any `epic.md`, the working tree's included, since `/product-workflows:epics` reads the Epics it writes where they stand and is the route that refines a draft before it lands. Where step 5a found `release-notes.md`, add `"Re-draft the release note — /docs-workflows:release-notes <KEY> (PM)"` to the candidate options before applying the cap. That command lives in `docs-workflows`, but its artifact is one an update can invalidate just as it can a spec or an ARD.
 
-- **A downstream artifact exists AND this update changed something it depends on** — a
-  not-landed hit, which step 5a did not judge, counts as one; say so
+- **A downstream artifact exists AND this update changed something it depends on** — say so
   before the list, naming the artifact, its path, and the specific requirement or section the
-  update altered — for a not-landed one, that it is not on the default branch, so this run could
-  not tell what it asserts, and that it is refined before it lands, or, for a specification,
-  revised once it lands, as step 5a's line for it says. Mark its re-run option **(Recommended — <artifact> asserts something this
+  update altered. Mark its re-run option **(Recommended — <artifact> asserts something this
   update reversed)** and put it first. This is the case that reached a false customer-facing
   retention claim: the option was present, worded identically to the ones beside it, and carried
   nothing to distinguish "you should do this" from "you could do this".
+- **A downstream artifact exists and has not landed** — a not-landed hit, which step 5a did not
+  judge, and which counts as changed: say before the list that it is not on the default branch, so
+  this run could not tell what it asserts, and that it is refined before it lands, or, for a
+  specification, revised once it lands, as step 5a's line for it says. Where its route survives,
+  mark that option **(Recommended — <artifact> has not landed; this run could not check it against
+  this update)**, never the marker above, which asserts a judgement this run did not make, and put
+  it first; a `design.md`, which has no route here, is named before the list alone. A route serving
+  several hits — the Epics route — takes the marker above where any landed or differing hit it
+  serves asserts something the update reversed, and this one otherwise.
 - **A downstream artifact exists and this update touched nothing it asserts** — list its re-run
   option with the artifact named, and no recommendation.
 - **No such artifact exists** — drop that option rather than offering a re-run of something never

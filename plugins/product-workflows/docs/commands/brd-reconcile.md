@@ -258,16 +258,17 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   the default branch the file is read nowhere, a log read nowhere being the absent log a BRD whose
   rounds raised no code defect has. The stale cross-reference sweep is the exception: it reads every
   file under the parent as your working tree holds it, since what it corrects is that working copy. Another BRD's register a package proposal follows, and a
-  dependent's grounding files, are read the same way. A sibling slice's records, which decide
+  dependent's grounding files, are read only as the default branch holds them, as the inventory
+  is. A sibling slice's records, which decide
   whether a withdrawal is put back, are read both as the default branch holds them and as your
   working tree does, a ground standing in either keeping the put-back from being made; and the
   sibling slices the propagation sweep takes are found in both, a sibling whose register applies
-  from this slice's in either copy being swept — its writes still guarded. So are the slice's
-  `brd-link.md`, for its claims — its declared dependents, which this run itself adds to, being read
-  as your working tree holds them — each package's bundle manifest, and each
-  self-review, whose findings the review reader is handed as the default branch's copy: a missing
-  self-review or bundle of the package the review answers is checked for on the default branch, and
-  reported, never stopped on. The run's own files — its reconciliation records, canonicalised
+  from this slice's in either copy being swept — its writes still guarded. The slice's
+  `brd-link.md`, for its claims, each package's bundle manifest, and each self-review are read only
+  as the default branch holds them, with the same `Landed copy:` line, the review reader handed that
+  copy of the self-review's findings; the declared dependents in that `brd-link.md`, which this run
+  itself adds to, are read as your working tree holds them. A missing self-review or bundle of the
+  package the review answers is checked for on the default branch, and reported, never stopped on. The run's own files — its reconciliation records, canonicalised
   reviews and contract-answer records, and on a `--sent` run the sent files it commits — are read
   as your working tree holds them, as are the dated package files it banners, a banner being written
   into the working copy. On a specs tree that is no git repository the folder's own files are read,

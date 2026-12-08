@@ -696,20 +696,35 @@ Then re-run '/product-workflows:specify <ADDRESS>'.
 One line per such folder. Each folder's `<cause>` and `<command>` are the first of these that holds:
 - **HEAD holds it** — `git -C "$SPECS_PATH" cat-file -e "HEAD:./<P>/<folder>" 2>/dev/null` exits
   0 → `removed in the working tree and not committed`, and `restore it ('git -C "$SPECS_PATH" restore --source=HEAD --staged --worktree -- "./<P>/<folder>"'), or commit its removal and land it`;
+- **HEAD is detached, or on a branch whose name is outside `workflows-core:specs-repo-git` §3.2's
+  safe class** — the states its G0 blocks, `git -C "$SPECS_PATH" symbolic-ref --short HEAD` printing
+  nothing or a name outside that class → `not in the commit this checkout stands on, which no branch
+  the run can name holds`, and `<keep>switch to <default> (<switch>), whose preflight brings it up to date`,
+  `<keep>` reading `keep this HEAD's commits on a branch first ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>'), then `
+  where HEAD is detached and `git -C "$SPECS_PATH" for-each-ref --contains HEAD refs/heads refs/remotes`
+  prints nothing — commits a switch would leave reachable from no ref — and nothing otherwise, the
+  recipe and the order `workflows-core:phase-handoff` §4.4's row I gives, `<YYYY-MM-DD>` today's date;
 - **the commit HEAD forked from the default branch at holds it** —
   `git -C "$SPECS_PATH" cat-file -e "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>"):./<P>/<folder>" 2>/dev/null`
   exits 0 → `removed on <branch> and not landed`, and `land that removal, or <undo>`, `<undo>`
   reading `switch to <default> (<switch>)`, or, where `<branch>` is `<default>`, `restore it ('git -C "$SPECS_PATH" restore --source=<default-ref> --staged --worktree -- "./<P>/<folder>"')`;
 - **HEAD is `<default>`** → `added on the default branch since this checkout's <default> was last brought up to date`,
-  and `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`,
-  the catch-up `workflows-core:specs-repo-git` §3.4 names — with no `origin`, `<default-ref>` is
-  that local `<default>` itself (its §3.2), so the first case has already taken every such folder;
+  and, where `git -C "$SPECS_PATH" merge-base --is-ancestor HEAD "<default-ref>"` exits 0,
+  `bring it up to date ('git -C "$SPECS_PATH" pull --ff-only --no-rebase origin <default>')`, the
+  catch-up `workflows-core:specs-repo-git` §3.4 names; where it does not, `<default>` holds commits
+  a fast-forward cannot carry, and the pull would fail, so the cause goes on `, and <n> commit(s)
+  committed on your local <default> and not pushed`, `<n>` what
+  `git -C "$SPECS_PATH" rev-list --count "<default-ref>..HEAD"` prints, and the command is
+  `move them onto a branch of their own, then put <default> where the default branch is ('git -C "$SPECS_PATH" switch -c rescue/<YYYY-MM-DD>', then 'git -C "$SPECS_PATH" branch -f <default> <default-ref>', then 'git -C "$SPECS_PATH" switch <default>'), and land rescue/<YYYY-MM-DD> as any branch is landed`
+  — never the rebase git's own hint on the failed pull offers, which would rewrite those commits
+  under a run that never saw them. With no `origin`, `<default-ref>` is that local `<default>` itself (its
+  §3.2), so the first case has already taken every such folder;
 - **otherwise** → `added on the default branch after <branch> was cut`, and `switch to <default> (<switch>), whose preflight brings it up to date`,
   as `workflows-core:phase-handoff` §6.1 words its stop for a branch a run builds nothing on.
 
 `<P>` here is the PRD folder's path relative to `$SPECS_PATH`; `<branch>` is what
-`git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and `HEAD's commit` where it prints
-nothing; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
+`git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, a name in the safe class wherever a case
+after the second prints it; `<switch>` is `'git -C "$SPECS_PATH" switch <default>'` in the form
 `workflows-core:phase-handoff` §3.3's *A switch onto `<default>` that a stop names* selects; and
 `<ADDRESS>` is the address as typed. The opening's first form is for the run's first rendering, and
 its second for Phase 7's *Next Epic* re-render, where Epics this run specified earlier have already

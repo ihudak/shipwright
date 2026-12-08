@@ -13,7 +13,8 @@ B71, the rest of the working-tree reads for `dev-workflows`. **What changes for 
 
 - **`commands/ready.md`** (pre-existing): Phase 3(a)'s coverage grep, Phase 3(c)'s `target:` read and the reviewer read each in-scope `epic.md` from the working tree, while Phase 3(d)'s targets table reads it at `<default-ref>`, so 3(c) and 3(d) could disagree on an Epic whose refine had not landed. Phase 2 now reads each Epic's `epic.md` once, at `<default-ref>`, and every later read takes that copy — the reviewer through a saved copy its brief names; a copy not landed, or differing, caps the verdict at `PARTIAL`.
 - **`references/code-handoff.md` §2.11, `commands/implement.md` and `commands/vuln.md`** (pre-existing): the `workitem_key` a commit's trailer carries was read from the working tree's `epic.md` or `prd.md`. It is now read as the default branch holds the file — on a specs tree that is no git repository, for a folder outside its work tree, or with no default branch, where it stands — and an unlanded or differing value is named in a `Landed copy:` line.
-- **The `/ready`, `/implement` and `/vuln` pages, and the commit convention page**, say which copy each reads.
+- **`commands/conformance.md` Phase 0 step 5** (pre-existing): `CONFORMANCE_RECORD_BEHIND` on the default branch named `pull --ff-only`, which fails where your local default branch holds commits the remote does not. That case now names a move of those commits onto a `rescue/` branch and puts the default branch back where the remote has it.
+- **The `/ready`, `/implement`, `/vuln` and `/conformance` pages, and the commit convention page**, say which copy each reads, or what each stop names.
 
 Released with `workflows-core` 1.109.12 and `product-workflows` 3.98.8; see `.claude/rules/plugin-updates-coupling.md`.
 
