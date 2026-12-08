@@ -532,7 +532,10 @@ behaviour, not the behaviour.
    reason: *never produced* and *produced but never handed off* are different facts, and a stop that
    collapses them names a command that does nothing in the state it is reporting.
 6a. **On `route: brd`, once both of step 6's gates pass, test this slice against its parent — the
-    reconciliation test.** The gates prove the slice's ledger and inventory are on main; they cannot prove those
+    reconciliation test.** The gates prove at most that the slice's ledger and inventory are on the
+    default branch — on `pass` as the working tree holds them, on `pass_amending` with this run's own
+    branch's amendment of them in the working tree — and on `unmanaged`, a specs tree that is no git
+    repository, they prove nothing; none can prove those
     files, or the `claims:` read beside them, are the allocation that produced them. `/brd-split` writes a slice's three files
     provisionally in its Phase 3 and reconciles them against the parent's ledger in its Phase 4
     Step 3, so a carve stopped between the two leaves files that agree with each other and not with
@@ -548,6 +551,12 @@ behaviour, not the behaviour.
     `brd/brd-inventory.md`, `coverage-ledger.md` or both are not in the folder, stop instead, naming
     each missing one (a file in the folder that cannot be read is the stop after this one):
     `PRD_GROUND_RESTORE_FROM_DEFAULT: <BRD-KEY>'s <missing file(s)> <is|are> on the specs repo's default branch but missing from this working tree, on the branch this run reuses — nothing here can be tested against its parent or ground from a file that is not on disk, and nothing was written. Restore <it|them> from the default branch, then re-run '/product-workflows:prd-ground <BRD-KEY>'. No /product-workflows:brd-split run re-creates either file.`
+    Where step 6's gates returned `unmanaged`, no gate placed either file on any branch, so the stop
+    names none: `<is|are> on the specs repo's default branch but missing from this working tree, on
+    the branch this run reuses` reads `<is|are> not in the folder, and the specs tree is no git
+    repository, so there is no default branch to restore <it|them> from`, and `Restore <it|them> from
+    the default branch` reads `Restore <it|them> from wherever this specs tree is kept, or report
+    <it|them> lost`.
 
     **Then both must be readable.** A gate tests a file's presence and its bytes against a ref,
     never whether this run can read it, so a `coverage-ledger.md` or `brd/brd-inventory.md` that is
@@ -777,10 +786,9 @@ behaviour, not the behaviour.
    rest of the run:
    - `depends-on:` — any prerequisite already recorded by an earlier run. Phase 4 merges this run's
      `--depends-on` into it additively, never replacing it.
-   - `parent:` — always present: by this step, step 6's gates have already guaranteed
-     `coverage-ledger.md` and `brd/brd-inventory.md` are both on main — positive evidence 5a's
-     legacy-fallback test would have refused had this BRD been a root — and `/brd-split` always
-     writes `parent:` into a genuine slice. Carried forward for the messages elsewhere in this run
+   - `parent:` — always present: *The no-`parent:` stop* (after step 5a) stopped every `route: brd`
+     folder whose `brd-link.md` names none, whatever step 6's gates then returned, and `/brd-split`
+     always writes `parent:` into a genuine slice. Carried forward for the messages elsewhere in this run
      that name `<PARENT-KEY>` (steps 6 and 8's stops, when reached). **Where `--from-split` was
      given, it must name this `parent:`** — the root *Ground now* split is this slice's own parent,
      or the run is not the continuation it says it is — else stop:
@@ -1343,8 +1351,24 @@ fresh, adds, and writes back.
 For every declared prerequisite (this run's plus any already on file):
 
 1. `resolve-address <PREREQ-KEY>`. Absent → report `<PREREQ-KEY> — BRD not found`.
-2. Found → look for `decisions.md` in its folder. Absent → report
-   `<PREREQ-KEY> — no decisions.md yet; contributes no will-change horizons` (per
+2. Found → read its folder's `decisions.md` **as landed**: as `<default-ref>` holds it,
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output where
+   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its
+   path relative to `$SPECS_PATH`. Where the folder holds one and `<default-ref>` does not, print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
+   where the working copy differs from `<default-ref>`'s — where `git -C "$SPECS_PATH" ls-files
+   --others -- "./<path>"` prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" --
+   "./<path>"` exits 1, and where it prints the path, an untracked copy, `test -h
+   "$SPECS_PATH/<path>"` exits 0 or `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+   `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints
+   (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*) — print `Landed copy: <path>
+   differs from the default branch's copy — the default branch's copy is read; merge the working copy
+   first for this run to read it`. On a specs tree that is no git repository, read the file where it
+   stands. A frozen decision moves a finding this run writes to `horizon: will-change` (Phase 6), so
+   only one that has landed may. **A prerequisite for which this step prints a `Landed copy:` line
+   is held as *unlanded*** — its folder holds a register the default branch does not hold, or holds
+   differently — so that Phase 10's offer names landing it rather than deciding it. No copy to read → report
+   `<PREREQ-KEY> — no landed decisions.md yet; contributes no will-change horizons` (per
    `workflows-core:grounding-format` §5: a prerequisite whose decisions are not yet frozen contributes none).
 3. Present → read only the decisions that are **frozen, which is a field test and not a judgement:
    `status: decided`**, the second of the five statuses
@@ -1354,7 +1378,12 @@ For every declared prerequisite (this run's plus any already on file):
    terminal and describe a position that is no longer held; and an `[AS#n]` never reaches `decided`
    at all (§7), so an assumption is never a frozen decision however confidently it is written. **Nor
    does a torn write** (§8) — a record a `/brd-interview` run left when it stopped before writing the
-   round record that would name it, read here from the prerequisite's own `interview/` records — which
+   round record that would name it, read here from the prerequisite's own `interview/` records as
+   landed, as step 2 reads the register: those `<default-ref>` holds, listed by
+   `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<its folder>/interview/"`,
+   `<its folder>` relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's class
+   as Phase 6's record holds one, or, on a specs tree that is no git repository, those the folder
+   holds — which
    counts for nothing whatever its `status` reads.
    **Read the status, do not infer it from how settled a record sounds** — the register carries the
    answer in a field precisely so that this reader does not have to weigh prose, and
@@ -1384,7 +1413,7 @@ prerequisite's report above, for the final report; Phase 6 also uses it to decid
 `horizon: will-change`, and Phase 10 to decide whether its offer names deciding a prerequisite
 first. **That offer reads one set, the undecided prerequisites**: each declared prerequisite whose
 folder step 1 resolved to a slice — its `brd-link.md` names a `parent:` — and whose report above
-reads anything but `decisions frozen`: no `decisions.md` yet, none frozen yet, or unparseable. A
+reads anything but `decisions frozen`: no landed `decisions.md` yet, none frozen yet, or unparseable. A
 prerequisite reported `BRD not found`, or resolved to a folder that is not a slice, is never in it:
 `/product-workflows:brd-interview`, the command that writes a slice's decisions, has no folder to
 run in there, or refuses the one it is given.
@@ -1926,10 +1955,13 @@ The record is `scratch/phase6.json`, named by fact `phase6` as a path relative t
 one JSON object holding `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
 `interview/` (the round records that tell a torn write, Phase 4 step 3), each by its path relative
-to `$SPECS_PATH` and its blob, `git hash-object --no-filters -- "<its path>"` — each file's name
+to `$SPECS_PATH` and its blob — `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>"`,
+the copy Phase 4 read, or, on a specs tree that is no git repository, `git hash-object --no-filters -- "<its path>"` — each file's name
 under `interview/` held first to `workflows-core:addressing` §2's class, checked as text for a `'`,
 then with §2's program, and one outside it recorded by its position alone, `entry <n> of the
-checkout's listing of <P>'s files` (§2, *A file refused by its name*), `<P>` that `interview/`
+checkout's listing of <P>'s files` (§2, *A file refused by its name*) — or, where Phase 4 listed the
+files `<default-ref>` holds, `entry <n> of <default-ref>'s listing of <P>'s files`, `<n>` its place,
+counting from 1, among the names that listing prints — `<P>` that `interview/`
 folder's path, with no blob, since no command is built from its name and no round record is so
 named — and
 `findings`, one entry per finding judged: its stable number (Phase 5; a `[DG#n]`'s with its frame
@@ -2939,7 +2971,8 @@ The object holds:
 - `frame_sets` — each row of the `## Frame sets covered` section this phase wrote, with a stale
   set's index path, or its line saying `design/` could not be listed, and `images` — every customer image no frame set holds, with the `[BR#n]`
   citing it: Phase 10's frame-set test and the lines above its array.
-- `undecided` — Phase 4's undecided prerequisites, by key: Phase 10's prerequisite test.
+- `undecided` — Phase 4's undecided prerequisites, by key, each with whether Phase 4 held it as
+  *unlanded*: Phase 10's prerequisite test, and which line its offer prints for each.
 - `confirmed` — on `route: idea`, Phase 10's `<N>`, counted from the findings this phase wrote.
 - `model_routing` — the block as Phase 2 recorded it and Phase 4.5 updated it: Phase 11 step 1's
   `detection_model`.
@@ -3095,10 +3128,9 @@ At least one requirement claim `CONFIRMED`:
 choices: ["Revise the PRD first — /product-workflows:update-prd <KEY> (PM) (Recommended — <N> requirement claim(s) came back CONFIRMED)", "Specify it anyway — /product-workflows:specify <KEY> (PE) <merge-clause>", "Architect it anyway — /product-workflows:create-ard <KEY> (PA, optional) <merge-clause>", "Stop here"]
 ```
 
-**On `route: brd`, this run always stands on a slice** — by the time Phase 10 runs, step 6's gates have already
-guaranteed `coverage-ledger.md` and `brd/brd-inventory.md` are both on main, which is positive
-evidence 5a's legacy-fallback test would have refused had this BRD been a root — so there is no
-level branch to take here. **Which of the six arrays below is presented** is settled by the two
+**On `route: brd`, this run always stands on a slice** — step 5a refused a root, and *The
+no-`parent:` stop* every `route: brd` folder whose `brd-link.md` names no `parent:`, whatever step
+6's gates returned — so there is no level branch to take here. **Which of the six arrays below is presented** is settled by the two
 tests that follow.
 
 **That offer carries two qualifying tests, and this run holds the answer to both.** **The
@@ -3130,16 +3162,20 @@ holds**, each with the `[BR#n]` citing it and its route — a report, which sele
 first*.** It does only where Phase 4's set of undecided prerequisites holds at least one — a declared
 prerequisite slice whose report does not read `decisions frozen`. Grounding a prerequisite would not
 be the step: Phase 6 sets `horizon: will-change` only from a prerequisite's frozen `status: decided`
-records, and grounding freezes none. `/product-workflows:brd-interview` on that slice is the step
-that writes them — its own Phase 0 gates on that slice being ground and allocated first, and its stop
-names what is missing. A run that declared none, or whose declared prerequisites all read `decisions
+records on the default branch, and grounding freezes none. `/product-workflows:brd-interview` on
+that slice is the step that writes them — its own Phase 0 gates on that slice being ground and
+allocated first, and its stop names what is missing — and, for a prerequisite Phase 4 held as
+*unlanded*, landing what its folder already holds is the step before it, since re-running
+`/brd-interview` there would decide again what may already be decided. A run that declared none, or whose declared prerequisites all read `decisions
 frozen`, has nothing to offer there, so of each pair below the first carries no such option and the
 second carries it. The option names the command in words rather than as `/product-workflows:brd-interview`: it runs on another slice, whose own gate this run's pull request does not feed, so it carries no `<merge-clause>` — a clause there would name a wait on this run's merge that does not exist. **On that answer the run prints, and runs nothing**: one line per undecided
-prerequisite, `/product-workflows:brd-interview <PREREQ-KEY>`, with its key, then
-`re-run '/product-workflows:prd-ground <BRD-KEY>' once its decisions are frozen, so this slice's
+prerequisite, `/product-workflows:brd-interview <PREREQ-KEY>`, with its key — or, for one Phase 4
+held as *unlanded*, `<PREREQ-KEY>: its decisions.md is in its folder and not on <default> as written — land the handoff of the run that wrote it, by merging the pull request that run opened, or, where none was opened, by committing it and landing it on <default>; where its decisions are still not frozen once it has landed, run '/product-workflows:brd-interview <PREREQ-KEY>'`
+in its place — then
+`re-run '/product-workflows:prd-ground <BRD-KEY>' once its decisions are frozen and on the default branch, so this slice's
 horizons can move` — a plain re-run reassesses the findings on file against a prerequisite's frozen
 decisions (Phase 3, Phase 6) — and Phase 11 then ends the run. Each `/brd-interview` line is another
-slice's run, and the re-run is a later run of this command; none of them is started here. **Selecting between
+slice's run and each landing line another slice's handoff, and the re-run is a later run of this command; none of them is started here. **Selecting between
 the written arrays is how this branch is taken, never by editing
 one**: `workflows-core:escalation-rules`' *Choice lists are presented verbatim* puts an array's
 options, their order, their wording and the `(Recommended)` marker outside the orchestrator's
@@ -3181,7 +3217,7 @@ choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KE
 
 No frame set left unreconciled, and at least one undecided prerequisite:
 ```
-choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Allocate this slice's ledger — /product-workflows:brd-split <BRD-KEY> (Recommended — allocate-only, so no child is created) <merge-clause>", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `skipped: no index`, or on disk and missing from Phase 8's census — and no undecided prerequisite:
@@ -3191,7 +3227,7 @@ choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY
 
 At least one frame set recorded `skipped: no index`, or on disk and missing from Phase 8's census, and at least one undecided prerequisite:
 ```
-choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY> (Recommended — nothing can reconcile a frame set that has no index; re-ground it here with --no-code afterwards)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Write the missing frame-set index — /workflows-core:frames <BRD-KEY> (Recommended — nothing can reconcile a frame set that has no index; re-ground it here with --no-code afterwards)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `skipped: stale index`, none recorded `skipped: no index` or `refused: name` or missing from Phase 8's census, and the census does not say `design/` could not be listed — and no undecided prerequisite:
@@ -3201,7 +3237,7 @@ choices: ["Restore the missing frames, then re-ground the set — /product-workf
 
 At least one frame set recorded `skipped: stale index`, none recorded `skipped: no index` or `refused: name` or missing from Phase 8's census, and the census does not say `design/` could not be listed, and at least one undecided prerequisite:
 ```
-choices: ["Restore the missing frames, then re-ground the set — /product-workflows:prd-ground <BRD-KEY> --no-code (Recommended — its index is intact and its frames are gone, so /workflows-core:frames would write nothing; run it only if the set changed while they were away)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Restore the missing frames, then re-ground the set — /product-workflows:prd-ground <BRD-KEY> --no-code (Recommended — its index is intact and its frames are gone, so /workflows-core:frames would write nothing; run it only if the set changed while they were away)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 At least one frame set recorded `refused: name`, or a census saying `design/` could not be listed, and none recorded `skipped: no index` or missing from Phase 8's census — and no undecided prerequisite:
@@ -3211,7 +3247,7 @@ choices: ["Repair the frame sets nothing can read — prints each, with its repa
 
 At least one frame set recorded `refused: name`, or a census saying `design/` could not be listed, and none recorded `skipped: no index` or missing from Phase 8's census, and at least one undecided prerequisite:
 ```
-choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the brd-interview command for <PREREQ-KEY>[, <PREREQ-KEY> …] (its frozen decisions are what move this slice's horizons)", "Stop here"]
+choices: ["Repair the frame sets nothing can read — prints each, with its repair (Recommended — /workflows-core:frames and this command read no set named outside the folder-name class, nor any set in a design/ that cannot be listed; once each is repaired, index it and re-ground it here with --no-code)", "Decide a prerequisite first — prints the step for <PREREQ-KEY>[, <PREREQ-KEY> …], its brd-interview command or the landing of its decisions.md (its decisions, frozen and on the default branch, are what move this slice's horizons)", "Stop here"]
 ```
 
 **On *Repair the frame sets nothing can read* the run prints, and runs nothing**: one line per set
@@ -3428,9 +3464,8 @@ prevent (design §9). Where at least one claim came back anything other than a v
 line is simply omitted; a mixed result speaks for itself in the verdict counts already reported above.
 
 **On `route: brd`, reporting it can read ledgers beyond this slice's own.** This run always stands
-on a slice — by Final-report time, step 6's gates have long since guaranteed `coverage-ledger.md` and
-`brd/brd-inventory.md` are both on main, positive evidence 5a would have refused had this BRD been a
-root — and a slice does **not** always reach this with nothing to resolve: it can hold **orphan
+on a slice — step 5a refused a root, and *The no-`parent:` stop* every `route: brd` folder whose
+`brd-link.md` names no `parent:`, whatever step 6's gates returned — and a slice does **not** always reach this with nothing to resolve: it can hold **orphan
 rows** (`coverage-ledger-format.md` §2) — ledger rows for a `[BR#n]` this slice no longer claims,
 reached by any of §2's three routes. §6.1 counts every one of them through the parent's current
 disposition for its `[BR#n]`, never as it reads, and resolves a `covered-by` that disposition maps

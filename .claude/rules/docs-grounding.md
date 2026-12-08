@@ -18,6 +18,7 @@ paths:
   - "plugins/product-workflows/commands/create-prd.md"
   - "plugins/product-workflows/commands/update-prd.md"
   - "plugins/product-workflows/commands/create-ard.md"
+  - "plugins/product-workflows/references/create-ard-threat-model.md"
   - "plugins/product-workflows/commands/specify.md"
   - "plugins/product-workflows/commands/update-spec.md"
   - "plugins/dev-workflows/commands/design.md"

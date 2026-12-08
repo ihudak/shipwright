@@ -5,6 +5,90 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.10] — 2026-12-08
+
+B69, the BRD route's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the default-branch reads `product-workflows` 3.98.6's BRD-route commands make, the gate its `/brd-reconcile` runs on the files it writes into, and the gates its `/brd-interview`, `/brd-reconcile` and `/brd-split` run on the grounding.
+
+### Fixed
+
+- **`references/phase-handoff.md` §3.4** had no row for `/brd-reconcile`'s review mode writing into the question set, the register and the round records, or for either mode writing into the coverage ledger. A new row names its Phase 0 step 6d gate on the four, a run adopting a stopped run's pass excepted, and declares the behaviour change. Three more rows name the grounding gates: `/brd-interview`'s on `grounding/design-grounding.md`, the second artifact of its step 6 gate, `/brd-split`'s on that file where `design/` holds no frame set, and `/brd-reconcile`'s step 6d gate on both grounding files, each reading a file on no ref nowhere and each declaring its behaviour change.
+- **§5 rule 2** named none of the BRD route's reads; one sentence each now says which files `/brd-package`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground` and `/create-prd` read as `<default-ref>` holds them — the round records among them those `<default-ref>` holds — and which slices `/brd-interview` and `/brd-reconcile` find in either copy, and a closing sentence names the adopted-pass exception to `/brd-reconcile`'s gate.
+- **§4.0's rows** for `interview/round-<N>.md`, `interview/customer-questions.md`, `brd/brd-defect-log.md`, a slice's `coverage-ledger.md` and `grounding/design-grounding.md` name the new gates and the default-branch reads, and no longer say `/brd-package` ships the log, or review mode and other slices' `/brd-interview` read the question set, from the worktree. *Never infer*'s example of a knowing worktree read no longer names `/brd-interview` on `coverage-ledger.md` as current.
+- **`reference-parts/phase-handoff/require-on-main.md`**, generated from the reference, carries the changed text.
+
+Released with `product-workflows` 3.98.6; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.9] — 2026-12-08
+
+B68, the proposal commands' share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` now names the reads `product-workflows` 3.98.5's `/prd-proposal` and `/brd-proposal` make of the default branch's copies, and `next-phase-offer` the sibling it never offers to price.
+
+### Fixed
+
+- **`references/phase-handoff.md` §5 rule 2** named no ref read of `/prd-proposal`'s or `/brd-proposal`'s; one sentence each now says which inputs each reads, and from which copies, `/prd-proposal`'s gate on `prd.md` deciding only whether the run goes on, and a third that `/brd-proposal`'s walk and `/prd-proposal`'s offer of a sibling read a slice's `priced-against` record from the proposal `<default-ref>` holds.
+- **§4.0's `interview/customer-questions.md` and `code-defect-log.md` rows** named `/prd-proposal`'s defect sweep and `proposal-reviewer` among the readers, and the second called every read beyond `/brd-package`'s gate a plain worktree read. Both now name the proposal commands' reads — the open-items sweep and `/brd-proposal`'s container sweep among them — as reads of `<default-ref>`'s copy.
+- **§4.0's root `coverage-ledger.md` row** (pre-existing) named `/brd-intake` and `/brd-split` alone; it now names `/brd-proposal`'s Phase 7 and `proposal-reviewer`'s check 9, each a read of `<default-ref>`'s copy.
+- **`references/phase-handoff.md` §4.1** names `/brd-proposal`'s new *Land it first* among the walk's ends that write nothing and offer no handoff, beside *Price the slice first* and *Re-price it first*.
+- **`references/next-phase-offer.md`**, the effort proposals' lane: the breadth offer never names a sibling whose re-priced proposal reads current and only waits to land; `/prd-proposal` names that landing instead.
+- **`reference-parts/phase-handoff/require-on-main.md`** and **`handoff-to-main.md`**, and **`reference-parts/next-phase-offer/proposals.md`**, generated from the references, carry those sentences.
+
+Released with `product-workflows` 3.98.5; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.8] — 2026-12-07
+
+B67, UNTRACKED-DIFF's share in this plugin. **What changes for you.** A copy of a file that git does not track, whose bytes are the ones the specs repository's default branch holds, now reads as that branch's copy: `require-on-main` no longer stops on it as an unlanded change, `/frames` no longer offers a handoff for an index it rewrote unchanged, the lineage check of `/docs-workflows:document` and `/docs-workflows:release-notes` no longer says such a copy differs, and architecture grounding no longer says your branch carries an edit to the team knowledge base because of one. Where the copy differs, or the default branch holds none, nothing changes.
+
+### Fixed
+
+- **`references/phase-handoff.md` §3.2, *Worktree matches the ref*** (pre-existing), with its generated `require-on-main` file: the primitive was `git diff --quiet "<default-ref>" -- "<path>"`, which reads the working tree only at a path the index lists, so an untracked copy identical to the default branch's read as deleted, and so as differing. It now runs that `diff` only where `git ls-files --others -- "./<path>"` prints nothing, and otherwise reads an untracked symbolic link as differing, whatever it points at — `test -h "$SPECS_PATH/<path>"` — and compares `git hash-object -- "<path>"`, which hashes the copy as `git add` would store it, its clean filter and line-ending rules applied by its path, with `git rev-parse --verify --quiet "<default-ref>:./<path>"`. The path goes to `hash-object` bare: a `./` hid it from a pattern anchored in a `.gitattributes` above `$SPECS_PATH`, in a specs tree inside a larger repository, so an identical copy read as differing; and `hash-object` follows a link, so a link to a file holding the ref's bytes read as identical where the ref holds a file (measured, git 2.53). `hash-object` is not used for a copy the index lists: it reads no index, so it finds a clean copy of a blob committed with CRLF different under `core.autocrlf=input`, which `diff` reads as identical. **The section's staged-only sentence was false and is replaced**: it said `diff` catches a change staged and then undone in the working tree, which a `hash-object` comparison would miss; both compare the ref with the working copy and never with the index, so such a change reads as identical in both, and one the working tree still holds as differing in both (measured, git 2.53). A GIT-G1 edit, covered by the maintainer's 2026-12-07 instruction to fix these bugs.
+- **`references/phase-handoff.md` §3.3, rows A and B′**: B′'s finding for a branch holding only an untracked copy identical to the default branch's, whose remedy said to remove the copy before the merge, could no longer be reached once §3.2 reads such a copy as identical, and row A passed it in silence, though git refuses a switch or a merge over it. The finding and its justification are gone, B′ picks the first of two findings, and row A prints `Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, …`, saying to remove the copy or commit it first, for such a copy no ignore rule hides — git overwrites an ignored one, which gets no line. §3.6's list of B′'s reads loses `rev-parse` and `hash-object`, now §3.2's. `references/ard-resolution.md`'s list of B′'s states loses the case too.
+- **`references/phase-handoff.md` §4.0, *Never infer*** (pre-existing): it said a command that knowingly reads the working tree "needs no gate", while §5 rule 2 has every consumer gate a gated deliverable or read it as `<default-ref>` holds it — two live instructions at odds. §5 rule 2 governs: §4.0 now says such a reader owes *Never infer* nothing and leaves whether it owes a gate or a ref read to §5 rule 2. The reads that rule does not yet cover, the two §4.0 named among them, are filed in `docs/superpowers/to-fix.md` as UNGATED-READS.
+- **`references/phase-handoff.md` §5 rule 2 and §4.0's advisory class**: rule 2's list of consumers that read a gated file as `<default-ref>` holds it now names `/product-workflows:update-prd`'s ARD and specification reads and `/product-workflows:brd-package`'s five landed copies, and the advisory class names `/brd-package`'s read of `grounding/baselines.md` on the default branch, and why its producer prints no line for it.
+- **`commands/frames.md` Phase 3** (pre-existing): an index the run wrote was *differs* where `diff --quiet <default-ref>` exited 1, which it does for an untracked index identical to the default branch's, so an unchanged re-run offered a handoff. It now makes the consumer gate's worktree test. Its parenthetical, which named §2.3's *Nothing to commit* test — a test `handoff-diff` runs after the stage, where no copy is untracked — names the consumer gate's.
+- **`references/document-lineage.md` §6, *A caller with no gate*** (pre-existing): the checkout note listed every path `diff --name-only <default-ref>` names, an untracked copy identical to the default branch's among them, and withheld `current` for it. It now drops each such copy, by the same blob test. **The listing lacked `--relative`** (pre-existing): in a specs tree inside a larger repository it printed each path from that repository's top, which matched none of the checks' `docs` or `walked`, so a PRD revised on an open branch passed as current. It now reads `git diff --relative --name-only`, and the drop test joins each path the same way, relative to `$SPECS_PATH`. §5 step 1's pointer to `/product-workflows:update-spec`'s differing-copy test no longer restates that test's form, and says that test reads an untracked symbolic link as differing.
+- **`references/architecture-grounding.md` step 5, `team_differs`** (pre-existing): it was true wherever `diff --quiet <default-ref> -- architecture/` exited 1 or `status --porcelain` printed anything, so an untracked record identical to the default branch's, or a staged change the working tree had undone, read as the branch carrying an edit. An untracked record, ignored ones still left out, now counts only where it is a symbolic link, its blob differs from the default branch's or that branch holds none, and every other path only where `diff --relative --name-only` lists it. Both listings are read with `-z`, so a record whose name holds a byte outside ASCII, a quote or a backslash, which `ls-files` would print quoted, is matched and hashed by its own name.
+
+Released with `product-workflows` 3.98.4 and `dev-workflows` 4.72.11; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.7] — 2026-12-07
+
+B66, EPIC-ARD-UNGATED-READS's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §5 rule 2 now names an Epic-level `/product-workflows:create-ard` run among the consumers that read a gated deliverable only as the default branch holds it, and so execute no gate on it — its Epic's `specification.md` and `design.md` at its Phase 2, and that `design.md` again at its Phase 4.3 — as `product-workflows` 3.98.3's `/create-ard` does; and it names the grounding files three `product-workflows` commands read from the working tree, ungated by design, which it had forbidden.
+
+### Changed
+
+- **`references/phase-handoff.md` §5 rule 2**, with its generated `require-on-main` file: one sentence, after the one naming the PRD-level run's read, names the Epic-level run's reads. A GIT-G1 edit the maintainer approved by name on 2026-12-07. §4.0's register needs no change: its row for `specification.md` and `design.md` names no reader, only the §3.4 rows that gate them.
+
+### Fixed
+
+- **`references/phase-handoff.md` §5 rule 2** (pre-existing), with its generated `require-on-main` file: §4.0 classes `grounding/code-grounding.md` and `grounding/design-grounding.md` as gated, yet `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:update-prd` read the PRD folder's copies from the working tree at their Phase 2 and never gate on them, which the rule's opening forbids. One sentence now names those reads as ungated by design — grounding is optional evidence to each, a copy not landed is reported and never stopped on, each writes its `consumed_by` stamps into the working copy, and §2.2's stack test is how such a run builds on an unmerged grounding branch — as the `architecture/**` row of §4.0 names its readers. Covered by the maintainer's 2026-12-07 instruction to fix these bugs, a GIT-G1 edit. No run changes. `CLAUDE.md`'s line on consumers names the exception.
+
+Released with `product-workflows` 3.98.3; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.6] — 2026-12-07
+
+B65, its share in this plugin. **What changes for you.** Nothing a run does. Before, the openings of `threat-model-format` §10 and of `threat-intake` said `/dev-workflows:design` and `/dev-workflows:conformance` each kept their own copy of those rules. Now they say both commands cite them, as `dev-workflows` 4.72.10's do. The `next-phase-offer` Dev lane and format §11 now say when `/dev-workflows:conformance` routes the architect for a threat `open` on a decision, which matches what 4.72.10 does.
+
+### Fixed
+
+- **`references/threat-model-format.md` §10, opening.** It said `/dev-workflows:design` states the rule in its own Phase 2.5 step 7 and does not yet cite the section. It now says both commands cite it, each testing the loaded format for the section's heading and doing no threat work where the heading is absent. `/dev-workflows:design` applies neither of the two sentences marked as `/dev-workflows:conformance`'s alone.
+- **`references/threat-intake.md`, opening.** It said `/product-workflows:create-ard` alone loads it, and that `/dev-workflows:conformance` states its rules and does not cite it. It now says:
+  - `/dev-workflows:conformance` loads it too and applies only the rules the two commands share: §3's entry reading, deferred part and kinds 1 and 2, and §4's reading of a threat's pairs and its test of an entry that nominates;
+  - each command tests the first line;
+  - every other rule, and every line the reference has a run print, is `/product-workflows:create-ard`'s alone.
+- **`references/threat-intake.md` §3 and §4.** *An entry* and *The deferred part* name `/dev-workflows:conformance` as a reader by those paragraphs, where each said "as `/dev-workflows:conformance` reads one". §4's line-forms paragraph names `/product-workflows:create-ard` as the run that cannot load `conformance-format`, where it said "this run".
+- **`references/next-phase-offer.md`, the *Dev — build, verify & deliver* lane, with its generated `dev` part, and `references/threat-model-format.md` §11 *Its readers*: the architect's route for `open` on a decision (pre-existing).** Each named the state `open` on a decision the team will not build and gave no test for it. `/dev-workflows:conformance` routed the architect there for any entry not, whole, `fix-code`, a wider set than the refine puts. Each now says the route is taken where an entry of the run's record on a decision the threat's pairs name nominates, by `threat-intake` §4, as `dev-workflows` 4.72.10 routes.
+
+### Changed
+
+- **Pages.** The references page says `/dev-workflows:conformance` reads `threat-intake` too, for the rules it shares with `/product-workflows:create-ard`, where it said only that command reads it.
+
+Released with `dev-workflows` 4.72.10; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.5] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
+
 ## [1.109.4] — 2026-12-04
 
 B62, REOPEN-WITHDRAWN's share in this plugin. **What changes for you.** Nothing a run does: `phase-handoff` §3.4's `/brd-reconcile` defect-log row now says what `product-workflows` 3.97.0's `/brd-reconcile` takes on a re-run that adopts a stopped run's pass, and the BRD lane of `next-phase-offer` names the re-entries that release's `/brd-reconcile` offers.

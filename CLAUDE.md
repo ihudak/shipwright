@@ -4,8 +4,8 @@ Guidance for Claude Code when working in this repository.
 
 ## What this repo is
 
-A public, open-source Claude Code plugin marketplace hosted at `github.com/ihudak/ai-workflows`.
-Added with `claude plugin marketplace add ihudak/ai-workflows`, after which it appears in
+A public, open-source Claude Code plugin marketplace hosted at `github.com/ihudak/shipwright`.
+Added with `claude plugin marketplace add ihudak/shipwright`, after which it appears in
 that machine's `~/.claude/plugins/known_marketplaces.json` as `shipwright`. Registration is
 per-machine — do not assume any given environment has it.
 
@@ -32,11 +32,11 @@ plugins/
 
 `plugins/dev-workflows/` provides six slash commands — `/design`, `/implement`, `/ready`, `/conformance`, `/upgrade`, and `/vuln` — plus fifteen reusable subagents (`ls plugins/dev-workflows/agents | wc -l`), one hook, nineteen reference files (`find plugins/dev-workflows/references -type f | wc -l`), and no bundled skill. It depends only on `workflows-core`, and does not use `prose-style` at all.
 
-`plugins/product-workflows/` provides seventeen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), twelve reference files, one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second (S12). `dev-workflows` does not depend on `product-workflows`.
+`plugins/product-workflows/` provides seventeen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), thirteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second (S12). `dev-workflows` does not depend on `product-workflows`.
 
 `plugins/docs-workflows/` provides ten slash commands (`ls plugins/docs-workflows/commands`) plus fifteen subagents, twenty-six reference files, one bundled skill (`docs-frontmatter`), and two hooks. It depends on `workflows-core` and `prose-style`, and carries no absent case for its style gate: `docs-style-checker` dispatches `prose-style-checker` on every run — roles in `.claude/rules/docs-workflows.md`. Neither `dev-workflows` nor `product-workflows` depends on `docs-workflows` ([why](docs/maintainers/rationale.md#docs-workflows-not-a-dependency)). `/docs-serve` writes no deliverable, so it is absent from every caller list by design, not oversight; the rest of its pure-utility rule is in `.claude/rules/docs-serve.md`.
 
-`plugins/security-workflows/` provides one slash command, `/security-workflows:scan`, which records Claude Security's scans — of an Epic's branch before its pull request merges, or of a whole repository — in a findings register in the specs repository; two scripts (`register.py`, the register's one writer, and the `bounded.py` copy); and no subagent, hook, skill or reference file. It depends on `workflows-core` and on `claude-security@claude-plugins-official`, which Claude Code installs only because `marketplace.json` allowlists `claude-plugins-official` (`allowCrossMarketplaceDependenciesOn`). No other family plugin depends on it. A finding marked fix goes to `/dev-workflows:implement`, which continues on the Epic's branch while its pull request is open. Facts, map and invariants: `.claude/rules/security-workflows.md`.
+`plugins/security-workflows/` provides one slash command, `/security-workflows:scan`, which records Claude Security's scans — of an Epic's branch before its pull request merges, or of a whole repository — in a findings register in the specs repository; three scripts (`ls plugins/security-workflows/scripts/*.py | wc -l`) — `register.py`, the register's one writer, and the `bounded.py` and `run-folder.py` copies; and no subagent, hook, skill or reference file. It depends on `workflows-core` and on `claude-security@claude-plugins-official`, which Claude Code installs only because `marketplace.json` allowlists `claude-plugins-official` (`allowCrossMarketplaceDependenciesOn`). No other family plugin depends on it. A finding marked fix goes to `/dev-workflows:implement`, which continues on the Epic's branch while its pull request is open. Facts, map and invariants: `.claude/rules/security-workflows.md`.
 
 `plugins/workflows-core/` carries the family's shared foundation — reference corpus, agents, skills, three session-wide hooks, and seven family-meta commands (listed in `.claude/rules/workflows-core.md`). **All four of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` name it in `dependencies`**; an unsatisfied dependency disables the plugin that named it rather than letting it half-run, and there is no degraded mode to fall back to.
 
@@ -91,7 +91,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `brd-route.md` | `product-workflows/**`; `dev-workflows/commands/`: `design.md`, `ready.md`, `implement.md`, `conformance.md`; `workflows-core/references/`: `addressing.md`, `cost-emission.md`; `workflows-core/commands/frames.md`; `docs-workflows/commands/`: `document.md`, `release-notes.md`; `security-workflows/commands/scan.md` | BRD-route map lines, folder-kind invariants |
 | `brd-route-recut.md` | as `brd-route.md` | the sibling re-cut |
 | `brd-route-detection.md` | as `brd-route.md` | BRD-route detection |
-| `brd-route-interview.md` | as `brd-route.md` | `/brd-interview`'s map line |
+| `brd-route-interview.md` | as `brd-route.md` | `/brd-interview`'s map line and round-choice invariant |
 | `brd-route-reconcile.md` | as `brd-route.md` | `/brd-reconcile`'s map line |
 | `prd-ground-verification.md` | as `brd-route.md` | `/prd-ground` blind verification, evidence check |
 | `docs-workflows.md` | `docs-workflows/**`; `product-workflows/`: `commands/epics.md`, `agents/epic-*.md`, `docs/commands/epics.md` | invariants, map, callers |
@@ -115,7 +115,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
 | `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | which plugins to update together, one bullet per release pair |
-| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-9.md` | as `plugin-updates-coupling.md` | its older bullets, in that order: `workflows-core` up to 1.58.0, 1.59.0 to 1.74.0, 1.75.0 to 1.83.1, 1.84.0 to 1.91.1, 1.92.0 to 1.97.0, 1.98.0 to 1.100.6, 1.101.0 to 1.105.0, 1.106.0 to 1.107.4, 1.107.5 |
+| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-9.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
 
 The evidence behind the rules — measured cases, refused widenings, history — is in `docs/maintainers/rationale.md`, reached by each rule's `why` link. It is never auto-loaded; read a rule's section before proposing to change the rule.
 
@@ -150,7 +150,7 @@ The evidence behind the rules — measured cases, refused widenings, history —
 - **`workflows-core:addressing` §7's shared-fallback adoption is additive, and it keeps no totals.** Every command that addresses a folder reaches the tree through `resolve-address` (§3), and §5's legacy unprefixed fallback is tried ONLY where the prefixed glob already returned nothing — so a key whose folder carries its kind prefix resolves exactly as it did before, and a command that creates the folder it did not find creates it **prefixed** (§2). The fallback honours a legacy folder that exists; it never proposes one. **Re-derive the set with `grep -l resolve-address plugins/*/commands/*.md`; do not count it off §7's table**, which is a finding aid and not the set. ([why](docs/maintainers/rationale.md#addressing-fallback-totals))
 - **Any kind gate must test the artifact it actually cares about, never the folder's asserted kind** — a BRD-route slice is `PRD-`-prefixed yet asserts `kind: brd`; `.claude/rules/brd-route.md` states why, and how the existing gates apply the rule.
 - `/create-ard`, `/design`, `/implement`, `/specify`, `/update-spec`, `/epics`, `/ready` respect the applicable ARD via `workflows-core:ard-resolution`; an `AD#N` Rule violated without a recorded "ARD deviation" is a reviewer BLOCKER.
-- A phase is not finished until its artifact is on the specs repo's default branch — every producer offers branch + commit + push + PR, and every consumer gates or reads the default branch's copy alone (`workflows-core:phase-handoff` §5 rule 2); an absent optional input still delegates to the command's pre-existing behaviour and becomes a prerequisite only by a recorded decision, never by the gate (its §3.4 names each input that stops and why; multi-component PRDs: `workflows-core:ard-resolution`).
+- A phase is not finished until its artifact is on the specs repo's default branch — every producer offers branch + commit + push + PR, and every consumer gates or reads the default branch's copy alone, save the grounding reads `workflows-core:phase-handoff` §5 rule 2 exempts; an absent optional input still delegates to the command's pre-existing behaviour and becomes a prerequisite only by a recorded decision, never by the gate (its §3.4 names each input that stops and why; multi-component PRDs: `workflows-core:ard-resolution`).
 
 ## Running the gates
 
@@ -187,7 +187,7 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 
 ## Git
 
-- `origin` → `git@github.com:ihudak/ai-workflows.git`
+- `origin` → `git@github.com:ihudak/shipwright.git`
 - Default branch: `main`
 - **Verify the current branch immediately before every commit — `git branch --show-current`.** This checkout can be shared by more than one agent session at once, and a `git checkout` in any of them moves the working tree for all of them. The branch checked at the start of a run is not evidence about the branch you are on now. ([why](docs/maintainers/rationale.md#verify-branch-before-commit))
 - **When work must land on `main` while this tree sits on another branch, use `git worktree add` — never `git checkout` here.** Switching this tree yanks it out from under whoever else is working in it. Cherry-pick or commit in the temporary worktree, run the gates there, push from there, then `git worktree remove`. Leave another session's branch exactly as you found it: not rewritten, not deleted, not pushed. ([why](docs/maintainers/rationale.md#worktree-not-checkout))

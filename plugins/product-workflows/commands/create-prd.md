@@ -85,13 +85,26 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
     or resolved with no tree at all. **Where the feature folder already holds a `prd.md` — step 6's test — read the seed only once
     Phase 1's existing-PRD question is answered *Overwrite*:** its other answers leave the seed unread, and a
     seed that would stop the run must not stop it before they are offered. Then read it: a seed naming an existing file or directory, with or without a leading `@`,
-    is read where it sits — a file directly, a directory's `prd.md`; any other seed is a key, resolved
-    with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), and that folder's `prd.md` is read.
+    is read where it sits — a file directly, a directory's `prd.md` — the operator having named that
+    copy, as `@<path>` names one (step 3); any other seed is a key, resolved
+    with `resolve-address` (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`, §3), and that folder's `prd.md` is **read as landed**,
+    since a key names a PRD and not a copy of it: as `<default-ref>` holds it,
+    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output where
+    `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its
+    path relative to `$SPECS_PATH`, printing `Landed copy: <path> differs from the default branch's
+    copy — the default branch's copy is read; merge the working copy first for this run to read it`
+    where the working copy differs — where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"`
+    prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and
+    where it prints the path, an untracked copy, `test -h "$SPECS_PATH/<path>"` exits 0 or
+    `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+    `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints
+    (`workflows-core:phase-handoff` §3.2's *Worktree matches the ref*); on a specs tree that is no
+    git repository, where it stands.
     **A seed the run cannot read stops it**, before step 3's ladder — or, where a `prd.md` already stands, once Phase 1's *Overwrite* is chosen: `ambiguous` names every match and
     `@<path>` as the way through; `misnamed` takes `resolve-address`'s stop on a folder's name; `invalid` (neither an existing path nor a key), `absent`, a folder
-    holding no `prd.md`, and a `prd.md` or file that cannot be read each name the seed and what was
+    holding no `prd.md`, a key's `prd.md` the default branch does not hold, and a `prd.md` or file that cannot be read each name the seed and what was
     found —
-    `CREATE_PRD_SEED_NOT_FOUND: --from-prd <seed> <names no PRD key | resolves to no folder | resolves to <path>, which holds no prd.md | cannot be read (<error>)> — name a PRD that exists, or drop --from-prd.`
+    `CREATE_PRD_SEED_NOT_FOUND: --from-prd <seed> <names no PRD key | resolves to no folder | resolves to <path>, which holds no prd.md | resolves to <path>, whose prd.md is not on the default branch — merge it first, or name it as a path to read the working copy | cannot be read (<error>)> — name a PRD that exists, or drop --from-prd.`
     The seed is **grounding, not content** (Phase 3 adapts it; it is never copied wholesale).
 
 2b. **`$SPECS_PATH`, then the specs-repo preflight — both before step 3's gate.** If `$SPECS_PATH` is
@@ -426,9 +439,9 @@ Usage: `/create-prd <ADDRESS | @<folder>> [@idea.md] [--from-prd <PRD-KEY|path>]
    ```
    CREATE_PRD_REGISTER_NOT_ON_MAIN: <SLICE-KEY>'s decision register <path> is <the state require-on-main reported — on branch <branch> with PR #<n> open, not merged | on branch <branch> and never handed off | changed in the working tree against <default> (<files>) | any other stopping row but B′, which takes the form below, as §3.3 words it>. This run read none of it and wrote nothing: a PRD frozen against [VD#n]/[CD#n] records that are not on <default> would rest on decisions nobody merged. <the resolving commands §4.4's per-row list gives for that row, $SPECS_PATH substituted, each on a line of its own or quoted whole in the sentence>, then re-run '/product-workflows:create-prd <SLICE-KEY>'. Ignored, every /create-prd, /create-ard and /specify run on this slice, and every /create-ard and /specify run on an Epic under it, that reaches this register's gate meets it again until the state it reported is resolved — this stop, or, where that run's own branch leaves the register in a state the gate can repair, the repair it offers.
    ```
-   On row B′ — the register changed on `<default>` after the branch this run stands on was cut, that branch holding the copy it was cut with, or none where the register reached `<default>` only after the cut, or its own change to it made without `<default>`'s, or an uncommitted copy of it identical to `<default>`'s, the branch itself still behind — `CREATE_PRD_REGISTER_NOT_ON_MAIN` takes this form instead, since what that branch lacks is what has merged on `<default>` since:
+   On row B′ — the register changed on `<default>` after the branch this run stands on was cut, that branch holding the copy it was cut with, or none where the register reached `<default>` only after the cut, or its own change to it made without `<default>`'s, the branch itself still behind — `CREATE_PRD_REGISTER_NOT_ON_MAIN` takes this form instead, since what that branch lacks is what has merged on `<default>` since:
    ```
-   CREATE_PRD_REGISTER_NOT_ON_MAIN: <SLICE-KEY>'s decision register <path> changed on <default> after <branch> was cut, and <branch> holds <the copy it was cut with | no copy, as the register reached <default> only after the cut | its own change to it, made without <default>'s | an uncommitted copy of it identical to <default>'s>. This run read none of it and wrote nothing: a PRD frozen from this branch would miss what has merged on <default> since, or, where <branch> holds only an uncommitted copy identical to <default>'s, would rest on a register <branch>'s own history does not carry. <the remedy row B′'s message names, $SPECS_PATH substituted and its closing re-run left out — commit what <branch> holds uncommitted at <path> first where it says so, with 'git add -f' where an ignore rule hides it, or remove an identical copy where it says so, merge <default> into <branch>, settling a conflict and committing the merge as it says, then push the merge or leave it to the next handoff, lifting the session files first in session-branch mode; on a read-only mount, the same at the writable path it names, saying the mount is read-only; or, where it names no merge — a misplaced SPECS_PATH — what it names instead>, then re-run '/product-workflows:create-prd <SLICE-KEY>'. Ignored, every /create-prd run on this slice from <branch> stops here the same way.
+   CREATE_PRD_REGISTER_NOT_ON_MAIN: <SLICE-KEY>'s decision register <path> changed on <default> after <branch> was cut, and <branch> holds <the copy it was cut with | no copy, as the register reached <default> only after the cut | its own change to it, made without <default>'s>. This run read none of it and wrote nothing: a PRD frozen from this branch would miss what has merged on <default> since. <the remedy row B′'s message names, $SPECS_PATH substituted and its closing re-run left out — commit what <branch> holds uncommitted at <path> first where it says so, with 'git add -f' where an ignore rule hides it, merge <default> into <branch>, settling a conflict and committing the merge as it says, then push the merge or leave it to the next handoff, lifting the session files first in session-branch mode; on a read-only mount, the same at the writable path it names, saying the mount is read-only; or, where it names no merge — a misplaced SPECS_PATH — what it names instead>, then re-run '/product-workflows:create-prd <SLICE-KEY>'. Ignored, every /create-prd run on this slice from <branch> stops here the same way.
    ```
    ```
    CREATE_PRD_REGISTER_NOT_HANDED_OFF: <SLICE-KEY>'s decision register is written at <path> but is on no branch — the run that wrote it had its handoff declined. This run read none of it and wrote nothing. Commit and merge decisions.md to the specs repo's default branch by running these:
@@ -546,7 +559,7 @@ Optionally ground in the idea's cited sources and any strategy/vision docs the u
 
 **Text sources only — an image citation is carried, never opened here.** `## Signals & evidence` may cite images the idea's original source linked, because the `/idea` run read those for its own grill: its Phase 1.5 walks every link the source makes, asking the operator before reading past its older bounds, and `figure-reader` transcribes each image that walk takes (`commands/idea.md` Phase 1.5 and Phase 2). That walk, the operator's answer to it and its report of every exclusion belong to that run and do **not** travel with the file, so opening an image path found here would be a read nobody consented to and nothing reports. What those frames showed has already been put to the operator and survives in the idea's prose; treat the path as provenance and read the prose.
 
-If `--from-prd` was resolved (Phase 0 step 2a — the idea route only, since that step refuses it on the BRD route), also read the **seed PRD** (body + comments) as read-only
+If `--from-prd` was resolved (Phase 0 step 2a — the idea route only, since that step refuses it on the BRD route), also read the **seed PRD** (body + comments), in the copy that step read, as read-only
 grounding — structure, personas, scope shape, and metrics to *adapt* (never copy) to the new PRD — the seed's live requirements only, since one marked `Superseded by` or `Withdrawn` is history, not product content (`workflows-core:prd-format` § Changing a requirement).
 
 If there is no idea (Phase 0 ladder exhausted), grill the PRD from scratch.
@@ -664,7 +677,7 @@ Author `prd.md` against `Skill(skill: "workflows-core:reference", args: "prd-for
    - **`brd_key`** — the slice's own key, the same value as `key` (the slice this PRD was authored from, and the value Phase 7's cost step names as this field's);
    - **`brd_parent`** — the `parent:` of the slice's `brd-link.md`, the file Phase 0 step 7 read; always written, since that step stops on a slice whose `brd-link.md` names none (`coverage-ledger-format.md` §5.3);
    - **`depends_on`** — that same file's `depends-on:` keys, as a list; **omitted** where it has none or an empty one, never written empty;
-   - **`sources`** — one entry naming the customer's own document: `provenance: markdown` and `ref:` the value of the `source:` header of the slice's `brd/brd-inventory.md`, as written there — the parent's `brd/source/` document, relative to the parent's folder (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1) — and no `vendored`. Never `brd-link.md`, which carries no `source:`. Where the inventory carries no `source:`, write no `sources` and say so in the final report rather than inventing a ref;
+   - **`sources`** — one entry naming the customer's own document: `provenance: markdown` and `ref:` the value of the `source:` header of the slice's `brd/brd-inventory.md`, as written there, the inventory **read as landed**, as Phase 0 step 2a reads a key's seed — with its two `Landed copy:` lines, `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it` where the folder holds one and `<default-ref>` none, and an inventory `<default-ref>` does not hold carrying no `source:` here — the parent's `brd/source/` document, relative to the parent's folder (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1) — and no `vendored`. Never `brd-link.md`, which carries no `source:`. Where the inventory carries no `source:`, write no `sources` and say so in the final report rather than inventing a ref;
    - **no `derived_from`** and **no `seeded_from_prd`** — there is no idea on this route, and `--from-prd` is refused on it (Phase 0 step 2a).
 
    The final report prints these as written (*Final report*), and `/product-workflows:update-prd` carries all of them forward unchanged.
@@ -798,7 +811,7 @@ survives the grill: what kind of thing would settle it?
   record for. `evidence` carries the account of why no evidence exists; a bare sentence is a claim,
   not an assumption record. A `[BR#n]` this slice does not claim is written `<PARENT-KEY> [BR#n]`
   in it, `<PARENT-KEY>` being the slice's `parent:` — `/product-workflows:brd-interview`'s rule (*A
-  row this slice does not claim*), read off this slice's inventory: the register ships in the
+  row this slice does not claim*), read off this slice's inventory as landed (Phase 3, `sources`): the register ships in the
   slice's next package, whose citation-resolution check stops on a bare id naming a row outside
   that inventory. Record it under `## Assumptions & open questions` **as well**, by its `[AS#n]`
   id, so the PRD's reader and the customer meet the same record rather than two descriptions of it.

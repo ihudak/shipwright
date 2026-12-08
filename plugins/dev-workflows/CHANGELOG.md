@@ -5,6 +5,74 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.11] — 2026-12-07
+
+B67's fix pass. **What changes for you.** Nothing a run does: one sentence of `/ready` stops describing a case its gate no longer reaches.
+
+### Fixed
+
+- **`commands/ready.md` Phase 1's map of `require-on-main`'s stopping rows**: it listed among row B′'s states a branch holding only an untracked copy identical to the default branch's, a finding `workflows-core` 1.109.8 retires, since its gate now passes such a copy on row A. The sentence now names B′'s two states.
+
+Released with `workflows-core` 1.109.8 and `product-workflows` 3.98.4; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [4.72.10] — 2026-12-07
+
+B65, DESIGN-ON-S10 and CONFORMANCE-ON-INTAKE. `/design` and `/conformance` now cite the shared threat rules they used to state in their own words. Those rules are which threats land on a unit, how a pair is read, how a design's threat-review entries and a threat's pairs are read, and which conformance-record entry nominates a decision. The batch's review pass also fixed one pre-existing defect in `/conformance`'s routes, and removed `/design`'s dead branches for an older threat model format.
+
+**What changes for you.**
+- **The architect's route.** `/conformance` no longer sends the architect to `/product-workflows:create-ard` for a threat `open` on a decision whose record entry is resolved, flagged orphaned or requirement withdrawn, or overruled, since a refine has nothing to put there. It names the route of what holds the threat open instead. This holds beside any `workflows-core`.
+- **Beside `workflows-core` 1.101.2 or later**, nothing else a run does changes, save two small things in `/conformance`: an entry heading inside a fenced block in a design's `## Threat review` is no longer read as an entry, and an entry answers a threat only where its block holds `- **Answers:**` exactly once. Both follow the threat intake's own reading.
+- **Beside an older `workflows-core`:**
+  - Beside one older than 1.95.0, `/design` offers no threat review, printing `Threat review: not offered — the installed workflows-core's threat-model-format has no section 10 (the threats that land on a unit) — update workflows-core`.
+  - Beside 1.95.0 to 1.101.1, `/design` puts an `Accepted — ` faulted for its review date alone to you as deferred, where 4.72.9 classed it `accepted`.
+  - Beside one older than 1.96.0, `/conformance` traces no threat, printing `Threats: not traced — update workflows-core`. Its `/product-workflows:create-ard` line then counts every record entry on a Rule a threat rests on as one that sends the threat back.
+  - Those three fail closed. **Beside 1.96.0 to 1.100.2, `/conformance` fails open in one case**: that release's threat intake admits an area file only by `^ard-[A-Za-z0-9._-]+\.md$`. So a pair naming an area file outside that pattern, such as `ard-données.md [AD#2]`, joins no requirement, and its Rule, no longer a mitigation, is offered *Accept as shipped*, where 4.72.9 joined it. Install `workflows-core` 1.100.3 or later, as the 1.100.3 and 1.108.0 coupling bullets already require.
+
+Size, by Python `len`: `commands/design.md` 239,680 → 236,654 characters; `commands/conformance.md` 238,610 → 239,297. `/conformance` grows: it now loads and tests the threat intake, reloads it after a resume, has a fail-closed rule for a run that traced no threats, and states the architect route's test.
+
+### Fixed
+
+- **`commands/design.md` Phase 2.5, steps 4, 6 and 7.**
+  - Step 7 cites `workflows-core:threat-model-format` §10 (*The threats that land on a unit*) for which threats land on the design, save the two sentences §10 marks as `/dev-workflows:conformance`'s alone. It no longer restates §10's three landing bullets, its whole-match comparisons, the rule that the PRD folder's model is read itself, or the malformed rule with its four causes.
+  - Step 6 cites format §10 for how a threat is read and format §6 for how a pair is read, in place of its copy of §6's sentence.
+  - Step 4 tests the loaded format for §10's heading. Where the heading is absent, the review is `not-offered`, with the line above, and every entry keeps its capture.
+  - Step 7 keeps what §10 leaves to the command: the Epic's target from step 5, `contracts` from Phase 2.5, each threat's class (a faulted acceptance classed by the form it keeps), and the malformed line.
+  - Phase 5 now reads a deferred threat's Where "as format §10 reads a Where", and its backstop paragraph names step 4's test "of section 9's heading", now that step 4 holds two heading tests.
+- **`commands/design.md`: dead branches for an older format removed.** Step 4 now offers a review only beside a format holding section 10 (`workflows-core` 1.95.0), and every such format holds section 9 (1.92.0). So four branches for an offered review beside a format with no section 9 could no longer run, and are deleted:
+  - part 6's `no candidate proposed` line and its walk with no proposal;
+  - the offer's text for that case;
+  - part 6's exception not to dispatch there;
+  - step 8's pointer to the line-ending list.
+  The list itself stays, for a run that keeps a carried section with no review offered.
+- **`commands/conformance.md` Phase 1 (b), Phase 5 and Phase 6.**
+  - Step 3 loads `workflows-core:threat-intake` where the format holds §10, and tests its first line as `/product-workflows:create-ard` does. Where the reference is missing, does not load, or its first line is not the heading, the run is `not-traced`. A later phase that no longer holds the intake's text loads it again.
+  - Step 7 cites the intake's §3 *An entry* for entries, live, answering and *M*. Step 6 reads answering as step 7 does.
+  - Step 8 cites the intake's §4 for a threat's pairs.
+  - Phase 5 rule 4's deferred part cites §3's *The deferred part*, and takes `returned to the architect` and `no design takes it` from §3's kinds 1 and 2. `answered elsewhere` and `no design answers it` stay the command's own.
+  - Phase 6's *The `/product-workflows:create-ard` line* cites §4's test of an entry that nominates, and §4's *A limit* for the legacy form. On a `not-traced` run, every entry on a Rule a threat rests on counts as one that nominates, a `resolved` one included: the safe direction.
+  - An entry's being on a Rule stays the command's own.
+- **`commands/conformance.md` `### Next step` and Phase 5 *Answered already*: the architect's route for `open` on a decision (pre-existing).** It took any `[AD#n]` mitigation whose entry was not, whole, `fix-code`. A refine puts such a threat only where an entry nominates (`workflows-core:threat-intake` §3, kind 3), so a superseded entry, or a `resolved` one on an unverified mitigation, sent the architect to a run with nothing to put. The route is now taken where an entry of this run's record, on a Rule one of the threat's pairs names, nominates. The test is the one Phase 6 applies and *Answered already*'s record sources use, the `not-traced` reading included. `workflows-core` 1.109.6's `next-phase-offer` Dev lane and format §11 *Its readers* say the same.
+
+### Changed
+
+- **Pages.**
+  - The `/design` page:
+    - says which threats land on a design is the threat model format's rule, read from the installed `workflows-core`;
+    - says the review is not offered, and the line asks you to update `workflows-core`, where that `workflows-core` is too old to say;
+    - no longer lists an older `workflows-core` among the reasons for no proposal.
+  - The `/conformance` page:
+    - names the threat intake among what an older `workflows-core` may lack;
+    - says that a run whose threats are not traced counts any entry on such a Rule toward the `/product-workflows:create-ard` line;
+    - says a threat `open` on a decision goes to the architect only while that decision still stands in the record.
+
+Released with `workflows-core` 1.109.6; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [4.72.9] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
+
 ## [4.72.8] — 2026-12-05
 
 DOC-D-G1, sub-project 3, batch 3: one page names `docs-workflows` 1.50.0's capture in the session. **What changes for you.** Nothing a run does or prints. Released with `docs-workflows` 1.50.0, and neither needs the other.

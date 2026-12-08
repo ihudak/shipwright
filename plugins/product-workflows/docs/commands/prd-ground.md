@@ -97,15 +97,18 @@ and there it is **optional and ungated**: nothing in [`/create-ard`](create-ard.
   BRD. Persisted to `brd-link.md` additively across runs; the file may also be edited by hand. A
   prerequisite contributes a `will-change` horizon only through its **frozen** decisions, and frozen
   is a field test rather than a judgement — `status: decided` in that BRD's own register, never a record
-  that merely reads as settled. A prerequisite declared while it is still in flight carries `open`
+  that merely reads as settled. The register, and the round records that tell a torn write, are read
+  as the specs repo's default branch holds them, with a `Landed copy:` line for one your working tree
+  holds differently or alone, so only a decision that has landed sets a horizon; on a specs tree that
+  is no git repository the folder's files are read. A prerequisite declared while it is still in flight carries `open`
   records and contributes nothing, which is ordinary and is reported as its own state rather than as
   a silent absence. A horizon a new prerequisite moves on a finding an earlier run wrote — an
   on-file finding — is never rewritten in place: the finding is superseded and a successor with the
   same verdict and the new horizon is appended and verified — or, for a design finding no frame
   set places, it is superseded with none — so a decision taken on the old horizon
   is put again by [`/brd-interview`](brd-interview.md). Where a declared prerequisite slice has no
-  frozen decision yet, the next-step offer can print `/brd-interview <PREREQ-KEY>` for it — the step
-  that freezes decisions — with the re-run of this one that follows it, running neither. **Refused outright on the idea route** —
+  frozen decision on the default branch yet, the next-step offer can print `/brd-interview <PREREQ-KEY>` for it — the step
+  that freezes decisions — or, where its register is written and not landed, the landing of it, with the re-run of this one that follows it, running neither. **Refused outright on the idea route** —
   `PRD_GROUND_NO_PREREQUISITES` — because a `will-change` horizon needs a decision register to
   freeze a prerequisite's decision in, and the idea route has none anywhere: every finding there is
   `current`, whatever this flag names, so accepting it and doing nothing would leave a documented
@@ -335,7 +338,8 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   branch this run reuses, where the file was on the default branch already when that branch was
   cut (one that arrived after the cut stops the gate itself, which names the merge that brings it
   in), and there the run stops with `PRD_GROUND_RESTORE_FROM_DEFAULT`, naming the
-  restore, rather than reading a missing inventory as an empty set and sending the operator to a
+  restore — on a specs tree that is no git repository a missing one stops it the same way, the
+  stop saying there is no default branch to restore from — rather than reading a missing inventory as an empty set and sending the operator to a
   `/brd-split` run that writes nothing into a slice with a file missing. Both must also be readable:
   one in the folder that the run cannot read stops with `PRD_GROUND_SLICE_FILE_UNREADABLE`, naming
   the file and the error, rather than failing at the last write of a spent run. Then the run compares three sets of
@@ -693,7 +697,7 @@ Phase 10's offer depends on the route, and nothing is run for you. An offer mark
 - **A frame set with no index, or one on disk and missing from the census** → `/workflows-core:frames <BRD-KEY>` (recommended), from the companion `workflows-core` plugin, to write the index, then a `--no-code` re-run of this command. Any set named outside the folder-name class is named above the offer by its position, with the advice to rename it first: `/frames` indexes no such set. `/brd-split` is not offered: it would refuse the slice.
 - **A frame set named outside the folder-name class, or a design/ folder that cannot be listed, and no set lacking an index or missing from the census** → *Repair the frame sets nothing can read* (recommended), which prints each such set by its position with the advice to rename it — or says to make design/ readable — then `/workflows-core:frames <BRD-KEY>` and a `--no-code` re-run, and runs nothing.
 - **A frame set whose index is intact but whose frames are gone, and no set of the two lines above** → restore the frames, then `/prd-ground <BRD-KEY> --no-code` (recommended). Where a set of either line above stands beside it, that line's offer is shown instead, with each set whose frames are gone named above it, by its index path, with this repair.
-- **A declared prerequisite slice whose decisions are not frozen yet** → *Decide a prerequisite first* beside the options above. It prints `/brd-interview <PREREQ-KEY>` for each such slice and a re-run of this command once its decisions are frozen, and runs nothing.
+- **A declared prerequisite slice whose decisions are not frozen and on the default branch yet** → *Decide a prerequisite first* beside the options above. It prints `/brd-interview <PREREQ-KEY>` for each such slice — or, where the run printed a `Landed copy:` line for that slice's `decisions.md`, the landing of the handoff that wrote it, with `/brd-interview` for after it only where its decisions are still not frozen once landed — and a re-run of this command once its decisions are frozen and on the default branch, and runs nothing.
 
 Above any of these lists, the run names every customer image a row of this slice cites that no frame set holds — a copy only a set named outside the folder-name class holds counting as none, since nothing reads that set — a report only.
 

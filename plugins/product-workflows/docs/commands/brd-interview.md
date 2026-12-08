@@ -39,14 +39,23 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
 - **`@<path>` in place of the key** — an `@` token naming an existing directory under `$SPECS_PATH/specifications/` is the address: it resolves that folder and nothing else, the run taking the key the folder asserts, and it is how you get past an `ambiguous` stop naming two folders that assert one key. A bare key beside it — never a flag or a flag's value — naming the same folder is dropped as the same address typed twice; any other such bare token stops with `BRD_INTERVIEW_TWO_ADDRESSES`.
 - **`--round N`** (optional) — target one round: resume it if it is open, or re-open it if it is
   closed, recorded as a re-open with its cause. Naming the next round opens it only where every
-  round is closed: beside an open round it stops with `BRD_INTERVIEW_ROUND_STILL_OPEN`, naming the
-  open round, since the bare command would resume that one, and the step each of its holding states
-  needs, in the order they must run — a grounding pass for a question that needs grounding, then the
-  bare resume for a deferred, untagged or newly grounded one, then the package and the
-  reconciliation for a question held for the customer, since the packaging step refuses a round
-  still holding any of the others — save a question deferred only on questions held for the
-  customer, which the packaging step admits, and which is resumed once their answers are recorded. With no flag the run continues at the first round
-  still holding a question without a terminal disposition; with every round closed it generates the
+  round is closed: beside an open round it stops with `BRD_INTERVIEW_ROUND_STILL_OPEN`, since the
+  bare command would work an open round and open none, naming the lowest open round and the step
+  each of its holding states needs, in the order they must run — a grounding pass for a question that
+  needs grounding, then the bare resume for a deferred, untagged or newly grounded one, then the
+  package and the reconciliation for a question held for the customer, since the packaging step
+  refuses a round still holding any of the others — save a question deferred only on questions held
+  for the customer, which the packaging step admits, and which is resumed once their answers are
+  recorded. Where it names the package and a later open round holds a question the packaging step
+  refuses, it names that round's `--round` resume before the package too, since that step reads
+  every round — and likewise for an open round owed a question or a defect line, which that step
+  cannot see. With no flag the run works the lowest open round with something to move: a
+  question the packaging step would refuse — deferred, needing grounding or untagged, save a
+  question deferred only on questions held for the customer — or a requirement-defect question
+  round 1 owes, or a defect line a question held for the customer owes. Where no open round has
+  one, it works the lowest open round, every open round then waiting on the customer alone and owed
+  nothing. It
+  resumes that round at its first question without a terminal disposition. With every round closed it generates the
   next round's questions from what changed after the last one was generated — a finding added or
   superseded, or its verdict or verifier outcome changed, whenever that happened, read against the
   `generated against:` line the last round's record carries (a record without that line
@@ -98,7 +107,10 @@ set and a fully-allocated ledger are what its Phase 0 gates on.
   sibling's ledger or question set unreadable — the run withholds the defect and says why. **Round
   1's record decides which round a defect goes into.** Where round 1's record has no requirement-defect
   line, its defects belong in round 1: an
-  open round 1 takes them at once, and a closed one is re-opened with `--round 1` and the cause
+  open round 1 takes them on the next run that works it — which a bare run always is, round 1 being
+  the lowest round and owed them, while a `--round N` run working another round names them as
+  waiting on round 1 — and a closed one is
+  re-opened with `--round 1` and the cause
   *requirement defects became a question source* — a bare run names those defects and offers that
   re-open rather than asking them itself, and a new round it opens for a changed finding or decision
   proceeds without them. Where round 1's record carries that line, a defect that becomes its to ask later goes
@@ -311,20 +323,43 @@ parent's defect log where Phase 10 wrote a resolution into it.
   the same key, which accepts the folder, then — once its handoff is merged, since both gate
   `prd.md` on the default branch — [`/create-ard`](create-ard.md) or [`/specify`](specify.md); where it holds its PRD under its file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD. Such a folder carries neither a coverage ledger nor an inventory,
   so it is no BRD container, and [`/brd-intake`](brd-intake.md) refuses to re-run over it (`BRD_INTAKE_NOT_A_BRD`).
+- **The design findings gated with the code findings.** Once the code findings' gate lets the run
+  on, `require-on-main` runs against `grounding/design-grounding.md` too, where the folder holds
+  it, so both grounding files come from the copy one gate's result picks — on a `brd/` branch of
+  the run's own that changes both, that branch's copy of each. An unmerged pull request or a branch
+  never handed off stops the run as on the code findings; a design-grounding file in the folder and
+  on no branch is read nowhere, with a line saying so, and no `[G]` is answered from it — the design
+  findings are optional evidence, which a grounding run given `--no-design` never writes.
+- **The inventory and the ledger as the default branch holds them.** The run writes neither and
+  no gate covers them, so from Phase 0 step 6a on it reads each only as the specs repo's default
+  branch holds it — every later gate, question source, the scope of the question set, the final
+  report's ledger line and the lineage record included — printing a `Landed copy:` line for one
+  your working tree holds differently or alone. An inventory or ledger your folder holds and the
+  default branch does not stops the run with `BRD_INTERVIEW_INPUTS_NOT_LANDED`, naming the files,
+  since there is no landed claim list or allocation to interview against: land the `/brd-split` or
+  `/prd-ground` handoff that wrote them, and re-run. Every other slice's question set, register and
+  coverage ledger are read the same way, with the round records the default branch holds beside
+  each, and the slices under the parent are found on the default branch as well as in your
+  checkout, so an answer applied from a sibling's decision, a defect counted as asked there and a
+  row counted as live there rest on what has landed. On a specs tree that is no git repository the
+  folder's own files are read, with no line and no stop.
 - **Every finding verified.** A finding with no recorded verifier outcome is not evidence, and a
   decision's `evidence` list is a list of findings — so any such finding on file stops the run with
-  `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that is on the default branch and records **no**
-  `[CG#n]` at all stops first, with `BRD_INTERVIEW_NO_FINDINGS`: the outcome count is satisfied by an
-  empty finding set, and every `[G]` this command answers is answered from the findings and from
-  nothing else.
+  `BRD_INTERVIEW_UNVERIFIED`. A `code-grounding.md` that the code gate let through and that records
+  **no** `[CG#n]` at all stops first, with `BRD_INTERVIEW_NO_FINDINGS`: the outcome count is
+  satisfied by an empty finding set, and every `[G]` this command answers is answered from the
+  findings and from nothing else. Its message says which copy that was — the default branch's, your
+  own branch's amendment of it, or, on a specs tree that is no git repository, the folder's — and
+  where your own branch removed the file, it says to restore it from the default branch.
 - **Every finding block is well-formed.** The record's field set is closed to the finding record's own —
   `id`, `claim`, `verdict`, `prior_verdict`, `evidence`, `control`, `commit`, `altitude`, `horizon`, `class`, `cites`, `prerequisite` and `consumed_by` — plus `outcome` and `notes`; a block carrying any other
   key stops the run with `BRD_INTERVIEW_MALFORMED_FINDING`. The keys that occur are the verifier's own return fields — `own_verdict` above all, and `control_outcome` beside it, the verifier's own judgement of whether a finding's `control` fired. `own_verdict` is a
   here than anywhere else on the route: every `[G]` is answered from the findings and from nothing
   else, so such a finding freezes a `[VD#n]` against whichever half the run happened to read, and
   [`/brd-package`](brd-package.md) then puts that decision in front of the customer.
-- **A fully-allocated coverage ledger.** Any row still `unallocated` stops the run with
-  `BRD_INTERVIEW_UNALLOCATED`, naming `/brd-split` as the fix.
+- **A fully-allocated coverage ledger.** Any row still `unallocated` on the default branch's copy
+  stops the run with `BRD_INTERVIEW_UNALLOCATED`, naming `/brd-split` as the fix, or merging the
+  handoff of the run that already allocated it.
 - **At least one row this BRD is answerable for.** A slice every one of whose ledger rows is an
   orphan row — every claim it made withdrawn by its parent's walk, the row now covered by another BRD
   or given a fate the parent settled — kept none of its requirements, so it has nothing of its own to
