@@ -176,7 +176,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   of your own, that branch to land. The
   set is derived from those two sources rather than from the **interview/** listing, which is what
   makes a partial merge visible — enumerating the directory finds the rounds that landed and never
-  learns a third was owed.
+  learns a third was owed. A round record outside that set, which no gate covers, is read only as
+  the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
+  differently; on a specs tree that is no git repository the folder's own records are read.
 - **No code-defect flag shipped unasked.** Where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it

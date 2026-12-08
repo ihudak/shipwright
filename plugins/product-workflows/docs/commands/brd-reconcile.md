@@ -251,10 +251,13 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   no branch is read nowhere, with a line saying so — a slice reconciled with `--sent` may never have
   been grounded — so a finding only it holds is one no grounding file holds. A run that adopts a
   stopped run's pass gates the grounding all the same: no run of this command writes there.
-- **The inventory, read as the default branch holds it.** The run never writes it, and no gate
-  covers it, so it reads the inventory's rows only as the default branch holds them, printing a
-  `Landed copy:` line for one your working tree holds differently or alone; with none on the
-  default branch it is read nowhere. Another BRD's register a package proposal follows, and a
+- **The inventory and the code-defect log, read as the default branch holds them.** The run
+  writes neither — the code-defect log is `/brd-interview`'s alone — and no gate covers them, so it
+  reads the inventory's rows and the log's `[CDF#n]` entries only as the default branch holds them,
+  printing a `Landed copy:` line for one your working tree holds differently or alone; with none on
+  the default branch the file is read nowhere, a log read nowhere being the absent log a BRD whose
+  rounds raised no code defect has. The stale cross-reference sweep is the exception: it reads every
+  file under the parent as your working tree holds it, since what it corrects is that working copy. Another BRD's register a package proposal follows, and a
   dependent's grounding files, are read the same way. A sibling slice's records, which decide
   whether a withdrawal is put back, are read both as the default branch holds them and as your
   working tree does, a ground standing in either keeping the put-back from being made; and the

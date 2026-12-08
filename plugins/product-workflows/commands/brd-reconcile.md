@@ -790,16 +790,20 @@ EOF
 7b. **Make the landed copy of what this run reads and never writes, before step 8 reads.**
     `brd/brd-inventory.md` is `/product-workflows:brd-split`'s deliverable: this run reads its
     `[BR#n]` rows for every requirement a review row or a record names, never writes it — *Apply the
-    required corrections* refuses an edit to an inventory row — and no gate above covers it. **Every
-    read of it from here on — step 8's and every later phase's, save *The stale cross-reference
-    sweep*'s, which reads every file under the parent as the tree holds it to find what still asserts
-    a superseded position — is of its landed copy, which this step settles, never of the working
-    copy**, and with no landed copy it is read nowhere.
-    **On a specs tree that is no git repository** there is no other copy: the inventory, where the
-    folder holds it, is its own landed copy, read where it stands, and nothing else in this step runs —
-    no directory and no line printed.
-    **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and
-    where `<default-ref>` holds the inventory — `git -C "$SPECS_PATH" cat-file -e
+    required corrections* refuses an edit to an inventory row — and no gate above covers it. The
+    folder's `code-defect-log.md` is `/product-workflows:brd-interview`'s, its only writer: this run
+    resolves a record's `defects` ids and a review row's `[CDF#n]` against it, and writes nothing
+    into it — a correction to it is `refused-with-reason` — and no gate above covers it either. **Every read of the two from
+    here on — step 8's and every later phase's, save *The stale cross-reference sweep*'s, which reads
+    every file under the parent as the tree holds it to find what still asserts a superseded position
+    (`workflows-core:phase-handoff` §5 rule 2 names why) — is of its landed copy, which this step
+    settles, never of the working copy**, and one with no landed copy is read nowhere — a
+    `code-defect-log.md` read nowhere being the absent log step 8 already takes as an ordinary state.
+    **On a specs tree that is no git repository** there is no other copy: each of the two the folder
+    holds is its own landed copy, read where it stands, and nothing else in this step runs — no
+    directory and no line printed.
+    **On a git tree**, make a directory with `command mktemp -d -t brd-reconcile-landed-XXXXXX`, and,
+    for each of the two, where `<default-ref>` holds it — `git -C "$SPECS_PATH" cat-file -e
     "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` its path relative to `$SPECS_PATH` —
     write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output to `<path>` under
     that directory, creating its parent directories first: that file is its landed copy. Then, where
@@ -830,11 +834,11 @@ EOF
     its folder holds.
 8. **Read the inputs the rest of the run works from**, from the resolved folder — the files steps 6
    to 6d gated, as those gates passed them — the grounding files among them, those step 6d found on
-   no ref read nowhere; the inventory, from step 7b's landed copy; and
+   no ref read nowhere; the inventory and `code-defect-log.md`, from step 7b's landed copies; and
    the rest where they stand, none of which this run gates (on a `--sent` run step 6 gated no
    package, and says what stood in for that): `decisions.md` (every `[VD#n]` and `[AS#n]` with its `status`, `evidence`,
    `defects`, `argumentation`, `conditional_on`, `altitude` and `round`), where it is on file — a
-   `--sent` run can find none (step 2); `code-defect-log.md`, **when it exists** — every
+   `--sent` run can find none (step 2); `code-defect-log.md`'s landed copy (step 7b), **when it exists** — every
    `[CDF#n]` with its `disposition`, `statement`, `intent` and `blocked_on`, so a record's `defects`
    list and a review row naming an entry both resolve to something rather than to a bare id; the file
    is absent on a BRD whose rounds raised no code defect, and that absence is an ordinary state and
@@ -3865,6 +3869,15 @@ the seeds, `slices.md`, the inventory, the figures file, the ledger, the groundi
 register, the code-defect log, every round record, every dated snapshot, every effort proposal and
 its brief with their archived revisions — a slice's and the umbrella's — and the customer's own
 captured files.
+
+**The sweep reads the working tree** — the inventory and `code-defect-log.md` included, which every
+other phase reads as Phase 0 step 7b's landed copies — and
+`workflows-core:phase-handoff` §5 rule 2 names it as an exception: a hit it marks `updated` is a
+correction written into the very copy it read, which reaches the default branch only through this
+run's handoff, so reading the default branch's copy instead would correct a text the working tree no
+longer holds; and every other hit — `still-true`, or `needs-a-human` for a file it may not write,
+another BRD's behind *The cross-BRD write guard* among them — is recorded for a person to read and
+decides nothing this run writes elsewhere.
 
 **The sweep's listing.** A folder's or a file's name below the parent is read back from the tree,
 so the scope is listed by this program, which walks the root itself and builds no command from any

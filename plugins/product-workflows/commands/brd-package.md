@@ -418,7 +418,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
     question set and one whose decisions turned on no code defect has no log, and neither absence
     is a decline.
 7. **Gate on the interview's rounds — and read the precondition the only way that is not a
-   deadlock.** Read every `interview/round-<N>.md`.
+   deadlock.** Read the round records as step 10's *The round records* says: each round in the set
+   below as its gate passes it, and every other as `<default-ref>` holds it.
 
    **First, derive which rounds must exist, then gate each one.** The set is not "whatever is on
    disk" — that is the thing being checked. `decisions.md` is already on main (step 6), and **every
@@ -531,7 +532,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
    testing that directory first, so the message does not congratulate an operator on finishing work
    nobody started.
 
-   Then, over the rounds that exist: stop unless **every question in every round
+   Then, over the rounds that exist — those of the set, and every other round record
+   `<default-ref>` holds (step 10's *The round records*) — stop unless **every question in every round
    carries either a terminal disposition or the holding state *held for the customer*** — the
    vocabulary `/brd-interview`'s *Resolve the round* phase fixes, and the state that phase's
    append-only record **last** records at that question's address, which is what a re-tagged
@@ -739,8 +741,29 @@ cannot review, and they will not tell you that — they will review it anyway, b
     `[BR#n]` rows; `coverage-ledger.md`; every `[CDF#n]` in `code-defect-log.md` with its
     `disposition`, `statement`, `intent` and `blocked_on`, **read where the file is present** — it
     is absent on a package whose decisions turn on no code defect, and its absence is never a gate;
-    `brd-link.md`; `interview/customer-questions.md`; every `interview/round-<N>.md`; and, when this
-    is a re-package, every earlier-dated `self-review-<YYYYMMDD>.md`. A previous package's artifacts
+    `brd-link.md`; `interview/customer-questions.md`; every `interview/round-<N>.md`, read as *The
+    round records* below says; and, when this is a re-package, every earlier-dated
+    `self-review-<YYYYMMDD>.md`.
+
+    **The round records — each round step 7 gated as that gate passed it, and every other as
+    `<default-ref>` holds it.** A round no record of the register and no held `[C]` entry names is
+    outside step 7's set, so no gate covers it, and this run writes no round record: it is
+    `/product-workflows:brd-interview`'s deliverable, read here only as landed. On a git tree, list
+    the round records `<default-ref>` holds with
+    `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`, `<dir>`
+    this folder relative to `$SPECS_PATH`, taking each name whose last component is
+    `round-<N>.md`, each held to `workflows-core:addressing` §2's class before anything is read
+    through it, and read each outside the set with `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`
+    — a ref read, which adds nothing to `inputs_read`. Then, for each `interview/round-<N>.md` the
+    folder holds outside the set: where `<default-ref>` holds none, print
+    `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`;
+    where the working copy differs from the ref's, by `workflows-core:phase-handoff` §3.2's
+    *Worktree matches the ref* test, print
+    `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`.
+    A round record read nowhere puts no question into step 7's settledness test, nothing into
+    the prompt and nothing into the final report. **On a specs tree that is no git repository**, or
+    where step 7's gate returned `unmanaged`, every round record is read where it stands, and no
+    line is printed. A previous package's artifacts
     are inputs, never scratch: nothing below deletes, renames or rewrites a dated artifact another run
     wrote, save step 11's same-dated scratch.
 

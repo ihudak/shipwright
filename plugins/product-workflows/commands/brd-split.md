@@ -428,6 +428,36 @@ four-resolution one.
    shape as the design-presence test above. Name every offending finding and key, and name the
    repair as the hand edit it is:
    stop: `BRD_SPLIT_MALFORMED_FINDING: N finding blocks carry a key workflows-core:grounding-format §2.1 does not define (<finding-id>: <key>, …) — the record's field set is closed to §2's fields plus outcome and notes. A block carrying own_verdict beside verdict states two verdicts at once, and nothing downstream can tell which one is the finding's. Remove the offending key from each block by hand in <path>, leaving every other key untouched, and re-run. Do not re-run '/product-workflows:prd-ground <BRD-KEY> --rebaseline' for this: it re-grounds every claim against current commits to delete a line no command should have written, and supersedes the verified corpus in the process.`
+7a. **Make the landed copy of the slice's inventory — `split_mode: allocate-only` only.** A slice's
+   `brd/brd-inventory.md` is the carve's deliverable — `/product-workflows:brd-split <PARENT-KEY>`
+   writes it, and a re-cut on that parent run adds to it — and this run, which takes its claim list
+   from it, writes nothing into it; steps 6 and 7 gate the grounding, never the inventory. **Every
+   read of it from here on — the row script's and *Mark superseded*'s — is of its landed
+   copy, which this step settles, never of the working copy.** Step 6's row-F split, which counts the
+   working copy's rows to choose a stop, ran before this step, by design. The ledger is not copied:
+   this run writes it, and reads it where it stands (*The row script*).
+   **On a specs tree that is no git repository**, or where `<default-ref>` does not exist, there is
+   no other copy: the folder's own file is its landed copy, read where it stands, and nothing else
+   in this step runs — no directory, no line printed, no stop.
+   **Where this step runs again in the same run**, first remove the directory its earlier pass made,
+   `command rm -rf -- "<the path mktemp printed then>"`.
+   **On a git tree**, make a directory with `command mktemp -d -t brd-split-landed-XXXXXX` and, where
+   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` the
+   inventory's path relative to `$SPECS_PATH`, write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s
+   standard output to `brd-inventory.md` in that directory: that file is the landed copy, and every
+   `rows` call on `<BRD-dir>` from here on passes `--inventory "<that directory>/brd-inventory.md"`.
+   Then, where the folder holds the inventory: where `<default-ref>` holds none, print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop, removing the directory first:
+   `BRD_SPLIT_INVENTORY_NOT_LANDED (split_mode: allocate-only): <BRD-KEY>'s brd/brd-inventory.md is in its folder and not on the default branch, so this run has no landed claim list to allocate against. Land the /product-workflows:brd-split <PARENT-KEY> handoff that wrote it, then re-run '/product-workflows:brd-split <BRD-KEY>'. Nothing was written.`
+   — where it holds one the working copy differs from, by `workflows-core:phase-handoff` §3.2's
+   *Worktree matches the ref* test, print `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`
+   and go on. Where the folder holds none, a copy `<default-ref>` holds is the landed copy, read
+   with no line; where neither holds one, the first `rows` call refuses, exit 2, and *The row
+   script*'s `BRD_SPLIT_ROWS_SCRIPT` stops the run — save where the grounding is on no ref, where step 6's row-F branch has already
+   stopped it with `BRD_SPLIT_NO_INVENTORY`. The directory is
+   removed, `command rm -rf -- "<the path mktemp printed>"`, before every stop this run takes after
+   this step, and once the Final report is printed.
 8. **Read the ledger; check for the no-op case.** **On a `full` run, first check the inventory
    itself is non-empty** — step 6 no longer reaches a root, so this is where a root whose intake
    produced zero `[BR#n]` rows is caught. Read `<BRD-dir>/brd/brd-inventory.md` and count its
@@ -629,7 +659,7 @@ model made it. If
 `current_model` is not an Opus-tier model (`workflows-core:model-routing/classification` §4: Opus, Fable or Mythos), go on, on the session's model, and record the degradation in `notes` and the final report —
 never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routing/classification` §10) no degradation is recorded; dispatched steps (`impl-maintenance`, or `defect-reporter` under `--skip-feedback`) use the enforced model, while Phase 1.5's reading and grill and Phase 4's walk still run on `current_model`.
 
-**Last, on every path but step 10's no-op, run the row script once** (*The row script*, below): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<BRD-dir>" >/dev/null`, its output discarded and its exit read. A run that cannot run it — no `python3`, or a ledger or an inventory whose rows the script cannot split — then stops here, before any proposal or walk, rather than after the operator has answered one.
+**Last, on every path but step 10's no-op, run the row script once** (*The row script*, below): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<BRD-dir>" >/dev/null` — with `--inventory` in `split_mode: allocate-only`, as every `rows` call on `<BRD-dir>` there takes it (Phase 0 step 7a) — its output discarded and its exit read. A run that cannot run it — no `python3`, or a ledger or an inventory whose rows the script cannot split — then stops here, before any proposal or walk, rather than after the operator has answered one.
 
 ---
 
@@ -637,7 +667,7 @@ never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routin
 
 **Every table row and `claims:` entry this run writes goes through `${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py`, never through an edit of the run's own, and so, from Phase 1.5 on, does every row whose cells it shows the operator or reads to place a row** — Phase 0 runs it only to hold each child's files to it (step 9); its reads of dispositions, claims and ids (steps 8, 9 and 9a) are its own. A row split by hand on ` | ` merges an empty cell with its neighbour, so one mis-split cell corrupts a ledger row, and a `claims:` entry written without its quotes reads as no claim at all (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1). The script splits every row by the one rule the plugin's `scripts/ledger-evidence.py` splits a ledger by (`brd-format.md` §2.3), copies a cell as it stands and decodes one it shows, writes each file whole through a temporary file beside it, so a write that fails leaves the file as it was, and names no path in what it prints. Each step below names the verb it runs and its arguments; the script's docstring is the whole contract:
 
-- `rows` — a folder's ledger rows, chosen by disposition and by id, each with its inventory cells decoded and its first line cut by Phase 4 Step 1's rule: Phase 0 step 9, Phase 1's last step, Phase 1.5 Step A, Phase 4 Steps 1, 2 and 2R, Phase 4.5;
+- `rows` — a folder's ledger rows, chosen by disposition and by id, each with its inventory cells decoded and its first line cut by Phase 4 Step 1's rule: Phase 0 step 9, Phase 1's last step, Phase 1.5 Step A, Phase 4 Steps 1, 2 and 2R, Phase 4.5 — every call on `<BRD-dir>` in `split_mode: allocate-only` passing `--inventory` with the slice's landed inventory (Phase 0 step 7a), which it reads in place of the folder's, a file it cannot read refused;
 - `select` — what the operator typed to hold back, resolved against the set: Phase 4 Step 1;
 - `ranges` — a set of `[BR#n]` lists as counts and ranges: Phase 4 Step 1;
 - `seed` — a new slice's `brd-link.md`, inventory and ledger: Phase 3 steps 3–5;
@@ -1413,7 +1443,7 @@ standard input as a one-element JSON list; it writes nothing where the list alre
   none, or a mistyped one — puts this row's picker again. Write
   `disposition: rejected: [DEF#n]`.
 - **Mark superseded** → prompt for the replacing `[BR#n]`; it must already exist in
-  `brd/brd-inventory.md`. Where that inventory holds no `[BR#n]` but this row's, say so beside the
+  `brd/brd-inventory.md` — in `split_mode: allocate-only`, in its landed copy (Phase 0 step 7a). Where that inventory holds no `[BR#n]` but this row's, say so beside the
   picker before it is put; an answer naming no other `[BR#n]` it holds puts this row's picker again.
   Write `disposition: superseded-by: [BR#n]`.
 
