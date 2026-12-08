@@ -4289,12 +4289,41 @@ def selftest(groups=None):
         check(m is not None and name is not None and q is not None and " switch " not in m.group(1)
               and m.group(1).endswith(" && git -C %s reset --keep origin/%s" % (q, PLUGIN))
               and "another worktree, %s, has %s checked out, so the reset runs there" % (q, PLUGIN) in got
-              and "clear the way, then run git -C %s reset --keep origin/%s on its own" % (q, PLUGIN) in got
+              and m.group(1).count(' && { test "$(git -C %s symbolic-ref -q --short HEAD)" = %s || ' % (q, PLUGIN)) == 1
               and rc == 0 and on_origin(r, name.group(1)) == tip and r.git("rev-parse", PLUGIN) == on_origin(r, PLUGIN) != tip
               and w.git("symbolic-ref", "--short", "HEAD") == PLUGIN and w.git("status", "--porcelain") == ""
               and r.git("symbolic-ref", "--short", "HEAD") == "main",
               "e_refused_elsewhere: another worktree has the branch, so the remedy resets it there, run as printed "
               "(%r, rc %r)" % (got, rc))
+
+        # e_refused_elsewhere_moved: the line can be pasted long after it printed, and by then the worktree it names
+        # may stand on another branch, X, with commits of its own. Its test stops the line there, saying why, so the
+        # reset never moves X: X keeps its commits, and PLUGIN's are on the session-files branch, local and on origin,
+        # and still on PLUGIN.
+        r, env = plugin_world("e-refused-moved")
+        r.write("specifications/PRD-ACME-1-x/a.md", "a\n")
+        tip = r.commit_all("ACME-1 a")
+        hook(os.path.join(r.bare, "hooks", "pre-receive"),
+             "while read o n ref; do [ \"$ref\" = refs/heads/%s ] && exit 1; done\nexit 0\n" % PLUGIN)
+        r.git("switch", "-q", "main")
+        wt = os.path.join(os.path.dirname(r.path), "e-refused-moved-wt")
+        r.git("worktree", "add", "-q", wt, PLUGIN)
+        nf = dict(nf, specs=r.path)
+        got = _row_line(lines, "push-refused", nf)
+        m = re.search(r" pushed: (git -C .*? reset --keep origin/\S+?); another worktree", got)
+        name = re.search(r" push -u origin (session-files-\S+) && ", got)
+        w = Repo(wt)
+        w.git("switch", "-q", "-c", "notes")
+        w.write("notes.md", "mine\n")
+        x = w.commit_all("notes of my own")
+        out = shell(m.group(1), env) if m else {}
+        check(m is not None and name is not None and out.get("_rc") not in (0, None)
+              and "%s is no longer checked out there, so the line stops here" % PLUGIN in out.get("_err", "")
+              and w.git("rev-parse", "notes") == x and w.git("symbolic-ref", "--short", "HEAD") == "notes"
+              and r.git("rev-parse", PLUGIN) == tip and on_origin(r, name.group(1)) == tip
+              and r.git("rev-parse", name.group(1)) == tip,
+              "e_refused_elsewhere_moved: the worktree it names on another branch now, the line stops at its test, "
+              "that branch unmoved and the commits safe (%r, %r)" % (got, out.get("_err")))
 
         # e_scope
         r, env = world(tmp, "e-scope")
