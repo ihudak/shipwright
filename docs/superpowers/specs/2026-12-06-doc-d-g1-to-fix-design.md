@@ -330,7 +330,7 @@ This needs F2-D1: only a fetch moves `origin/<base>` past the dropped tip.
 - **FH §6.2** (:151, :161): F2-D4.
 - **DW** Phase 1: the `<unit-id>` base read (:131-136), the `--next` and `--batch` read (:141), the consent (:174), the new stop, the presumed and local-only forms of `DOCS_WRITE_BASE_MOVED`, the Bash timeout.
 - **DV** Phase 1 (:154's missing clause, :179, :186-196) and **DC** Phase 1 (:163-165, :178-190): the same, with their own stop codes.
-- **BRUN**:5 (`workflows-core`): the consumer list.
+- **BRUN**:5 (`workflows-core`): the consumer list; and **`session-hygiene` §7** (`workflows-core`), with its generated part: BR §4's `cat-file --batch-check` among the calls whose git output is read redacted or not at all, and BR §4's origin test among the tests for an `origin` that print none of git's output (Departures, :218 and :220).
 - The three commands' docs pages: their account of the base read, and *Limits*.
 
 **What stays.** `moved`'s rule wherever a merge base can be read, which B46 and B48 measured (TF:291). The unmerged-ref status read and its caps. `--own-moves`. The cut path and its pull.

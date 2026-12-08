@@ -1956,7 +1956,7 @@ Spec:      <interactive mode alone: each record step and what it became — conf
 ### Walkthrough
 <.dev-workflows/walkthroughs/<id>.yml: its role, environment and each precondition; each step written, by its number, with its action, target and expect; each capture written, by its slot, with the step it follows, its shows and its image's placement path or URL | not written — <the end or the stop>>
 <each account line no step expresses: each uncoverable entry, by its line, with its quote and why, and each line outside any item, by its number>
-<the steps question's answer: Write this walkthrough | Write this walkthrough and this alignment | Cancel — nothing written | Cancel — nothing written to the walkthrough, the answers kept by the record commit | not asked — <the end before it>>
+<the steps question's answer: Write this walkthrough | Write this walkthrough and this alignment | Cancel — nothing written to the walkthrough | Cancel — nothing written to the walkthrough, the answers kept by the record commit | not asked — <the end before it>>
 Unit:      <captured — committed as <short commit> with its subject [— the commit convention fell back to docs:, and why] | not captured: <its end or its stop> — created files under <unfinished/ directory>[, inside the content root `.`, which only the site generator's own treatment of dot-directories keeps out of a build], edited files restored[, the backlog left as it is for comparison with <copy path>]>
 Record:    <interactive mode alone: committed by the capture commit | kept by the record commit, <short commit>, holding an answer for steps <each>[; its push offered at the finish] | already committed as it stands, in <short commit> | left as it stands, uncommitted — <the record commit's edit exited 3 or 4: why | its ignore test matched, or the commit was refused | DOCS_CAPTURE_WALK_WRITE on the record[; after lost answers on a resume, <the record as Phase 1 read it kept at <walk dir>/record.yml, its blob held to that read's — restore the record from it where it was not committed as it stood, else from git | no copy offered: <walk dir>/record.yml no longer holds the bytes Phase 1 read>] | DOCS_CAPTURE_BACKLOG_EDIT at its edit | a stop on its way to its commit> — look at .dev-workflows/records/<id>.yml; the next run's branch step names it as a change not committed | none — the walk had not begun>[; the backlog, .dev-workflows/docs-backlog.yml, changed outside this run and committed by none of its commits — look at it — the bracket where the record commit's step 3 found it so]
 <each path left as it stands — the walkthrough where no hold found it as walk-new left it, an image whose state did not print file — and why; paths that were already staged>
@@ -1966,7 +1966,7 @@ Record:    <interactive mode alone: committed by the capture commit | kept by th
 
 ### Images
 <each image: <placed at <its placement path>[, replacing the file git tracked there] | referenced by its URL | left out at the upload question | not placed — <the end>>>
-<the fitness question's answer: They show nothing that must not be published | Cancel — nothing written | not asked — no image taken | not asked — <the end before it>>
+<the fitness question's answer: They show nothing that must not be published | Cancel — no walkthrough, record, image or backlog change written | not asked — no image taken | not asked — <the end before it>>
 
 ### Git state
 Branch: <name> (cut from <base> | adopted | cut from where HEAD stood); commits this run made: <n>; push: <pushed | skipped | not offered — why>
