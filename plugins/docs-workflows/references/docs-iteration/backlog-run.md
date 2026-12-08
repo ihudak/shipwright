@@ -105,13 +105,13 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 
 So git, and an ssh of OpenSSH 8.4 or newer, ask nothing, and a call that would need an answer fails instead. What can still show a window of its own: an older ssh's askpass, where a display is set; and, outside git and ssh both, a key agent's approval of a key's use (`ssh-add -c`, a gpg-agent's pinentry, a password manager's agent), a credential helper's own interface, and a program the person's own configuration runs — a `core.sshCommand` or `GIT_SSH_COMMAND`, an ssh `ProxyCommand`, a hook. Nothing the repository commits can set any of them, and the run waits on any of them only until the cap.
 
-1. **The origin test**, which prints nothing `git remote` lists, since a remote's name can be any text, a URL holding a credential among it:
+1. **The origin test**, which prints nothing `git remote` lists, since a remote's name can be any text, a URL holding a credential among it: it holds the names in a shell variable that only `grep` reads, and keeps `git remote`'s own exit apart from `grep`'s, so that a `git remote` that fails is never read as a list without `origin`:
 
    ```bash
-   git -C '<top>' remote 2>/dev/null | command grep -qxF origin; printf 'origin test %s\n' "$?"
+   r=$(git -C '<top>' remote 2>/dev/null) && { printf '%s\n' "$r" | command grep -qxF origin; printf 'origin test %s\n' "$?"; } || printf 'origin test unanswered\n'
    ```
 
-   Where it prints `origin test 1`, the repository has no `origin`: nothing is fetched, step 4 makes no call, and the consent says this repository has no `origin`. Where it prints anything else, or nothing — the test did not answer — nothing is fetched and step 4 makes no call either, and the run reads it as a fetch that failed (step 3), never as no `origin`.
+   Where it prints `origin test 0`, the repository has an `origin`, and step 2 fetches it. Where it prints `origin test 1`, the repository has no `origin`: nothing is fetched, step 4 makes no call, and the consent says this repository has no `origin`. Where it prints `origin test unanswered` — `git remote` exited other than 0, a configuration git cannot read among the causes — or anything else, or nothing, the test did not answer: nothing is fetched and step 4 makes no call either, and the run reads it as a fetch that failed (step 3), never as no `origin`.
 2. **The fetch**, under `workflows-core:bounded-run`'s cap, the Bash tool's timeout at 65000 ms:
 
    ```bash

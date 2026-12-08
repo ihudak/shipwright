@@ -33,7 +33,7 @@ flowchart TD
     p34 --> p56["Phase 5 — Confirm every value with its source / 6 — Contrast check"]
     p56 -.->|"Cancel at a prompt"| sm
     p56 --> mode{"Standalone or --inline?"}
-    mode -->|"standalone"| p7{"Phase 7 — Branch, before any write"}
+    mode -->|"standalone"| p7{"Phase 7 — Branch, before the branding is written"}
     p7 -.->|"Cancel — nothing written"| p11
     p7 -->|"branch created"| p8s["Phase 8 — Apply: the theme block, extra.css, the logo assets"]
     p8s --> p9["Phase 9 — Review gate: docs-scaffold-reviewer @Opus → triage → the orchestrator applies survivors"]
@@ -75,7 +75,7 @@ On a standalone run every stop below, and a Cancel at one of the extraction, con
 - `DOCS_BRAND_UNRESOLVED_BLOCKER` — a BLOCKER finding from `docs-scaffold-reviewer` was neither fixed nor overridden.
 - A Cancel at the review gate, or keeping the review's verdict after triage left no finding behind it standing (every one dismissed or unverified), stops a standalone run there: the branding stays uncommitted on its branch, no pull request is drafted, and the cost entry is still recorded. Settle the findings, check each written path with `git check-ignore <path>` and leave any it prints unstaged, after removing every config reference to it, then commit by hand.
 - A failing contrast check is never a stop — it is a confirmation prompt (Phase 6): the operator may apply the colour anyway, choose a different value, or cancel.
-- **Under `--inline`, no stop ends the caller's run.** Every stop above that an `--inline` run can reach — all but `DOCS_BRAND_UNRESOLVED_BLOCKER` and a stop at the review gate, both of which belong to the standalone review gate an `--inline` run skips — and a Cancel at any of its prompts returns `no branding applied: <reason>` with an empty diff and no contrast finding. Every one of those happens before anything is written, and `/docs-init` continues its scaffold as if `--no-brand` had been passed, recording the reason.
+- **Under `--inline`, no stop ends the caller's run.** Every stop above that an `--inline` run can reach — all but `DOCS_BRAND_UNRESOLVED_BLOCKER` and a stop at the review gate, both of which belong to the standalone review gate an `--inline` run skips — and a Cancel at any of its prompts returns `no branding applied: <reason>` with an empty diff and no contrast finding. Every one of those happens before any branding is written, and `/docs-init` continues its scaffold as if `--no-brand` had been passed, recording the reason.
 
 ## Example
 
