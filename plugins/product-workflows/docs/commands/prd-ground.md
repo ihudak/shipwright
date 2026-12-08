@@ -260,11 +260,11 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   gates `coverage-ledger.md` on `origin/<default>` via `require-on-main` before reading anything
   else; an unmerged pull request stops the run naming the branch/PR state. It gates
   `brd/brd-inventory.md` separately, never inferring it from the ledger's gate, and splits that
-  file's own "on no ref" the same way. **The ledger's gate resolves first** — including, where the
-  ledger is on no ref, whether it is in the folder at all — and the inventory's is evaluated only
+  file's own row F the same way. **The ledger's gate resolves first** — including, where the
+  ledger is on no branch this plugin hands off, whether it is in the folder at all — and the inventory's is evaluated only
   after it, so where both stop, the ledger's stop is the one printed: the ledger's never-produced
   branch accounts for an inventory an interrupted carve left behind, and an inventory stop printed
-  first would name the wrong remedy. **The one exception** is a ledger in the folder and on no ref
+  first would name the wrong remedy. **The one exception** is a ledger in the folder and on no branch this plugin hands off
   beside a missing inventory: there the inventory's own stop prints, because a slice missing a file
   cannot be reconciled against its parent. No inventory in the folder stops with
   `PRD_GROUND_NO_INVENTORY`, and under that order the ledger was always written when it does, so
@@ -275,7 +275,7 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   or changed after the cut stops at the gate, which tells you to merge the default branch in); and otherwise the inventory is restored from the ref that carried it, or reported, since a parent `/brd-split` writes nothing into a slice
   with a file missing and never re-creates one — and on a folder carrying no
   `brd-link.md` it names a fresh intake under a new key, and also `/create-prd` on the same key where the
-  folder holds an `idea.md` and no `prd.md`, or the rename of the PRD to `prd.md` where it holds one under its file name from before the artifact filenames lost their keys. An inventory in the folder and on no ref, with a `coverage-ledger.md` there too, stops with
+  folder holds an `idea.md` and no `prd.md`, or the rename of the PRD to `prd.md` where it holds one under its file name from before the artifact filenames lost their keys. An inventory in the folder and on no branch this plugin hands off, with a `coverage-ledger.md` there too, stops with
   `PRD_GROUND_INVENTORY_NOT_HANDED_OFF`, whose action is to land it — the stop prints the git
   commands, on a new `brd/` branch where it is uncommitted; where it is committed, on a branch of
   your own or on your local default branch, by pushing that branch, where `origin` does not already
@@ -284,7 +284,7 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   `/brd-intake` run: that command refuses a slice and any folder that is not a container, and every
   container has already been refused as a root. Where the gate reports
   the ledger is on no branch the commands cut, the run **splits a state the gate cannot**, exactly as
-  [`/brd-reconcile`](brd-reconcile.md) does for a file that is on no branch at all. No `coverage-ledger.md` in the folder
+  [`/brd-reconcile`](brd-reconcile.md) does for a file that is on no branch this plugin hands off. No `coverage-ledger.md` in the folder
   means it was never produced or was lost after it was written, and the stop names the producing run by level: a folder carrying no
   `brd-link.md` — no slice, and no container [`/brd-intake`](brd-intake.md) would re-run over — stops with
   `PRD_GROUND_NEEDS_INTAKE`, naming a fresh intake under a new key, and also `/create-prd` on the
@@ -299,7 +299,7 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
   followed by the parent re-run in the form its ledger calls for; otherwise it says the ledger was lost after it was written, with the inventory where that is missing too, and what is missing must be restored from the ref that carried it; and it names no form where the
   parent's ledger cannot be read — because a slice has no
   source document of its own to intake and its ledger and inventory are written by the parent's split. A ledger **in** the
-  folder and on no ref means it was produced, but not whether the carve that wrote it finished:
+  folder and on no branch this plugin hands off means it was produced, but not whether the carve that wrote it finished:
   `/brd-split` writes a slice's three files before its walk places a row and reconciles them against
   the parent's ledger only when the walk completes. So the run reads the **parent's** ledger first
   — unless the inventory is missing, the exception above. Where that ledger still holds an `unallocated` row — an interrupted carve, or a `/brd-intake`
@@ -358,9 +358,9 @@ per repository, ≤4 concurrent, frontmatter-pinned to Opus — no override unle
 - **`prd.md` already on the specs repo's main branch.** `/prd-ground` gates `<PRD-dir>/prd.md` on
   `origin/<default>` via `require-on-main` for the same reason the BRD route gates its ledger: a
   claim list read off an unmerged artifact produces a finding set nothing downstream can reproduce.
-  Where `prd.md` is on no ref and not in the folder either, no [`/create-prd`](create-prd.md) run has
+  Where `prd.md` is on neither the default branch nor a branch this plugin hands off, and not in the folder either, no [`/create-prd`](create-prd.md) run has
   ever landed here and the run stops with `PRD_GROUND_NEEDS_PRD`. Where it is written in the folder
-  but on no ref — produced, handoff declined — the run stops with `PRD_GROUND_PRD_NOT_HANDED_OFF`,
+  but on no branch this plugin hands off — produced, never handed off — the run stops with `PRD_GROUND_PRD_NOT_HANDED_OFF`,
   printing the git commands that land that file — on a new `prd/` branch where it is uncommitted;
   where it is committed, on a branch of your own or on your local default branch, by pushing that
   branch, where `origin` does not already hold every commit of it, and, for one of your own,

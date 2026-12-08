@@ -280,7 +280,7 @@ behaviour, not the behaviour.
    `coverage-ledger.md`'s `require-on-main` return is resolved in full first — on its row F that
    includes whether the file is in the folder at all — and only then is `brd/brd-inventory.md`'s
    gate evaluated and its stop printed. Where both returns stop, the ledger's stop is the one
-   printed, **with one exception**: where the ledger is in the folder and on no ref — its row-F
+   printed, **with one exception**: where the ledger is in the folder and on no branch this plugin hands off — its row-F
    branch (b) below — and `brd/brd-inventory.md` is not in the folder, the inventory's own
    `PRD_GROUND_NO_INVENTORY` stop is printed instead. Branch (b) reconciles a slice against its
    parent, and a slice missing a file cannot be reconciled — `/brd-split`'s reconcile step writes
@@ -307,7 +307,7 @@ behaviour, not the behaviour.
    ledger's own row F uses — is the file in the folder at all:
    - **No `brd/brd-inventory.md` in the folder** — and, under the gate order above, a
      `coverage-ledger.md` in it, save in one state: this stop prints only where the ledger's gate
-     passed or under the gate order's one exception, where the ledger is in the folder and on no ref,
+     passed or under the gate order's one exception, where the ledger is in the folder and on no branch this plugin hands off,
      and the only pass that leaves no ledger in the folder is `require-on-main`'s row B — the ledger
      on the default branch since before the branch this run reuses was cut, unchanged there since, and missing from its
      working tree (`workflows-core:phase-handoff` §3.3). Every other state with no ledger in the
@@ -346,7 +346,7 @@ behaviour, not the behaviour.
        | It claims rows, and `<PARENT-KEY>`'s ledger still holds an `unallocated` row | `A parent re-run will not repair this file. '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' still has rows to walk, but its reconcile step writes nothing into a slice with a file missing, and never re-creates one. The file was lost after it was written, and no command re-creates the rows it held — restore it from the ref that carried it, or report it.` |
        | It claims rows, and `<PARENT-KEY>`'s ledger holds no `unallocated` row | `A parent re-run carves nothing here: the bare '/product-workflows:brd-split <PARENT-KEY>' writes nothing into this slice — its reconcile step leaves a slice with a file missing untouched — and an instructed one's reconcile step leaves it untouched too, whatever that run re-cuts. The file was lost after it was written, and no command re-creates the rows it held — restore it from the ref that carried it, or report it.` |
        | `<PARENT-KEY>`'s ledger cannot be read | Report it by path and name no `/brd-split` form: which one runs is that ledger's to say |
-   - **The inventory is in the folder and on no ref, and so is a `coverage-ledger.md`** — produced, handoff declined. (Where the folder holds no `coverage-ledger.md`, do not print this stop: the gate order this step opens with has already resolved the ledger's own `require-on-main` return — its row F takes branch (a) below, whose never-written row disposes of this inventory.) Land what is
+   - **The inventory is in the folder and on no branch this plugin hands off, and so is a `coverage-ledger.md`** — produced, never handed off. (Where the folder holds no `coverage-ledger.md`, do not print this stop: the gate order this step opens with has already resolved the ledger's own `require-on-main` return — its row F takes branch (a) below, whose never-written row disposes of this inventory.) Land what is
      already on disk, and **name no `/brd-intake` run**: that command refuses a slice
      (`BRD_INTAKE_SLICE`) and any folder that is not a container (`BRD_INTAKE_NOT_A_BRD`), and
      every container was refused as a root at step 5a. Which of the stop's two forms to print
@@ -355,7 +355,7 @@ behaviour, not the behaviour.
      `./<path>` as §3.2 writes every `<ref>:` object name — whatever form the stop later prints the
      path in, exit 0 where HEAD holds the file. Where HEAD does not hold it — an untracked file, or
      one staged and never committed — the uncommitted form:
-     `PRD_GROUND_INVENTORY_NOT_HANDED_OFF: <BRD-KEY>'s brd/brd-inventory.md is written at <path> but is on no branch — its handoff was declined. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. This names no /product-workflows:brd-intake run: that command refuses a slice and any folder that is not a container. Ignored, every /prd-ground run on this folder stops here until brd/brd-inventory.md is on <default>.`
+     `PRD_GROUND_INVENTORY_NOT_HANDED_OFF: <BRD-KEY>'s brd/brd-inventory.md is written at <path> but is on no branch this plugin hands off — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. This names no /product-workflows:brd-intake run: that command refuses a slice and any folder that is not a container. Ignored, every /prd-ground run on this folder stops here until brd/brd-inventory.md is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<path>"
@@ -391,8 +391,8 @@ behaviour, not the behaviour.
    readable, which an edit to its cells does not change. Step 7 alone asks nothing while it is held
    (step 7).
 
-   **`absent` (row F) — nothing for this BRD is on any ref — is split twice before it is reported.**
-   Row F conflates three states: *never produced*, *lost after it was written* and *produced, handoff declined*. Reported as one,
+   **`absent` (row F) — nothing for this BRD is on the default branch or a branch this plugin hands off — is split twice before it is reported.**
+   Row F conflates three states: *never produced*, *lost after it was written* and *produced, never handed off*. Reported as one,
    the message tells an operator whose files are already written to go and produce them — and on a
    slice it names `/brd-split`, which **re-run bare** in that state does not land those files as they
    stand. Split row F **first on whether `coverage-ledger.md` exists in the worktree**,
@@ -417,7 +417,7 @@ behaviour, not the behaviour.
      slice has no document of its own to intake (`brd-format.md` §2.1), and the command that writes
      a slice's ledger and inventory is `/brd-split` on the parent
      (`coverage-ledger-format.md` §3). Stop:
-     `PRD_GROUND_NEEDS_SPLIT: <BRD-KEY> is a slice of <PARENT-KEY> and its coverage-ledger.md exists on no ref and in no folder. <remedy> Do not run /brd-intake on a slice; it has no source document of its own.`
+     `PRD_GROUND_NEEDS_SPLIT: <BRD-KEY> is a slice of <PARENT-KEY> and its coverage-ledger.md is in no folder, and on neither the default branch nor a branch this plugin hands off. <remedy> Do not run /brd-intake on a slice; it has no source document of its own.`
 
      **`<remedy>` is conditional, on two of the three reads `PRD_GROUND_NO_INVENTORY`'s takes above** — this
      slice's `brd-link.md` `claims:` and `<PARENT-KEY>`'s own `coverage-ledger.md` — because which
@@ -437,8 +437,8 @@ behaviour, not the behaviour.
 
      **The condition qualifies the remedy, and every row must carry it.** The table once had two branches, both on a slice claiming rows, and so said nothing to a slice claiming nothing under a fully-allocated parent — a standing empty child, the one state here in which a parent re-run acts on this slice whatever the parent's ledger holds. The sibling rule under (b) below — *`/brd-split` is not a way out here, so do not name it* — already says not to name `/brd-split` for a fully-allocated parent, because re-running it **bare** there stages nothing for this slice: its reconcile step leaves a child with a file missing untouched (`commands/brd-split.md` Phase 4 Step 3). Naming it unconditionally here sent the operator to a command that would report success and change nothing, leaving the slice ungroundable with no other route offered — and `coverage-ledger-format.md` §5.2 sends a consumer that meets this same shape, a slice claiming rows whose ledger is missing, to this command for the rows above rather than to a parent re-run, a remedy that cannot work.
 
-   **(b) `coverage-ledger.md` is in the folder, and on no ref — it was produced, and either the carve
-   that wrote it has not finished or its handoff was declined.** The file alone cannot tell those
+   **(b) `coverage-ledger.md` is in the folder, and on no branch this plugin hands off — it was produced, and either the carve
+   that wrote it has not finished or it was never handed off.** The file alone cannot tell those
    apart: `/brd-split` writes a slice's three files in its Phase 3, before its Phase 4 walk has placed
    a single row, and reconciles them against the parent's ledger only in that walk's Step 3
    (`commands/brd-split.md`), so a carve stopped anywhere between leaves the same files on disk as a
@@ -446,7 +446,7 @@ behaviour, not the behaviour.
    `<PARENT-KEY>`'s own `coverage-ledger.md` from the worktree — `<PARENT-KEY>` being the `parent:`
    of the `brd-link.md` read above — before printing anything, and take the first case that matches. (Where `brd/brd-inventory.md` is not in the folder, the gate order's one exception applies instead, and nothing in this branch prints.)
    - **`<PARENT-KEY>`'s ledger cannot be read** — whether the
-     carve finished, and whether the handoff was declined, is that ledger's to say, so assert
+     carve finished, and whether only the handoff is missing, is that ledger's to say, so assert
      neither: print step 6a's unreadable-parent `PRD_GROUND_SLICE_UNRECONCILED`, which reports the
      ledger by path, names no `/brd-split` form, and is the same situation — this slice cannot be
      tested against its parent. Commit nothing in this folder until that ledger is read.
@@ -457,12 +457,12 @@ behaviour, not the behaviour.
      files now would land provisional ones, and naming the bare `/brd-split` form would name a run
      that stops with `BRD_SPLIT_NEEDS_INSTRUCTION` while a row is unallocated, so name the instructed
      form. `<N>` is the count of those rows:
-     `PRD_GROUND_CARVE_UNFINISHED: <BRD-KEY>'s coverage-ledger.md is written at <BRD-dir> but is on no branch, and its parent <PARENT-KEY>'s coverage-ledger.md still holds <N> unallocated row(s) — the carve of <PARENT-KEY> is not finished, so this slice's brd-link.md, brd/brd-inventory.md and coverage-ledger.md are provisional and may yet change. Commit nothing in this folder until that carve completes: run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' to completion — it walks every row still unallocated, then reconciles every child's three files against the parent's ledger — merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
+     `PRD_GROUND_CARVE_UNFINISHED: <BRD-KEY>'s coverage-ledger.md is written at <BRD-dir> but is on no branch this plugin hands off, and its parent <PARENT-KEY>'s coverage-ledger.md still holds <N> unallocated row(s) — the carve of <PARENT-KEY> is not finished, so this slice's brd-link.md, brd/brd-inventory.md and coverage-ledger.md are provisional and may yet change. Commit nothing in this folder until that carve completes: run '/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"' to completion — it walks every row still unallocated, then reconciles every child's three files against the parent's ledger — merge its handoff, then re-run '/product-workflows:prd-ground <BRD-KEY>', which names anything of this slice's still left to land.`
    - **No `unallocated` row, and this slice's `coverage-ledger.md` or `brd/brd-inventory.md` cannot
      be read** — step 6a's readability test, *Then both must be readable*, which the two cases below
      run over this folder's worktree copies with the rest of that step, reads both files before any
      set is: print step 6a's `PRD_GROUND_SLICE_FILE_UNREADABLE`, naming each such file and the read
-     error, in its form for a file no ref holds, and neither stop below — never
+     error, in its form for a file on no branch this plugin hands off, and neither stop below — never
      `PRD_GROUND_NOT_HANDED_OFF`, whose commands would land a file no run can read.
    - **No `unallocated` row, but this slice fails step 6a's reconciliation test** — run over this
      folder's worktree copies of the three files, since none is on a ref yet. The parent's ledger is
@@ -470,8 +470,8 @@ behaviour, not the behaviour.
      write and before its Step 3 reconciled this slice leaves exactly that. Landing the files would
      land a disagreement, so print step 6a's `PRD_GROUND_SLICE_UNRECONCILED` with the remedy step 6a
      gives for a fully-allocated parent, and not the stop below.
-   - **No `unallocated` row, and this slice passes step 6a's test** — the carve finished and its
-     handoff was declined. The files exist; what is missing is a commit. **Say so, and name landing
+   - **No `unallocated` row, and this slice passes step 6a's test** — the carve finished and the files were
+     never handed off. The files exist; what is missing is a commit. **Say so, and name landing
      them as the action.** **It speaks for the ledger only**: the inventory has its own gate above,
      with its own two stops, and this message must not report a merge state it did not test.
      Which of its two forms to print turns on the HEAD test, made before it prints as §4.4's row F
@@ -480,7 +480,7 @@ behaviour, not the behaviour.
      `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`, `<path>` that file's path
      relative to `$SPECS_PATH`, exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them —
      untracked, or staged and never committed — the uncommitted form:
-   `PRD_GROUND_NOT_HANDED_OFF: <BRD-KEY>'s coverage-ledger.md is written at <BRD-dir> but is on no branch — the handoff of the run that wrote it was declined, so nothing is missing but the commit. This run grounded nothing and wrote nothing. Commit brd/brd-inventory.md and coverage-ledger.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. <the clause below> Ignored, every /prd-ground run on this slice stops here until coverage-ledger.md is on <default>.`
+   `PRD_GROUND_NOT_HANDED_OFF: <BRD-KEY>'s coverage-ledger.md is written at <BRD-dir> but is on no branch this plugin hands off, so nothing is missing but the commit — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run grounded nothing and wrote nothing. Commit brd/brd-inventory.md and coverage-ledger.md to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <BRD-KEY>'. <the clause below> Ignored, every /prd-ground run on this slice stops here until coverage-ledger.md is on <default>.`
    ```
    git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
    git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/brd/brd-inventory.md" "<BRD-dir>/coverage-ledger.md"
@@ -567,11 +567,11 @@ behaviour, not the behaviour.
     such file and the read error:
     `PRD_GROUND_SLICE_FILE_UNREADABLE: <BRD-KEY>'s <file(s)> at <path(s)> <is|are> in the folder but cannot be read (<error>), so nothing here can be tested against its parent or ground, and nothing was written. Repair the file — its permissions, or restore it from the ref that carried it — then re-run '/product-workflows:prd-ground <BRD-KEY>'. No /product-workflows:brd-split run repairs it: that command writes nothing into a slice whose inventory or ledger cannot be read.`
 
-    **Its form for a file no ref holds** — printed from step 6's row-F branch (b), where the ledger
-    is on no ref and the inventory may be too: for the ledger, and for the inventory where no ref
+    **Its form for a file on no branch this plugin hands off** — printed from step 6's row-F branch (b), where the ledger
+    is on no branch this plugin hands off and the inventory may be too: for the ledger, and for the inventory where none
     holds it either — `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits
     non-zero and no plugin branch §3.2 scans holds it — `or restore it from the ref that carried it` reads
-    `or, since no ref holds it and no command re-creates it, report it where its content is lost`.
+    `or, since neither the default branch nor a branch this plugin hands off holds it and no command re-creates it, report it where its content is lost`.
 
     Read three sets of
     `[BR#n]` ids, each off a structured field and never out of prose:
@@ -618,18 +618,18 @@ behaviour, not the behaviour.
     read off an unmerged artifact produces a finding set nothing downstream can reproduce.**
     `/product-workflows:create-ard`, `/product-workflows:specify` and `/product-workflows:epics` each
     gate `prd.md` with their own `require-on-main` before reading it as the PRD — one on a branch
-    stops them, and so does one in the folder and on no ref, with their `*_PRD_NOT_HANDED_OFF`, on
+    stops them, and so does one in the folder and on no branch this plugin hands off, with their `*_PRD_NOT_HANDED_OFF`, on
     either route — so a finding this run derived from a `prd.md` written only to a working tree
     would ground a document those three commands do not yet take as the PRD — a `[CG#n]` or `[DG#n]` whose premise agrees with
     nobody's committed copy of the requirement but this run's own.
 
     **Row F splits the same way the BRD route's row F does, and for the same reason: *never
-    produced* and *produced, handoff declined* name different fixes.** Test whether `prd.md` is in
+    produced* and *produced, never handed off* name different fixes.** Test whether `prd.md` is in
     the worktree at all:
-    - **No `prd.md` anywhere — on no ref, and not in the folder either.** No `/product-workflows:create-prd`
+    - **No `prd.md` anywhere — on neither the default branch nor a branch this plugin hands off, and not in the folder either.** No `/product-workflows:create-prd`
       run has ever landed here, so there is nothing to build a claim list from. Stop:
-      `PRD_GROUND_NEEDS_PRD: <KEY> has no prd.md on any ref and none in the folder — there is nothing to build a claim list from. Run '/product-workflows:create-prd <KEY>' and merge its handoff first.`
-    - **`prd.md` is in the folder, and on no ref — produced, handoff declined.** The file exists;
+      `PRD_GROUND_NEEDS_PRD: <KEY> has no prd.md on the default branch or a branch this plugin hands off, and none in the folder — there is nothing to build a claim list from. Run '/product-workflows:create-prd <KEY>' and merge its handoff first.`
+    - **`prd.md` is in the folder, and on no branch this plugin hands off — produced, never handed off.** The file exists;
       what is missing is its landing on the default branch. Land what is already on disk, and **do
       not name `/product-workflows:create-prd`** — re-running it would author a second PRD over the
       one already written rather than land it. Which of the stop's two forms to print turns on the
@@ -638,7 +638,7 @@ behaviour, not the behaviour.
       `./<path>` as §3.2 writes every `<ref>:` object name — whatever form the stop later prints the
       path in, exit 0 where HEAD holds the file. Where HEAD does not hold it — an untracked file, or
       one staged and never committed — the uncommitted form:
-      `PRD_GROUND_PRD_NOT_HANDED_OFF: <KEY>'s prd.md is written at <path> but is on no branch — its handoff was declined, so nothing is missing but the commit. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <KEY>'. Do not re-run /product-workflows:create-prd, which would rewrite the PRD rather than land the one on disk. Ignored, every /prd-ground run on this folder stops here until prd.md is on <default>.`
+      `PRD_GROUND_PRD_NOT_HANDED_OFF: <KEY>'s prd.md is written at <path> but is on no branch this plugin hands off, so nothing is missing but the commit — a declined handoff leaves a file so, as do a hand edit and a specs repository whose .git cannot be written. This run read none of it and grounded nothing. Commit and merge it to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:prd-ground <KEY>'. Do not re-run /product-workflows:create-prd, which would rewrite the PRD rather than land the one on disk. Ignored, every /prd-ground run on this folder stops here until prd.md is on <default>.`
       ```
       git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
       git -C "<SPECS_PATH>" add -f -- "<path>"
