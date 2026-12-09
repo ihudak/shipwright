@@ -11,7 +11,7 @@ SH-AT, its page. **What changes for you.** Nothing a command does. The *Resume a
 
 ### Changed
 
-- **`docs/reference/resume-and-checkpoints.md`, *How settled is decided***: a new *A record with an instant* item, and *A record with no instant*, which keeps the day-then-blame rule for the rest; *Why an item stays longer than it needs* names only a record with no instant in its session-branch and later-day cases; and *Leaving sooner than it should* names four cases, the fourth a writer's clock running ahead.
+- **`docs/reference/resume-and-checkpoints.md`, *How settled is decided***: a new *A record with an instant* item — including that a waiting datetime the comparison cannot read dates the record as one with no instant, and that its error output is that case — and *A record with no instant*, which keeps the day-then-blame rule for the rest, *A block of the same day* and *A `_conformance.md`* each scoped to a record with no instant; *Why an item stays longer than it needs* names only a record with no instant in its session-branch and later-day cases, and a new case, a conformance record whose instant is earlier than its run; and *Leaving sooner than it should* names four cases, the fourth a writer's clock running ahead.
 
 Describes `workflows-core` 1.109.16 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.16 bullet).
 
