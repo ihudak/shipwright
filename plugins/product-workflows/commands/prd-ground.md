@@ -1607,7 +1607,8 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   variable `$f`, never as text a command is built from:
   `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) > "<folder>/scratch/frames/<frame set>.txt"`.
   No prompt names that file: the agent reads the directory itself, and a derive dispatch reads
-  nothing in the run folder but its own result and the claim-list files its dispatch attaches. So
+  nothing in the run folder but the claim-list files its dispatch attaches, and writes only its own
+  result. So
   a frame set that changed between two sessions redoes the dispatches that read it, and only those.
 - **What a reply carries besides its result**: after the reply, write each
   `Untrusted-content notice:` line a `code-grounder`, `design-grounder` or `grounding-verifier` reply
