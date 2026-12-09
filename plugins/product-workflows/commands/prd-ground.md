@@ -937,7 +937,8 @@ behaviour, not the behaviour.
         `run-stop-line` after it keeps the folder, and with it the copies.
 
     Where `run_folder` is `unavailable`, every step below that names the folder acts as it did
-    before this command kept one (`workflows-core:run-folder` §2). A write this command makes into
+    before this command kept one (`workflows-core:run-folder` §2), save that the claim-list files
+    are then `mktemp` files (Phase 5, *Bounded parts*). A write this command makes into
     the folder itself — `scratch/phase6.json`, `scratch/phase8.json`, a notices file, a frame set's
     listing, Phase 8's copies — that fails is met as a call's exit 2 (`workflows-core:run-folder`
     §2): its `NOTE:` printed with the shell's error line, `run_folder` and `lost_folder` set as
@@ -1588,9 +1589,12 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   `run-dispatch` requires — a value as its source holds it, never quoted, wrapped, padded or
   abbreviated beyond what the block writes; a bracket naming repetition (`[… every claim …]`)
   replaced by those entries, each in the block's shape; a line its bracket says to omit left out.
-  `repo_path` and `commit` are the two halves of the repository's `pin:<slug>` fact (Phase 3); a
-  claim list is Phase 0 step 8's (or 8i's), in its file's order; a finding's fields are as the
-  saved result, or the block on file, it was taken from holds them — a baseline's as Phase 3
+  `repo_path` and `commit` are the two halves of the repository's `pin:<slug>` fact (Phase 3); the
+  claims a `code-grounder` input carries are copied from the claim-list files (*Bounded parts*,
+  below), each claim's two lines as those files hold them; `inventory_paths` lists every
+  claim-list file's absolute path, in their order, and the dispatch attaches each,
+  `--attach scratch/claims/<its name>`, so its bytes count in the fingerprint; a finding's fields
+  are as the saved result, or the block on file, it was taken from holds them — a baseline's as Phase 3
   fixes them, word for word — and every finding the input names is named by its stable number
   (below), the findings Phase 6 supersedes being the ones its record names (Phase 6). A repository is named by version already, by its
   commit. **A frame set is named by version** with `--attach scratch/frames/<frame set>.txt`, a
@@ -1600,8 +1604,8 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   variable `$f`, never as text a command is built from:
   `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) > "<folder>/scratch/frames/<frame set>.txt"`.
   No prompt names that file: the agent reads the directory itself, and a derive dispatch reads
-  nothing in the run folder but its own result. So a frame set that changed between two sessions
-  redoes the dispatches that read it, and only those.
+  nothing in the run folder but its own result and the claim-list files its dispatch attaches. So
+  a frame set that changed between two sessions redoes the dispatches that read it, and only those.
 - **What a reply carries besides its result**: after the reply, write each
   `Untrusted-content notice:` line a `code-grounder`, `design-grounder` or `grounding-verifier` reply
   puts after its receipt to `<folder>/scratch/notices/<name>.txt`, before `done`, `<name>` being the name of the
@@ -1626,7 +1630,52 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   `design-grounder` `NO_INDEX` or `STALE_INDEX` is recorded: the run goes on without that set, and
   the set's listing changes once it is repaired.
 
-Where the run folder is unavailable, each dispatch is made as before and nothing is saved.
+Where the run folder is unavailable, each dispatch is made as before and nothing is saved, save
+that the claim-list files a dispatch uses are the `mktemp` files *Bounded parts* (below) makes in
+their place.
+
+**Bounded parts.** Each step below builds what it writes, and the input it hands on, in parts held
+to a bound: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB** (131,072 bytes)
+— one command-line argument, which a here-document typed into one shell call is passed as — the
+hard limit. The orchestrator cannot measure a part before it types it, so each step fixes a count
+that keeps its part within the target at the rates measured for a run of 294 claims, and no call
+adds a check of its own; a part that still passes the hard limit meets the handling its call
+already has — a `result_path` write that fails, for one, is an `INPUT_MISSING` naming it, met as
+*Saved dispatches* says. Each part is written once, with `put` (`workflows-core:run-folder` §5),
+and read back from its file from then on, never made again while the run keeps its folder; where
+the run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named
+in a prompt as the folder's would be. A step below builds from files — its source, the saved
+results and the parts these steps write — never from what an earlier turn of the session holds. A
+shell tool that reads a saved result or a part only locates, slices or copies it — `grep -n` for a
+`finding_id:` or an id line, `sed -n` for a range of lines — and never interprets a field's value:
+no `jq`, `awk` or `python3 -c` testing a verdict, an outcome or a claim id. Every decision is the
+orchestrator's own reading. The steps:
+
+- **The claim list, as claim-list files.** As this phase begins, before any dispatch below, write
+  the claim list in parts — the claim-list files — read from its source as Phase 0 step 8 reads it
+  (step 8i on `route: idea`), each file holding at most **100** of its claims, in claim-list order:
+  the first file its first 100 claims, the next file the next 100, and so on, the last the rest,
+  so 294 claims make three files, of 100, 100 and 94. At about 220 bytes a claim, 100 claims are
+  about 22,000 bytes, and 44,000 at twice that rate. A file holds each of its claims as the
+  `code-grounder` block below writes one under `claims:` — its two lines, `  - id:   <id>` and
+  `    text: <text>`, the indent included — and nothing else. Its name is
+  `scratch/claims/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
+  digits of the blob of the claim list's source — `<BRD-dir>/brd/brd-inventory.md` on
+  `route: brd`, `<PRD-dir>/prd.md` on `route: idea` — as
+  `git hash-object --no-filters -- "<that file>"` prints it when this step runs. Write each with
+  `put <folder> 'scratch/claims/<blob>-<n>.yaml' --from -`, its content in a quoted
+  here-document — save one already at its path, where
+  `test -f "<folder>/scratch/claims/<blob>-<n>.yaml"` succeeds, which an earlier session of this
+  run wrote: it is read as it stands and never written again, since `put` would replace it. So a
+  source that has changed since an earlier session wrote its files has another blob, and new
+  files: each dispatch that attaches them, or copies its claims from them, is built from the new
+  files, and no input names the old ones again. **Where the run folder is unavailable**, each
+  claim-list file is a `mktemp` file instead, `command mktemp -t prd-ground-claims-XXXXXX`, written
+  once in the session through a quoted here-document, in the same shape and order. **Where the
+  folder becomes unavailable after its files were written**, the first step after that which uses
+  them makes such `mktemp` files of them — each copied from the folder's file where that can still
+  be read, and otherwise written from the claim list's source as above — and every step from then
+  on uses those.
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -1715,9 +1764,9 @@ unavailable, nothing is recorded, and the cut is held for the session. Dispatch 
   > "repo_path: [resolved absolute path from Phase 1]
   > commit:    [Phase 3 pinned commit for this repo]
   > claims:
-  >   - id:   [the requirement id exactly as Phase 0 step 8 (or 8i) recorded it — BR#n on route:
-  >            brd, AC#n/FR#n/US#n on route: idea]
-  >     text: [requirement text]
+  >   - id:   [the requirement id as its claim-list file holds it (*Bounded parts*, above) — BR#n
+  >            on route: brd, AC#n/FR#n/US#n on route: idea]
+  >     text: [its requirement text, as that file holds it]
   >   [… every claim of this dispatch's chunk (above), in claim-list order]
   > refresh:
   >   pull: false
@@ -1917,11 +1966,9 @@ grounding at all:
 
 → Agent (subagent_type: "product-workflows:design-grounder", model: `<review_model — §2 Opus chain, equal to design-grounder's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "frame_set_dir: [absolute path to this frame set]
-  > inventory:
-  >   - id:   [the requirement id exactly as Phase 0 step 8 (or 8i) recorded it — BR#n on route:
-  >            brd, AC#n/FR#n/US#n on route: idea]
-  >     text: [requirement text]
-  >   [… every claim from Phase 0 step 8]
+  > inventory_paths:
+  >   - [the absolute path of a claim-list file (*Bounded parts*, above), attached to this dispatch]
+  >   [… every claim-list file, in their order]
   > cg_findings:
   >   [… every [CG#n] claim finding this phase merged — never a Phase 3 baseline, which answers no
   >      requirement and so settles no capture question; under --no-code, the set read from file above —
@@ -2118,7 +2165,7 @@ holds now, Phase 6's successors among them, before any dispatch below.
   > "mode: derive
   > repo_path:     [a [CG#n] batch: the repository all of its findings are pinned against; omit on a [DG#n] batch]
   > frame_set_dir: [a [DG#n] batch: its frame set; omit on a [CG#n] batch]
-  > inventory:     [a [DG#n] batch: the Phase 0 step 8 claim list, id and text, exactly as design-grounder was handed it; omit on a [CG#n] batch]
+  > inventory_paths: [a [DG#n] batch: every claim-list file's absolute path, in their order, each file attached to this dispatch, as a design-grounder dispatch's are (Phase 5, *Bounded parts*); omit on a [CG#n] batch]
   > findings:
   >   - id:        [the finding's stable number, CG#n or DG#n]
   >     claim:     [the requirement premise as the finding recorded it — a BR#n on route: brd, an AC#n/FR#n/US#n on route: idea]
@@ -2131,7 +2178,7 @@ holds now, Phase 6's successors among them, before any dispatch below.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
-  > repo_path, frame_set_dir, inventory: [exactly as this batch's derive dispatch]
+  > repo_path, frame_set_dir, inventory_paths: [exactly as this batch's derive dispatch, each claim-list file attached as there]
   > findings:
   >   - id, claim, class, commit, repo_path: [exactly as this batch's derive dispatch]
   >     verdict:  [the finding's verdict]
@@ -2182,15 +2229,21 @@ that could drift from it. Three consequences for both dispatches:
   placement puts its superseded block in, which Phase 6 required before it superseded anything. A
   class-4 `[DG#n]` gets both it and the code pair — it is the one finding with a foot in each
   source.
-- **Always pass `inventory` for a `[DG#n]` batch** — the same Phase 0 step 8 claim list Phase 5
-  handed `design-grounder`, unchanged. A `[DG#n]` is a reconciliation between the frame set and the
-  inventory, so handing over only the frames gives the verifier one side of the comparison. A
+- **Always pass `inventory_paths` for a `[DG#n]` batch** — every claim-list file (Phase 5,
+  *Bounded parts*), listed in their order and each attached, as a `design-grounder` dispatch's
+  are. A `[DG#n]` is a reconciliation between the frame set and the claim list, so handing over
+  only the frames gives the verifier one side of the comparison. A
   **class-1** finding cannot be re-derived at all without it: it asserts that no requirement asks
   for what the frame shows — a negative over the whole set — and its `claim` is `none — frame-only:
   <field>`, naming a field and no requirement, so there is no requirement id in the record to stand
   in for the set. The verifier correctly returns `NOT-PROVABLE`, and the finding is then permanently
   unverifiable and can never become evidence (`workflows-core:grounding-format` §8). An earlier form
-  of this dispatch omitted the field, which is where that dead end came from.
+  of this dispatch omitted the claim list, which is where that dead end came from. **Beside its own
+  `result_path`, the claim-list files are the only run-folder files a verifier dispatch's prompt
+  names**, in derive and compare alike — the frame set's listing is attached, and named in no
+  prompt (Phase 5, *Saved dispatches*). They hold the requirements' ids and text and nothing else
+  — the premise the derive dispatch carries, and no finding's `verdict`, `evidence`, `control` or
+  `cites` — so handing them over leaves the derive dispatch blind.
 
 **Under `--no-code`, "every finding this run holds" is the new `[DG#n]` set — Phase 5's, and any
 successor Phase 6 appended — and nothing else.** Every `[CG#n]` on file was neither produced nor
@@ -2237,7 +2290,7 @@ finding exactly as hard as any other without being told which it is.
   The same repair as Phase 5's own `COMMIT_MISMATCH`: re-run from Phase 3, which re-pins and re-grounds. **`--rebaseline` is part of the remedy, not an optional extra**, and the message says so: where `grounding/baselines.md` recorded a pin for this repository when the run began, this run never replaced it — Phase 8 records a new pin, and this stop comes before it — and `HEAD` has moved off it, so the re-run stops with `PRD_GROUND_NEEDS_REBASELINE` unless the flag is given. "Re-run from a clean tree" on its own would send the operator straight into that second stop. Where no pin was recorded, the flag changes nothing and costs nothing.
 - **`INPUT_UNBLIND`** (derive only) — this command handed the blind step a finding's answer. Stop, and fire `emit-block` per Phase 11's capture-at-block invariant — a dispatch this command controls getting the contract wrong is a plugin gap:
   `PRD_GROUND_VERIFY_UNBLIND: the derive dispatch for <the batch's finding ids> carried <field> on <finding-id> — the blind step must never be handed the answer it re-derives. No finding was written.`
-- **`INPUT_MISSING`** — a batch anchor was absent, a `[CG#n]` batch named more than one commit, or `mode` was absent or unrecognised. (One naming `result_path`, which the agent could not write, is none of these: it is met as Phase 5's *Saved dispatches* says, and stops nothing.) Stop, quoting what the agent named, and fire `emit-block` as above (most often a `[DG#n]` batch sent without its `inventory` or its `frame_set_dir` — `inventory` first, because it is the newest requirement and the one whose omission made a class-1 finding permanently unverifiable).
+- **`INPUT_MISSING`** — a batch anchor was absent, a claim-list file its `inventory_paths` names could not be read, a `[CG#n]` batch named more than one commit, or `mode` was absent or unrecognised. (One naming `result_path`, which the agent could not write, is none of these: it is met as Phase 5's *Saved dispatches* says, and stops nothing.) Stop, quoting what the agent named, and fire `emit-block` as above (most often a `[DG#n]` batch sent without its `inventory_paths` — or naming a claim-list file the agent could not read — or without its `frame_set_dir`: the claim list first, because its omission is the one that made a class-1 finding permanently unverifiable).
 - **`REPO_MISSING` / `FRAME_SET_MISSING` / `NO_INDEX` / `STALE_INDEX`** — the source this batch rests on is gone or unusable (a repository unmounted mid-run, a frame set removed or exported without an index since it was ground). Stop, naming the batch's findings and the path the agent reported — and the command that resolves it: on `NO_INDEX` that is `/workflows-core:frames <this run's KEY>`, then re-run this command. **On `STALE_INDEX` it is not** — the index is there and its descriptions are intact; the frames are gone. Re-running `/frames` on an empty directory writes nothing (`workflows-core:grounding-format` §6.2 step 6 forbids it), so naming it would send the operator to a no-op. Name the missing frames instead: restore them to the directory, then re-run this command — and `/frames` only if the set changed while they were away.
 
 **Finding statuses:**

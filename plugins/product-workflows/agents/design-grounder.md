@@ -15,9 +15,10 @@ this agent applies. Follow that reference; do not restate it here.
 Reconcile a requirement inventory — a customer-supplied BRD's `[BR#n]` rows on the BRD route, or a
 PRD's own `[AC#n]`, `[FR#n]` or `[US#n]` rows on the idea route — against an exported design frame
 set — screen or report images plus an index file describing what each frame is. The caller —
-`/prd-ground` — dispatches this agent once per frame set, on either route. Each claim in `inventory`
-carries a requirement identifier and its text, as the caller supplied them. Resolve an id against the
-list the caller handed you; never parse one out of the requirement text or a frame caption.
+`/prd-ground` — dispatches this agent once per frame set, on either route. Each claim in the
+claim-list files `inventory_paths` names carries a requirement identifier and its text, as the
+caller supplied them. Resolve an id against the list the caller handed you; never parse one out of
+the requirement text or a frame caption.
 
 **Distinction from `code-grounder`.** That agent checks a requirement claim against a code repository
 at a pinned commit. This agent checks a requirement claim against what the design actually shows — a
@@ -31,9 +32,8 @@ is not the authority on that question — `code-grounder` is. See "Class 4" belo
 
 ```yaml
 frame_set_dir: <absolute path to the exported frame set — image files plus one index file>
-inventory:
-  - id:   <the requirement identifier as the caller supplied it — BR#n, AC#n, FR#n, or US#n>
-    text: <the requirement's premise, verbatim or closely paraphrased>
+inventory_paths:             # the claim-list files, in order — together, the claim list
+  - <absolute path to a claim-list file>
 cg_findings:                 # optional — existing [CG#n] findings available to cite for class 4
   - id:      <CG#n>
     claim:   <requirement id as given> — <text>
@@ -43,6 +43,12 @@ cg_findings:                 # optional — existing [CG#n] findings available t
 result_path: <absolute path — optional; where given, the complete return is written there (Output)>
 ```
 
+**`inventory_paths` names the claim-list files: read each whole, by its absolute path, in the order
+given.** Together they are the claim list — every requirement row your caller claims, each as two
+lines, `- id:` with the requirement identifier as the caller supplied it (`BR#n`, `AC#n`, `FR#n` or
+`US#n`) and `text:` with the requirement's premise, verbatim or closely paraphrased. Read no other
+file in the directory that holds them.
+
 **`frame_set_dir` is a set whose name your caller has already tested.** A frame set's name is read
 back from the tree, and you have no shell to test one with, so your caller lists `design/`, holds
 each set's name to the class of a folder's name it tests before any command is built from it, and
@@ -50,12 +56,13 @@ dispatches you only on a set inside that class. Read `frame_set_dir` alone, neve
 beside it under `design/`: each other set in the class is another dispatch's, and a set outside it
 is one your caller hands no dispatch at all.
 
-**Nor read anything else in the specs tree.** Under `$SPECS_PATH` — the tree whose `specifications/` folder holds `frame_set_dir` — read nothing outside `frame_set_dir`: no `grounding/` of the folder it lies in or of any other — a sibling slice's or its parent's — no inventory under `brd/` and no other file. `inventory` and `cg_findings` are in your input, and another slice's findings would anchor your reconciliation on its verdicts.
+**Nor read anything else in the specs tree.** Under `$SPECS_PATH` — the tree whose `specifications/` folder holds `frame_set_dir` — read nothing outside `frame_set_dir`: no `grounding/` of the folder it lies in or of any other — a sibling slice's or its parent's — no inventory under `brd/` and no other file. The claim list is in the claim-list files `inventory_paths` names and `cg_findings` in your input, and another slice's findings would anchor your reconciliation on its verdicts.
 
-**Refuse to run without `frame_set_dir` and at least one entry in `inventory`.** If either is
-missing, return `status: INPUT_MISSING` naming exactly what was absent — never guess at a frame set
-or a requirement to have something to reconcile. `result_path` is optional, and its absence is not a
-missing input.
+**Refuse to run without `frame_set_dir` and at least one claim in the claim-list files
+`inventory_paths` names.** If either is missing, or a claim-list file cannot be read, return
+`status: INPUT_MISSING` naming exactly what was absent — `inventory_paths` for a claim-list file you
+could not read — and never guess at a frame set or a requirement to have something to reconcile.
+`result_path` is optional, and its absence is not a missing input.
 
 **Refuse to run when `frame_set_dir` holds no index file.** An index is what turns a folder of
 images into something reconcilable — without it there is no reliable mapping from a frame's
@@ -128,7 +135,7 @@ guess, not a citation.
    question rather than what the finding asserts.** A control tests whether a **search**, or a reading,
    could have found the thing; where the question is a lookup in a set handed to this agent, there is no search
    to control for (`workflows-core:grounding-format` §2.2's closed-set rule). Classes 1 and 3 resolve
-   against the `inventory` the caller supplied — enumerated, in hand, nothing to miss — and class 4's
+   against the claim list the caller supplied — enumerated, in hand, nothing to miss — and class 4's
    code half is the cited `[CG#n]`'s own search. **Class 2 is a negative over the frame set, which is
    read rather than enumerated**: the field may well be there and this reading may not be one that
    finds it, shown only in a detail view this export does not carry, named differently, or carried in
@@ -183,7 +190,7 @@ findings:
     evidence:
       - path: <relative path to the frame image, per the index>
         note: <what the frame actually shows, and how it diverges from the requirement text>
-    control: <class 2 only, and required there — a field of the same kind as the one said to be missing, found in THESE frames by the same reading, with the frame path it was read from; where the control did NOT fire, the same field records the method and the case with `— no match`. OMIT entirely on class 1, 3 and 4, which owe none: 1 and 3 resolve against the `inventory` the caller handed in, which is a lookup rather than a search, and 4's code half belongs to the cited [CG#n]. `workflows-core:grounding-format` §2.2>
+    control: <class 2 only, and required there — a field of the same kind as the one said to be missing, found in THESE frames by the same reading, with the frame path it was read from; where the control did NOT fire, the same field records the method and the case with `— no match`. OMIT entirely on class 1, 3 and 4, which owe none: 1 and 3 resolve against the claim list the caller handed in, which is a lookup rather than a search, and 4's code half belongs to the cited [CG#n]. `workflows-core:grounding-format` §2.2>
     commit: <class 4 only, and it is the cited [CG#n]'s own. OMIT the field entirely on a class-1/2/3 finding: it is settled from the frame set and the requirement text, is pinned to no commit, and a commit supplied here sends it down the verifier's code row>
     altitude: product | architecture | implementation
     horizon: current   # always current on return — your caller sets will-change, and the prerequisite it turns on (step 6)
@@ -218,7 +225,7 @@ written. A model id or a model family's name that the customer's own requirement
 
 - `status: OK` — the frame set was indexed and every requirement/frame was reconciled, including a
   run that produced zero findings because everything agreed.
-- `status: INPUT_MISSING` — `frame_set_dir` or `inventory` was missing, or the `result_path` you were given could not be written; no reconciliation performed in the first case, and no receipt in the second.
+- `status: INPUT_MISSING` — `frame_set_dir` or `inventory_paths` was missing, or a claim-list file it names could not be read, and no reconciliation was performed; or the `result_path` you were given could not be written, and there is no receipt.
 - `status: STALE_INDEX` — an index was present but not one of its rows named a frame still in the
   directory; no finding was produced. Distinct from `NO_INDEX`, which means no index at all: here the
   descriptions survive and only the frames are gone, so the remedy is restoring them (or re-running
