@@ -698,8 +698,8 @@ behaviour, not the behaviour.
    `<BRD-dir>/brd/brd-inventory.md`, extract every `[BR#n]` row's `id` and `text`
    (`brd-format.md` §2 field shape), each cell decoded (§2.3 there) so an agent is handed the
    customer's text rather than the table's encoding — this is the claim list, which Phase 5 writes
-   into the claim-list files every dispatch that carries a claim draws from (Phase 5, *Bounded
-   parts*).
+   into the claim-list files every `code-grounder` and `design-grounder` dispatch and every
+   `[DG#n]` verifier dispatch draws from (Phase 5, *Bounded parts*).
 
    **Zero rows is a stop, not a quiet completion.** With no claim there is nothing to ground, so
    this run writes no finding; writing no finding means there is nothing to hand off; and
@@ -736,8 +736,9 @@ behaviour, not the behaviour.
    tree honest and the operator able to act.
 8i. **On `route: idea`, read the claim list from `prd.md` instead, and report what is excluded from
     it.** From the gated `<PRD-dir>/prd.md` (step 6i), build the claim list — the one Phase 5
-    writes into the claim-list files every dispatch that carries a claim draws from (Phase 5,
-    *Bounded parts*) — unchanged in shape from the BRD route's (`id` and `text` per entry),
+    writes into the claim-list files every `code-grounder` and `design-grounder` dispatch and every
+    `[DG#n]` verifier dispatch draws from (Phase 5, *Bounded parts*) — unchanged in shape from the
+    BRD route's (`id` and `text` per entry),
     changed only in where the entries come from, and taking only live rows: a row marked
     `Superseded by` or `Withdrawn` binds nothing and grounds nothing (`workflows-core:prd-format`
     § Changing a requirement):
@@ -1590,7 +1591,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   `> `, each bracketed placeholder replaced by its value and nothing else changed, as
   `run-dispatch` requires — a value as its source holds it, never quoted, wrapped, padded or
   abbreviated beyond what the block writes; a bracket naming repetition (`[… every claim …]`)
-  replaced by those entries, each in the block's shape; a line its bracket says to omit left out.
+  replaced by those entries, each in the block's shape; a line a bracket says to omit left out.
   `repo_path` and `commit` are the two halves of the repository's `pin:<slug>` fact (Phase 3); the
   claims a `code-grounder` input carries are copied from the claim-list files (*Bounded parts*,
   below), each claim's lines as those files hold them; `inventory_paths` lists every
@@ -1662,7 +1663,8 @@ reading. The steps:
   22,000 bytes, and 44,000 at twice that rate. A file holds each of its claims as the
   `code-grounder` block below writes one under `claims:` — its `  - id:   <id>` line, then its
   `    text: <text>` line, each line break its text holds (a `<br>` Phase 0 step 8 decoded, say)
-  going on to a line of its own indented six spaces — and nothing else. Its name is
+  going on to a line of its own indented six spaces, or written as an empty line, with no indent,
+  where that line of the text is empty — and nothing else. Its name is
   `scratch/claims/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
   digits of the blob of the claim list's source — `<BRD-dir>/brd/brd-inventory.md` on `route: brd`,
   `<PRD-dir>/prd.md` on `route: idea` — as `git hash-object --no-filters -- "<that file>"` prints it
@@ -1674,7 +1676,7 @@ reading. The steps:
   files: each dispatch that attaches them, or copies its claims from them, is built from the new
   files, and no input names the old ones again. **Which files a later step uses.** Where the run
   folder is open, once every file is written or read, record their paths, replacing what an earlier
-  session recorded: `fact <folder> claim-files --set '<the list>'`, a JSON list of each file's path
+  invocation recorded: `fact <folder> claim-files --set '<the list>'`, a JSON list of each file's path
   relative to the folder, in order — `["scratch/claims/<blob>-1.yaml", "scratch/claims/<blob>-2.yaml"]`.
   Every later step of the session that names, attaches or copies from the claim-list files takes
   their paths from that fact — never from a listing of `scratch/claims/`, which after a change of
@@ -1683,10 +1685,13 @@ reading. The steps:
   claim-list file is a `mktemp` file instead, `command mktemp -t prd-ground-claims-XXXXXX`, written
   once in the session through a quoted here-document, in the same shape and order, and the paths are
   held for the session, as the cut is (*Each repository's chunks*). **Where the folder becomes
-  unavailable after its files were written**, the first step after that which uses them makes such
-  `mktemp` files of them — each copied from the folder's file where that can still be read, and
-  otherwise written from the claim list's source as above — and every step from then on uses those,
-  their paths held the same way. The `mktemp` files are removed at the run's end (Phase 11, step 5).
+  unavailable after its files were written**, the step at which that happens, where it uses the
+  files — a step whose own `dispatch` call is the call that failed among them — and otherwise the
+  first later step that uses them, makes such `mktemp` files of them, each copied from the folder's
+  file where that can still be read and otherwise written from the claim list's source as above,
+  and builds again, with their paths in place of the folder's, any input it built before the
+  failing call and has still to dispatch. Every step from then on uses those, their paths held the
+  same way. The `mktemp` files are removed at the run's end (Phase 11, step 5).
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -1762,7 +1767,7 @@ of *A chunk's return numbers no further than its claims* (below) count other thi
 session that reaches this phase cuts each set afresh**, as the set stands then, never by an
 earlier session's cut: a set that has crossed 30 since an earlier session cut it is dispatched
 under the other ids, and the results saved under the old ones are not reused. Where the run folder
-is open, record the cut before the first dispatch, replacing what an earlier session recorded: `fact <folder> chunks --set '<the object>'`, a JSON object with one
+is open, record the cut before the first dispatch, replacing what an earlier invocation recorded: `fact <folder> chunks --set '<the object>'`, a JSON object with one
 member for each repository this run resolved, in the order of their places (Phase 3, *Each
 repository's place*), from its slug to the list of its chunks' claim counts in chunk order — one
 count for a set left whole, `[]` for a repository left with no claim to answer:
@@ -2191,9 +2196,17 @@ holds now, Phase 6's successors among them, before any dispatch below.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
-  > repo_path, frame_set_dir, inventory_paths: [exactly as this batch's derive dispatch, each claim-list file attached as there]
+  > repo_path:     [as the derive dispatches of this batch's findings wrote it; omit where they omitted it]
+  > frame_set_dir: [as the derive dispatches of this batch's findings wrote it; omit where they omitted it]
+  > inventory_paths:
+  >   - [a claim-list file's absolute path as those derive dispatches listed it, attached as there; where they omitted the field, omit this line, the field's line above it and the line below]
+  >   [… every claim-list file they listed, in their order]
   > findings:
-  >   - id, claim, class, commit, repo_path: [exactly as this batch's derive dispatch]
+  >   - id:        [as the derive dispatch this finding's derive entry came from wrote it]
+  >     claim:     [as that derive dispatch wrote it]
+  >     class:     [as that derive dispatch wrote it; omit where it omitted it]
+  >     commit:    [as that derive dispatch wrote it; omit where it omitted it]
+  >     repo_path: [as that derive dispatch wrote it; omit where it omitted it]
   >     verdict:  [the finding's verdict]
   >     evidence: [the finding's evidence list]
   >     control:  [the finding's control, where it carries one — omit where it carries none; the agent decides owed-ness itself from grounding-format §2.2's closed-set rule and never from the field being absent]
