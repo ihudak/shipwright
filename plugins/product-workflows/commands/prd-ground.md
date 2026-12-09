@@ -1691,8 +1691,9 @@ saved result, a part or a state file whose file it can no longer read, as the se
 it. A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
-`python3 -c` testing a verdict, an outcome or a claim id. Every decision is the orchestrator's own
-reading. The steps:
+`python3 -c` testing a verdict, an outcome or a claim id. The one other use is Phase 0 step 10's test
+that each part of Phase 8's record is one JSON object, a parse that tests no field's value and
+decides nothing a field says. Every decision is the orchestrator's own reading. The steps:
 
 - **The claim list, as claim-list files.** As this phase begins, before any dispatch below, write
   the claim list in parts — the claim-list files — read from its source as Phase 0 step 8 reads it
@@ -1986,18 +1987,23 @@ reading. The steps:
   time**, in the parts' order, one call for each: `command cat -- "<the part>" >> "<the file>"`. **A
   block on file is edited where it stands, one Edit for each run of contiguous lines it changes**
   — a supersession's `verdict` and the `prior_verdict` written after it one run, its note another; an
-  `extend`'s added or widened evidence entries one, its `outcome` and `notes` another — after the
+  `extend`'s `outcome` and `notes` one run, and each run of the evidence entries it adds or widens
+  another — after the
   block's lines have been read with the Read tool: located with `grep -n` on its `id:` line, consecutive
   blocks of one staged edit part, at most 30, read in one slice, and read again only where something
   other than an Edit, an append among them, has changed the file since. A block whose staged lines
   are what it holds already is left as it stands. An Edit's old text is its run — or, for lines only
-  inserted, the line they go after — with as few of the block's lines beside it as make the text
-  occur once in the file, taken line by line toward the end of the block its run is nearer, and at
-  most through that end's boundary line: at its head the block's own `id:` line, which no other block
-  carries, and at its tail the line that opens what follows it, the next block's `- id:` line or a
-  `##` heading; for a block that ends the file, or where the text through that heading still occurs
-  more than once, toward its own `id:` line instead. Where Edit refuses the old text as found more
-  than once, take one line more toward that boundary and make it again. Its new text is the same
+  inserted, the line they go after — and lines of the block beside it, taken toward the end of the
+  block its run is nearer until the text occurs once in the file, and at most through that end's
+  boundary line: at its head the block's own `id:` line, which no other block carries, and
+  at its tail the line that opens what follows the block — the next block's `- id:` line, which no
+  other block carries, a `##` heading, or any other line. **Where the run stands within two lines of
+  that boundary line** — a supersession's `verdict`, below the `id:` line and the `claim`; a tail's
+  `outcome` and `notes`, above the empty line and the next block's `- id:` line — the old text runs
+  through the boundary line at once. Otherwise it starts at the run alone and takes one line more
+  toward that boundary each time Edit refuses it as found more than once. Where the block ends the
+  file, or the text through its tail's boundary line still occurs more than once, it runs toward its
+  own `id:` line instead. Its new text is the same
   lines with the run as the staged edit makes it — for an insertion, the line it goes after, then the
   lines inserted. **A section is written from its staged parts**: appended, as blocks are, where the file
   holds none; and, where it replaces one on file, by copying the file's lines outside every section
@@ -3366,8 +3372,8 @@ appended for it** — among them every supersession: Phase 6's for a moved horiz
 frame set's (below). A successor is a new block with a new id, appended; it is never written over
 the block it succeeds. Each such edit is made with one Edit for each run of contiguous lines it
 changes in its one block — a supersession's `verdict` and `prior_verdict` one, its note another —
-located with `grep -n` on its `id:` line and read before it, each Edit's old text no more of the block
-than makes it unique (*Bounded parts*, Phase 5, *Phase 8's writes, one part or one block at a time*).
+located with `grep -n` on its `id:` line and read before it, each Edit's old text its run and the few lines beside it that
+make it unique (*Bounded parts*, Phase 5, *Phase 8's writes, one part or one block at a time*).
 The Phase 7 sweep edits none of them: every finding it re-derives is one this run holds, written
 like any other of this run's. **This applies on a `--no-design` run too**, which writes no
 `[DG#n]` of Phase 5's: on such a run an on-file design finding changes by Phase 6's horizon
@@ -4055,10 +4061,11 @@ run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
    agent instructions or models:` line where it returns any id (`workflows-core:run-folder`,
    `changed-agents`): nothing else the report prints is read from the folder from here on. The
    `Resumed:` line's counts were held as each `dispatch` call returned (Phase 5, *Saved
-   dispatches*), the report parts and the notices were read at step 4 and what the last part takes
-   from them is held, and on a run that went on at Phase 9 or 10 the `phase8` record's index, its
-   `final` within it, and fact `phase9`
-   where it went on at Phase 10, were read at Phase 0 step 10 and are held. Then execute
+   dispatches*); the report parts and the notices were read at step 4, and what the report still
+   prints is held — `final` and `final_at`, taken at step 4 or held since Phase 0 step 10, the notices
+   part `n` carries, and, in a one-part report, its one report part; and on a run that went on at
+   Phase 9 or 10 the `phase8` record's index, and fact `phase9` where it went on at Phase 10, were read
+   at Phase 0 step 10 and are held. Then execute
    `close-run` (`Skill(skill: "workflows-core:reference", args: "run-folder close-run")`). Where its
    `close` exits 9 — another session took the run over at its end — print the `NOTE:` the entry
    point names and end the run there: no step 5, since nothing more is written once another
@@ -4137,8 +4144,9 @@ turn, opening `Final report, part <i> of <n>`, `n` counting every part below:
 
 **A record an earlier version of this command wrote whole** (Phase 0 step 10) is printed the same way,
 at step 4 and after step 5: its report's lines in their order, in earlier parts of at most 100 lines,
-save the line opening `Verification:` — its verification block — which part `n` carries in that
-block's place, and its notices as above.
+a line counting as one for each 200 characters it holds, so that a part stays within 64 KiB however
+long its lines; the line opening `Verification:`, its verification block, goes to part `n` in that
+block's place; and its notices print as above.
 
 A report part holds at most 100 entries (Phase 5, *Bounded parts*, *The record, in parts*), so each
 earlier part is within 64 KiB (65,536 bytes) at an assumed 200 bytes a line and 11 bytes an id; part
@@ -4220,7 +4228,7 @@ with `workflows-core:addressing` §2's remedy, and a `design/` it could not list
 "none"; on `route: brd`, every customer image Phase 8 found no frame set holds, with the `[BR#n]` citing it and its route, or an explicit "none"; **on `route: idea`, the claim-exclusion count and prefixes step 8i
 reported** — "11 of 21 requirement rows ground; 10 excluded — 3 `[UC#n]`, 5 `[SM#n]`/`[SMC#n]`, 2
 superseded or withdrawn" or the like, carried here verbatim so a reader of the write-up alone, without the transcript, still
-cannot conclude the PRD was fully ground; the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line
+cannot conclude the PRD was fully ground; the `Untrusted-content notices:` (above), each distinct line once — at most 20, or, where there are more, one line saying how many and which parts hold them (*The report is printed in parts*); the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line
 (`workflows-core:phase-handoff` §4.1); the `Specs repo:` outcome line (`workflows-core:specs-repo-git` §6); the next-step
 recommendation; and end with —
 
