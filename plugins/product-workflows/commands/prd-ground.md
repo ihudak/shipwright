@@ -1962,15 +1962,21 @@ decides nothing a field says. Every decision is the orchestrator's own reading. 
     bytes.
   - `scratch/p8/lists-<n>.md` — **Phase 8's lists**: every entry of the unresolved-reference parts (*The
     reference checks, part by part*, above), then each `notes` entry the Final report carries from a
-    `code-grounder` return and each class-4 gap a `design-grounder` return deferred, read from its
-    saved result, then each entry Phase 8 gives the Final report as it finds it — at most 100 entries
+    `code-grounder` return, each class-4 gap a `design-grounder` return deferred, and, for each
+    dispatch fact `counts` holds, each finding its return numbered past its count or with a number an
+    earlier finding of the same return carries and, for a `code-grounder` chunk, each number its
+    return left on no finding (*A chunk's return numbers no further than its claims*, below, and the
+    `[DG#n]` renumbering) — each read from its saved result, or as the session holds that return (the
+    preamble above), and a dispatch's count and the numbers it left from fact `counts` — then each
+    entry Phase 8 gives the Final report as it finds it — at most 100 entries
     a part, at an assumed 200 bytes an entry about 20,000 bytes, each opening a line `- <the report's list it belongs to>: `, then the entry as the report
     names it in full, any further line of its text indented two spaces. *The record*'s report parts
     are composed from them, one part at a time.
 
   Write each with `put <folder> 'scratch/p8/<its name>' --from -`, its content in a quoted
   here-document. **Nothing found is held past the read that found it**: the lists' opening entries
-  are written as staging composes them, and the entries a point finds in one staged part, or point 5
+  are written as staging composes them, those read from a return as soon as staging has read it,
+  and the entries a point finds in one staged part, or point 5
   in one part's results, go to the next list part as soon as that read is acted on — several parts
   where they pass 100, none where it found none — so a compaction in the middle of the phase loses
   none. **A staged part is corrected in place**, as no other part is: each change points 3 to 5 make
@@ -2199,7 +2205,9 @@ and the requirement id its `claim` names. A return that leaves a number from `CG
 `CG#s` on no finding is reported there by its dispatch's id and the numbers it left; its findings
 keep their numbers, a claim it returned no finding for has none at that repository on this
 run, and the numbers it left are the ones fact `counts` records for it, so none takes an id
-(*Bounded parts*, above, *The renumbering, from counts*).
+(*Bounded parts*, above, *The renumbering, from counts*). Neither kind of parse failure, nor the
+numbers a return left, is held for the report: Phase 8's lists read each from the return and fact
+`counts` again (*Bounded parts*, above, *Phase 8's staged parts*).
 
 **Then map every reference each dispatch wrote through that dispatch's own table, in one pass.**
 Renumbering gives each dispatch a table from the ids it returned to the BRD-wide ids the
@@ -3667,7 +3675,9 @@ The index holds:
   *A per-finding list drops nothing*) and drawn from the state files, Phase 6's findings parts, Phase
   8's lists and the staged parts: from the folder and its repositories, each `moved since this run
   pinned it` line among them, through every customer image no frame set holds, each `notes` entry of a
-  `code-grounder` return in its place among them, as Phase 8's lists hold it — save the `Kept …`
+  `code-grounder` return, each finding a return numbered past its count or with a number an earlier
+  finding of it carried, and each number a `code-grounder` return left on no finding, each in its
+  place among them, as Phase 8's lists hold it — save the `Kept …`
   line, which Phase 11 reads from the folder, and the `Resumed:` line, each session's own (Phase 5,
   *Saved dispatches*).
 - `final` — the lines the Final report's last part takes from Phases 1 to 8, as text, in their order
@@ -4122,9 +4132,13 @@ nothing new to add; every `notes` entry of a `code-grounder` return; and every c
 **The report is printed in parts**, from the report parts and `final` (Phase 8, *The record*), and
 writes no file of its own. **Where Phase 8 wrote one report part, of at most 50 entries, and there are
 at most 20 `Untrusted-content notice:` lines to relay**, the report is one part, printed after Phase 11
-step 5 as the run's last output, in the order below: the report part's lines, `final`'s verification
-block, counts and tally after the first `final_at` of them, and the rest of `final` in the report's
-ending. **Otherwise** it is printed in `n` parts, each a text output of its own within the run's final
+step 5 as the run's last output, in this order: the report part's lines, with the `Resumed:` line,
+this session's own, after the folder's lines, and `final`'s verification block, counts and tally
+after the first `final_at` of them; then, as part `n` (below) orders them, the `Untrusted-content
+notices:`, the `Kept from earlier agent instructions or models:` line, the `Run flags:` line, the
+feedback and cost paths, or their lines, the `Phase handoff:` line, the `Specs repo:` line and the
+next-step recommendation; and the report's ending, as part `n` ends — the rest of `final`, then, on
+`route: brd`, the ledger line, its last line. **Otherwise** it is printed in `n` parts, each a text output of its own within the run's final
 turn, opening `Final report, part <i> of <n>`, `n` counting every part below:
 
 - **The earlier parts** are printed at Phase 11 step 4, before the resume pointer, each as soon as its
@@ -4218,7 +4232,7 @@ re-checked and left standing, and, where it did nothing, which of the three reas
 empty set; a non-empty one over which this phase rewrote no `[CG#n]` at all; or a non-empty one
 where `[CG#n]` **were** rewritten and no finding in the set cites one of them; every class-4
 `[DG#n]` Phase 8's cascade marked `SUPERSEDED`, each with the `[CG#n]` that took it there, the route
-that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on, or, a model id, put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` return numbered past its chunk's claims or with a number an earlier finding of it carried, and every return that left one of its chunk's numbers on no finding, as *A chunk's return numbers no further than its claims* (Phase 5) reports each; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
+that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on, or, a model id, put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` or `design-grounder` return numbered past its count — its chunk's claims, or the entries of a design pass's findings list — or with a number an earlier finding of the same return carried, and every `code-grounder` return that left one of its chunk's numbers on no finding, as *A chunk's return numbers no further than its claims* and the `[DG#n]` renumbering (Phase 5) report each, as Phase 8's lists hold it; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
 and the count of documentation divergences recorded (each named by the `[CG#n]` it diverges from —
 never by an identifier of its own, because it has none); whether the derivation matrix ran and why; any `design-grounder` class-4 gap deferred for want
 of a settling `[CG#n]`; every `notes` entry a `code-grounder` return carried — a claim that touched a

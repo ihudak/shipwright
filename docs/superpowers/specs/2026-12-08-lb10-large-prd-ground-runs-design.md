@@ -101,7 +101,7 @@ All figures are for 294 claims × 7 repositories, at about 1 KB a finding block.
 
 - Phase 7's batching, its cap of 25, its order, blindness and settling.
 
-  *Amended 2026-12-09 by the build's Task 3, its review's C2, named in `product-workflows` 3.99.0's CHANGELOG, Departures from the approved design — for this bullet and §3's "Phase 7's batches … are unchanged" alike: Phase 7's retry and second-opinion batches are built only once every dispatch that can add to them has returned — a retry derive once every dispatch of its group in its unit but the unit's retries, a retry compare once every retry derive of its group in that unit, a second opinion's dispatches likewise — each batch's findings read from Phase 7's state files, so each holds the same findings in every session. Before, which findings shared a retry compare depended on when each derive returned. The cap of 25, the order, blindness and settling are unchanged, and no batch's make-up depends on a finding's answer.*
+  *Amended 2026-12-09 by the build's Task 3, its review's C2, named in `product-workflows` 3.99.0's CHANGELOG, Departures from the approved design — for this bullet and §3's "Phase 7's batches … are unchanged" alike: Phase 7's retry and second-opinion batches are built only once every dispatch that can add to them has returned — a retry derive once every dispatch of its group in its unit but the unit's retries, a retry compare once every retry derive of its group in that unit, a second opinion's derive once every dispatch of its group in the pass its disputes came from, that pass's retries included, has returned, and its compare once every second-opinion derive of its group has — each batch's findings read from Phase 7's state files, so each holds the same findings in every session. Before, which findings shared a retry compare depended on when each derive returned. The cap of 25, the order, blindness and settling are unchanged, and no batch's make-up depends on a finding's answer.*
 - The evidence check's parts.
 - The run folder's fingerprints and reuse rules.
 - B58's refusal.
@@ -124,4 +124,4 @@ It is an analytic model, run once and recorded in the verification record, as B5
 
 - A script generates findings, claims and inventories at the measured rates for 294 × 7.
 - It computes each call's bytes from the command's own templates, and shows each within its bound.
-- A hand trace shows that a split repository's stable numbers equal those of the same claims sent in one dispatch, and that a split frame set's bands do not collide.
+- A hand trace shows that a split repository's stable numbers equal those of the same claims sent in one dispatch, and that a split frame set's interleaved numbers never collide.
