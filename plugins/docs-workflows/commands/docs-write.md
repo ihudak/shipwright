@@ -292,6 +292,48 @@ Per unit, once its re-check passed.
    choices: ["Skip this repo", "Cancel"]
    ```
    on any other repository with that rule's own list. A read by ref whose fetch failed asks nothing, and the report's Sources line says so (§6 of `scan-refresh`). **A return whose `prep.read_only` is `true`** and whose `prep.ref_committed_at` is more than 14 days old, or whose `prep.head_divergence.ahead` is above zero, raises that file's *Read-only mount — ref stale or diverged*; a read-only mount is no failure, and the scan stands at `prep.scanned_ref`. *Skip this repo* leaves that repository's claims unread, so marked, and the report names it. **A *Cancel* at any of these takes Units and their ends' *Cancel*.**
+
+   **A return from a clone that is `<top>`** — the one step 2 dispatches with settings of its own, the documentation beside the code — grounds no page on the documentation: a page is no evidence of itself, and neither are the documentation's own data and samples. So, where its status is `OK`, `PARTIAL` or `EMPTY`, each evidence path it gives under a content root of the run, or under an entry of the profile's `documentation_paths` — the profile as the re-check read it, each entry that passes the class test's `rel-path` — is removed before the brief carries the return. Each root and entry is written as Phase 2 step 3 writes a path, every empty and `.` segment dropped, `.` where none is left; one that is then `.` names the whole repository, under which every code path lies, and is left out. Where none is left, nothing is removed, and the brief carries the return as it stands. Otherwise the orchestrator transcribes the return once, with the Write tool, as JSON, into `<scratch>/<unit id>/scan-<k>.json`, `<k>` counting the unit's scan files from 1 — `<scratch>` the run's scratch directory (`backlog-run.md` §9), which, where the run has not made it, it makes now as unit test 7 makes it, that test's `DOCS_WRITE_SCRATCH` stop with it, and `command mkdir -p -- '<scratch>/<unit id>'` first — and runs this program, given that file, `<scratch>/<unit id>/scan-<k>.kept.json`, the `repo_path` step 2's dispatch gave, and each root and entry left, one single-quoted argument each. The program, never the orchestrator, compares the paths, writes the kept return to the second file, and prints what it removed:
+
+   ```bash
+   python3 -I -c 'if 1:
+       import json, re, sys
+       src, out, top = sys.argv[1:4]
+       def seg(p): return [s for s in p.split("/") if s not in ("", ".")]
+       R, T = [r for r in map(seg, sys.argv[4:]) if r], seg(top)
+       X = r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]"
+       def shown(p):
+           try: p.encode("utf-8")
+           except UnicodeEncodeError: return None
+           return p if p != "" and p[0] not in "/-" and ".." not in p.split("/") and re.search(X, p) is None else None
+       def drop(p):
+           if not isinstance(p, str): return True
+           s = seg(p)
+           if p.startswith("/"):
+               if s[:len(T)] != T: return True
+               s = s[len(T):]
+           return ".." in s or any(s[:len(r)] == r for r in R)
+       with open(src, encoding="utf-8") as f: d = json.load(f)
+       m = d.get("capability_map", []) if isinstance(d, dict) else None
+       if not isinstance(m, list) or not all(isinstance(t, dict) and isinstance(t.get("evidence", []), list) for t in m): sys.exit(1)
+       rm, unread = [], []
+       for i, t in enumerate(m):
+           ev, keep = t.get("evidence", []), []
+           for j, e in enumerate(ev):
+               p = e.get("path") if isinstance(e, dict) else None
+               if R and drop(p): rm.append({"at": "capability_map[%d].evidence[%d]" % (i, j), "path": shown(p) if isinstance(p, str) else None})
+               else: keep.append(e)
+           if ev and not keep:
+               t.pop("gap_summary", None)
+               t.update(classification="error", error="every evidence path the scan returned lay under the documentation, or could not be compared with it, and was removed: a page is no evidence of itself")
+               unread.append("capability_map[%d]" % i)
+           if "evidence" in t: t["evidence"] = keep
+       if unread and d.get("status") in ("OK", "EMPTY"): d["status"] = "PARTIAL"
+       with open(out, "w", encoding="utf-8") as f: json.dump(d, f, indent=1); f.write("\n")
+       print(json.dumps({"removed": rm, "unread": unread}))' '<scratch>/<unit id>/scan-<k>.json' '<scratch>/<unit id>/scan-<k>.kept.json' '<repo_path>' '<root or entry>' …
+   ```
+
+   A path is compared by its segments, written as the roots are, never as a string — so `docs-extra/x.py` does not lie under `docs` — one opening with `/` first taken relative to `repo_path`; it is removed where its first segments are all of a root's or an entry's, so a path equal to an entry naming a file goes too. Failing closed, it is removed also where it cannot be compared: an evidence entry with no string `path`, a path holding a `..` segment, or one opening with `/` that does not lie under `repo_path`. A theme the program leaves with no path it marks `classification: error`, with its reason, and the return `PARTIAL` where it was `OK` or `EMPTY`, so that the theme is read as `PARTIAL`'s errored themes are, above: its claims unread, so marked, never absent. **Exit 0 printing one JSON object holds**: its `removed` gives each removed path by its position in the return, `capability_map[<i>].evidence[<j>]`, and its `path` where that is strict UTF-8 and passes `rel-path`, else `null` — a path the class refuses is named by its position alone, never printed — and its `unread` each theme it left with no path, `capability_map[<i>]`; the brief's `scanner_returns` takes the kept file, read with the Read tool, in place of the return, and the report names each path removed and each theme left with none (Phase 11). **Exit 1** — a file the program cannot read as a return — makes the return one that is not usable, a unit-level end (*Units and their ends*). **Any other exit or output** is no answer, read as `backlog-run.md` §3's *`python3` is required* reads one: stop with `DOCS_WRITE_BACKLOG_UNREADABLE`, its reason that `python3` gave no answer to Phase 4 step 3's filter, then take the stop route. `code-scanner`'s brief does not change: `workflows-core:handoff/code-scanner` gives it no field that keeps a path out of its return — `search_hints.paths` only adds places to look — so the return itself is filtered.
 4. **Each scan's commit.** As soon as a scan returns, `prep.scanned_ref` — held first to the branch class or `OBJECT_ID` — is resolved to its commit, `git -c safe.bareRepository=explicit -C '<clone>' rev-parse --verify --quiet '<prep.scanned_ref>^{commit}'`, which passes `OBJECT_ID`; that commit, never the backlog's `sources[].ref`, is the `ref` the page's `evidence:` entry records. After a read by ref the checkout still holds the branch's own work, so the run reads that repository's files, where it reads any, at that commit, never in its working tree.
 
 ---
@@ -500,6 +542,7 @@ Records here: <each missing how-to or tutorial candidate whose record stands in 
 <  for a unit that committed, the placement targets edited, or the configs regenerated — Phase 2's placement lines for the unit, the line for none naming each table path looked for, and each code form found; for one that did not, each placement target by its path and what §6.4 did with it — <restored | untouched — the unit ended before Phase 5 copied it | not restored, <since a symbolic link stands at it or on its path, at <the link> | since something that is no regular file stands at it | since the file there has another name, a hard link | since §6.4's test for one gave no answer>, its copy kept at <copy path> | not restored: its cp failed — <its message> — its copy kept at <copy path>> — with the line for none and each code form as the consent gave them; and, for a unit a refused write ended, Phase 5's line for it>
 <  markers: <<n> claim markers, each with its why, and the page-level marker | not read — <the page's own test | Phase 9 step 1's test> ended the unit>>
 <  a captured unit's walkthrough, by its path, and its images: each by its slot and its placement path or URL, referenced on the page, and the fitness question's answer>
+<  evidence removed from the scan of <top>, as documentation: <each path Phase 4 step 3's program removed — by the path it printed, written as `backlog-run.md` §2 writes a free-text value read from data, or, where it printed null, by its position, capability_map[<i>].evidence[<j>]>[; themes left with no path, their claims marked: <each, by its position, capability_map[<i>]>] — only where that program removed a path for the unit; omit the line otherwise>
 <  review: <verdict>; triage: <one line per review pass — survived, unverified and dismissed summing to the findings reviewed — with every dismissal and unverified finding and its reason, as Phase 8's triage reports it>; <the version line>>
 <  builds: <each build's id or space, command and result>>
 <  paths left changed by a writing agent, with no copy; paths that were already staged; pre-existing changes carried in a target>
@@ -590,6 +633,7 @@ Otherwise (not skipping), invoke `Skill(skill: "workflows-core:reference", args:
 - NEVER write into a backlog whose `schema_version` this reader does not know, or one outside the line shape; name the line and the reason
 - ALWAYS hold the backlog and the profile to §6.1 of the finish before the branch step, and the profile on the run's branch to what the consent showed — a `captured` unit's `images` block to the one read before the branch step
 - NEVER put a value read from the backlog, a walkthrough, the profile, a page, a ref name or an agent's return into a path, a ref, a name or a command before its class test or its resolution against a known set; ALWAYS single-quote it, after `--` where the command takes one; the profile's build and lint commands are the one named exception, shown verbatim in the consent before they run
+- NEVER let a scan of a clone that is `<top>` reach the brief before Phase 4 step 3 has removed each evidence path under a content root or a `documentation_paths` entry other than `.` — by its program, never by a comparison of the orchestrator's own — and NEVER print a removed path the class test's `rel-path` refuses
 - NEVER make a unit id a key: it enters no run key set, commit key or `[<key>]` subject, and fills no key placeholder
 - NEVER read `$SPECS_PATH` but an `ard.md` under its specifications tree at the commit `<default-ref>` names, by `git -C "$SPECS_PATH" show`; NEVER make `$SPECS_PATH`, a path inside it, or a clone whose tree holds it, a `code-scanner` target; and where `$SPECS_PATH` is unset or empty, NEVER sort a `decision` or `release` surface's entry as code, and NEVER scan a clone whose `sources[]` entry no code-kind surface's evidence names (`backlog-run.md` §5 steps 2 and 5)
 - NEVER name a path in a git call as a source repository before `test -e '<path>/.git'` has succeeded on it, NEVER take one that fails *Sources*' clone test as a clone, and ALWAYS run git in a clone, or in a path tested as one, as `git -c safe.bareRepository=explicit -C '<path>'`
