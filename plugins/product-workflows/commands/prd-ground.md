@@ -1691,22 +1691,25 @@ finding, minted for every repository it pins, puts none in it.
 `⌊n/C⌋`, so 31 claims are cut 16 + 15, and 294 into four of 30, then six of 29 — and chunk `c`,
 counted from 1, is the dispatch `p5-cg-<repository>-<c>`, carrying that chunk's claims. Each
 chunk's dispatch checks the repository's pin for itself, so a `COMMIT_MISMATCH` from any chunk
-stops the run (below); and each chunk's input names that commit, so a `--rebaseline` pass that
-re-pins the repository dispatches every chunk of it again, reusing no saved one. **A repository's
-findings are numbered across its chunks**: each chunk numbers its own from `CG#1`, as
-`code-grounder`'s contract says, and the run reads chunk `c`'s `CG#k` as the repository's finding
-`K = (the claims of chunks 1 to c − 1) + k`, so `K` is `k` in a set left whole, and cutting a set
-moves no finding's stable number. (A finding's `K`, wherever this command names one, is never
-Phase 1's repository count.) **Every session that reaches this phase cuts each set afresh**, as
-the set stands then, never by an earlier session's cut: a set that has crossed 30 since an earlier
-session cut it is dispatched under the other ids, and the results saved under the old ones are not
-reused. Where the run folder is open, record the cut before the first dispatch, replacing what an
-earlier session recorded: `fact <folder> chunks --set '<the object>'`, a JSON object with one
+stops the run (below); and each chunk's input names that commit, so a chunk saved against any
+other commit — the pin a `--rebaseline` pass moved the repository off, among them — is never
+reused. **A repository's findings are numbered across its chunks**: each chunk numbers its own
+from `CG#1`, as `code-grounder`'s contract says, and the run reads chunk `c`'s `CG#k` as the
+repository's finding `K = (the claims of chunks 1 to c − 1) + k`, so `K` is `k` in a set left
+whole, and cutting a set moves no finding's stable number. (Phase 1's `K`, `C` and `s` are that
+phase's own. A finding's `K` wherever this command names one, this paragraph's `C`, and the `s`
+of *A chunk's return numbers no further than its claims* (below) count other things.) **Every
+session that reaches this phase cuts each set afresh**, as the set stands then, never by an
+earlier session's cut: a set that has crossed 30 since an earlier session cut it is dispatched
+under the other ids, and the results saved under the old ones are not reused. Where the run folder
+is open, record the cut before the first dispatch, replacing what an earlier session recorded: `fact <folder> chunks --set '<the object>'`, a JSON object with one
 member for each repository this run resolved, in the order of their places (Phase 3, *Each
 repository's place*), from its slug to the list of its chunks' claim counts in chunk order — one
 count for a set left whole, `[]` for a repository left with no claim to answer:
-`{"api": [16, 15], "web": [12], "lib": []}`. Where the run folder is unavailable, nothing is
-recorded, and the cut is held for the session. Dispatch each chunk:
+`{"api": [16, 15], "web": [12], "lib": []}`. The fact holds this session's cut for its later
+steps and is never read in place of cutting, as `workflows-core:run-folder` §3 would have a resumed
+run read a fact: the set it is cut from is recomputed in every session. Where the run folder is
+unavailable, nothing is recorded, and the cut is held for the session. Dispatch each chunk:
 
 → Agent (subagent_type: "product-workflows:code-grounder", model: `<review_model — §2 Opus chain, equal to code-grounder's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "repo_path: [resolved absolute path from Phase 1]
@@ -1737,16 +1740,19 @@ on a first run and continue after whatever the highest `CG#n` already on file is
 (Phase 3) — never trusting an agent's own numbers as the BRD's numbering.
 
 **A chunk's return numbers no further than its claims.** It numbers one finding per claim its
-dispatch carried, `CG#1` to `CG#s`, `s` being that chunk's claim count as fact `chunks` records it
-— as this session's cut holds it, where the run folder is unavailable (*Each repository's chunks*,
-above) — and the claim counts of the chunks before it, which give each of its findings its `K`,
-are read there too. A finding it numbers above `s` is a parse failure: it is given no `K`, which
-would be a finding of the repository's next chunk or of none; it is not tested against Phase 4.5's
-rule or sent back, not merged and never written; and it is reported in the Final report by its
-dispatch's id, its number as written and the requirement id its `claim` names. A return holding
-fewer findings than `s` is reported there by its dispatch's id and its count against `s`; its
-findings keep their numbers, and a claim it returned no finding for has none at that repository
-on this run.
+dispatch carried, `CG#1` to `CG#s`, each number once, `s` being that chunk's claim count as fact
+`chunks` records it — as this session's cut holds it, where the run folder is unavailable (*Each
+repository's chunks*, above) — and the claim counts of the chunks before it, which give each of its
+findings its `K`, are read there too; a set left whole is one chunk, so this holds for every
+`code-grounder` return. A finding it numbers above `s` is a parse failure, and so is one carrying
+a number an earlier finding of the same return already carries: neither is given a `K` — above
+`s` that would be a finding of the repository's next chunk or of none, and a number carried twice
+would give two findings one `K` — neither is tested against Phase 4.5's rule or sent back, merged
+or written, and each is reported in the Final report by its dispatch's id, its number as written
+and the requirement id its `claim` names. A return that leaves a number from `CG#1` to
+`CG#s` on no finding is reported there by its dispatch's id and the numbers it left; its findings
+keep their numbers, and a claim it returned no finding for has none at that repository on this
+run.
 
 **Then map every reference each dispatch wrote through that dispatch's own table, in one pass.**
 Renumbering gives each dispatch a table from the ids it returned to the BRD-wide ids this merge
@@ -1762,9 +1768,10 @@ returned and never against an id this pass has already written, so that `CG#1 �
 `CG#2 → CG#3` cannot chain `CG#1` into `CG#3`; write each bracketed, `[CG#n]`, whatever form the
 agent gave it; and leave `claim` alone, which quotes the requirement as Phase 0 handed it. A
 reference the dispatch's table does not hold — an id that dispatch did not return, or one *A
-chunk's return numbers no further than its claims* left out of the merge — is never
-matched against the findings on file: it is a parse failure, handled in this same pass as
-*Every reference resolves* (below) handles one, so no later check can take its number for an
+chunk's return numbers no further than its claims* left out of the merge — is never matched
+against the findings on file, nor is one to a number that paragraph found carried twice, which
+cannot say which of the two findings it means: each is a parse failure, handled in this same pass
+as *Every reference resolves* (below) handles one, so no later check can take its number for an
 on-file finding's.
 
 **The frame sets on disk.** A frame set's name is read back from the tree, so it is held to
@@ -1965,7 +1972,7 @@ a successor — and resolve it against this run's findings and the blocks on fil
 `workflows-core:grounding-format` §2.1's reading rule — a grounder's own references name BRD-wide
 ids by then, the renumbering above having mapped them. Write each reference that resolves
 bracketed. **One that resolves to neither is a parse failure**, as is one the renumbering found its
-dispatch's table does not hold: report it in the Final report by the id of the finding that carries
+dispatch's table does not hold, or one naming a number its return carried twice: report it in the Final report by the id of the finding that carries
 it, or, in a dispatch's `notes`, which belong to no finding, by the repository or frame set that
 dispatch grounded, and by the reference as written; and never write it: reword the sentence holding it to say what it
 says without it, changing no other field, as Phase 8's point 3 rewords a hit. Text a block on file
@@ -3503,7 +3510,7 @@ re-checked and left standing, and, where it did nothing, which of the three reas
 empty set; a non-empty one over which this phase rewrote no `[CG#n]` at all; or a non-empty one
 where `[CG#n]` **were** rewritten and no finding in the set cites one of them; every class-4
 `[DG#n]` Phase 8's cascade marked `SUPERSEDED`, each with the `[CG#n]` that took it there, the route
-that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on, or, a model id, put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` return numbered past its chunk's claims and every return holding fewer findings than its chunk's claims, as *A chunk's return numbers no further than its claims* (Phase 5) reports each; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
+that superseded that `[CG#n]` and the command that replaces it — `/product-workflows:prd-ground <KEY> --no-code` where that `[CG#n]` has a successor, a plain `/product-workflows:prd-ground <KEY>` where it has none — which its note describes in words (Phase 8); every sentence Phase 8 rewrote before writing it, by finding id or by file and section, and every hit it left standing — on `route: brd` each one `/product-workflows:brd-package` will stop on, or, a model id, put to the operator to rule on — by finding id and field, or an explicit "none" for each; every reference *Every reference resolves* (Phase 5) found unresolved and kept out of what this run wrote, by the id of the finding that carried it — or, in a dispatch's `notes`, by the repository or frame set that dispatch grounded — and the reference as written, or an explicit "none"; where there is one, every finding a `code-grounder` return numbered past its chunk's claims or with a number an earlier finding of it carried, and every return that left one of its chunk's numbers on no finding, as *A chunk's return numbers no further than its claims* (Phase 5) reports each; every evidence entry Phase 8 left out because the place it cites is not there (Phase 8, point 5), by finding id, path and lines, and why — a `not-a-path` entry by finding id and position and the reason, never its value, a `bad-lines` one by finding id, path and position, and an entry written with the lines its file has by the lines left out — every `contradict` and `extend` it settled `unprovable`, and every own-run `contradict` it wrote `NOT-PROVABLE`, under the flag point 5 gives, every on-file `contradict` it left not verified by this run, with each class-4 `[DG#n]` the class-4 sweep re-verified on such a rewrite's account, every other block it left with no entry that cites a place, every finding whose check did not match back, and every entry it could not check, by finding id and path, or position where the script printed no path, with why — or `Evidence citations: <checked> checked, none missing`, its figures summed over the parts, each block counted as Phase 8 wrote it — and, for each part the script did not check, its `Evidence citations not checked: …` line; the `docs grounding:` line from Phase 1 step 0 verbatim, any repository a Phase 4.5 lead added,
 and the count of documentation divergences recorded (each named by the `[CG#n]` it diverges from —
 never by an identifier of its own, because it has none); whether the derivation matrix ran and why; any `design-grounder` class-4 gap deferred for want
 of a settling `[CG#n]`; every frame set *The frame sets on disk* (Phase 5) refused, by its position,
