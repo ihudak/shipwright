@@ -170,7 +170,11 @@ and is carried:
   key, in the register of the repository the item names or, where it names none, in any — the only
   record a `--triage` on a key leaves, since a run appends to `_security.md` only where it recorded
   a scan. A record that holds no mode or role of its own is of the mode and role its command and
-  its folder fix. A record is dated by the datetime it records, `_readiness.md`'s compared with the waiting datetime directly. A waiting datetime written with no UTC offset — an older pointer's — is read as UTC, and one with no time as the end of its UTC day; either reading errs to carrying wherever it is no earlier than the pointer was written. A block of an append-only record — `implementation.md`'s or
+  its folder fix. A record is dated by the datetime it records, `_readiness.md`'s compared with the waiting datetime directly. A waiting datetime written with no UTC offset — an older pointer's — is read as UTC, and one with no time as the end of its UTC day; either reading errs to carrying wherever it is no earlier than the pointer was written. **A record that carries an instant is dated by it**, with no git call: an `implementation.md` block that has the instant `workflows-core:implementation-format` §1 gives it — a valid `at:` by that section's tests on the field, read by its *A block's instant*, so a block whose entries carry different ones has none — and a `_conformance.md` that has the instant `workflows-core:source-truth` §7.8's *When a record's run started* gives it, by that paragraph's tests, its guard against the record's `Run:` date among them. This check holds such an instant to one test more, its own: it reads the clock once in the step that writes the pointer, before that step's first comparison, with `date -u +%Y-%m-%dT%H:%M:%SZ`, and an instant later than that reading is no instant here — a record read as later drops an item, so an instant from a clock running ahead never settles one: the record is dated by its day and then by blame, as one with no instant is, and that route keeps its own exposure to the same clock. Each comparison is one call of the following program, the instant first and the value it is compared with second, each single-quoted, each `'` a value holds written `'\''`:
+  ```
+  python3 -I -c 'import sys,re,datetime as d;i=d.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=d.timezone.utc);m=re.fullmatch(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:(?:T| )([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(Z|[+-][0-9]{2}:[0-9]{2})?)?",sys.argv[2]);w=d.datetime.fromisoformat(m[1]+"T"+(m[2] or "23:59:59.999999")+(m[3] or "Z").replace("Z","+00:00"));print("later" if i>w else "not-later")' '<instant>' '<value>'
+  ```
+  It reads the value as this check reads a waiting datetime — at its UTC offset, as UTC where it has none, and as the end of its UTC day where it has no time — in the forms a date alone, or a date, `T` or a space, and `HH:MM` or `HH:MM:SS` followed by `Z`, `±HH:MM` or no offset; it compares the two in UTC, and prints `later` where the instant is later than the value, `not-later` where it is not, an instant equal to the value included, and neither word where it cannot read the value — its error output is that case, and a value is never rewritten to make it read. The call with that reading of the clock as the value comes first: where it prints anything but `not-later`, the record has no instant here. Then the call with the item's waiting datetime: `later` dates the record later than the waiting datetime, and `not-later` dates it not later; where it prints neither word, the record has no instant here either, so whether the item settles never turns on which record this check reads first. From here on, this check dates a record with no instant: an `implementation.md` block or a `_conformance.md` with none — an older record, a hand edit, a value a test refused, a waiting datetime the program cannot read — is dated as a block of an append-only record with no instant is, by its day and then by blame. A block of an append-only record with no instant — `implementation.md`'s or
   `_security.md`'s, or a run's in `grounding/baselines.md` or `grounding/design-grounding.md` —
   records a day alone, and is dated by its heading's own day first: one whose day is earlier than
   the waiting datetime's day, in UTC, is never later, and one whose day is later always is, whatever commit carried it; only a block of that
@@ -182,7 +186,7 @@ and is carried:
   names no commit for, or the all-zero commit, dates nothing: one in a file the branch the checkout
   stands on does not track, one not yet committed, or, in `specs-repo-git` §8's session-branch mode,
   one committed on the session branch and not yet on the branch the checkout stands on. A
-  `_conformance.md` is dated as a block of an append-only record is, its `Run:` line standing for
+  `_conformance.md` with no instant is dated as a block of an append-only record is, its `Run:` line standing for
   the heading line: by that line's day first and, on that same day, by the commit blame names for
   it. A same-day block or `Run:` line whose blamed commit's `author-time` falls on a later UTC day
   than the line's own day dates nothing either, since a run commits the record it writes on the day
@@ -242,16 +246,16 @@ fetched here, so it stays carried; an item asking for `/security-workflows:scan`
 nothing in the register, and so wrote no run record, or whose scan a run of another mode recorded —
 an `--import` of its report, say — until a run of the item's own mode and role records and so settles it, for
 good where none can, as no change scan records once `unit-branch` reads its Epic's branch merged
-with no work after it; an item only a block of `implementation.md` or `_security.md` of its waiting
+with no work after it; an item only a block of `_security.md`, or of `implementation.md` with no instant, of its waiting
 datetime's own day can settle, in `specs-repo-git` §8's session-branch mode, until the session branch's pull request
 merges — by a merge or a rebase, or by a squash on the block's own day — and the block reaches the
-branch the checkout stands on; an item only a day-dated block or `Run:` line can settle whose commit
+branch the checkout stands on; an item only a day-dated block or `Run:` line — a block, or a `_conformance.md`, with no instant — can settle whose commit
 falls on a later UTC day than the line's own day — a pull request a squash merged on a later day, a
 later run's flush, a run past midnight UTC, a heading written in a local date behind UTC — until a
 record of a later day settles it, or a run of the item's command writing this pointer settles it
 itself, and for good where that command writes another folder's pointer and nothing runs it again:
 `/product-workflows:prd-ground <CHILD-KEY>` in a root BRD's pointer after a *Ground now* whose pull
-request a squash merged on a later day; an item asking for a command that leaves none of the
+request a squash merged on a later day; an item only a `_conformance.md` can settle whose `At:` a re-run by a `dev-workflows` older than 4.63.0 kept, stale, within a day of the `Run:` date that re-run wrote — the stale `At:` `workflows-core:source-truth` §7.8's guard lets pass — where the item's waiting datetime falls between that `At:` and the re-run, since the record then reads as no later than the waiting datetime, and an item only a `_conformance.md` can settle whose run started before the item's waiting datetime and wrote its record after it, since its `At:` is when that run started — each until a `/dev-workflows:conformance` run that started after the waiting datetime records its own `At:`, or a run of it writing this pointer settles the item itself; an item asking for a command that leaves none of the
 records this check reads — one whose only record is its deliverable, a whole file the check does not read:
 most name no date of their own, and other commands commit into several — or asking for one in a
 mode those records do not tell — `/product-workflows:prd-ground`'s `--rebaseline`, or a run of it
@@ -270,12 +274,12 @@ path, the path single-quoted, each `'` it holds written `'\''`, with an `origin`
 derives there as `/security-workflows:scan` does (`workflows-core:components` §1), every other run
 carrying it; and an item an older pointer wrote naming a pull request by its number alone, until a run settles
 it. One can leave sooner than it should: blame names the commit that put a line on the branch the
-checkout stands on, so a block or a `_conformance.md` of an item's waiting datetime's own day that a
+checkout stands on, so a block or a `_conformance.md` with no instant, of an item's waiting datetime's own day, that a
 later commit of that same day carried — a squash merge, a hand commit of a handoff its run
 declined, a later run's flush — is dated by that commit and can settle the item though it was
-written before that datetime; and so can a block whose heading, or a `_conformance.md` whose `Run:` line, carries a local date ahead of UTC,
+written before that datetime; and so can such a block whose heading, or such a `_conformance.md` whose `Run:` line, carries a local date ahead of UTC,
 written between local midnight and UTC midnight: its day is later than the UTC day it was written
-on, so the day-first rule reads it as later than a waiting datetime of that UTC day that came after it; and an item whose waiting datetime an older pointer wrote in a local time behind UTC with no offset, or as a date alone written behind UTC after UTC midnight, can leave sooner too, since that datetime is read as UTC, or as the end of its UTC day, and so as earlier than it was.
+on, so the day-first rule reads it as later than a waiting datetime of that UTC day that came after it; and an item whose waiting datetime an older pointer wrote in a local time behind UTC with no offset, or as a date alone written behind UTC after UTC midnight, can leave sooner too, since that datetime is read as UTC, or as the end of its UTC day, and so as earlier than it was; and so can an item a record's instant settles where that record's writer's clock ran ahead of the clock that wrote the waiting datetime, by less than this check's test against its own clock catches, since the record can then read as later than a waiting datetime it was written before. Each instant comes from its writer's clock, as each `author-time` blame reads comes from its committer's, so dating by the instant adds no class of error the blame route did not have; the test against this check's own clock drops only an instant later than that clock.
 Where
 no pointer stands yet, there is nothing to carry.
 

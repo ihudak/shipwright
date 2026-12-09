@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.98.11] — 2026-12-09
+
+SH-AT, its page. **What changes for you.** Nothing a command does. The *Resume and checkpoints* page now says how `workflows-core` 1.109.16's resume pointer dates an `implementation.md` block or a `_conformance.md` record that carries an instant: by that instant, with no git call, so an item waiting on `/dev-workflows:implement` or `/dev-workflows:conformance` is settled where the record was not committed yet, sat on a session branch, or reached the default branch by a squash on a later day.
+
+### Changed
+
+- **`docs/reference/resume-and-checkpoints.md`, *How settled is decided***: a new *A record with an instant* item — including that a waiting datetime the comparison cannot read dates the record as one with no instant, and that its error output is that case — and *A record with no instant*, which keeps the day-then-blame rule for the rest, *A block of the same day* and *A `_conformance.md`* each scoped to a record with no instant; *Why an item stays longer than it needs* names only a record with no instant in its session-branch and later-day cases, and a new case, a conformance record whose instant is earlier than its run; and *Leaving sooner than it should* names four cases, the fourth a writer's clock running ahead.
+
+Describes `workflows-core` 1.109.16 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.16 bullet).
+
 ## [3.98.10] — 2026-12-08
 
 B73, `/prd-ground`'s maintenance step made once, and its fix pass. **What changes for you.** A `/prd-ground` run resumed after its closing steps began no longer dispatches its maintenance agent a second time where an earlier session finished that step: on a run that finishes, the step is recorded as made, as every other command that keeps a run folder already records it, and the agent's report is kept in the run folder as it returns, with which agent wrote it. The feedback a resumed run logs — and, under `--skip-feedback`, whether it persists any defect — is read from that saved report, never from memory. Where `--skip-feedback` is set differently from the session that saved the report — the flag typed, or `WORKFLOWS_SKIP_FEEDBACK` changed — `/prd-ground`, `/brd-intake` and `/brd-interview` dispatch the agent this session's setting names again, unless the feedback is already written, which they then say. A stop in Phase 3, 5 or 7 runs its maintenance as before, unguarded.

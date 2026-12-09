@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.16] — 2026-12-09
+
+SH-AT, its pages and the record's readers. **What changes for you.** Nothing a command does. The *Resume and checkpoints* page now says how `workflows-core` 1.109.16's resume pointer dates an `implementation.md` block or a `_conformance.md` record that carries an instant: by that instant, with no git call, so an item waiting on `/implement` or `/conformance` is settled where the record was not committed yet, sat on a session branch, or reached the default branch by a squash on a later day. The `/conformance` page, and `conformance-format`'s list of the record's readers, now name that pointer among the readers of the record's `At:` line.
+
+### Changed
+
+- **`docs/reference/resume-and-checkpoints.md`, *How settled is decided***: a new *A record with an instant* item — including that a waiting datetime the comparison cannot read dates the record as one with no instant, and that its error output is that case — and *A record with no instant*, which keeps the day-then-blame rule for the rest, *A block of the same day* and *A `_conformance.md`* each scoped to a record with no instant; *Why an item stays longer than it needs* names only a record with no instant in its session-branch and later-day cases, and a new case, a conformance record whose instant is earlier than its run; and *Leaving sooner than it should* names four cases, the fourth a writer's clock running ahead.
+- **`references/conformance-format.md` §2 and §6, and `docs/commands/conformance.md`**: name the resume pointer among the record's readers — the `Run:` and `At:` lines, held to `workflows-core:source-truth` §7.8's tests and to the pointer's own clock test — so a change to `At:` or its guard reaches it. §6's opening counts it, and the reference carries the paragraph every file citing a reference that loads by part carries.
+
+Describes `workflows-core` 1.109.16 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.16 bullet).
+
 ## [4.72.15] — 2026-12-08
 
 B73, fix pass 1. **What changes for you.** `/design`, `/ready`, `/conformance`, `/upgrade` and `/vuln` save their maintenance agent's report in the run folder, and a resumed run writes its feedback from it. A resume whose `--skip-feedback` setting differs from the session that saved the report — the flag typed, or `WORKFLOWS_SKIP_FEEDBACK` changed — no longer reads a Lessons Learned report as a Defects list, or the reverse. The report's kind is recorded as it is saved. A resume that needs the other kind dispatches the agent its setting names again, unless the feedback is already written, which it then says.
