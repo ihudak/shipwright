@@ -62,6 +62,8 @@ All figures are for 294 claims × 7 repositories, at about 1 KB a finding block.
   - only the fields `design-grounder` takes (id, claim, verdict, evidence, commit).
 
   It writes the part with `put` (`workflows-core:run-folder`, invariant 6), once, and reads it back thereafter.
+
+  *Amended 2026-12-09 by the build's Task 4, its rulings R1 and R11 as its review left them, named in `product-workflows` 3.99.0's CHANGELOG, Departures from the approved design: the parts are written as the design pass begins, not as Phase 5 reads each return back — by then every chunk has returned and each finding has passed Phase 4.5's rule, and, where the run folder is open, a chunk's part is written only once each Phase 4.5 re-dispatch whose replacement it holds is recorded done — and none where no design pass runs, under `--no-design` or with no frame set (R11); and a part is named `scratch/cg/<id>.<nonce>-<s>.yaml`, `<s>` the stable number its chunk's `CG#1` takes, where the plan's PD7 keyed it to `<id>.<nonce>` alone, since a part is never written again once it stands and a chunk whose findings' stable numbers have moved since an earlier session wrote its part must get a new one (R1).*
 - **What the dispatch carries.** Each frame set's dispatch attaches every part (`dispatch --attach`, which the fingerprint covers), in place of the inline `cg_findings`. Its prompt names the parts' paths.
 - **How the agent reads them.** `design-grounder` searches the parts, by a claim's requirement id or a term, and never reads them whole.
 - **Where the folder is unavailable.** The parts go to files under the session's scratchpad (`workflows-core:run-flags` §7), named in the prompt the same way.

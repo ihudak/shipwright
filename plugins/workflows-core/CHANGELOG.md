@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.16] — 2026-12-09
+
+LB10, its share in this plugin (`docs/superpowers/specs/2026-12-08-lb10-large-prd-ground-runs-design.md`, D4). **What changes for you.** Nothing a run does: two references now say what `product-workflows` 3.99.0's `/product-workflows:prd-ground` does. The run folder's `blind` area names the one kind of file, beside its own result path, that a command may hand a blind dispatch's agent — a file under `scratch/` that the command names in the dispatch's input and attaches, holding nothing a dispatch returned nor anything taken from one, as `/prd-ground`'s claim-list files hold the requirements' ids and text alone; and `grounding-format`'s design class 1 no longer names an `inventory` input, which the design grounder and the verifier now take as files.
+
+### Changed
+
+- **`references/run-folder.md` §4, *its area***: the command handed a `blind` dispatch's agent "its own result path and nothing else of the folder"; it now says so save a file under `scratch/` that the command names in the dispatch's input and attaches, and that holds nothing a dispatch returned, nor anything taken from one, naming `/prd-ground`'s claim-list files as such files. The input still names no file under `main/`.
+- **`references/grounding-format.md` §6.3, class 1**: a negative "over the requirement inventory the caller handed the agent", where it named the `inventory` input, which `product-workflows` 3.99.0's `design-grounder` and `grounding-verifier` take as `inventory_paths`, the claim-list files.
+
+Released with `product-workflows` 3.99.0, whose `/prd-ground` attaches the claim-list files to its blind dispatches; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.15] — 2026-12-08
 
 B73, fix pass 1: the saved maintenance report's kind. **What changes for you.** A command that keeps a run folder saves its maintenance agent's report there, and a resumed run writes its feedback from that report. If `--skip-feedback` was on for the session that saved the report and is off for the one that goes on, or the reverse — whether you typed the flag or `WORKFLOWS_SKIP_FEEDBACK` changed, which the resume question cannot show — that session used to read a Lessons Learned report as a Defects list, or a Defects list as a Lessons Learned report. That could print a false `— no defects`, or log friction as defects in the feedback file. The report's kind is now recorded when it is saved. Where it is not the kind the session that goes on needs, the agent that session's setting names is dispatched again, unless the feedback is already written, which the run then says.
