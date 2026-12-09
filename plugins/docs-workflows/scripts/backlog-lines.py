@@ -490,56 +490,60 @@ in an indent, a line not strict UTF-8, or one holding a break YAML reads in it, 
 or U+2029; changed, under every row, where a mapping of the copy holds a key twice, since YAML keeps the last of two
 equal keys and drops what the first holds -- two key lines at one column under one parent, a key after a line's "- "
 opening a new item's mapping and a shallower line closing each deeper one, a quoted key compared as the scalar it reads
-as, and any two plain keys YAML may read as other than a string, a null, a boolean, a number, a date or a Ruby symbol,
-compared as equal -- or where the copy holds a key that reading cannot read: one holding a \, one after a tag or an
-anchor, an alias, a ? key, or a flow collection; under nav-config, changed where the last key at column 0 above the run,
-a line opening - and a space there passed over, is not nav: with nothing after its colon but spaces or tabs and a
-comment -- so that no entry joins plugins:, markdown_extensions:, extra_javascript: or any other key's list -- or where
-an added line's key, the text before its first colon that a space, a tab or the line's end follows, past its indent and
-any "- " entries, one pair of quotes around it stripped, is hooks, plugins, markdown_extensions, theme or INHERIT, R8's
-denylist; yaml where an added line is not strict UTF-8, holds a character the relative-path class refuses, a tab among
-them, or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, holds a comment, or holds !, & or * outside a quoted scalar
-or a quote it does not close -- a quote opening a quoted scalar only where YAML begins a node, at the line's start past
-its indent, after a sequence entry's "- " there, or after a mapping's ": ", and anywhere else being a plain scalar's own
-character; yaml where the run is not one entry: a first line, its indent in spaces, then "- " and a scalar, or a key, a
-colon, spaces and a scalar, and only after such a key further lines at that key's column, each a key, a colon, spaces
-and a scalar -- a key a quoted scalar or plain text opening with none of YAML's indicators, a scalar a quoted one closed
-at its line's end or a plain one opening with none of them, holding no ": " and not ending with a colon, so that no line
-of the run leaves a node open for the next; yaml where the copy, in that reading, has before the run a construct still
-open there, or a construct that holds the copy's line after the run: a block scalar; a value continued on deeper lines,
-the value written on its key's line or, where that line holds the key alone, on the next line deeper than the key that
-opens neither an entry nor a key; or a quoted scalar left open; or where the run lies deeper than the column of the
-value before it, which it would continue; yaml where the copy's first line after the run that is neither blank nor a
-comment lies deeper than the run's dash, which the entry would adopt; reference where no value of the entry equals one
-of the page's forms, nav-test's under --row, a key never counting; and changed where neither neighbour is a sibling: the
-nearest line at the run's indent before the run, or after it, with no line shallower between them, lines deeper, blank,
-comments or inside a construct passed over, that opens an entry of the run's shape -- as many lines, the same keys after
-its first, and the same first key but under nav-config and pages, where the first key is the entry's title, and free --
-whose value in a line that holds the page's reference in the run equals a form, of the same kind as the page's there, of
-a page git tracks under --root (`git -c core.fsmonitor=false ls-files -z`) other than --page and --file, an index page
-among them, its kind the path, the permalink, the doc id or the path from --root, as it is or without its extension,
-with or without ./. A Markdown target takes a write only where the whole file with the run, and the copy, is a plain
-summary: every line blank, spaces only; an ATX heading at column 0, # to ######, then a space and text or nothing; a
-thematic break at column 0, exactly ---, *** or ___, never --- directly after a marker-less link line, which would make
-it a setext heading; a whole-line HTML comment at column 0, opening <!-- and holding --> past it; a setext title, a line
-at column 0 in a label's characters directly followed by = alone; a list line, its indent in spaces, its marker -, * or
-+ and exactly one space, then a link, [<text>](<ref>) with nothing after it but spaces, <text> holding none of the
-backslash, the backtick, [, ], < and >, <ref> no space, no backslash, and none of (, ), < and >, and empty as an mdBook
-draft chapter's may be, or a label, text opening with a letter or a digit, no ordered-list marker at its start, and
-holding none of the backslash, the backtick, <, >, ~, [, ] and |; or a marker-less link line at column 0, which, and a
-setext title too, may follow only the file's start, a blank line, a heading, a break, a comment, a setext heading or
-another marker-less link line -- and no line holding a tab or a CR. A list block runs from its first list line to the
-next heading, break, comment, setext heading or marker-less line, blank lines not ending it; its first list line is
-indented 3 columns or less, and each later one sits at the indent of an item still open on the path to the previous list
-line, that item's sibling, or from the previous list line's content column, its indent + 2, to that column + 3, its
-child; any other indent is no plain summary. Its rules are: changed where the run is more than one line, its line is not
-strict UTF-8, holds a character the relative-path class refuses or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF,
-either file is no plain summary, the run's line is no list line opening with a link, or a list line is its child, which
-it would adopt; reference where its <ref> equals none of the page's forms; and changed where neither the list line
-before it nor the one after it with the same parent in its block is a link line of its marker -- a different marker at
-one level starting a new list -- whose target is a sibling's form of the same kind. A JSON target's are: changed where
-the run is more than one line, its line fails the same character rule or is not one string literal and a comma or none,
-or the copy's first line after it that is not blank lies deeper than it; reference where the literal equals none of the
+as, and any two plain keys of a form YAML may read as other than a string, a null, a boolean, a number, a date or a Ruby
+symbol, compared as equal whatever their values, so that 1 and 2 refuse as 1 and 1.0 do -- or where the copy holds a key
+that reading cannot read: one holding a \, plain or quoted, an alias, or <<, plain or quoted, the plain one YAML's merge
+key, which merges a mapping's keys into its parent's and drops those the parent holds (a key after a tag or an anchor, a
+? key or a flow collection as a key is one too, but stops that reading, so gives yaml first); under nav-config, changed
+where the last key at column 0 above the run, a line opening - and a space there passed over, is not nav: with nothing
+after its colon but spaces or tabs and a comment -- so that no entry joins plugins:, markdown_extensions:,
+extra_javascript: or any other key's list -- or where an added line's key, the text before its first colon that a space,
+a tab or the line's end follows, past its indent and any "- " entries, one pair of quotes around it stripped, is hooks,
+plugins, markdown_extensions, theme or INHERIT, R8's denylist; yaml where an added line is not strict UTF-8, holds a
+character the relative-path class refuses, a tab among them, or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, holds
+a comment, or holds !, & or * outside a quoted scalar or a quote it does not close -- a quote opening a quoted scalar
+only where YAML begins a node, at the line's start past its indent, after a sequence entry's "- " there, or after a
+mapping's ": ", and anywhere else being a plain scalar's own character; yaml where the run is not one entry: a first
+line, its indent in spaces, then "- " and a scalar, or a key, a colon, spaces and a scalar, and only after such a key
+further lines at that key's column, each a key, a colon, spaces and a scalar -- a key a quoted scalar or plain text
+opening with none of YAML's indicators, a scalar a quoted one closed at its line's end or a plain one opening with none
+of them, holding no ": " and not ending with a colon, so that no line of the run leaves a node open for the next -- and
+its keys, read as the copy's are, hold none twice and none that reading cannot read, since YAML would drop the first of
+two; yaml where the copy, in that reading, has before the run a construct still open there, or a construct that holds
+the copy's line after the run: a block scalar; a value continued on deeper lines, the value written on its key's line
+or, where that line holds the key alone, on the next line deeper than the key that opens neither an entry nor a key; or
+a quoted scalar left open; or where the run lies deeper than the column of the value before it, which it would continue;
+yaml where the copy's first line after the run that is neither blank nor a comment lies deeper than the run's dash,
+which the entry would adopt; reference where no value of the entry equals one of the page's forms, nav-test's under
+--row, a key never counting; and changed where neither neighbour is a sibling: the nearest line at the run's indent
+before the run, or after it, with no line shallower between them, lines deeper, blank, comments or inside a construct
+passed over, that opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first
+key but under nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that
+holds the page's reference in the run equals a form, of the same kind as the page's there, of a page git tracks under
+--root (`git -c core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the
+path, the permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A
+Markdown target takes a write only where the whole file with the run, and the copy, is a plain summary: every line
+blank, spaces only; an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at
+column 0, exactly ---, *** or ___, never --- directly after a marker-less link line, which would make it a setext
+heading; a whole-line HTML comment at column 0, opening <!-- and holding --> past it; a setext title, a line at column 0
+in a label's characters directly followed by = alone; a list line, its indent in spaces, its marker -, * or + and
+exactly one space, then a link, [<text>](<ref>) with nothing after it but spaces, <text> holding none of the backslash,
+the backtick, [, ], < and >, <ref> no space, no backslash, and none of (, ), < and >, and empty as an mdBook draft
+chapter's may be, or a label, text opening with a letter or a digit, no ordered-list marker at its start, and holding
+none of the backslash, the backtick, <, >, ~, [, ] and |; or a marker-less link line at column 0, which, and a setext
+title too, may follow only the file's start, a blank line, a heading, a break, a comment, a setext heading or another
+marker-less link line -- and no line holding a tab or a CR. A list block runs from its first list line to the next
+heading, break, comment, setext heading or marker-less line, blank lines not ending it; its first list line is indented
+3 columns or less, and each later one sits at the indent of an item still open on the path to the previous list line,
+that item's sibling, or from the previous list line's content column, its indent + 2, to that column + 3, its child; any
+other indent is no plain summary. Its rules are: changed where the run is more than one line, its line is not strict
+UTF-8, holds a character the relative-path class refuses or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, either
+file is no plain summary, the run's line is no list line opening with a link, or a list line is its child, which it
+would adopt; reference where its <ref> equals none of the page's forms; and changed where neither the list line before
+it nor the one after it with the same parent in its block is a link line of its marker -- a different marker at one
+level starting a new list -- whose target is a sibling's form of the same kind. A JSON target's are: changed where the
+run is more than one line, its line fails the same character rule or is not one string literal and a comma or none, or
+the copy's first line after it that is not blank lies deeper than it; reference where the literal equals none of the
 page's forms; and changed where neither the copy's line directly before the run nor the one directly after it, blank
 lines passed over and no other line, is a string-literal line at the run's indent whose literal is a sibling's form of
 the same kind. Only in a JSON target may the line directly before the run differ from the copy's by a comma alone,
@@ -730,11 +734,13 @@ NAV_DELIMITED_RE = re.compile(r"\(([^()\n]*)\)|\"([^\"\n]*)\"|'([^'\n]*)'")
 NAV_DENY = ("hooks", "plugins", "markdown_extensions", "theme", "INHERIT")  # R8's denylist, under nav-config
 NAV_KEY_RE = re.compile(r"(.*?):(?:[ \t]|\Z)")
 # A plain key YAML may read as other than a string -- a null, a boolean, a number, a date, or a symbol a reader of
-# Ruby's makes of a leading colon -- in any case, as YAML 1.1's readers and YAML 1.2's core schema read them; two such
-# keys of one mapping are taken for one (rule 1), as 1 and 1.0, or yes and on, are one key to PyYAML.
+# Ruby's makes of a leading colon -- in any case, as YAML 1.1's readers and YAML 1.2's core schema read them; any two
+# such keys of one mapping are taken for one (rule 1), whatever their values, failing closed, since 1 and 1.0, or yes
+# and on, are one key to PyYAML.
 NAV_TYPED_RE = re.compile(r"(?i)~?|null|true|false|yes|no|on|off|y|n|[-+]?\.?[0-9][0-9a-fxob_.,:+ tz-]*"
                           r"|[-+]?\.(?:inf|nan)|:.*")
 NAV_TYPED = ("typed",)  # the key every NAV_TYPED_RE key compares as
+NAV_MERGE = ("<<", "\"<<\"", "'<<'")  # <<, YAML's merge key when plain, as a key's text: a key rule 2 cannot read
 NAV_TOP_RE = re.compile(r"nav:(?:[ \t]+(?:#.*)?)?")  # the top-level nav: line a nav-config run must lie under
 NAV_INDICATORS = "-?:,[]{}#&*!|>'\"%@` \t"  # what a plain scalar nav-added reads may not open with
 NAV_NODE_OPENERS = "[{|>&*!"  # what opens a node, never a plain key, where a structural line's node begins
@@ -5074,13 +5080,14 @@ class _NavLex:
 
 
 def _nav_key_read(t, ind):
-    """(c, key) for a structural line of a YAML copy, t its text and ind its indent: c the column its node opens at,
-    past any "- " entries; and key what YAML reads as the key opening at c -- a plain key's text, its trailing spaces
-    and tabs left off; a quoted key's scalar (_nav_unquote); NAV_TYPED for a plain key YAML may read as other than a
-    string (NAV_TYPED_RE); False for a key this reading cannot read: one holding a \\, as an escape does, one after a
-    tag or an anchor, an alias a colon follows, a ? key, or a flow collection closed on the line that a colon follows;
-    or None where no key opens there, a quoted scalar left open among it, or a flow collection this script's flow read
-    refuses, which _nav_line_state reads as open."""
+    """(c, key) for a structural line of a YAML copy, or a line of a run, t its text and ind its indent: c the column
+    its node opens at, past any "- " entries; and key what YAML reads as the key opening at c -- a plain key's text, its
+    trailing spaces and tabs left off; a quoted key's scalar (_nav_unquote); NAV_TYPED for a plain key YAML may read as
+    other than a string (NAV_TYPED_RE); False for a key this reading cannot read: one holding a \\, plain or quoted, as
+    an escape does, <<, plain or quoted, the plain one YAML's merge key (NAV_MERGE), one after a tag or an anchor, an
+    alias a colon follows, a ? key, or a flow collection closed on the line that a colon follows; or None where no key
+    opens there, a quoted scalar left open among it, or a flow collection this script's flow read refuses, which
+    _nav_line_state reads as open."""
     pos = ind
     while t[pos:pos + 2] == "- ":
         pos += 2
@@ -5109,7 +5116,7 @@ def _nav_key_read(t, ind):
     if not end:
         return pos, None
     key = t[j:end - 1].rstrip(" \t")
-    if props or "\\" in key:
+    if props or "\\" in key or key in NAV_MERGE:
         return pos, False
     if key[:1] in ("\"", "'"):
         return pos, _nav_unquote(key)
@@ -5361,9 +5368,10 @@ def _nav_run_yaml(lx, old, k, run, file, page, root, row, sib, deny):
     read (rule 2); changed, under nav-config, where the run is not in the top-level nav: block, the last key at column 0
     above it, or an added line's key is in NAV_DENY; yaml, where a line of the run is not strict UTF-8, holds a
     character X_RE or NAV_MARKS names, a tab among them, holds a comment, or !, & or * outside a quoted scalar
-    (_nav_scan), or the run is no single entry (_nav_entry), where a construct opened before k is open there or holds
-    the copy's line k, the run lies deeper than the column of a value it would continue, or the copy's first line after
-    the run that is neither blank nor a comment lies deeper than the run's dash; reference, where no slot's value
+    (_nav_scan), or the run is no single entry (_nav_entry), or holds a key twice or one this reading cannot read, its
+    keys read as the copy's are (_nav_key_read, N3), where a construct opened before k is open there or holds the
+    copy's line k, the run lies deeper than the column of a value it would continue, or the copy's first line after the
+    run that is neither blank nor a comment lies deeper than the run's dash; reference, where no slot's value
     equals one of the page's forms; changed, where neither neighbour (_nav_neighbours, over the copy's structural
     lines) is an entry of the run's shape (_nav_same, its first key free under NAV_TITLED alone) whose value in a slot
     holding the page's reference equals a sibling's form of the same key."""
@@ -5385,6 +5393,9 @@ def _nav_run_yaml(lx, old, k, run, file, page, root, row, sib, deny):
             return "yaml"
     entry = _nav_entry(texts, False)
     if entry is None:
+        return "yaml"
+    keys = [key for _, key in (_nav_key_read(t, len(t) - len(t.lstrip(" "))) for t in texts) if key is not None]
+    if False in keys or len(set(keys)) < len(keys):  # the entry's own keys, read as the copy's are (N3)
         return "yaml"
     d, slots = entry
     st = lx.after[k - 1] if k else None
@@ -13695,27 +13706,28 @@ def case_nav_added_changed_or_yaml_refused(tmp):
     line, or a - theme: entry (R8's denylist, tested first); a run outside the top-level nav: block -- in plugins: or
     extra_javascript:, at the file's top, under a top-level key -x: or not_nav:, or after a nav: that lies inside a
     quoted scalar (C1); under every row, a copy holding a key twice in one mapping, the run under the first (rule 1) --
-    a second nav:, plain or quoted, in a nav: config, a .pages file and a profile file, true: and yes: in one mapping,
-    or a Jekyll item's children: twice -- or a key this reading cannot read (rule 2), a second nav: escaped or an alias,
-    or a column-0 key holding a backslash; a run beside no sibling, in _quarto.yml's pre-render: (I1), its sibling past
-    a shallower line (M6), or a Jekyll entry whose reference has left its sibling's url: (I2); in a Markdown or JSON
-    target a line not one entry, not UTF-8, or holding a bidirectional control or a NAV_MARKS character (I3); a Markdown
-    file that is no plain summary (Ruling A) -- a fence, inside an item or at column 0, an HTML block, a comment across
-    lines or closing on a heading's line, a lone CR, a tab, a lazy line, text in a deeper indent, a list indent that
-    does not nest, an indented heading, a label holding a < or opening with an ordered-list marker, a marker-less line
-    or a setext title after a list line, or --- after a marker-less line -- or a run holding a backslash or a < in its
-    text or a < in its target, a label for a run, a run adopting a child, or one with no sibling of its marker and its
-    kind beside it in its list, a label, another marker, an untracked page, ./ or a heading between; a JSON run that is
-    no string literal, with no sibling directly before or after it at its indent (M3) or of its kind, or before a deeper
-    line. yaml: the copy's block scalar, plain or quoted scalar split, or adopted by a run ending with a node opener
-    (C1's table), a run in a block's or a value's text -- a value on the line after its key among them (M1) -- before a
-    block's line that reads as a comment, or adopting a child, beside a sibling's shape, a copy line YAML breaks at a
-    raw CR, a document marker, --- | as nav-config's first line (N2), or a multi-line quoted key; a copy the lexer stops
-    in after the run (rule 3), a second nav: past a multi-line flow, a tag, an anchor or a ? key, or past a .pages
-    file's multi-line hide:; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a
-    line at the item's indent not opening - , a raw CR, a tab, a blank line, an open quote, a comment, a NAV_MARKS
-    character, or a quote opening no node hiding a tag; two items, or a TOML file; and "a!b", the ! inside quotes, is
-    held."""
+    a second nav:, plain or quoted, in a nav: config, a .pages file and a profile file, true: and yes:, or 1: and 2:, in
+    one mapping, or a Jekyll item's children: twice -- or a key this reading cannot read (rule 2), a second nav: escaped
+    or an alias, a column-0 key holding a backslash, or <<, plain or quoted, in a profile file, a .pages file and a
+    Jekyll item (M1); a run beside no sibling, in _quarto.yml's pre-render: (I1), its sibling past a shallower line
+    (M6), or a Jekyll entry whose reference has left its sibling's url: (I2); in a Markdown or JSON target a line not
+    one entry, not UTF-8, or holding a bidirectional control or a NAV_MARKS character (I3); a Markdown file that is no
+    plain summary (Ruling A) -- a fence, inside an item or at column 0, an HTML block, a comment across lines or closing
+    on a heading's line, a lone CR, a tab, a lazy line, text in a deeper indent, a list indent that does not nest, an
+    indented heading, a label holding a < or opening with an ordered-list marker, a marker-less line or a setext title
+    after a list line, or --- after a marker-less line -- or a run holding a backslash or a < in its text or a < in its
+    target, a label for a run, a run adopting a child, or one with no sibling of its marker and its kind beside it in
+    its list, a label, another marker, an untracked page, ./ or a heading between; a JSON run that is no string literal,
+    with no sibling directly before or after it at its indent (M3) or of its kind, or before a deeper line. yaml: the
+    copy's block scalar, plain or quoted scalar split, or adopted by a run ending with a node opener (C1's table), a run
+    in a block's or a value's text -- a value on the line after its key among them (M1) -- before a block's line that
+    reads as a comment, or adopting a child, beside a sibling's shape, a copy line YAML breaks at a raw CR, a document
+    marker, --- | as nav-config's first line (N2), or a multi-line quoted key; a copy the lexer stops in after the run
+    (rule 3), a second nav: past a multi-line flow, a tag, an anchor or a ? key, or past a .pages file's multi-line
+    hide:; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
+    indent not opening - , a raw CR, a tab, a blank line, an open quote, a comment, a NAV_MARKS character, or a quote
+    opening no node hiding a tag; two items, a run whose own entry holds a key twice or an escaped key (N3), or a TOML
+    file; and "a!b", the ! inside quotes, is held."""
     top = _nav_repo(tmp, dict(NAV_PAGES, **{"guides/new-page.md": "# x\n"}))
     summ = ("SUMMARY.md", "new.md", ".", "summary")
     _eq(_nav_added(top, tmp, summ[0], "- [Foo](foo.md)\n- [Bar](bar.md)\n",
@@ -13879,6 +13891,7 @@ def case_nav_added_changed_or_yaml_refused(tmp):
     for file, row, old in (("docs/.pages", "pages", "nav:\n  - a.md\ntitle: X\nnav:\n  - about.md\n"),
                            ("docs/nav.yml", "profile", "nav:\n  - a.md\nnav:\n  - about.md\n"),
                            ("docs/nav.yml", "profile", "true:\n  - a.md\nyes:\n  - about.md\n"),
+                           ("docs/nav.yml", "profile", "nav:\n  - a.md\nversions:\n  1: x\n  2: y\n"),
                            ("_data/navigation.yml", "jekyll-data",
                             "- title: Guides\n  children:\n    - title: About\n      url: /about/\n  children:\n"
                             "    - title: Foo\n      url: /foo/\n")):
@@ -13886,7 +13899,24 @@ def case_nav_added_changed_or_yaml_refused(tmp):
                                                                                                     "  - new.md\n")
         page, root = ("new.md", ".") if "url" in old else ("docs/new.md", "docs")
         _eq(_nav_added(top, tmp, file, old, old.replace(at, at + run, 1), page, root, row), _not_held("changed"),
-            "rule 1: a key twice in one mapping, the run under the first: %r" % old)
+            "rule 1: a key twice in one mapping, the run under the first, or two typed keys: %r" % old)
+    for file, row, old, run in (
+            ("docs/nav.yml", "profile", "<<:\n  - title: A\n    url: /a/\n", "  - title: New\n    url: /new/\n"),
+            ("docs/nav.yml", "profile", "nav:\n  - a.md\n<<:\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("docs/nav.yml", "profile", "nav:\n  - a.md\n\"<<\":\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("docs/.pages", "pages", "nav:\n  - a.md\n<<:\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("_data/navigation.yml", "jekyll-data", "- title: About\n  url: /about/\n  children:\n    - title: A\n"
+             "      url: /a/\n  <<:\n    children:\n      - title: B\n        url: /foo/\n",
+             "      - title: New\n        url: /new/\n")):
+        page, root = ("new.md", ".") if row == "jekyll-data" else ("docs/new.md", "docs")
+        _eq(_nav_added(top, tmp, file, old, old + run, page, root, row), _not_held("changed"),
+            "rule 2 (M1): YAML's merge key, the run in the list it merges away or drops: %r" % old)
+    for file, row, old, run in (("docs/.pages", "pages", "", "  - url: new.md\n    url: y\n"),
+                                ("mkdocs.yml", "nav-config", "site_name: x\n", "  - url: new.md\n    url: y\n"),
+                                ("docs/.pages", "pages", "", "  - \"u\\x72l\": new.md\n    url: y\n")):
+        old += "nav:\n  - A: a.md\n    url: x\n"
+        _eq(_nav_added(top, tmp, file, old, old + run, "docs/new.md", "docs", row), _not_held("yaml"),
+            "N3: the run's own entry holds a key twice, or one this reading cannot read: %r" % run)
     quarto = "project:\n  pre-render:\n    - echo prerender\nwebsite:\n  sidebar:\n    - guides/foo.md\n"
     _eq(_nav_added(top, tmp, "_quarto.yml", quarto, quarto.replace("    - echo prerender\n",
                                                                    "    - echo prerender\n    - guides/new.md\n"),
