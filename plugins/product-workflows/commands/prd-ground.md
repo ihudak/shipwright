@@ -942,8 +942,9 @@ behaviour, not the behaviour.
         `run-stop-line` after it keeps the folder, and with it the copies.
 
     Where `run_folder` is `unavailable`, every step below that names the folder acts as it did
-    before this command kept one (`workflows-core:run-folder` §2), save that the claim-list files
-    and `cg_findings` parts are then `mktemp` files (Phase 5, *Bounded parts*). A write this command makes into
+    before this command kept one (`workflows-core:run-folder` §2), save that the claim-list files,
+    the `cg_findings` parts, Phase 6's findings parts and Phase 7's state files are then `mktemp`
+    files, and the facts *Bounded parts* names are held for the session (Phase 5, *Bounded parts*). A write this command makes into
     the folder itself — `scratch/phase6.json`, `scratch/phase8.json`, a notices file, a frame set's
     listing, Phase 8's copies — that fails is met as a call's exit 2 (`workflows-core:run-folder`
     §2): its `NOTE:` printed with the shell's error line, `run_folder` and `lost_folder` set as
@@ -1589,8 +1590,9 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   return and saved with `done <folder> <id> --from -`. Where that `done` exits 2, the folder is
   what failed: print the `NOTE:` `workflows-core:run-folder` §2 gives an exit 2, set
   `run_folder: unavailable`, and go on with the inline return, unsaved. Where the second dispatch
-  itself fails, there is no return to go on with: that is the agent failing, handled as this
-  command handles that agent's failure, and the folder stays as it is. An unwritable `result_path`
+  itself fails, there is no return to go on with: that is the agent failing outright, which stops
+  the run as *A dispatch that fails outright* (below) says for every agent this command saves, and
+  the folder stays as it is. An unwritable `result_path`
   never stops the run by itself and never fires `emit-block`: the statuses below that stop the run
   are an `INPUT_MISSING` that names any other input.
 - **The input**: the block's text between its quotation marks, each line without its leading
@@ -1650,20 +1652,23 @@ that the claim-list files and `cg_findings` parts a dispatch uses are the `mktem
 parts* (below) makes in their place.
 
 **Bounded parts.** Each step this paragraph lists builds what it writes, and the input it hands on,
-in parts held to a bound: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB**
+in parts held to a bound, and reads what it ranges over one part at a time: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB**
 (131,072 bytes) — one command-line argument, which a here-document typed into one shell call is
 passed as — the hard limit. The orchestrator cannot measure a part before it types it, so each step
 fixes a count that keeps its part within the target at the rates measured for a run of 294 claims,
 and no call adds a check of its own; a part that still passes the hard limit meets the handling its
 call already has — a `result_path` write that fails, for one, is an `INPUT_MISSING` naming it, met
 as *Saved dispatches* says. Each part is written once, with `put` (`workflows-core:run-folder` §5),
-and read back from its file from then on, never made again while the run keeps its folder; where the
+and read back from its file from then on, never made again while the run keeps its folder — a state
+file once for each result it records (below); where the
 run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named in a
-prompt as the folder's would be. These steps build from files — their source, the saved results and
-the parts they write — never from what an earlier turn of the session holds, save what a run
-without its folder holds for the session: the paths of `mktemp` parts, a return it went on with
-inline, unsaved (*Saved dispatches*), and a saved result whose file it can no longer read, as the
-session read it. A shell tool that reads a
+prompt as the folder's would be. These steps build from files — their source, the saved results,
+the facts named here and the parts and state files they write — never from what an earlier turn of
+the session holds, save what a run without its folder holds for the session: the paths of `mktemp`
+parts and state files, the cut, the counts and Phase 6's successors (*Each repository's chunks*,
+below, and the steps below), a return it went on with inline, unsaved (*Saved dispatches*), and a
+saved result, a part or a state file whose file it can no longer read, as the session read or wrote
+it. A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
 `python3 -c` testing a verdict, an outcome or a claim id. Every decision is the orchestrator's own
@@ -1765,6 +1770,116 @@ reading. The steps:
   **No part is named in any `grounding-verifier` dispatch**: a part holds verdicts and evidence, the
   answers a derive dispatch must not see, and a compare dispatch is handed the findings it compares
   in its own input (Phase 7).
+- **The renumbering, from counts.** No step holds every finding to number one: a finding's BRD-wide
+  id (*Renumber into one BRD-wide sequence*, below) is worked out from counts and its own return.
+  The counts are fact `chunks` (*Each repository's chunks*, below) and fact `counts`, which holds,
+  for each Phase 5 dispatch the renumbering reads — every `code-grounder` chunk, then every pass of
+  each frame set the design pass reconciles — its **count**, a chunk's claim count as fact `chunks`
+  holds it and a design pass's the number of entries its findings list holds, which its receipt's
+  `findings:` gives, or its result where no receipt is held; and the numbers it **left**, each number
+  from 1 to its count that no finding the renumbering keeps from it carries (*A chunk's return
+  numbers no further than its claims*, below, and the `[DG#n]` renumbering). Record it once every
+  `code-grounder` return has been read back, replacing what an earlier invocation recorded, and
+  again, the design passes added, once theirs have: `fact <folder> counts --set '<the object>'`, a
+  JSON object from each dispatch's id, in the renumbering's order, to its count and the list of the
+  numbers it left — `{"p5-cg-api-1": [16, []], "p5-cg-api-2": [15, [7]], "p5-dg-checkout": [4, []]}`.
+  Like fact `chunks`, it holds this session's reading for its later steps and is never read in place
+  of reading each return back; where the run folder is unavailable, it is held for the session. A
+  dispatch **keeps** its count less the numbers it left, and its finding numbered `CG#k` takes
+  `CG#<H + R + E + k − L>`: `H` the highest `[CG#n]` id on file, `R` the number of baselines Phase 3
+  minted this run, which hold `CG#<H + 1>` to `CG#<H + R>`, `E` the findings kept by every
+  `code-grounder` dispatch before it in the renumbering's order, and `L` how many of the numbers its
+  own return left lie below `k`. A design pass's `DG#k` takes `DG#<H′ + E + k − L>` the same way,
+  `H′` being the highest `[DG#n]` id on file and `E` counted over the design passes before it.
+  Where no return leaves a number, a chunk's `CG#k` takes `CG#<H + R + (the claims of the
+  repositories before its own in repo-resolution order) + K>`, `K` being that finding's number across
+  its repository's chunks: with no `[CG#n]` on file, seven repositories of 294 claims each, and the
+  repository third in repo-resolution order, the `CG#2` its chunk 5 returned — its finding 122, after
+  four chunks of 30 — takes `CG#717`. Each dispatch's table, from each number its return kept to the
+  id that number takes, is built from these counts and that one return; and a stable number read
+  back (*Stable numbers*, below) is mapped to its id the same way — a `[CG#n]` of this run through
+  its repository's place, then its `K` and that `K`'s chunk, or, for a baseline, the repository's
+  position in repo-resolution order; a `[DG#n]` through its pass and its number there; and a
+  successor's through fact `successors` (below) — so no mapping of every finding is held.
+- **The reference checks, part by part.** The renumbering maps each dispatch's references through
+  that dispatch's own table, one return at a time (*Then map every reference*, below). *Every
+  reference resolves* (below) runs each of its two checks one part at a time over the free text it
+  checks — a saved result, read back; a block on file that a successor copies; a Phase 7 state file
+  and the results it names — and resolves each reference against the counts and the blocks on file,
+  never against a list of every finding held at once: a `[CG#n]` of this run is one from
+  `CG#<H + 1>` to the last id the counts give Phase 5's findings, or the id of a successor Phase 6
+  appends (fact `successors`, below); a `[DG#n]` of this run, one from `DG#<H′ + 1>` to the last id
+  the counts give the design passes, or such a successor's; and a finding on file, one whose block
+  `grounding/code-grounding.md` or `grounding/design-grounding.md` holds, located with `grep -n` on
+  its `id:` line and read by the orchestrator.
+- **Phase 6's judgement.** Phase 6 judges each finding on its own, reading it from its source one
+  part at a time — a chunk's or a design pass's result, a block on file located with `grep -n` on its
+  `id:` line and read with `sed -n`, a baseline as Phase 3 fixes it — and writes what it settles into
+  findings parts of at most **200** entries each (Phase 6, *The judgement is recorded*): at about 225
+  bytes an entry, 200 entries are about 45,000 bytes, and 90,000 at twice that rate. Every later step
+  that takes a finding's horizon reads it in the parts Phase 6's record names — this session's
+  `mktemp` parts, where the run folder is unavailable — its entry located with `grep -n` for its
+  stable number, never from every settlement held at once — or, where no prerequisite has a frozen decision,
+  takes `current` for every finding and reads no part. Once every finding is settled, record the
+  findings on file it supersedes with a successor, replacing what an earlier invocation recorded:
+  `fact <folder> successors --set '<the object>'`, `{"CG": [<each id>], "DG": [<each id>]}`, each list
+  in ascending order of id, `[]` where it supersedes none — the successor of the `j`-th taking
+  `CG#<H + R + E + j>`, `E` the findings every `code-grounder` dispatch kept, or `DG#<H′ + E + j>`,
+  `E` those every design pass kept, as Phase 6 assigns them. Like fact `counts`, it holds this
+  session's settling and is never read in place of Phase 6; where the run folder is unavailable, it
+  is held for the session.
+- **Phase 7's set and batches.** Phase 7 builds its set and cuts its batches one group at a time — a
+  repository's `[CG#n]` or a frame set's `[DG#n]` (Phase 7, *Batches*) — from files alone: a
+  repository's baseline as Phase 3 fixes it, its chunks' results through fact `counts`, and the
+  blocks on file pinned to it, located with `grep -n` on their `commit:` lines and read with
+  `sed -n`; a frame set's passes' results; for either, the successors fact `successors` names, with
+  Phase 6's findings parts; and the claim-list files, which give the order. A group is listed by each finding's id, stable
+  number and requirement id alone — at most its own findings, never every group's at once — and the
+  same files cut the same batches in every session.
+- **Phase 7's outcome state, in state files.** What Phase 7 decides on each verifier dispatch's
+  return is written down once it has decided it, before any later step is built from it, and read
+  back from then on, never decided again: one **state file** for each derive and each compare
+  dispatch it acts on, `scratch/p7/<its id>.yaml`. It holds `result:`, the name of the file that
+  dispatch returned as `result`, without its `.md` — `<id>.<nonce>`, which a dispatch made again
+  changes — then `findings:`, an entry for each finding this phase decided on that return, in the
+  dispatch's order: on a derive return, each one it left incomplete (Phase 7, *Retry once*); on a
+  compare return, every finding it carries; `[]` where it decided none. Each entry, in this order:
+
+  ```yaml
+  - id: <its stable number>
+    derive: <on a compare's entry only: the name, without .md, of the derive result its derived entry was taken from>
+    blind: <the own_verdict of the derive entry this return's decision rests on, or none>
+    outcome: <the outcome this phase acts on for it on this return — agree, extend, unprovable or contradict, after the reconciliation, the control normalisation, Settling and Retry once's rules — or none>
+    next: <done | retry derive | retry compare | second opinion | not verified>
+    why: <where next is a retry or not verified, or the entry acted on is still incomplete, what left it so, in Retry once's words, and, where its retry serves as its second opinion, that it does>
+    flagged: [<the position, from 1, of each own_evidence entry its compare entry flags>]
+    disputed: <true or false: whether its compare entry disputes its blind result>
+    routes: [<each of control and own_verdict that Record every route reads off its compare entry>]
+    settled: <where Settling or Retry once's rules settled it on this return, upheld or the flag the Final report names it under; omitted otherwise>
+  ```
+
+  `flagged`, `disputed`, `routes` and `settled` stand on a compare's entry only. Write it with
+  `put <folder> 'scratch/p7/<its id>.yaml' --from -`, its content in a quoted here-document, once for
+  each result: when this session acts on a return — a result its `dispatch` call reused, or a return
+  it goes on with — it reads the file at that path first, and where its `result:` names that return's
+  result, takes every finding's state from it and decides nothing again; otherwise it acts on the
+  return and writes the file, replacing one written for an earlier result of that id. A later step
+  reads a dispatch's state file only once this session has acted on, or read back, that dispatch's
+  return, so the file it reads is that return's. A return that stops the run writes none. Holding at
+  most 25 entries of a few hundred bytes each, a state file stays far within the target. **Where the
+  run folder is unavailable**, each is a `mktemp` file instead, `command mktemp -t prd-ground-p7-XXXXXX`,
+  written once in the session through a quoted here-document, its path held for the session; the
+  `mktemp` state files are removed at the run's end (Phase 11, step 5). **No state file and no
+  findings part is named in any dispatch**: each holds what a return answered.
+- **The tallies, summed from the state files.** Phase 7's part of the verifier tally and of the
+  routes' counts, and every list the Final report draws from Phase 7, are summed from the state
+  files, one group at a time, each of its files read in turn — never counted from what the session
+  held as it acted — and while those files stand: before Phase 11 closes the run folder (step 4) or
+  removes the `mktemp` ones (step 5). In each pass a finding counts by the last entry it has — its units in the order the pass's own, its retries', its
+  second opinion's and that one's retries', and within a unit a compare's entry after a derive's — and
+  a route counts it once in that pass however many of its entries carry the route: the control and
+  `own_verdict` routes where `routes` names them, the dispute route where `settled` names a dispute
+  settled `unprovable`.
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -1804,7 +1919,9 @@ finding can take. A successor Phase 7 appends is named in no input and has none.
 
 **This is the run's one mapping between stable numbers and ids, and everything else in this
 command works in ids.** Each finding keeps its stable number beside the id Phase 3, the
-renumbering below or Phase 6 assigns it. **A dispatch's input is written in stable numbers** — an entry's
+renumbering below or Phase 6 assigns it, the one worked out from the other wherever a step needs
+it and never held for every finding at once (*Bounded parts*, above, *The renumbering, from
+counts*). **A dispatch's input is written in stable numbers** — an entry's
 `id`, a `cites`, and every reference in the free text it carries, rewritten from ids in a single
 simultaneous pass as the renumbering rewrites a dispatch's — and so is each `cg_findings` part it
 attaches (*Bounded parts*, above), whether or not the run folder is open, so a run that loses its
@@ -1879,13 +1996,30 @@ moved between Phase 3 and this dispatch — stop and re-run from Phase 3 **with 
 the reason Phase 7's `PRD_GROUND_VERIFY_COMMIT_MISMATCH` row states: a pin recorded before this
 run still stands, `HEAD` has left it, and a plain re-run stops with `PRD_GROUND_NEEDS_REBASELINE`.
 
+**A dispatch that fails outright** has no status to handle: its Agent call ends in an error, or it
+leaves nothing this run can read — no result file, or an empty one, and no whole return in its reply
+(`run-dispatch` step 4) — or what it returns carries no `status` its contract names. It is never
+recorded (*Saved dispatches*), so the session that resumes the run dispatches it again. Stop once
+the other dispatches of its Agent message have returned — a dispatch that failed counts as returned
+once its call has ended:
+`PRD_GROUND_DISPATCH_FAILED: the <agent> dispatch <its id> returned nothing this run can read (<what failed>). No finding was written; re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given.`
+`<agent>` is `code-grounder`, `design-grounder` or `grounding-verifier`, `<its id>` the id *Saved
+dispatches* gives it, whether or not the run folder is open, and `<what failed>` one of *its call
+ended in an error*, *it left no result and its reply held no return* or *its return carried no
+status*. Where the agent replied — the last two — fire `emit-block` per Phase 11's
+capture-at-block invariant, since the agent broke its return contract; an Agent call that itself
+ended in an error fires none. `design-grounder`'s dispatches (below), Phase 4.5's one-claim
+re-dispatch and Phase 7's `grounding-verifier` dispatches meet one the same way.
+
 **Renumber into one BRD-wide sequence.** Each `code-grounder` instance numbers its own output from
-`CG#1` (its own contract, per dispatch) — this is per-instance, not global. Merge every dispatch's
+`CG#1` (its own contract, per dispatch) — this is per-instance, not global. Number every dispatch's
 findings — in repo-resolution order, a repository's chunks in chunk order, and each chunk's findings
-in its own order — into one contiguous `[CG#n]` sequence continuing from the
+in the order of their own numbers — as one contiguous `[CG#n]` sequence continuing from the
 highest `CG#n` already assigned this run — Phase 3's own baseline findings, which start at `CG#1`
 on a first run and continue after whatever the highest `CG#n` already on file is on any later run
-(Phase 3) — never trusting an agent's own numbers as the BRD's numbering.
+(Phase 3) — never trusting an agent's own numbers as the BRD's numbering. Each finding's id is
+worked out from counts, so no step merges every return to number one (*Bounded parts*, above,
+*The renumbering, from counts*).
 
 **A chunk's return numbers no further than its claims.** It numbers one finding per claim its
 dispatch carried, `CG#1` to `CG#s`, each number once, `s` being that chunk's claim count as fact
@@ -1899,12 +2033,14 @@ would give two findings one `K` — neither is tested against Phase 4.5's rule o
 or written, and each is reported in the Final report by its dispatch's id, its number as written
 and the requirement id its `claim` names. A return that leaves a number from `CG#1` to
 `CG#s` on no finding is reported there by its dispatch's id and the numbers it left; its findings
-keep their numbers, and a claim it returned no finding for has none at that repository on this
-run.
+keep their numbers, a claim it returned no finding for has none at that repository on this
+run, and the numbers it left are the ones fact `counts` records for it, so none takes an id
+(*Bounded parts*, above, *The renumbering, from counts*).
 
 **Then map every reference each dispatch wrote through that dispatch's own table, in one pass.**
-Renumbering gives each dispatch a table from the ids it returned to the BRD-wide ids this merge
-assigned them. A finding's free text can name another finding of the same return — an evidence
+Renumbering gives each dispatch a table from the ids it returned to the BRD-wide ids the
+renumbering assigned them, built from the counts and that one return (*Bounded parts*, above, *The
+renumbering, from counts*). A finding's free text can name another finding of the same return — an evidence
 entry's `note` or `control`'s method text (*the search named in CG#5*, *see CG#4*),
 or the dispatch's `notes` beside its findings — and a `CG#n` there names that dispatch's own
 finding, never one on file, whatever number an on-file finding carries: `code-grounder` is handed no
@@ -1916,7 +2052,7 @@ returned and never against an id this pass has already written, so that `CG#1 �
 `CG#2 → CG#3` cannot chain `CG#1` into `CG#3`; write each bracketed, `[CG#n]`, whatever form the
 agent gave it; and leave `claim` alone, which quotes the requirement as Phase 0 handed it. A
 reference the dispatch's table does not hold — an id that dispatch did not return, or one *A
-chunk's return numbers no further than its claims* left out of the merge — is never matched
+chunk's return numbers no further than its claims* left out of the numbering — is never matched
 against the findings on file, nor is one to a number that paragraph found carried twice, which
 cannot say which of the two findings it means: each is a parse failure, handled in this same pass
 as *Every reference resolves* (below) handles one, so no later check can take its number for an
@@ -2100,7 +2236,7 @@ this step. Dispatch each pass:
 Handle `status`: `OK` → collect `findings` (may be empty — agreement produces none). `INPUT_MISSING`
 / `FRAME_SET_MISSING` → should not occur; stop and name the gap if it does — save an
 `INPUT_MISSING` naming `result_path`, which is met as *Saved dispatches* says and never stops the
-run. `NO_INDEX` → this
+run. A pass that fails outright stops the run as *A dispatch that fails outright* (above) says. `NO_INDEX` → this
 frame set cannot be reconciled without an index file; report it and skip that directory rather
 than guessing at frame identity — and name the repair, `/workflows-core:frames <this run's KEY>`,
 which writes the index and lets a re-run ground the set. `STALE_INDEX` → the index is there and
@@ -2117,7 +2253,14 @@ Phase 8's census then records it `skipped: no index` where any of its passes ret
 and otherwise `skipped: stale index`. Renumber into one BRD-wide `[DG#n]` sequence the same way as
 `[CG#n]` above, continuing from the highest `DG#n` already on file — the frame sets in the order
 `sets` printed them, a split frame set's class-1 pass first and then its chunk passes in chunk
-order, each pass's findings in its own order — each pass's references mapped through its own table
+order, each pass's findings in the order of their own numbers — each id worked out from each pass's
+count, the entries its findings list holds, as its receipt's `findings:` gives them, or its result
+where no receipt is held (*Bounded parts*, above, *The renumbering, from counts*). A pass's return numbers no further than its count, each
+number once: a finding it numbers above its count, or with a number an earlier finding of the same
+return already carries, is a parse failure, handled as *A chunk's return numbers no further than
+its claims* handles one — given no number, never carried into Phase 6 or 7 or written, and reported
+by the pass's id, its number as written and its `claim` — and a number this leaves on no finding
+takes no id. Each pass's references are mapped through its own table
 in a single simultaneous pass of its own and written bracketed, where a `DG#n` names that pass's
 own finding and a `CG#n` names one of the findings its `cg_findings` parts hold, by the stable
 number it was handed under, read back to its id in the same pass (*Stable numbers*, above). A
@@ -2128,10 +2271,12 @@ a `[CG#n]` of this phase's merged set — or, under `--no-code`, one on file —
 to a `code-grounder` dispatch, since the design pass is dispatched only once every code dispatch
 above has been renumbered.
 
-**Record which frame set each `[DG#n]` came from** as you merge — the dispatch that produced it
+**Record which frame set each `[DG#n]` came from** as you number it — the dispatch that produced it
 names exactly one `frame_set_dir`, as its saved id names its frame set, and Phase 7 hands that same directory back to
 `grounding-verifier` so it can re-derive a design-only finding at all. Recovering the association
-after the merge would mean guessing; carrying it forward costs nothing.
+after the numbering would mean guessing; carrying it forward costs nothing. Fact `counts` carries
+it (*Bounded parts*, above): a `[DG#n]` this phase numbered came from the pass whose ids hold its id, and its
+frame set is the one *The frame sets on disk* lists whose id form that pass's id carries.
 
 A `design-grounder` `notes` entry naming a class-4 gap it deferred for lack of a settling
 `[CG#n]` is carried into the final report verbatim, its references as the renumbering wrote them — it is a real, actionable gap, not noise.
@@ -2144,7 +2289,9 @@ each evidence entry's `note`, `control`'s method text, `prerequisite` and `notes
 grounder, a verifier or this run wrote it, and whatever this run copies from a block on file into
 a successor — and resolve it against this run's findings and the blocks on file, parsed by
 `workflows-core:grounding-format` §2.1's reading rule — a grounder's own references name BRD-wide
-ids by then, the renumbering above having mapped them. Write each reference that resolves
+ids by then, the renumbering above having mapped them. Each check reads that text one part at a
+time and resolves each reference against the counts and the blocks on file, never against a list
+of every finding (*Bounded parts*, above, *The reference checks, part by part*). Write each reference that resolves
 bracketed. **One that resolves to neither is a parse failure**, as is one the renumbering found its
 dispatch's table does not hold, or one naming a number its return carried twice: report it in the Final report by the id of the finding that carries
 it, or, in a dispatch's `notes`, which belong to no finding, by the repository or frame set that
@@ -2159,7 +2306,9 @@ already holds is not read: it is an earlier run's record, which this run leaves 
 Every finding leaves Phase 5 as `horizon: current`, with no `prerequisite` — both grounders return
 it so, by their own contracts: an agent grounding one claim against one repository or frame set is
 handed no other BRD's decisions, so the horizon is never its to set. This phase is where
-prerequisite awareness — Phase 4's readiness block — is applied across the whole finding set:
+prerequisite awareness — Phase 4's readiness block — is applied across the whole finding set, one
+finding at a time, each read from its source in bounded parts (*Bounded parts*, Phase 5, *Phase 6's
+judgement*):
 
 For each finding, and for each declared prerequisite whose decisions Phase 4 found **frozen**:
 read the frozen decision text and judge whether it directly determines this finding's claim once
@@ -2183,7 +2332,7 @@ than left to look like nothing was checked.
 finding as an earlier one did rather than judging it again, which could come out otherwise and
 change which findings Phase 7 verifies, and under which numbers (`workflows-core:run-folder` §3).
 The record is `scratch/phase6.json`, named by fact `phase6` as a path relative to the run folder:
-one JSON object holding `decisions` — for each prerequisite with a frozen decision, by key, every
+one JSON object holding `generation`, a whole number counted from 1, `decisions` — for each prerequisite with a frozen decision, by key, every
 file Phase 4 read its frozen set from, which is its `decisions.md` and each file under its
 `interview/` (the round records that tell a torn write, Phase 4 step 3), each by its path relative
 to `$SPECS_PATH` and its blob — `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<its path>"`,
@@ -2195,21 +2344,41 @@ files `<default-ref>` holds, `entry <n> of <default-ref>'s listing of <P>'s file
 counting from 1, among the names that listing prints — `<P>` that `interview/`
 folder's path, with no blob, since no command is built from its name and no round record is so
 named — and
-`findings`, one entry per finding judged: its stable number (Phase 5; a `[DG#n]`'s with its frame
-set), its `claim` as it stands, and what was settled, `current` or `will-change` with the
-`prerequisite` written. Before judging, read fact `phase6`. **The record holds** where the fact is
-set, its file reads as one JSON object, and its `decisions` equal what Phase 4 read this session:
-then a finding whose stable number and `claim` both match an entry takes that entry's settlement and
-is not judged, and every other finding is judged as above. Where the record does not hold, every
-finding is judged. Then `log <folder> 'p6-record'` — an exit 9 stops the run (Phase 0 step 10,
-*Taken over*) before a session another one has taken over writes over the owner's record — and
-write the object back, `decisions` as read this session and, as `findings`, the entries the record
-held and the ones added where it held, and only this session's where it did not, so that no
-judgement made against other decisions stands under these: through a quoted here-document,
-`cat > "<folder>/scratch/phase6.json" <<'RUN_FOLDER_EOF'` (a delimiter the text does not contain,
-`mkdir -p "<folder>/scratch"` first); then `fact <folder> phase6 --set 'scratch/phase6.json'`.
-A class-4 `[DG#n]` is in no entry: it takes what its cited `[CG#n]` is settled at. Where no
-prerequisite has a frozen decision, there is nothing to judge and nothing to record.
+`findings`, the paths of the record's **findings parts**, each relative to the run folder, in their
+order. A findings part is a JSON list holding one entry on each line, at most **200** of them
+(*Bounded parts*, Phase 5, *Phase 6's judgement*), each one finding judged: its stable number
+(Phase 5; a `[DG#n]`'s with its frame set), its `claim` as it stands, and what was settled,
+`current` or `will-change` with the `prerequisite` written. Before judging, read fact `phase6`.
+**The record holds** where the fact is set, its file reads as one JSON object holding a whole
+number as `generation` and a list of paths as `findings`, and its `decisions` equal what Phase 4
+read this session: then each part it names that reads as a JSON list gives its entries, and a
+finding whose stable number and `claim` both match an entry takes that entry's settlement and is
+not judged — the entry located in the parts with `grep -n` for its stable number — and every other
+finding is judged as above. **A part the record names that is missing, or does not read as a JSON
+list, gives no entry**: the findings its entries settled match none, and are judged again as any
+finding no entry matches is, against this session's decisions, which are the record's, so the run
+neither stops for a lost part nor takes a settlement it cannot read. Where the record does not
+hold, every finding is judged. Then `log <folder> 'p6-record'` — an exit 9 stops the run (Phase 0
+step 10, *Taken over*) before a session another one has taken over writes over the owner's record
+— and, where this session judged any finding, write its entries as new parts, each with
+`put <folder> 'scratch/phase6/<g>-<n>.json' --from -`, its content in a quoted here-document: `<g>`
+one more than the `generation` of the file fact `phase6` names, where that file reads as one JSON
+object holding one — whether or not the record held, so a new part never lands on a path a record
+that can still be read names — and 1 otherwise, and `<n>` its place among this session's new parts,
+counted from 1, each holding at most 200 entries, in the order judged. Then write the record back,
+`generation` `<g>`, `decisions` as read this session and, as `findings`, the paths of the parts the
+record named that gave entries, in their order, then the new parts, where it held, and only the new
+parts where it did not, so that no judgement made against other decisions stands under these:
+through a quoted here-document, `cat > "<folder>/scratch/phase6.json" <<'RUN_FOLDER_EOF'` (a
+delimiter the text does not contain, `mkdir -p "<folder>/scratch"` first); then
+`fact <folder> phase6 --set 'scratch/phase6.json'`. A class-4 `[DG#n]` is in no entry: it takes
+what its cited `[CG#n]` is settled at. Where no prerequisite has a frozen decision, there is
+nothing to judge and nothing to record. **Where the run folder is unavailable**, nothing is recorded
+for a later session, and this session's entries are written in parts all the same, each a `mktemp`
+file, `command mktemp -t prd-ground-phase6-XXXXXX`, written once in the session through a quoted
+here-document, its path held for the session, so that a later step reads a finding's horizon there
+and never holds every settlement (*Bounded parts*, Phase 5); the `mktemp` parts are removed at the
+run's end (Phase 11, step 5).
 
 **That case is ordinary, and it is no longer the *only* case.** A prerequisite's `decisions.md` is
 written by `/product-workflows:brd-interview` (its register phase) and gains its `[CD#n]` records from
@@ -2245,7 +2414,8 @@ put a second rule's write on a block that rule retires:
 - the on-file block takes `verdict: SUPERSEDED`, its verdict written as `prior_verdict`, every
   other field as it stood on file, and a one-line note naming its successor;
 - a successor is appended with the next free id in its prefix — after every id Phase 3 and Phase 5
-  assigned, in the order of the ids superseded — carrying the block's `claim`, `commit`,
+  assigned, in the order of the ids superseded, which fact `successors` records (*Bounded parts*,
+  Phase 5, *Phase 6's judgement*) — carrying the block's `claim`, `commit`,
   `altitude`, `verdict`, `evidence` and `control`, and on a `[DG#n]` its `class` and `cites`, with
   the new `horizon` and `prerequisite`, `consumed_by: none`, and the note `supersedes [CG#n]` (or
   `[DG#n]`). It carries no `outcome`: this invocation produced it, so it is an **own-run** finding
@@ -2277,9 +2447,11 @@ be decided (`/product-workflows:brd-interview`, *A decision the re-grounding mov
 **First, check every reference** (Phase 5, *Every reference resolves*) over the blocks this run
 holds now, Phase 6's successors among them, before any dispatch below.
 
-**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them: a `--rebaseline` pass supersedes them in Phase 8. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check.
+**The set.** Phase 7 verifies **every** finding this run holds — Phase 3's baseline `[CG#n]` findings, freshly-merged Phase 5 claim findings, the successors Phase 6 appended for a moved horizon, and **the on-file findings this run re-checks, which are exactly these**: every `[CG#n]` already on file that does not read `SUPERSEDED` and whose `commit` equals the recorded pin of a repository whose `HEAD` still matched it in Phase 3, **and that no `grounding/baselines.md` entry records** (a claim finding, never an earlier baseline) — on a plain re-run and a `--rebaseline` pass alike, `provenance: inherited` (below), and none under `--no-code` (below) — **and never an on-file `[DG#n]`**, which no run of this command re-checks. A moved repository's on-file findings are not among them: a `--rebaseline` pass supersedes them in Phase 8. Nor is any earlier baseline finding — each `[CG#n]` an earlier `grounding/baselines.md` entry records, never one matched out of a `claim`. An unmoved repository's is one Phase 8 supersedes (*Supersede the earlier baselines*) for the fresh one Phase 3 minted it, as it does for every repository it pins on any run but `--no-code`, so re-deriving it would spend an Opus pass on a block retired in the same run; and any other repository's is pinned where no repository this run found unmoved stands (Phase 3, *No two repositories share a pin*), so it was never this run's to re-check. The set is built one group at a time — a repository's
+`[CG#n]`, a frame set's `[DG#n]` (*Batches*, below) — from files, never held whole (*Bounded parts*,
+Phase 5, *Phase 7's set and batches*).
 
-**Batches.** Cut the set into batches before dispatching anything:
+**Batches.** Cut each group into batches before dispatching any of its findings, from those files:
 
 - A `[CG#n]` batches with the other `[CG#n]` of the same repository. A finding this run produced belongs to the repository it was produced for — a claim finding to the one its Phase 5 dispatch was made against, whichever of that repository's chunks it carried, a baseline to the repository Phase 3 pinned it for. `grounding/code-grounding.md` records no repository for a claim finding — `workflows-core:grounding-format` §2 gives the record no such field, and Phase 8 writes no section per repository — so an on-file `[CG#n]`, or a Phase 6 successor of one, belongs to the repository Phase 3 found unmoved whose recorded pin equals its `commit`, of which there is exactly one (Phase 3, *No two repositories share a pin*); a class-4 `[DG#n]`'s repository pair is read the same way, from the `[CG#n]` it cites.
 - A `[DG#n]` batches with the other `[DG#n]` of the same frame set — the one Phase 5 recorded for it, or for a Phase 6 successor the frame set Phase 8's placement puts its superseded block in. A class-4 `[DG#n]` carries, beside its frame set, the repository and commit of the `[CG#n]` it cites, so one frame-set batch may hold several repository pairs.
@@ -2419,7 +2591,7 @@ to the verifier**: it decides which `contradict` branch below writes — an in-p
 supersession — and the derive step, which never sees a finding's answer, searches an inherited
 finding exactly as hard as any other without being told which it is.
 
-**Act on `status` first — an `outcome` is acted on only where a compare entry reads `status: OK`, or `status: INCOMPLETE` and carries one (*Retry once*, below).** Each return carries a **batch** `status` and, on `OK`, a `status` per finding. Every batch status other than `OK`, and a finding's `INPUT_MISSING`, is a refusal, not a verdict: no outcome was produced, and a finding carrying no outcome is not evidence and blocks `/brd-split` for as long as it stays on file (`workflows-core:grounding-format` §8). So none of them may be shrugged off and none may be written. An `INCOMPLETE` compare entry is not a refusal: it carries an outcome where only the blind verdict's own control was missing and none where there was no usable blind result, and *Retry once* settles it.
+**Act on `status` first — an `outcome` is acted on only where a compare entry reads `status: OK`, or `status: INCOMPLETE` and carries one (*Retry once*, below).** Each return carries a **batch** `status` and, on `OK`, a `status` per finding. Every batch status other than `OK`, and a finding's `INPUT_MISSING`, is a refusal, not a verdict: no outcome was produced, and a finding carrying no outcome is not evidence and blocks `/brd-split` for as long as it stays on file (`workflows-core:grounding-format` §8). So none of them may be shrugged off and none may be written. An `INCOMPLETE` compare entry is not a refusal: it carries an outcome where only the blind verdict's own control was missing and none where there was no usable blind result, and *Retry once* settles it. **What this phase decides on each derive and compare return below — an outcome, a flagged entry, a retry, a second opinion, a settlement — is written to that dispatch's state file before any later step is built from it, and a return a later session acts on again takes its state from that file, decided nothing again** (*Bounded parts*, Phase 5, *Phase 7's outcome state, in state files*).
 
 **Batch statuses**, from either dispatch:
 
@@ -2433,6 +2605,7 @@ finding exactly as hard as any other without being told which it is.
   Where the agent named a claim-list file, the message reads `named <file>, a claim-list file holding more than claims` in place of `carried <field> on <finding-id>`.
 - **`INPUT_MISSING`** — a batch anchor was absent, a claim-list file its `inventory_paths` names could not be read, a `[CG#n]` batch named more than one commit, or `mode` was absent or unrecognised. (One naming `result_path`, which the agent could not write, is none of these: it is met as Phase 5's *Saved dispatches* says, and stops nothing.) Stop, quoting what the agent named, and fire `emit-block` as above (most often a `[DG#n]` batch sent without its `inventory_paths` — or naming a claim-list file the agent could not read — or without its `frame_set_dir`: the claim list first, because its omission is the one that made a class-1 finding permanently unverifiable).
 - **`REPO_MISSING` / `FRAME_SET_MISSING` / `NO_INDEX` / `STALE_INDEX`** — the source this batch rests on is gone or unusable (a repository unmounted mid-run, a frame set removed or exported without an index since it was ground). Stop, naming the batch's findings and the path the agent reported — and the command that resolves it: on `NO_INDEX` that is `/workflows-core:frames <this run's KEY>`, then re-run this command. **On `STALE_INDEX` it is not** — the index is there and its descriptions are intact; the frames are gone. Re-running `/frames` on an empty directory writes nothing (`workflows-core:grounding-format` §6.2 step 6 forbids it), so naming it would send the operator to a no-op. Name the missing frames instead: restore them to the directory, then re-run this command — and `/frames` only if the set changed while they were away.
+- **No status at all — the dispatch failed outright** (Phase 5, *A dispatch that fails outright*): its Agent call ended in an error, it left nothing this run can read, or what it returned carries no batch `status`. That is no incomplete return: no finding of the batch has an entry, and the batch has no answer this phase could act on, as under any batch status but `OK`, so it is met as those are, by a stop, never by *Retry once* — as `code-grounder` and `design-grounder` dispatches that fail outright are. Stop as Phase 5's rule says, with `PRD_GROUND_DISPATCH_FAILED`. Nothing is recorded for it, and it writes no state file, so the session that resumes the run dispatches it again under the same id. **So the waits *Retry once* and *The second opinion* (below) state stay defined**: a dispatch counts as returned once its call has ended, a failed one too, and no retry or second-opinion dispatch is built after a dispatch it waits on has failed, since the run stops at that dispatch's Agent message; each wait closes, in the session that resumes the run, on the return of the dispatch made again.
 
 **Finding statuses:**
 
@@ -2440,7 +2613,7 @@ finding exactly as hard as any other without being told which it is.
 - **`INPUT_MISSING`** — this command's dispatch was short a field that finding's row requires (most often a `[DG#n]` sent without its `class`). Stop, quoting the field and row the agent named, and fire `emit-block` as above.
 - **`INCOMPLETE`** (compare), **no entry**, a **blank `own_evidence`** (one citing a repository's prose file counts, Phase 4.5), an **all-flagged result no second opinion weighs** (*Blind evidence the comparison found false*, above — read after the two normalisations below; a disputable `contradict` whose every entry its compare entry flags is a dispute, never incomplete, and a second opinion's own entry is *Settling*'s), a compare echo that **differs** from the derive return (in `own_verdict`, an `own_evidence` entry's `path` or `lines`, or `own_control`'s result, as defined above — never in a reworded note, `notes`, key order or formatting), or a **faulty false-evidence list** (*Blind evidence the comparison found false*, above) — incomplete; *Retry once*, below.
 
-**Retry once.** Re-dispatch every incomplete finding once, through the step that failed. A finding left incomplete by its derive return — missing from it, or with a blank `own_evidence` — is not sent in that batch's first compare dispatch: it goes straight to a fresh derive dispatch and then a compare dispatch. A finding its compare return marked `INCOMPLETE` gets the same, a fresh derive dispatch and then a compare dispatch, whatever else its entry shows; any other finding — one missing from a compare return, or whose compare echo differed, or whose compare entry carried a faulty false-evidence list — gets a fresh compare dispatch over its existing derive entry; and an all-flagged result no second opinion weighs, in neither case, gets a fresh derive dispatch and then a compare dispatch. **Where the entry marked `INCOMPLETE` carries an `outcome`, its only gap the blind verdict's own control (by the test the first rule below states), and disputes a blind result whose outcome, after the two normalisations below, is a disputable `contradict`** (*Which entries are disputable*, below), its retry — dispatched, saved and counted as a retry — is that finding's second opinion: *Settling* weighs the first blind verdict against the retry's, exactly as it weighs a second opinion's, and no other second opinion is dispatched for that finding in that unit (*The second opinion* and *Settling*, below). Retries go out in batches cut at the cap *Batches* states, per group (repository or frame set) and per step, each holding its findings in the order *Batches* gives them within their group, and cut in that order: a retry derive dispatch carries only the findings that need a fresh derive, and a retry compare dispatch carries those that need only a fresh compare, over their existing derive entries, together with those whose fresh derive has returned — so a finding that needs only a compare is never re-derived. A retry derive dispatch is built only once every dispatch of its group in its unit (below) but the unit's retries has returned, and a retry compare dispatch only once every retry derive dispatch of its group in that unit has returned as well, so each retry holds the same findings in every session. **One retry per finding in each verification pass and in each second opinion, never more.** The first pass, the class-4 sweep's (below) and a second opinion on a disputed `contradict` (below) are each a unit of their own, and a finding gets at most one retry in each. The sweep re-verifies a finding whose cited `[CG#n]` changed, so a finding it dispatches gets its own single retry there, whether or not the first pass retried it; and a second opinion is not a retry, so its own derive and compare dispatches get one retry of their own — save the retry that serves as a second opinion (above), which is both its unit's one retry and that finding's second opinion, and so takes no retry of its own. A finding still incomplete after its retry in that unit falls to the rules below, in this order:
+**Retry once.** Re-dispatch every incomplete finding once, through the step that failed. A finding left incomplete by its derive return — missing from it, or with a blank `own_evidence` — is not sent in that batch's first compare dispatch: it goes straight to a fresh derive dispatch and then a compare dispatch. A finding its compare return marked `INCOMPLETE` gets the same, a fresh derive dispatch and then a compare dispatch, whatever else its entry shows; any other finding — one missing from a compare return, or whose compare echo differed, or whose compare entry carried a faulty false-evidence list — gets a fresh compare dispatch over its existing derive entry; and an all-flagged result no second opinion weighs, in neither case, gets a fresh derive dispatch and then a compare dispatch. **Where the entry marked `INCOMPLETE` carries an `outcome`, its only gap the blind verdict's own control (by the test the first rule below states), and disputes a blind result whose outcome, after the two normalisations below, is a disputable `contradict`** (*Which entries are disputable*, below), its retry — dispatched, saved and counted as a retry — is that finding's second opinion: *Settling* weighs the first blind verdict against the retry's, exactly as it weighs a second opinion's, and no other second opinion is dispatched for that finding in that unit (*The second opinion* and *Settling*, below). Retries go out in batches cut at the cap *Batches* states, per group (repository or frame set) and per step, each holding its findings in the order *Batches* gives them within their group, and cut in that order: a retry derive dispatch carries only the findings that need a fresh derive, and a retry compare dispatch carries those that need only a fresh compare, over their existing derive entries, together with those whose fresh derive has returned — so a finding that needs only a compare is never re-derived. A retry derive dispatch is built only once every dispatch of its group in its unit (below) but the unit's retries has returned, and a retry compare dispatch only once every retry derive dispatch of its group in that unit has returned as well, each with its state file written, and the findings each retry carries are read from those state files (`next`, *Bounded parts*, Phase 5), so each retry holds the same findings in every session. **One retry per finding in each verification pass and in each second opinion, never more.** The first pass, the class-4 sweep's (below) and a second opinion on a disputed `contradict` (below) are each a unit of their own, and a finding gets at most one retry in each. The sweep re-verifies a finding whose cited `[CG#n]` changed, so a finding it dispatches gets its own single retry there, whether or not the first pass retried it; and a second opinion is not a retry, so its own derive and compare dispatches get one retry of their own — save the retry that serves as a second opinion (above), which is both its unit's one retry and that finding's second opinion, and so takes no retry of its own. A finding still incomplete after its retry in that unit falls to the rules below, in this order:
 
 - **A compare entry marked `INCOMPLETE` whose only gap is the blind verdict's own control** — one that carries an `outcome` and is in no other state the `INCOMPLETE` bullet of *Finding statuses* lists: its echo matches the derive return, its `own_evidence` is not blank, its false-evidence list is not faulty, and it is not an all-flagged result no second opinion weighs — is acted on through the reconciliation, the control normalisation and the second opinion below, never around them — a second opinion's own entry, the retry that serves as one included, through the reconciliation alone, since the control normalisation forces nothing on it (*The second opinion*, below), and then by *Settling*. The finding takes the outcome those steps leave, *Settling*'s wherever a dispute takes it there. Where that outcome is `agree`, `extend` or `unprovable` — an `unprovable` *Settling* gives included, which writes neither blind result — the finding proceeds — the record keeps the original's control, which compare ran, and the `unprovable` branch keeps the finding's verdict and control unchanged, so the missing blind control never reaches the record — and the Final report notes it. Where it is `contradict`, the *incomplete return* branches under `contradict` below apply (an own-run finding stops the run with `PRD_GROUND_VERIFY_INCOMPLETE`; an on-file one writes nothing and is reported not verified by this run) wherever that `contradict` is written from this entry's own returns. One *Settling* upholds is written from the second opinion's returns instead, so where this entry raised the dispute and the second opinion's own entry carries its control, this rule neither stops the run nor leaves the finding unverified. A `missing` control, or a `failed` one on a verdict other than `NOT-PROVABLE`, still normalises the outcome to `contradict`, and the `contradict` branches then apply — on every entry but a second opinion's, which that normalisation never reaches (*The second opinion*, below).
 - **An all-flagged result no second opinion weighs, still one after its retry, on any outcome but a `contradict` the control route forced** — an `agree`, an `extend`, an `unprovable`, or a `contradict` no control forced whose `own_verdict` is the finding's own verdict, its compare entry in no other state the `INCOMPLETE` bullet of *Finding statuses* lists, save the blind verdict's own control where it is marked `INCOMPLETE` and carries an `outcome` — settles `unprovable`, on an own-run finding and an on-file one alike: the finding keeps its `verdict`, `evidence` and `control`, nothing of either blind result is written, and it takes the `unprovable` branch below. An own-run finding does not stop for it. The Final report flags it **verification inconclusive — every entry of the blind re-derivation's evidence was found false**, naming the retry's blind verdict and every entry the retry's compare entry flagged. Its record's `notes` state that verdict and that no entry of its evidence held, and nothing else but the retry line *A retry that replaces a usable blind verdict keeps both* (below) allows.
@@ -2514,13 +2687,14 @@ instead:
   dispatch is and on the same `model:` (under §10, `run_flags.enforced_model`). Batch disputed
   findings per group (repository or frame set) under the cap *Batches* states, as retries are, a
   derive dispatch built only once every dispatch of its group in the pass its disputes came from, that pass's retries
-  included, has returned, and a compare dispatch only once every second-opinion derive dispatch of its group has. Its
+  included, has returned, and a compare dispatch only once every second-opinion derive dispatch of its group has, each
+  with its state file written, the disputed findings read from those state files (`next`, *Bounded parts*, Phase 5). Its
   returns take *Retry once* — save the retry that serves as one, already its unit's one retry — and the `own_verdict` reconciliation above like any other. The control
   normalisation forces nothing on them: the original's control is the one the first compare ran,
   it gives the same result on every run, and on a disputable entry it forced no `contradict` — so
   the settling below is the one path such a finding takes.
 - **Settling**, by the two blind verdicts — the first derive's `own_verdict` and the second opinion's, each
-  the retry's where a retry's fresh derive replaced that derive (*Retry once*, above); where the retry itself serves as the second opinion, the first verdict is the one that retry was dispatched for, which it never replaced, and the second is the retry's:
+  the retry's where a retry's fresh derive replaced that derive (*Retry once*, above); where the retry itself serves as the second opinion, the first verdict is the one that retry was dispatched for, which it never replaced, and the second is the retry's — each read from the `blind` its state file records, and the settlement written in the state file of the compare dispatch whose return *Settling* acts on (*Bounded parts*, Phase 5):
   - **They agree** → that verdict stands — save where none of the second opinion's evidence is left to write, as this bullet goes on to say — and the finding takes the `contradict` branch below as any
     other does, on the second opinion's returns: `own_verdict`, `own_evidence` and `own_control`
     from its derive entry, `notes` and the entries it flags from its compare entry. **Where that compare entry flags every entry of the second opinion's `own_evidence`**, the `contradict` would write an empty evidence list, which none ever does (*Blind evidence the comparison found false*, above): normalise the outcome to `unprovable` instead — the finding keeps its original `verdict`, `evidence` and `control` and takes the `unprovable` branch below — and the Final report flags it **verification inconclusive — every entry of the second blind re-derivation's evidence was found false**, naming the verdict both blind derives reached and every entry each compare entry flagged. Its record's `notes` state that verdict, the first compare's reason for disputing and that no entry of the second's evidence held, and nothing else but the retry line *They differ* (below) allows. **Otherwise, where that compare entry itself disputes its blind result**, by the test *Which entries are disputable* opens with, the finding still stands — there is one second opinion per finding per pass — and the Final report lists it as **upheld, still disputed by the comparison**; the record's `notes`, that compare entry's, say why.
@@ -2542,7 +2716,9 @@ instead:
 - **The dispute route** fires on every dispute settled `unprovable`: every disputed `contradict` *Settling* normalised to `unprovable`, and every all-flagged result no second opinion weighs that *Retry once* settled `unprovable` after its retry.
 - **The evidence-check route** fires on every `contradict` and `extend` Phase 8 settles `unprovable` because not one place its block cites is there (Phase 8, point 5) — an own-run `contradict` the control route forced, which Phase 8 writes `NOT-PROVABLE`, among them, and never an on-file one it leaves not verified by this run — the one route read off that check's result rather than off a return's fields, which carry nothing of it — and counts in the pass whose outcome it settles.
 
-Report them in the Final report's verifier tally — the count on each route, then one line for each entry a route fired on, naming the finding by id and the entry as the first pass's, the class-4 sweep's or a second opinion's — on the dispute route, the entry that raised the dispute, or, for an all-flagged result *Retry once* settled, its retry's; on the evidence-check route, the entry whose outcome Phase 8 settled — with that entry's outcome as returned, the finding's verdict, that entry's `own_verdict` and every route that fired on it — and every dispute the run raised beside them, as the Final report lists them: each disputed `contradict` *Settling* settled, by finding id, with both blind verdicts, every entry its first compare entry flagged, and whether *Settling* upheld the `contradict` — **upheld, still disputed by the comparison** where the second opinion's own compare entry disputed it again — or normalised it to
+Each compare entry's state file records the routes read off it and the settlement the dispute route reads (`routes`, `settled`), and every route but the evidence-check route is counted, and reported below, from those files, never from what the phase held as it acted (*Bounded parts*, Phase 5, *The tallies, summed from the state files*).
+
+Report the routes in the Final report's verifier tally — the count on each route, then one line for each entry a route fired on, naming the finding by id and the entry as the first pass's, the class-4 sweep's or a second opinion's — on the dispute route, the entry that raised the dispute, or, for an all-flagged result *Retry once* settled, its retry's; on the evidence-check route, the entry whose outcome Phase 8 settled — with that entry's outcome as returned, the finding's verdict, that entry's `own_verdict` and every route that fired on it — and every dispute the run raised beside them, as the Final report lists them: each disputed `contradict` *Settling* settled, by finding id, with both blind verdicts, every entry its first compare entry flagged, and whether *Settling* upheld the `contradict` — **upheld, still disputed by the comparison** where the second opinion's own compare entry disputed it again — or normalised it to
 `unprovable`, under the flag *Settling* gives that case; every `contradict` the control route forced whose compare entry disputed its blind result, save an all-flagged result no second opinion weighs, which is incomplete; every all-flagged result *Retry once* settled `unprovable`, under the flag it gives; every other dispute on an outcome this phase acted on, as **still disputed by the comparison**; and, among the retries, every result a retry replaced whose compare entry disputed it. A normalisation that happens silently is indistinguishable from an agent that never
 disagreed, which is the state this step exists to make visible.
 
@@ -2681,7 +2857,11 @@ Phase 5 produced it**: Phase 5 hands `design-grounder` only its own merged `[CG#
 held class-4 finding Phase 6 appended as a successor cites the on-file `[CG#n]` its superseded block
 cited, which this phase never rewrites in place either. **So a `--no-design` run, which produces no
 class-4 finding in Phase 5, gives the sweep nothing to do**; every class-4 finding such a run
-leaves standing on a superseded `[CG#n]` is Phase 8's cascade's.
+leaves standing on a superseded `[CG#n]` is Phase 8's cascade's. **The `[CG#n]` this phase rewrote
+are read from the state files** of the `[CG#n]` groups' first pass — each own-run finding whose last
+entry there acts on `contradict` — and the `cites` of each class-4 finding Phase 5 produced from
+its pass's result, one frame set at a time (*Bounded parts*, Phase 5, *Phase 7's outcome state, in
+state files*).
 
 **Every finding the sweep re-dispatches carries the `frame_set_dir` its own Phase 5 dispatch named** (Phase 5, *Record which frame set each `[DG#n]` came from*), so every one whose cited `[CG#n]` this phase rewrote can be re-derived rather than retired: batch them by frame set, under the cap *Batches* states and in the order *Batches* gives them, and dispatch each batch through both steps again — `mode: derive`, then `mode: compare` with `cited` carrying the rewritten `[CG#n]` — with the same `model:` as the first dispatches (under §10, `run_flags.enforced_model`), and act on the returned outcomes as above — the own-run branch, since a held finding is not on file — *Retry once* and the second opinion on a disputed `contradict` included: each finding the sweep dispatches gets one retry, and at most one second opinion, of its own in this pass, whether or not the first pass gave it either, and one still incomplete after that retry falls to *Retry once*'s rules on their own-run side.
 
@@ -3568,7 +3748,9 @@ the rule is what binds: a Phase 0 stop added later is covered by it without bein
 7's `INPUT_MISSING` and `INPUT_UNBLIND` (`PRD_GROUND_VERIFY_UNBLIND`), which are this command getting its own dispatch contract wrong, and
 `PRD_GROUND_VERIFY_INCOMPLETE`, which is the verifier getting its return contract wrong, and
 `PRD_GROUND_DOC_EVIDENCE` (Phase 4.5), which is `code-grounder` getting its evidence contract wrong: all four do
-fire `emit-block`. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines. `PRD_GROUND_RUN_TAKEN_OVER` never fires it: another session owning the run is no plugin gap, and that stop writes nothing (Phase 0 step 10).
+fire `emit-block`. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines. `PRD_GROUND_DISPATCH_FAILED` (Phase 5, *A dispatch that fails outright*) fires it
+where the agent replied and broke its return contract, and not where its Agent call itself ended in
+an error, which is the environment's halt. `PRD_GROUND_RUN_TAKEN_OVER` never fires it: another session owning the run is no plugin gap, and that stop writes nothing (Phase 0 step 10).
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing — save as *Guarded* (below) has `workflows-core:feedback-emission` loaded for the report's kind. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
@@ -3630,7 +3812,7 @@ run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
    `close` exits 9 — another session took the run over at its end — print the `NOTE:` the entry
    point names and end the run there: no step 5, since nothing more is written once another
    session owns the run (`workflows-core:run-folder` §2), and no Final report.
-5. **Commit session artifacts (terminal).** First, where this run holds claim-list files or `cg_findings` parts that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; those in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
+5. **Commit session artifacts (terminal).** First, where this run holds claim-list files, `cg_findings` parts, Phase 6's findings parts or Phase 7's state files that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; those in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<BRD-KEY> Add dev-workflows session artifacts (/prd-ground)` with no `Co-Authored-By` trailer, and pushes the branch Phase 9's handoff created per §4 step 5. NEVER touches a code repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the run; skips entirely when the run
    carries `specs_git: blocked` or `specs_git: misrooted`, re-emitting that notice. Hold its §6 outcome line for the final
