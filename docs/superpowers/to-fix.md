@@ -133,11 +133,6 @@ The first items here were found by the 2026-10-15 review or its re-review (line 
 
 - **TAIL-G1 — the end-of-run sequence, shared: session maintenance, feedback, follow-ups, the cost entry and the resume pointer.** Every command repeats its own wrapper around these members, as it did around the git steps GIT-G1 shares (`docs/superpowers/specs/2026-11-08-git-g1-shared-specs-git-design.md` §2). The next track after GIT-G1, reusing its skill: a command assigns each stop a tail profile, and the skill runs that profile's members in order with the inputs only the command has — its report, its follow-up items, its cost labels. Decided with the maintainer on 2026-11-08 to keep it out of GIT-G1, not to keep the duplicates. It follows GIT-G1 Part 3 (the maintainer, 2026-11-13), and takes MIDRUN-LATEWRITE (*From GIT-G1 Part 2a*, below) with it: a script that makes the tail's writes can record which run made each.
 
-- **SH-AT — session-hygiene could date records by their instant.** Found by D50 (`docs/superpowers/specs/2026-11-12-d50-same-day-ordering-design.md` §2, a non-goal). Owner: `workflows-core`, `session-hygiene` and its generated `reference-parts/session-hygiene/resume-pointer.md` (`scripts/reference-parts.py`). Priority: the maintainer's to schedule.
-  - **The case.** The resume pointer's settle rule (`session-hygiene` §1, around lines 151–168 and 223–250) dates an `implementation.md` block, or a `_conformance.md` by its `Run:` line, by its heading's day first. A record of the waiting datetime's own day it dates by the commit `git blame` names for that line.
-  - **What would improve it.** The `at:` and `At:` instants that `workflows-core` 1.85.0 and `dev-workflows` 4.63.0 add — a block's `at:` (`workflows-core:implementation-format` §1) and a conformance record's `At:` (`dev-workflows:conformance-format` §2) — would make that dating exact, to the second in UTC, wherever a record carries one.
-  - **Not a defect.** The rule's limits are stated, in `session-hygiene` §1 and under *Accepted* below (*The resume pointer's settle rule errs to carrying*). This is an improvement to them.
-
 ## From lean context D — any machine
 
 Found while D was built and run (`docs/superpowers/verification/2026-10-22-lean-context-handoff-part.md` §7).
