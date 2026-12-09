@@ -539,7 +539,7 @@ Records here: <each missing how-to or tutorial candidate whose record stands in 
 
 ### Sources
 <one line per clone: its name and path; "admitted by the consent" or "admitted at Phase 4's Repo missing" where it lies outside ${REPOS_PATH:-/workspace}; and its scan — once, where every unit that scanned the clone gives the same one, and otherwise each unit's, "<unit id> (<its scan>)", joined by ", " in the order the units ran — <its scan> being prep.scanned_ref and the commit it resolved to, and its status as code-scanner returned it[, "PARTIAL after Phase 4 step 3's filter"][ — read by ref at <prep.scanned_ref>; checkout left on <branch> | — read by ref at <prep.scanned_ref> as last fetched — a stale default ref: the fetch failed (<the failure prep.refresh_note names>); checkout left on <branch>]> — _the first bracket only for <top>, where that filter left a theme with no path in a return that was OK or EMPTY; the second only for a repository its brief read by ref, worded as `workflows-core:scan-refresh` §7 words it; omit each otherwise_
-<one line per artifact: its path and the specs commit it was read at | the Specs: line Phase 4 printed | resolves nowhere>
+<one line per artifact: its path, and how it was read — once, where every unit that read it gives the same, and otherwise each unit's, "<unit id> (<how it was read>)", joined by ", " in the order the units ran — <how it was read> being the specs commit it was read at | the Specs: line Phase 4 printed | resolves nowhere>
 <each repository skipped at an escalation, with each unit for which it was skipped, and that those units' claims on it are marked>
 
 ### Units
