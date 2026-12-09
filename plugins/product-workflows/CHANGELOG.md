@@ -43,7 +43,17 @@ The design (`docs/superpowers/specs/2026-12-08-lb10-large-prd-ground-runs-design
 - **The code-findings parts are written as the design pass begins, not as Phase 5 reads each `code-grounder` return back** (§5.2, *One part per chunk*): by then every chunk has returned and each finding has passed Phase 4.5's rule, and, where the run folder is open, a chunk's part is written only once each Phase 4.5 re-dispatch whose replacement it holds is recorded done, so no part outlives a session that died before that record. No part is written where no design pass runs — under `--no-design`, or with no frame set — since nothing would read it.
 - **Phase 7's retry and second-opinion batches are built only once the dispatches that can add to them have returned** (*Fixed*, above), where §5.5 and the anti-goal in §3 keep Phase 7's batching unchanged: a defect of that batching surfaced in the build, and its fix changes when those batches are built and so which findings share one. Their cap of 25, their order, blindness and settling are unchanged, and no batch's make-up depends on a finding's answer.
 
-Released with `workflows-core` 1.109.16, whose `run-folder` §4 lets a command hand a blind dispatch's agent files such as the claim-list files `/prd-ground` attaches; see `.claude/rules/plugin-updates-coupling.md`.
+Released with `workflows-core` 1.109.17, whose `run-folder` §4 lets a command hand a blind dispatch's agent files such as the claim-list files `/prd-ground` attaches; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.98.11] — 2026-12-09
+
+SH-AT, its page. **What changes for you.** Nothing a command does. The *Resume and checkpoints* page now says how `workflows-core` 1.109.16's resume pointer dates an `implementation.md` block or a `_conformance.md` record that carries an instant: by that instant, with no git call, so an item waiting on `/dev-workflows:implement` or `/dev-workflows:conformance` is settled where the record was not committed yet, sat on a session branch, or reached the default branch by a squash on a later day.
+
+### Changed
+
+- **`docs/reference/resume-and-checkpoints.md`, *How settled is decided***: a new *A record with an instant* item — including that a waiting datetime the comparison cannot read dates the record as one with no instant, and that its error output is that case — and *A record with no instant*, which keeps the day-then-blame rule for the rest, *A block of the same day* and *A `_conformance.md`* each scoped to a record with no instant; *Why an item stays longer than it needs* names only a record with no instant in its session-branch and later-day cases, and a new case, a conformance record whose instant is earlier than its run; and *Leaving sooner than it should* names four cases, the fourth a writer's clock running ahead.
+
+Describes `workflows-core` 1.109.16 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.16 bullet).
 
 ## [3.98.10] — 2026-12-08
 

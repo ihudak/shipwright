@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.109.16] — 2026-12-09
+## [1.109.17] — 2026-12-09
 
 LB10, its share in this plugin (`docs/superpowers/specs/2026-12-08-lb10-large-prd-ground-runs-design.md`, D4). **What changes for you.** Nothing a run does: two references now say what `product-workflows` 3.99.0's `/product-workflows:prd-ground` does. The run folder's `blind` area names the one kind of file, beside its own result path, that a command may hand a blind dispatch's agent — a file under `scratch/` that the command names in the dispatch's input and attaches, holding nothing a dispatch returned nor anything taken from one, as `/prd-ground`'s claim-list files hold the requirements' ids and text alone; and `grounding-format`'s design class 1 no longer names an `inventory` input, which the design grounder and the verifier now take as files.
 
@@ -15,6 +15,20 @@ LB10, its share in this plugin (`docs/superpowers/specs/2026-12-08-lb10-large-pr
 - **`references/grounding-format.md` §6.3, class 1**: a negative "over the requirement inventory the caller handed the agent", where it named the `inventory` input, which `product-workflows` 3.99.0's `design-grounder` and `grounding-verifier` take as `inventory_paths`, the claim-list files.
 
 Released with `product-workflows` 3.99.0, whose `/prd-ground` attaches the claim-list files to its blind dispatches; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.109.16] — 2026-12-09
+
+SH-AT, the resume pointer dates a record by its instant (`docs/superpowers/specs/2026-12-08-sh-at-record-instants-design.md`, approach A). **What changes for you.** A resume pointer carries an item asking for a command to run until a record that command writes is later than the item's waiting datetime. An `implementation.md` block and a `_conformance.md` record were dated by their heading's or `Run:` line's day and, on the waiting datetime's own day, by the `author-time` of the commit `git blame` names, so an item stayed carried where that record was not committed yet, sat on a session branch, reached the default branch by a squash on a later day, or came from a run that crossed midnight UTC. Each of the two records now carries an instant — an `implementation.md` block's `at:`, a conformance record's `At:` — and the pointer compares it with the waiting datetime in UTC, with no git call, so those items are settled once the record is later. A record with no instant, or one whose comparison cannot read the waiting datetime, is dated as before.
+
+### Changed
+
+- **`references/session-hygiene.md` §1, the command check's dating paragraph**: a record that carries an instant is dated by it — an `implementation.md` block by `implementation-format` §1's tests on `at:` and its *A block's instant*, a `_conformance.md` by `source-truth` §7.8's *When a record's run started*, its guard against `Run:` included, each cited and not restated. The pointer adds one test of its own: it reads the clock once in its step, and an instant later than that reading is no instant here, since a record read as later drops an item; such a record is dated by its day and then by blame, a route with its own exposure to the same clock. One `python3 -I -c` program compares the instant with the waiting datetime in UTC and prints `later` or `not-later`, reading the waiting datetime as the check already did — no offset as UTC, no time as the end of its UTC day — to the minute or the second; an equal instant is not later. Where it cannot read the waiting datetime, its error output says so, the value is never rewritten, and the record is dated as one with no instant, so the outcome never turns on which record is read first. A record with no instant is dated by its day and then by blame, as before; the paragraph's sentences that name a block of an append-only record, a `_conformance.md` or a same-day block now say "with no instant", which changes no outcome for such a record.
+- **The same section's two lists.** The stay-longer cases a session branch, or a commit of a later day, cause now name only a block or a `_conformance.md` with no instant; the leave-sooner cases a later commit of the same day, or a local date ahead of UTC, cause do too; and a fourth leave-sooner case is stated: a writer's clock running ahead of the clock that wrote the waiting datetime, by less than the test against the pointer's own clock catches — no class of error the blame route did not have, since a commit's `author-time` comes from a clock too. Two stay-longer cases are added, each a `_conformance.md` whose instant is earlier than the run that wrote it: a stale `At:` that a re-run by a `dev-workflows` older than 4.63.0 kept within a day of its `Run:` date, and a run that started before the waiting datetime and wrote its record after it, since `At:` is when a run started.
+- **`references/implementation-format.md`**: its opening and §1's list of the `at:` field's readers name the resume pointer, and §1 says the pointer, unlike `/dev-workflows:ready`, takes no `at:` later than its own clock.
+- **`references/source-truth.md` §7.8, *When a record's run started***, names the resume pointer as a reader of its four tests, so a change to them reaches it.
+- **`reference-parts/session-hygiene/resume-pointer.md`**, generated from the reference, carries the changed text.
+
+Released with `dev-workflows` 4.72.16 and `product-workflows` 3.98.11, whose *Resume and checkpoints* pages describe it, `dev-workflows`' `conformance-format` and `/conformance` page also naming the pointer among `At:`'s readers; see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.109.15] — 2026-12-08
 
