@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """ledger-evidence.py — writes the evidence column of one coverage ledger from a map of [BR#n] to finding ids.
 
-  ledger-evidence.py write --ledger <coverage-ledger.md>     (the map, one JSON object, on standard input)
+  ledger-evidence.py write --ledger <coverage-ledger.md> [--map <file>]...
+                                       (the map, one JSON object, on standard input, or in the --map files)
   ledger-evidence.py --selftest
 
 write: reads the map -- {"[BR#n]": ["[CG#n]", "[DG#n]", ...], ...} -- and rewrites the evidence cell of
@@ -21,6 +22,10 @@ object naming each key once; a key that is not a [BR#n], or one naming a [BR#n] 
 for; and a value that is not a list of well-formed [CG#n] and [DG#n] ids naming each once. A header's
 names and a row's id are read with the whitespace around them ignored, so a ledger written before its
 layout was fixed, its cells padded, is read where its rows still split by the rule.
+
+With one or more --map, standard input is not read: each file is one JSON object, and the map is their
+union, so a map too large for one tool call goes in parts. A key in two files, or a file that is missing
+or cannot be read, refuses the map like any other map refusal. Every check above applies to the union.
 
 The row shape and the id order are the plugin's coverage-ledger-format reference, section 2; the
 cell encoding and the split are its brd-format reference, section 2.3. Python standard library only.
@@ -135,8 +140,8 @@ def _order(fid):
     return (0 if m.group(1) == "CG" else 1, int(m.group(2)))
 
 
-def parse_map(text):
-    """The map on standard input: one JSON object, each [BR#n] key once."""
+def parse_map(text, source="standard input"):
+    """One map -- the text of standard input, or of one --map part: one JSON object, each [BR#n] key once."""
     def pairs(items):
         seen = {}
         for key, value in items:
@@ -148,10 +153,29 @@ def parse_map(text):
     try:
         mapping = json.loads(text, object_pairs_hook=pairs)
     except ValueError as e:
-        raise MapRefused("the map on standard input is not JSON: %s" % e)
+        raise MapRefused("the map on %s is not JSON: %s" % (source, e))
     if not isinstance(mapping, dict):
-        raise MapRefused("the map on standard input is not a JSON object of [BR#n] to a list of finding ids")
+        raise MapRefused("the map on %s is not a JSON object of [BR#n] to a list of finding ids" % source)
     return mapping
+
+
+def read_map_parts(paths):
+    """The union of the --map files, each one JSON object; a key in two parts, or a part that cannot be read, refuses."""
+    union = {}
+    for n, path in enumerate(paths, 1):
+        source = "map part %d" % n
+        try:
+            with open(path, encoding="utf-8", newline="") as fh:
+                text = fh.read()
+        except UnicodeDecodeError:
+            raise MapRefused("the %s is not UTF-8 text" % source)
+        except OSError as e:
+            raise MapRefused("the %s cannot be read: %s" % (source, e.strerror or type(e).__name__))
+        for key, value in parse_map(text, source).items():
+            if key in union:
+                raise MapRefused("the map names %s twice" % key)
+            union[key] = value
+    return union
 
 
 def _check_map(mapping):
@@ -554,6 +578,49 @@ def case_a_failed_write_leaves_the_ledger_untouched(tmp):
     assert sorted(os.listdir(tmp)) == names
 
 
+def case_map_parts_are_read_as_one_map(tmp):
+    rows = ["| [BR#1] | One. | unallocated | | |\n", "| [BR#2] | Two. | unallocated | | |\n",
+            "| [BR#3] | Three. | unallocated | | |\n"]
+    union = {"[BR#1]": ["[CG#2]"], "[BR#2]": ["[DG#1]", "[CG#1]"], "[BR#3]": []}
+    via_stdin = _ledger(tmp, rows)
+    assert _main_with(["write", "--ledger", via_stdin], json.dumps(union))[0] == 0
+    parts = []
+    for n, piece in enumerate(({"[BR#1]": union["[BR#1]"]}, {"[BR#2]": union["[BR#2]"], "[BR#3]": []})):
+        parts.append(os.path.join(tmp, "part-%d.json" % n))
+        _put(parts[-1], json.dumps(piece))
+    os.remove(via_stdin)
+    expected_path = _ledger(tmp, rows)
+    assert _main_with(["write", "--ledger", expected_path], json.dumps(union))[0] == 0
+    expected = _get(expected_path)
+    path = _ledger(tmp, rows)
+    code, out, err = _main_with(["write", "--ledger", path, "--map", parts[0], "--map", parts[1]], "not read: {")
+    assert code == 0 and not err and '"written": true' in out, (code, out, err)
+    assert _get(path) == expected
+
+
+def case_a_key_in_two_map_parts_exits_3(tmp):
+    path = _ledger(tmp, ["| [BR#1] | One. | unallocated | | |\n", "| [BR#2] | Two. | unallocated | | |\n"])
+    before = _get(path)
+    parts = []
+    for n, piece in enumerate(({"[BR#1]": ["[CG#1]"]}, {"[BR#2]": ["[CG#2]"], "[BR#1]": ["[CG#3]"]})):
+        parts.append(os.path.join(tmp, "part-%d.json" % n))
+        _put(parts[-1], json.dumps(piece))
+    code, out, err = _main_with(["write", "--ledger", path, "--map", parts[0], "--map", parts[1]], "")
+    assert code == 3 and err.startswith("ledger-evidence: the map") and "[BR#1]" in err and not out, (code, out, err)
+    assert tmp not in err and _get(path) == before
+
+
+def case_an_unreadable_map_part_exits_3(tmp):
+    path = _ledger(tmp, ["| [BR#1] | One. | unallocated | | |\n"])
+    before = _get(path)
+    good = os.path.join(tmp, "good.json")
+    _put(good, '{"[BR#1]": ["[CG#1]"]}')
+    for part in (os.path.join(tmp, "absent.json"), tmp):
+        code, out, err = _main_with(["write", "--ledger", path, "--map", good, "--map", part], "")
+        assert code == 3 and err.startswith("ledger-evidence: the map") and not out, (code, out, err)
+        assert tmp not in err and _get(path) == before
+
+
 def selftest():
     cases = sorted((name, fn) for name, fn in globals().items() if name.startswith("case_"))
     failed = 0
@@ -576,9 +643,11 @@ def main(argv):
     sub = parser.add_subparsers(dest="command", required=True)
     wrt = sub.add_parser("write")
     wrt.add_argument("--ledger", required=True)
+    wrt.add_argument("--map", action="append", default=[], metavar="FILE")
     args = parser.parse_args(argv)
     try:
-        print(json.dumps(write(args.ledger, parse_map(sys.stdin.read()))))
+        mapping = read_map_parts(args.map) if args.map else parse_map(sys.stdin.read())
+        print(json.dumps(write(args.ledger, mapping)))
     except MapRefused as e:
         print("ledger-evidence: %s" % e, file=sys.stderr)
         return 3
