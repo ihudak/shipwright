@@ -140,7 +140,7 @@ def _order(fid):
     return (0 if m.group(1) == "CG" else 1, int(m.group(2)))
 
 
-def parse_map(text, source="standard input"):
+def parse_map(text, where="on standard input"):
     """One map -- the text of standard input, or of one --map part: one JSON object, each [BR#n] key once."""
     def pairs(items):
         seen = {}
@@ -153,9 +153,9 @@ def parse_map(text, source="standard input"):
     try:
         mapping = json.loads(text, object_pairs_hook=pairs)
     except ValueError as e:
-        raise MapRefused("the map on %s is not JSON: %s" % (source, e))
+        raise MapRefused("the map %s is not JSON: %s" % (where, e))
     if not isinstance(mapping, dict):
-        raise MapRefused("the map on %s is not a JSON object of [BR#n] to a list of finding ids" % source)
+        raise MapRefused("the map %s is not a JSON object of [BR#n] to a list of finding ids" % where)
     return mapping
 
 
@@ -163,17 +163,17 @@ def read_map_parts(paths):
     """The union of the --map files, each one JSON object; a key in two parts, or a part that cannot be read, refuses."""
     union = {}
     for n, path in enumerate(paths, 1):
-        source = "map part %d" % n
+        where = "part %d" % n
         try:
             with open(path, encoding="utf-8", newline="") as fh:
                 text = fh.read()
         except UnicodeDecodeError:
-            raise MapRefused("the %s is not UTF-8 text" % source)
+            raise MapRefused("the map %s is not UTF-8 text" % where)
         except OSError as e:
-            raise MapRefused("the %s cannot be read: %s" % (source, e.strerror or type(e).__name__))
-        for key, value in parse_map(text, source).items():
+            raise MapRefused("the map %s cannot be read: %s" % (where, e.strerror or type(e).__name__))
+        for key, value in parse_map(text, where).items():
             if key in union:
-                raise MapRefused("the map names %s twice" % key)
+                raise MapRefused("the map names %s in two map parts" % key)
             union[key] = value
     return union
 
@@ -582,18 +582,15 @@ def case_map_parts_are_read_as_one_map(tmp):
     rows = ["| [BR#1] | One. | unallocated | | |\n", "| [BR#2] | Two. | unallocated | | |\n",
             "| [BR#3] | Three. | unallocated | | |\n"]
     union = {"[BR#1]": ["[CG#2]"], "[BR#2]": ["[DG#1]", "[CG#1]"], "[BR#3]": []}
-    via_stdin = _ledger(tmp, rows)
-    assert _main_with(["write", "--ledger", via_stdin], json.dumps(union))[0] == 0
     parts = []
     for n, piece in enumerate(({"[BR#1]": union["[BR#1]"]}, {"[BR#2]": union["[BR#2]"], "[BR#3]": []})):
         parts.append(os.path.join(tmp, "part-%d.json" % n))
         _put(parts[-1], json.dumps(piece))
-    os.remove(via_stdin)
     expected_path = _ledger(tmp, rows)
     assert _main_with(["write", "--ledger", expected_path], json.dumps(union))[0] == 0
     expected = _get(expected_path)
     path = _ledger(tmp, rows)
-    code, out, err = _main_with(["write", "--ledger", path, "--map", parts[0], "--map", parts[1]], "not read: {")
+    code, out, err = _main_with(["write", "--ledger", path, "--map", parts[0], "--map", parts[1]], '{"[BR#9]": []}')
     assert code == 0 and not err and '"written": true' in out, (code, out, err)
     assert _get(path) == expected
 
@@ -621,6 +618,20 @@ def case_an_unreadable_map_part_exits_3(tmp):
         assert tmp not in err and _get(path) == before
 
 
+def case_a_bad_map_part_is_refused_like_a_bad_stdin_map(tmp):
+    path = _ledger(tmp, ["| [BR#1] | One. | unallocated | | |\n"])
+    before = _get(path)
+    for raw, want in ((b'{"[BR#1]": ["[CG#1]"]', "not JSON"), (b"\xff\xfe", "not UTF-8"), (b'["[CG#1]"]', "not a JSON object"),
+                      (b'{"BR#1": ["[CG#1]"]}', "not a [BR#n]"), (b'{"[BR#1]": "[CG#1]"}', "not a list"),
+                      (b'{"[BR#9]": ["[CG#1]"]}', "no row"), (b'{"[BR#1]": [], "[BR#1]": []}', "twice")):
+        part = os.path.join(tmp, "bad.json")
+        with open(part, "wb") as fh:
+            fh.write(raw)
+        code, out, err = _main_with(["write", "--ledger", path, "--map", part], "")
+        assert code == 3 and err.startswith("ledger-evidence: the map") and want in err and not out, (raw, code, out, err)
+        assert tmp not in err and _get(path) == before, raw
+
+
 def selftest():
     cases = sorted((name, fn) for name, fn in globals().items() if name.startswith("case_"))
     failed = 0
@@ -629,7 +640,7 @@ def selftest():
             try:
                 fn(os.path.realpath(tmp))
                 print("ok   " + name)
-            except Exception as e:  # any exception is that case failing, and it is named
+            except (Exception, SystemExit) as e:  # any exception, or an argparse exit, is that case failing, and it is named
                 failed += 1
                 print("FAIL %s: %s: %s" % (name, type(e).__name__, e))
     print("selftest: %d/%d passed" % (len(cases) - failed, len(cases)))
