@@ -822,16 +822,18 @@ behaviour, not the behaviour.
     moved: count its saved results, the ids `results <folder> --match 'cg-<id form>'` returns in
     which `cg-<id form>` begins the id or follows a `-`, and ends the id or is followed by `-`,
     `<id form>` being its slug's (below). Where that `git` call fails, the clone cannot be read at
-    that path. A moved repository's findings are also in the input of every design pass that
-    carries this run's `[CG#n]`, so count those too: the ids `results <folder> --match 'p5-dg-'` returns
-    that begin with it (`<d>`), and the ids that begin `p7-` and contain `derive-dg-` or
+    that path. A moved repository's findings are also in the `cg_findings` parts every design pass
+    that carries this run's `[CG#n]` attaches (Phase 5, *Bounded parts*), so count those too: the
+    ids `results <folder> --match 'p5-dg-'` returns that begin with it (`<d>`) — a split frame set's
+    class-1 pass among them, though it attaches no part and is not done again for this, so `<d>` is
+    an upper bound — and the ids that begin `p7-` and contain `derive-dg-` or
     `compare-dg-` — the `[DG#n]` verification those passes feed, which `--match 'derive-dg-'`
     and `--match 'compare-dg-'` return (`<v>`). A `--match` value never begins with `-`, which the
     script would read as an option and refuse; no id form holds a `-`, so no repository's or frame
     set's name can make an id match these. Where any repository moved or cannot be read, this
     line is the one the question takes from this command, each bracketed part printed only where
     it names a repository, and the third only where one moved and `<d>` is not 0:
-    `[Moved since this run pinned it: <slug> (<pinned> → <HEAD>; its <n> saved result(s) are not reused)[, …].][ Not readable where this run pinned it: <slug> (<path>)[, …].][ Each design pass is done again too wherever those repositories' findings come back otherwise (up to <d> saved result(s)), and with it the [DG#n] verification it feeds wherever its own findings do (up to <v>).]`
+    `[Moved since this run pinned it: <slug> (<pinned> → <HEAD>; its <n> saved result(s) are not reused)[, …].][ Not readable where this run pinned it: <slug> (<path>)[, …].][ Each design pass those repositories' findings feed is done again too wherever they come back otherwise (up to <d> saved result(s)), and with it the [DG#n] verification it feeds wherever its own findings do (up to <v>).]`
     On every `unfinished` run, the question also takes this line:
     `Resuming reuses each answer this run recorded while its question is unchanged; to answer one again, start over.`
     Where `effect <folder> p8-write state` reads `done`, it takes this line too:
@@ -941,7 +943,7 @@ behaviour, not the behaviour.
 
     Where `run_folder` is `unavailable`, every step below that names the folder acts as it did
     before this command kept one (`workflows-core:run-folder` §2), save that the claim-list files
-    are then `mktemp` files (Phase 5, *Bounded parts*). A write this command makes into
+    and `cg_findings` parts are then `mktemp` files (Phase 5, *Bounded parts*). A write this command makes into
     the folder itself — `scratch/phase6.json`, `scratch/phase8.json`, a notices file, a frame set's
     listing, Phase 8's copies — that fails is met as a call's exit 2 (`workflows-core:run-folder`
     §2): its `NOTE:` printed with the shell's error line, `run_folder` and `lost_folder` set as
@@ -951,11 +953,11 @@ behaviour, not the behaviour.
 
 ## Phase 1 — Resolve repositories
 
-**State the cost first — the first output of this phase**, on every run that grounds code (never under `--no-code`, which produces no `[CG#n]` and verifies none, so the K×N arithmetic does not apply), **whether or not step 1 then prompts for repositories**. A run handed its repositories up front — by `--repos`, which `/brd-split`'s *Ground now* passes and a headless run or an operator may type — never reaches the prompt, and a statement tied to the prompt went unprinted on exactly those runs. N is the claim count — Phase 0 step 8's on `route: brd`, step 8i's (after its exclusions) on `route: idea`. M is the number of claim findings already on file: every `[CG#n]` in `grounding/code-grounding.md` that does not read `SUPERSEDED` and that no `grounding/baselines.md` entry records — 0 on a first run. A baseline finding is never among them, since a run that mints a fresh baseline supersedes the earlier ones rather than re-verifying them (Phase 8, *Supersede the earlier baselines*). M is an upper bound because Phase 1 runs before Phase 3: Phase 3 then excludes the findings of any repository that has moved, and Phase 7 re-verifies only those at an unmoved pin. MODEL is the review model, which Phase 2 resolves after this phase, so print `Opus` for it, or the enforced id where `run_flags.enforced_model` is set (Phase 0 step 1 resolved it), and never a chain row or a degradation, which Phase 2 reports when it finds one. Print, with N, M, MODEL and F replaced by their values:
+**State the cost first — the first output of this phase**, on every run that grounds code (never under `--no-code`, which produces no `[CG#n]` and verifies none, so the K×N arithmetic does not apply), **whether or not step 1 then prompts for repositories**. A run handed its repositories up front — by `--repos`, which `/brd-split`'s *Ground now* passes and a headless run or an operator may type — never reaches the prompt, and a statement tied to the prompt went unprinted on exactly those runs. N is the claim count — Phase 0 step 8's on `route: brd`, step 8i's (after its exclusions) on `route: idea`. M is the number of claim findings already on file: every `[CG#n]` in `grounding/code-grounding.md` that does not read `SUPERSEDED` and that no `grounding/baselines.md` entry records — 0 on a first run. A baseline finding is never among them, since a run that mints a fresh baseline supersedes the earlier ones rather than re-verifying them (Phase 8, *Supersede the earlier baselines*). M is an upper bound because Phase 1 runs before Phase 3: Phase 3 then excludes the findings of any repository that has moved, and Phase 7 re-verifies only those at an unmoved pin. MODEL is the review model, which Phase 2 resolves after this phase, so print `Opus` for it, or the enforced id where `run_flags.enforced_model` is set (Phase 0 step 1 resolved it), and never a chain row or a degradation, which Phase 2 reports when it finds one. Print, with N, M, MODEL, F and d replaced by their values:
 
-> This requirement set has N claims. Each repository you name is ground against all N, and every finding is verified on MODEL in two steps, in batches of up to 25: K repositories → K×N claim findings plus K baseline findings, in K×⌈(N+1)/25⌉ batches and K×⌈(N+1)/25⌉×2 verification dispatches, plus ⌈D/25⌉×2 dispatches for each frame set whose design pass returns D findings. A re-run re-verifies every claim finding already on file for a repository that has not moved (up to M today). Dispatches, in both fan-outs: up to G grounding — C = K×⌈N/30⌉ code, ⌈N/30⌉ to a repository, of at most 30 claims each, and F design, one per frame set — plus one more for each claim finding sent back for citing a documentation file, then V = K×⌈(N+1)/25⌉×2 verifying, plus the design findings'. An estimate from two assumptions, neither a measurement nor a bound: at an assumed 1 to 3 million tokens a dispatch, whatever its claim count, (G+V)×1 to (G+V)×3 million tokens, T1 to T3 million; and, four dispatches at a time and an assumed 30 seconds a claim or a finding, ⌈C/4⌉×⌈s/2⌉ minutes of grounding, s = ⌈N/⌈N/30⌉⌉ claims to the largest code dispatch, plus ⌈V/4⌉×13 minutes of verifying, 25 findings a dispatch — about H hours before the design pass, the findings sent back and any pause. A run of this size can span days.
+> This requirement set has N claims. Each repository you name is ground against all N, and every finding is verified on MODEL in two steps, in batches of up to 25: K repositories → K×N claim findings plus K baseline findings, in K×⌈(N+1)/25⌉ batches and K×⌈(N+1)/25⌉×2 verification dispatches, plus ⌈D/25⌉×2 dispatches for each frame set whose design passes return D findings. A re-run re-verifies every claim finding already on file for a repository that has not moved (up to M today). Dispatches, in both fan-outs: up to G grounding — C = K×⌈N/30⌉ code, ⌈N/30⌉ to a repository, of at most 30 claims each, and F×d design, d to a frame set — plus one more for each claim finding sent back for citing a documentation file, then V = K×⌈(N+1)/25⌉×2 verifying, plus the design findings'. An estimate from two assumptions, neither a measurement nor a bound: at an assumed 1 to 3 million tokens a dispatch, whatever its claim count, (G+V)×1 to (G+V)×3 million tokens, T1 to T3 million; and, four dispatches at a time and an assumed 30 seconds a claim or a finding, ⌈C/4⌉×⌈s/2⌉ minutes of grounding, s = ⌈N/⌈N/30⌉⌉ claims to the largest code dispatch, plus ⌈V/4⌉×13 minutes of verifying, 25 findings a dispatch — about H hours before the design pass, the findings sent back and any pause. A run of this size can span days.
 
-Fill in K, and the products it enters, where the repositories are already named; leave it as the symbol where step 1 is still to prompt for them. N and M are always filled in. **D is always printed as the symbol**: a frame set's `[DG#n]` count is known only once Phase 5's design pass returns. Drop the frame-set clause where Phase 5 runs no design pass — under `--no-design`, or where `<BRD-dir>/design/` holds no frame set in `workflows-core:addressing` §2's class (*The frame sets on disk*, Phase 5): the clause counts the frame-set batches that pass's findings fill, and a successor Phase 6 appends to an on-file `[DG#n]`, which such a run can still produce, is among the additions the next sentence names. A repository's term is ⌈(N+1)/25⌉ rather than ⌈N/25⌉ because its baseline counts toward its batches (Phase 7, *Batches*). **The dispatch counts and the estimate.** F is the number of `set` lines *The frame sets on disk* (Phase 5), `sets`, prints for `<BRD-dir>` — 0 wherever the frame-set clause is dropped, where the line drops *and F design, one per frame set* and *plus the design findings'* with it — and G is C+F. C is K×⌈N/30⌉, which is K wherever N is 30 or fewer: Phase 5 cuts a repository's claims into dispatches of at most 30 (Phase 5, *Each repository's chunks*), so a repository answering all N takes ⌈N/30⌉ of them, the largest carrying s = ⌈N/⌈N/30⌉⌉ claims, which is N wherever N is 30 or fewer. C, and so G, is an upper bound on Phase 5's dispatches for the reason M is: a re-run dispatches a repository only where it has claims left to answer, and cuts only those (Phase 5). The findings sent back are Phase 4.5's re-dispatches, one `code-grounder` dispatch for each claim finding whose evidence cites a prose file, a documentation file in the repository (Phase 4.5): they come on top of G, and no count is known before Phase 5's code dispatches return, so the line names them without a figure. The estimate's two figures are this command's assumptions, printed in the line so the operator can weigh them, and neither bounds anything. **1 to 3 million tokens a dispatch**: each dispatch is a fresh Opus agent that loads its instructions and the references they name, reads the repository or the frame set, and processes its whole context again on every turn, and how much it reads varies with the source by as much as that range. The figure is flat — it does not grow with N — so the token estimate grows with the claim count through V and, above 30 claims, through G; and a code dispatch, which carries at most 30 claims, and a design dispatch, which carries all N and every claim finding, each read more than the figure allows as what they carry grows, by an amount no measurement yet states. **30 seconds a claim or a finding**, borrowed from the cap `code-grounder` puts on each claim's search: that cap bounds a claim's searching alone, never the reading and writing around it, and `grounding-verifier` has no such cap, so the ⌈s/2⌉ minutes the figure gives the largest code dispatch and the 13 it gives a verification dispatch of 25 findings are what the assumption yields, not limits any dispatch keeps to. Print the formulas with K, N, F, C, s, G and V replaced by their values, and T1, T3 and H by their results: T1 is G+V and T3 is 3×(G+V), each a count of millions, and H is (⌈C/4⌉×⌈s/2⌉ + ⌈V/4⌉×13) ÷ 60, rounded up to a whole hour. Where K is still a symbol, leave K, C, G, V, T1, T3 and H as symbols and their formulas as written, as the products before them are left. None of it counts what the verification figures leave out (below), the design pass's own minutes, Phase 4.5's re-dispatches, the session's own context, or a pause: with the operator's pauses and the sessions a run of this size spans, it can take days, and a run stopped part-way resumes from its run folder where it keeps one (Phase 0 step 10). The verification figures are the verification pass itself; a retry (Phase 7, *Retry once*), a second opinion on a disputed `contradict` (Phase 7), the class-4 sweep's re-dispatches and a successor Phase 6 appends to an on-file `[DG#n]` add to them. **The statement informs and gates nothing**: Phase 5 still sends every claim to every repository named, and nothing here narrows that. It exists because adding a repository multiplies both fan-outs by the full claim count, and the cost was otherwise visible only at Phase 7, after both had been paid for. The Final report prints the verification arithmetic again, filled in with what the run actually dispatched, as its verification block — printed there whether or not this line was; the grounding and design dispatch counts and the estimate are this statement's alone.
+Fill in K, and the products it enters, where the repositories are already named; leave it as the symbol where step 1 is still to prompt for them. N and M are always filled in. **D is always printed as the symbol**: a frame set's `[DG#n]` count is known only once Phase 5's design pass returns. Drop the frame-set clause where Phase 5 runs no design pass — under `--no-design`, or where `<BRD-dir>/design/` holds no frame set in `workflows-core:addressing` §2's class (*The frame sets on disk*, Phase 5): the clause counts the frame-set batches that pass's findings fill, and a successor Phase 6 appends to an on-file `[DG#n]`, which such a run can still produce, is among the additions the next sentence names. A repository's term is ⌈(N+1)/25⌉ rather than ⌈N/25⌉ because its baseline counts toward its batches (Phase 7, *Batches*). **The dispatch counts and the estimate.** F is the number of `set` lines *The frame sets on disk* (Phase 5), `sets`, prints for `<BRD-dir>` — 0 wherever the frame-set clause is dropped, where the line drops *and F×d design, d to a frame set* and *plus the design findings'* with it — and d is the number of passes Phase 5 gives a frame set: 1 where N is 30 or fewer, and 1 + ⌈N/30⌉ above it, a class-1 pass and one pass for each chunk of at most 30 claims (Phase 5, *A frame set's design passes*). G is C + F×d. C is K×⌈N/30⌉, which is K wherever N is 30 or fewer: Phase 5 cuts a repository's claims into dispatches of at most 30 (Phase 5, *Each repository's chunks*), so a repository answering all N takes ⌈N/30⌉ of them, the largest carrying s = ⌈N/⌈N/30⌉⌉ claims, which is N wherever N is 30 or fewer. C, and so G, is an upper bound on Phase 5's dispatches for the reason M is: a re-run dispatches a repository only where it has claims left to answer, and cuts only those (Phase 5). The findings sent back are Phase 4.5's re-dispatches, one `code-grounder` dispatch for each claim finding whose evidence cites a prose file, a documentation file in the repository (Phase 4.5): they come on top of G, and no count is known before Phase 5's code dispatches return, so the line names them without a figure. The estimate's two figures are this command's assumptions, printed in the line so the operator can weigh them, and neither bounds anything. **1 to 3 million tokens a dispatch**: each dispatch is a fresh Opus agent that loads its instructions and the references they name, reads the repository or the frame set, and processes its whole context again on every turn, and how much it reads varies with the source by as much as that range. The figure is flat — it does not grow with N — so the token estimate grows with the claim count through V and, above 30 claims, through G; and a code dispatch, which carries at most 30 claims, and a design dispatch, which reads all N and, but on a class-1 pass, searches every claim finding, each read more than the figure allows as what they carry grows, by an amount no measurement yet states. **30 seconds a claim or a finding**, borrowed from the cap `code-grounder` puts on each claim's search: that cap bounds a claim's searching alone, never the reading and writing around it, and `grounding-verifier` has no such cap, so the ⌈s/2⌉ minutes the figure gives the largest code dispatch and the 13 it gives a verification dispatch of 25 findings are what the assumption yields, not limits any dispatch keeps to. Print the formulas with K, N, F, d, C, s, G and V replaced by their values, and T1, T3 and H by their results: T1 is G+V and T3 is 3×(G+V), each a count of millions, and H is (⌈C/4⌉×⌈s/2⌉ + ⌈V/4⌉×13) ÷ 60, rounded up to a whole hour. Where K is still a symbol, leave K, C, G, V, T1, T3 and H as symbols and their formulas as written, as the products before them are left. None of it counts what the verification figures leave out (below), the design pass's own minutes, Phase 4.5's re-dispatches, the session's own context, or a pause: with the operator's pauses and the sessions a run of this size spans, it can take days, and a run stopped part-way resumes from its run folder where it keeps one (Phase 0 step 10). The verification figures are the verification pass itself; a retry (Phase 7, *Retry once*), a second opinion on a disputed `contradict` (Phase 7), the class-4 sweep's re-dispatches and a successor Phase 6 appends to an on-file `[DG#n]` add to them. **The statement informs and gates nothing**: Phase 5 still sends every claim to every repository named, and nothing here narrows that. It exists because adding a repository multiplies both fan-outs by the full claim count, and the cost was otherwise visible only at Phase 7, after both had been paid for. The Final report prints the verification arithmetic again, filled in with what the run actually dispatched, as its verification block — printed there whether or not this line was; the grounding and design dispatch counts and the estimate are this statement's alone.
 
 BRDs carry no PR links to auto-derive a repo list from (unlike `/epics`), so this phase is always
 the manual path:
@@ -1275,8 +1277,8 @@ passed the checks above, read for each the pin this run logged for it, if any:
 nothing here adds to them. Where it records none, and this run logged a commit other than the
 one step 1 pinned today, step 1's stands — the repository moved since this run pinned it, Phase 5
 and Phase 7 dispatch it at the new commit, so its grounding and verification are redone, and so is
-every design pass, whose input carries every repository's findings, with the `[DG#n]` verification
-it feeds wherever those findings come back otherwise; every other repository's saved results are
+every design pass that carries this run's `[CG#n]`, with the `[DG#n]` verification it feeds
+wherever those findings come back otherwise; every other repository's saved results are
 reused — and the Final report carries the line
 `<repo> moved since this run pinned it (<old> → <new>); its grounding is redone`. Then log each
 repository's pin in the run folder, `fact <folder> 'pin:<slug>' --set '<the commit step 1 pinned> <the clone's absolute path>'`,
@@ -1468,9 +1470,10 @@ repository's chunks (Phase 5, *Saved dispatches* and *Each repository's chunks*)
 replacement takes the rejected finding's BRD-wide `[CG#n]` id, its slot in the sequence**, and its
 stable number (Phase 5, *Stable numbers*), with its
 own references mapped through that re-dispatch's table as Phase 5 maps any, so every reference to
-that id elsewhere keeps resolving; and it is merged before the `design-grounder` dispatch builds
-`cg_findings`. Where its finding cites one again, stop before the design pass and before Phase 7
-dispatches anything, firing `emit-block` per Phase 11's capture-at-block invariant, since an agent
+that id elsewhere keeps resolving; and it stands in the rejected finding's place in the
+`cg_findings` part Phase 5 writes for that finding's chunk, which is written only once the
+replacement is in (Phase 5, *Bounded parts*). Where its finding cites one again, stop before that
+part is written, before the design pass and before Phase 7 dispatches anything, firing `emit-block` per Phase 11's capture-at-block invariant, since an agent
 breaking its own evidence contract is a plugin gap:
 `PRD_GROUND_DOC_EVIDENCE: <finding-id> cited <path>, a prose file in the repository, as evidence, and did again when re-dispatched — such a file is documentation, never evidence. No finding was written; report it, then re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given.`
 A verifier's `own_evidence` citing one is read as a blank `own_evidence` (Phase 7), so *Retry once*
@@ -1556,8 +1559,10 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   `<repository>` its slug; `p45-cg-<repository>-cg_<K>` for Phase 4.5's re-dispatch of that
   repository's finding `K` (the same paragraph) — `cg_3` for the `CG#3` of a dispatch that carried
   its claims whole, and `cg_17` for the `CG#1` its chunk 2 returned where its chunk 1 holds 16
-  claims; `p5-dg-<frame set>` for a frame set's `design-grounder`, `<frame set>` its
-  directory's name; and in Phase 7 `p7-<unit>-<step>-<group>-<n>` — `<step>` `derive` or
+  claims; `p5-dg-<frame set>` for a frame set's `design-grounder` where *A frame set's design
+  passes* (below) gives it one pass, and, where that paragraph splits it, `p5-dg-<frame set>-f` for
+  its class-1 pass and `p5-dg-<frame set>-<c>` for its chunk pass `c`, counted from 1, `<frame set>`
+  its directory's name; and in Phase 7 `p7-<unit>-<step>-<group>-<n>` — `<step>` `derive` or
   `compare`; `<group>` `cg-<repository>` or `dg-<frame set>`; `<unit>` the pass the batch
   belongs to, `first` for the first pass and `sweep` for the class-4 sweep, `first_retry` and
   `sweep_retry` for their retries, `first_second` and `sweep_second` for their second opinions,
@@ -1596,7 +1601,11 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   claims a `code-grounder` input carries are copied from the claim-list files (*Bounded parts*,
   below), each claim's lines as those files hold them; `inventory_paths` lists every
   claim-list file's absolute path, in their order, and the dispatch attaches each,
-  `--attach scratch/claims/<its name>`, so its bytes count in the fingerprint; a finding's fields
+  `--attach scratch/claims/<its name>`, so its bytes count in the fingerprint; `claim_ids` lists the
+  requirement ids of a design chunk pass's claims (*A frame set's design passes*, below), each as
+  the claim-list files hold it, in claim-list order; `cg_findings_paths` lists the absolute path of
+  each `cg_findings` part the design pass attaches (*Bounded parts*, below), in their order, and the
+  dispatch attaches each, `--attach scratch/cg/<its name>`; a finding's fields
   are as the saved result, or the block on file, it was taken from holds them — a baseline's as Phase 3
   fixes them, word for word — and every finding the input names is named by its stable number
   (below), the findings Phase 6 supersedes being the ones its record names (Phase 6). A repository is named by version already, by its
@@ -1631,12 +1640,13 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   whichever unit, and Phase 4.5's re-dispatch's. So the re-run each of those stops names dispatches
   them again, rather than reaching the same stop on saved results; a retry's and the re-dispatch's
   returns are recorded only once the run has acted on what they return and gone on. A
-  `design-grounder` `NO_INDEX` or `STALE_INDEX` is recorded: the run goes on without that set, and
-  the set's listing changes once it is repaired.
+  `design-grounder` `NO_INDEX` or `STALE_INDEX` is recorded, and so is each `OK` return of a frame
+  set another of whose passes returned one: the run goes on without that set, and the set's listing
+  changes once it is repaired.
 
 Where the run folder is unavailable, each dispatch is made as before and nothing is saved, save
-that the claim-list files a dispatch uses are the `mktemp` files *Bounded parts* (below) makes in
-their place.
+that the claim-list files and `cg_findings` parts a dispatch uses are the `mktemp` files *Bounded
+parts* (below) makes in their place.
 
 **Bounded parts.** Each step this paragraph lists builds what it writes, and the input it hands on,
 in parts held to a bound: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB**
@@ -1649,8 +1659,9 @@ as *Saved dispatches* says. Each part is written once, with `put` (`workflows-co
 and read back from its file from then on, never made again while the run keeps its folder; where the
 run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named in a
 prompt as the folder's would be. These steps build from files — their source, the saved results and
-the parts they write — never from what an earlier turn of the session holds, save the paths of
-`mktemp` parts, which a run without its folder holds for the session. A shell tool that reads a
+the parts they write — never from what an earlier turn of the session holds, save what a run
+without its folder holds for the session: the paths of `mktemp` parts, and a return it went on with
+inline, unsaved (*Saved dispatches*). A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
 `python3 -c` testing a verdict, an outcome or a claim id. Every decision is the orchestrator's own
@@ -1693,6 +1704,56 @@ reading. The steps:
   and builds again, with their paths in place of the folder's, any input it built before the
   failing call and has still to dispatch. Every step from then on uses those, their paths held the
   same way. The `mktemp` files are removed at the run's end (Phase 11, step 5).
+- **The code findings, as `cg_findings` parts.** `design-grounder` is handed this run's `[CG#n]`
+  claim findings in files, never inline: **one part for each `code-grounder` chunk** (*Each
+  repository's chunks*, below), and none for a Phase 3 baseline, which answers no requirement and so
+  settles no capture question. Write a chunk's part once its return has been read back and each of
+  its findings has passed Phase 4.5's rule — a replacement its re-dispatch returned standing in the
+  rejected finding's place, and no part written where a replacement cites a prose file again, which
+  stops the run — and before the design pass (*Then `design-grounder`*, below). It holds the
+  chunk's findings in their own order, less each one *A chunk's return numbers no further than its
+  claims* (below) leaves out, each in the shape `design-grounder`'s Inputs give a finding of a
+  `cg_findings` part, with its `id`, `claim`, `verdict`, `evidence` and `commit` alone, as the
+  result holds them, save that its `id` is the stable number its `CG#k` takes (*Stable numbers*,
+  below) and each reference in its free text to a finding of the same return is written, bracketed,
+  as that finding's stable number, in one simultaneous pass; a reference *Then map every reference*
+  (below) finds its dispatch's table does not hold, or one to a number carried twice, is reworded as
+  *Every reference resolves* (below) rewords one, and reported there alone. A chunk carries at most
+  30 claims, so its part holds at most 30 findings: at about 1,024 bytes a finding block, which a
+  part's five fields stay within, about 30,720 bytes, and 61,440 at twice that rate. Its name is
+  `scratch/cg/<result>-<s>.yaml`, `<result>` the name of the file `dispatch` returned as that
+  chunk's `result`, without its `.md` — `<id>.<nonce>`, which no other dispatch takes — and `<s>` the
+  stable number, without its `CG#`, that the chunk's `CG#1` takes, whether or not its return holds
+  one: so a chunk dispatched again, or one whose findings' stable numbers have moved since an earlier
+  invocation wrote its part — `H`, `P` or the claims of the chunks before it having changed — has a
+  new part, and no input names the old one. Write each as a claim-list file is written,
+  `put <folder> 'scratch/cg/<its name>' --from -`, save one already at its path, which is read as it
+  stands and never written again. **Under `--no-code`**, which has no return to cut them from, cut
+  the parts from the set read from file (this phase's opening paragraph) as this phase begins: each
+  holds at most **30** of its findings, in the order `code-grounding.md` holds them — the first part
+  its first 30, the next the next 30, and so on, the last the rest — in the same shape, each `id` and
+  each reference as the file holds it, since a finding on file is named by its own id; and each is
+  named `scratch/cg/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
+  digits of `git hash-object --no-filters -- "<BRD-dir>/grounding/code-grounding.md"` as it prints
+  when this step runs, so a file that has changed since an earlier invocation makes new parts.
+  **Which parts the design pass attaches.** Where the run folder is open, once every part is written
+  or read, record their paths, replacing what an earlier invocation recorded:
+  `fact <folder> cg-parts --set '<the list>'`, a JSON list of each part's path relative to the
+  folder, in stable-number order — the repositories by place (Phase 3, *Each repository's place*),
+  each one's chunks in chunk order — or, under `--no-code`, in their order; `[]` where no part was
+  written. The design pass takes the parts' paths from that fact — never from a listing of
+  `scratch/cg/`, which can hold the part of an earlier dispatch of a chunk or of an earlier blob —
+  and the fact is never read in place of this step. **Where the run folder is unavailable**, each
+  part is a `mktemp` file instead, `command mktemp -t prd-ground-cg-XXXXXX`, written once in the
+  session through a quoted here-document, in the same shape and order, and the paths are held for
+  the session; and **where the folder becomes unavailable after its parts were written**, the
+  claim-list files' rule above applies to them, each `mktemp` copy taken from the folder's part where
+  that can still be read, and otherwise written again as above — from the chunk's return, read from
+  its result file where that can still be read and otherwise as the session holds it, or, under
+  `--no-code`, from the file. The `mktemp` parts are removed at the run's end (Phase 11, step 5).
+  **No part is named in any `grounding-verifier` dispatch**: a part holds verdicts and evidence, the
+  answers a derive dispatch must not see, and a compare dispatch is handed the findings it compares
+  in its own input (Phase 7).
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -1710,24 +1771,33 @@ another dispatch returns — another repository's, another chunk's or a frame se
   repository's chunks* (below) says (Phase 4.5's replacement taking that number over) — and `2m`
   for the successor Phase 6 appends to its on-file `[CG#m]`;
 - a `[DG#n]` of this run, read within its frame set alone, since no input names two frame sets'
-  findings: `DG#<H′ + 2k − 1>` for the finding its frame set's Phase 5 dispatch numbered `DG#k`,
-  and `DG#<H′ + 2m>` for the successor Phase 6 appends to the on-file `[DG#m]` it places in that
-  frame set, `H′` being the highest `[DG#n]` id on file (0 where none).
+  findings: `DG#<H′ + 2k′ − 1>` for the finding one of its frame set's Phase 5 passes numbered
+  `DG#k`, where `k′ = (k − 1)·S + b + 1`, `S` being the number of passes *A frame set's design
+  passes* (below) gives that frame set — 1 where it gives it one, and `1 + C`, that paragraph's `C`,
+  where it splits it — and `b` 0 for its one pass or its class-1 pass and `c` for its chunk pass `c`; and `DG#<H′ + 2m>`
+  for the successor Phase 6 appends to the on-file `[DG#m]` it places in that frame set, `H′` being
+  the highest `[DG#n]` id on file (0 where none). The passes' numbers interleave: each `(k, b)`
+  gives its own `k′`, whatever any pass returns, and `S` turns on the claim count alone, so where `S`
+  is 1, `k′` is `k`.
 
 With `CG#40` the highest on file and 30 claims, `P` is 100, so the baseline of the repository at place 1 is
 `CG#141`, the `CG#1` and `CG#2` its dispatch returned are `CG#142` and `CG#144`, and the successor
 of its on-file `CG#7` is `CG#155`. With 31 claims instead, `P` is still 100 and that repository's
 claims are cut 16 + 15: the `CG#16` its chunk 1 returned is its finding 16, `CG#172`, and the
 `CG#1` its chunk 2 returned is its finding 17, `CG#174` — the numbers one dispatch carrying all 31
-would have given them. A successor Phase 7 appends is named in no input and has none.
+would have given them. With no `[DG#n]` on file and 31 claims, a frame set takes three passes, so
+`S` is 3: the `DG#1`, `DG#2` and `DG#3` its class-1 pass returned are `DG#1`, `DG#7` and `DG#13`,
+the `DG#1` and `DG#2` of its chunk pass 1 are `DG#3` and `DG#9`, and the `DG#1` of its chunk pass 2
+is `DG#5`; a class-1 pass returning 101 findings gives its last `DG#601`, which no chunk pass's
+finding can take. A successor Phase 7 appends is named in no input and has none.
 
 **This is the run's one mapping between stable numbers and ids, and everything else in this
 command works in ids.** Each finding keeps its stable number beside the id Phase 3, the
 renumbering below or Phase 6 assigns it. **A dispatch's input is written in stable numbers** — an entry's
-`id`, a `cites`, a `cg_findings` id, and every reference in the free text it carries, rewritten
-from ids in a single simultaneous pass as the renumbering rewrites a dispatch's — whether or not
-the run folder is open, so a run that loses its folder mid-way names findings the same way before
-and after. **A return is read back** before anything else reads it: every `finding_id`, `cites`
+`id`, a `cites`, and every reference in the free text it carries, rewritten from ids in a single
+simultaneous pass as the renumbering rewrites a dispatch's — and so is each `cg_findings` part it
+attaches (*Bounded parts*, above), whether or not the run folder is open, so a run that loses its
+folder mid-way names findings the same way before and after. **A return is read back** before anything else reads it: every `finding_id`, `cites`
 and reference in it, from its stable number to that finding's id, in one simultaneous pass — a
 `[DG#n]` within the frame set its dispatch names — and a number that names no finding of this run
 and no block on file is a parse failure, handled as *Every reference resolves* (below) handles
@@ -1763,8 +1833,9 @@ reused. **A repository's findings are numbered across its chunks**: each chunk n
 from `CG#1`, as `code-grounder`'s contract says, and the run reads chunk `c`'s `CG#k` as the
 repository's finding `K = (the claims of chunks 1 to c − 1) + k`, so `K` is `k` in a set left
 whole, and cutting a set moves no finding's stable number. (Phase 1's `K`, `C` and `s` are that
-phase's own. A finding's `K` wherever this command names one, this paragraph's `C`, and the `s`
-of *A chunk's return numbers no further than its claims* (below) count other things.) **Every
+phase's own. A finding's `K` wherever this command names one, this paragraph's `C`, the `C` of *A
+frame set's design passes* (below), and the `s` of *A chunk's return numbers no further than its
+claims* (below) count other things.) **Every
 session that reaches this phase cuts each set afresh**, as the set stands then, never by an
 earlier session's cut: a set that has crossed 30 since an earlier session cut it is dispatched
 under the other ids, and the results saved under the old ones are not reused. Where the run folder
@@ -1790,7 +1861,7 @@ unavailable, nothing is recorded, and the cut is held for the session. Dispatch 
   > Under $SPECS_PATH, read nothing outside repo_path: no folder's grounding/, the one this run grounds or any other, no brd/ inventory and no design/.
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-Handle `status`: `OK` → collect `findings` — save any *A chunk's return numbers no further than its claims* (below) leaves out, each tested against Phase 4.5's rule on a repository's prose files before the design dispatch builds `cg_findings` — **and collect `notes`** — a claim that touched a false-friend name, a claim whose search budget was exhausted. Report them with the findings: without them a `NOT-PROVABLE` `[CG#n]` whose search ran out is indistinguishable from one the code genuinely refutes, and only the first is worth another pass. `INPUT_MISSING` / `REPO_MISSING` → should not occur
+Handle `status`: `OK` → collect `findings` — save any *A chunk's return numbers no further than its claims* (below) leaves out, each tested against Phase 4.5's rule on a repository's prose files before its chunk's `cg_findings` part is written (*Bounded parts*, above) — **and collect `notes`** — a claim that touched a false-friend name, a claim whose search budget was exhausted. Report them with the findings: without them a `NOT-PROVABLE` `[CG#n]` whose search ran out is indistinguishable from one the code genuinely refutes, and only the first is worth another pass. `INPUT_MISSING` / `REPO_MISSING` → should not occur
 (Phases 0/1/3 already checked); if it does, stop and name the gap — save an `INPUT_MISSING` naming
 `result_path`, which is met as *Saved dispatches* says and never stops the run. `COMMIT_MISMATCH` → the tree
 moved between Phase 3 and this dispatch — stop and re-run from Phase 3 **with `--rebaseline`**, for
@@ -1973,24 +2044,45 @@ line names a candidate exported frame set. The location and the index requiremen
 whether this run stands on a BRD folder, on the PRD folder a slice is, or — on `route: idea` — the
 PRD folder `/create-prd` wrote directly. None found → skip, reporting
 why (`--no-design` given, no `design/` folder exists yet for this BRD, it could not be listed, or
-every subdirectory it holds is refused). One or more found → dispatch one instance per frame set in the class, same ≤4
-concurrent discipline, **after** every `code-grounder` dispatch above, each chunk of each
-repository, has returned — this agent's
-fourth reconciliation class cites a `[CG#n]`, so the findings it needs must already exist. Under
-`--no-code` there is no code dispatch to wait for and that precondition is already met: the `[CG#n]` set
-read from file is what `cg_findings` carries, which is the whole reason the mode can add design
-grounding at all:
+every subdirectory it holds is refused). One or more found → dispatch each frame set in the class
+its passes (*A frame set's design passes*, below), at most 4 `design-grounder` dispatches per Agent
+message, counted across every frame set's passes (wait for a message's dispatches before sending the
+next), **after** every `code-grounder` dispatch above, each chunk of each repository, has returned
+and its `cg_findings` part is written (*Bounded parts*, above) — this agent's fourth
+reconciliation class cites a `[CG#n]`, so the findings it needs must already exist. Under
+`--no-code` there is no code dispatch to wait for and that precondition is already met: the
+`[CG#n]` set read from file is what the `cg_findings` parts hold, which is the whole reason the mode
+can add design grounding at all.
+
+**A frame set's design passes.** Over a claim list of 30 claims or fewer, a frame set takes one
+pass, `p5-dg-<frame set>`, which reconciles all four classes over every claim, its input omitting
+`classes` and `claim_ids`. Over a claim list of `N` claims, `N` above 30, it takes `1 + C` passes,
+`C = ⌈N/30⌉` — this paragraph's `C`, the number of chunks the claim list is cut into: its
+**class-1 pass**, `p5-dg-<frame set>-f`, given `classes: 1` and no `claim_ids` — a frame showing a
+field no requirement asks for is a negative over the whole claim list, so that class cannot be cut,
+and its findings grow with the frame set's fields rather than with the claims — and one **chunk
+pass** for each chunk, the claim list cut as *Each repository's chunks* (above) cuts a set, in
+claim-list order, the first `N mod C` chunks taking `⌈N/C⌉` claims and the rest `⌊N/C⌋`: chunk
+`c`, counted from 1, is `p5-dg-<frame set>-<c>`, given `classes: 2-4` and its chunk's requirement
+ids as `claim_ids`, since each of those three classes asks its question of one requirement, against
+a frame set every pass reads whole, so a chunk decides it for its own claims alone. Every pass is
+handed every claim-list file, and every pass but a class-1 pass every `cg_findings` part (*Bounded
+parts*, above): a class-1 pass emits class 1 alone, which cites no `[CG#n]`. The cut turns on the
+claim list alone, the same for every frame set, and is made afresh in every session that reaches
+this step. Dispatch each pass:
 
 → Agent (subagent_type: "product-workflows:design-grounder", model: `<review_model — §2 Opus chain, equal to design-grounder's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "frame_set_dir: [absolute path to this frame set]
+  > classes: [1 on a class-1 pass, 2-4 on a chunk pass; omit this line on a frame set's one pass]
+  > claim_ids:
+  >   - [a requirement id of this chunk pass's claims, as its claim-list file holds it; on a frame set's one pass and on a class-1 pass, omit this line, the field's line above it and the line below]
+  >   [… every claim of this chunk, in claim-list order]
   > inventory_paths:
   >   - [the absolute path of a claim-list file (*Bounded parts*, above), attached to this dispatch where the run folder is open]
   >   [… every claim-list file, in their order]
-  > cg_findings:
-  >   [… every [CG#n] claim finding this phase merged — never a Phase 3 baseline, which answers no
-  >      requirement and so settles no capture question; under --no-code, the set read from file above —
-  >      in the shape design-grounder's Inputs declare: id, claim, verdict, evidence, commit — each id
-  >      its stable number, in the order of those numbers]
+  > cg_findings_paths:
+  >   - [the absolute path of a cg_findings part (*Bounded parts*, above), attached to this dispatch where the run folder is open; on a class-1 pass, and where no part was written, omit this line, the field's line above it and the line below]
+  >   [… every cg_findings part, in their order]
   > Under $SPECS_PATH, read nothing outside frame_set_dir: no folder's grounding/, the one this run grounds or any other, and no brd/ inventory.
   > Write no file but the one at result_path, where you are given one — none in frame_set_dir, the session's scratchpad, /tmp or any other directory."
 
@@ -2006,14 +2098,21 @@ way, naming the index path and row count the agent returned. **Its repair is not
 re-running it on a directory whose frames are gone writes nothing (`workflows-core:grounding-format`
 §6.2 step 6 forbids it). Name the missing frames instead — restore them to the directory, then
 re-run this command, and `/workflows-core:frames <this run's KEY>` only if the set changed while
-they were away. Renumber into one BRD-wide `[DG#n]` sequence the same way as
-`[CG#n]` above, continuing from the highest `DG#n` already on file — its references mapped through
-its own table in a single simultaneous pass of its own and written bracketed, where a `DG#n` names
-that dispatch's own finding and a `CG#n` names one of the `cg_findings` it was handed, by the
-stable number it was handed under, read back to its id in the same pass (*Stable numbers*,
-above). A `DG#n` its table does not hold, and a `CG#n`
-naming none of the `cg_findings`, is a parse failure handled there and then, as a `code-grounder`
-one is. **So `cites` maps through the stable numbers alone**: a class-4 `[DG#n]` cites
+they were away. **A frame set is reconciled only where every one of its passes returned `OK`**:
+where any pass of a split frame set returns `NO_INDEX` or `STALE_INDEX`, the whole set is skipped
+as that status says — reported once, with each such pass's status and the repair it names — and
+none of its passes' findings is kept: none is renumbered, carried into Phase 6 or 7, or written.
+Phase 8's census then records it `skipped: no index` where any of its passes returned `NO_INDEX`,
+and otherwise `skipped: stale index`. Renumber into one BRD-wide `[DG#n]` sequence the same way as
+`[CG#n]` above, continuing from the highest `DG#n` already on file — the frame sets in the order
+`sets` printed them, a split frame set's class-1 pass first and then its chunk passes in chunk
+order, each pass's findings in its own order — each pass's references mapped through its own table
+in a single simultaneous pass of its own and written bracketed, where a `DG#n` names that pass's
+own finding and a `CG#n` names one of the findings its `cg_findings` parts hold, by the stable
+number it was handed under, read back to its id in the same pass (*Stable numbers*, above). A
+`DG#n` its table does not hold, and a `CG#n` naming none of the findings its parts hold — any
+`CG#n` a class-1 pass writes among them — is a parse failure handled there and then, as a
+`code-grounder` one is. **So `cites` maps through the stable numbers alone**: a class-4 `[DG#n]` cites
 a `[CG#n]` of this phase's merged set — or, under `--no-code`, one on file — and never an id local
 to a `code-grounder` dispatch, since the design pass is dispatched only once every code dispatch
 above has been renumbered.
@@ -2251,8 +2350,9 @@ that could drift from it. Three consequences for both dispatches:
   fail-closed — a `[DG#n]` arriving without a readable `class` is treated as resting on code and
   refused for want of a commit — so an omitted `class` does not relax the gate, it stops the
   finding. Phase 5 recorded the class on every `[DG#n]` it merged; pass it through.
-- **Always pass `frame_set_dir` for a `[DG#n]` batch.** Phase 5 dispatched `design-grounder` once
-  per frame set, so every `[DG#n]` on file traces back to exactly one directory; carry that
+- **Always pass `frame_set_dir` for a `[DG#n]` batch.** Each `design-grounder` dispatch of Phase 5
+  names one frame set, a split frame set's passes all naming the same one, so every `[DG#n]` on file
+  traces back to exactly one directory; carry that
   association forward from Phase 5 rather than re-deriving it here. A `[DG#n]` Phase 6 appended as a
   successor was produced by no Phase 5 dispatch: its directory is the one frame set Phase 8's
   placement puts its superseded block in, which Phase 6 required before it superseded anything. A
@@ -2894,10 +2994,13 @@ the directory, not of the run. List **every** immediate subdirectory, each again
 disposition:
 
 - `ground` — with the `[DG#n]` ids this run reconciled against that set, or `none` where the
-  design pass reconciled it and returned no finding.
+  design pass reconciled it and returned no finding, every one of its passes having returned `OK`
+  (Phase 5, *Then `design-grounder`*).
 - `skipped: --no-design` — the operator turned the pass off for this run.
-- `skipped: no index` — Phase 5 got `NO_INDEX` for that set and could not reconcile it.
-- `skipped: stale index` — Phase 5 got `STALE_INDEX` for that set: its index names no frame still
+- `skipped: no index` — Phase 5 got `NO_INDEX` for that set, from any of its passes, and could not
+  reconcile it.
+- `skipped: stale index` — Phase 5 got `STALE_INDEX` for that set, from any of its passes, and
+  `NO_INDEX` from none: its index names no frame still
   in the directory, so it could not be reconciled either, and its repair is restoring the frames,
   never `/frames` alone (Phase 5).
 - `refused: name` — on every run, a `--no-design` one included, for each set the program printed
@@ -2930,8 +3033,8 @@ gate does not read it — a customer image is a lead to design grounding, not a 
 
 **A set this run re-ground supersedes its own prior findings, and the mode that makes that ordinary
 is `--no-code`.** **A set this run re-ground is every set its design pass reconciled** — Phase 5
-dispatched `design-grounder` on it and got `status: OK`, the census above recording it `ground` —
-**whether or not that dispatch returned a finding there**: agreement produces none (Phase 5), and a
+dispatched `design-grounder` on it and got `status: OK` from every one of its passes, the census
+above recording it `ground` — **whether or not those passes returned a finding there**: agreement produces none (Phase 5), and a
 set that now agrees with the inventory has retired every divergence it had on file. For every such
 set, mark its prior findings `verdict: SUPERSEDED`, id retained, its `prior_verdict` written, exactly
 as a `--rebaseline` pass does for `[CG#n]` — never delete or renumber, so an existing citation still
@@ -2955,7 +3058,7 @@ take the finding, and the class-4 cascade above marks it with the cascade's own 
 run re-derives. **A plain re-run against an unmoved repository re-grounds
 only the claims no `[CG#n]` on file answered at its pin** — a row a later re-cut gave this slice —
 so it takes a prior class-4 finding on such a claim and on no other. **Or under `--no-code`**, where
-`cg_findings` is the whole unsuperseded `[CG#n]` set on file. Otherwise it stands: a design pass
+the `cg_findings` parts hold the whole unsuperseded `[CG#n]` set on file. Otherwise it stands: a design pass
 handed no `[CG#n]` for a claim emits no class-4 finding for that claim, so superseding it would
 retire a finding nothing replaces, and the class-4 cascade above retires it once its cited `[CG#n]`
 is superseded. **A prior finding belongs to the one set whose index names every path of its `evidence`
@@ -3516,7 +3619,7 @@ run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
    `close` exits 9 — another session took the run over at its end — print the `NOTE:` the entry
    point names and end the run there: no step 5, since nothing more is written once another
    session owns the run (`workflows-core:run-folder` §2), and no Final report.
-5. **Commit session artifacts (terminal).** First, where this run holds claim-list files that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; the claim-list files in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
+5. **Commit session artifacts (terminal).** First, where this run holds claim-list files or `cg_findings` parts that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; those in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<BRD-KEY> Add dev-workflows session artifacts (/prd-ground)` with no `Co-Authored-By` trailer, and pushes the branch Phase 9's handoff created per §4 step 5. NEVER touches a code repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the run; skips entirely when the run
    carries `specs_git: blocked` or `specs_git: misrooted`, re-emitting that notice. Hold its §6 outcome line for the final
