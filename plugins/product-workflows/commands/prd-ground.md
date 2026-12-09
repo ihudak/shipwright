@@ -697,8 +697,9 @@ behaviour, not the behaviour.
    From the gated
    `<BRD-dir>/brd/brd-inventory.md`, extract every `[BR#n]` row's `id` and `text`
    (`brd-format.md` §2 field shape), each cell decoded (§2.3 there) so an agent is handed the
-   customer's text rather than the table's encoding — this is the `claims` array every dispatch in
-   Phase 5 draws from.
+   customer's text rather than the table's encoding — this is the claim list, which Phase 5 writes
+   into the claim-list files every dispatch that carries a claim draws from (Phase 5, *Bounded
+   parts*).
 
    **Zero rows is a stop, not a quiet completion.** With no claim there is nothing to ground, so
    this run writes no finding; writing no finding means there is nothing to hand off; and
@@ -734,8 +735,9 @@ behaviour, not the behaviour.
    file, which no later run may delete or renumber. A stop that names the upstream fix leaves the
    tree honest and the operator able to act.
 8i. **On `route: idea`, read the claim list from `prd.md` instead, and report what is excluded from
-    it.** From the gated `<PRD-dir>/prd.md` (step 6i), build the `claims` array every dispatch in
-    Phase 5 draws from — unchanged in shape from the BRD route's (`id` and `text` per entry),
+    it.** From the gated `<PRD-dir>/prd.md` (step 6i), build the claim list — the one Phase 5
+    writes into the claim-list files every dispatch that carries a claim draws from (Phase 5,
+    *Bounded parts*) — unchanged in shape from the BRD route's (`id` and `text` per entry),
     changed only in where the entries come from, and taking only live rows: a row marked
     `Superseded by` or `Withdrawn` binds nothing and grounds nothing (`workflows-core:prd-format`
     § Changing a requirement):
@@ -1591,7 +1593,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   replaced by those entries, each in the block's shape; a line its bracket says to omit left out.
   `repo_path` and `commit` are the two halves of the repository's `pin:<slug>` fact (Phase 3); the
   claims a `code-grounder` input carries are copied from the claim-list files (*Bounded parts*,
-  below), each claim's two lines as those files hold them; `inventory_paths` lists every
+  below), each claim's lines as those files hold them; `inventory_paths` lists every
   claim-list file's absolute path, in their order, and the dispatch attaches each,
   `--attach scratch/claims/<its name>`, so its bytes count in the fingerprint; a finding's fields
   are as the saved result, or the block on file, it was taken from holds them — a baseline's as Phase 3
@@ -1634,48 +1636,57 @@ Where the run folder is unavailable, each dispatch is made as before and nothing
 that the claim-list files a dispatch uses are the `mktemp` files *Bounded parts* (below) makes in
 their place.
 
-**Bounded parts.** Each step below builds what it writes, and the input it hands on, in parts held
-to a bound: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB** (131,072 bytes)
-— one command-line argument, which a here-document typed into one shell call is passed as — the
-hard limit. The orchestrator cannot measure a part before it types it, so each step fixes a count
-that keeps its part within the target at the rates measured for a run of 294 claims, and no call
-adds a check of its own; a part that still passes the hard limit meets the handling its call
-already has — a `result_path` write that fails, for one, is an `INPUT_MISSING` naming it, met as
-*Saved dispatches* says. Each part is written once, with `put` (`workflows-core:run-folder` §5),
-and read back from its file from then on, never made again while the run keeps its folder; where
-the run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named
-in a prompt as the folder's would be. A step below builds from files — its source, the saved
-results and the parts these steps write — never from what an earlier turn of the session holds. A
-shell tool that reads a saved result or a part only locates, slices or copies it — `grep -n` for a
-`finding_id:` or an id line, `sed -n` for a range of lines — and never interprets a field's value:
-no `jq`, `awk` or `python3 -c` testing a verdict, an outcome or a claim id. Every decision is the
-orchestrator's own reading. The steps:
+**Bounded parts.** Each step this paragraph lists builds what it writes, and the input it hands on,
+in parts held to a bound: **64 KiB** (65,536 bytes) is the target for each part, and **128 KiB**
+(131,072 bytes) — one command-line argument, which a here-document typed into one shell call is
+passed as — the hard limit. The orchestrator cannot measure a part before it types it, so each step
+fixes a count that keeps its part within the target at the rates measured for a run of 294 claims,
+and no call adds a check of its own; a part that still passes the hard limit meets the handling its
+call already has — a `result_path` write that fails, for one, is an `INPUT_MISSING` naming it, met
+as *Saved dispatches* says. Each part is written once, with `put` (`workflows-core:run-folder` §5),
+and read back from its file from then on, never made again while the run keeps its folder; where the
+run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named in a
+prompt as the folder's would be. These steps build from files — their source, the saved results and
+the parts they write — never from what an earlier turn of the session holds, save the paths of
+`mktemp` parts, which a run without its folder holds for the session. A shell tool that reads a
+saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
+line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
+`python3 -c` testing a verdict, an outcome or a claim id. Every decision is the orchestrator's own
+reading. The steps:
 
 - **The claim list, as claim-list files.** As this phase begins, before any dispatch below, write
   the claim list in parts — the claim-list files — read from its source as Phase 0 step 8 reads it
   (step 8i on `route: idea`), each file holding at most **100** of its claims, in claim-list order:
-  the first file its first 100 claims, the next file the next 100, and so on, the last the rest,
-  so 294 claims make three files, of 100, 100 and 94. At about 220 bytes a claim, 100 claims are
-  about 22,000 bytes, and 44,000 at twice that rate. A file holds each of its claims as the
-  `code-grounder` block below writes one under `claims:` — its two lines, `  - id:   <id>` and
-  `    text: <text>`, the indent included — and nothing else. Its name is
+  the first file its first 100 claims, the next file the next 100, and so on, the last the rest, so
+  294 claims make three files, of 100, 100 and 94. At about 220 bytes a claim, 100 claims are about
+  22,000 bytes, and 44,000 at twice that rate. A file holds each of its claims as the
+  `code-grounder` block below writes one under `claims:` — its `  - id:   <id>` line, then its
+  `    text: <text>` line, each line break its text holds (a `<br>` Phase 0 step 8 decoded, say)
+  going on to a line of its own indented six spaces — and nothing else. Its name is
   `scratch/claims/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
-  digits of the blob of the claim list's source — `<BRD-dir>/brd/brd-inventory.md` on
-  `route: brd`, `<PRD-dir>/prd.md` on `route: idea` — as
-  `git hash-object --no-filters -- "<that file>"` prints it when this step runs. Write each with
-  `put <folder> 'scratch/claims/<blob>-<n>.yaml' --from -`, its content in a quoted
-  here-document — save one already at its path, where
-  `test -f "<folder>/scratch/claims/<blob>-<n>.yaml"` succeeds, which an earlier session of this
+  digits of the blob of the claim list's source — `<BRD-dir>/brd/brd-inventory.md` on `route: brd`,
+  `<PRD-dir>/prd.md` on `route: idea` — as `git hash-object --no-filters -- "<that file>"` prints it
+  when this step runs. Write each with `put <folder> 'scratch/claims/<blob>-<n>.yaml' --from -`, its
+  content in a quoted here-document — save one already at its path, where
+  `test -f "<folder>/scratch/claims/<blob>-<n>.yaml"` succeeds, which an earlier invocation of this
   run wrote: it is read as it stands and never written again, since `put` would replace it. So a
-  source that has changed since an earlier session wrote its files has another blob, and new
+  source that has changed since an earlier invocation wrote its files has another blob, and new
   files: each dispatch that attaches them, or copies its claims from them, is built from the new
-  files, and no input names the old ones again. **Where the run folder is unavailable**, each
+  files, and no input names the old ones again. **Which files a later step uses.** Where the run
+  folder is open, once every file is written or read, record their paths, replacing what an earlier
+  session recorded: `fact <folder> claim-files --set '<the list>'`, a JSON list of each file's path
+  relative to the folder, in order — `["scratch/claims/<blob>-1.yaml", "scratch/claims/<blob>-2.yaml"]`.
+  Every later step of the session that names, attaches or copies from the claim-list files takes
+  their paths from that fact — never from a listing of `scratch/claims/`, which after a change of
+  source holds an earlier source's files too — and the fact is never read in place of this step,
+  which runs in every session that reaches this phase. **Where the run folder is unavailable**, each
   claim-list file is a `mktemp` file instead, `command mktemp -t prd-ground-claims-XXXXXX`, written
-  once in the session through a quoted here-document, in the same shape and order. **Where the
-  folder becomes unavailable after its files were written**, the first step after that which uses
-  them makes such `mktemp` files of them — each copied from the folder's file where that can still
-  be read, and otherwise written from the claim list's source as above — and every step from then
-  on uses those.
+  once in the session through a quoted here-document, in the same shape and order, and the paths are
+  held for the session, as the cut is (*Each repository's chunks*). **Where the folder becomes
+  unavailable after its files were written**, the first step after that which uses them makes such
+  `mktemp` files of them — each copied from the folder's file where that can still be read, and
+  otherwise written from the claim list's source as above — and every step from then on uses those,
+  their paths held the same way. The `mktemp` files are removed at the run's end (Phase 11, step 5).
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -2165,7 +2176,9 @@ holds now, Phase 6's successors among them, before any dispatch below.
   > "mode: derive
   > repo_path:     [a [CG#n] batch: the repository all of its findings are pinned against; omit on a [DG#n] batch]
   > frame_set_dir: [a [DG#n] batch: its frame set; omit on a [CG#n] batch]
-  > inventory_paths: [a [DG#n] batch: every claim-list file's absolute path, in their order, each file attached to this dispatch, as a design-grounder dispatch's are (Phase 5, *Bounded parts*); omit on a [CG#n] batch]
+  > inventory_paths:
+  >   - [a [DG#n] batch: a claim-list file's absolute path (Phase 5, *Bounded parts*), attached to this dispatch, as a design-grounder dispatch's are; on a [CG#n] batch, omit this line, the field's line above it and the line below]
+  >   [… every claim-list file, in their order]
   > findings:
   >   - id:        [the finding's stable number, CG#n or DG#n]
   >     claim:     [the requirement premise as the finding recorded it — a BR#n on route: brd, an AC#n/FR#n/US#n on route: idea]
@@ -2174,7 +2187,7 @@ holds now, Phase 6's successors among them, before any dispatch below.
   >     repo_path: [class-4 DG#n only — the repository the CG#n it cites is pinned against]
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. This replaces a contract that handed the verifier the whole record and relied on it not to read the answer until it had derived its own; four of eight dispatches in one live run reported, unprompted, that they could not honour that, since nothing in an agent's context can be un-read. The agent refuses a derive dispatch carrying any of those fields (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
+**The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. This replaces a contract that handed the verifier the whole record and relied on it not to read the answer until it had derived its own; four of eight dispatches in one live run reported, unprompted, that they could not honour that, since nothing in an agent's context can be un-read. The agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
 
 → Agent (subagent_type: "product-workflows:grounding-verifier", model: `<review_model — as the derive dispatch>`):
   > "mode: compare
@@ -2288,8 +2301,9 @@ finding exactly as hard as any other without being told which it is.
   `PRD_GROUND_VERIFY_COMMIT_MISMATCH: <the batch's finding ids> could not be verified — <repo> is at <resolved-HEAD>, not the pinned <commit>. Re-run '/product-workflows:prd-ground <KEY> --rebaseline' from a clean tree.`
   **Under `--no-code` the same message names the re-run without the mode** — `'/product-workflows:prd-ground <KEY> --rebaseline'`, no `--no-code` — since that mode refuses the flag the remedy requires, and the finding that failed here is pinned to a repository the design pass cannot re-pin on its own.
   The same repair as Phase 5's own `COMMIT_MISMATCH`: re-run from Phase 3, which re-pins and re-grounds. **`--rebaseline` is part of the remedy, not an optional extra**, and the message says so: where `grounding/baselines.md` recorded a pin for this repository when the run began, this run never replaced it — Phase 8 records a new pin, and this stop comes before it — and `HEAD` has moved off it, so the re-run stops with `PRD_GROUND_NEEDS_REBASELINE` unless the flag is given. "Re-run from a clean tree" on its own would send the operator straight into that second stop. Where no pin was recorded, the flag changes nothing and costs nothing.
-- **`INPUT_UNBLIND`** (derive only) — this command handed the blind step a finding's answer. Stop, and fire `emit-block` per Phase 11's capture-at-block invariant — a dispatch this command controls getting the contract wrong is a plugin gap:
+- **`INPUT_UNBLIND`** (derive only) — this command handed the blind step a finding's answer, in a field or in a claim-list file holding more than claims. Stop, and fire `emit-block` per Phase 11's capture-at-block invariant — a dispatch this command controls getting the contract wrong is a plugin gap:
   `PRD_GROUND_VERIFY_UNBLIND: the derive dispatch for <the batch's finding ids> carried <field> on <finding-id> — the blind step must never be handed the answer it re-derives. No finding was written.`
+  Where the agent named a claim-list file, the message reads `named <file>, a claim-list file holding more than claims` in place of `carried <field> on <finding-id>`.
 - **`INPUT_MISSING`** — a batch anchor was absent, a claim-list file its `inventory_paths` names could not be read, a `[CG#n]` batch named more than one commit, or `mode` was absent or unrecognised. (One naming `result_path`, which the agent could not write, is none of these: it is met as Phase 5's *Saved dispatches* says, and stops nothing.) Stop, quoting what the agent named, and fire `emit-block` as above (most often a `[DG#n]` batch sent without its `inventory_paths` — or naming a claim-list file the agent could not read — or without its `frame_set_dir`: the claim list first, because its omission is the one that made a class-1 finding permanently unverifiable).
 - **`REPO_MISSING` / `FRAME_SET_MISSING` / `NO_INDEX` / `STALE_INDEX`** — the source this batch rests on is gone or unusable (a repository unmounted mid-run, a frame set removed or exported without an index since it was ground). Stop, naming the batch's findings and the path the agent reported — and the command that resolves it: on `NO_INDEX` that is `/workflows-core:frames <this run's KEY>`, then re-run this command. **On `STALE_INDEX` it is not** — the index is there and its descriptions are intact; the frames are gone. Re-running `/frames` on an empty directory writes nothing (`workflows-core:grounding-format` §6.2 step 6 forbids it), so naming it would send the operator to a no-op. Name the missing frames instead: restore them to the directory, then re-run this command — and `/frames` only if the set changed while they were away.
 
@@ -3484,7 +3498,7 @@ run as below, unguarded, and no `scratch/tail-maintenance/report.md` is written.
    `close` exits 9 — another session took the run over at its end — print the `NOTE:` the entry
    point names and end the run there: no step 5, since nothing more is written once another
    session owns the run (`workflows-core:run-folder` §2), and no Final report.
-5. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
+5. **Commit session artifacts (terminal).** First, where this run holds claim-list files that are `mktemp` files (Phase 5, *Bounded parts*), remove them, `command rm -f -- "<path>"` for each path `mktemp` printed, since they serve no resume; the claim-list files in a run folder are left to it. Then invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. Stages
    ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits
    `<BRD-KEY> Add dev-workflows session artifacts (/prd-ground)` with no `Co-Authored-By` trailer, and pushes the branch Phase 9's handoff created per §4 step 5. NEVER touches a code repo, or the current working directory, where it is not the specs repository; NEVER force-pushes; NEVER fails the run; skips entirely when the run
    carries `specs_git: blocked` or `specs_git: misrooted`, re-emitting that notice. Hold its §6 outcome line for the final

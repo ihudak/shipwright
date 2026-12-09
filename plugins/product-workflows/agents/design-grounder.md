@@ -44,10 +44,11 @@ result_path: <absolute path — optional; where given, the complete return is wr
 ```
 
 **`inventory_paths` names the claim-list files: read each whole, by its absolute path, in the order
-given.** Together they are the claim list — every requirement row your caller claims, each as two
-lines, `- id:` with the requirement identifier as the caller supplied it (`BR#n`, `AC#n`, `FR#n` or
-`US#n`) and `text:` with the requirement's premise, verbatim or closely paraphrased. Read no other
-file in the directory that holds them.
+given.** Together they are the claim list — every requirement row your caller claims, each as its
+`- id:` line, with the requirement identifier as the caller supplied it (`BR#n`, `AC#n`, `FR#n` or
+`US#n`), then its `text:` line, with the requirement's premise, verbatim or closely paraphrased, and
+any line continuing that text, indented six spaces. Read no other file in the directory that holds
+them, nor list it.
 
 **`frame_set_dir` is a set whose name your caller has already tested.** A frame set's name is read
 back from the tree, and you have no shell to test one with, so your caller lists `design/`, holds
