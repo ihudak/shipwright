@@ -4176,7 +4176,8 @@ the `Resumed:` line (`workflows-core:run-folder`, `run-dispatch`) from the count
 from Phase 0 step 10, which makes no `dispatch` call, `Resumed: at Phase <9|10>, from the findings
 an earlier session of this run wrote; no agent result reused or dispatched.` in its place — and
 the `Kept from earlier agent instructions or models:` line Phase 11 held before it closed the run
-folder, where it held one; the
+folder, where it held one — printed where *The report is printed in parts* places it, among the
+lines part `n` carries, not beside the `Resumed:` line; the
 `Lineage:` line (`workflows-core:document-lineage` §7) — on `route: brd`, where Phase 0 step 7a
 checks nothing, `Lineage: not checked — BRD route: the inventory is a top` — and the upstreams each
 grounding file Phase 8 stamped now records; the
