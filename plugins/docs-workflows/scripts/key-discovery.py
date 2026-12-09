@@ -94,8 +94,9 @@ STATES = {"merged": "MERGED", "open": "OPEN", "closed": "CLOSED"}
 PATHSPEC_ENV = ("GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
 NO_WORK_TREE_RE = re.compile(r"not a git repository|must be run in a work tree")  # git's own words, LC_ALL=C
 
-# The family's own paths: what the family itself writes into a documentation repository, and the configuration
-# and navigation files of the generators its docs signals name.
+# The family's own paths: what the family itself writes into a documentation repository, the configuration and
+# navigation files of the generators its docs signals name, and the navigation files at a generator's fixed path
+# that /docs-write places a drafted page's entry in.
 # Each is matched from the repository's top level: "literal" as the path written, a directory with everything
 # below it; "glob" as a pattern whose "*" stops at "/", so "*.md" is the top level's markdown and nothing deeper,
 # and whose leading "**/" is any depth, the top level included. A generator's configuration and navigation files
@@ -120,7 +121,11 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/antora.yml"),
     ("glob", "**/nav.adoc"),
     ("glob", "**/.pages"),
+    ("glob", "**/.nav.yml"),
     ("glob", "**/SUMMARY.md"),
+    ("glob", "**/_toc.yml"),
+    ("glob", "**/_data/navigation.yml"),
+    ("glob", "**/sidebars.json"),
     ("literal", ".vale"),
     ("literal", "_vale"),
     ("literal", "vale.ini"),
