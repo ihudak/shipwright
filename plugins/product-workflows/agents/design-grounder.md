@@ -161,7 +161,7 @@ guess, not a citation.
      finding about a different requirement, which they have no way to detect. Both halves are
      enforced here, not merely noted, and the second is checked mechanically downstream, at the point
      the findings are copied in front of a customer.
-   - **The finding answers for one commit: that of the `[CG#n]` it cites.** Its evidence note says the capture is not performed at that commit, and never that the code cannot perform it, even where every other finding in the `cg_findings` parts on the requirement says the capture is absent too: in a run of several repositories a capture one repository does not perform another may, the parts need not hold every repository's finding, and those it holds are not yet verified (`workflows-core:grounding-format` §6.3, *A class-4 finding answers for one commit*).
+   - **The finding answers for one commit: that of the `[CG#n]` it cites.** Its evidence note says the capture is not performed at that commit, and never that the code cannot perform it, even where every other finding in the `cg_findings` parts on the requirement says the capture is absent too: in a run of several repositories a capture one repository does not perform another may, the parts need not hold every repository's finding, and those they hold are not yet verified (`workflows-core:grounding-format` §6.3, *A class-4 finding answers for one commit*).
 
 5a. **Class 2 is the one class of the four that owes a control, and the reason is the shape of the
    question rather than what the finding asserts.** A control tests whether a **search**, or a reading,

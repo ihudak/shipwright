@@ -1470,10 +1470,11 @@ repository's chunks (Phase 5, *Saved dispatches* and *Each repository's chunks*)
 replacement takes the rejected finding's BRD-wide `[CG#n]` id, its slot in the sequence**, and its
 stable number (Phase 5, *Stable numbers*), with its
 own references mapped through that re-dispatch's table as Phase 5 maps any, so every reference to
-that id elsewhere keeps resolving; and it stands in the rejected finding's place in the
-`cg_findings` part Phase 5 writes for that finding's chunk, which is written only once the
-replacement is in (Phase 5, *Bounded parts*). Where its finding cites one again, stop before that
-part is written, before the design pass and before Phase 7 dispatches anything, firing `emit-block` per Phase 11's capture-at-block invariant, since an agent
+that id elsewhere keeps resolving; and where Phase 5 writes the `cg_findings` part of that
+finding's chunk, the replacement stands in the rejected finding's place there, the part being
+written only once the replacement is in and, where the run folder is open, its re-dispatch is
+recorded (Phase 5, *Bounded parts*). Where its finding cites one again, stop before any such part
+is written, before the design pass and before Phase 7 dispatches anything, firing `emit-block` per Phase 11's capture-at-block invariant, since an agent
 breaking its own evidence contract is a plugin gap:
 `PRD_GROUND_DOC_EVIDENCE: <finding-id> cited <path>, a prose file in the repository, as evidence, and did again when re-dispatched — such a file is documentation, never evidence. No finding was written; report it, then re-run '/product-workflows:prd-ground <KEY>' with the flags this run was given.`
 A verifier's `own_evidence` citing one is read as a blank `own_evidence` (Phase 7), so *Retry once*
@@ -1617,7 +1618,7 @@ and Phase 11's maintenance dispatch runs unsaved, its step guarded whole on a ru
   `mkdir -p "<folder>/scratch/frames" && (builtin cd "<frame_set_dir>" && find . -type f -print | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(git hash-object --no-filters -- "$f")" "$f"; done) > "<folder>/scratch/frames/<frame set>.txt"`.
   No prompt names that file: the agent reads the directory itself, and a derive dispatch reads
   nothing in the run folder but the claim-list files its dispatch attaches, and writes only its own
-  result. So
+  result and its temporary file. So
   a frame set that changed between two sessions redoes the dispatches that read it, and only those.
 - **What a reply carries besides its result**: after the reply, write each
   `Untrusted-content notice:` line a `code-grounder`, `design-grounder` or `grounding-verifier` reply
@@ -1660,8 +1661,9 @@ and read back from its file from then on, never made again while the run keeps i
 run folder is unavailable, it is a `mktemp` file instead (`workflows-core:run-flags` §7), named in a
 prompt as the folder's would be. These steps build from files — their source, the saved results and
 the parts they write — never from what an earlier turn of the session holds, save what a run
-without its folder holds for the session: the paths of `mktemp` parts, and a return it went on with
-inline, unsaved (*Saved dispatches*). A shell tool that reads a
+without its folder holds for the session: the paths of `mktemp` parts, a return it went on with
+inline, unsaved (*Saved dispatches*), and a saved result whose file it can no longer read, as the
+session read it. A shell tool that reads a
 saved result or a part only locates, slices or copies it — `grep -n` for a `finding_id:` or an id
 line, `sed -n` for a range of lines — and never interprets a field's value: no `jq`, `awk` or
 `python3 -c` testing a verdict, an outcome or a claim id. Every decision is the orchestrator's own
@@ -1707,15 +1709,23 @@ reading. The steps:
 - **The code findings, as `cg_findings` parts.** `design-grounder` is handed this run's `[CG#n]`
   claim findings in files, never inline: **one part for each `code-grounder` chunk** (*Each
   repository's chunks*, below), and none for a Phase 3 baseline, which answers no requirement and so
-  settles no capture question. Write a chunk's part once its return has been read back and each of
-  its findings has passed Phase 4.5's rule — a replacement its re-dispatch returned standing in the
-  rejected finding's place, and no part written where a replacement cites a prose file again, which
-  stops the run — and before the design pass (*Then `design-grounder`*, below). It holds the
-  chunk's findings in their own order, less each one *A chunk's return numbers no further than its
-  claims* (below) leaves out, each in the shape `design-grounder`'s Inputs give a finding of a
-  `cg_findings` part, with its `id`, `claim`, `verdict`, `evidence` and `commit` alone, as the
-  result holds them, save that its `id` is the stable number its `CG#k` takes (*Stable numbers*,
-  below) and each reference in its free text to a finding of the same return is written, bracketed,
+  settles no capture question. **The parts are written as the design pass begins** (*Then
+  `design-grounder`*, below), once *The frame sets on disk* has listed a frame set in the class for
+  it to dispatch, and not at all where that pass is skipped — under `--no-design`, or with no such
+  set — since nothing would read them. By then every chunk has returned and each of its findings has
+  passed Phase 4.5's rule, a replacement its re-dispatch returned standing in the rejected finding's
+  place; a replacement that cites a prose file again has stopped the run first. **Where the run
+  folder is open, a chunk's part is written only once each Phase 4.5 re-dispatch whose replacement
+  it holds is recorded with `done`** (*Saved dispatches*), as it is once the run has taken that
+  replacement in and gone on: the part's name does not carry the re-dispatch's result, so a part
+  written first could outlive a session that died before that `done`, and the next session,
+  dispatching the re-dispatch again, would find at the part's path a replacement the merged finding
+  no longer holds. Each part is built from its chunk's return, read from its result file where it
+  has one. It holds the chunk's findings in their own order, less each one *A chunk's return numbers
+  no further than its claims* (below) leaves out, each in the shape `design-grounder`'s Inputs give
+  a finding of a `cg_findings` part, with its `id`, `claim`, `verdict`, `evidence` and `commit`
+  alone, as the result holds them, save that its `id` is the stable number its `CG#k` takes
+  (*Stable numbers*, below) and each reference in its free text to a finding of the same return is written, bracketed,
   as that finding's stable number, in one simultaneous pass; a reference *Then map every reference*
   (below) finds its dispatch's table does not hold, or one to a number carried twice, is reworded as
   *Every reference resolves* (below) rewords one, and reported there alone. A chunk carries at most
@@ -1729,9 +1739,9 @@ reading. The steps:
   new part, and no input names the old one. Write each as a claim-list file is written,
   `put <folder> 'scratch/cg/<its name>' --from -`, save one already at its path, which is read as it
   stands and never written again. **Under `--no-code`**, which has no return to cut them from, cut
-  the parts from the set read from file (this phase's opening paragraph) as this phase begins: each
-  holds at most **30** of its findings, in the order `code-grounding.md` holds them — the first part
-  its first 30, the next the next 30, and so on, the last the rest — in the same shape, each `id` and
+  the parts from the set read from file (this phase's opening paragraph), as the design pass begins
+  too: each holds at most **30** of its findings, in the order `code-grounding.md` holds them — the
+  first part its first 30, the next the next 30, and so on, the last the rest — in the same shape, each `id` and
   each reference as the file holds it, since a finding on file is named by its own id; and each is
   named `scratch/cg/<blob>-<n>.yaml`, `<n>` its place counted from 1 and `<blob>` the first 12 hex
   digits of `git hash-object --no-filters -- "<BRD-dir>/grounding/code-grounding.md"` as it prints
@@ -1749,8 +1759,9 @@ reading. The steps:
   the session; and **where the folder becomes unavailable after its parts were written**, the
   claim-list files' rule above applies to them, each `mktemp` copy taken from the folder's part where
   that can still be read, and otherwise written again as above — from the chunk's return, read from
-  its result file where that can still be read and otherwise as the session holds it, or, under
-  `--no-code`, from the file. The `mktemp` parts are removed at the run's end (Phase 11, step 5).
+  its result file where that can still be read and otherwise as the session holds it (the preamble
+  above), or, under `--no-code`, from the file. The `mktemp` parts are removed at the run's end
+  (Phase 11, step 5).
   **No part is named in any `grounding-verifier` dispatch**: a part holds verdicts and evidence, the
   answers a derive dispatch must not see, and a compare dispatch is handed the findings it compares
   in its own input (Phase 7).
@@ -1861,7 +1872,7 @@ unavailable, nothing is recorded, and the cut is held for the session. Dispatch 
   > Under $SPECS_PATH, read nothing outside repo_path: no folder's grounding/, the one this run grounds or any other, no brd/ inventory and no design/.
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
-Handle `status`: `OK` → collect `findings` — save any *A chunk's return numbers no further than its claims* (below) leaves out, each tested against Phase 4.5's rule on a repository's prose files before its chunk's `cg_findings` part is written (*Bounded parts*, above) — **and collect `notes`** — a claim that touched a false-friend name, a claim whose search budget was exhausted. Report them with the findings: without them a `NOT-PROVABLE` `[CG#n]` whose search ran out is indistinguishable from one the code genuinely refutes, and only the first is worth another pass. `INPUT_MISSING` / `REPO_MISSING` → should not occur
+Handle `status`: `OK` → collect `findings` — save any *A chunk's return numbers no further than its claims* (below) leaves out, each tested against Phase 4.5's rule on a repository's prose files before any `cg_findings` part is written from it (*Bounded parts*, above) — **and collect `notes`** — a claim that touched a false-friend name, a claim whose search budget was exhausted. Report them with the findings: without them a `NOT-PROVABLE` `[CG#n]` whose search ran out is indistinguishable from one the code genuinely refutes, and only the first is worth another pass. `INPUT_MISSING` / `REPO_MISSING` → should not occur
 (Phases 0/1/3 already checked); if it does, stop and name the gap — save an `INPUT_MISSING` naming
 `result_path`, which is met as *Saved dispatches* says and never stops the run. `COMMIT_MISMATCH` → the tree
 moved between Phase 3 and this dispatch — stop and re-run from Phase 3 **with `--rebaseline`**, for
@@ -2044,11 +2055,11 @@ line names a candidate exported frame set. The location and the index requiremen
 whether this run stands on a BRD folder, on the PRD folder a slice is, or — on `route: idea` — the
 PRD folder `/create-prd` wrote directly. None found → skip, reporting
 why (`--no-design` given, no `design/` folder exists yet for this BRD, it could not be listed, or
-every subdirectory it holds is refused). One or more found → dispatch each frame set in the class
-its passes (*A frame set's design passes*, below), at most 4 `design-grounder` dispatches per Agent
-message, counted across every frame set's passes (wait for a message's dispatches before sending the
-next), **after** every `code-grounder` dispatch above, each chunk of each repository, has returned
-and its `cg_findings` part is written (*Bounded parts*, above) — this agent's fourth
+every subdirectory it holds is refused). One or more found → write the `cg_findings` parts
+(*Bounded parts*, above), then dispatch each frame set in the class its passes (*A frame set's
+design passes*, below), at most 4 `design-grounder` dispatches per Agent message, counted across
+every frame set's passes (wait for a message's dispatches before sending the next), **after** every
+`code-grounder` dispatch above, each chunk of each repository, has returned — this agent's fourth
 reconciliation class cites a `[CG#n]`, so the findings it needs must already exist. Under
 `--no-code` there is no code dispatch to wait for and that precondition is already met: the
 `[CG#n]` set read from file is what the `cg_findings` parts hold, which is the whole reason the mode
@@ -2993,9 +3004,9 @@ written, and `/brd-split` would stop a run whose flag it is supposed to honour. 
 the directory, not of the run. List **every** immediate subdirectory, each against exactly one
 disposition:
 
-- `ground` — with the `[DG#n]` ids this run reconciled against that set, or `none` where the
-  design pass reconciled it and returned no finding, every one of its passes having returned `OK`
-  (Phase 5, *Then `design-grounder`*).
+- `ground` — every one of the set's passes having returned `OK` (Phase 5, *Then
+  `design-grounder`*): with the `[DG#n]` ids this run reconciled against that set, or `none` where
+  the design pass reconciled it and returned no finding.
 - `skipped: --no-design` — the operator turned the pass off for this run.
 - `skipped: no index` — Phase 5 got `NO_INDEX` for that set, from any of its passes, and could not
   reconcile it.
