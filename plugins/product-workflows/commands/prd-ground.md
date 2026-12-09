@@ -1808,14 +1808,16 @@ reading. The steps:
   that dispatch's own table, one return at a time (*Then map every reference*, below). *Every
   reference resolves* (below) runs each of its two checks one part at a time over the free text it
   checks — a saved result, read back; a block on file that a successor copies; a Phase 7 state file
-  and the results it names; and the notes this run composes — and resolves each reference against
+  and the results it names, or the returns the session went on with where it names none; and the
+  notes this run composes — and resolves each reference against
   the counts, fact `successors`, the state files and the blocks on file, never against a list of
   every finding held at once: a `[CG#n]` of this run is one from `CG#<H + 1>` to the last id the counts give Phase 5's
   findings, the id of a successor Phase 6 appends (fact `successors`, below), or the id of a
   successor Phase 7's `contradict` appends to an on-file finding (Phase 7, *On-file*), numbered after
   Phase 6's successors in the order of the ids superseded — those on-file findings read from the
   first pass's state files, each whose last entry there acts on `contradict` and that the *On-file*
-  branch gives a successor; a
+  branch gives a successor, less, once Phase 8's point 5 has run, each whose successor its results
+  leave unappended, the rest numbered over the supersessions left as that point says; a
   `[DG#n]` of this run, one from `DG#<H′ + 1>` to the last id the counts give the design passes, or a
   successor Phase 6 appends; and a finding on file, one whose block `grounding/code-grounding.md` or
   `grounding/design-grounding.md` holds, located with `grep -n` on its `id:` line and read by the
@@ -1847,10 +1849,12 @@ reading. The steps:
   same files cut the same batches in every session.
 - **Phase 7's outcome state, in state files.** What Phase 7 decides on each verifier dispatch's
   return is written down once it has decided it, before any later step is built from it, and read
-  back from then on, never decided again: one **state file** for each derive and each compare
+  back from then on, never decided again — save a settlement whose first blind verdict has been
+  derived again since (below): one **state file** for each derive and each compare
   dispatch it acts on, `scratch/p7/<its id>.yaml`. It holds `result:`, the name of the file that
   dispatch returned as `result`, without its `.md` — `<id>.<nonce>`, which a dispatch made again
-  changes — or `none` where no `dispatch` call named one, then `findings:`, an entry for each
+  changes — or `none` where no `dispatch` call named one, and so is an entry's `derive` or `first`
+  where none named the derive result it names; then `findings:`, an entry for each
   finding this phase decided on that return, in the dispatch's order: on a derive return, each one
   it left incomplete, one missing from it among them (Phase 7, *Retry once*); on a compare return,
   every finding its dispatch carried, one missing from the return among them; `[]` where it decided
@@ -1898,7 +1902,8 @@ reading. The steps:
   `routes` names them, the dispute route where `settled` names a dispute settled `unprovable`. What
   a list prints of an entry beyond those fields — its outcome as returned, its `control_outcome`,
   what an `extend` adds — is read from the results its state file names, `result:` and `derive:`,
-  beside the finding's own record where the list compares the two.
+  or, where a name is `none`, from the return the session went on with, as it holds it (the preamble
+  above), beside the finding's own record where the list compares the two.
 
 **Stable numbers.** A dispatch's input never names a finding by its BRD-wide id: that id moves
 whenever a dispatch earlier in the order — another repository's, or an earlier chunk of the same
@@ -2614,7 +2619,7 @@ to the verifier**: it decides which `contradict` branch below writes — an in-p
 supersession — and the derive step, which never sees a finding's answer, searches an inherited
 finding exactly as hard as any other without being told which it is.
 
-**Act on `status` first — an `outcome` is acted on only where a compare entry reads `status: OK`, or `status: INCOMPLETE` and carries one (*Retry once*, below).** Each return carries a **batch** `status` and, on `OK`, a `status` per finding. Every batch status other than `OK`, and a finding's `INPUT_MISSING`, is a refusal, not a verdict: no outcome was produced, and a finding carrying no outcome is not evidence and blocks `/brd-split` for as long as it stays on file (`workflows-core:grounding-format` §8). So none of them may be shrugged off and none may be written. An `INCOMPLETE` compare entry is not a refusal: it carries an outcome where only the blind verdict's own control was missing and none where there was no usable blind result, and *Retry once* settles it. **What this phase decides on each derive and compare return below — an outcome, a flagged entry, a retry, a second opinion, a settlement — is written to that dispatch's state file before any later step is built from it, and a return a later session acts on again takes its state from that file, decided nothing again** (*Bounded parts*, Phase 5, *Phase 7's outcome state, in state files*).
+**Act on `status` first — an `outcome` is acted on only where a compare entry reads `status: OK`, or `status: INCOMPLETE` and carries one (*Retry once*, below).** Each return carries a **batch** `status` and, on `OK`, a `status` per finding. Every batch status other than `OK`, and a finding's `INPUT_MISSING`, is a refusal, not a verdict: no outcome was produced, and a finding carrying no outcome is not evidence and blocks `/brd-split` for as long as it stays on file (`workflows-core:grounding-format` §8). So none of them may be shrugged off and none may be written. An `INCOMPLETE` compare entry is not a refusal: it carries an outcome where only the blind verdict's own control was missing and none where there was no usable blind result, and *Retry once* settles it. **What this phase decides on each derive and compare return below — an outcome, a flagged entry, a retry, a second opinion, a settlement — is written to that dispatch's state file before any later step is built from it, and a return a later session acts on again takes its state from that file, decided nothing again — save a settlement whose first blind verdict has been derived again since, which *Settling* makes again** (*Bounded parts*, Phase 5, *Phase 7's outcome state, in state files*).
 
 **Batch statuses**, from either dispatch:
 
@@ -2739,7 +2744,7 @@ instead:
 - **The dispute route** fires on every dispute settled `unprovable`: every disputed `contradict` *Settling* normalised to `unprovable`, and every all-flagged result no second opinion weighs that *Retry once* settled `unprovable` after its retry.
 - **The evidence-check route** fires on every `contradict` and `extend` Phase 8 settles `unprovable` because not one place its block cites is there (Phase 8, point 5) — an own-run `contradict` the control route forced, which Phase 8 writes `NOT-PROVABLE`, among them, and never an on-file one it leaves not verified by this run — the one route read off that check's result rather than off a return's fields, which carry nothing of it — and counts in the pass whose outcome it settles.
 
-The state file of each compare dispatch records, for each entry, the routes read off it and the settlement the dispute route reads (`routes`, `settled`), and every route but the evidence-check route is counted, and reported below, from those files, never from what the phase held as it acted — each entry's detail the lines print, its outcome as returned and its `control_outcome` among them, read from the results its file names, `result:` and `derive:` (*Bounded parts*, Phase 5, *The tallies, summed from the state files*).
+The state file of each compare dispatch records, for each entry, the routes read off it and the settlement the dispute route reads (`routes`, `settled`), and every route but the evidence-check route is counted, and reported below, from those files, never from what the phase held as it acted — each entry's detail the lines print, its outcome as returned and its `control_outcome` among them, read from the results its file names, `result:` and `derive:`, or, where a name is `none`, from the return the session went on with (*Bounded parts*, Phase 5, *The tallies, summed from the state files*).
 
 Report the routes in the Final report's verifier tally — the count on each route, then one line for each entry a route fired on, naming the finding by id and the entry as the first pass's, the class-4 sweep's or a second opinion's — on the dispute route, the entry that raised the dispute, or, for an all-flagged result *Retry once* settled, its retry's; on the evidence-check route, the entry whose outcome Phase 8 settled — with that entry's outcome as returned, the finding's verdict, that entry's `own_verdict` and every route that fired on it — and every dispute the run raised beside them, as the Final report lists them: each disputed `contradict` *Settling* settled, by finding id, with both blind verdicts, every entry its first compare entry flagged, and whether *Settling* upheld the `contradict` — **upheld, still disputed by the comparison** where the second opinion's own compare entry disputed it again — or normalised it to
 `unprovable`, under the flag *Settling* gives that case; every `contradict` the control route forced whose compare entry disputed its blind result, save an all-flagged result no second opinion weighs, which is incomplete; every all-flagged result *Retry once* settled `unprovable`, under the flag it gives; every other dispute on an outcome this phase acted on, as **still disputed by the comparison**; and, among the retries, every result a retry replaced whose compare entry disputed it. A normalisation that happens silently is indistinguishable from an agent that never
