@@ -1983,7 +1983,7 @@ grounding at all:
 → Agent (subagent_type: "product-workflows:design-grounder", model: `<review_model — §2 Opus chain, equal to design-grounder's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
   > "frame_set_dir: [absolute path to this frame set]
   > inventory_paths:
-  >   - [the absolute path of a claim-list file (*Bounded parts*, above), attached to this dispatch]
+  >   - [the absolute path of a claim-list file (*Bounded parts*, above), attached to this dispatch where the run folder is open]
   >   [… every claim-list file, in their order]
   > cg_findings:
   >   [… every [CG#n] claim finding this phase merged — never a Phase 3 baseline, which answers no
@@ -2182,14 +2182,14 @@ holds now, Phase 6's successors among them, before any dispatch below.
   > repo_path:     [a [CG#n] batch: the repository all of its findings are pinned against; omit on a [DG#n] batch]
   > frame_set_dir: [a [DG#n] batch: its frame set; omit on a [CG#n] batch]
   > inventory_paths:
-  >   - [a [DG#n] batch: a claim-list file's absolute path (Phase 5, *Bounded parts*), attached to this dispatch, as a design-grounder dispatch's are; on a [CG#n] batch, omit this line, the field's line above it and the line below]
+  >   - [a [DG#n] batch: a claim-list file's absolute path (Phase 5, *Bounded parts*), attached to this dispatch where the run folder is open, as a design-grounder dispatch's are; on a [CG#n] batch, omit this line, the field's line above it and the line below]
   >   [… every claim-list file, in their order]
   > findings:
   >   - id:        [the finding's stable number, CG#n or DG#n]
   >     claim:     [the requirement premise as the finding recorded it — a BR#n on route: brd, an AC#n/FR#n/US#n on route: idea]
   >     class:     [1-4 — DG#n only, omit for CG#n]
   >     commit:    [the finding's pinned commit — every CG#n and every class-4 DG#n; omit only for a class-1/2/3 DG#n]
-  >     repo_path: [class-4 DG#n only — the repository the CG#n it cites is pinned against]
+  >     repo_path: [class-4 DG#n only — the repository the CG#n it cites is pinned against; omit on every other finding]
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
 
 **The derive dispatch carries the question and never the answer.** It names no finding's `verdict`, `evidence`, `control` or `cites`, and no path under `$SPECS_PATH` other than `frame_set_dir`. This replaces a contract that handed the verifier the whole record and relied on it not to read the answer until it had derived its own; four of eight dispatches in one live run reported, unprompted, that they could not honour that, since nothing in an agent's context can be un-read. The agent refuses a derive dispatch carrying any of those fields, or naming a claim-list file that holds more than claims (`INPUT_UNBLIND`, below), so a slip here stops the run instead of passing as a verification.
@@ -2199,8 +2199,8 @@ holds now, Phase 6's successors among them, before any dispatch below.
   > repo_path:     [as the derive dispatches of this batch's findings wrote it; omit where they omitted it]
   > frame_set_dir: [as the derive dispatches of this batch's findings wrote it; omit where they omitted it]
   > inventory_paths:
-  >   - [a claim-list file's absolute path as those derive dispatches listed it, attached as there; where they omitted the field, omit this line, the field's line above it and the line below]
-  >   [… every claim-list file they listed, in their order]
+  >   - [a [DG#n] batch: a claim-list file's absolute path (Phase 5, *Bounded parts*), attached to this dispatch where the run folder is open, as a design-grounder dispatch's are; on a [CG#n] batch, omit this line, the field's line above it and the line below]
+  >   [… every claim-list file, in their order]
   > findings:
   >   - id:        [as the derive dispatch this finding's derive entry came from wrote it]
   >     claim:     [as that derive dispatch wrote it]
@@ -2210,8 +2210,8 @@ holds now, Phase 6's successors among them, before any dispatch below.
   >     verdict:  [the finding's verdict]
   >     evidence: [the finding's evidence list]
   >     control:  [the finding's control, where it carries one — omit where it carries none; the agent decides owed-ness itself from grounding-format §2.2's closed-set rule and never from the field being absent]
-  >     cites:    [class-4 DG#n only — the CG#n it cites]
-  >     cited:    [class-4 DG#n only — that CG#n's record as Phase 6 left it, before this phase acted on any outcome, and in the class-4 sweep as this phase rewrote it: verdict, evidence, control]
+  >     cites:    [class-4 DG#n only — the CG#n it cites; omit on every other finding]
+  >     cited:    [class-4 DG#n only — that CG#n's record as Phase 6 left it, before this phase acted on any outcome, and in the class-4 sweep as this phase rewrote it: verdict, evidence, control; omit on every other finding]
   >     derived:  [this finding's entry from the derive return, verbatim, as the saved return holds it]
   > Return blind_false_evidence on every finding that returns an outcome, an agree included: each blind evidence entry whose lines do not show what its note says — its position in derived's own_evidence, counted from 1, its path and lines, and rests_on — or [] where you list none.
   > Write no file but the one at result_path, where you are given one, and its temporary file — none in the session's scratchpad, /tmp or any other directory, not even one you remove before replying."
