@@ -3,9 +3,10 @@ r"""backlog-lines.py — the one line reader of the documentation backlog, <top>
 walkthrough, <top>/.dev-workflows/walkthroughs/<id>.yml, and of an interactive capture's record,
 <top>/.dev-workflows/records/<id>.yml, and the export of a source repository's commit for the reader a command names:
 /docs-verify's claim reader, and /docs-capture's skeleton planner; the one reading of a navigation file's entries, by
-which /docs-write tests a file as the place for a drafted page's entry and holds its write there to one entry; and the
+which /docs-write tests a file as the place for a drafted page's entry and holds its write there to one entry; the
 reader by which /docs-write reads a release's drafts, the specs repository's release-notes.md files, listing the
-versions they are filed under and writing a version's What's new page body from their bytes.
+versions they are filed under and writing a version's What's new page body from their bytes; and the writer of that
+page, which puts its frontmatter and its markers before that body's bytes.
 
   backlog-lines.py check --repo <top>
   backlog-lines.py moved --repo <top> --base <name> --id <id> [--id <id> ...] [--own-moves] [--records]
@@ -24,6 +25,9 @@ versions they are filed under and writing a version's What's new page body from 
   backlog-lines.py nav-added --repo <top> --copy <file> --file <rel> --page <rel> --root <rel> --row <row>
   backlog-lines.py release-drafts --specs <abs> --commit <oid> --path <rel> [--path <rel> ...]
                          [--title <version> | --version-index <k> --out <abs>]
+  backlog-lines.py release-page --repo <top> --id <id> --root <rel> --page <rel> --version <version>
+                         --commit <oid> --path <rel> [--path <rel> ...] --review-by <date> --today <date>
+                         --body <abs> --sha256 <hex> [--order --major <digits>]
   backlog-lines.py --selftest
 
 It never parses the backlog as YAML -- no YAML parser ships with the plugins -- and reads it line by line, in the one
@@ -641,6 +645,71 @@ after an exit but 0. It never prints a draft's text. On exit 3 it prints {"refus
 <n>, "reason": "<word>"} or {"refused": "file", "path": <path>, "reason": "<word>"}, the first refusal in the order
 above -- every entry and size before any file's bytes -- and writes nothing.
 
+release-page writes a release unit's What's new page for /docs-write: the page --page names, relative to --repo,
+whose body is the file --body names, the body release-drafts wrote. It reads that file as a regular file by lstat,
+opened without following a link and never waited on, at most 32 MiB, else exit 2, and refuses, exit 3, hash, where
+its SHA-256 is not --sha256. It reads the page-level marker out of the evidence-contract reference as backlog-run.md
+section 10.1's program reads it, by the phrase "this page-level marker, character for character: ", and refuses
+marker where that file cannot be read as UTF-8 text, gives no marker in those words, or gives one holding a character
+the relative-path class refuses. It reads the working backlog as edit does, exit 2 where it is unreadable or out of
+shape, and refuses unit where no entry, or two, hold --id; and version where --version is not, whole, the title of the
+surface the entry's surface: names, each value as YAML reads its one-line scalar -- the entry naming none (null, ~ or
+empty), no surface or two of that id, a title absent, given twice or not a one-line scalar, or surfaces: a top-level
+key twice, each refusing it. A surface is read only as an item of the block sequence directly under the top-level
+surfaces:, opening with "- " and a key, its keys those at that key's column, so one written as a flow mapping has no
+title here. The entry's type and audience, each in --status's class, and its visibility, public or internal, are what
+the page carries; one absent, given as a block or a flow collection, or outside its class is exit 2. Then it refuses
+place: for a unit whose visibility is internal, a --page not under <root>/internal/ (internal/ where --root is .); a
+directory on --page's path below --repo that is a symbolic link or anything but a directory -- each tested by lstat,
+opened relative to its parent's descriptor without following a link, and held to that lstat's device and inode --;
+and a --root, or a directory on it, that does not exist, so that the deepest directory on the path that exists lies
+inside <top>/<root>. Under --order --major <digits> it refuses order where the page's directory, relative to --root,
+is not exactly whats-new/v<digits>, or <digits> is not --version's major, its leading ASCII digits after one optional
+v -- which an internal unit's page, under <root>/internal/, never passes. It refuses exists where the page's directory
+exists and any entry has the page's name there, a link naming nothing among them. Every refusal so far is made before
+anything is made or written. Then the convention read: it lists the pages git tracks under --root, `git -c
+core.fsmonitor=false ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
+where the listing holds no such page directly in it, the nearest directory above it within --root that holds one --
+none at all giving neither answer, and a directory the listing names that does not exist neither -- and reads at
+most 200 of its pages, in the listing's order, each through that directory's descriptor above, opened without
+following a link and never waited on, a link, a FIFO or any other file but a regular one skipped, at most 64 KiB of
+it, the line that cap cuts read as none. A page counts only where its first line is ---, a byte order mark before it
+allowed, and a line of --- or ... closes its frontmatter within its first 256 lines, spaces, tabs and a CR after
+either allowed: published where a line before the close is published: at column 0, followed by a space, a tab or the
+line's end; and meta where one is meta: at column 0 with nothing after its colon but spaces, tabs and a comment, and
+its block -- the lines after it up to the next at column 0 that is neither blank nor a comment -- holds content-type:
+at the column of its first key. Nothing of a page but those two answers is kept, printed or written. Then it makes
+each directory missing on --page's path, one segment at a time, by mkdir relative to its parent's descriptor, mode
+0777 less the umask, and opens it without following a link -- a link or anything but a directory there by then, as
+another writer could put, refuses place -- and creates the page exclusively, mode 0666 less the umask, relative to
+its directory's descriptor and through no link, an entry there by then refusing exists. A refusal after a directory
+was made removes, deepest first, each directory this call made, only where its parent's descriptor still finds
+there, by device and inode, the one it made, and only where it is empty -- a test that narrows the window in which
+another writer's directory, renamed over it, could be removed, to the moment between the test and the removal, and
+does not close it -- and is exit 3 only where every one was removed: where another writer's entry in it, or a link
+swapped for it, keeps one, the call exits 2, what stands on the path left as it stands. A mkdir that fails is exit 2,
+each directory made before it removed so. A write after the create that fails is exit 2, the page removed where its
+name still names the file it made, by the device and inode its descriptor gave, as release-drafts removes its body,
+and left where that descriptor gave none, each directory it made then removed so. The page is, each line ending \n:
+---; title: "<version>"; description: "What changed in <version>."; type:, audience: and visibility:, the unit's;
+evidence:, then, for each --path in --path's order, one given twice written once, `  - { kind: artifact, path:
+<path>, ref: <commit> }`; review_by: <--review-by>; published: <--today>, where the convention read found published;
+meta: and `  content-type: release-notes`, where it found meta; order: <n>, under --order, n 1000000 less 1000 times
+the version's minor and less its patch -- the leading ASCII digits of its second and third dot-separated parts, 0
+where a part is absent or opens with no digit, each capped at 999 --; ---; a blank line; on an internal unit's page
+<!-- docs-visibility: internal --> and a blank line; the page-level marker; and, where the body holds any byte, a
+blank line and the body's bytes. title's and description's values are double-quoted, and each other value is written
+as unit-brief.md section 3.3 step 2 says, plain where a plain scalar holds it and otherwise double-quoted, \ and "
+escaped: one holding ": " or " #", opening with a YAML indicator, or holding [, ], {, } or , inside evidence:'s flow
+mappings, and one a plain scalar would not hold as its text -- empty, opening or ending with a space, ending with a
+colon, or one YAML reads as no string, as an object id of digits alone would be; the dates and the order are plain.
+Every value it writes has passed a class test that holds no line break, control character or bidirectional control.
+It prints {"page": <path>, "sha256": "<hex>", "published": <bool>, "meta": <bool>, "order": <n>|null,
+"created_dirs": [<path>...]}: page --page; sha256 the page's SHA-256 in lowercase hexadecimal; published and meta the
+convention read's answers; order the one written, or null; and created_dirs each directory it made, relative to
+--repo, outermost first. On exit 3 it prints {"refused": "<word>"}, <word> one of exists, hash, marker, unit, version,
+place, order and encoding, and has written nothing, no directory included.
+
 The arguments are tested before anything is read or run: --id against the unit-id class; --walkthrough against the same
 class, less every value YAML reads, written plain as edit writes it, as something other than a string -- a null,
 boolean, integer, float or date of YAML 1.1 or of YAML 1.2's core schema, such as null, true, y, 017, 0x1f, 1_000, 1.5,
@@ -670,11 +739,19 @@ not strict UTF-8 -- and held to the release form of backlog-run.md section 3's a
 one folder or more, each opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ +
 - alone and no .., then release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so;
 --title is in the version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title,
-one past versions being exit 2; and --out is held as export's. id-class answers for its --id rather than refusing it.
---own-moves, --records, --whole, --record and --internal take no value; export takes --whole, a --path, or both; align
-takes --right and exactly one of --left and --left-record, and --id with --left alone; a walk verb takes every flag its
-usage line names outside brackets, and the flags bracketed after --record only with it, --answer then required. A flag
-given twice (--id to moved, and --path to export and to release-drafts, aside), or as --flag=value, refuses the run.
+one past versions being exit 2; and --out is held as export's. release-page's --repo is held, as nav-test's is, to
+being a git work tree's top level; each argument it writes into the page -- --version, --commit, each --path,
+--review-by and --today -- is read as UTF-8 whatever the locale's codec, as release-drafts' --path is, before any
+class test, and one that holds a surrogate refuses the run, exit 3, encoding, nothing read or run; then --id is in the
+unit-id class, --root and --page are held as nav-test's are, --version is in the version class, --commit in the
+object-id class, each --path in the release form of the artifact-path class, --review-by and --today in
+^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in ^[0-9a-f]{64}$, and
+--major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id rather than
+refusing it. --own-moves, --records, --whole, --record, --internal and --order take no value; export takes --whole, a
+--path, or both; align takes --right and exactly one of --left and --left-record, and --id with --left alone; a walk
+verb takes every flag its usage line names outside brackets, and the flags bracketed after --record only with it,
+--answer then required. A flag given twice (--id to moved, and --path to export, to release-drafts and to
+release-page, aside), or as --flag=value, refuses the run.
 <top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic link to either
 is refused, never followed, and the backlog is opened without following a link and never waited on.
 
@@ -684,19 +761,24 @@ a class test: a unit id, a walkthrough's or a record's id and unit and a slot in
 branch class, a worktree's path in the absolute-path class, a status moved presumes in the status class, the schema
 version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and object-id classes,
 a step number, a capture's image in the image-path class, nav-test's sibling, a page git tracks, in the relative-path
-class, and release-drafts' --path in its release form, version heading in the version class, key in the key grammar,
-major's digits and body's SHA-256. A value that fails is counted, never printed, not even in an error; an observed text
-or a note is never printed, nor a record's role, environment, precondition, target or expect, nor a --roles or --covers
-file's text, nor a capture's shows, nor an image that is a URL, nor any text of align's lists, of a navigation file or
-of its copy, nor a draft's text, which release-drafts writes to its --out alone. Outside --selftest it opens no file but
-the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON files a
-walk verb or align names and those export makes, the navigation file nav-test and nav-added read below --repo, the copy
-nav-added's --copy names, and the body release-drafts makes, and writes nothing but the backlog, that walkthrough or
-that record -- walk-new making walkthroughs, or under --record records, where it is absent -- and, for export, the files
-under --out and the file --manifest names, and, for release-drafts, the file its --out names; it runs git as an
-argument list, never a shell, with a 30-second timeout per call, or less where a budget has less left -- export's
-one cat-file --batch, 300 seconds, and moved's calls after its listing under its 240-second budget, its --records
-read's of the other worktrees and the refs under a 20-second one besides (above) -- in its own environment less every
+class, release-drafts' --path in its release form, version heading in the version class, key in the key grammar,
+major's digits and body's SHA-256, and release-page's --page and each directory it made, in the page-path class, its
+page's SHA-256, its convention read's two booleans and its order's number. A value that fails is counted, never
+printed, not even in an error; an observed text or a note is never printed, nor a record's role, environment,
+precondition, target or expect, nor a --roles or --covers file's text, nor a capture's shows, nor an image that is a
+URL, nor any text of align's lists, of a navigation file or of its copy, nor a draft's text, which release-drafts
+writes to its --out and release-page into its page alone, nor anything of a page the convention read reads. Outside
+--selftest it opens no file but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under
+.dev-workflows/records/, the JSON files a walk verb or align names and those export makes, the navigation file
+nav-test and nav-added read below --repo, the copy nav-added's --copy names, the body release-drafts makes, and, for
+release-page, the body its --body names, this plugin's evidence-contract reference, and the pages git tracks in the
+one directory its convention read takes, and writes nothing but the backlog, that walkthrough or that record --
+walk-new making walkthroughs, or under --record records, where it is absent -- and, for export, the files under --out
+and the file --manifest names, for release-drafts, the file its --out names, and, for release-page, the page --page
+names and each directory it makes on its path; it runs git as an argument list, never a shell, with a 30-second
+timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300 seconds, and moved's
+calls after its listing under its 240-second budget, its --records read's of the other worktrees and the refs under a
+20-second one besides (above) -- in its own environment less every
 variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and,
 for a call moved --records makes in another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real
 path, and for its status there GIT_CONFIG_COUNT and its keys, which set no filter program to run. Git's stderr is
@@ -719,20 +801,25 @@ nav-added's own -- git not listing the pages under --root, or the file --copy na
 release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
 --commit naming no commit there, git not listing a --path at it in its form or not giving a blob as it listed it or
 sized it, a --version-index past versions, an entry --out names when it is made, or the body's write failing, the file
-it made removed where --out still names it, as its paragraph says -- or an internal error; stdout is empty and stderr
+it made removed where --out still names it, as its paragraph says --, release-page's own -- the file --body names
+outside its class, the working backlog out of shape, the unit's type, audience or visibility absent or outside its
+class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
+write failing, or a directory it made left after a refusal or a failure, each as its paragraph says -- or an internal
+error; stdout is empty and stderr
 holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a
 <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not written, since
 the backlog no longer held the edit's bytes but another writer's. Exit 3: edit refused on the
 file's content before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap,
 nothing created, or timeout or a blob-absent its cat-file --batch met, a partial --out left and no manifest; or a walk
 verb refused on the walkthrough's content, or the record's, nothing written; or align refused on the record's content --
-record-absent, record-form or record-step; or release-drafts refused a drafts file, outline or file, nothing written.
-Exit 4: edit undone; the file holds the bytes it read. Exit 5: edit's undo
+record-absent, record-form or record-step; or release-drafts refused a drafts file, outline or file, nothing written;
+or release-page refused the page, nothing written, no directory included. Exit 4: edit undone; the file holds the
+bytes it read. Exit 5: edit's undo
 failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds
 other bytes, the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is
 empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5. nav-test
-and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. release-drafts exits 0, 2 or 3
-alone. --selftest exits 0 when every case passes and 1 otherwise.
+and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. release-drafts and
+release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
 The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
 2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
@@ -786,6 +873,13 @@ such an object, or an exit 0 whose print is not one JSON object holding the memb
 never read as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over.
 At /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print whose files, lacking,
 sections or keys_twice differ from the --title print the run held; a file at --out after an exit but 0 is never read.
+release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
+no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0,
+an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256,
+published, meta, order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends
+the unit, and whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4). On
+exit 0 the caller holds the printed sha256, which its page test compares with the page's own, and names each of
+created_dirs in its report.
 
 Python standard library only.
 """
@@ -794,6 +888,7 @@ import argparse
 import array
 import bisect
 import contextlib
+import datetime
 import errno
 import hashlib
 import io
@@ -929,6 +1024,32 @@ MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading d
 # Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file).
 OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
+# release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
+# directory, in the listing's order, and of each its lines and bytes up to its frontmatter's close -- and the body.
+PAGE_CONV_PAGES = 200  # pages: those of the one directory the convention read settles on
+PAGE_CONV_LINES = 256  # lines: a page's frontmatter counts only where it closes within its first 256
+PAGE_CONV_BYTES = 65536  # bytes: what it reads of a page; a frontmatter closing past them counts as none
+# bytes: the --body file at most -- twice DRAFTS_TOTAL_CAP, above any body release-drafts writes
+PAGE_BODY_CAP = 33554432
+# A page's frontmatter as the convention read takes it: its first line, a byte order mark before it allowed, and its
+# closing line, each with spaces or tabs and a CR after it; and the two keys it looks for at column 0, each followed by
+# a space, a tab or the line's end -- published:, and meta: with no value but a comment, whose block holds
+# content-type: at its first key's column.
+PAGE_OPEN_RE = re.compile(rb"(?:\xef\xbb\xbf)?---[ \t]*\r?")
+PAGE_CLOSE_RE = re.compile(rb"(?:---|\.\.\.)[ \t]*\r?")
+PAGE_PUBLISHED_RE = re.compile(rb"published:(?:[ \t]|\Z)")
+PAGE_META_RE = re.compile(rb"meta:[ \t]*(?:#.*)?")
+PAGE_TYPE_RE = re.compile(rb"content-type:(?:[ \t]|\Z)")
+YAML_INDICATORS = "-?:,[]{}#&*!|>'\"%@`"  # what a plain YAML scalar release-page writes may not open with
+# The evidence-contract reference, whose section 3 gives the page-level marker. backlog-run.md's two marker programs,
+# section 10.1's read and section 10.2's test, find the marker there by EC_MARKER_PHRASE; /docs-write runs them at its
+# Phase 0 and Phase 9, and /docs-verify at its Phase 0 and its Phases 1 and 4. docs-verify.md's own marker program,
+# which removes the marker, finds it by the same phrase, and release-page reads the marker it writes by it too.
+EC_PATH = os.path.join(HERE, os.pardir, "references", "docs-audit", "evidence-contract.md")
+EC_MARKER_PHRASE = "this page-level marker, character for character: "
+# An internal page's first line after its frontmatter, which release-page writes and backlog-run.md's section 10.2
+# program, and docs-verify.md's marker program and frontmatter program, match as page text.
+VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
 # holds it to BF's table.
@@ -984,13 +1105,16 @@ STAMP_AT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}
 STEP_N_RE = re.compile(r"[1-9][0-9]{0,8}", re.ASCII)  # a step number: a walkthrough's `- n:`, --n and --after
 JSON_KEY_RE = re.compile(r"[a-z_][a-z0-9_]{0,31}", re.ASCII)  # a key of a target or an expect walk-new writes
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}", re.ASCII)  # a not-done step's target in a record: _digest's
+SHA256_RE = re.compile(r"[0-9a-f]{64}", re.ASCII)  # release-page's --sha256, a SHA-256 in lowercase hexadecimal
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)  # --review-by and --today, a calendar date besides
 # IMAGE_PATH: a capture's image as a path, with no empty, . or .. segment and at most IMAGE_PATH_CAP bytes besides.
 IMAGE_PATH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)", re.ASCII)
 SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
                 "--block", "--commit", "--out", "--manifest", "--whole", "--page", "--blob", "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
                 "--left-record", "--file", "--root", "--row", "--copy",
-                "--internal", "--specs", "--title", "--version-index")  # each taken once: a second refuses the run
+                "--internal", "--specs", "--title", "--version-index", "--version", "--review-by", "--today",
+                "--body", "--sha256", "--order", "--major")  # each taken once: a second refuses the run
 # backlog-run.md section 3's X: the characters its relative-path and absolute-path classes, and export's names, refuse.
 X_RE = re.compile(r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]")
 
@@ -1121,6 +1245,17 @@ WHY_VERSION_PAST = "--version-index names no version the drafts list"
 WHY_DRAFTS_TREE = "git could not list a --path at --commit, or answered outside its form"
 WHY_DRAFTS_BLOB = "git did not give a drafts file's blob as its listing named it"
 WHY_BODY_WRITE = "the body could not be written in full; --out is not to be read"
+WHY_RP_VERSION = "--version is outside the version class"
+WHY_RP_DATE = "--review-by or --today is not a calendar date in the form YYYY-MM-DD"
+WHY_RP_BODY_PATH = "--body is outside the absolute-path class"
+WHY_RP_SHA256 = "--sha256 is not a SHA-256 in lowercase hexadecimal"
+WHY_RP_MAJOR = "--major is not 1 to 20 ASCII digits"
+WHY_RP_BODY = "the --body file is outside its class: no regular file, a symbolic link, or above 32 MiB"
+WHY_RP_UNIT = "the unit's type, audience or visibility is absent, given twice, or outside its class"
+WHY_RP_DIR = "a directory on --page's path could not be read or made; each one this run made is removed"
+WHY_RP_WRITE = "the page could not be written in full; what stands at --page is not to be read"
+WHY_RP_LEFT = ("a directory this run made on --page's path could not be removed once the page was refused or not "
+               "written: what stands on that path is not to be read")
 
 _IO = {"git": 0, "reads": 0, "writes": 0}  # what a run did, for --selftest's "nothing read or written"
 
@@ -1192,10 +1327,14 @@ class _Entry:
 
 
 class _Shape:
-    __slots__ = ("schema_version", "entries", "texts")
+    """The backlog read: its schema_version, its unit entries and its lines' texts; and surfaces, release-page's
+    read of the surfaces table -- an _Entry for each block-mapping item directly under the one top-level surfaces:,
+    its keys at the item's key column, each given twice held as None, its id left None -- or None where surfaces: is
+    a top-level key more than once."""
+    __slots__ = ("schema_version", "entries", "texts", "surfaces")
 
-    def __init__(self, schema_version, entries, texts):
-        self.schema_version, self.entries, self.texts = schema_version, entries, texts
+    def __init__(self, schema_version, entries, texts, surfaces=()):
+        self.schema_version, self.entries, self.texts, self.surfaces = schema_version, entries, texts, surfaces
 
 
 KEY_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_-]*):(?= |\Z)", re.ASCII)
@@ -1375,11 +1514,13 @@ def _seq(n, line, col):
 
 
 class _Reader:
-    """The structure of one backlog, a line at a time: a stack of open blocks, the units key, the entries."""
+    """The structure of one backlog, a line at a time: a stack of open blocks, the units key, the entries; and,
+    bookkeeping alone that puts no line out of shape, each top-level surfaces: key and the surfaces under it."""
 
     def __init__(self):
         self.stack = [_Frame(0, "map", "root")]
         self.entries, self.schema, self.units_item = [], [], None
+        self.surfaces_items, self.surfaces = [], []
 
     def line(self, n, line, i, seq):
         """Place one line that is neither blank nor a comment, at indent i; Out where it is out of shape. Every entry
@@ -1418,7 +1559,8 @@ class _Reader:
             units = item is self.units_item
             if units and not seq:
                 raise Out(n, "entry-opener")
-            top = _Frame(i, "seq" if seq else "map", "units" if units else None)
+            surfaces = seq and any(item is s for s in self.surfaces_items)
+            top = _Frame(i, "seq" if seq else "map", "units" if units else "surfaces" if surfaces else None)
             self.stack.append(top)
         if top.kind == "map":
             if seq:  # a block sequence at its key's own indent, or a dash among a mapping's keys
@@ -1436,12 +1578,16 @@ class _Reader:
                 self.units_item = item
             elif top.role == "root" and key == "schema_version":
                 self.schema.append(value)
+            elif top.role == "root" and key == "surfaces":
+                self.surfaces_items.append(item)
             elif top.role == "entry":
                 if key in top.entry.keys:
                     raise Out(n, "duplicate-key")
                 top.entry.keys[key] = item
                 if key == "status" and value.kind != "plain":
                     raise Out(n, "status")
+            elif top.role == "surface":  # a key given twice is held as None: no value read for it
+                top.entry.keys[key] = None if key in top.entry.keys else item
             top.last = item
             return
         if not seq:  # a line at a sequence's indent that does not open `- `
@@ -1460,6 +1606,10 @@ class _Reader:
             inner.role, inner.entry = "entry", _Entry(n, value.text)
             inner.entry.keys[key] = first
             self.entries.append(inner.entry)
+        elif top.role == "surfaces":
+            inner.role, inner.entry = "surface", _Entry(n, None)
+            inner.entry.keys[key] = first
+            self.surfaces.append(inner.entry)
         inner.last = first
         self.stack.append(inner)
 
@@ -1472,7 +1622,7 @@ def read_shape(data):
     sv = None
     if len(reader.schema) == 1 and reader.schema[0].kind == "plain" and DIGITS_RE.fullmatch(reader.schema[0].text):
         sv = reader.schema[0].text
-    return _Shape(sv, reader.entries, texts)
+    return _Shape(sv, reader.entries, texts, reader.surfaces if len(reader.surfaces_items) < 2 else None)
 
 
 def _read_lines(data, cap, reader):
@@ -4975,24 +5125,30 @@ def _nav_read(top, rel):
     return data if len(data) <= NAV_FILE_CAP else None
 
 
-def _nav_copy(path):
-    """The bytes of the copy --copy names: a regular file by lstat, opened without following a link and never waited
-    on, at most NAV_FILE_CAP bytes; NotRun(WHY_COPY) otherwise."""
+def _read_abs(path, cap, why):
+    """The bytes of the file the absolute `path` names: a regular file by lstat, opened without following a link and
+    never waited on, at most `cap` bytes; NotRun(why) otherwise. nav-added's --copy, and release-page's --body."""
     head, base = os.path.split(path)
     if base in ("", ".", ".."):
-        raise NotRun(WHY_COPY)
+        raise NotRun(why)
     try:
         dfd = os.open(head, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
     except OSError:
-        raise NotRun(WHY_COPY)
+        raise NotRun(why)
     try:
-        data, _ = _read_file_at(dfd, base, NAV_FILE_CAP, WHY_COPY, WHY_COPY)
+        data, _ = _read_file_at(dfd, base, cap, why, why)
     finally:
         os.close(dfd)
-    if len(data) > NAV_FILE_CAP:
-        raise NotRun(WHY_COPY)
+    if len(data) > cap:
+        raise NotRun(why)
     _IO["reads"] += 1
     return data
+
+
+def _nav_copy(path):
+    """The bytes of the copy --copy names, as _read_abs reads a file, at most NAV_FILE_CAP bytes; NotRun(WHY_COPY)
+    otherwise."""
+    return _read_abs(path, NAV_FILE_CAP, WHY_COPY)
 
 
 def _nav_executed(rel):
@@ -5937,18 +6093,23 @@ def _release_path(s):
             c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in f) for f in s[1:-1])
 
 
-def _rd_path(arg):
-    """--path read as UTF-8 whatever the locale's codec, os.fsencode(<the argument>).decode("utf-8",
-    "surrogateescape") (R-E1), so a folder named in another script reaches git, and the print, as its UTF-8 text;
-    None where that text holds a surrogate -- bytes that are not strict UTF-8, or an argument no bytes give -- or is
-    outside _release_path's class."""
+def _utf8_arg(arg):
+    """An argument read as UTF-8 whatever the locale's codec, os.fsencode(<the argument>).decode("utf-8",
+    "surrogateescape") (R-E1), so a folder named in another script reaches git, the print and a page as its UTF-8
+    text; None where that text holds a surrogate -- bytes that are not strict UTF-8 -- or the argument is one no
+    bytes give. release-drafts' --path, and each argument release-page writes into the page."""
     try:
         text = os.fsencode(arg).decode("utf-8", "surrogateescape")
     except (UnicodeError, ValueError):
         return None
-    if any(0xD800 <= ord(c) <= 0xDFFF for c in text):
-        return None
-    return text if _release_path(text) else None
+    return None if any(0xD800 <= ord(c) <= 0xDFFF for c in text) else text
+
+
+def _rd_path(arg):
+    """--path read as UTF-8 whatever the locale's codec (_utf8_arg); None where it is not strict UTF-8 or is outside
+    _release_path's class."""
+    text = _utf8_arg(arg)
+    return text if text is not None and _release_path(text) else None
 
 
 def _rd_text(raw):
@@ -6200,37 +6361,47 @@ def _rd_fstat(fd):
     return os.fstat(fd)
 
 
+def _create_at(dfd, base, data, mode, why):
+    """The file `base` created in the open directory `dfd` holding `data`: exclusively, with `mode` less the umask,
+    and through no link -- FileExistsError where any entry has its name at the create, a link naming nothing among
+    them. A create failing otherwise, or a write after it, is NotRun(why), the file it made removed where `base`
+    still names it, by the device and inode its descriptor gave -- a test that narrows the window in which another
+    writer's file, renamed over it, could be removed, to the moment between the test and the removal, and does not
+    close it -- and left where that descriptor gave none. release-drafts' --out, and release-page's page."""
+    try:
+        fd = os.open(base, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW, mode, dir_fd=dfd)
+    except FileExistsError:
+        raise
+    except OSError:
+        raise NotRun(why)
+    made = None
+    try:
+        made = _rd_fstat(fd)
+        _rd_write(fd, data)
+    except OSError:
+        with contextlib.suppress(OSError):
+            now = os.stat(base, dir_fd=dfd, follow_symlinks=False)
+            if made is not None and (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino):
+                os.unlink(base, dir_fd=dfd)
+        raise NotRun(why)
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(fd)
+    _IO["writes"] += 1
+
+
 def _rd_create(out, body):
-    """--out created holding `body`: exclusively, mode 0600, relative to its parent's descriptor, opened without
-    following a link, and through no link -- NotRun(WHY_OUT) where any entry has its name at the create. A write that
-    fails after the create is NotRun(WHY_BODY_WRITE), the file it made removed where --out still names it, by the
-    device and inode its descriptor gave -- a test that narrows the window in which another writer's file, renamed
-    over it, could be removed, to the moment between the test and the removal, and does not close it -- and left
-    where that descriptor gave none; a caller never reads --out after an exit but 0."""
+    """--out created holding `body` by _create_at, mode 0600, relative to its parent's descriptor, opened without
+    following a link -- NotRun(WHY_OUT) where any entry has its name at the create, and NotRun(WHY_BODY_WRITE) where
+    the create or a write after it fails, the file removed as _create_at says; a caller never reads --out after an
+    exit but 0."""
     dfd, base = _open_parent(out, WHY_OUT)
     try:
-        try:
-            fd = os.open(base, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW, 0o600, dir_fd=dfd)
-        except FileExistsError:
-            raise NotRun(WHY_OUT)
-        except OSError:
-            raise NotRun(WHY_BODY_WRITE)
-        made = None
-        try:
-            made = _rd_fstat(fd)
-            _rd_write(fd, body)
-        except OSError:
-            with contextlib.suppress(OSError):
-                now = os.stat(base, dir_fd=dfd, follow_symlinks=False)
-                if made is not None and (now.st_dev, now.st_ino) == (made.st_dev, made.st_ino):
-                    os.unlink(base, dir_fd=dfd)
-            raise NotRun(WHY_BODY_WRITE)
-        finally:
-            with contextlib.suppress(OSError):
-                os.close(fd)
+        _create_at(dfd, base, body, 0o600, WHY_BODY_WRITE)
+    except FileExistsError:
+        raise NotRun(WHY_OUT)
     finally:
         os.close(dfd)
-    _IO["writes"] += 1
 
 
 def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
@@ -6289,6 +6460,337 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
         obj.update({"title_index": k, "files": files, "lacking": lacking, "sections": sections, "keys_twice": twice,
                     "major": major.group(1) if major else None})
     return 0, obj
+
+
+# ---- release-page ----
+
+class _Swapped(Exception):
+    """A directory release-page made, or found made after its own test, is a link or no directory once opened."""
+
+
+def _close_all(fds):
+    for fd in fds:
+        with contextlib.suppress(OSError):
+            os.close(fd)
+
+
+def _rp_text(item):
+    """The text YAML reads a backlog key's one-line scalar as (_yaml_text), for release-page; None where the key is
+    absent, given twice, holds a block under it, or holds a flow collection, or a double-quoted escape YAML does not
+    define."""
+    if item is None or item.had_child or item.value.kind not in ("plain", "squote", "dquote"):
+        return None
+    return _yaml_text(item.value.kind, item.value.text)
+
+
+def _rp_unit(top, uid, version):
+    """(type, audience, visibility) of the one entry of the working backlog that --id names, each as YAML reads it and
+    held to its class -- type and audience the status class, visibility public or internal -- else NotRun(WHY_RP_UNIT);
+    or a refusal word: unit where no entry, or two, hold --id; version where --version is not, whole, the title of the
+    one surface whose id is the text of the entry's surface: -- the entry naming none (null, ~ or empty), no surface
+    or two of that id, a title absent, given twice or not a one-line scalar, or surfaces: a top-level key twice
+    among the causes. A backlog out of shape is NotRun(WHY_WORKING_SHAPE)."""
+    data, _ = _read_backlog(top)
+    try:
+        shape = read_shape(data)
+    except Out:
+        raise NotRun(WHY_WORKING_SHAPE)
+    hits = [e for e in shape.entries if e.id == uid]
+    if len(hits) != 1:
+        return "unit"
+    keys = hits[0].keys
+    got = tuple(_rp_text(keys.get(k)) for k in ("type", "audience", "visibility"))
+    if not (got[0] is not None and _status(got[0]) and got[1] is not None and _status(got[1])
+            and got[2] in ("public", "internal")):
+        raise NotRun(WHY_RP_UNIT)
+    sid = _rp_text(keys.get("surface"))
+    rows = [] if sid in (None, "") or sid in NULL_WORDS or shape.surfaces is None else [
+        s for s in shape.surfaces if _rp_text(s.keys.get("id")) == sid]
+    if len(rows) != 1 or _rp_text(rows[0].keys.get("title")) != version:
+        return "version"
+    return got
+
+
+def _rp_marker():
+    """The page-level marker evidence-contract section 3 gives, read from EC_PATH by EC_MARKER_PHRASE as
+    backlog-run.md section 10.1's program reads it; None where the file cannot be read as UTF-8 text, gives none, or
+    gives one holding a character X_RE names -- a line break or a bidirectional control among them -- which no line
+    of a page may hold."""
+    try:
+        with open(EC_PATH, encoding="utf-8") as fh:
+            text = fh.read()
+    except (OSError, UnicodeDecodeError):
+        return None
+    _IO["reads"] += 1
+    m = re.search(re.escape(EC_MARKER_PHRASE) + r"`(\[NEEDS CLARIFICATION: [^`]*\])`", text)
+    return m.group(1) if m and X_RE.search(m.group(1)) is None else None
+
+
+def _rp_levels(top, segs):
+    """Descriptors of <top>, then of each directory on `segs` -- the page's directories below <top>, outermost first
+    -- that exists, up to the first that does not: each a directory by lstat, opened relative to its parent's
+    descriptor without following a link, and the one that lstat saw, by device and inode, once open. None (place),
+    every descriptor closed, where one is a link or anything but a directory, or is swapped for one before it is
+    opened; NotRun(WHY_RP_DIR) where one cannot be read."""
+    fds = []
+    try:
+        fds.append(os.open(top, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)))
+        for seg in segs:
+            try:
+                st = os.stat(seg, dir_fd=fds[-1], follow_symlinks=False)
+            except FileNotFoundError:
+                break
+            try:
+                fd = os.open(seg, _DIR_FLAGS, dir_fd=fds[-1]) if stat.S_ISDIR(st.st_mode) else None
+            except OSError as e:
+                if e.errno not in (errno.ELOOP, errno.ENOTDIR, errno.ENOENT, errno.EMLINK):
+                    raise
+                fd = None
+            if fd is None:
+                _close_all(fds)
+                return None
+            fds.append(fd)
+            fst = os.fstat(fd)
+            if (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
+                _close_all(fds)
+                return None
+    except OSError:
+        _close_all(fds)
+        raise NotRun(WHY_RP_DIR)
+    return fds
+
+
+def _make_page_dir(name, dfd):
+    """mkdir `name` in the open directory `dfd`, mode 0777 less the umask, as a repository's own directories are
+    made: release-page's one mkdir, which --selftest wraps."""
+    os.mkdir(name, 0o777, dir_fd=dfd)
+
+
+def _rp_unmake(fds, segs, made):
+    """Remove the directories this call made -- `made`, outermost first, each [its level, its device and inode, or
+    None where it was not opened as made] -- deepest first, each only where its parent's descriptor still finds there,
+    by device and inode, the directory this call made, and only where it is empty, rmdir refusing one that is not: a
+    test that narrows the window in which another writer's directory, renamed over it, could be removed, to the
+    moment between the test and the removal, and does not close it. Whether every one was removed."""
+    gone = True
+    for level, devino in reversed(made):
+        removed = False
+        if devino is not None:
+            with contextlib.suppress(OSError):
+                st = os.stat(segs[level - 1], dir_fd=fds[level - 1], follow_symlinks=False)
+                if (st.st_dev, st.st_ino) == devino:
+                    os.rmdir(segs[level - 1], dir_fd=fds[level - 1])
+                    removed = True
+        gone = gone and removed
+    return gone
+
+
+def _rp_conv_page(dfd, name):
+    """(published, meta) for one tracked page, `name` in the open directory `dfd`: opened without following a link
+    and never waited on, a link and anything but a regular file skipped, as a page that cannot be read is --
+    (False, False); read to PAGE_CONV_BYTES, the line the cap cuts read as none, and taken only where its first line
+    opens its frontmatter, a byte order mark before it allowed, and a closing line follows within its first
+    PAGE_CONV_LINES lines. published where a line before the close is published: at column 0; meta where one is
+    meta: at column 0 with no value but a comment, and its block -- the lines after it up to the next that is at
+    column 0 and neither blank nor a comment -- holds content-type: at the column of its first key. Nothing of the
+    page but those two answers is kept."""
+    try:
+        fd = os.open(name, os.O_RDONLY | _NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=dfd)
+    except OSError:
+        return False, False
+    chunks, left = [], PAGE_CONV_BYTES
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return False, False
+        while left > 0:
+            b = os.read(fd, left)
+            if not b:
+                break
+            chunks.append(b)
+            left -= len(b)
+    except OSError:
+        return False, False
+    finally:
+        os.close(fd)
+    _IO["reads"] += 1
+    lines = b"".join(chunks).split(b"\n")
+    if left <= 0:
+        lines.pop()  # the line the cap cut, read as none
+    lines = lines[:PAGE_CONV_LINES]
+    if not lines or PAGE_OPEN_RE.fullmatch(lines[0]) is None:
+        return False, False
+    published = meta = block = False
+    child = None
+    for line in lines[1:]:
+        if PAGE_CLOSE_RE.fullmatch(line):
+            return published, meta
+        text = line[:-1] if line.endswith(b"\r") else line
+        key = text.lstrip(b" ")
+        if not key or key.startswith(b"#"):
+            continue  # a blank line or a comment: no key, and no block's end
+        indent = len(text) - len(key)
+        if indent == 0:
+            published = published or PAGE_PUBLISHED_RE.match(text) is not None
+            block, child = PAGE_META_RE.fullmatch(text) is not None, None
+        elif block:
+            child = indent if child is None else child
+            meta = meta or (indent == child and PAGE_TYPE_RE.match(key) is not None)
+    return False, False
+
+
+def _rp_conventions(top, root, dsegs, fds):
+    """The convention read (R12): (published, meta), each true where some tracked Markdown page -- a path `git
+    ls-files -z` lists under --root, ending .md -- of the page's directory, or, where it holds none, of the nearest
+    directory above it within --root, carries it, read by _rp_conv_page: at most PAGE_CONV_PAGES pages, in the
+    listing's order, each through the descriptor _rp_levels opened for its directory, so no directory on the way is a
+    link. A directory the listing names that does not exist gives (False, False). NotRun(WHY_NAV_LIST) where git does
+    not list the pages; core.fsmonitor is off, so no hook the repository names runs."""
+    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    if r is None or r[0] != 0 or (r[1] and not r[1].endswith(b"\0")):
+        raise NotRun(WHY_NAV_LIST)
+    pages = {}
+    for raw in r[1].split(b"\0")[:-1]:
+        if raw.endswith(b".md"):
+            head, _, name = raw.rpartition(b"/")
+            pages.setdefault(head, []).append(name)
+    floor = 0 if root == "." else root.count("/") + 1
+    for level in range(len(dsegs), floor - 1, -1):
+        names = pages.get("/".join(dsegs[:level]).encode("utf-8"))
+        if names:
+            if level >= len(fds):
+                return False, False
+            got = [_rp_conv_page(fds[level], name) for name in names[:PAGE_CONV_PAGES]]
+            return any(g[0] for g in got), any(g[1] for g in got)
+    return False, False
+
+
+def _rp_order(version):
+    """order: 1000000 - (minor x 1000 + patch) (F6-D5 step 5): minor and patch the leading ASCII digits of
+    --version's second and third dot-separated parts, 0 where a part is absent or opens with no digit, each capped at
+    999, so that within one major's directory a newer version sorts first."""
+    parts = version.split(".")
+
+    def lead(k):
+        m = re.match(r"[0-9]+", parts[k], re.ASCII) if k < len(parts) else None
+        return min(int(m.group(0)), 999) if m else 0
+    return 1000000 - (lead(1) * 1000 + lead(2))
+
+
+def _yaml_dq(text):
+    """`text` as a YAML double-quoted scalar, \\ written \\\\ and " written \\" (UB section 3.3 step 2)."""
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _yaml_scalar(text, flow=False):
+    """`text` as UB section 3.3 step 2 writes a YAML value: plain where a plain scalar holds it, else double-quoted
+    (_yaml_dq) -- a value holding ': ' or ' #', opening with a YAML indicator, or, inside a flow mapping (`flow`),
+    holding [, ], {, } or , -- and double-quoted too where a plain scalar would not hold it as this text: empty,
+    opening or ending with a space, ending with a colon, or one YAML reads as no string (NON_STRING_RE), as an
+    object id of digits alone would be. Every value release-page writes has passed a class test that holds no line
+    break, control character or bidirectional control."""
+    plain = (text != "" and text[0] not in YAML_INDICATORS and text[0] != " " and text[-1] not in ": "
+             and ": " not in text and " #" not in text and not (flow and any(c in text for c in "[]{},"))
+             and NON_STRING_RE.fullmatch(text) is None)
+    return text if plain else _yaml_dq(text)
+
+
+def _rp_bytes(version, kind, audience, visibility, commit, paths, review_by, today, published, meta, order, marker,
+              body):
+    """The page (F6-D5 step 5): its frontmatter, Exact copy F6's keys in their order -- title and description, each
+    double-quoted; type, audience and visibility; evidence:, one flow mapping per path; review_by; published and meta
+    only by the convention read; order only under --order -- each other value as _yaml_scalar writes it, the dates
+    and the order plain; then a blank line; <!-- docs-visibility: internal --> and a blank line on an internal page;
+    the page-level marker and a line feed; then, where the body holds any byte, a blank line and the body's bytes."""
+    lines = ["---", "title: " + _yaml_dq(version), "description: " + _yaml_dq("What changed in %s." % version),
+             "type: " + _yaml_scalar(kind), "audience: " + _yaml_scalar(audience),
+             "visibility: " + _yaml_scalar(visibility), "evidence:"]
+    lines += ["  - { kind: artifact, path: %s, ref: %s }" % (_yaml_scalar(p, True), _yaml_scalar(commit, True))
+              for p in paths]
+    lines.append("review_by: " + review_by)
+    lines += ["published: " + today] if published else []
+    lines += ["meta:", "  content-type: release-notes"] if meta else []
+    lines += ["order: %d" % order] if order is not None else []
+    head = "\n".join(lines) + "\n---\n\n" + (VISIBILITY_MARKER + "\n\n" if visibility == "internal" else "") + marker
+    return (head + "\n").encode("utf-8") + (b"\n" + body if body else b"")
+
+
+def cmd_release_page(top, uid, root, page, version, commit, paths, review_by, today, body_path, sha, major):
+    _require_top(top)
+    body = _read_abs(body_path, PAGE_BODY_CAP, WHY_RP_BODY)
+    if hashlib.sha256(body).hexdigest() != sha:
+        return 3, {"refused": "hash"}
+    marker = _rp_marker()
+    if marker is None:
+        return 3, {"refused": "marker"}
+    unit = _rp_unit(top, uid, version)
+    if isinstance(unit, str):
+        return 3, {"refused": unit}
+    kind, audience, visibility = unit
+    if visibility == "internal" and not _nav_under(page, "internal" if root == "." else root + "/internal"):
+        return 3, {"refused": "place"}  # an internal unit's page lies under <root>/internal/ (R28)
+    segs = page.split("/")
+    fds = _rp_levels(top, segs[:-1])
+    if fds is None:
+        return 3, {"refused": "place"}
+    try:
+        return _rp_write(top, fds, segs, root, version, (kind, audience, visibility), commit, paths, review_by, today,
+                         marker, body, major)
+    finally:
+        _close_all(fds)
+
+
+def _rp_write(top, fds, segs, root, version, unit, commit, paths, review_by, today, marker, body, major):
+    """release-page from its containment's last test: `fds` the descriptors _rp_levels opened, which this appends
+    each directory it makes to; every refusal decided before any directory is made, then each missing directory made
+    one segment at a time, then the page created exclusively. A refusal after a directory was made removes what this
+    call made (_rp_unmake), and is exit 3 only where every one was removed -- NotRun(WHY_RP_LEFT) otherwise -- as is
+    a failed mkdir or write, each exit 2."""
+    floor = 0 if root == "." else root.count("/") + 1
+    if len(fds) <= floor:  # --root, or a directory on it, absent: no parent that exists lies inside <top>/<root>
+        return 3, {"refused": "place"}
+    order = None
+    if major is not None:
+        m = MAJOR_RE.match(version)
+        if "/".join(segs[floor:-1]) != "whats-new/v" + major or m is None or m.group(1) != major:
+            return 3, {"refused": "order"}
+        order = _rp_order(version)
+    if len(fds) == len(segs):  # the page's directory exists: any entry at the page's name is one this never replaces
+        try:
+            os.stat(segs[-1], dir_fd=fds[-1], follow_symlinks=False)
+            return 3, {"refused": "exists"}
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise NotRun(WHY_RP_DIR)
+    published, meta = _rp_conventions(top, root, segs[:-1], fds)
+    data = _rp_bytes(version, *unit, commit, paths, review_by, today, published, meta, order, marker, body)
+    made = []
+    try:
+        for level in range(len(fds), len(segs)):
+            name = segs[level - 1]
+            try:
+                _make_page_dir(name, fds[level - 1])
+                made.append([level, None])
+            except FileExistsError:
+                pass  # another writer made it after the test: opened below, a real directory, or place
+            try:
+                fds.append(os.open(name, _DIR_FLAGS, dir_fd=fds[level - 1]))
+            except OSError:
+                raise _Swapped()
+            if made and made[-1][0] == level:
+                st = os.fstat(fds[-1])
+                made[-1][1] = (st.st_dev, st.st_ino)
+        _create_at(fds[-1], segs[-1], data, 0o666, WHY_RP_WRITE)
+    except (FileExistsError, _Swapped) as e:
+        if not _rp_unmake(fds, segs, made):
+            raise NotRun(WHY_RP_LEFT)
+        return 3, {"refused": "exists" if isinstance(e, FileExistsError) else "place"}
+    except (OSError, NotRun) as e:
+        if not _rp_unmake(fds, segs, made):
+            raise NotRun(WHY_RP_LEFT)
+        raise NotRun(e.args[0] if isinstance(e, NotRun) else WHY_RP_DIR)
+    return 0, {"page": "/".join(segs), "sha256": hashlib.sha256(data).hexdigest(), "published": published,
+               "meta": meta, "order": order, "created_dirs": ["/".join(segs[:level]) for level, _ in made]}
 
 
 # ---- the command line ----
@@ -6386,6 +6888,13 @@ def _args(argv):
     for flag in ("--specs", "--commit", "--title", "--version-index", "--out"):
         rp.add_argument(flag)
     rp.add_argument("--path", action="append")
+    gp = sub.add_parser("release-page", add_help=False, allow_abbrev=False)
+    for flag in ("--repo", "--root", "--page", "--version", "--commit", "--review-by", "--today", "--body", "--sha256",
+                 "--major"):
+        gp.add_argument(flag)
+    for flag in ("--id", "--path"):
+        gp.add_argument(flag, action="append")
+    gp.add_argument("--order", action="store_true")
     a = ap.parse_args(argv)
     if a.verb == "id-class":  # tests its --id, reading and running nothing
         if not a.id or len(a.id) != 1:
@@ -6393,6 +6902,8 @@ def _args(argv):
         return cmd_id_class, (a.id[0],)
     if a.verb == "release-drafts":  # takes --specs, not --repo
         return _rd_args(a)
+    if a.verb == "release-page":  # its arguments read as UTF-8 before their class tests, an exit 3 among their ends
+        return _rp_args(a)
     if a.verb not in ("check", "moved", "edit", "export", "align") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
         raise NotRun(WHY_USAGE)
     if a.verb in WALK_FLAGS:
@@ -6546,6 +7057,51 @@ def _rd_args(a):
                                 None if a.version_index is None else int(a.version_index), a.out)
 
 
+def _date(s):
+    """--review-by's and --today's class: YYYY-MM-DD, ASCII digits, and a calendar date."""
+    if DATE_RE.fullmatch(s) is None:
+        return False
+    try:
+        datetime.date(int(s[:4]), int(s[5:7]), int(s[8:]))
+    except ValueError:
+        return False
+    return True
+
+
+def _rp_encoding():
+    """release-page's refusal of an argument it would write into the page that is not strict UTF-8 (R-E1): exit 3,
+    nothing read, run or written."""
+    return 3, {"refused": "encoding"}
+
+
+def _rp_args(a):
+    """release-page's (function, arguments), every flag checked before anything is read or run: each argument it
+    writes into the page -- --version, --commit, each --path, --review-by and --today -- read as UTF-8 whatever the
+    locale's codec (_utf8_arg) before any class test, one that is not strict UTF-8 refusing the run, exit 3 encoding;
+    then each flag held to its class, the decoded text for those five, as nav-test's are for --root and --page."""
+    if (None in (a.repo, a.root, a.page, a.version, a.commit, a.review_by, a.today, a.body, a.sha256) or not a.id
+            or len(a.id) != 1 or not a.path or a.order != (a.major is not None)):
+        raise NotRun(WHY_USAGE)
+    texts = [_utf8_arg(v) for v in [a.version, a.commit, a.review_by, a.today] + a.path]
+    if None in texts:
+        return _rp_encoding, ()
+    version, commit, review_by, today, paths = texts[0], texts[1], texts[2], texts[3], texts[4:]
+    for ok, why in ((_unit_id(a.id[0]), WHY_ID), (a.root == "." or _nav_rel(a.root), WHY_NAV_ROOT),
+                    (_stamp_page(a.page) and _nav_under(a.page, a.root), WHY_NAV_PAGE),
+                    (VERSION_RE.fullmatch(version) is not None, WHY_RP_VERSION),
+                    (OBJECT_ID_RE.fullmatch(commit) is not None, WHY_COMMIT),
+                    (all(_release_path(p) for p in paths), WHY_RELEASE_PATH),
+                    (_date(review_by) and _date(today), WHY_RP_DATE), (_abs_path(a.body), WHY_RP_BODY_PATH),
+                    (SHA256_RE.fullmatch(a.sha256) is not None, WHY_RP_SHA256),
+                    (a.major is None or DIGITS_RE.fullmatch(a.major) is not None, WHY_RP_MAJOR)):
+        if not ok:
+            raise NotRun(why)
+    if not os.path.isdir(a.repo):
+        raise NotRun(WHY_REPO)
+    return cmd_release_page, (a.repo, a.id[0], a.root, a.page, version, commit, list(dict.fromkeys(paths)),
+                              review_by, today, a.body, a.sha256, a.major)
+
+
 def _drop_stdout():
     """Point stdout's descriptor at the null device, so the interpreter's own flush at exit has nothing left to fail
     on and prints nothing of its own."""
@@ -6592,7 +7148,6 @@ DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
-EC_PATH = os.path.join(HERE, os.pardir, "references", "docs-audit", "evidence-contract.md")
 UB_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "unit-brief.md")
 WC_PATH = os.path.join(HERE, os.pardir, "agents", "walkthrough-composer.md")
 BF_LEAD = "**The line shape a backlog run reads.**"
@@ -6606,14 +7161,6 @@ SLOT_COMMENT = "<!-- docs-image-slot: "
 STATES_LEAD = "**A step states a claim**"
 EFFECT_LEAD = "**An instruction's own effect**"
 STATES_END = "and states the instruction all the same."
-# backlog-run.md's two marker programs, section 10.1's read and section 10.2's test, find the page-level marker in
-# evidence-contract section 3 by this phrase; /docs-write runs them at its Phase 0 and Phase 9, and /docs-verify at
-# its Phase 0 and its Phases 1 and 4. docs-verify.md's own marker program, which removes the marker, finds it by the
-# same phrase.
-EC_MARKER_PHRASE = "this page-level marker, character for character: "
-# An internal page's first line after its frontmatter, which backlog-run.md's section 10.2 program, and docs-verify.md's
-# marker program and frontmatter program, match as page text.
-VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 MINI = ("schema_version: 1\n"                          # 1
         "units:\n"                                     # 2
         "  - id: U-001\n"                              # 3
@@ -13900,6 +14447,8 @@ def case_moved_records_caps_pinned(tmp):
     _eq((EXAMINE_CAP, READ_REFS_CAP, GIT_TIMEOUT), (60, 20, 30), "the status read's caps, and GIT_TIMEOUT")
     _eq((NAV_FILE_CAP, NAV_RUN_CAP, NAV_ENTRY_ROOM), (262144, 20, 8192), "batch 2's constants")
     _eq((DRAFTS_FILE_CAP, DRAFTS_TOTAL_CAP), (1048576, 16777216), "batch 3's constants")
+    _eq((PAGE_CONV_PAGES, PAGE_CONV_LINES, PAGE_CONV_BYTES, PAGE_BODY_CAP), (200, 256, 65536, 2 * DRAFTS_TOTAL_CAP),
+        "release-page's: R12's two bounds on the convention read, its byte cap, and the body's cap")
 
 
 # moved's stdout without --records over _records_repo with a bad-shape branch, taken from the script at c973ad798,
@@ -15422,6 +15971,465 @@ def case_release_drafts_argv_utf8(tmp):
     _eq(os.listdir(d), [], "nothing created")
 
 
+# ---- release-page ----
+
+RP_OID = "0123456789abcdef0123456789abcdef01234567"  # the held specs commit each page's evidence: names
+RP_BODY = b"## Breaking changes\n\nGone.\n\n## Fixes\n\nFixed a.\n"  # a body as release-drafts writes one
+RP_REVIEW = "2027-06-08"
+RP_TODAY = "2026-12-10"
+RP_BOTH = "---\ntitle: Here\npublished: 2026-01-01\nmeta:\n  content-type: reference\n---\n\nHere.\n"  # both keys
+RP_NONE = "---\ntitle: There\n---\n\nThere.\n"  # neither key
+
+
+def _rp_units(*units):
+    """A backlog in shape holding, for each of `units` -- (unit id, its surface's title token as written, its
+    visibility) -- a release surface S-<id> and an explanation unit naming it, as /docs-audit writes them."""
+    s, u = ["schema_version: 1\n", "surfaces:\n"], ["units:\n"]
+    for uid, title, vis in units:
+        s += ["  - id: S-%s\n" % uid, "    kind: release\n", "    title: %s\n" % title, "    roles: [customer]\n",
+              "    evidence:\n", "      - { repo: specs, path: %s }\n" % RD_A, "    volatility: medium\n"]
+        u += ["  - id: %s\n" % uid, "    surface: S-%s\n" % uid, "    journey: []\n", "    title: %s\n" % title,
+              "    audience: user\n", "    visibility: %s\n" % vis, "    type: explanation\n",
+              "    roles: [customer]\n",
+              "    priority: 1\n", "    status: missing\n", "    page_path: null\n", "    walkthrough: null\n",
+              "    evidence: []\n", "    blocked_by: []\n"]
+    return "".join(s + u) + "threshold: 2\n"
+
+
+def _rp_repo(tmp, units, pages, name="docs"):
+    """A documentation repository at <tmp>/<name> whose one commit holds the backlog of `units` (_rp_units) and
+    `pages`, {path: text or bytes}."""
+    return _nav_repo(tmp, {**pages, BACKLOG_PATH: _rp_units(*units)}, name)
+
+
+def _rp_body(tmp, data=RP_BODY):
+    """A body file holding `data`, in a new directory of its own: (its path, its sha256)."""
+    path = os.path.join(tempfile.mkdtemp(dir=tmp), "release-body.md")
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return path, hashlib.sha256(data).hexdigest()
+
+
+def _rp_argv(top, uid, page, version, body, root="docs", paths=(RD_A,), major=None):
+    argv = ["release-page", "--repo", top, "--id", uid, "--root", root, "--page", page, "--version", version,
+            "--commit", RP_OID]
+    for p in paths:
+        argv += ["--path", p]
+    argv += ["--review-by", RP_REVIEW, "--today", RP_TODAY, "--body", body[0], "--sha256", body[1]]
+    return argv + (["--order", "--major", major] if major is not None else [])
+
+
+def _rp(top, uid, page, version, body, **kw):
+    return _call(_rp_argv(top, uid, page, version, body, **kw))
+
+
+def _rp_tree(top):
+    """Every path below <top> but .git's, a directory with a trailing /, and each link with its target: what a call
+    that writes nothing leaves as it found it."""
+    got = []
+    for d, dirs, files in os.walk(top):
+        dirs[:] = sorted(x for x in dirs if not (d == top and x == ".git"))
+        for x in dirs + sorted(files):
+            p = os.path.join(d, x)
+            got.append((os.path.relpath(p, top) + ("/" if x in dirs else ""),
+                        os.readlink(p) if os.path.islink(p) else None))
+    return sorted(got)
+
+
+def _rp_ok(top, uid, page, version, body, **kw):
+    """release-page's object, its exit 0 and empty stderr checked, its sha256 the page's and its page --page."""
+    code, out, err = _rp(top, uid, page, version, body, **kw)
+    _eq((code, err), (0, ""), "release-page's exit and stderr, %s" % page)
+    obj = _obj(out)
+    _eq((obj["page"], obj["sha256"]), (page, hashlib.sha256(_bytes_of(os.path.join(top, page))).hexdigest()),
+        "the page and its sha256, %s" % page)
+    _eq(_IO["writes"], 1, "one write, %s" % page)
+    return obj
+
+
+def _rp_refused(top, word, uid, page, version, body, **kw):
+    """Exit 3 refusing `word`, nothing written: no page and no directory made, every path as it was."""
+    before = _rp_tree(top)
+    code, out, err = _rp(top, uid, page, version, body, **kw)
+    _eq((code, err), (3, ""), "exit 3, %s %s" % (word, page))
+    _eq(_obj(out), {"refused": word}, "the refusal, %s" % page)
+    _eq((_IO["writes"], _rp_tree(top)), (0, before), "nothing written, %s %s" % (word, page))
+
+
+def _rp_front(version, vis="public", paths=(RD_A,), published=False, meta=False, order=None):
+    """The frontmatter release-page writes: Exact copy F6's keys, in its order."""
+    lines = ["---", 'title: "%s"' % version, 'description: "What changed in %s."' % version, "type: explanation",
+             "audience: user", "visibility: " + vis, "evidence:"]
+    lines += ["  - { kind: artifact, path: %s, ref: %s }" % (p, RP_OID) for p in paths]
+    lines.append("review_by: " + RP_REVIEW)
+    lines += ["published: " + RP_TODAY] if published else []
+    lines += ["meta:", "  content-type: release-notes"] if meta else []
+    lines += ["order: %d" % order] if order is not None else []
+    return ("\n".join(lines) + "\n---\n").encode("utf-8")
+
+
+def _ec_marker():
+    """The page-level marker evidence-contract section 3 gives, read from the reference by its phrase."""
+    return re.search(re.escape(EC_MARKER_PHRASE) + r"`(\[NEEDS CLARIFICATION: [^`]*\])`", _ec_text()).group(1)
+
+
+def _rp_page(front, body=RP_BODY, internal=False):
+    """The page release-page writes: `front`, a blank line, the visibility marker and a blank line on an internal
+    page, the page-level marker, then a blank line and the body's bytes."""
+    head = "\n" + (VISIBILITY_MARKER + "\n\n" if internal else "") + _ec_marker() + "\n"
+    return front + head.encode("utf-8") + (b"\n" + body if body else b"")
+
+
+def _br_marker_test(page, visibility):
+    """backlog-run.md section 10.2's test, run from the reference's own text on `page` with `visibility`: its exit."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    block = br[br.index("### 10.2 The test"):br.index("\n## 11. ")].split("```bash\n", 1)[1].split("\n```", 1)[0]
+    prog = block[len("python3 -I -c '"):block.index("' '<plugin root>")]
+    return subprocess.run([sys.executable, "-I", "-c", prog, EC_PATH, page, visibility], stdin=subprocess.DEVNULL,
+                          capture_output=True).returncode
+
+
+def case_release_page_frontmatter(tmp):
+    """F6-D5 step 5, R12: release-page creates the page at --page holding its frontmatter -- Exact copy F6's keys in
+    its order: title and description from --version, type, audience and visibility from the unit, evidence: one
+    {kind: artifact, path, ref} entry per --path, in --path's order, one given twice written once, its ref --commit,
+    and review_by -- then a blank line, the page-level marker evidence-contract section 3 gives, a blank line and the
+    body file's bytes; and it prints the page, its sha256, the convention read's two answers, a null order and no
+    directory made, writing nothing else. The page passes backlog-run.md section 10.2's test, run from its text."""
+    top = _rp_repo(tmp, [("U-1", '"1.24.3"', "public")], {"docs/whats-new/v1/index.md": RP_NONE})
+    body = _rp_body(tmp)
+    before = _rp_tree(top)
+    obj = _rp_ok(top, "U-1", "docs/whats-new/v1/1.24.3.md", "1.24.3", body, paths=(RD_A, RD_B, RD_A))
+    page = os.path.join(top, "docs", "whats-new", "v1", "1.24.3.md")
+    want = _rp_page(_rp_front("1.24.3", paths=(RD_A, RD_B)))
+    _eq(_bytes_of(page), want, "the page, byte for byte")
+    _eq(obj, {"page": "docs/whats-new/v1/1.24.3.md", "sha256": hashlib.sha256(want).hexdigest(), "published": False,
+              "meta": False, "order": None, "created_dirs": []}, "the print")
+    _eq(_rp_tree(top), sorted(before + [("docs/whats-new/v1/1.24.3.md", None)]), "the page alone is written")
+    _true(stat.S_ISREG(os.lstat(page).st_mode), "a regular file")
+    _eq([ln.split(":")[0] for ln in want.decode("utf-8").split("\n---\n")[0].split("\n")[1:] if ln[0] != " "],
+        ["title", "description", "type", "audience", "visibility", "evidence", "review_by"], "the keys, in order")
+    _eq(_br_marker_test(page, "public"), 0, "backlog-run.md section 10.2's test holds the page")
+    _eq(_bytes_of(body[0]), RP_BODY, "the body file as it was")
+
+
+def case_release_page_conventions(tmp):
+    """R12, F6-D5 step 5: published: <--today> and a meta: block holding content-type: release-notes are each
+    written only where a tracked Markdown page of the page's directory -- or, where it holds none, of the nearest
+    directory above it within --root -- carries a top-level published: line, or a top-level meta: block holding
+    content-type:, each read on its own. Each page is read through a descriptor opened without following a link and
+    never waited on -- a link and a FIFO skipped -- at most 200 of them, in the listing's order, each only to its
+    frontmatter's close within its first 256 lines and 64 KiB, a CRLF and a byte order mark read as an LF file's;
+    nothing of a page but those two keys' presence reaches the page written."""
+    head = "---\npublished: 2026-01-01\nmeta:\n  content-type: reference\n"
+    pages = {"docs/index.md": RP_BOTH, "docs/a/index.md": RP_BOTH, "docs/b/index.md": RP_NONE,
+             "docs/c/notes.txt": "not a page\n", "docs/l/index.txt": "x\n", "docs/f/a.md": RP_BOTH,
+             "docs/n/index.md": ("---\ntitle: N\nextra:\n  published: 2026-01-01\nmeta: reference\nother:\n"
+                                 "  content-type: x\n---\n\npublished: 2026-01-01\n"),
+             "docs/m/index.md": "---\nmeta:\n  # its type\n\n  content-type: how-to\ntitle: M\n---\n",
+             "docs/m2/index.md": "---\npublished: 2026-01-01\nmeta:\n  other:\n    content-type: x\n---\n",
+             "docs/crlf/index.md": RP_BOTH.replace("\n", "\r\n"), "docs/bom/index.md": "﻿" + RP_BOTH,
+             "docs/l256/index.md": head + "".join("k%03d: v\n" % k for k in range(251)) + "---\n",
+             "docs/l257/index.md": head + "".join("k%03d: v\n" % k for k in range(252)) + "---\n",
+             "docs/big/index.md": head + "long: " + "x" * PAGE_CONV_BYTES + "\n---\n",
+             "docs/unclosed/index.md": head + "title: U\n"}
+    pages.update({"docs/many/p%03d.md" % k: RP_BOTH if k == 200 else RP_NONE for k in range(201)})
+    pages.update({"docs/many2/p%03d.md" % k: RP_BOTH if k == 199 else RP_NONE for k in range(200)})
+    top = _rp_repo(tmp, [("U-1", '"1.0"', "public")], pages)
+    os.symlink("../a/index.md", os.path.join(top, "docs", "l", "a.md"))
+    _fx(top, "add", "-A")
+    _fx(top, "commit", "-qm", "a tracked link")
+    fifo = os.path.join(top, "docs", "f", "a.md")
+    os.unlink(fifo)
+    os.mkfifo(fifo)  # tracked as a page, a FIFO on disk: opened, it would wait for a writer
+    body = _rp_body(tmp)
+    for page, root, want, made in (
+            ("docs/a/p.md", "docs", (True, True), []), ("docs/b/p.md", "docs", (False, False), []),
+            ("docs/c/p.md", "docs", (True, True), []), ("docs/c/q.md", ".", (True, True), []),
+            ("docs/d/e/p.md", "docs", (True, True), ["docs/d", "docs/d/e"]),
+            ("docs/n/p.md", "docs", (False, False), []), ("docs/m/p.md", "docs", (False, True), []),
+            ("docs/m2/p.md", "docs", (True, False), []), ("docs/crlf/p.md", "docs", (True, True), []),
+            ("docs/bom/p.md", "docs", (True, True), []), ("docs/l/p.md", "docs", (False, False), []),
+            ("docs/f/p.md", "docs", (False, False), []), ("docs/l256/p.md", "docs", (True, True), []),
+            ("docs/l257/p.md", "docs", (False, False), []), ("docs/big/p.md", "docs", (False, False), []),
+            ("docs/unclosed/p.md", "docs", (False, False), []), ("docs/many/x.md", "docs", (False, False), []),
+            ("docs/many2/x.md", "docs", (True, True), [])):
+        obj = _rp_ok(top, "U-1", page, "1.0", body, root=root)
+        _eq(((obj["published"], obj["meta"]), obj["created_dirs"]), (want, made), page)
+        data = _bytes_of(os.path.join(top, page))
+        _eq(data, _rp_page(_rp_front("1.0", published=want[0], meta=want[1])), page + ", byte for byte")
+        _true(all(w not in data for w in (b"2026-01-01", b"reference", b"how-to")), page + ": no page's value copied")
+
+
+def case_release_page_order(tmp):
+    """F6-D5 step 5, R12: --order --major <digits> writes order: 1000000 - (minor x 1000 + patch), minor and patch
+    the leading digits of --version's second and third dot-separated parts, 0 where a part is absent or opens with
+    no digit, each capped at 999, only where the page's directory, relative to --root, is exactly whats-new/v<digits>
+    and <digits> is --version's major; otherwise it refuses order, nothing written. Without --order there is none."""
+    top = _rp_repo(tmp, [("U-1", '"1.24.3"', "public"), ("U-2", '"1.1000.1"', "public"),
+                         ("U-3", '"2.0.0-rc.1"', "public"), ("U-4", '"v2"', "public")],
+                   {"docs/whats-new/v1/index.md": RP_NONE, "docs/whats-new/v2/index.md": RP_NONE,
+                    "docs/guides/index.md": RP_NONE})
+    body = _rp_body(tmp)
+    for uid, version, page, major, order in (("U-1", "1.24.3", "docs/whats-new/v1/1.24.3.md", "1", 975997),
+                                             ("U-2", "1.1000.1", "docs/whats-new/v1/1.1000.1.md", "1", 999),
+                                             ("U-3", "2.0.0-rc.1", "docs/whats-new/v2/2.0.0-rc.1.md", "2", 1000000),
+                                             ("U-4", "v2", "docs/whats-new/v2/v2.md", "2", 1000000),
+                                             ("U-1", "1.24.3", "docs/whats-new/v1/none.md", None, None)):
+        obj = _rp_ok(top, uid, page, version, body, major=major)
+        _eq(obj["order"], order, page)
+        _eq(_bytes_of(os.path.join(top, page)), _rp_page(_rp_front(version, order=order)), page + ", byte for byte")
+    for page, root, major in (("docs/whats-new/v2/1.24.3.md", "docs", "1"), ("docs/guides/1.24.3.md", "docs", "1"),
+                              ("docs/whats-new/v1/x/1.24.3.md", "docs", "1"),
+                              ("docs/whats-new/v2/z.md", "docs", "2"), ("docs/whats-new/v1/r.md", ".", "1"),
+                              ("docs/whats-new/v01/r.md", "docs", "01")):
+        _rp_refused(top, "order", "U-1", page, "1.24.3", body, root=root, major=major)
+    for version, want in (("1.2.3.4", 997997), ("1.x.5", 999995), ("1.2rc.7b", 997993), ("2026.12", 988000),
+                          ("1.0.5000", 999001), ("1.5000.5000", 1), ("v3", 1000000)):
+        _eq(_rp_order(version), want, version)
+
+
+def case_release_page_internal_and_marker(tmp):
+    """F6-D5 step 5, R28: an internal unit's page holds, after its frontmatter, <!-- docs-visibility: internal -->,
+    then the page-level marker, then the body, and a public unit's the marker first; backlog-run.md section 10.2's
+    test, run from its text, holds each at its visibility and fails it at the other. A unit whose type, audience or
+    visibility is absent or outside its class is exit 2, nothing written."""
+    top = _rp_repo(tmp, [("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public")],
+                   {"docs/internal/index.md": RP_NONE, "docs/whats-new/v1/index.md": RP_NONE})
+    body = _rp_body(tmp)
+    obj = _rp_ok(top, "U-I", "docs/internal/whats-new/1.0.md", "1.0", body)
+    _eq(obj["created_dirs"], ["docs/internal/whats-new"], "the directory made")
+    page = os.path.join(top, "docs", "internal", "whats-new", "1.0.md")
+    _eq(_bytes_of(page), _rp_page(_rp_front("1.0", vis="internal"), internal=True), "internal, byte for byte")
+    _true(_bytes_of(page).index(VISIBILITY_MARKER.encode()) < _bytes_of(page).index(_ec_marker().encode())
+          < _bytes_of(page).index(RP_BODY), "the internal line, then the marker, then the body")
+    _eq((_br_marker_test(page, "internal"), _br_marker_test(page, "public")), (0, 1), "section 10.2, internal")
+    _rp_ok(top, "U-P", "docs/whats-new/v1/1.0.md", "1.0", body)
+    page = os.path.join(top, "docs", "whats-new", "v1", "1.0.md")
+    _eq(_bytes_of(page), _rp_page(_rp_front("1.0")), "public, byte for byte")
+    _eq((_br_marker_test(page, "public"), _br_marker_test(page, "internal")), (0, 1), "section 10.2, public")
+    obj = _rp_ok(top, "U-I", "internal/1.0.md", "1.0", body, root=".")
+    _eq(obj["created_dirs"], ["internal"], "under --root ., internal/")
+    data = _rp_units(("U-I", '"1.0"', "internal"), ("U-P", '"1.0"', "public"))
+    for old, new in (("visibility: public", "visibility: secret"), ("    visibility: public\n", ""),
+                     ("visibility: public", "visibility: 'public '"), ("type: explanation", "type: How-To"),
+                     ("    type: explanation\n", ""), ("type: explanation", "type: [explanation]"),
+                     ("audience: user", "audience: yes")):
+        _put(top, new.join(data.rsplit(old, 1)))  # U-P's line, the last unit's
+        before = _rp_tree(top)
+        code, out, err = _rp(top, "U-P", "docs/whats-new/v1/w.md", "1.0", body)
+        _refused(code, out, err, WHY_RP_UNIT)
+        _eq((_IO["writes"], _rp_tree(top)), (0, before), "nothing written: %r" % new)
+
+
+def case_release_page_hash_refused(tmp):
+    """R12: a body file whose sha256 is not --sha256 refuses hash; an evidence-contract reference giving no
+    page-level marker by its phrase -- none after it, one holding a bidirectional control, or no file -- refuses
+    marker; an --id no entry, or two entries, hold refuses unit; and a --version that is not, whole, the title of the
+    surface the unit names -- the unit naming none, two surfaces of that id, a title given twice or a second
+    surfaces: -- refuses version: each exit 3, no page and no directory written. A --body that is no regular file is
+    exit 2."""
+    top = _rp_repo(tmp, [("U-1", '"1.0"', "public")], {"docs/whats-new/v1/index.md": RP_NONE})
+    body, page = _rp_body(tmp), "docs/whats-new/v9/1.0.md"
+    _rp_refused(top, "hash", "U-1", page, "1.0", (body[0], hashlib.sha256(b"other").hexdigest()))
+    _rp_refused(top, "version", "U-1", page, "1.1", body)
+    _rp_refused(top, "version", "U-1", page, "1.0.0", body)
+    _rp_refused(top, "unit", "U-9", page, "1.0", body)
+    fx = os.path.join(tmp, "fx")
+    os.mkdir(fx)
+    real = _ec_text()
+    for name, text in (("none.md", real.replace(EC_MARKER_PHRASE + "`", EC_MARKER_PHRASE + "the marker `")),
+                       ("bidi.md", real.replace(EC_MARKER_PHRASE + "`[NEEDS CLARIFICATION: ",
+                                                EC_MARKER_PHRASE + "`[NEEDS CLARIFICATION: ‮")),
+                       ("absent.md", None)):
+        if text is not None:
+            _nav_put(fx, name, text)
+        _with("EC_PATH", os.path.join(fx, name), lambda: _rp_refused(top, "marker", "U-1", page, "1.0", body))
+    data = _rp_units(("U-1", '"1.0"', "public"))
+    for word, text in (("unit", _rp_units(("U-1", '"1.0"', "public"), ("U-1", '"1.0"', "public"))),
+                       ("version", data.replace("    surface: S-U-1\n", "    surface: null\n")),
+                       ("version", _rp_units(("U-1", '"1.0"', "public"), ("U-2", '"1.0"', "public")).replace(
+                           "S-U-2", "S-U-1")),
+                       ("version", data.replace('    title: "1.0"\n    roles', '    title: "1.0"\n    title: "1.0"\n'
+                                                                              '    roles', 1)),
+                       ("version", data.replace("threshold: 2\n", "surfaces: []\nthreshold: 2\n")),
+                       ("version", data.replace('    title: "1.0"\n    roles', '    title: "1.0.0"\n    roles', 1))):
+        _put(top, text)
+        _rp_refused(top, word, "U-1", page, "1.0", body)
+    _put(top, data)
+    os.symlink(body[0], os.path.join(tmp, "body-link"))
+    for path in (os.path.join(tmp, "body-link"), os.path.join(tmp, "absent"), tmp):
+        before = _rp_tree(top)
+        code, out, err = _rp(top, "U-1", page, "1.0", (path, body[1]))
+        _refused(code, out, err, WHY_RP_BODY)
+        _eq((_IO["writes"], _rp_tree(top)), (0, before), "nothing written: %s" % path)
+    _eq(_rp_ok(top, "U-1", page, "1.0", body)["created_dirs"], ["docs/whats-new/v9"], "then the page is written")
+
+
+def case_release_page_exclusive(tmp):
+    """R12: an entry at --page -- a file, or a link naming nothing -- refuses exists, the entry as it was; a page
+    path through a symbolic-link directory, under a --root that is a link or absent, or through a file refuses
+    place, and so does an internal unit's page outside <root>/internal/ (R28): each nothing written. A missing
+    directory is made one segment at a time and printed in created_dirs. After a directory is made, each refusal
+    removes what this call made, deepest first and only where it is empty and still its own: an entry another writer
+    put there, or a made directory another writer swapped for a link, is left, and the call exits 2, never 3; a
+    write or a mkdir that fails is exit 2, what it made removed."""
+    top = _rp_repo(tmp, [("U-1", '"1.0"', "public"), ("U-I", '"1.0"', "internal")],
+                   {"docs/whats-new/v1/index.md": RP_NONE, "docs/whats-new/v1/1.0.md": "theirs\n",
+                    "docs/guides/a.md": RP_NONE, "docs/internal/index.md": RP_NONE})
+    wn = os.path.join(top, "docs", "whats-new")
+    os.symlink("v1", os.path.join(wn, "link"))
+    os.symlink("nowhere.md", os.path.join(wn, "v1", "gone.md"))
+    os.symlink("docs", os.path.join(top, "site"))
+    body = _rp_body(tmp)
+    for uid, page, root, word in (("U-1", "docs/whats-new/v1/1.0.md", "docs", "exists"),
+                                  ("U-1", "docs/whats-new/v1/gone.md", "docs", "exists"),
+                                  ("U-1", "docs/whats-new/link/2.md", "docs", "place"),
+                                  ("U-1", "site/whats-new/v1/2.md", "site", "place"),
+                                  ("U-1", "docs/guides/a.md/2.md", "docs", "place"),
+                                  ("U-1", "other/whats-new/2.md", "other", "place"),
+                                  ("U-I", "docs/whats-new/v1/i.md", "docs", "place"),
+                                  ("U-I", "docs/whats-new/v3/i.md", "docs", "place"),
+                                  ("U-I", "docs/internal.md", "docs", "place")):
+        _rp_refused(top, word, uid, page, "1.0", body, root=root)
+    _eq(_bytes_of(os.path.join(wn, "v1", "1.0.md")), b"theirs\n", "the file as it was")
+    _eq(os.path.lexists(os.path.join(wn, "v1", "nowhere.md")), False, "nothing made through the link")
+    _eq(_rp_ok(top, "U-1", "docs/whats-new/v3/1.0.md", "1.0", body)["created_dirs"], ["docs/whats-new/v3"], "v3")
+    _eq(_rp_ok(top, "U-1", "docs/whats-new/v4/a/b/1.0.md", "1.0", body)["created_dirs"],
+        ["docs/whats-new/v4", "docs/whats-new/v4/a", "docs/whats-new/v4/a/b"], "one segment at a time")
+    v1 = sorted(os.listdir(os.path.join(wn, "v1")))
+
+    def taken(*args):  # the create meets an entry another writer made after the test, nothing there in fact
+        raise FileExistsError(errno.EEXIST, "taken (the self-test's)")
+    before = _rp_tree(top)
+    code, out, err = _with("_create_at", taken, lambda: _rp(top, "U-1", "docs/whats-new/v5/a/1.0.md", "1.0", body))
+    _eq((code, _obj(out), err, _rp_tree(top)), (3, {"refused": "exists"}, "", before), "made, then removed: exists")
+    real_create = _create_at
+
+    def theirs(dfd, name, *args):  # another writer's file lands in the directory this call made
+        fd = os.open(name, os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=dfd)
+        os.write(fd, b"theirs\n")
+        os.close(fd)
+        return real_create(dfd, name, *args)
+    code, out, err = _with("_create_at", theirs, lambda: _rp(top, "U-1", "docs/whats-new/v6/a/1.0.md", "1.0", body))
+    _refused(code, out, err, WHY_RP_LEFT)
+    _eq(_bytes_of(os.path.join(wn, "v6", "a", "1.0.md")), b"theirs\n", "their file left as it was")
+
+    def failing(fd, data):
+        os.write(fd, data[:3])
+        raise OSError(errno.EIO, "failed (the self-test's)")
+    before = _rp_tree(top)
+    code, out, err = _with("_rd_write", failing, lambda: _rp(top, "U-1", "docs/whats-new/v7/a/1.0.md", "1.0", body))
+    _refused(code, out, err, WHY_RP_WRITE)
+    _eq(_rp_tree(top), before, "a failed write: the page and its directories removed")
+    real_mkdir, made = _make_page_dir, []
+
+    def denied(name, dfd):
+        made.append(name)
+        if len(made) == 2:
+            raise OSError(errno.EACCES, "denied (the self-test's)")
+        real_mkdir(name, dfd)
+    code, out, err = _with("_make_page_dir", denied, lambda: _rp(top, "U-1", "docs/whats-new/v8/a/1.0.md", "1.0",
+                                                                    body))
+    _refused(code, out, err, WHY_RP_DIR)
+    _eq(_rp_tree(top), before, "a failed mkdir: the directory made before it removed")
+
+    def swapped(name, dfd):  # another writer swaps the directory just made for a link into whats-new/v1
+        real_mkdir(name, dfd)
+        if name == "a":
+            os.rmdir(name, dir_fd=dfd)
+            os.symlink(os.path.join(wn, "v1"), name, dir_fd=dfd)
+    code, out, err = _with("_make_page_dir", swapped, lambda: _rp(top, "U-1", "docs/whats-new/v9/a/1.0.md", "1.0",
+                                                                     body))
+    _refused(code, out, err, WHY_RP_LEFT)
+    _eq((sorted(os.listdir(os.path.join(wn, "v1"))), os.path.islink(os.path.join(wn, "v9", "a"))), (v1, True),
+        "nothing written through the link, which is left")
+
+
+def case_release_page_yaml_quoting(tmp):
+    """F6-D5 step 5, UB section 3.3 step 2: --version 1.0 writes title: "1.0", which a plain scalar would not hold
+    as text, and a version holding + is quoted too, in title and description alike; the surface's title is compared
+    as the backlog holds it, its quotes and escapes read; each other value is written double-quoted only where a
+    plain one would not hold it -- a value holding ': ' or ' #', opening with a YAML indicator, holding [, ], {, }
+    or , inside a flow mapping, or one YAML reads as no string -- \\ and " escaped."""
+    top = _rp_repo(tmp, [("U-1", "'1.0'", "public"), ("U-2", '"1.0+build.5"', "public"), ("U-3", "2.0", "public"),
+                         ("U-4", '"1\\x2e1"', "public")], {"docs/whats-new/v1/index.md": RP_NONE})
+    body = _rp_body(tmp)
+    for uid, version in (("U-1", "1.0"), ("U-2", "1.0+build.5"), ("U-3", "2.0"), ("U-4", "1.1")):
+        _rp_ok(top, uid, "docs/whats-new/v1/%s.md" % uid, version, body)
+        data = _bytes_of(os.path.join(top, "docs", "whats-new", "v1", uid + ".md"))
+        _eq(data, _rp_page(_rp_front(version)), version + ", byte for byte")
+        _true(data.startswith(('---\ntitle: "%s"\ndescription: "What changed in %s."\n' % (version, version)).encode()),
+              version + ": title and description double-quoted")
+    for value, flow, want in (("explanation", False, "explanation"), (RP_OID, True, RP_OID), ("1" * 40, True,
+                                                                                             '"' + "1" * 40 + '"'),
+                              ("12345e7", True, '"12345e7"'), ("a: b", False, '"a: b"'), ("a #b", False, '"a #b"'),
+                              ("@a", False, '"@a"'), ("-a", False, '"-a"'), ("a,b", False, "a,b"),
+                              ("a,b", True, '"a,b"'), ("a]b", True, '"a]b"'), ("null", False, '"null"'),
+                              ("a:", False, '"a:"'), ('"a\\b', False, '"\\"a\\\\b"'), ("", False, '""'),
+                              ("specifications/Привет/release-notes.md", True,
+                               "specifications/Привет/release-notes.md")):
+        _eq(_yaml_scalar(value, flow), want, "%r, flow %s" % (value, flow))
+
+
+def case_release_page_argv_utf8(tmp):
+    """R-E1: each argument release-page writes into the page is read as UTF-8 whatever the locale's codec: a --path
+    under a folder named in Cyrillic, given as the surrogate-escaped text os.fsdecode gives under an ASCII codec, is
+    written into evidence: as its UTF-8 text; a --path, --version, --commit, --review-by or --today whose bytes are
+    not strict UTF-8, or that no bytes give, is exit 3 encoding, nothing read, run or written, no directory included.
+    Each argument outside its class, a flag missing or given twice, or --flag=value, is exit 2, nothing read, run or
+    written; --repo no work tree's top level is exit 2 too."""
+    rel = "specifications/Привет/release-notes.md"
+    top = _rp_repo(tmp, [("U-1", '"1.0"', "public")], {"docs/whats-new/v1/index.md": RP_NONE})
+    body, page = _rp_body(tmp), "docs/whats-new/v9/1.0.md"
+
+    def held(text):  # the text a process whose locale codec is ASCII holds for the argument's bytes
+        return text.encode("utf-8").decode("ascii", "surrogateescape")
+    _rp_ok(top, "U-1", "docs/whats-new/v1/1.0.md", "1.0", body, paths=(held(rel), RD_A))
+    data = _bytes_of(os.path.join(top, "docs", "whats-new", "v1", "1.0.md"))
+    _eq(data, _rp_page(_rp_front("1.0", paths=(rel, RD_A))), "written as UTF-8 text")
+    _true(("path: %s, ref" % rel).encode("utf-8") in data, "the folder's name in UTF-8")
+    bad = b"\xd0".decode("ascii", "surrogateescape")
+    base = _rp_argv(top, "U-1", page, "1.0", body)
+
+    def swap(flag, value):
+        argv = list(base)
+        argv[argv.index(flag) + 1] = value
+        return argv
+    before = _rp_tree(top)
+    for argv in (swap("--path", "specifications/" + bad + "/release-notes.md"),
+                 swap("--path", "specifications/a\ud800/release-notes.md"), base + ["--path", RD_A + bad],
+                 swap("--version", "1." + bad), swap("--commit", RP_OID[:-1] + bad),
+                 swap("--review-by", RP_REVIEW + bad), swap("--today", "2026-12-1" + bad)):
+        code, out, err = _call(argv)
+        _eq((code, _obj(out) if code == 3 else out, err), (3, {"refused": "encoding"}, ""), "encoding: %r" % argv)
+        _eq((dict(_IO), _rp_tree(top)), ({"git": 0, "reads": 0, "writes": 0}, before), "nothing read, run or written")
+    for argv, why in ((swap("--id", "U 1"), WHY_ID), (swap("--root", "docs/"), WHY_NAV_ROOT),
+                      (swap("--root", ".."), WHY_NAV_ROOT), (swap("--page", "docs/whats-new/v9/1.0.txt"), WHY_NAV_PAGE),
+                      (swap("--page", "other/1.0.md"), WHY_NAV_PAGE), (swap("--version", "1.0é"), WHY_RP_VERSION),
+                      (swap("--version", "Release 1.0"), WHY_RP_VERSION), (swap("--commit", "HEAD"), WHY_COMMIT),
+                      (swap("--path", "specifications/PRD-1/ard.md"), WHY_RELEASE_PATH),
+                      (swap("--path", "specifications/a‮b/release-notes.md"), WHY_RELEASE_PATH),
+                      (swap("--review-by", "2027-02-30"), WHY_RP_DATE), (swap("--today", "20261210"), WHY_RP_DATE),
+                      (swap("--body", "release-body.md"), WHY_RP_BODY_PATH),
+                      (swap("--sha256", "A" * 64), WHY_RP_SHA256), (swap("--sha256", body[1][:-1]), WHY_RP_SHA256),
+                      (base + ["--order", "--major", "1x"], WHY_RP_MAJOR),
+                      (base + ["--order"], WHY_USAGE), (base + ["--major", "1"], WHY_USAGE),
+                      (base + ["--order", "--order", "--major", "1"], WHY_USAGE),
+                      (base + ["--id", "U-1"], WHY_USAGE), (base + ["--version", "1.0"], WHY_USAGE),
+                      (base + ["--title", "1.0"], WHY_USAGE), (base[:-2], WHY_USAGE),
+                      ([a for a in base if a not in ("--path", RD_A)], WHY_USAGE),
+                      (base[:5] + ["--root=docs"] + base[7:], WHY_USAGE), (swap("--repo", os.path.join(tmp, "absent")),
+                                                                           WHY_REPO)):
+        code, out, err = _call(argv)
+        _refused(code, out, err, why)
+        _eq((dict(_IO), _rp_tree(top)), ({"git": 0, "reads": 0, "writes": 0}, before), "%r: nothing read or run" % why)
+    code, out, err = _call(swap("--repo", os.path.join(top, "docs")))
+    _refused(code, out, err, WHY_NOT_TOP)
+    _eq((_IO["reads"], _IO["writes"], _rp_tree(top)), (0, 0, before), "not a top level: nothing read or written")
+
+
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
@@ -15516,7 +16524,10 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_file_refused,
          case_release_drafts_absent, case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned,
-         case_release_drafts_argv_utf8)
+         case_release_drafts_argv_utf8,
+         case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
+         case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
+         case_release_page_yaml_quoting, case_release_page_argv_utf8)
 
 
 def selftest():
