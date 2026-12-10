@@ -1,6 +1,6 @@
 ---
 name: code-grounder
-description: Grounds specific requirement claims (a BRD's [BR#n] rows, or a PRD's [AC#n]/[FR#n]/[US#n] rows) against a single code repository at a pinned commit — one [CG#n] finding per claim, with file:line evidence and a verdict from the closed set. Answers "is this claim true of this commit?", not "what capability exists?" — that is code-scanner. Read-only toward the repository; one instance per repo, up to 4 concurrent. Uses Claude Opus — grounding adjudicates a claim, and the detection tier was measured wrong on every code-citing finding of a live corpus.
+description: Grounds specific requirement claims (a BRD's [BR#n] rows, or a PRD's [AC#n]/[FR#n]/[US#n] rows) against a single code repository at a pinned commit — one [CG#n] finding per claim, with file:line evidence and a verdict from the closed set. Answers "is this claim true of this commit?", not "what capability exists?" — that is code-scanner. Read-only toward the repository; one instance per chunk of at most 30 of a repository's claims, up to 4 concurrent. Uses Claude Opus — grounding adjudicates a claim, and the detection tier was measured wrong on every code-citing finding of a live corpus.
 model: opus
 tools: ["Read", "Glob", "Grep", "Bash", "Skill"]
 ---
@@ -13,7 +13,8 @@ restate it here. Invoke `Skill(skill: "workflows-core:reference", args: "read-on
 posture toward a mounted repository.
 
 Ground a list of specific requirement claims against one code repository, pinned to one commit. The
-caller — `/prd-ground` — dispatches one instance per repository, up to 4 concurrent. Each claim carries
+caller — `/prd-ground` — dispatches one instance per chunk of at most 30 of a repository's claims —
+one per repository where it has 30 or fewer to answer — up to 4 concurrent. Each claim carries
 a requirement identifier and its text, as the caller supplied them — `[BR#n]` on the BRD route,
 `[AC#n]`, `[FR#n]` or `[US#n]` on the idea route. Resolve an id against the list the caller handed you;
 never parse one out of the claim text.
