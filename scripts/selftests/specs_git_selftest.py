@@ -15530,6 +15530,510 @@ def selftest(groups=None):
         case("tf_vocab", vocab)
         case("tf_pins", pins)
 
+    def scenarios_tail_followups(tmp):
+        """TAIL-G1's tail followups (specs_git_tail._followups): followup-emission §2, §3, §5 and §8, placed as PD13 says
+        -- a new file holding the bare checklist; a task line after the last line before the file's first `## ` line, or
+        at the end where it has none; a note at the end, as its own `## <heading>` section; an exact repeat of an open
+        line skipped, a ticked one written -- in the item's folder, else unit_folder, else folder, each as it stands, and
+        unit_folder beside an item's folder refused; /conformance's withdrawal, ticked in place, a line ticked or absent
+        named in not_found, and a call of withdrawals alone recording no member; report-only with §2's two notices; an
+        empty call, which records the member (PD3); the written line (§8 Guarded); CRLF files; a file that cannot be read
+        or written, and a link; the input; the pins (PD8); and every path written one specs-repo-git §2.1 stages. Each
+        case builds its own world under tmp, session s-tu."""
+        state, lines = _flow()
+        CMD = "/tu-x"
+        SESSION = "s-tu"
+        PRD_DIR = "specifications/PRD-A-1-x"
+        EPIC_1 = PRD_DIR + "/EPIC-A-1-01-y"
+        EPIC_2 = PRD_DIR + "/EPIC-A-1-02-z"
+        FILE = PRD_DIR + "/follow-ups.md"
+        FILE_1 = EPIC_1 + "/follow-ups.md"
+        FILE_2 = EPIC_2 + "/follow-ups.md"
+        KEYED = {"key": "A-1", "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "1.0.0"}
+        KEYLESS = dict(KEYED, key=None, folder=None, level=None)
+        LINE = "Add the `/orders` endpoint in repository `api` — this run changes code only in the repository it branched"
+        FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "files", "not_found",
+                  "failed"}
+        ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def uworld(name):
+            """world, with the PRD folder PRD-A-1-x (key A-1) and its Epics EPIC-A-1-01-y and EPIC-A-1-02-z committed and
+            pushed, under session s-tu."""
+            r, env = world(tmp, name)
+            r.write(PRD_DIR + "/prd.md", "---\nkind: prd\nkey: A-1\n---\n")
+            r.write(EPIC_1 + "/epic.md", "---\nkind: epic\nkey: A-1-01\n---\n")
+            r.write(EPIC_2 + "/epic.md", "---\nkind: epic\nkey: A-1-02\n---\n")
+            r.commit_all("A-1 Add the PRD and its Epics")
+            r.git("push", "-q", "origin", "main")
+            return r, dict(env, CLAUDE_CODE_SESSION_ID=SESSION)
+
+        def fu(r, env, data, *args, specs=None, cwd=None):
+            """`tail followups` on <r>, its input <data> as JSON on stdin."""
+            return cli("--specs", r.path if specs is None else specs, "tail", "followups", "--command", CMD, *args,
+                       "--input", "-", env=env, stdin=json.dumps(data).encode(), cwd=cwd)
+
+        def start_(r, env):
+            got = cli("--specs", r.path, "start", "--command", CMD, env=env)
+            if got["_rc"] != 0 or not got.get("started"):
+                raise AssertionError("start did not run: %r" % got)
+            return got["started"]
+
+        def body(r, rel):
+            try:
+                with open(os.path.join(r.path, rel), "rb") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def at(r, rel):
+            return os.path.join(r.path, rel)
+
+        def item(line, **extra):
+            return dict({"line": line}, **extra)
+
+        def wd(line, n, folder=PRD_DIR, level="prd", reason=""):
+            """A withdrawal of <line>, its suffix followup-emission §5's withdrawn: A-1/[DD#<n>] and <reason>."""
+            return {"line": line, "suffix": "withdrawn: A-1/[DD#%d]%s" % (n, reason), "folder": folder, "level": level}
+
+        def entry(r, rel, written=0, skipped=(), withdrawn=()):
+            return {"path": at(r, rel), "written": written, "skipped": list(skipped), "withdrawn": list(withdrawn)}
+
+        def written(*pairs):
+            """§8 Guarded's line, rendered from the pins: <N> follow-up(s) written to <file> for each (file, N), joined by
+            "; "."""
+            return "; ".join(lines.fill("fu.written", {"<N>": n, "<file>": rel}) for rel, n in pairs)
+
+        def bounded(r, rel, label):
+            st = status(r.path)
+            check(rel in st["artifact"] and rel not in st["other"],
+                  "tu_bounded: %s's file is a path specs-repo-git §2.1 stages (%r, %r)" % (label, rel, st))
+
+        def usage_line(got):
+            return one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+
+        def fields_of(got):
+            return {k for k in got if not k.startswith("_")}
+
+        def new_file():
+            r, env = uworld("tu-new")
+            got = fu(r, env, dict(KEYED, items=[item(LINE)]))
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("member") == "followups"
+                  and body(r, FILE) == ("- [ ] %s\n" % LINE).encode()
+                  and got.get("files") == [entry(r, FILE, written=1)] and got.get("paths") == [at(r, FILE)]
+                  and got.get("not_found") == [] and got.get("failed") == [] and got.get("print") == [written((FILE, 1))]
+                  and fields_of(got) == FIELDS,
+                  "tu_new_file: with no file, it holds exactly the task line, the bare checklist (%r, %r)"
+                  % (got, body(r, FILE)))
+            bounded(r, FILE, "a new file")
+            got = fu(r, env, dict(KEYED, folder=EPIC_1, level="epic",
+                                  items=[item("x — y", note={"heading": "Draft", "body": "line one\r\nline two\n"})]))
+            check(got["_rc"] == 0 and body(r, FILE_1) == "- [ ] x — y\n\n## Draft\n\nline one\nline two\n".encode(),
+                  "tu_new_file: a note item in a new file: the line, a blank line, then its section, its body's ends LF "
+                  "(%r, %r)" % (got, body(r, FILE_1)))
+            bounded(r, FILE_1, "a new file with a note")
+
+        def no_session_writes():
+            r, env = uworld("tu-no-session")
+            env.pop("CLAUDE_CODE_SESSION_ID")
+            got = fu(r, env, dict(KEYED, items=[item("one")]))
+            got2 = fu(r, env, dict(KEYED, items=[item("two")]), "--started", "2026-12-10T10:00:00Z")
+            check(all(g["_rc"] == 0 and g.get("recorded") is False and g.get("error") is None for g in (got, got2))
+                  and body(r, FILE) == b"- [ ] one\n- [ ] two\n"
+                  and not os.path.exists(os.path.join(env["HOME"], ".claude", "dev-workflows", "specs-git")),
+                  "tu_no_session_writes: no session id writes the file and records nothing (%r, %r)" % (got, got2))
+            bounded(r, FILE, "a call with no session")
+
+        def before_notes():
+            r, env = uworld("tu-notes")
+            r.write(FILE, "- [ ] a — x\n- [ ] b — y\n\n## Note A\n\nbody\n")
+            r.commit_all("A-1 Seed the follow-ups")
+            got = fu(r, env, dict(KEYED, items=[item("c — z")]))
+            check(got["_rc"] == 0 and got.get("print") == [written((FILE, 1))]
+                  and body(r, FILE) == "- [ ] a — x\n- [ ] b — y\n- [ ] c — z\n\n## Note A\n\nbody\n".encode(),
+                  "tu_before_notes: the new line follows the second task line, ahead of the blank line and the first ## "
+                  "line (%r, %r)" % (got, body(r, FILE)))
+            got = fu(r, env, dict(KEYED, items=[item("d — w", note={"heading": "Note D", "body": "draft"}),
+                                                item("e — v")]))
+            check(got["_rc"] == 0 and got.get("files") == [entry(r, FILE, written=2)]
+                  and body(r, FILE) == ("- [ ] a — x\n- [ ] b — y\n- [ ] c — z\n- [ ] d — w\n- [ ] e — v\n\n## Note A\n\n"
+                                        "body\n\n## Note D\n\ndraft\n").encode(),
+                  "tu_before_notes: a note item's section is appended at the end, its line among the others, in order "
+                  "(%r, %r)" % (got, body(r, FILE)))
+            bounded(r, FILE, "a file with notes")
+            cases = (("a file with no ## line", "- [ ] a\n", "- [ ] a\n- [ ] n\n"),
+                     ("a file whose last line has no line end", "- [ ] a", "- [ ] a\n- [ ] n\n"),
+                     ("a file ending in blank lines", "- [ ] a\n\n", "- [ ] a\n- [ ] n\n\n"),
+                     ("a file opening with a ## line", "## H\n\nb\n", "- [ ] n\n\n## H\n\nb\n"),
+                     ("a ### line, which is no ## line", "- [ ] a\n### S\nc\n", "- [ ] a\n### S\nc\n- [ ] n\n"),
+                     ("a ## line in a later note", "- [ ] a\n\n## H\n\n## I\n", "- [ ] a\n- [ ] n\n\n## H\n\n## I\n"),
+                     ("an empty file", "", "- [ ] n\n"))
+            for what, seeded, want in cases:
+                r.write(FILE_1, seeded)
+                got = fu(r, env, dict(KEYED, folder=EPIC_1, level="epic", items=[item("n")]))
+                check(got["_rc"] == 0 and body(r, FILE_1) == want.encode(),
+                      "tu_before_notes: %s: the line placed after the last line before the first ## line, else at the "
+                      "end (%r, %r)" % (what, got, body(r, FILE_1)))
+
+        def open_repeat():
+            r, env = uworld("tu-repeat")
+            seeded = "- [ ] L\n- [x] M\n- [x] N — withdrawn: A-1/[DD#1]\n- [ ] L — longer\n"
+            r.write(FILE, seeded)
+            r.commit_all("A-1 Seed the follow-ups")
+            got = fu(r, env, dict(KEYED, items=[item("L", note={"heading": "L", "body": "b"})]))
+            check(got["_rc"] == 0 and got.get("error") is None
+                  and got.get("print") == ["SKIP — already exists"] == [lines.fill("fu.skip", {})]
+                  and body(r, FILE) == seeded.encode() and got.get("files") == [entry(r, FILE, skipped=["L"])]
+                  and got.get("paths") == [],
+                  "tu_open_repeat: the same line open in the file is skipped, its note with it, SKIP — already exists "
+                  "printed, the file byte-identical (%r)" % (got,))
+            got = fu(r, env, dict(KEYED, items=[item("M"), item("N"), item("L — long")]))
+            check(got["_rc"] == 0 and got.get("files") == [entry(r, FILE, written=3)]
+                  and got.get("print") == [written((FILE, 3))]
+                  and body(r, FILE) == (seeded + "- [ ] M\n- [ ] N\n- [ ] L — long\n").encode(),
+                  "tu_open_repeat: the same line ticked (- [x] …), with a suffix or none, is written, and so is a line an "
+                  "open one only begins with (%r, %r)" % (got, body(r, FILE)))
+            before = body(r, FILE)
+            got = fu(r, env, dict(KEYED, items=[item("P"), item("P")]))
+            check(got["_rc"] == 0 and body(r, FILE) == before + b"- [ ] P\n"
+                  and got.get("files") == [entry(r, FILE, written=1, skipped=["P"])]
+                  and got.get("print") == [lines.fill("fu.skip", {}), written((FILE, 1))],
+                  "tu_open_repeat: a line repeated within one call is written once, the repeat skipped (%r)" % (got,))
+            before = body(r, FILE)
+            got = fu(r, env, dict(KEYED, items=[item("  L\t")]))
+            check(got["_rc"] == 0 and body(r, FILE) == before and got.get("files") == [entry(r, FILE, skipped=["L"])],
+                  "tu_open_repeat: an item's line is taken with its surrounding whitespace dropped, so '  L' repeats L "
+                  "(%r)" % (got,))
+            bounded(r, FILE, "a file holding repeats")
+
+        def per_item_folder():
+            r, env = uworld("tu-per-item")
+            got = fu(r, env, dict(KEYED, items=[item("one", folder=EPIC_1, level="epic", key="A-1-01"),
+                                                item("two", folder=EPIC_2, level="epic", key="A-1-02"),
+                                                item("three", folder=EPIC_1, level="epic", key="A-1-01")]))
+            check(got["_rc"] == 0 and body(r, FILE_1) == b"- [ ] one\n- [ ] three\n" and body(r, FILE_2) == b"- [ ] two\n"
+                  and body(r, FILE) is None
+                  and got.get("files") == [entry(r, FILE_1, written=2), entry(r, FILE_2, written=1)]
+                  and got.get("paths") == [at(r, FILE_1), at(r, FILE_2)],
+                  "tu_per_item_folder: two items in two Epic folders: each in its own file, none in the folder the run "
+                  "resolved (%r)" % (got,))
+            bounded(r, FILE_1, "an item's folder")
+            bounded(r, FILE_2, "another item's folder")
+            r2, env2 = uworld("tu-unit-folder")
+            got = fu(r2, env2, dict(KEYED, unit_folder=EPIC_2, unit_level="epic", items=[item("u")]))
+            check(got["_rc"] == 0 and body(r2, FILE_2) == b"- [ ] u\n" and body(r2, FILE) is None,
+                  "tu_per_item_folder: unit_folder, where no item names a folder, takes every item in place of folder "
+                  "(%r)" % (got,))
+            got = fu(r2, env2, dict(KEYED, key="A-1-01", folder=EPIC_1, level="epic", items=[item("e")]))
+            check(got["_rc"] == 0 and body(r2, FILE_1) == b"- [ ] e\n" and body(r2, FILE) is None,
+                  "tu_per_item_folder: a folder at level epic is placed as it stands, never in the folder above it (%r)"
+                  % (got,))
+            status_before = r2.git("status", "--porcelain")
+            got = fu(r2, env2, dict(KEYED, unit_folder=EPIC_2, unit_level="epic",
+                                    items=[item("v"), item("w", folder=EPIC_1, level="epic")]))
+            check(usage_line(got) and "unit_folder" in got["_err"] and r2.git("status", "--porcelain") == status_before,
+                  "tu_per_item_folder: unit_folder beside an item's folder is a usage error, exit 2, nothing written (%r)"
+                  % (got,))
+
+        def withdraw():
+            r, env = uworld("tu-withdraw")
+            seeded = "- [ ] W — why\n- [x] T — why\n- [ ] keep\n\n## Note\n\nbody\n"
+            r.write(FILE, seeded)
+            r.commit_all("A-1 Seed the follow-ups")
+            started = start_(r, env)
+            folder = os.path.join(os.path.realpath(r.path), PRD_DIR)
+            got = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("W — why", 2), wd("T — why", 3),
+                                                                wd("absent", 4, reason=" (orphaned)")]),
+                     "--started", started)
+            rec = record(env, CMD) or {}
+            want = "- [x] W — why — withdrawn: A-1/[DD#2]\n- [x] T — why\n- [ ] keep\n\n## Note\n\nbody\n"
+            check(got["_rc"] == 0 and got.get("error") is None and body(r, FILE) == want.encode()
+                  and got.get("files") == [entry(r, FILE, withdrawn=["W — why"])] and got.get("paths") == [at(r, FILE)]
+                  and got.get("print") == []
+                  and got.get("not_found") == [dict(wd("T — why", 3), folder=folder),
+                                               dict(wd("absent", 4, reason=" (orphaned)"), folder=folder)],
+                  "tu_withdraw: an open line is ticked in place, - [x] <line> — withdrawn: A-1/[DD#2], the rest "
+                  "byte-identical; a ticked or absent line is in not_found (%r, %r)" % (got, body(r, FILE)))
+            check(got.get("member") is None and got.get("recorded") is False and "followups" not in (rec.get("tail") or {}),
+                  "tu_withdraw: a call with withdrawals and no items records no member, since /conformance's Phase 5 "
+                  "makes it mid-run (%r, %r)" % (got, rec.get("tail")))
+            bounded(r, FILE, "a withdrawal's file")
+            again = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("W — why", 2), wd("T — why", 3)]))
+            check(again["_rc"] == 0 and body(r, FILE) == want.encode() and again.get("paths") == []
+                  and again.get("files") == [entry(r, FILE)] and len(again.get("not_found") or []) == 2,
+                  "tu_withdraw: a line an earlier call ticked is in not_found, the file unchanged (%r)" % (again,))
+            nofile = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("W — why", 2, folder=EPIC_1, level="epic")]))
+            check(nofile["_rc"] == 0 and not os.path.exists(at(r, FILE_1)) and len(nofile.get("not_found") or []) == 1
+                  and nofile.get("paths") == [],
+                  "tu_withdraw: a withdrawal whose folder holds no follow-ups.md is in not_found, and no file is made (%r)"
+                  % (nofile,))
+            both = fu(r, env, dict(KEYED, items=[item("new")],
+                                   withdrawals=[wd("keep", 5, reason=" (requirement withdrawn)")]), "--started", started)
+            rec = record(env, CMD) or {}
+            check(both["_rc"] == 0 and body(r, FILE) == ("- [x] W — why — withdrawn: A-1/[DD#2]\n- [x] T — why\n"
+                                                         "- [x] keep — withdrawn: A-1/[DD#5] (requirement withdrawn)\n"
+                                                         "- [ ] new\n\n## Note\n\nbody\n").encode()
+                  and both.get("files") == [entry(r, FILE, written=1, withdrawn=["keep"])]
+                  and both.get("recorded") is True
+                  and ((rec.get("tail") or {}).get("followups") or {}).get("outcome") == "done",
+                  "tu_withdraw: items beside withdrawals: the line ticked, the item placed, and the member recorded "
+                  "(%r, %r)" % (both, body(r, FILE)))
+            r.write(FILE_2, "- [ ] D\n- [ ] x\n- [ ] D\n")
+            dup = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("D", 2, folder=EPIC_2, level="epic")]))
+            check(dup["_rc"] == 0 and body(r, FILE_2) == ("- [x] D — withdrawn: A-1/[DD#2]\n- [ ] x\n"
+                                                          "- [x] D — withdrawn: A-1/[DD#2]\n").encode(),
+                  "tu_withdraw: every open copy of the line is ticked, one task wherever it stands (%r, %r)"
+                  % (dup, body(r, FILE_2)))
+
+        def report_only():
+            r, env = uworld("tu-report")
+            cwd = os.path.join(tmp, "tu-report-cwd")
+            os.makedirs(cwd)
+            two = [item("a"), item("b")]
+            got = fu(r, env, dict(KEYLESS, items=two))
+            check(got["_rc"] == 0 and got.get("error") is None
+                  and got.get("print") == ["⚠ No resolved folder — 2 follow-up(s) kept in this report only."]
+                  and got["print"] == [lines.fill_count("fu.no-folder", 2)] and got.get("files") == []
+                  and got.get("paths") == [] and r.git("status", "--porcelain") == "",
+                  "tu_report_only: no folder: the No resolved folder line with N, nothing written (%r)" % (got,))
+            got = fu(r, env, dict(KEYLESS, items=two), specs="", cwd=cwd)
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "unset"
+                  and got.get("print") == [lines.fill_count("fu.no-folder", 2)] and os.listdir(cwd) == [],
+                  "tu_report_only: SPECS_PATH unset: the No resolved folder line, nothing written in the cwd (%r)"
+                  % (got,))
+            mis_line = ("⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — 1 "
+                        "follow-up(s) kept in this report only.")
+            got = fu(r, env, dict(KEYED, misrooted=True, items=[item("a")]))
+            check(got["_rc"] == 0 and got.get("reason") == "misrooted" and got.get("print") == [mis_line]
+                  and got["print"] == [lines.fill_count("fu.misrooted", 1)] and got.get("files") == []
+                  and r.git("status", "--porcelain") == "",
+                  "tu_report_only: misrooted: the SPECS_PATH is misplaced line with N, nothing written (%r)" % (got,))
+            got = fu(r, env, dict(KEYLESS, misrooted=True, items=two))
+            check(got["_rc"] == 0 and got.get("print") == [lines.fill_count("fu.misrooted", 2)],
+                  "tu_report_only: misrooted with no folder: the misrooted line, whether or not a folder resolved (%r)"
+                  % (got,))
+            r.write(FILE, "- [ ] W\n")
+            r.commit_all("A-1 Seed the follow-ups")
+            got = fu(r, env, dict(KEYED, misrooted=True, items=[], withdrawals=[wd("W", 2)]))
+            check(got["_rc"] == 0 and body(r, FILE) == b"- [ ] W\n" and got.get("print") == []
+                  and got.get("not_found") == [] and got.get("paths") == [],
+                  "tu_report_only: misrooted: no withdrawal is made, and none is named not found (%r)" % (got,))
+            if not ROOT:  # no mode bit refuses root a write
+                os.chmod(r.path, 0o555)
+                try:
+                    shut = fu(r, env, dict(KEYED, items=[item("a")]))
+                finally:
+                    os.chmod(r.path, 0o755)
+                check(shut["_rc"] == 0 and shut.get("reason") == "unwritable" and shut.get("print") == []
+                      and shut.get("files") == [] and r.git("status", "--porcelain") == "",
+                      "tu_report_only: a SPECS_PATH with no write bit, a folder resolved: no notice of §2's, nothing "
+                      "written (%r)" % (shut,))
+
+        def empty():
+            r, env = uworld("tu-empty")
+            started = start_(r, env)
+            got = fu(r, env, dict(KEYED, items=[]), "--started", started)
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("print") == [] and got.get("files") == []
+                  and got.get("not_found") == [] and got.get("failed") == [] and got.get("paths") == []
+                  and r.git("status", "--porcelain") == "" and got.get("recorded") is True
+                  and ((rec.get("tail") or {}).get("followups") or {}).get("outcome") == "done",
+                  "tu_empty: items: [] writes and prints nothing, and records the member (%r, %r)" % (got, rec.get("tail")))
+            got = fu(r, env, dict(KEYLESS, misrooted=True, items=[], withdrawals=[]), "--started", started)
+            check(got["_rc"] == 0 and got.get("print") == [] and got.get("recorded") is True
+                  and got.get("member") == "followups" and r.git("status", "--porcelain") == "",
+                  "tu_empty: items and withdrawals empty, with no folder and misrooted: nothing printed, the member "
+                  "recorded (%r)" % (got,))
+
+        def written_line():
+            r, env = uworld("tu-written")
+            got = fu(r, env, dict(KEYED, items=[item("one", folder=EPIC_1, level="epic"),
+                                                item("two", folder=EPIC_2, level="epic"),
+                                                item("three", folder=EPIC_2, level="epic")]))
+            check(got["_rc"] == 0
+                  and got.get("print") == ["1 follow-up(s) written to %s; 2 follow-up(s) written to %s" % (FILE_1, FILE_2)]
+                  and got["print"] == [written((FILE_1, 1), (FILE_2, 2))],
+                  "tu_written_line: two files written: one line, each file's count, joined by '; ' (%r)" % (got,))
+            bounded(r, FILE_2, "the written line's file")
+
+        def crlf():
+            r, env = uworld("tu-crlf")
+            r.write(FILE, "- [ ] a\r\n- [ ] b\r\n\r\n## Note A\r\n\r\nbody\r\n")
+            r.commit_all("A-1 Seed the follow-ups")
+            got = fu(r, env, dict(KEYED, items=[item("c", note={"heading": "H", "body": "x\ny"})]))
+            check(got["_rc"] == 0 and body(r, FILE) == b"- [ ] a\r\n- [ ] b\r\n- [ ] c\r\n\r\n## Note A\r\n\r\nbody\r\n"
+                                                         b"\r\n## H\r\n\r\nx\r\ny\r\n",
+                  "tu_crlf: a file with CRLF ends: the line inserted and the note appended with CRLF, the rest "
+                  "byte-identical (%r, %r)" % (got, body(r, FILE)))
+            got = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("a", 2)]))
+            check(got["_rc"] == 0 and body(r, FILE) == ("- [x] a — withdrawn: A-1/[DD#2]\r\n- [ ] b\r\n- [ ] c\r\n\r\n"
+                                                        "## Note A\r\n\r\nbody\r\n\r\n## H\r\n\r\nx\r\ny\r\n").encode(),
+                  "tu_crlf: a withdrawal in a CRLF file keeps the line's CRLF, the rest byte-identical (%r, %r)"
+                  % (got, body(r, FILE)))
+            bounded(r, FILE, "a CRLF file")
+
+        def write_fails():
+            r, env = uworld("tu-write-fails")
+            started = start_(r, env)
+            os.makedirs(at(r, FILE_1))  # a directory where the file belongs
+            got = fu(r, env, dict(KEYED, items=[item("one", folder=EPIC_1, level="epic"),
+                                                item("two", folder=EPIC_2, level="epic")]), "--started", started)
+            rec = record(env, CMD) or {}
+            failed = got.get("failed") or [{}]
+            check(got["_rc"] == 0 and isinstance(got.get("error"), str) and at(r, FILE_1) in got["error"]
+                  and len(failed) == 1 and failed[0].get("path") == at(r, FILE_1) and failed[0].get("error")
+                  and got.get("files") == [entry(r, FILE_2, written=1)] and body(r, FILE_2) == b"- [ ] two\n"
+                  and got.get("print") == [written((FILE_2, 1))]
+                  and ((rec.get("tail") or {}).get("followups") or {}).get("outcome") == "failed",
+                  "tu_write_fails: a follow-ups.md that cannot be read fails alone, named in failed and error, the other "
+                  "file written, the member failed (%r, %r)" % (got, rec.get("tail")))
+            gone = PRD_DIR + "/EPIC-A-1-09-gone"
+            got = fu(r, env, dict(KEYED, items=[item("x", folder=gone, level="epic")]))
+            check(got["_rc"] == 0 and got.get("error") and [f.get("path") for f in got.get("failed") or []]
+                  == [at(r, gone + "/follow-ups.md")] and not os.path.exists(at(r, gone)) and got.get("print") == [],
+                  "tu_write_fails: an item's folder that is no directory is never made, its item failed (%r)" % (got,))
+            if not ROOT:  # no mode bit refuses root a write
+                r.write(FILE, "- [ ] a\n")
+                os.chmod(at(r, PRD_DIR), 0o555)
+                try:
+                    got = fu(r, env, dict(KEYED, items=[item("b")]))
+                finally:
+                    os.chmod(at(r, PRD_DIR), 0o755)
+                check(got["_rc"] == 0 and got.get("error") and body(r, FILE) == b"- [ ] a\n"
+                      and [f.get("path") for f in got.get("failed") or []] == [at(r, FILE)] and got.get("files") == [],
+                      "tu_write_fails: a write that fails after its read leaves the file as it stood, named in failed "
+                      "(%r)" % (got,))
+
+        def link():
+            r, env = uworld("tu-link")
+            outside = os.path.join(tmp, "tu-link-outside.md")
+            with open(outside, "w", encoding="utf-8") as fh:
+                fh.write("- [ ] a\n")
+            os.symlink(outside, at(r, FILE_1))
+            got = fu(r, env, dict(KEYED, folder=EPIC_1, level="epic", items=[item("b")]))
+            with open(outside, encoding="utf-8") as fh:
+                kept = fh.read()
+            check(got["_rc"] == 0 and got.get("error") and kept == "- [ ] a\n" and os.path.islink(at(r, FILE_1))
+                  and got.get("files") == [] and [f.get("path") for f in got.get("failed") or []] == [at(r, FILE_1)],
+                  "tu_link: a follow-ups.md that is a link out of SPECS_PATH is refused, nothing written there (%r)"
+                  % (got,))
+            r.write(PRD_DIR + "/shared.md", "- [ ] a\n")
+            os.symlink("../shared.md", at(r, FILE_2))
+            got = fu(r, env, dict(KEYED, folder=EPIC_2, level="epic", items=[item("b")],
+                                  withdrawals=[wd("a", 2, folder=EPIC_2, level="epic")]))
+            check(got["_rc"] == 0 and got.get("error") and os.path.islink(at(r, FILE_2))
+                  and body(r, PRD_DIR + "/shared.md") == b"- [ ] a\n" and got.get("files") == []
+                  and got.get("not_found") == [] and [f.get("path") for f in got.get("failed") or []] == [at(r, FILE_2)],
+                  "tu_link: a follow-ups.md that is a link inside SPECS_PATH is refused too, so no write lands on a path "
+                  "specs-repo-git §2.1 may not stage, and no link becomes a file (%r)" % (got,))
+
+        def input_():
+            r, env = uworld("tu-input")
+            before = r.git("status", "--porcelain")
+            w1 = wd("a", 1)
+            # Each bad input, and a word its usage line must hold, so the line is about what the case breaks.
+            bad = (("no items", dict(KEYED), "lacks items"),
+                   ("items that are not a list", dict(KEYED, items=item("a")), "items is a list"),
+                   ("an item that is not an object", dict(KEYED, items=["a"]), "item 1 "),
+                   ("an item without its line", dict(KEYED, items=[{"note": {"heading": "h", "body": "b"}}]),
+                    "lacks line"),
+                   ("an unknown item key", dict(KEYED, items=[item("a", why="x")]), "why"),
+                   ("a blank line", dict(KEYED, items=[item("  ")]), "item 1's line"),
+                   ("a line holding a line feed", dict(KEYED, items=[item("a\n## b")]), "item 1's line"),
+                   ("a line holding a carriage return", dict(KEYED, items=[item("a\r- [ ] b")]), "item 1's line"),
+                   ("a line holding a lone surrogate", dict(KEYED, items=[item("a \ud800")]), "UTF-8"),
+                   ("a note that is not an object", dict(KEYED, items=[item("a", note="b")]), "item 1's note"),
+                   ("a note without its body", dict(KEYED, items=[item("a", note={"heading": "h"})]), "lacks body"),
+                   ("an unknown note key", dict(KEYED, items=[item("a", note={"heading": "h", "body": "b", "x": 1})]),
+                    "takes no key x"),
+                   ("a note heading holding a line feed",
+                    dict(KEYED, items=[item("a", note={"heading": "h\n- [ ] c", "body": "b"})]), "item 1's note heading"),
+                   ("a blank note body", dict(KEYED, items=[item("a", note={"heading": "h", "body": " \n"})]),
+                    "item 1's note body"),
+                   ("an item's folder outside the tree", dict(KEYED, items=[item("a", folder="/elsewhere", level="prd")]),
+                    "item 1's folder"),
+                   ("an item's folder without its level", dict(KEYED, items=[item("a", folder=EPIC_1)]),
+                    "item 1's level"),
+                   ("an item's key outside the grammar", dict(KEYED, items=[item("a", key="a-1")]), "item 1's key"),
+                   ("unit_folder without unit_level", dict(KEYED, unit_folder=EPIC_1, items=[item("a")]),
+                    "unit_level is required"),
+                   ("unit_folder beside an item's folder",
+                    dict(KEYED, unit_folder=EPIC_1, unit_level="epic", items=[item("a", folder=EPIC_2, level="epic")]),
+                    "unit_folder"),
+                   ("withdrawals that are not a list", dict(KEYED, items=[], withdrawals=w1), "withdrawals is a list"),
+                   ("a withdrawal that is not an object", dict(KEYED, items=[], withdrawals=["a"]), "withdrawal 1 "),
+                   ("a withdrawal without its folder",
+                    dict(KEYED, items=[], withdrawals=[{k: v for k, v in w1.items() if k != "folder"}]), "lacks folder"),
+                   ("a withdrawal whose folder is null", dict(KEYED, items=[], withdrawals=[dict(w1, folder=None)]),
+                    "withdrawal 1's folder"),
+                   ("an unknown withdrawal key", dict(KEYED, items=[], withdrawals=[dict(w1, why="x")]), "why"),
+                   ("a suffix not of followup-emission §5's forms",
+                    dict(KEYED, items=[], withdrawals=[dict(w1, suffix="overruled by the PE")]),
+                    "withdrawal 1's suffix"),
+                   ("a suffix naming a key outside the grammar",
+                    dict(KEYED, items=[], withdrawals=[dict(w1, suffix="withdrawn: a-1/[DD#2]")]),
+                    "withdrawal 1's suffix"),
+                   ("a suffix holding a line feed",
+                    dict(KEYED, items=[], withdrawals=[dict(w1, suffix="withdrawn: A-1/[DD#2]\n- [ ] x")]),
+                    "withdrawal 1's suffix"),
+                   ("a withdrawal's line holding a line feed",
+                    dict(KEYED, items=[], withdrawals=[dict(w1, line="a\nb")]), "withdrawal 1's line"))
+            for what, data, word in bad:
+                got = fu(r, env, data)
+                check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before,
+                      "tu_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
+
+        def pins():
+            texts = {}
+            for name in sorted(set(lines.TAIL_SOURCES.values())):
+                with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
+                    texts[name] = fh.read()
+            check(lines.tail_pins(texts) == []
+                  and lines.TAIL_T.get("fu.no-folder") == "⚠ No resolved folder — N follow-up(s) kept in this report only."
+                  and lines.TAIL_T.get("fu.misrooted") == ("⚠ SPECS_PATH is misplaced, or the run's environment changed "
+                                                           "(specs_git: misrooted) — N follow-up(s) kept in this report "
+                                                           "only.")
+                  and lines.TAIL_T.get("fu.skip") == "SKIP — already exists"
+                  and lines.TAIL_T.get("fu.written") == "<N> follow-up(s) written to <file>",
+                  "tu_pins: the fu. templates are followup-emission's lines (%r)" % (lines.tail_pins(texts),))
+            got = lines.fill_count("fu.misrooted", 3)
+            check(got == ("⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — 3 "
+                          "follow-up(s) kept in this report only."),
+                  "tu_pins: fill_count writes the count in place of the bare N, and nowhere else (%r)" % (got,))
+            refused = []
+            for what, call in (("fill_count of a line with no bare N", lambda: lines.fill_count("fu.skip", 1)),
+                               ("fill_count of a line whose count is <N>", lambda: lines.fill_count("fu.written", 1)),
+                               ("fill_count given True", lambda: lines.fill_count("fu.no-folder", True)),
+                               ("fill_count given a string", lambda: lines.fill_count("fu.no-folder", "2")),
+                               ("fill of a line whose count is a bare N", lambda: lines.fill("fu.no-folder", {}))):
+                try:
+                    call()
+                    refused.append(what)
+                except ValueError:
+                    pass
+            check(refused == [],
+                  "tu_pins: a bare N reaches no line, and fill_count renders nothing else (%r)" % (refused,))
+
+        case("tu_new_file", new_file)
+        case("tu_no_session_writes", no_session_writes)
+        case("tu_before_notes", before_notes)
+        case("tu_open_repeat", open_repeat)
+        case("tu_per_item_folder", per_item_folder)
+        case("tu_withdraw", withdraw)
+        case("tu_report_only", report_only)
+        case("tu_empty", empty)
+        case("tu_written_line", written_line)
+        case("tu_crlf", crlf)
+        case("tu_write_fails", write_fails)
+        case("tu_link", link)
+        case("tu_input", input_)
+        case("tu_pins", pins)
+
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set
         file both name; and the session variable, never written with a $ where checks 5 and 9 would read it as one."""
@@ -15931,7 +16435,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, tail, tail_feedback, skill, selftest")
+               "replay, start, midrun, tail, tail_feedback, tail_followups, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -16011,7 +16515,8 @@ def selftest(groups=None):
               ("state", scenarios_state),
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
-              ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback), ("skill", scenarios_skill),
+              ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
+              ("tail_followups", scenarios_tail_followups), ("skill", scenarios_skill),
               ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):

@@ -891,8 +891,8 @@
     "id": "end_refused_chain_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
-    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
+    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
     "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   },
   {
@@ -990,5 +990,53 @@
     "old": "    for k in ([carried[1]] if carried else []) + ([key] if not carried or carried[1] != key else []):",
     "new": "    for k in [key] + ([carried[1]] if carried and carried[1] != key else []):",
     "fails": "tf_tier1_epic: the slug is cut by the PRD folder's own key first"
+  },
+  {
+    "id": "tu_open_repeat",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith(OPEN)}",
+    "new": "    opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith((OPEN, TICKED))}",
+    "fails": "tu_open_repeat: the same line ticked"
+  },
+  {
+    "id": "tu_before_notes",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        limit = next((i for i, row in enumerate(rows) if row.startswith(\"## \")), len(rows))",
+    "new": "        limit = len(rows)",
+    "fails": "tu_before_notes: the new line follows the second task line"
+  },
+  {
+    "id": "tu_withdraw_no_member",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if call == \"followups\" and data.get(\"withdrawals\") and not data.get(\"items\"):",
+    "new": "    if False:",
+    "fails": "tu_withdraw: a call with withdrawals and no items records no member"
+  },
+  {
+    "id": "tu_withdraw_open_only",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w[\"line\"]]",
+    "new": "        hits = [i for i, row in enumerate(rows) if bare(row) in (OPEN + w[\"line\"], TICKED + w[\"line\"])]",
+    "fails": "tu_withdraw: an open line is ticked in place"
+  },
+  {
+    "id": "tu_crlf_ends",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    eol = \"\\r\\n\" if \"\\r\\n\" in text else \"\\n\"",
+    "new": "    eol = \"\\n\"",
+    "fails": "tu_crlf: a file with CRLF ends"
+  },
+  {
+    "id": "tu_link_refused",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "               else \"a link, not a file: %s\" % path if os.path.islink(path) else None)",
+    "new": "               else None)",
+    "fails": "tu_link: a follow-ups.md that is a link inside"
   }
 ]

@@ -5,7 +5,8 @@ entry, the resume pointer, and the commit, which is specs-git.py's end. A tail p
 kind of stop runs, in that order; the census, docs/superpowers/specs/2026-12-09-tail-g1-census.md, fixes the set, and
 this table is its one definition. SCRIPTED names, for each command, the members it runs through this script, and
 missing() the members a stop's profile required that its run made no call for. CALLS maps each call to the member it
-records, save that tail feedback for emit-block records none (PD4); BUILT holds the calls this module runs.
+records, save that two calls made mid-run record none: tail feedback for emit-block (PD4), and tail followups given
+withdrawals and no item; BUILT holds the calls this module runs.
 
 member() is the one entry point. It refuses, as a usage error and before anything is written, a call it cannot run:
 an unknown call or command, a stamp that is no started stamp, or an input that is not what the call takes
@@ -46,7 +47,7 @@ PROFILES = {
 SCRIPTED = {}
 
 # Call -> the member it records; None for a call that records none. tail feedback for emit-block records none either
-# (PD4), which member() reads off its input (_member_of).
+# (PD4), and nor does tail followups given withdrawals and no item, which member() reads off its input (_member_of).
 CALLS = {
     "maintenance": "maintenance",
     "feedback": "feedback",
@@ -59,7 +60,7 @@ CALLS = {
 }
 
 # The calls member() runs; any other call of CALLS is a usage error naming it, once its input passes.
-BUILT = frozenset({"maintenance", "feedback"})
+BUILT = frozenset({"maintenance", "feedback", "followups"})
 
 # The input keys every call but maintenance and skip-cost takes, each required (True) or optional (False).
 COMMON = {"key": True, "folder": True, "level": False, "source": True, "plugin_version": True, "misrooted": False,
@@ -67,7 +68,8 @@ COMMON = {"key": True, "folder": True, "level": False, "source": True, "plugin_v
 TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost"))
 # Each call's own input keys beyond the common ones, required (True) or optional (False).
 OWN = {"maintenance": {"agent": False},
-       "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False}}
+       "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False},
+       "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False}}
 AGENTS = ("impl-maintenance", "defect-reporter")
 LEVELS = ("brd", "prd", "epic")
 SOURCES = ("specs", "directory", "none")
@@ -91,6 +93,12 @@ SEGMENT_RE = re.compile(r"[A-Za-z0-9._-]+")  # docs_repo_slug and repo_slug: one
 ENTRY_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} — ")  # feedback-emission §1's entry header
 YAML_FENCE_RE = re.compile(r"(`{3,})[ \t]*yaml[ \t]*")
 ID_LINE_RE = re.compile(r"id:[ \t]*(['\"]?)([^\s'\"#]+)\1[ \t]*(?:#.*)?")
+# followup-emission §1's task line as a line of follow-ups.md holds it, open and ticked; and the file it lands in (§2).
+OPEN, TICKED = "- [ ] ", "- [x] "
+FOLLOW_UPS = "follow-ups.md"
+# followup-emission §5's withdrawal suffix, each of its three forms: an overrule's, and a withdrawn or an orphaned
+# requirement's. Its key is held to addressing §1's grammar besides.
+SUFFIX_RE = re.compile(r"withdrawn: (\S+)/\[DD#[1-9][0-9]*\](?: \((?:requirement withdrawn|orphaned)\))?")
 
 
 def _usage(host, text):
@@ -142,8 +150,12 @@ def member(host, call, specs, command, started, data):
 
 def _member_of(call, data):
     """The member <call> records, None for none: CALLS[call], save that tail feedback for emit-block records none
-    (PD4) -- it fires mid-run, at a halt, and counting it would hide a tail's dropped emit-auto."""
+    (PD4) -- it fires mid-run, at a halt, and counting it would hide a tail's dropped emit-auto -- and so does tail
+    followups given withdrawals and no item, for the same reason: /conformance's in-place edit, which its Phase 5 makes
+    mid-run, long before the tail's follow-ups."""
     if call == "feedback" and data.get("entry") == "emit-block":
+        return None
+    if call == "followups" and data.get("withdrawals") and not data.get("items"):
         return None
     return CALLS[call]
 
@@ -178,7 +190,8 @@ def _validate(host, call, specs, data):
     PRD directory prd_dir gives; level, brd, prd, epic or null, required where folder is set; source, specs,
     directory or none; plugin_version, a version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted,
     a boolean, false where absent; misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone,
-    impl-maintenance or defect-reporter; feedback takes its own keys too (_feedback_input)."""
+    impl-maintenance or defect-reporter; feedback and followups take their own keys too (_feedback_input,
+    _followups_input)."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
@@ -195,20 +208,17 @@ def _validate(host, call, specs, data):
         out.update(_common(host, specs, out))
     if call == "feedback":
         out.update(_feedback_input(host, out))
+    if call == "followups":
+        out.update(_followups_input(host, specs, out))
     return out
 
 
 def _common(host, specs, data):
     """COMMON's keys of <data> checked, with their defaults and folder's real path (_validate)."""
-    key, folder, level = data["key"], data["folder"], data.get("level")
+    key = data["key"]
     if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
         raise _usage(host, "key is a key of addressing §1's grammar, or null, got %r" % (key,))
-    if folder is not None and not (isinstance(folder, str) and folder):
-        raise _usage(host, "folder is a path, or null, got %r" % (folder,))
-    if level is not None and level not in LEVELS:
-        raise _usage(host, "level is one of %s, or null, got %r" % (", ".join(LEVELS), level))
-    if folder is not None and level is None:
-        raise _usage(host, "level is required where folder is set")
+    folder, level = _placed(host, specs, data.get("folder"), data.get("level"), "folder", "level")
     if data["source"] not in SOURCES:
         raise _usage(host, "source is one of %s, got %r" % (", ".join(SOURCES), data["source"]))
     if not (isinstance(data["plugin_version"], str) and VERSION_RE.fullmatch(data["plugin_version"])):
@@ -220,16 +230,32 @@ def _common(host, specs, data):
     notice = data.get("misrooted_notice", [])
     if not isinstance(notice, list) or not all(isinstance(n, str) for n in notice):
         raise _usage(host, "misrooted_notice is a list of lines")
+    return {"folder": folder, "level": level, "misrooted": misrooted, "misrooted_notice": list(notice)}
+
+
+def _placed(host, specs, folder, level, name, level_name, required=False):
+    """(<folder> as its real path, <level>), checked as _validate checks folder and level, <name> and <level_name> the
+    keys a usage error names: <folder>, a path absolute or relative to <specs>, or null where not <required>, which
+    must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there; <level>, brd, prd,
+    epic or null, required where <folder> is set."""
+    if folder is None and required:
+        raise _usage(host, "%s is a path, got None" % name)
+    if folder is not None and not (isinstance(folder, str) and folder):
+        raise _usage(host, "%s is a path, or null, got %r" % (name, folder))
+    if level is not None and level not in LEVELS:
+        raise _usage(host, "%s is one of %s, or null, got %r" % (level_name, ", ".join(LEVELS), level))
+    if folder is not None and level is None:
+        raise _usage(host, "%s is required where %s is set" % (level_name, name))
     if folder is not None:
         if not specs:
-            raise _usage(host, "folder %s names no folder under SPECS_PATH, which is unset" % folder)
+            raise _usage(host, "%s %s names no folder under SPECS_PATH, which is unset" % (name, folder))
         under = os.path.join(os.path.realpath(specs), "specifications") + os.sep
         folder = os.path.realpath(os.path.join(specs, folder))
         if not folder.startswith(under):
-            raise _usage(host, "folder %s is not under %s" % (folder, under))
+            raise _usage(host, "%s %s is not under %s" % (name, folder, under))
         if level == "epic" and not os.path.dirname(folder).startswith(under):  # no PRD folder above it (prd_dir)
-            raise _usage(host, "folder %s is at level epic with no folder above it under %s" % (folder, under))
-    return {"folder": folder, "level": level, "misrooted": misrooted, "misrooted_notice": list(notice)}
+            raise _usage(host, "%s %s is at level epic with no folder above it under %s" % (name, folder, under))
+    return folder, level
 
 
 def _feedback_input(host, data):
@@ -285,6 +311,85 @@ def _feedback_input(host, data):
         entries.append(dict(item, **{k: item[k].replace("\r\n", "\n").strip() for k in prose}))
     return {"command": command, "docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug"),
             "entries": entries}
+
+
+def _followups_input(host, specs, data):
+    """tail followups' own keys of <data> checked (_validate), with their defaults. items, a list -- the items the
+    user approved at followup-emission §7's preview, which the run has deduplicated by §5 -- each an object holding
+    line, the task line's text after its "- [ ] ", and, optional, note (heading and body, a §3 note), folder and
+    level, the item's own folder, placed as _placed checks folder and level, and key (addressing §1's grammar, or
+    null), the key the run's §5 dedupe used, checked and never read further, since an item lands by its folder.
+    unit_folder and unit_level, optional, placed the same way, are never set beside an item's folder (§8).
+    withdrawals, [] where absent, a list of /conformance's in-place edits, each an object holding line, suffix (§5's
+    withdrawn: <KEY>/[DD#n], with " (requirement withdrawn)" or " (orphaned)" after it or not), folder and level,
+    both required. A line, a heading and a suffix are each one line of text, in UTF-8, returned with its surrounding
+    whitespace dropped; a body is text in UTF-8, returned with its CRLF and CR ends made LF and its surrounding
+    whitespace dropped. The run composed every one of them; nothing here rewords one."""
+    items = data["items"]
+    if not isinstance(items, list):
+        raise _usage(host, "items is a list, got %r" % (items,))
+    unit_folder, unit_level = _placed(host, specs, data.get("unit_folder"), data.get("unit_level"), "unit_folder",
+                                      "unit_level")
+    kept = []
+    for n, item in enumerate(items, 1):
+        what = "item %d" % n
+        _keys(host, item, what, ("line",), ("note", "folder", "level", "key"))
+        note = item.get("note")
+        if note is not None:
+            _keys(host, note, what + "'s note", ("heading", "body"), ())
+            body = note["body"]
+            if not (isinstance(body, str) and body.strip() and _utf8(body)):
+                raise _usage(host, "%s's note body is a string holding text, in UTF-8, got %r" % (what, body))
+            note = {"heading": _one_line(host, note["heading"], what + "'s note heading"),
+                    "body": body.replace("\r\n", "\n").replace("\r", "\n").strip()}
+        key = item.get("key")
+        if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
+            raise _usage(host, "%s's key is a key of addressing §1's grammar, or null, got %r" % (what, key))
+        folder, level = _placed(host, specs, item.get("folder"), item.get("level"), what + "'s folder",
+                                what + "'s level")
+        if folder is not None and unit_folder is not None:
+            raise _usage(host, "unit_folder is never set beside an item's folder (followup-emission §8), and %s names "
+                               "folder %s" % (what, folder))
+        kept.append({"line": _one_line(host, item["line"], what + "'s line"), "note": note, "folder": folder,
+                     "level": level, "key": key})
+    withdrawals = data.get("withdrawals", [])
+    if not isinstance(withdrawals, list):
+        raise _usage(host, "withdrawals is a list, got %r" % (withdrawals,))
+    edits = []
+    for n, w in enumerate(withdrawals, 1):
+        what = "withdrawal %d" % n
+        _keys(host, w, what, ("line", "suffix", "folder", "level"), ())
+        suffix = _one_line(host, w["suffix"], what + "'s suffix")
+        form = SUFFIX_RE.fullmatch(suffix)
+        if form is None or not host.key_re.fullmatch(form.group(1)):
+            raise _usage(host, "%s's suffix is followup-emission §5's withdrawn: <KEY>/[DD#n], with (requirement "
+                               "withdrawn) or (orphaned) after it or not, got %r" % (what, suffix))
+        folder, level = _placed(host, specs, w["folder"], w["level"], what + "'s folder", what + "'s level",
+                                required=True)
+        edits.append({"line": _one_line(host, w["line"], what + "'s line"), "suffix": suffix, "folder": folder,
+                      "level": level})
+    return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
+
+
+def _keys(host, obj, what, required, optional):
+    """<obj>, named <what> in a usage error, checked to be an object holding every key of <required> and no key outside
+    <required> and <optional>."""
+    if not isinstance(obj, dict):
+        raise _usage(host, "%s is an object, got %r" % (what, obj))
+    for k in sorted(obj):
+        if k not in required and k not in optional:
+            raise _usage(host, "%s takes no key %s" % (what, k))
+    for k in required:
+        if k not in obj:
+            raise _usage(host, "%s lacks %s" % (what, k))
+
+
+def _one_line(host, text, what):
+    """<text>, named <what> in a usage error, with its surrounding whitespace dropped: a string holding text, in UTF-8,
+    with no line feed or carriage return in it, so that it cannot open a line of its own in the file."""
+    if not (isinstance(text, str) and text.strip() and _utf8(text) and "\n" not in text and "\r" not in text):
+        raise _usage(host, "%s is one line of text, in UTF-8, got %r" % (what, text))
+    return text.strip()
 
 
 def _utf8(text):
@@ -585,7 +690,137 @@ def _render(day, command, version, origin, author, eid, e):
     return text
 
 
-_RUN = {"maintenance": _maintenance, "feedback": _feedback}
+def _followups(ctx, data):
+    """tail followups: followup-emission's writer, of the items the user approved at its §7 preview and of
+    /conformance's withdrawals (§5, *Withdrawing a follow-up*). With neither, it writes and prints nothing. Report-only,
+    it writes nothing, and prints fu.misrooted for the items where the reason is misrooted, else fu.no-folder for those
+    with no folder; it makes no withdrawal. Else each item lands in follow-ups.md in its own folder, else in
+    unit_folder, else in folder, each as it stands (§2) -- an item with none of the three is kept in the report, and
+    fu.no-folder printed for them -- and each withdrawal in its own folder's. Each file is read, edited (_edit) and
+    written once through _write_entry, created where no file stands and replaced whole where one does, in its own line
+    ends; an item skipped as an open line's exact repeat prints fu.skip. A file whose folder is no directory, that is
+    a link, or that cannot be read or written fails alone, its folder never made and the file left as it stood, and
+    the call goes on to the next. Where any item was written, it prints, last, one line of fu.written for each file
+    written into, joined by "; " (§8 Guarded). Returns files ({path, written, skipped, withdrawn} of each follow-ups.md
+    it did not fail on, standing or not, in the order the items and then the withdrawals first name it: written the
+    number of items placed, skipped and withdrawn the lines), not_found (each withdrawal whose open line its file does
+    not hold -- ticked, absent, or no file or folder there), failed ({path, error} of each file that failed, save a
+    folder that is not there and that only withdrawals name), paths (each file written), and error (the failures'
+    errors, joined by "; ", else null)."""
+    host, items, withdrawals = ctx["host"], data["items"], data["withdrawals"]
+    out = {"files": [], "not_found": [], "failed": [], "paths": [], "error": None}
+    if not items and not withdrawals:
+        return out
+    default = data["unit_folder"] or data["folder"]
+    homeless = [it for it in items if (it["folder"] or default) is None]
+    if ctx["report_only"]:
+        if items and ctx["reason"] == "misrooted":
+            ctx["print"].append(host.lines.fill_count("fu.misrooted", len(items)))
+        elif homeless:
+            ctx["print"].append(host.lines.fill_count("fu.no-folder", len(homeless)))
+        return out
+    if homeless:
+        ctx["print"].append(host.lines.fill_count("fu.no-folder", len(homeless)))
+    groups = {}  # folder -> (its items, its withdrawals), in the order the items and then the withdrawals name it
+    for it in items:
+        if (it["folder"] or default) is not None:
+            groups.setdefault(it["folder"] or default, ([], []))[0].append(it)
+    for w in withdrawals:
+        groups.setdefault(w["folder"], ([], []))[1].append(w)
+    root, done = os.path.realpath(ctx["specs"]), []
+    for folder, (its, ws) in groups.items():
+        rel = os.path.relpath(os.path.join(folder, FOLLOW_UPS), root)
+        path = _target(ctx, rel)[0]
+        standing = os.path.isdir(folder)
+        why = ("no folder there: %s" % folder if not standing
+               else "a link, not a file: %s" % path if os.path.islink(path) else None)
+        text = None
+        if why is None:
+            text, why = _read(ctx, rel)
+        if why is not None:
+            if not standing:  # a folder that is not there holds no line: each withdrawal is not found
+                out["not_found"].extend(ws)
+            if its or standing:
+                out["failed"].append({"path": path, "error": why})
+            continue
+        new, placed, skipped, ticked, missing = _edit(text or "", its, ws)
+        ctx["print"].extend(host.lines.fill("fu.skip", {}) for _ in skipped)
+        out["not_found"].extend(missing)
+        entry = {"path": path, "written": len(placed), "skipped": skipped, "withdrawn": [w["line"] for w in ticked]}
+        if placed or ticked:
+            ids = tuple(OPEN + it["line"] for it in placed) + tuple(_ticked(w) for w in ticked)
+            wrote = _write_entry(ctx, rel, ids, new, "create" if text is None else "replace")
+            if not wrote["ok"]:
+                out["failed"].append({"path": wrote["path"], "error": wrote["error"]})
+                continue
+            out["paths"].append(wrote["path"])
+            if placed:
+                done.append((rel, len(placed)))
+        out["files"].append(entry)
+    if done:
+        ctx["print"].append("; ".join(host.lines.fill("fu.written", {"<N>": n, "<file>": rel}) for rel, n in done))
+    if out["failed"]:
+        out["error"] = "; ".join(f["error"] for f in out["failed"])
+    return out
+
+
+def _ticked(w):
+    """Withdrawal <w>'s line as its tick leaves it (followup-emission §5): - [x] <line> — <suffix>."""
+    return "%s%s — %s" % (TICKED, w["line"], w["suffix"])
+
+
+def _edit(text, items, withdrawals):
+    """<text>, a follow-ups.md's whole text (empty where no file stands), with <withdrawals> made and <items> placed,
+    as PD13 places them, in the file's own line ends -- CRLF where it holds one, else LF -- every other byte as it
+    stood. First each withdrawal ticks every line equal, its line end aside, to - [ ] <its line>, wherever it stands,
+    as _ticked writes the tick; a withdrawal that finds no such line is missing. Then each item whose - [ ] <line>
+    equals an open line -- of the file once those ticks are made, or of an item placed before it -- is skipped; a
+    ticked line is no repeat. The items not skipped go in, in order, as - [ ] <line> each: after the last line that is
+    not blank before the file's first line opening "## ", or, where the file has no such line, after its last line
+    that is not blank; where it has none of those either, at the top, with a blank line between them and a "## " line
+    that follows. Each placed item's note then goes at the end, after one blank line, as a section of its own:
+    ## <heading>, a blank line, then its body. Returns (the text, the items placed, the item lines skipped, the
+    withdrawals made, the withdrawals missing)."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    rows = text.split("\n")  # each row without its "\n", a CRLF row keeping its "\r"
+
+    def bare(row):
+        return row[:-1] if row.endswith("\r") else row
+
+    ticked, missing = [], []
+    for w in withdrawals:
+        hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w["line"]]
+        for i in hits:
+            rows[i] = _ticked(w) + rows[i][len(bare(rows[i])):]
+        (ticked if hits else missing).append(w)
+    opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith(OPEN)}
+    placed, skipped = [], []
+    for it in items:
+        if it["line"] in opens:
+            skipped.append(it["line"])
+            continue
+        opens.add(it["line"])
+        placed.append(it)
+    text = "\n".join(rows)
+    if placed:
+        block = "".join(OPEN + it["line"] + eol for it in placed)
+        limit = next((i for i, row in enumerate(rows) if row.startswith("## ")), len(rows))
+        last = max((i for i in range(limit) if rows[i].strip()), default=None)
+        if last is None:  # no line before the first ## line, or none at all
+            text = block + (eol if limit < len(rows) else "") + text
+        elif last == len(rows) - 1:  # the file's last line, with no line end after it
+            text = text + eol + block
+        else:
+            at = sum(len(row) + 1 for row in rows[:last + 1])
+            text = text[:at] + block + text[at:]
+        for note in (it["note"] for it in placed if it["note"]):
+            norm = text.replace("\r\n", "\n")
+            gap = "" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n"
+            text += (gap + "## " + note["heading"] + "\n\n" + note["body"] + "\n").replace("\n", eol)
+    return text, placed, skipped, ticked, missing
+
+
+_RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups}
 
 
 def _apply(target, text, mode):
@@ -642,8 +877,9 @@ def _kept_mode(target):
 
 def _write_entry(ctx, path, entry_id, text, mode):
     """The seam (TAIL-G1 §6.7): every write into the specs repository. <path>, absolute or relative to ctx's specs,
-    is written by <mode>, as _apply takes it; <entry_id> names the entry written, a tuple of ids where <text> holds
-    several entries, None for a whole file.
+    is written by <mode>, as _apply takes it; <entry_id> names the entry written, a tuple of ids where it writes
+    several entries -- tail followups' are the lines it placed or ticked, as the file now holds them, even where it
+    replaces the file whole to put them in -- and None for a whole file that holds no entries.
     MIDRUN-LATEWRITE's record of which run wrote which entry belongs here; TAIL-G1 records nothing per entry. Refused,
     nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
     on it followed, is not under SPECS_PATH's, or, by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path

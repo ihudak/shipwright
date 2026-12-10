@@ -34,6 +34,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> snapshot
   specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
   specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail followups --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --selftest [--group <name>]...
 
 redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
@@ -82,8 +83,14 @@ that names no record, it records nothing and runs all the same. It runs session-
 any write into the specs repository, and makes every such write through that module's _write_entry. tail feedback is
 feedback-emission's writer for each of its five entry points, its input naming the entry point and the entries the run
 composed: it walks that reference's §2 ladder, a file it cannot read or write giving way to the next, skips or
-renumbers each entry by its §3 id rule, and appends the rest, creating the file with its §1 frontmatter; for emit-block
-it records no member.
+renumbers each entry by that reference's §3 id rule, and appends the rest, creating the file with that reference's §1
+frontmatter; for emit-block it records no member. tail followups is followup-emission's writer, its input the items
+the user approved at that reference's §7 preview and /conformance's withdrawals: it puts each item in follow-ups.md
+in the item's own folder, else unit_folder, else folder, after the last line that is not blank before the file's first
+"## " line, or after the file's last such line where it has none, and the item's note at the end, as a section of its
+own, skipping an item whose "- [ ] " line the file already holds open; ticks each withdrawal's open line in place; and
+writes each file once, a file it cannot read or write failing alone. Given withdrawals and no item, it records no
+member.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail

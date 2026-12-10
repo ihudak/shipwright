@@ -9,7 +9,7 @@ standard library only; loaded by specs-git.py only for the subcommands that need
 
 Each template in TAIL_T is, in the same way, the exact text of one line a tail call prints (specs_git_tail.py), of
 the reference its id's prefix names in TAIL_SOURCES; tail_pins() finds each one there, and fill() takes an id TAIL_T
-holds where T holds none.
+holds where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
@@ -422,10 +422,26 @@ TAIL_T = {
     "fb.no-signal": "no plugin-facing signal — nothing persisted",
     # feedback-emission §2 tier 2's notice, printed where tail feedback wrote the unfiled file.
     "fb.unfiled": "unfiled — move under the PRD dir if it belongs to one.",
+    # followup-emission §2's report-only notice where no folder resolved, printed by tail followups with the number of
+    # its items that have none. Its source writes that count as a bare N, which fill_count() renders.
+    "fu.no-folder": "⚠ No resolved folder — N follow-up(s) kept in this report only.",
+    # followup-emission §2's report-only notice under specs_git: misrooted, whether or not a folder resolved, printed by
+    # tail followups with the number of its items; its N rendered by fill_count(), as fu.no-folder's is.
+    "fu.misrooted": "⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N "
+                    "follow-up(s) kept in this report only.",
+    # followup-emission §5's report of a match, printed by tail followups once for each item it skipped as the exact
+    # repeat of an open line.
+    "fu.skip": "SKIP — already exists",
+    # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
+    # rendering joined by "; ", as §8 joins them.
+    "fu.written": "<N> follow-up(s) written to <file>",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
+
+# A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
+_BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
 
 
 def source_of(tid):
@@ -714,9 +730,11 @@ def fill(template_or_id, values):
     already escaped (artifacts, shown_list), or ShellWords, the shell words a command line pastes (shell_path,
     shell_paths, pathspecs). A placeholder left with no value,
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
-    placeholder reaches a user. A template holding a repeated clause ("; …") is never filled whole: left_behind()
-    renders addressing §3's."""
+    placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
+    template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
     t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
+    if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
+        raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
     if "; …" in t:
         raise ValueError("fill: %s repeats a clause; render its pieces" % (
             template_or_id if template_or_id in T or template_or_id in TAIL_T else "the template"))
@@ -725,6 +743,19 @@ def fill(template_or_id, values):
             raise ValueError("fill: no value for <N>")
         t = t.replace("(<N> files)", count_files(values["<N>"]))
     return _render(t, values, {}, t)
+
+
+def fill_count(tid, n):
+    """TAIL_T template <tid> with its count -- the one capital N standing alone that its source writes where another
+    line would write <N> -- given as the int <n>. ValueError where <n> is no int, or where the template holds no such
+    N, more than one, or a placeholder fill() would need: none of those is a line this renders."""
+    t = TAIL_T[tid]
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise ValueError("fill_count: %s's count is an int, not %r" % (tid, n))
+    found = _BARE_N.findall(t)
+    if len(found) != 1 or _placeholders(t):
+        raise ValueError("fill_count: %s holds %d bare N and %d placeholders" % (tid, len(found), len(_placeholders(t))))
+    return _BARE_N.sub(str(n), t)
 
 
 # addressing §3's left-behind line names where each item belongs by an alternation its source leaves unbracketed:
