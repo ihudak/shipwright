@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.20] — 2026-12-10
+
+B77, a price-lookup rung that named no file. **What changes for you.** Nothing in how a run prices: the price table has only ever been `$DEV_WORKFLOWS_COST_PRICES` when set and readable, else the bundled `references/cost-prices.yaml`. A `cost-prices.yaml` you dropped into a repository was never read, and the text now says so instead of listing it as a middle tier.
+
+### Fixed
+
+- **`cost-emission` §4, `run-flags` §2's unpriced-id check, `cost-prices.yaml`'s own comment and the environment and references pages listed "a repo-local `cost-prices.yaml`" as a second rung** between the override and the bundled table, naming no repository and no path. Nothing reads one: `session-cost.py` takes a single `--prices` file, and no command, agent or reference resolves a repository file for it (`git log -S` shows the rung written with the first cost reference, `33568ad16`, never implemented). The lookup is now two places, and the environment page's "three tiers" is "two tiers", its unset and unreadable cases falling to the bundled table.
+
 ## [1.109.19] — 2026-12-10
 
 B76, two defects found while surveying how the family's runs end (TAIL-G1, `docs/superpowers/to-fix.md`). **What changes for you.** `/workflows-core:diagnose-session` given a session id your session store does not hold, or a `.jsonl` transcript path that names no file, now stops before it asks you anything, naming the ways on — the transcript's path, the id of a session this machine holds, or no session token to diagnose the current one. The id had no stated outcome and could go on to diagnose the current session in its place; the path did diagnose the current session, taking a mistyped path for no session token at all. The stop still writes the run's session-cost entry, unless `--skip-costs`, and ends with the terminal commit. Where an `/idea` or `/frames` run's cost entry lands does not change: `cost-emission` §9 and `/frames` now say what §8's ladder already did.
