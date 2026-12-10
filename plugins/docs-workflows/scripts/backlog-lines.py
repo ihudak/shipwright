@@ -451,18 +451,20 @@ nav: config. It prints {"target": true, "sibling": <path>}, or {"target": false,
 read below --repo one segment at a time, each directory opened without following a link and the file a regular file by
 lstat, opened without following one and never waited on, at most 256 KiB (262,144 bytes) -- so a symbolic link at any
 segment, an absent file, one of another kind, or one above the cap is place, and no file outside the repository is read;
-executed, a segment but the last opening with ., a file name opening with . but exactly .pages or .nav.yml -- so no
-.github/, .vitepress/ or CI file is a target -- or a name a build or a host reads as its configuration or manifest, in
-any case: one opening mkdocs, or one of docusaurus.config, _config, book, hugo, config, conf, package, pyproject, cargo,
-composer, deno, netlify, vercel, amplify, buildspec, azure-pipelines, bitbucket-pipelines, readthedocs, _quarto, myst,
-_metadata and antora-playbook, whole or followed by a dot and any extension; form, a name ending none of .yml, .yaml,
-.json and .md and not exactly .pages -- so a TOML file is none, or bytes not strict UTF-8; sibling, the file holding, as
-a whole token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files -z --
-':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file, whose
-name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the file
-not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of ASCII
-whitespace, a quote, (, ), [, ], {, }, a comma and a colon, or, on one line, what lies between a ( and the next ), or
-between a quote and the next of the same quote -- a form's own delimiters -- so that a reference holding a space, or
+executed, a segment but the last opening with ., a file name opening with . but exactly .pages or .nav.yml, or a name a
+build, a CI service or a host reads as its configuration or manifest, in any case: one opening mkdocs, or one of
+docusaurus.config, _config, book, hugo, config, conf, package, pyproject, cargo, composer, deno, netlify, vercel,
+amplify, buildspec, azure-pipelines, bitbucket-pipelines, readthedocs, _quarto, myst, _metadata, antora-playbook,
+appveyor, cloudbuild, bitrise, codemagic, wercker, circle, codeship-services, codeship-steps, render, heroku, railway,
+firebase, now, app, docker-compose, compose, serverless and skaffold, whole or followed by a dot and any extension -- so
+no file under .github/ or .vitepress/, and no file whose name is on that list, is a target; form, a name ending none of
+.yml, .yaml, .json and .md and not exactly .pages -- so a TOML file is none, or bytes not strict UTF-8; sibling, the
+file holding, as a whole token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files
+-z -- ':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file,
+whose name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
+file not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of
+ASCII whitespace, a quote, (, ), [, ], {, }, a comma and a colon, or, on one line, what lies between a ( and the next ),
+or between a quote and the next of the same quote -- a form's own delimiters -- so that a reference holding a space, or
 another of those characters, is found between them alone: [Start](Getting started.md) holds Getting started.md, and (a b
 c.md) holds no b c.md. A page's references, by row: under pages, summary and jupyter-toc, its path relative to --file's
 directory, where it lies under it; under jekyll-data, /<p>/ and /<p>.html, <p> its path relative to --root without its
@@ -719,11 +721,16 @@ NAV_ROWS = {"pages": ("path",), "summary": ("path",), "jekyll-data": ("permalink
             "jupyter-toc": ("path",), "profile": ("path", "permalink", "docid"),
             "nav-config": ("path", "permalink", "docid", "root")}
 NAV_DOT_NAMES = (".pages", ".nav.yml")  # the file names F4-D3 test 2 lets open with a dot
-# F4-D3 test 2's names a build or a host reads as its configuration or manifest, each matched in any case, whole or
-# followed by a dot and anything (so with any extension); and any name opening mkdocs (mkdocs*.yml, and its .yaml).
+# F4-D3 test 2's names a build, a CI service or a host reads as its configuration or manifest, each matched in any
+# case, whole or followed by a dot and anything (so with any extension); and any name opening mkdocs (mkdocs*.yml, and
+# its .yaml). A CI or host configuration whose name opens with a dot, or which lies under a dot directory, is refused
+# by the dot rule instead; the names here are the ones that open with none. Failing closed costs a hand-added entry.
 NAV_EXECUTED = ("docusaurus.config", "_config", "book", "hugo", "config", "conf", "package", "pyproject", "cargo",
                 "composer", "deno", "netlify", "vercel", "amplify", "buildspec", "azure-pipelines",
-                "bitbucket-pipelines", "readthedocs", "_quarto", "myst", "_metadata", "antora-playbook")
+                "bitbucket-pipelines", "readthedocs", "_quarto", "myst", "_metadata", "antora-playbook",
+                "appveyor", "cloudbuild", "bitrise", "codemagic", "wercker", "circle", "codeship-services",
+                "codeship-steps", "render", "heroku", "railway", "firebase", "now", "app", "docker-compose", "compose",
+                "serverless", "skaffold")
 NAV_FORMS = (".yml", ".yaml", ".json", ".md")  # F4-D3 test 3's extensions, besides the name .pages; TOML narrowed out
 NAV_PAGE_EXTS = (".md", ".mdx")  # a page the sibling test reads
 NAV_INDEX = ("index", "readme", "_index")  # a page name, its extension dropped, compared case-folded: no sibling
@@ -13429,6 +13436,27 @@ def case_nav_test_executed_refused(tmp):
         _target("docs/guides/foo.md"), "a navigation file beside them")
 
 
+def case_nav_test_ci_host_refused(tmp):
+    """Test 2's CI and host configurations whose names open with no dot give executed, at the top and below it, in any
+    case, though each holds a sibling's reference: appveyor.yml, cloudbuild.yaml, app.yaml, bitrise.yml,
+    codemagic.yaml, wercker.yml, circle.yml, codeship-services.yml, codeship-steps.yml, render.yaml, heroku.yml,
+    railway.json, firebase.json, now.json, docker-compose.yml, compose.yaml, serverless.yml and skaffold.yaml; a name
+    that only opens with one of them -- apps.yml, rendering.md, nowhere.yml, application.yml, composer-nav.yml -- is
+    none, and is a target."""
+    refused = ("appveyor.yml", "cloudbuild.yaml", "app.yaml", "docs/bitrise.yml", "docs/Codemagic.yaml",
+               "docs/wercker.yml", "docs/circle.yml", "docs/codeship-services.yml", "docs/codeship-steps.yml",
+               "docs/render.yaml", "docs/heroku.yml", "docs/railway.json", "docs/firebase.json", "docs/now.json",
+               "docker-compose.yml", "docs/compose.yaml", "docs/serverless.yml", "docs/Skaffold.YAML")
+    near = ("docs/apps.yml", "docs/rendering.md", "docs/nowhere.yml", "docs/application.yml", "docs/composer-nav.yml")
+    files = {name: "- guides/foo.md\n" for name in refused + near}
+    files["docs/guides/foo.md"] = "# Foo\n"
+    top = _nav_repo(tmp, files)
+    for name in refused:
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", "profile"), _no_target("executed"), name)
+    for name in near:
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"), name)
+
+
 def case_nav_test_dot_segment_refused(tmp):
     """No segment opening with . but a file name of exactly .pages or .nav.yml: .github/workflows/docs.yml and
     .vitepress/nav.json give executed, as do a .pages under a dot directory and a .nav.yaml; docs/.pages and
@@ -14118,7 +14146,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
          case_moved_without_records_unchanged,
-         case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused,
+         case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused, case_nav_test_ci_host_refused,
          case_nav_test_dot_segment_refused, case_nav_test_form_refused, case_nav_test_place_refused,
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
          case_nav_test_implicit_listing, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
