@@ -1118,5 +1118,29 @@
     "old": "    if data[\"report_only\"] and ctx[\"reason\"] != \"misrooted\":",
     "new": "    if False:",
     "fails": "tc_report_only: report_only true"
+  },
+  {
+    "id": "tc_transcript_bare",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            return args == \"\"",
+    "new": "            return False",
+    "fails": "tc_transcript_typed: an envelope with no <command-args>"
+  },
+  {
+    "id": "tc_cwd_any_record",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                if isinstance(given, str):",
+    "new": "                if isinstance(given, str) and not same:",
+    "fails": "tc_transcript_cwd_field: a cwd a later record names"
+  },
+  {
+    "id": "tc_ladder_row",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    elif row == \"/scan\" and data[\"key\"] is None:",
+    "new": "    elif ctx[\"command\"] == \"/scan\" and data[\"key\"] is None:",
+    "fails": "tc_ladder_row: the ladder takes the row"
   }
 ]

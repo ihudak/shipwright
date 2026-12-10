@@ -16107,14 +16107,16 @@ def selftest(groups=None):
 
     def scenarios_tail_cost(tmp):
         """TAIL-G1's tail cost (specs_git_tail._cost), part I: cost-emission §1's transcript -- the cwd slug's project
-        directory, else the one whose transcripts' cwd is this one, and in it the *.jsonl whose newest record invoking
-        this run is newest, typed in either envelope order or made through the Skill tool, never an envelope quoted in
-        prose -- and its absence, which measures nothing; §2's real session-cost.py on fixture transcripts under a HOME
-        of each case's own, the price table's override, and a run of it that fails; §7's table and every branch of its
-        inferences; §6's entry, read back byte for byte, and §6.1's warning; §8's ladder -- tier 1, the documentation and
-        security branches, pending, report-only for each of its reasons -- and a failed write falling to the next tier;
-        §3's checkpoint, written in every tier; §9's pending files listed; the input; the pins (PD8); and every path
-        written one specs-repo-git §2.1 stages. Each case builds its own world under tmp, session s-tc."""
+        directory, else one holding a transcript a record of which names this cwd, and in it the *.jsonl whose newest
+        record invoking this run is newest, typed in either envelope order, bare or with arguments, or made through the
+        Skill tool, never an envelope quoted in prose -- and its absence, which measures nothing; §2's real
+        session-cost.py on fixture transcripts under a HOME of each case's own, the price table's override, and a run of
+        it that fails; §7's table and every branch of its inferences; §6's entry, read back byte for byte, and §6.1's
+        warning; §8's ladder -- tier 1, the documentation and security branches, pending, report-only for each of its
+        reasons -- and a failed write falling to the next tier, the ladder and the entry deciding by the row and command
+        they are given; §3's checkpoint, written in every tier; §9's pending files listed; the input; the pins (PD8);
+        and every path written one specs-repo-git §2.1 stages. Each case builds its own world under tmp, session
+        s-tc."""
         state, lines = _flow()
         CMD = "/design"
         SESSION = "s-tc"
@@ -16145,11 +16147,13 @@ def selftest(groups=None):
 
         def typed(ts, inv=INV, order="message", args=None):
             """A typed invocation's user record: Claude Code's envelope, message first (a plugin command's order) or
-            name first (a built-in's), then its arguments."""
+            name first (a built-in's), then its arguments -- none, no <command-args> element at all, where they are
+            empty, as Claude Code writes a plugin command typed bare."""
+            given = inv["args"] if args is None else args
             name = "<command-name>/%s</command-name>" % inv["skill"]
             message = "<command-message>%s</command-message>" % inv["skill"]
             body = ((message + "\n" + name) if order == "message" else (name + "\n" + message)) + (
-                "\n<command-args>%s</command-args>" % (inv["args"] if args is None else args))
+                "\n<command-args>%s</command-args>" % given if given else "")
             return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": body}}
 
         def skill(ts, inv=INV, args=None, drop_args=False):
@@ -16306,11 +16310,21 @@ def selftest(groups=None):
                   "tc_transcript_typed: an envelope name first, its args equal once stripped, is an invocation, and one "
                   "with other args is none, though newer (%r)" % (got,))
             home, cwd = place("tc-typed-no-args")
-            no_args = typed("2026-01-01T10:00:00Z")
-            no_args["message"]["content"] = no_args["message"]["content"].split("\n<command-args>")[0]
-            transcript(home, cwd, SID_A, [no_args])
-            got = tail.resolve_transcript(cwd, home, INV, host)
-            check(got is None, "tc_transcript_typed: an envelope holding no <command-args> is no invocation (%r)" % (got,))
+            bare_inv = dict(INV, args="")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z", inv=bare_inv)])
+            transcript(home, cwd, SID_B, [typed("2026-01-01T09:00:00Z", inv=bare_inv, order="name"),
+                                          spend("2026-01-01T09:00:01Z")])
+            bare = typed("2026-01-01T09:00:00Z", inv=bare_inv)["message"]["content"]
+            got = tail.resolve_transcript(cwd, home, bare_inv, host)
+            got2 = tail.resolve_transcript(cwd, home, INV, host)
+            check("<command-args>" not in bare and got == found(home, cwd, SID_A) and got2 is None,
+                  "tc_transcript_typed: an envelope with no <command-args>, a plugin command typed bare, is an "
+                  "invocation with empty args, and only of them (%r, %r)" % (got, got2))
+            r, env, cwd_cli = cworld("tc-typed-bare-cli", records=[typed(FIRST, inv=bare_inv),
+                                                                   spend("2026-01-01T10:00:05Z")])
+            got = tc(r, env, cwd_cli, dict(KEYED, invocation=bare_inv))
+            check(got["_rc"] == 0 and got.get("measured") is True and got.get("tier") == "prd" and got.get("print") == [],
+                  "tc_transcript_typed: a run typed bare is measured, its entry written (%r)" % (got,))
             home, cwd = place("tc-typed-blocks")
             blocks = typed("2026-01-01T10:00:00Z")
             blocks["message"]["content"] = [{"type": "text", "text": "  " + blocks["message"]["content"]}]
@@ -16413,14 +16427,15 @@ def selftest(groups=None):
             finally:
                 os.chdir(cwd_now)
             check(got is None, "tc_transcript_cwd_field: a relative cwd is no transcript's cwd (%r)" % (got,))
-            home, cwd = place("tc-cwd-first")
-            transcript(home, cwd, SID_B, [dict(spend("2026-01-01T09:00:00Z"), cwd="/elsewhere"),
-                                          dict(typed("2026-01-01T11:00:00Z"), cwd=cwd)],
-                       folder=os.path.join(home, ".claude", "projects", "moved"))
-            got = tail.resolve_transcript(cwd, home, INV, host)
-            check(got is None,
-                  "tc_transcript_cwd_field: a cwd only a later record names is not the session's, which is its first "
-                  "record's (%r)" % (got,))
+            home, start = place("tc-cwd-moved")
+            sub = os.path.join(start, "sub")
+            os.makedirs(sub)
+            transcript(home, start, SID_B, [dict(typed("2026-01-01T11:00:00Z"), cwd=start),
+                                            dict(spend("2026-01-01T11:00:05Z"), cwd=sub)])
+            got = tail.resolve_transcript(sub, home, INV, host)
+            check(got == found(home, start, SID_B),
+                  "tc_transcript_cwd_field: a cwd a later record names -- the session moved there with cd, its project "
+                  "directory staying its start's -- is this cwd's (%r)" % (got,))
             home, cwd = place("tc-cwd-slug-wins")
             transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z", args="A-1-02")])
             transcript(home, cwd, SID_B, [dict(typed("2026-01-01T11:00:00Z"), cwd=cwd)],
@@ -17016,6 +17031,26 @@ def selftest(groups=None):
                       and checkpoint(env["HOME"]) is None,
                       "tc_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
 
+        def ladder_row():
+            tail, host = module(), _tail_host()
+            r = new_repo(tmp, "tc-ladder-row")
+            ctx = tail._context(host, r.path, "/scan", None)  # a keyless /scan replaying another command's record
+            data = {"key": None, "level": None, "plugin_version": "1.0.0", "docs_repo_slug": None, "repo_slug": None}
+            got = tail._cost_tiers(ctx, "/prompt-grill-me", data, None, "aaaaaaaa", "2026-12-10")
+            scan = tail._cost_tiers(ctx, "/scan", data, None, "aaaaaaaa", "2026-12-10")
+            docs = tail._cost_tiers(ctx, "/docs-write", dict(data, docs_repo_slug="acme-docs"), None, "aaaaaaaa",
+                                    "2026-12-10")
+            check(got == [("pending", "dev-workflows-cost/pending-2026-12-10-aaaaaaaa.md")] and scan == []
+                  and docs == [("documentation", "documentation/acme-docs/dev-workflows/cost/aaaaaaaa.md")],
+                  "tc_ladder_row: the ladder takes the row it is given, never the --command (%r, %r, %r)"
+                  % (got, scan, docs))
+            measured = {"duration_s": 5, "cost_computed_usd": 0.5, "cost_statusline_usd": None, "compactions": 0}
+            fields = tail._cost_fields(host, data, measured, ("plugin-feedback", "n/a"), "2026-12-10T10:00:00Z", None,
+                                       "/prompt-grill-me")
+            check(fields.get("command") == "/prompt-grill-me"
+                  and fields.get("id") == "NOKEY-prompt-grill-me-2026-12-10T10:00:00Z",
+                  "tc_ladder_row: the entry's command and id are the command it is given (%r)" % (fields,))
+
         def pins():
             texts = {}
             for name in sorted(set(lines.TAIL_SOURCES.values())):
@@ -17058,6 +17093,7 @@ def selftest(groups=None):
         case("tc_prices", prices)
         case("tc_input", input_)
         case("tc_pins", pins)
+        case("tc_ladder_row", ladder_row)
 
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set

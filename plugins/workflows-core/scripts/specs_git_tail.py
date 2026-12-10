@@ -969,11 +969,11 @@ def _cost(ctx, data):
         prd = prd_dir(ctx["specs"], data["folder"], data["level"])
         prd = prd if prd is not None and os.path.isdir(prd) else None
         pair = labels(ctx["command"], data["phase"], data["role"], data, ctx["specs"], host)
-        fields = _cost_fields(ctx, data, result, pair, now, prd)
+        fields = _cost_fields(host, data, result, pair, now, prd, data["entry_command"] or ctx["command"])
         out["entry"] = render_cost_entry(fields, result["models"])
         ctx["print"].extend(_lower_bound(host, result["models"]))
-        out.update(_put_cost(ctx, _cost_tiers(ctx, data, prd, found["sid8"], now[:10]), fields["prd"], fields["id"],
-                             out["entry"], found["sid8"]))
+        out.update(_put_cost(ctx, _cost_tiers(ctx, ctx["command"], data, prd, found["sid8"], now[:10]), fields["prd"],
+                             fields["id"], out["entry"], found["sid8"]))
         if out["tier"] == "prd":
             out["pending"] = _pending_files(ctx, found["sid8"])
     finally:  # §3: the checkpoint advances in every tier once measured
@@ -992,8 +992,8 @@ def cwd_slug(cwd):
 def resolve_transcript(cwd, home, invocation, host):
     """cost-emission §1's session artifacts of this run of <invocation> ({skill, args}) in the absolute <cwd>, under
     <home>: {main, session_id, sid8, subagents}, or None where no transcript holds the invocation. The project
-    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there whose transcripts' cwd is
-    <cwd> (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
+    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there holding a transcript a
+    record of which names <cwd> as its cwd (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
     whose newest record invoking this run (_invokes) is the newest by its timestamp -- not the newest file, nor the
     one written last -- the first in name order on a tie; session_id is its name less .jsonl, sid8 that id's first 8
     characters, and subagents <project>/<session_id>/subagents/. session-cost.py, loaded through host.session_cost,
@@ -1027,15 +1027,18 @@ def _listing(folder):
 
 def _project_dirs(projects, cwd):
     """cost-emission §1's fallback where no directory takes the cwd's slug: each directory under <projects>, in name
-    order, holding a *.jsonl whose session's cwd -- the cwd field of its first record that has one -- is <cwd>, or an
-    absolute path to the same directory."""
+    order, holding a *.jsonl one of whose records' cwd field is <cwd>, or an absolute path to the same directory
+    (_names_cwd). A record's cwd follows the session's cd, while its project directory stays its start's, so any
+    record's counts, not only the first's; the invocation still decides among the files (resolve_transcript)."""
+    same = {}  # each cwd value read, whether it names <cwd>
     return [folder for folder in (os.path.join(projects, n) for n in _listing(projects))
-            if os.path.isdir(folder) and any(_same_dir(_first_cwd(os.path.join(folder, n)), cwd)
+            if os.path.isdir(folder) and any(_names_cwd(os.path.join(folder, n), cwd, same)
                                              for n in _listing(folder) if n.endswith(".jsonl"))]
 
 
-def _first_cwd(path):
-    """The cwd field of the first record of transcript <path> that holds one as a string, else None."""
+def _names_cwd(path, cwd, same):
+    """Whether a record of transcript <path> holds, as its cwd field, <cwd> or an absolute path to the same directory
+    (_same_dir), each value's answer kept in <same>; the file is read only as far as its first such record."""
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for raw in fh:
@@ -1045,11 +1048,15 @@ def _first_cwd(path):
                     obj = json.loads(raw)
                 except ValueError:
                     continue
-                if isinstance(obj, dict) and isinstance(obj.get("cwd"), str):
-                    return obj["cwd"]
+                given = obj.get("cwd") if isinstance(obj, dict) else None
+                if isinstance(given, str):
+                    if given not in same:
+                        same[given] = _same_dir(given, cwd)
+                    if same[given]:
+                        return True
     except OSError:
         pass
-    return None
+    return False
 
 
 def _same_dir(given, cwd):
@@ -1089,9 +1096,10 @@ def _invokes(obj, invocation, sc):
     """Whether transcript record <obj> invokes <invocation> (cost-emission §1): a user record whose text -- its string
     content, or its text blocks joined -- opens, past leading whitespace, with session-cost.py's MARKER_OPEN or
     MARKER_MSG, whose first <command-name> holds /<skill>, and whose <command-args>, from the first ARGS_OPEN to the
-    last ARGS_CLOSE, equals <args> once both are stripped; or an assistant record holding a tool_use block named Skill
-    whose input's skill is <skill> and whose args, "" where absent, equal <args> once both are stripped. An envelope
-    quoted anywhere but at the start of a user record's text is none."""
+    last ARGS_CLOSE, equals <args> once both are stripped -- an envelope with no ARGS_OPEN, as Claude Code writes a
+    plugin command typed with no arguments, invoking only empty <args>; or an assistant record holding a tool_use block
+    named Skill whose input's skill is <skill> and whose args, "" where absent, equal <args> once both are stripped.
+    An envelope quoted anywhere but at the start of a user record's text is none."""
     if not isinstance(obj, dict):
         return False
     msg = obj.get("message")
@@ -1111,7 +1119,9 @@ def _invokes(obj, invocation, sc):
         if end < 0 or text[at + len(sc.MARKER_OPEN):end].strip() != "/" + skill:
             return False
         a, b = text.find(ARGS_OPEN), text.rfind(ARGS_CLOSE)
-        return 0 <= a and a + len(ARGS_OPEN) <= b and text[a + len(ARGS_OPEN):b].strip() == args
+        if a < 0:  # a plugin command typed bare: Claude Code writes no <command-args> element
+            return args == ""
+        return a + len(ARGS_OPEN) <= b and text[a + len(ARGS_OPEN):b].strip() == args
     if obj.get("type") == "assistant" and isinstance(content, list):
         for block in content:
             if not (isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Skill"):
@@ -1260,16 +1270,16 @@ def _inherit(target, data, specs, host):
     return NO_PHASE
 
 
-def _cost_fields(ctx, data, result, pair, now, prd):
-    """The fields of this run's entry (render_cost_entry): date, the UTC instant <now>; command, entry_command, else
-    the --command; phase and role, <pair>; prd, the key the carrier of <prd>, the standing PRD dir, holds, else the
-    run's key where its folder is at level brd or prd, else n/a; epic, the run's key at level epic; id, PD12's <the
-    Epic key, else the PRD key, else NOKEY>-<the command's first word, slash dropped>-<date>, the first being the
-    run's key, else that PRD key; plugin_version; and session-cost.py's duration_s, cost_computed_usd,
-    cost_statusline_usd and compactions."""
-    command = data["entry_command"] or ctx["command"]
+def _cost_fields(host, data, result, pair, now, prd, command):
+    """The fields of an entry (render_cost_entry) for <data>, the input of the run it measures: date, the UTC instant
+    <now>; command, <command>, the entry's (the run passes its entry_command, else its --command); phase and role,
+    <pair>; prd, the key the carrier of <prd>, the standing PRD dir, holds (host.carrier), else data's key where its
+    folder is at level brd or prd, else n/a; epic, data's key at level epic; id, PD12's <the Epic key, else the PRD
+    key, else NOKEY>-<the command's first word, slash dropped>-<date>, the first being data's key, else that PRD key;
+    data's plugin_version; and <result>'s duration_s, cost_computed_usd, cost_statusline_usd and compactions. Nothing
+    is read off the --command, so a replay passes its record's own command."""
     key, level = data["key"], data["level"]
-    carried = ctx["host"].carrier(prd) if prd is not None else None
+    carried = host.carrier(prd) if prd is not None else None
     prd_key = carried[1] if carried else key if level in ("brd", "prd") else None
     return {"id": "%s-%s-%s" % (key or prd_key or "NOKEY", command.split(" ")[0][1:], now), "date": now,
             "command": command, "phase": pair[0], "role": pair[1], "prd": prd_key or "n/a",
@@ -1343,21 +1353,22 @@ def _reason(host, note):
     return _scalar(note)
 
 
-def _cost_tiers(ctx, data, prd, sid8, day):
-    """cost-emission §8's files for the entry, in the order its ladder tries them, each (tier, its path relative to
-    SPECS_PATH): tier 1, <prd>/dev-workflows/cost/<sid8>.md, where <prd>, the PRD dir, stands; then tier 2's one
-    branch for the run -- documentation/<docs_repo_slug>/dev-workflows/cost/<sid8>.md where the --command is one of
-    DOCS_COMMANDS and docs_repo_slug is set; for /scan with no key, security/<repo_slug>/dev-workflows/cost/<sid8>.md
-    where repo_slug is set, and no file where it is not, which leaves report-only; else the pending file,
-    dev-workflows-cost/pending-<day>-<sid8>.md (§9). Neither named branch falls to pending, whose entry would never
-    leave it. The ladder reads SPECS_PATH and never source: tier 3, a passed directory, is not built (PD7)."""
+def _cost_tiers(ctx, row, data, prd, sid8, day):
+    """cost-emission §8's files for an entry of a run of <row>, a row name, with input <data>, in the order its ladder
+    tries them, each (tier, its path relative to SPECS_PATH): tier 1, <prd>/dev-workflows/cost/<sid8>.md, where
+    <prd>, the PRD dir, stands; then tier 2's one branch for the run -- documentation/<docs_repo_slug>/dev-workflows/
+    cost/<sid8>.md where <row> is one of DOCS_COMMANDS and docs_repo_slug is set; for /scan with no key,
+    security/<repo_slug>/dev-workflows/cost/<sid8>.md where repo_slug is set, and no file where it is not, which
+    leaves report-only; else the pending file, dev-workflows-cost/pending-<day>-<sid8>.md (§9). Neither named branch
+    falls to pending, whose entry would never leave it. <row> decides, never the --command, so a replay passes its
+    record's command. The ladder reads SPECS_PATH and never source: tier 3, a passed directory, is not built (PD7)."""
     tiers = []
     if prd is not None:
         tiers.append(("prd", os.path.relpath(os.path.join(prd, "dev-workflows", "cost", sid8 + ".md"),
                                              os.path.realpath(ctx["specs"]))))
-    if ctx["command"] in DOCS_COMMANDS and data["docs_repo_slug"] is not None:
+    if row in DOCS_COMMANDS and data["docs_repo_slug"] is not None:
         tiers.append(("documentation", "documentation/%s/dev-workflows/cost/%s.md" % (data["docs_repo_slug"], sid8)))
-    elif ctx["command"] == "/scan" and data["key"] is None:
+    elif row == "/scan" and data["key"] is None:
         if data["repo_slug"] is not None:
             tiers.append(("security", "security/%s/dev-workflows/cost/%s.md" % (data["repo_slug"], sid8)))
     else:
