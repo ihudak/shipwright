@@ -1054,5 +1054,69 @@
     "old": "        return row.rstrip()",
     "new": "        return row[:-1] if row.endswith(\"\\r\") else row",
     "fails": "tu_open_repeat: an open line with trailing whitespace is a repeat"
+  },
+  {
+    "id": "tc_checkpoint_always",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        wrote = _checkpoint(home, found[\"session_id\"], result[\"new_checkpoint\"])",
+    "new": "        wrote = {\"ok\": True} if ctx[\"report_only\"] else _checkpoint(home, found[\"session_id\"], result[\"new_checkpoint\"])",
+    "fails": "tc_checkpoint_always: the checkpoint file is session-cost.py's new_checkpoint after a report-only run"
+  },
+  {
+    "id": "tc_infer_conformance",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "CONFORMANCE_ROLES = {\"epic\": \"dev\", \"prd\": \"pe\", \"brd\": \"pe\"}",
+    "new": "CONFORMANCE_ROLES = {\"epic\": \"pe\", \"prd\": \"pe\", \"brd\": \"pe\"}",
+    "fails": "tc_infer: /conformance at level epic"
+  },
+  {
+    "id": "tc_transcript_newest",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if at is not None and (best is None or at > best[0]):",
+    "new": "            if at is not None:",
+    "fails": "tc_transcript_newest: the file whose invoking record is newest"
+  },
+  {
+    "id": "tc_transcript_anchor",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not text.startswith((sc.MARKER_OPEN, sc.MARKER_MSG)):",
+    "new": "        if sc.MARKER_OPEN not in text:",
+    "fails": "tc_transcript_quoted: an envelope quoted inside prose"
+  },
+  {
+    "id": "tc_docs_never_pending",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        tiers.append((\"documentation\", \"documentation/%s/dev-workflows/cost/%s.md\" % (data[\"docs_repo_slug\"], sid8)))",
+    "new": "        tiers += [(\"documentation\", \"documentation/%s/dev-workflows/cost/%s.md\" % (data[\"docs_repo_slug\"], sid8)), (\"pending\", \"dev-workflows-cost/pending-%s-%s.md\" % (day, sid8))]",
+    "fails": "tc_write_fails: a documentation write that fails is report-only, never pending"
+  },
+  {
+    "id": "tc_link_refused",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        cur, why = (None, \"a link, not a file: %s\" % path) if os.path.islink(path) else _read(ctx, rel)",
+    "new": "        cur, why = _read(ctx, rel)",
+    "fails": "tc_write_fails: a cost file that is a link is refused"
+  },
+  {
+    "id": "tc_write_fails_falls",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            failed.append({\"path\": path, \"error\": why})",
+    "new": "            return dict(out, failed=[{\"path\": path, \"error\": why}])",
+    "fails": "tc_write_fails: a tier-1 write that fails drops to pending"
+  },
+  {
+    "id": "tc_report_only_input",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if data[\"report_only\"] and ctx[\"reason\"] != \"misrooted\":",
+    "new": "    if False:",
+    "fails": "tc_report_only: report_only true"
   }
 ]

@@ -35,6 +35,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
   specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --specs "<value>" tail followups --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --selftest [--group <name>]...
 
 redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
@@ -90,7 +91,13 @@ in the item's own folder, else unit_folder, else folder, after the last line tha
 "## " line, or after the file's last such line where it has none, and the item's note at the end, as a section of its
 own, skipping an item whose "- [ ] " line the file already holds open; ticks each withdrawal's open line in place; and
 writes each file once, a file it cannot read or write failing alone. Given withdrawals and no item, it records no
-member.
+member. tail cost is cost-emission's emit-cost for a run with no deferred record, its --command a row of that
+reference's §7 table: it resolves this run's transcript in the working directory by that reference's §1, printing one
+line and measuring nothing where none holds the run's invocation; else it runs session-cost.py on it, a run of it that
+fails being the error, with nothing written; and, once measured, builds the entry from the labels the run passes or
+that reference's §7 inference, walks that reference's §8 ladder, a file that is a link or that it cannot read or
+write giving way to the next, and writes the cost checkpoint under ~/.claude/ in every tier, through the tail
+module's _write_local.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
@@ -5852,14 +5859,15 @@ def _tail_host():
     and a test can pass a fake: the state and lines modules; env_line, gate, carrier (_carrier) and redact_text;
     redact_env_line (_redact_env_line) and env_values (_values), the form two Environment: lines compare in and the
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
-    here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); and folder_kinds, addressing §2's three
-    folder kind prefixes (FOLDER_KINDS)."""
+    here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
+    folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
                                  redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
                                  today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
                                  not_run=NotRun, key_re=KEY_RE, git_config=_git_config,
-                                 folder_kinds=tuple(FOLDER_KINDS.values()))
+                                 folder_kinds=tuple(FOLDER_KINDS.values()),
+                                 session_cost=lambda: _load_module("session-cost"))
 
 
 def tail_cli(a):

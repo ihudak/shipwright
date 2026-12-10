@@ -16105,6 +16105,960 @@ def selftest(groups=None):
         case("tu_input", input_)
         case("tu_pins", pins)
 
+    def scenarios_tail_cost(tmp):
+        """TAIL-G1's tail cost (specs_git_tail._cost), part I: cost-emission §1's transcript -- the cwd slug's project
+        directory, else the one whose transcripts' cwd is this one, and in it the *.jsonl whose newest record invoking
+        this run is newest, typed in either envelope order or made through the Skill tool, never an envelope quoted in
+        prose -- and its absence, which measures nothing; §2's real session-cost.py on fixture transcripts under a HOME
+        of each case's own, the price table's override, and a run of it that fails; §7's table and every branch of its
+        inferences; §6's entry, read back byte for byte, and §6.1's warning; §8's ladder -- tier 1, the documentation and
+        security branches, pending, report-only for each of its reasons -- and a failed write falling to the next tier;
+        §3's checkpoint, written in every tier; §9's pending files listed; the input; the pins (PD8); and every path
+        written one specs-repo-git §2.1 stages. Each case builds its own world under tmp, session s-tc."""
+        state, lines = _flow()
+        CMD = "/design"
+        SESSION = "s-tc"
+        PRD_DIR = "specifications/PRD-A-1-x"
+        EPIC_DIR = PRD_DIR + "/EPIC-A-1-01-y"
+        SID_A = "aaaaaaaa-0000-4000-8000-000000000001"
+        SID_B = "bbbbbbbb-0000-4000-8000-000000000002"
+        INV = {"skill": "dev-workflows:design", "args": "A-1-01"}
+        KEYED = {"key": "A-1", "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "1.0.0",
+                 "invocation": INV, "phase": "planning", "role": "dev"}
+        KEYLESS = dict(KEYED, key=None, folder=None, level=None)
+        TIER1 = PRD_DIR + "/dev-workflows/cost/aaaaaaaa.md"
+        FIRST = "2026-01-01T10:00:00Z"  # the default transcript's first record, where its window starts
+        OPUS = ("  - {model: claude-opus-5, cost_usd: 1.0, input_tokens: 0, output_tokens: 40000, cache_read_tokens: 0, "
+                "cache_write_tokens: 0}")
+        FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "tier",
+                  "entry", "measured", "checkpoint", "pending", "failed"}
+        ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def module():
+            return _load_module("specs_git_tail")
+
+        def typed(ts, inv=INV, order="message", args=None):
+            """A typed invocation's user record: Claude Code's envelope, message first (a plugin command's order) or
+            name first (a built-in's), then its arguments."""
+            name = "<command-name>/%s</command-name>" % inv["skill"]
+            message = "<command-message>%s</command-message>" % inv["skill"]
+            body = ((message + "\n" + name) if order == "message" else (name + "\n" + message)) + (
+                "\n<command-args>%s</command-args>" % (inv["args"] if args is None else args))
+            return {"type": "user", "timestamp": ts, "message": {"role": "user", "content": body}}
+
+        def skill(ts, inv=INV, args=None, drop_args=False):
+            """An invocation through the Skill tool: an assistant record's tool_use block named Skill."""
+            given = {"skill": inv["skill"]}
+            if not drop_args:
+                given["args"] = inv["args"] if args is None else args
+            return {"type": "assistant", "timestamp": ts,
+                    "message": {"role": "assistant", "model": "claude-opus-5",
+                                "content": [{"type": "tool_use", "id": "toolu-" + ts, "name": "Skill", "input": given}]}}
+
+        def spend(ts, model="claude-opus-5", out=40000, **usage):
+            """One assistant message's usage: <out> output tokens of <model>, and nothing else unless <usage> says."""
+            u = dict({"input_tokens": 0, "output_tokens": out, "cache_read_input_tokens": 0,
+                      "cache_creation_input_tokens": 0}, **usage)
+            return {"type": "assistant", "timestamp": ts,
+                    "message": {"id": "msg-%s-%s" % (ts, model), "role": "assistant", "model": model, "usage": u}}
+
+        def slug(cwd):
+            return re.sub(r"[^A-Za-z0-9]", "-", os.path.realpath(cwd))
+
+        def project(home, cwd):
+            return os.path.join(home, ".claude", "projects", slug(cwd))
+
+        def transcript(home, cwd, sid, records, folder=None):
+            """<records> as the JSONL transcript <sid>.jsonl, in the project directory of <cwd> under <home>, or in
+            <folder>; returns its path."""
+            d = folder or project(home, cwd)
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, sid + ".jsonl")
+            with open(path, "w", encoding="utf-8") as fh:
+                for rec in records:
+                    fh.write(json.dumps(rec) + "\n")
+            return path
+
+        def found(home, cwd, sid, folder=None):
+            d = folder or project(home, cwd)
+            return {"main": os.path.join(d, sid + ".jsonl"), "session_id": sid, "sid8": sid[:8],
+                    "subagents": os.path.join(d, sid, "subagents")}
+
+        def place(name):
+            """A HOME and a cwd of their own under tmp, for a case that resolves transcripts in process."""
+            home, cwd = os.path.join(tmp, name + "-home"), os.path.join(tmp, name + "-cwd")
+            os.makedirs(home)
+            os.makedirs(cwd)
+            return home, os.path.realpath(cwd)
+
+        def cworld(name, records=None, sid=SID_A):
+            """world, with the PRD folder PRD-A-1-x (key A-1) and its Epic EPIC-A-1-01-y committed and pushed, under
+            session s-tc, the price override emptied; a cwd of its own; and in its HOME the transcript <sid>.jsonl of
+            <records>, by default the typed invocation at FIRST and 40000 output tokens of claude-opus-5 ($1.0)."""
+            r, env = world(tmp, name)
+            r.write(PRD_DIR + "/prd.md", "---\nkind: prd\nkey: A-1\n---\n")
+            r.write(EPIC_DIR + "/epic.md", "---\nkind: epic\nkey: A-1-01\n---\n")
+            r.commit_all("A-1 Add the PRD and its Epic")
+            r.git("push", "-q", "origin", "main")
+            cwd = os.path.join(tmp, "cwd-" + name)
+            os.makedirs(cwd)
+            env = dict(env, CLAUDE_CODE_SESSION_ID=SESSION, DEV_WORKFLOWS_COST_PRICES="")
+            transcript(env["HOME"], cwd, sid, [typed(FIRST), spend("2026-01-01T10:00:05Z")] if records is None
+                       else records)
+            return r, env, cwd
+
+        def tc(r, env, cwd, data, *args, command=CMD, specs=None):
+            """`tail cost` on <r>, run in <cwd>, its input <data> as JSON on stdin."""
+            return cli("--specs", r.path if specs is None else specs, "tail", "cost", "--command", command, *args,
+                       "--input", "-", env=env, stdin=json.dumps(data).encode(), cwd=cwd)
+
+        def start_(r, env, command=CMD):
+            got = cli("--specs", r.path, "start", "--command", command, env=env)
+            if got["_rc"] != 0 or not got.get("started"):
+                raise AssertionError("start did not run: %r" % got)
+            return got["started"]
+
+        def body(r, rel):
+            try:
+                with open(os.path.join(r.path, rel), "rb") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def at(r, rel):
+            return os.path.join(r.path, rel)
+
+        def checkpoint(home, sid=SID_A):
+            try:
+                with open(os.path.join(home, ".claude", "dev-workflows", "cost-state", sid + ".json"),
+                          encoding="utf-8") as fh:
+                    return json.load(fh)
+            except (OSError, ValueError):
+                return None
+
+        def front(prd, sid8="aaaaaaaa"):
+            return "---\ntype: dev-workflows-cost\nprd: %s\nsession: %s\n---\n" % (prd, sid8)
+
+        def date_of(got):
+            found_ = re.match(r"## ([0-9T:Z-]+) — ", got.get("entry") or "")
+            return found_.group(1) if found_ else None
+
+        def stamped(call):
+            """<call>()'s result, and the UTC instants as STAMP writes them just before and just after it."""
+            before = time.strftime(state.STAMP, time.gmtime())
+            got = call()
+            return got, before, time.strftime(state.STAMP, time.gmtime())
+
+        def in_window(got, before, after):
+            d = date_of(got)
+            return d is not None and before <= d <= after
+
+        def seconds(a, b):
+            return calendar.timegm(time.strptime(b, state.STAMP)) - calendar.timegm(time.strptime(a, state.STAMP))
+
+        def expect(date, command=CMD, phase="planning", role="dev", prd="A-1", epic=None, head="A-1", cost="1.0",
+                   rows=(OPUS,), first=FIRST, extra=""):
+            """cost-emission §6's entry as its example lays it out, built here and never by render_cost_entry: its
+            id <head>-<the command's first word, slash dropped>-<date>, and its duration the seconds from <first>, the
+            window's start, to <date>, the instant --now-ts was given."""
+            return ("## %s — %s — %s\n\n```yaml\nid: %s-%s-%s\ndate: %s\ncommand: %s\nphase: %s\nrole: %s\nprd: %s\n%s"
+                    "plugin_version: 1.0.0\nduration_s: %d\ncost_computed_usd: %s\n%s%s\n```\n"
+                    % (date, command, phase, head, command.split(" ")[0][1:], date, date, command, phase, role, prd,
+                       "epic: %s\n" % epic if epic else "", seconds(first, date), cost, extra,
+                       "models:\n" + "\n".join(rows) if rows else "models: []"))
+
+        def bounded(r, rel, label):
+            st = status(r.path)
+            check(rel in st["artifact"] and rel not in st["other"],
+                  "tc_bounded: %s's file is a path specs-repo-git §2.1 stages (%r, %r)" % (label, rel, st))
+
+        def usage_line(got):
+            return one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+
+        def fields_of(got):
+            return {k for k in got if not k.startswith("_")}
+
+        def warning(model, reason):
+            """§6.1's warning, rendered from the pins, as the three lines a run prints."""
+            return lines.fill("cost.lower-bound", {"<model-id>": model, "<reason>": reason}).split("\n")
+
+        def transcript_typed():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-typed")
+            a = transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z"), spend("2026-01-01T10:00:05Z")])
+            transcript(home, cwd, SID_B, [typed("2026-01-01T11:00:00Z", inv={"skill": "dev-workflows:implement",
+                                                                             "args": "A-1-01"})])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A) and got["main"] == a,
+                  "tc_transcript_typed: the file holding the typed envelope, message first, is the main transcript, its "
+                  "session id its name and sid8 that name's first 8 characters (%r)" % (got,))
+            home, cwd = place("tc-typed-name-first")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z", args="A-1-02")])
+            transcript(home, cwd, SID_B, [typed("2026-01-01T09:00:00Z", order="name", args="  A-1-01 \n")])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_B),
+                  "tc_transcript_typed: an envelope name first, its args equal once stripped, is an invocation, and one "
+                  "with other args is none, though newer (%r)" % (got,))
+            home, cwd = place("tc-typed-no-args")
+            no_args = typed("2026-01-01T10:00:00Z")
+            no_args["message"]["content"] = no_args["message"]["content"].split("\n<command-args>")[0]
+            transcript(home, cwd, SID_A, [no_args])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is None, "tc_transcript_typed: an envelope holding no <command-args> is no invocation (%r)" % (got,))
+            home, cwd = place("tc-typed-blocks")
+            blocks = typed("2026-01-01T10:00:00Z")
+            blocks["message"]["content"] = [{"type": "text", "text": "  " + blocks["message"]["content"]}]
+            transcript(home, cwd, SID_A, [blocks])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A),
+                  "tc_transcript_typed: an envelope in a text block, after leading whitespace, is an invocation (%r)"
+                  % (got,))
+            home, cwd = place("tc-typed-names")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z")])
+            for odd in ("a b", ".hidden", "x\ny"):
+                transcript(home, cwd, odd, [typed("2026-01-01T12:00:00Z")])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A),
+                  "tc_transcript_typed: a file whose name is no session id -- a space, a leading dot, a line break -- is "
+                  "never the main transcript, its name going into a path and a field (%r)" % (got,))
+
+        def transcript_skill():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-skill")
+            transcript(home, cwd, SID_A, [skill("2026-01-01T10:00:00Z", args=" A-1-01 ")])
+            transcript(home, cwd, SID_B, [skill("2026-01-01T11:00:00Z", args="A-1-02"),
+                                          skill("2026-01-01T11:00:01Z", inv={"skill": "workflows-core:reference",
+                                                                             "args": "A-1-01"})])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A),
+                  "tc_transcript_skill: the file holding a Skill tool_use naming the command, its args equal once "
+                  "stripped, is the main transcript; another skill, or other args, is none (%r)" % (got,))
+            home, cwd = place("tc-skill-no-args")
+            transcript(home, cwd, SID_A, [skill("2026-01-01T10:00:00Z", drop_args=True)])
+            got = tail.resolve_transcript(cwd, home, dict(INV, args=""), host)
+            got2 = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A) and got2 is None,
+                  "tc_transcript_skill: a Skill call with no args matches empty args, and only them (%r, %r)"
+                  % (got, got2))
+
+        def transcript_newest():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-newest")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T09:00:00Z"), typed("2026-01-01T12:00:00Z")])
+            b = transcript(home, cwd, SID_B, [typed("2026-01-01T11:00:00Z"), spend("2026-01-01T13:00:00Z")])
+            os.utime(b, (time.time() + 3600, time.time() + 3600))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A),
+                  "tc_transcript_newest: the file whose invoking record is newest, not the newer file nor the one "
+                  "written last (%r)" % (got,))
+            home, cwd = place("tc-newest-other")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z"), spend("2026-01-01T14:00:00Z")])
+            transcript(home, cwd, SID_B, [skill("2026-01-01T11:00:00Z")])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_B),
+                  "tc_transcript_newest: the other way about, the other file (%r)" % (got,))
+
+        def transcript_quoted():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-quoted")
+            envelope = typed("2026-01-01T10:00:00Z")["message"]["content"]
+            transcript(home, cwd, SID_A, [
+                {"type": "user", "timestamp": "2026-01-01T10:00:00Z",
+                 "message": {"role": "user", "content": "a note quoting " + envelope}},
+                {"type": "user", "timestamp": "2026-01-01T10:00:01Z",
+                 "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t",
+                                                          "content": envelope}]}},
+                {"type": "assistant", "timestamp": "2026-01-01T10:00:02Z",
+                 "message": {"role": "assistant", "content": [{"type": "text", "text": envelope}]}}])
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is None,
+                  "tc_transcript_quoted: an envelope quoted inside prose, a tool result or an assistant's text is no "
+                  "invocation (%r)" % (got,))
+
+        def transcript_cwd_field():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-cwd-field")
+            projects = os.path.join(home, ".claude", "projects")
+            first = {"type": "summary", "summary": "x"}
+            transcript(home, cwd, SID_B, [first, dict(typed("2026-01-01T12:00:00Z"), cwd="/elsewhere")],
+                               folder=os.path.join(projects, "elsewhere"))
+            here = transcript(home, cwd, SID_A, [first, dict(typed("2026-01-01T10:00:00Z"), cwd=cwd)],
+                              folder=os.path.join(projects, "renamed"))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A, folder=os.path.join(projects, "renamed")) and got["main"] == here,
+                  "tc_transcript_cwd_field: with no directory of the cwd's slug, the one whose transcripts' cwd is the "
+                  "cwd, not another's (%r)" % (got,))
+            home, cwd = place("tc-cwd-link")
+            link = os.path.join(tmp, "tc-cwd-link-alias")
+            os.symlink(cwd, link)
+            transcript(home, cwd, SID_A, [dict(typed("2026-01-01T10:00:00Z"), cwd=link)],
+                       folder=os.path.join(home, ".claude", "projects", "logical"))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is not None and got["session_id"] == SID_A,
+                  "tc_transcript_cwd_field: a transcript whose cwd names the same directory by a link is this cwd's (%r)"
+                  % (got,))
+            home, cwd = place("tc-cwd-relative")
+            transcript(home, cwd, SID_A, [dict(typed("2026-01-01T10:00:00Z"), cwd=".")],
+                       folder=os.path.join(home, ".claude", "projects", "relative"))
+            cwd_now = os.getcwd()
+            try:
+                os.chdir(cwd)  # where "." would name the cwd, were a relative path read
+                got = tail.resolve_transcript(cwd, home, INV, host)
+            finally:
+                os.chdir(cwd_now)
+            check(got is None, "tc_transcript_cwd_field: a relative cwd is no transcript's cwd (%r)" % (got,))
+            home, cwd = place("tc-cwd-first")
+            transcript(home, cwd, SID_B, [dict(spend("2026-01-01T09:00:00Z"), cwd="/elsewhere"),
+                                          dict(typed("2026-01-01T11:00:00Z"), cwd=cwd)],
+                       folder=os.path.join(home, ".claude", "projects", "moved"))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is None,
+                  "tc_transcript_cwd_field: a cwd only a later record names is not the session's, which is its first "
+                  "record's (%r)" % (got,))
+            home, cwd = place("tc-cwd-slug-wins")
+            transcript(home, cwd, SID_A, [typed("2026-01-01T10:00:00Z", args="A-1-02")])
+            transcript(home, cwd, SID_B, [dict(typed("2026-01-01T11:00:00Z"), cwd=cwd)],
+                       folder=os.path.join(home, ".claude", "projects", "other"))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is None,
+                  "tc_transcript_cwd_field: with a directory of the cwd's slug, no other directory is read (%r)" % (got,))
+
+        def transcript_none():
+            r, env, cwd = cworld("tc-none", records=[typed(FIRST, args="A-1-02"), spend("2026-01-01T10:00:05Z")])
+            before = r.git("status", "--porcelain")
+            got = tc(r, env, cwd, KEYED)
+            line = "cost not measured — no transcript under ~/.claude/projects/%s/ holds this run's invocation" % slug(cwd)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("measured") is False
+                  and got.get("print") == [line] == [lines.fill("cost.no-transcript", {"<cwd-slug>": slug(cwd)})]
+                  and got.get("entry") is None and got.get("tier") is None and got.get("path") is None
+                  and got.get("checkpoint") == "not-advanced" and got.get("pending") == [] and got.get("paths") == []
+                  and checkpoint(env["HOME"]) is None and fields_of(got) == FIELDS
+                  and r.git("status", "--porcelain") == before,
+                  "tc_transcript_none: no file holds the invocation: the cost not measured line, no entry, no checkpoint, "
+                  "nothing written (%r)" % (got,))
+            home = os.path.join(tmp, "tc-none-bare-home")
+            os.makedirs(home)
+            got = tc(r, dict(env, HOME=home), cwd, KEYED)
+            check(got["_rc"] == 0 and got.get("print") == [line] and got.get("measured") is False
+                  and not os.path.exists(os.path.join(home, ".claude")),
+                  "tc_transcript_none: a HOME with no projects directory: the same line, nothing made (%r)" % (got,))
+
+        def measure_fails():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-measure")
+            transcript(home, cwd, SID_A, [typed(FIRST), spend("2026-01-01T10:00:05Z")])
+            where = found(home, cwd, SID_A)
+            fake = os.path.join(tmp, "tc-measure-scripts")
+            os.makedirs(fake)
+
+            def fake_host(source):
+                with open(os.path.join(fake, "session-cost.py"), "w", encoding="utf-8") as fh:
+                    fh.write(source)
+                return types.SimpleNamespace(**dict(vars(host), here=fake))
+
+            said = {}
+            for what, source, word in (
+                    ("an exit 3", "import sys\nsys.stderr.write('boom\\nmore\\n')\nsys.exit(3)\n", "exited 3: boom"),
+                    ("no JSON", "print('not json')\n", "no JSON"),
+                    ("a wrong shape", "import json\nprint(json.dumps({'models': 'x'}))\n", "models"),
+                    ("a null cost with no note", "import json\nprint(json.dumps({'models': [{'model': 'm', 'cost_usd': "
+                     "None, 'input_tokens': 0, 'output_tokens': 1, 'cache_read_tokens': 0, 'cache_write_tokens': 0}], "
+                     "'cost_computed_usd': 0.0, 'cost_statusline_usd': None, 'duration_s': 0, 'compactions': 0, "
+                     "'new_checkpoint': {'line_offset': 1, 'last_ts': 'x', 'last_snapshot_cost': None}}))\n", "note")):
+                result, why = tail._measure(fake_host(source), where, home, "2026-12-10T10:00:00Z")
+                said[what] = why
+                check(result is None and isinstance(why, str) and word in why,
+                      "tc_measure_fails: session-cost.py giving %s is an error naming it (%r)" % (what, why))
+            keep = tail.MEASURE_TIMEOUT
+            try:
+                tail.MEASURE_TIMEOUT = 1
+                result, why = tail._measure(fake_host("import time\ntime.sleep(5)\n"), where, home,
+                                            "2026-12-10T10:00:00Z")
+            finally:
+                tail.MEASURE_TIMEOUT = keep
+            check(result is None and isinstance(why, str) and "1 s" in why and keep == 120,
+                  "tc_measure_fails: a run past the timeout, 120 s, is an error naming it (%r, %r)" % (why, keep))
+            r = new_repo(tmp, "tc-measure-repo")
+            before = r.git("status", "--porcelain")
+            cwd_now = os.getcwd()
+            try:
+                os.chdir(cwd)
+                with in_env({"HOME": home}):
+                    out = tail.member(fake_host("import sys\nsys.exit(3)\n"), "cost", r.path, CMD, None,
+                                      dict(KEYLESS))
+            finally:
+                os.chdir(cwd_now)
+            check((out.get("error") or "").startswith("session-cost.py exited 3") and out.get("measured") is False
+                  and out.get("checkpoint") == "not-advanced" and out.get("entry") is None
+                  and checkpoint(home) is None and r.git("status", "--porcelain") == before,
+                  "tc_measure_fails: a run of tail cost whose measurement fails: error set, nothing written, no "
+                  "checkpoint (%r)" % (out,))
+
+        def labels_table():
+            with open(os.path.join(HERE, "..", "references", "cost-emission.md"), encoding="utf-8") as fh:
+                text = fh.read()
+            table = {}
+            for row in re.finditer(r"^\| `(/[a-z-]+)` \| ([^|]+?) \| ([^|]+?) \|$", text, re.M):
+                cmd, phase, role = row.groups()
+                table[cmd] = None if (phase, role) == ("**inferred**", "**inferred**") else (phase, role)
+            got = module().COST_LABELS
+            check(len(table) >= 30 and got == table,
+                  "tc_labels_table: COST_LABELS is cost-emission §7's table, an inferred row None (%r, %r)"
+                  % (sorted(set(table.items()) ^ set(got.items()), key=str), len(table)))
+
+        def infer():
+            tail, host = module(), _tail_host()
+            specs = os.path.join(tmp, "tc-infer")
+            sp = os.path.join(specs, "specifications")
+
+            def folder(rel, files):
+                path = os.path.join(sp, rel)
+                for name, text in files.items():
+                    os.makedirs(os.path.dirname(os.path.join(path, name)), exist_ok=True)
+                    with open(os.path.join(path, name), "w", encoding="utf-8") as fh:
+                        fh.write(text)
+                return path
+
+            bare = folder("PRD-A-1-x", {"prd.md": "---\nkind: prd\nkey: A-1\n---\n",
+                                        "EPIC-A-1-01-y/epic.md": "---\nkind: epic\nkey: A-1-01\n---\n"})
+            with_spec = folder("PRD-D-4-w", {"prd.md": "---\nkind: prd\nkey: D-4\n---\n",
+                                             "EPIC-D-4-01-v/specification.md": "spec\n"})
+            with_design = folder("PRD-E-5-u", {"prd.md": "---\nkind: prd\nkey: E-5\n---\n",
+                                               "EPIC-E-5-01-t/design.md": "design\n"})
+            brd = folder("BRD-B-2-y", {"brd.md": "---\nkind: brd\nkey: B-2\n---\n"})
+            slice_ = folder("PRD-C-3-z", {"brd-link.md": "---\nkind: brd\nkey: C-3\n---\n",
+                                          "prd.md": "---\nkind: prd\nkey: C-3\n---\n"})
+            plain = folder("PRD-F-6-s", {"notes.md": "no frontmatter\n"})
+
+            def at_(f, level, **extra):
+                return dict({"folder": f, "level": level, "target_command": None, "run_role": None}, **extra)
+
+            none = at_(None, None)
+            cases = (
+                ("/release-notes with no specification.md or design.md under the PRD dir", "/release-notes",
+                 at_(bare, "prd"), ("prd-creation", "pm")),
+                ("/release-notes with a specification.md under the PRD dir", "/release-notes", at_(with_spec, "prd"),
+                 ("documenting", "dev")),
+                ("/release-notes with a design.md under the PRD dir, from an Epic", "/release-notes",
+                 at_(os.path.join(with_design, "EPIC-E-5-01-t"), "epic"), ("documenting", "dev")),
+                ("/release-notes with no folder", "/release-notes", none, ("prd-creation", "pm")),
+                ("/frames on a folder asserting kind brd", "/frames", at_(brd, "brd"), ("brd-to-prd", "pm")),
+                ("/frames on a BRD-route slice", "/frames", at_(slice_, "prd"), ("brd-to-prd", "pm")),
+                ("/frames on a folder asserting kind prd", "/frames", at_(bare, "prd"), ("prd-creation", "pm")),
+                ("/frames on a folder asserting kind epic", "/frames", at_(os.path.join(bare, "EPIC-A-1-01-y"), "epic"),
+                 ("prd-creation", "pm")),
+                ("/frames refused, with no folder", "/frames", none, ("prd-creation", "pm")),
+                ("/frames refused, its folder asserting no kind", "/frames", at_(plain, "prd"), ("prd-creation", "pm")),
+                ("/conformance at level epic", "/conformance", at_(os.path.join(bare, "EPIC-A-1-01-y"), "epic"),
+                 ("conformance", "dev")),
+                ("/conformance at level prd", "/conformance", at_(slice_, "prd"), ("conformance", "pe")),
+                ("/conformance at level brd", "/conformance", at_(brd, "brd"), ("conformance", "pe")),
+                ("/conformance with no folder", "/conformance", none, ("conformance", "n/a")),
+                ("/scan with run_role dev", "/scan", dict(none, run_role="dev"), ("security-audit", "dev")),
+                ("/scan with run_role sec", "/scan", dict(none, run_role="sec"), ("security-audit", "sec")),
+                ("/scan with no run_role", "/scan", none, ("security-audit", "n/a")),
+                ("/scan with another run_role", "/scan", dict(none, run_role="pm"), ("security-audit", "n/a")),
+                ("/prompt on a fixed row, /specify", "/prompt", dict(none, target_command="/specify"),
+                 ("specification", "pe")),
+                ("/feedback on a fixed row, /document", "/feedback", dict(none, target_command="/document"),
+                 ("documenting", "dev")),
+                ("/prompt-grill-me on /release-notes, keyed", "/prompt-grill-me",
+                 at_(with_design, "prd", target_command="/release-notes"), ("documenting", "dev")),
+                ("/prompt on /release-notes, keyed, nothing under it", "/prompt",
+                 at_(bare, "prd", target_command="/release-notes"), ("prd-creation", "pm")),
+                ("/prompt on /release-notes, keyless", "/prompt", dict(none, target_command="/release-notes"),
+                 ("plugin-feedback", "n/a")),
+                ("/feedback on /frames, a brd folder", "/feedback", at_(brd, "brd", target_command="/frames"),
+                 ("brd-to-prd", "pm")),
+                ("/feedback on /frames, no folder", "/feedback", dict(none, target_command="/frames"),
+                 ("prd-creation", "pm")),
+                ("/prompt on /conformance, at level epic", "/prompt",
+                 at_(os.path.join(bare, "EPIC-A-1-01-y"), "epic", target_command="/conformance"), ("conformance", "dev")),
+                ("/prompt on /conformance, no folder", "/prompt", dict(none, target_command="/conformance"),
+                 ("plugin-feedback", "n/a")),
+                ("/prompt on /scan", "/prompt", dict(none, target_command="/scan", run_role="sec"),
+                 ("security-audit", "n/a")),
+                ("/prompt on n/a", "/prompt", dict(none, target_command="n/a"), ("plugin-feedback", "n/a")),
+                ("/prompt on a command with no row, /vuln", "/prompt", dict(none, target_command="/vuln"),
+                 ("plugin-feedback", "n/a")),
+                ("/prompt-brainstorm on /feedback", "/prompt-brainstorm", dict(none, target_command="/feedback"),
+                 ("plugin-feedback", "n/a")),
+                ("/prompt on /diagnose-session", "/prompt", dict(none, target_command="/diagnose-session"),
+                 ("plugin-feedback", "n/a")),
+                ("/feedback with no target_command", "/feedback", none, ("plugin-feedback", "n/a")),
+                ("/diagnose-session on n/a", "/diagnose-session", dict(none, target_command="n/a"),
+                 ("plugin-feedback", "n/a")),
+            )
+            for what, row, data, want in cases:
+                got = tail.labels(row, "inferred", "inferred", data, specs, host)
+                check(got == want, "tc_infer: %s is %s/%s (%r)" % (what, want[0], want[1], got))
+            got = tail.labels("/design", "planning", "dev", none, specs, host)
+            got2 = tail.labels("/scan", "security-audit", "sec", none, specs, host)
+            check(got == ("planning", "dev") and got2 == ("security-audit", "sec"),
+                  "tc_infer: a fixed pair is returned as passed (%r, %r)" % (got, got2))
+
+        def entry_render():
+            render = module().render_cost_entry
+            fields = {"id": "ACME-77-01-implement-2026-07-09T14:22:33Z", "date": "2026-07-09T14:22:33Z",
+                      "command": "/implement", "phase": "implementation", "role": "dev", "prd": "ACME-77",
+                      "epic": "ACME-77-01", "plugin_version": "2.10.0", "duration_s": 1284, "cost_computed_usd": 3.4821,
+                      "cost_statusline_usd": None, "compactions": 0}
+            models = [{"model": "claude-opus-5", "cost_usd": 2.9114, "input_tokens": 12043, "output_tokens": 88210,
+                       "cache_read_tokens": 2109887, "cache_write_tokens": 145002, "modifiers": ["speed:fast"]},
+                      {"model": "claude-zeta-9", "cost_usd": None, "input_tokens": 45120, "output_tokens": 210334,
+                       "cache_read_tokens": 880122, "cache_write_tokens": 42011, "note": "unpriced-model"}]
+            got = render(fields, models)
+            want = ("## 2026-07-09T14:22:33Z — /implement — implementation\n\n```yaml\n"
+                    "id: ACME-77-01-implement-2026-07-09T14:22:33Z\ndate: 2026-07-09T14:22:33Z\ncommand: /implement\n"
+                    "phase: implementation\nrole: dev\nprd: ACME-77\nepic: ACME-77-01\nplugin_version: 2.10.0\n"
+                    "duration_s: 1284\ncost_computed_usd: 3.4821\nmodels:\n"
+                    "  - {model: claude-opus-5, cost_usd: 2.9114, input_tokens: 12043, output_tokens: 88210, "
+                    "cache_read_tokens: 2109887, cache_write_tokens: 145002, modifiers: [speed:fast]}\n"
+                    "  - {model: claude-zeta-9, cost_usd: null, input_tokens: 45120, output_tokens: 210334, "
+                    "cache_read_tokens: 880122, cache_write_tokens: 42011, note: unpriced-model}\n```\n")
+            check(got == want,
+                  "tc_entry_render: §6's entry, a row with modifiers, a null row with its note, no statusline and no "
+                  "compactions at 0 (%r)" % (got,))
+            got = render(dict(fields, epic=None, cost_statusline_usd=3.5102, compactions=2, cost_computed_usd=0.0),
+                         [dict(models[0], modifiers=["inference-geo:us", "speed:fast"], note=None)][:1])
+            check("\nprd: ACME-77\nplugin_version: 2.10.0\n" in got
+                  and "\ncost_computed_usd: 0.0\ncost_statusline_usd: 3.5102\ncompactions: 2\nmodels:\n" in got
+                  and "cache_write_tokens: 145002, modifiers: [inference-geo:us, speed:fast]}\n" in got,
+                  "tc_entry_render: epic absent with no Epic key; the statusline and a compaction count present (%r)"
+                  % (got,))
+            got = render(fields, [])
+            check(got.endswith("cost_computed_usd: 3.4821\nmodels: []\n```\n"),
+                  "tc_entry_render: no model is models: [] (%r)" % (got,))
+            odd = {"model": "a, b}\nc", "cost_usd": None, "input_tokens": 1, "output_tokens": 0, "cache_read_tokens": 0,
+                   "cache_write_tokens": 0, "note": "unpriced-inference-geo:e, u", "modifiers": ["inference-geo:e, u"]}
+            got = render(fields, [odd])
+            check("  - {model: \"a, b}\\nc\", cost_usd: null, input_tokens: 1, output_tokens: 0, cache_read_tokens: 0, "
+                  "cache_write_tokens: 0, modifiers: [\"inference-geo:e, u\"], note: \"unpriced-inference-geo:e, u\"}\n"
+                  in got and got.count("\n") == render(fields, [models[1]]).count("\n"),
+                  "tc_entry_render: a value no plain scalar can hold is written as a quoted string, on its row (%r)"
+                  % (got,))
+
+        def dominance():
+            r, env, cwd = cworld("tc-dominance", records=[typed(FIRST), spend("2026-01-01T10:00:05Z"),
+                                                          spend("2026-01-01T10:00:06Z", model="claude-zeta-9",
+                                                                out=50000)])
+            got = tc(r, env, cwd, KEYED)
+            literal = ["⚠ Cost estimate is a lower bound — claude-zeta-9 is unpriced (absent from cost-prices.yaml) and",
+                       "accounts for the most tokens in this run; its cost is recorded as null and",
+                       "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it."]
+            check(got["_rc"] == 0 and got.get("print") == literal
+                  == warning("claude-zeta-9", lines.fill("cost.why-model", {}))
+                  and "note: unpriced-model}" in (got.get("entry") or ""),
+                  "tc_dominance: an unpriced model with the most tokens prints §6.1's three lines (%r)" % (got,))
+            tail, host = module(), _tail_host()
+
+            def row(model, out, cost=None, note=None):
+                m = {"model": model, "cost_usd": cost, "input_tokens": 0, "output_tokens": out, "cache_read_tokens": 0,
+                     "cache_write_tokens": 0}
+                if note:
+                    m["note"] = note
+                return m
+
+            priced = row("claude-opus-5", 100, cost=1.0)
+            for what, models, want in (
+                    ("a fast-mode note", [row("claude-opus-4-7", 200, note="unpriced-speed:fast"), priced],
+                     warning("claude-opus-4-7", lines.fill("cost.why-fast", {}))),
+                    ("a residency note", [priced, row("claude-opus-5", 300, note="unpriced-inference-geo:eu")],
+                     warning("claude-opus-5", lines.fill("cost.why-geo", {"<value>": "eu"}))),
+                    ("a prompt-length note", [row("claude-haiku-5-5", 101, note="unpriced-long-context"), priced],
+                     warning("claude-haiku-5-5", lines.fill("cost.why-long", {}))),
+                    ("a note §6.1 has no words for", [row("claude-opus-5", 101, note="unpriced-speed:turbo"), priced],
+                     warning("claude-opus-5", "unpriced-speed:turbo")),
+                    ("a tie with a priced model", [row("claude-zeta-9", 100, note="unpriced-model"), priced],
+                     warning("claude-zeta-9", lines.fill("cost.why-model", {}))),
+                    ("two unpriced models tied", [row("claude-eta-8", 300, note="unpriced-model"), priced,
+                                                  row("claude-zeta-9", 300, note="unpriced-speed:fast")],
+                     warning("claude-eta-8", lines.fill("cost.why-model", {}))),
+                    ("an unpriced model with fewer tokens", [row("claude-zeta-9", 99, note="unpriced-model"), priced],
+                     []),
+                    ("an unpriced model with no tokens alone", [row("claude-zeta-9", 0, note="unpriced-model")], []),
+                    ("no unpriced model", [priced], [])):
+                got = tail._lower_bound(host, models)
+                check(got == want, "tc_dominance: %s gives %s (%r)" % (what, "the warning" if want else "none", got))
+
+        def tier1():
+            r, env, cwd = cworld("tc-tier1")
+            started = start_(r, env)
+            got, before, after = stamped(lambda: tc(r, env, cwd, KEYED, "--started", started))
+            d = date_of(got)
+            e1 = expect(d) if d else None
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "prd"
+                  and got.get("path") == at(r, TIER1) and got.get("paths") == [at(r, TIER1)]
+                  and got.get("measured") is True and got.get("checkpoint") == "written" and got.get("pending") == []
+                  and got.get("failed") == [] and got.get("print") == [] and got.get("member") == "cost"
+                  and got.get("recorded") is True and fields_of(got) == FIELDS and in_window(got, before, after)
+                  and got.get("entry") == e1 and body(r, TIER1) == (front("A-1") + "\n" + (e1 or "")).encode(),
+                  "tc_tier1: a keyed entry goes in <PRD-dir>/dev-workflows/cost/<sid8>.md, §6's frontmatter then §6's "
+                  "entry (%r, %r)" % (got, body(r, TIER1)))
+            with in_env({"HOME": env["HOME"]}):
+                rec = state.load(SESSION, CMD, at=state.find(SESSION, CMD, started)[0]) or {}
+            check((rec.get("tail") or {}).get("cost", {}).get("outcome") == "done",
+                  "tc_tier1: the member is recorded done in the record --started names (%r)" % (rec.get("tail"),))
+            bounded(r, TIER1, "tier 1")
+            again = tc(r, env, cwd, KEYED)
+            d2 = date_of(again)
+            e2 = expect(d2, cost="0.0", rows=(), first=d) if d and d2 else None
+            check(again["_rc"] == 0 and again.get("entry") == e2
+                  and body(r, TIER1) == (front("A-1") + "\n" + (e1 or "") + "\n" + (e2 or "")).encode(),
+                  "tc_tier1: a second entry is appended after one blank line, never deduped, its window from the "
+                  "checkpoint (%r, %r)" % (again, body(r, TIER1)))
+            mode = tc(r, env, cwd, dict(KEYED, phase="documenting", entry_command="/document (keyed mode)"),
+                      command="/document")
+            d3 = date_of(mode)
+            check(mode["_rc"] == 0 and d3 is not None
+                  and mode.get("entry") == expect(d3, command="/document (keyed mode)", phase="documenting", cost="0.0",
+                                                  rows=(), first=d2 or d3)
+                  and "\nid: A-1-document-%s\n" % d3 in (mode.get("entry") or ""),
+                  "tc_tier1: entry_command is the entry's command, its first word the id's (%r)" % (mode,))
+            r2, env2, cwd2 = cworld("tc-tier1-epic")
+            got = tc(r2, env2, cwd2, dict(KEYED, key="A-1-01", folder=EPIC_DIR, level="epic"))
+            d = date_of(got)
+            check(got["_rc"] == 0 and got.get("tier") == "prd" and got.get("path") == at(r2, TIER1) and d is not None
+                  and got.get("entry") == expect(d, prd="A-1", epic="A-1-01", head="A-1-01")
+                  and body(r2, TIER1) == (front("A-1") + "\n" + got["entry"]).encode()
+                  and not os.path.exists(at(r2, EPIC_DIR + "/dev-workflows")),
+                  "tc_tier1: an Epic's entry goes in the PRD dir's cost/, prd its carrier's key, epic and the id its "
+                  "own (%r, %r)" % (got, body(r2, TIER1)))
+            bounded(r2, TIER1, "an Epic's tier 1")
+            r3, env3, cwd3 = cworld("tc-tier1-crlf")
+            r3.write(TIER1, front("A-1").replace("\n", "\r\n"))
+            got = tc(r3, env3, cwd3, KEYED)
+            check(got["_rc"] == 0 and got.get("tier") == "prd" and got.get("entry")
+                  and body(r3, TIER1) == (front("A-1") + "\n" + got["entry"]).replace("\n", "\r\n").encode(),
+                  "tc_tier1: an entry appended to a CRLF file keeps its line ends (%r, %r)" % (got, body(r3, TIER1)))
+            r4, env4, cwd4 = cworld("tc-tier1-carrier")
+            bare_dir = "specifications/PRD-A-2-z"
+            r4.write(bare_dir + "/notes.md", "no frontmatter\n")
+            got = tc(r4, env4, cwd4, dict(KEYED, key="A-2", folder=bare_dir))
+            d = date_of(got)
+            rel = bare_dir + "/dev-workflows/cost/aaaaaaaa.md"
+            check(got["_rc"] == 0 and got.get("tier") == "prd" and d is not None
+                  and got.get("entry") == expect(d, prd="A-2", head="A-2")
+                  and body(r4, rel) == (front("A-2") + "\n" + got["entry"]).encode(),
+                  "tc_tier1: a folder with no carrier, at level prd: prd is the run's key (%r, %r)" % (got, body(r4, rel)))
+            r4.write(TIER1, "")
+            got = tc(r4, env4, cwd4, dict(KEYED, key=None))
+            d2 = date_of(got)
+            check(got["_rc"] == 0 and got.get("tier") == "prd" and d2 is not None
+                  and got.get("entry") == expect(d2, head="A-1", first=d or d2, cost="0.0", rows=())
+                  and body(r4, TIER1) == (front("A-1") + "\n" + got["entry"]).encode(),
+                  "tc_tier1: an empty cost file gets §6's frontmatter first; with no key, prd and the id are the "
+                  "carrier's key (%r, %r)" % (got, body(r4, TIER1)))
+
+        def window():
+            r, env, cwd = cworld("tc-window", records=[
+                typed(FIRST), spend("2026-01-01T10:00:05Z"),
+                {"type": "system", "subtype": "compact_boundary", "timestamp": "2026-01-01T10:00:06Z"}])
+            claude = os.path.join(env["HOME"], ".claude", "dev-workflows")
+            os.makedirs(os.path.join(claude, "cost-state"))
+            os.makedirs(os.path.join(claude, "cost-snapshots"))
+            with open(os.path.join(claude, "cost-state", SID_A + ".json"), "w", encoding="utf-8") as fh:
+                json.dump({"line_offset": 0, "last_ts": "2026-01-01T09:00:00Z", "last_snapshot_cost": 2.0}, fh)
+            with open(os.path.join(claude, "cost-snapshots", SID_A + ".json"), "w", encoding="utf-8") as fh:
+                json.dump({"ts": "2026-01-01T10:00:07Z", "cost_usd": 5.25}, fh)
+            got = tc(r, env, cwd, KEYED)
+            d = date_of(got)
+            check(got["_rc"] == 0 and d is not None
+                  and got.get("entry") == expect(d, first="2026-01-01T09:00:00Z",
+                                                 extra="cost_statusline_usd: 3.25\ncompactions: 1\n")
+                  and checkpoint(env["HOME"]) == {"line_offset": 3, "last_ts": d, "last_snapshot_cost": 5.25},
+                  "tc_window: the checkpoint and the snapshot are session-cost.py's, the statusline delta and a "
+                  "compaction reach the entry (%r, %r)" % (got, checkpoint(env["HOME"])))
+
+        def docs():
+            r, env, cwd = cworld("tc-docs")
+            got = tc(r, env, cwd, dict(KEYLESS, phase="documenting", docs_repo_slug="acme-docs"), command="/docs-write")
+            rel = "documentation/acme-docs/dev-workflows/cost/aaaaaaaa.md"
+            d = date_of(got)
+            check(got["_rc"] == 0 and got.get("tier") == "documentation" and got.get("path") == at(r, rel)
+                  and d is not None and got.get("entry") == expect(d, command="/docs-write", phase="documenting",
+                                                                   prd="n/a", head="NOKEY")
+                  and body(r, rel) == (front("n/a") + "\n" + got["entry"]).encode(),
+                  "tc_docs: /docs-write with its docs repo's slug: documentation/<slug>/dev-workflows/cost/<sid8>.md, "
+                  "prd n/a, id NOKEY (%r, %r)" % (got, body(r, rel)))
+            bounded(r, rel, "the documentation branch")
+
+        def security():
+            r, env, cwd = cworld("tc-security")
+            data = dict(KEYLESS, phase="inferred", role="inferred", run_role="sec")
+            got = tc(r, env, cwd, dict(data, repo_slug="api"), command="/scan")
+            rel = "security/api/dev-workflows/cost/aaaaaaaa.md"
+            d = date_of(got)
+            check(got["_rc"] == 0 and got.get("tier") == "security" and got.get("path") == at(r, rel)
+                  and d is not None and got.get("entry") == expect(d, command="/scan", phase="security-audit",
+                                                                   role="sec", prd="n/a", head="NOKEY")
+                  and body(r, rel) == (front("n/a") + "\n" + got["entry"]).encode(),
+                  "tc_security: a keyless /scan with its repo's slug: security/<slug>/dev-workflows/cost/<sid8>.md "
+                  "(%r, %r)" % (got, body(r, rel)))
+            bounded(r, rel, "the security branch")
+            before = r.git("status", "--porcelain")
+            got = tc(r, env, cwd, data, command="/scan")
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "report-only"
+                  and got.get("path") is None and got.get("paths") == [] and got.get("entry")
+                  and got.get("checkpoint") == "written" and r.git("status", "--porcelain") == before
+                  and not os.path.exists(at(r, "dev-workflows-cost")),
+                  "tc_security: a keyless /scan with no repo slug is report-only, never pending (%r)" % (got,))
+            got = tc(r, env, cwd, dict(data, key="A-9"), command="/scan")
+            check(got["_rc"] == 0 and got.get("tier") == "pending"
+                  and (got.get("path") or "").startswith(at(r, "dev-workflows-cost/pending-")),
+                  "tc_security: a keyed /scan whose folder did not resolve goes to pending (%r)" % (got,))
+
+        def pending():
+            r, env, cwd = cworld("tc-pending")
+            got = tc(r, env, cwd, KEYLESS)
+            d = date_of(got)
+            rel = "dev-workflows-cost/pending-%s-aaaaaaaa.md" % (d or "")[:10]
+            check(got["_rc"] == 0 and got.get("tier") == "pending" and d is not None and got.get("path") == at(r, rel)
+                  and got.get("entry") == expect(d, prd="n/a", head="NOKEY") and got.get("pending") == []
+                  and body(r, rel) == (front("n/a") + "\n" + got["entry"]).encode(),
+                  "tc_pending: a keyless entry goes in dev-workflows-cost/pending-<date>-<sid8>.md, prd n/a (%r, %r)"
+                  % (got, body(r, rel)))
+            bounded(r, rel, "pending")
+
+        def report_only():
+            r, env, cwd = cworld("tc-report-only")
+            before = r.git("status", "--porcelain")
+            for what, data, specs, reason in (("report_only true", dict(KEYED, report_only=True), None, "superseded"),
+                                              ("misrooted", dict(KEYED, misrooted=True), None, "misrooted"),
+                                              ("SPECS_PATH unset", KEYLESS, "", "unset"),
+                                              ("report_only true and misrooted",
+                                               dict(KEYED, report_only=True, misrooted=True), None, "misrooted"),
+                                              ("report_only true with SPECS_PATH unset",
+                                               dict(KEYLESS, report_only=True), "", "superseded")):
+                got = tc(r, env, cwd, data, specs=specs)
+                d = date_of(got)
+                check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "report-only"
+                      and got.get("report_only") is True and got.get("reason") == reason and got.get("path") is None
+                      and got.get("paths") == [] and got.get("pending") == [] and got.get("checkpoint") == "written"
+                      and d is not None and (checkpoint(env["HOME"]) or {}).get("last_ts") == d
+                      and (got.get("entry") or "").startswith("## %s — /design — planning\n" % d)
+                      and r.git("status", "--porcelain") == before and os.listdir(cwd) == [],
+                      "tc_report_only: %s: nothing in the repository or the cwd, the entry returned, the checkpoint "
+                      "written all the same (%r)" % (what, got))
+
+        def checkpoint_always():
+            for name, data in (("tc-ck-tier1", KEYED), ("tc-ck-report-only", dict(KEYED, report_only=True))):
+                r, env, cwd = cworld(name)
+                got = tc(r, env, cwd, data)
+                d = date_of(got)
+                check(got["_rc"] == 0 and d is not None and got.get("checkpoint") == "written"
+                      and checkpoint(env["HOME"]) == {"line_offset": 2, "last_ts": d, "last_snapshot_cost": None},
+                      "tc_checkpoint_always: the checkpoint file is session-cost.py's new_checkpoint after a %s run "
+                      "(%r, %r)" % ("tier-1" if name.endswith("tier1") else "report-only", got,
+                                    checkpoint(env["HOME"])))
+
+        def pending_listed():
+            r, env, cwd = cworld("tc-listed")
+
+            def entry_(date, command, phase, cost):
+                return ("## %s — %s — %s\n\n```yaml\nid: NOKEY-%s-%s\ndate: %s\ncommand: %s\nphase: %s\nrole: n/a\n"
+                        "prd: n/a\nplugin_version: 1.0.0\nduration_s: 1\ncost_computed_usd: %s\nmodels: []\n```\n"
+                        % (date, command, phase, command[1:], date, date, command, phase, cost))
+
+            one = "dev-workflows-cost/pending-2026-01-01-aaaaaaaa.md"
+            two = "dev-workflows-cost/pending-2026-01-02-aaaaaaaa.md"
+            three = "dev-workflows-cost/pending-2026-01-03-cccccccc.md"
+            r.write(one, front("n/a") + "\n" + entry_("2026-01-01T09:00:00Z", "/design", "planning", "0.5") + "\n"
+                    + entry_("2026-01-01T09:30:00Z", "/implement", "implementation", "0.25"))
+            r.write(two, front("n/a") + "\n" + entry_("2026-01-02T09:00:00Z", "/prompt", "plugin-feedback", "0.1"))
+            r.write(three, (front("n/a", "cccccccc") + "\n" + entry_("2026-01-03T09:00:00Z", "/idea", "prd-creation",
+                                                                      "2") + "\n"
+                            + entry_("2026-01-03T09:10:00Z", "/idea", "prd-creation", "nan")).replace("\n", "\r\n"))
+            r.write("dev-workflows-cost/notes.md", front("n/a") + "\n" + entry_("2026-01-01T08:00:00Z", "/x", "x", "9"))
+            os.symlink(os.path.basename(one), at(r, "dev-workflows-cost/pending-2026-01-04-aaaaaaaa.md"))
+            got = tc(r, env, cwd, KEYED)
+            want = [{"file": at(r, one), "date": "2026-01-01T09:00:00Z", "session": "aaaaaaaa",
+                     "commands": ["/design", "/implement"], "total": 0.75, "preselected": True},
+                    {"file": at(r, two), "date": "2026-01-02T09:00:00Z", "session": "aaaaaaaa", "commands": ["/prompt"],
+                     "total": 0.1, "preselected": False},
+                    {"file": at(r, three), "date": "2026-01-03T09:00:00Z", "session": "cccccccc",
+                     "commands": ["/idea", "/idea"], "total": 2.0, "preselected": False}]
+            check(got["_rc"] == 0 and got.get("tier") == "prd" and got.get("pending") == want,
+                  "tc_pending_listed: a keyed tier-1 run lists each pending file, this session's preselected and one "
+                  "charged to plugin-feedback or another session's not; a link, a file not named pending-*.md and a "
+                  "cost that is no finite number are left out (%r)" % (got.get("pending"),))
+            got = tc(r, env, cwd, KEYLESS)
+            check(got["_rc"] == 0 and got.get("tier") == "pending" and got.get("pending") == [],
+                  "tc_pending_listed: a keyless run lists none (%r)" % (got,))
+
+        def write_fails():
+            r, env, cwd = cworld("tc-write-fails")
+            r.write(PRD_DIR + "/dev-workflows", "a file where the directory belongs\n")
+            got = tc(r, env, cwd, KEYED)
+            d = date_of(got)
+            rel = "dev-workflows-cost/pending-%s-aaaaaaaa.md" % (d or "")[:10]
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "pending" and d is not None
+                  and got.get("path") == at(r, rel) and [f.get("path") for f in got.get("failed", [])] == [at(r, TIER1)]
+                  and got.get("entry") == expect(d) and got.get("checkpoint") == "written"
+                  and body(r, rel) == (front("n/a") + "\n" + got["entry"]).encode(),
+                  "tc_write_fails: a tier-1 write that fails drops to pending, the entry's prd kept (%r, %r)"
+                  % (got, body(r, rel)))
+            bounded(r, rel, "pending after a failed tier 1")
+            r2, env2, cwd2 = cworld("tc-write-fails-all")
+            r2.write(PRD_DIR + "/dev-workflows", "x\n")
+            r2.write("dev-workflows-cost", "x\n")
+            before = r2.git("status", "--porcelain")
+            got = tc(r2, env2, cwd2, KEYED)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "report-only"
+                  and got.get("path") is None and len(got.get("failed", [])) == 2 and got.get("entry")
+                  and got.get("checkpoint") == "written" and r2.git("status", "--porcelain") == before,
+                  "tc_write_fails: with pending blocked too, report-only, both failures named, the checkpoint written "
+                  "(%r)" % (got,))
+            r3, env3, cwd3 = cworld("tc-write-fails-docs")
+            r3.write("documentation/acme-docs", "x\n")
+            got = tc(r3, env3, cwd3, dict(KEYLESS, phase="documenting", docs_repo_slug="acme-docs"),
+                     command="/docs-write")
+            check(got["_rc"] == 0 and got.get("tier") == "report-only" and len(got.get("failed", [])) == 1
+                  and not os.path.exists(at(r3, "dev-workflows-cost")),
+                  "tc_write_fails: a documentation write that fails is report-only, never pending (%r)" % (got,))
+            r4, env4, cwd4 = cworld("tc-write-fails-link")
+            os.makedirs(at(r4, PRD_DIR + "/dev-workflows/cost"))
+            os.symlink("../../prd.md", at(r4, TIER1))
+            prd_before = body(r4, PRD_DIR + "/prd.md")
+            got = tc(r4, env4, cwd4, KEYED)
+            check(got["_rc"] == 0 and got.get("tier") == "pending" and os.path.islink(at(r4, TIER1))
+                  and body(r4, PRD_DIR + "/prd.md") == prd_before
+                  and [f.get("path") for f in got.get("failed", [])] == [at(r4, TIER1)],
+                  "tc_write_fails: a cost file that is a link is refused, its target unchanged, and the entry goes to "
+                  "pending (%r)" % (got,))
+            os.remove(at(r4, TIER1))
+            os.symlink("no-such-file.md", at(r4, TIER1))
+            got = tc(r4, env4, cwd4, KEYED)
+            check(got["_rc"] == 0 and got.get("tier") == "pending" and os.path.islink(at(r4, TIER1))
+                  and not os.path.exists(at(r4, PRD_DIR + "/dev-workflows/cost/no-such-file.md")),
+                  "tc_write_fails: a dangling link is refused too, nothing made through it (%r)" % (got,))
+            if not ROOT:
+                r5, env5, cwd5 = cworld("tc-write-fails-ro")
+                cost_dir = at(r5, PRD_DIR + "/dev-workflows/cost")
+                os.makedirs(cost_dir)
+                os.chmod(cost_dir, 0o555)
+                try:
+                    got = tc(r5, env5, cwd5, KEYED)
+                finally:
+                    os.chmod(cost_dir, 0o755)
+                check(got["_rc"] == 0 and got.get("tier") == "pending"
+                      and [f.get("path") for f in got.get("failed", [])] == [at(r5, TIER1)],
+                      "tc_write_fails: a cost/ directory that cannot be written drops to pending (%r)" % (got,))
+
+        def no_session_writes():
+            r, env, cwd = cworld("tc-no-session")
+            env.pop("CLAUDE_CODE_SESSION_ID")
+            got = tc(r, env, cwd, KEYED)
+            got2 = tc(r, env, cwd, KEYED, "--started", "2026-12-10T10:00:00Z")
+            check(all(g["_rc"] == 0 and g.get("recorded") is False and g.get("tier") == "prd" for g in (got, got2))
+                  and (body(r, TIER1) or b"").count(b"\n## ") == 2
+                  and not os.path.exists(os.path.join(env["HOME"], ".claude", "dev-workflows", "specs-git")),
+                  "tc_no_session_writes: no session id writes the entry and records nothing (%r, %r)" % (got, got2))
+
+        def prices():
+            records = [typed(FIRST), spend("2026-01-01T10:00:05Z", model="claude-zeta-9", out=50000)]
+            r, env, cwd = cworld("tc-prices", records=records)
+            table = os.path.join(tmp, "tc-prices.yaml")
+            with open(table, "w", encoding="utf-8") as fh:
+                fh.write("models:\n  claude-zeta-9:\n    input: 1\n    output: 10\n    cache_read: 0.1\n"
+                         "    cache_write_5m: 1.25\n    cache_write_1h: 2\ndefault: null\n")
+            got = tc(r, dict(env, DEV_WORKFLOWS_COST_PRICES=table), cwd, KEYED)
+            check(got["_rc"] == 0 and got.get("print") == []
+                  and "{model: claude-zeta-9, cost_usd: 0.5, input_tokens: 0, output_tokens: 50000," in (
+                      got.get("entry") or ""),
+                  "tc_prices: $DEV_WORKFLOWS_COST_PRICES names the price table where it is a file (%r)" % (got,))
+            r2, env2, cwd2 = cworld("tc-prices-missing", records=records)
+            got = tc(r2, dict(env2, DEV_WORKFLOWS_COST_PRICES=os.path.join(tmp, "no-such.yaml")), cwd2, KEYED)
+            check(got["_rc"] == 0 and got.get("print") == warning("claude-zeta-9", lines.fill("cost.why-model", {}))
+                  and "note: unpriced-model}" in (got.get("entry") or ""),
+                  "tc_prices: where it names no file, the shipped table (%r)" % (got,))
+
+        def input_():
+            r, env, cwd = cworld("tc-input")
+            before = r.git("status", "--porcelain")
+            bad = (("no invocation", {k: v for k, v in KEYED.items() if k != "invocation"}, "lacks invocation", CMD),
+                   ("an invocation not an object", dict(KEYED, invocation="design"), "invocation is an object", CMD),
+                   ("an invocation with no args", dict(KEYED, invocation={"skill": "dev-workflows:design"}),
+                    "invocation lacks args", CMD),
+                   ("an invocation with an unknown key", dict(KEYED, invocation=dict(INV, cwd="/x")),
+                    "invocation takes no key cwd", CMD),
+                   ("a skill holding a space", dict(KEYED, invocation=dict(INV, skill="dev workflows")),
+                    "invocation's skill is", CMD),
+                   ("a skill opening with a slash", dict(KEYED, invocation=dict(INV, skill="/design")),
+                    "invocation's skill is", CMD),
+                   ("args not a string", dict(KEYED, invocation=dict(INV, args=["A-1"])), "invocation's args is", CMD),
+                   ("no phase", {k: v for k, v in KEYED.items() if k != "phase"}, "lacks phase", CMD),
+                   ("phase inferred, role fixed", dict(KEYED, phase="inferred"), "phase and role are both", CMD),
+                   ("inferred on a row §7 fixes", dict(KEYED, phase="inferred", role="inferred"), "inferred only", CMD),
+                   ("a command §7 gives no row", KEYED, "gives a row", "/vuln"),
+                   ("a phase holding a line break", dict(KEYED, phase="planning\nid: X"), "phase is", CMD),
+                   ("a role holding a space", dict(KEYED, role="d ev"), "role is", CMD),
+                   ("a target_command mode-qualified", dict(KEYED, target_command="/document (keyed mode)"),
+                    "target_command is", CMD),
+                   ("a run_role not a string", dict(KEYED, run_role=5), "run_role is", CMD),
+                   ("report_only not a boolean", dict(KEYED, report_only="yes"), "report_only is", CMD),
+                   ("an entry_command holding a line break", dict(KEYED, entry_command="/design\nx"),
+                    "entry_command is", CMD),
+                   ("an entry_command naming another command", dict(KEYED, entry_command="/implement"),
+                    "entry_command is", CMD),
+                   ("a docs_repo_slug holding a slash", dict(KEYED, docs_repo_slug="acme/docs"),
+                    "docs_repo_slug is one path segment", CMD),
+                   ("a repo_slug of dots", dict(KEYED, repo_slug=".."), "repo_slug is one path segment", CMD))
+            for what, data, word, command in bad:
+                got = tc(r, env, cwd, data, command=command)
+                check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before
+                      and checkpoint(env["HOME"]) is None,
+                      "tc_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
+
+        def pins():
+            texts = {}
+            for name in sorted(set(lines.TAIL_SOURCES.values())):
+                with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
+                    texts[name] = fh.read()
+            cost = {k: v for k, v in lines.TAIL_T.items() if k.startswith("cost.")}
+            check(lines.tail_pins(texts) == [] and cost == {
+                "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds "
+                                      "this run's invocation",
+                "cost.lower-bound": "⚠ Cost estimate is a lower bound — <model-id> is unpriced (<reason>) and\n"
+                                    "accounts for the most tokens in this run; its cost is recorded as null and\n"
+                                    "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it.",
+                "cost.why-model": "absent from cost-prices.yaml",
+                "cost.why-fast": "no fast-mode rates for this model in cost-prices.yaml",
+                "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
+                "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml"},
+                  "tc_pins: the cost. templates are cost-emission's lines (%r, %r)" % (lines.tail_pins(texts), cost))
+
+        case("tc_transcript_typed", transcript_typed)
+        case("tc_transcript_skill", transcript_skill)
+        case("tc_transcript_newest", transcript_newest)
+        case("tc_transcript_quoted", transcript_quoted)
+        case("tc_transcript_cwd_field", transcript_cwd_field)
+        case("tc_transcript_none", transcript_none)
+        case("tc_measure_fails", measure_fails)
+        case("tc_labels_table", labels_table)
+        case("tc_infer", infer)
+        case("tc_entry_render", entry_render)
+        case("tc_dominance", dominance)
+        case("tc_tier1", tier1)
+        case("tc_window", window)
+        case("tc_docs", docs)
+        case("tc_security", security)
+        case("tc_pending", pending)
+        case("tc_report_only", report_only)
+        case("tc_checkpoint_always", checkpoint_always)
+        case("tc_pending_listed", pending_listed)
+        case("tc_write_fails", write_fails)
+        case("tc_no_session_writes", no_session_writes)
+        case("tc_prices", prices)
+        case("tc_input", input_)
+        case("tc_pins", pins)
+
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set
         file both name; and the session variable, never written with a $ where checks 5 and 9 would read it as one."""
@@ -16506,7 +17460,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, tail, tail_feedback, tail_followups, skill, selftest")
+               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -16587,7 +17541,8 @@ def selftest(groups=None):
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
-              ("tail_followups", scenarios_tail_followups), ("skill", scenarios_skill),
+              ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
+              ("skill", scenarios_skill),
               ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):

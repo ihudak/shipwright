@@ -22,15 +22,22 @@ the repository's, and every other file under ~/.claude/ -- the cost checkpoint a
 _write_local; both write through _apply, which nothing else calls. The run's state record is written through the
 state module (host.state). The run keeps what only it knows -- the maintenance report, which feedback entries to
 write, which follow-ups to offer and the user's answer to the preview, the pointer's body, the cost labels -- and
-passes it in its input; this module guesses none of it.
+passes it in its input; this module guesses none of it. Where the run passes cost-emission §7's inferred marker in
+place of the labels, tail cost applies that section's inference, which its §11 gives the emitter (labels).
 
 It imports nothing from specs-git.py, which hands member() a host (specs-git.py's _tail_host): its state and lines
 modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run, key_re,
-git_config and folder_kinds. Python standard library only; loaded by specs-git.py only for the tail subcommand.
+git_config, folder_kinds and session_cost, which loads session-cost.py as a module for tail cost to read its
+envelope markers; tail cost also runs session-cost.py, as a subprocess. Python standard library only; loaded by
+specs-git.py only for the tail subcommand.
 """
 
+import json
+import math
 import os
 import re
+import subprocess
+import sys
 import tempfile
 
 MEMBERS = ("maintenance", "feedback", "followups", "cost", "resume", "commit")
@@ -60,7 +67,7 @@ CALLS = {
 }
 
 # The calls member() runs; any other call of CALLS is a usage error naming it, once its input passes.
-BUILT = frozenset({"maintenance", "feedback", "followups"})
+BUILT = frozenset({"maintenance", "feedback", "followups", "cost"})
 
 # The input keys every call but maintenance and skip-cost takes, each required (True) or optional (False).
 COMMON = {"key": True, "folder": True, "level": False, "source": True, "plugin_version": True, "misrooted": False,
@@ -69,7 +76,9 @@ TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost
 # Each call's own input keys beyond the common ones, required (True) or optional (False).
 OWN = {"maintenance": {"agent": False},
        "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False},
-       "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False}}
+       "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False},
+       "cost": {"invocation": True, "entry_command": False, "phase": True, "role": True, "target_command": False,
+                "run_role": False, "report_only": False, "docs_repo_slug": False, "repo_slug": False}}
 AGENTS = ("impl-maintenance", "defect-reporter")
 LEVELS = ("brd", "prd", "epic")
 SOURCES = ("specs", "directory", "none")
@@ -100,6 +109,51 @@ FOLLOW_UPS = "follow-ups.md"
 # requirement's. Its key is held to addressing §1's grammar besides.
 SUFFIX_RE = re.compile(r"withdrawn: (\S+)/\[DD#[1-9][0-9]*\](?: \((?:requirement withdrawn|orphaned)\))?")
 
+# cost-emission §7's attribution table, command (its row name) -> (phase, role), None for a row whose labels §7
+# infers, which a caller marks inferred. tc_labels_table holds it to the reference's table.
+COST_LABELS = {
+    "/specify": ("specification", "pe"), "/update-spec": ("specification", "pe"), "/epics": ("epic-refinement", "pe"),
+    "/design": ("planning", "dev"), "/implement": ("implementation", "dev"), "/ready": ("readiness", "dev"),
+    "/document": ("documenting", "dev"), "/release-notes": None, "/idea": ("prd-creation", "pm"),
+    "/create-prd": ("prd-creation", "pm"), "/update-prd": ("prd-update", "pm"), "/create-ard": ("architecture", "pa"),
+    "/frames": None, "/conformance": None, "/scan": None, "/brd-intake": ("brd-to-prd", "pm"),
+    "/prd-ground": ("brd-to-prd", "pm"), "/brd-split": ("brd-to-prd", "pm"), "/brd-interview": ("brd-to-prd", "pm"),
+    "/brd-package": ("brd-to-prd", "pm"), "/brd-reconcile": ("brd-to-prd", "pm"), "/prd-proposal": ("proposal", "pm"),
+    "/brd-proposal": ("proposal", "pm"), "/prompt": None, "/feedback": None, "/prompt-brainstorm": None,
+    "/prompt-grill-me": None, "/diagnose-session": None, "/docs-brand": ("docs-scaffold", "dev"),
+    "/docs-init": ("docs-scaffold", "dev"), "/docs-audit": ("docs-audit", "dev"), "/docs-write": ("documenting", "dev"),
+    "/docs-verify": ("documenting", "dev"), "/docs-capture": ("documenting", "dev"),
+}
+INFERRED = "inferred"  # the marker cost-emission §11 takes in place of an inferred row's phase and role
+# §7's inferences, each branch's pair: /release-notes by whether a specification.md or design.md stands under the
+# PRD dir; /frames by the kind its folder's carrier asserts, brd alone giving brd-to-prd, every other kind and none
+# prd-creation; /conformance's role by where addressing §4.1 places its folder, its phase conformance and its role
+# n/a where no folder resolved; /scan's role, its phase security-audit, the run_role passed where it is dev or sec,
+# else n/a; and the n/a case, a target of n/a or one with nothing to inherit.
+RELEASE_NOTES = {False: ("prd-creation", "pm"), True: ("documenting", "dev")}
+FRAMES_BRD, FRAMES_OTHER = ("brd-to-prd", "pm"), ("prd-creation", "pm")
+CONFORMANCE_ROLES = {"epic": "dev", "prd": "pe", "brd": "pe"}
+SCAN_ROLES = ("dev", "sec")
+NO_PHASE = ("plugin-feedback", "n/a")
+# The rows whose labels §7 inherits from target_command: the four feedback commands and /diagnose-session.
+INHERITING = ("/prompt", "/feedback", "/prompt-brainstorm", "/prompt-grill-me", "/diagnose-session")
+SKILL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*")  # a command's name as the Skill tool and an envelope give it
+ENTRY_COMMAND_RE = re.compile(r"/[a-z][a-z0-9-]*(?: \([a-z0-9][a-z0-9 -]*\))?")  # /document (keyed mode)
+SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # a transcript's session id, which a path and a field take
+ARGS_OPEN, ARGS_CLOSE = "<command-args>", "</command-args>"  # an envelope's arguments, after its name
+MEASURE_TIMEOUT = 120  # seconds session-cost.py may run
+COST_TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
+# cost-emission §6.1's <reason> for each note it gives words to; unpriced-inference-geo:<value> takes cost.why-geo.
+WHY = {"unpriced-model": "cost.why-model", "unpriced-speed:fast": "cost.why-fast",
+       "unpriced-long-context": "cost.why-long"}
+GEO_NOTE = "unpriced-inference-geo:"
+COST_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z — ")  # §6's entry header
+FIELD_RE = re.compile(r"([a-z_]+):[ \t]*(.*?)[ \t]*")  # a top-level key: value line of an entry's yaml block
+# A plain YAML scalar an entry writes as it stands: a letter or <, then letters, digits and ._:/@+<>-, never ending in
+# ':'; and the words a YAML reader takes for another type. Any other value is written as a JSON string.
+PLAIN_RE = re.compile(r"[A-Za-z<](?:[A-Za-z0-9._:/@+<>-]*[A-Za-z0-9._/@+<>-])?")
+YAML_WORDS = frozenset(("null", "true", "false", "yes", "no", "on", "off", "y", "n"))
+
 
 def _usage(host, text):
     return host.not_run("usage: " + text)
@@ -120,7 +174,7 @@ def member(host, call, specs, command, started, data):
         raise _usage(host, "--command is /<name>, got %s" % command)
     if started is not None and not state.STARTED_RE.fullmatch(started):
         raise _usage(host, "--started takes the started stamp start returned, got %s" % started)
-    data = _validate(host, call, specs, data)
+    data = _validate(host, call, specs, data, command)
     if call not in BUILT:
         raise _usage(host, "tail %s is not built yet" % call)
     ctx = _context(host, specs, command, started)
@@ -182,16 +236,17 @@ def prd_dir(specs, folder, level):
     return os.path.dirname(path) if level == "epic" else path
 
 
-def _validate(host, call, specs, data):
-    """<data>, <call>'s input, checked (PD10) and returned as a copy holding each optional key's default: an unknown
-    key, a missing required key or a wrong type is a usage error. A call in TAKES_COMMON takes COMMON's keys: key, a
-    key of addressing §1's grammar or null; folder, a path absolute or relative to <specs>, or null, kept as its real
-    path, which must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there, the
-    PRD directory prd_dir gives; level, brd, prd, epic or null, required where folder is set; source, specs,
-    directory or none; plugin_version, a version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted,
-    a boolean, false where absent; misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone,
-    impl-maintenance or defect-reporter; feedback and followups take their own keys too (_feedback_input,
-    _followups_input)."""
+def _validate(host, call, specs, data, command=None):
+    """<data>, <call>'s input for a run of <command> (the --command; None where a test calls this alone), checked
+    (PD10) and returned as a copy holding each optional key's default: an unknown key, a missing required key or a
+    wrong type is a usage error. A call in TAKES_COMMON takes COMMON's keys: key, a key of addressing §1's grammar or
+    null; folder, a path absolute or relative to <specs>, or null, kept as its real path, which must lie under
+    realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there, the PRD directory prd_dir gives;
+    level, brd, prd, epic or null, required where folder is set; source, specs, directory or none; plugin_version, a
+    version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted, a boolean, false where absent;
+    misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
+    defect-reporter; feedback, followups and cost take their own keys too (_feedback_input, _followups_input,
+    _cost_input)."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
@@ -210,6 +265,8 @@ def _validate(host, call, specs, data):
         out.update(_feedback_input(host, out))
     if call == "followups":
         out.update(_followups_input(host, specs, out))
+    if call == "cost":
+        out.update(_cost_input(host, out, command))
     return out
 
 
@@ -278,11 +335,7 @@ def _feedback_input(host, data):
     if command is not None and not (isinstance(command, str) and (host.state.COMMAND_RE.fullmatch(command)
                                                                   or (named and command == "n/a"))):
         raise _usage(host, "command is /<name>%s, got %r" % (", or n/a" if named else "", command))
-    for k in ("docs_repo_slug", "repo_slug"):
-        v = data.get(k)
-        if v is not None and not (isinstance(v, str) and SEGMENT_RE.fullmatch(v) and v.strip(".")):
-            raise _usage(host, "%s is one path segment of letters, digits, '.', '_' and '-', not dots alone, or null, "
-                               "got %r" % (k, v))
+    slugs = _slugs(host, data)
     items = data["entries"]
     if not isinstance(items, list):
         raise _usage(host, "entries is a list, got %r" % (items,))
@@ -311,8 +364,18 @@ def _feedback_input(host, data):
                 raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, with no NUL, got %r"
                              % (n, k, item[k]))
         entries.append(dict(item, **{k: item[k].replace("\r\n", "\n").strip() for k in prose}))
-    return {"command": command, "docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug"),
-            "entries": entries}
+    return dict(slugs, command=command, entries=entries)
+
+
+def _slugs(host, data):
+    """<data>'s docs_repo_slug and repo_slug, each checked to be one path segment of letters, digits, '.', '_' and '-'
+    that is not dots alone, or null, which it is where absent."""
+    for k in ("docs_repo_slug", "repo_slug"):
+        v = data.get(k)
+        if v is not None and not (isinstance(v, str) and SEGMENT_RE.fullmatch(v) and v.strip(".")):
+            raise _usage(host, "%s is one path segment of letters, digits, '.', '_' and '-', not dots alone, or null, "
+                               "got %r" % (k, v))
+    return {"docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug")}
 
 
 def _followups_input(host, specs, data):
@@ -372,6 +435,54 @@ def _followups_input(host, specs, data):
         edits.append({"line": _one_line(host, w["line"], what + "'s line"), "suffix": suffix, "folder": folder,
                       "level": level})
     return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
+
+
+def _cost_input(host, data, command):
+    """tail cost's own keys of <data> checked (_validate) for a run of <command>, with their defaults. invocation, an
+    object holding skill, the command's name as an envelope and the Skill tool give it (SKILL_RE, no slash), and args,
+    a string, both only compared (resolve_transcript); phase and role, both inferred or neither, else cost-emission
+    §7's labels as the run passes them, each kebab-case, role n/a too; entry_command, the entry's command:, the
+    --command with a mode in parentheses after it or not, null (the --command) where absent; target_command, a row
+    name, /<name>, or n/a, and run_role, a string, each null where absent and only read by labels; report_only, a
+    boolean, false where absent; docs_repo_slug and repo_slug (_slugs). The --command, where given, must be a row of
+    §7's table (COST_LABELS), and inferred is taken only by a row §7 infers for."""
+    invocation = data["invocation"]
+    _keys(host, invocation, "invocation", ("skill", "args"), ())
+    if not (isinstance(invocation["skill"], str) and SKILL_RE.fullmatch(invocation["skill"])):
+        raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %r"
+                     % (invocation["skill"],))
+    if not isinstance(invocation["args"], str):
+        raise _usage(host, "invocation's args is a string, got %r" % (invocation["args"],))
+    phase, role = data["phase"], data["role"]
+    if (phase == INFERRED) != (role == INFERRED):
+        raise _usage(host, "phase and role are both inferred or neither, got %r and %r" % (phase, role))
+    if phase != INFERRED:
+        if not (isinstance(phase, str) and SLUG_RE.fullmatch(phase)):
+            raise _usage(host, "phase is a cost-emission §7 label, kebab-case, or inferred, got %r" % (phase,))
+        if not (isinstance(role, str) and (SLUG_RE.fullmatch(role) or role == "n/a")):
+            raise _usage(host, "role is a cost-emission §7 label, kebab-case or n/a, or inferred, got %r" % (role,))
+    if command is not None and command not in COST_LABELS:
+        raise _usage(host, "tail cost takes a --command cost-emission §7 gives a row, got %s" % command)
+    if command is not None and phase == INFERRED and COST_LABELS[command] is not None:
+        raise _usage(host, "phase and role are inferred only for a command cost-emission §7 infers them for, and %s's "
+                           "are %s and %s" % ((command,) + COST_LABELS[command]))
+    entry_command = data.get("entry_command")
+    if entry_command is not None and not (isinstance(entry_command, str) and ENTRY_COMMAND_RE.fullmatch(entry_command)
+                                          and (command is None or entry_command.split(" ")[0] == command)):
+        raise _usage(host, "entry_command is the --command, with a mode in parentheses after it or not, got %r"
+                     % (entry_command,))
+    target = data.get("target_command")
+    if target is not None and not (isinstance(target, str) and (host.state.COMMAND_RE.fullmatch(target)
+                                                                or target == "n/a")):
+        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got %r" % (target,))
+    run_role = data.get("run_role")
+    if run_role is not None and not isinstance(run_role, str):
+        raise _usage(host, "run_role is a string, or null, got %r" % (run_role,))
+    report_only = data.get("report_only", False)
+    if not isinstance(report_only, bool):
+        raise _usage(host, "report_only is true or false, got %r" % (report_only,))
+    return dict(_slugs(host, data), invocation=dict(invocation), entry_command=entry_command, target_command=target,
+                run_role=run_role, report_only=report_only)
 
 
 def _keys(host, obj, what, required, optional):
@@ -826,7 +937,545 @@ def _edit(text, items, withdrawals):
     return text, placed, skipped, ticked, missing
 
 
-_RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups}
+def _cost(ctx, data):
+    """tail cost, part I: cost-emission §11's steps for a run with no §13.1 deferred record. The input's report_only
+    makes the call report-only, its reason superseded, where the reason is not misrooted already (§8). The transcript
+    is resolved in the working directory (resolve_transcript); where none holds the invocation, it prints
+    cost.no-transcript, measures nothing and advances no checkpoint (§1). Else session-cost.py measures (_measure) --
+    a failure there is the error, nothing written -- and, once measured, the entry is built with labels and
+    render_cost_entry, §6.1's warning printed where it holds (_lower_bound), and the entry placed on the ladder
+    (_cost_tiers, _put_cost); on tier 1, the pending files are listed (_pending_files). Last, and in every tier, even
+    where a step after the measurement raised, the checkpoint is written (_checkpoint); one that cannot be is the
+    error. Returns path (the file holding the entry, else null), tier (prd, documentation, security, pending or
+    report-only; null where nothing was measured), entry (its text, the report a report-only run prints; null where
+    nothing was measured), measured, checkpoint (written or not-advanced), pending (on tier 1, each pending file
+    _pending_files lists; else []), failed ({path, error} of each file whose read or write failed) and paths."""
+    host = ctx["host"]
+    if data["report_only"] and ctx["reason"] != "misrooted":
+        ctx["report_only"], ctx["reason"] = True, "superseded"
+    out = {"report_only": ctx["report_only"], "reason": ctx["reason"], "path": None, "tier": None, "entry": None,
+           "measured": False, "checkpoint": "not-advanced", "pending": [], "failed": [], "paths": []}
+    cwd, home = os.getcwd(), os.path.expanduser("~")
+    found = resolve_transcript(cwd, home, data["invocation"], host)
+    if found is None:
+        ctx["print"].append(host.lines.fill("cost.no-transcript", {"<cwd-slug>": cwd_slug(cwd)}))
+        return out
+    now = host.stamp()
+    result, why = _measure(host, found, home, now)
+    if why is not None:
+        return dict(out, error=why)
+    out["measured"] = True
+    try:
+        prd = prd_dir(ctx["specs"], data["folder"], data["level"])
+        prd = prd if prd is not None and os.path.isdir(prd) else None
+        pair = labels(ctx["command"], data["phase"], data["role"], data, ctx["specs"], host)
+        fields = _cost_fields(ctx, data, result, pair, now, prd)
+        out["entry"] = render_cost_entry(fields, result["models"])
+        ctx["print"].extend(_lower_bound(host, result["models"]))
+        out.update(_put_cost(ctx, _cost_tiers(ctx, data, prd, found["sid8"], now[:10]), fields["prd"], fields["id"],
+                             out["entry"], found["sid8"]))
+        if out["tier"] == "prd":
+            out["pending"] = _pending_files(ctx, found["sid8"])
+    finally:  # §3: the checkpoint advances in every tier once measured
+        wrote = _checkpoint(home, found["session_id"], result["new_checkpoint"])
+        out["checkpoint"] = "written" if wrote["ok"] else "not-advanced"
+        if not wrote["ok"]:
+            out["error"] = "the cost checkpoint was not written: %s" % wrote["error"]
+    return out
+
+
+def cwd_slug(cwd):
+    """cost-emission §1's <cwd-slug>: <cwd> with every character outside [A-Za-z0-9] written -."""
+    return re.sub(r"[^A-Za-z0-9]", "-", cwd)
+
+
+def resolve_transcript(cwd, home, invocation, host):
+    """cost-emission §1's session artifacts of this run of <invocation> ({skill, args}) in the absolute <cwd>, under
+    <home>: {main, session_id, sid8, subagents}, or None where no transcript holds the invocation. The project
+    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there whose transcripts' cwd is
+    <cwd> (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
+    whose newest record invoking this run (_invokes) is the newest by its timestamp -- not the newest file, nor the
+    one written last -- the first in name order on a tie; session_id is its name less .jsonl, sid8 that id's first 8
+    characters, and subagents <project>/<session_id>/subagents/. session-cost.py, loaded through host.session_cost,
+    gives the envelope's markers and the timestamp parser; nothing here copies them."""
+    sc = host.session_cost()
+    projects = os.path.join(home, ".claude", "projects")
+    named = os.path.join(projects, cwd_slug(cwd))
+    best = None
+    for folder in ([named] if os.path.isdir(named) else _project_dirs(projects, cwd)):
+        for name in _listing(folder):
+            sid = name[:-len(".jsonl")] if name.endswith(".jsonl") else ""
+            if not SESSION_RE.fullmatch(sid) or not os.path.isfile(os.path.join(folder, name)):
+                continue
+            at = _newest_invocation(os.path.join(folder, name), invocation, sc)
+            if at is not None and (best is None or at > best[0]):
+                best = (at, folder, sid)
+    if best is None:
+        return None
+    _, folder, sid = best
+    return {"main": os.path.join(folder, sid + ".jsonl"), "session_id": sid, "sid8": sid[:8],
+            "subagents": os.path.join(folder, sid, "subagents")}
+
+
+def _listing(folder):
+    """The names in directory <folder>, sorted; [] where it cannot be listed."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return []
+
+
+def _project_dirs(projects, cwd):
+    """cost-emission §1's fallback where no directory takes the cwd's slug: each directory under <projects>, in name
+    order, holding a *.jsonl whose session's cwd -- the cwd field of its first record that has one -- is <cwd>, or an
+    absolute path to the same directory."""
+    return [folder for folder in (os.path.join(projects, n) for n in _listing(projects))
+            if os.path.isdir(folder) and any(_same_dir(_first_cwd(os.path.join(folder, n)), cwd)
+                                             for n in _listing(folder) if n.endswith(".jsonl"))]
+
+
+def _first_cwd(path):
+    """The cwd field of the first record of transcript <path> that holds one as a string, else None."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                if '"cwd"' not in raw:
+                    continue
+                try:
+                    obj = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(obj, dict) and isinstance(obj.get("cwd"), str):
+                    return obj["cwd"]
+    except OSError:
+        pass
+    return None
+
+
+def _same_dir(given, cwd):
+    """Whether <given>, a transcript's cwd, is <cwd>, or an absolute path to the same directory."""
+    if given is None or not os.path.isabs(given):
+        return False
+    try:
+        return given == cwd or os.path.samefile(given, cwd)
+    except OSError:
+        return False
+
+
+def _newest_invocation(path, invocation, sc):
+    """The newest timestamp, by session-cost.py's parse_ts, of a record of transcript <path> that invokes
+    <invocation> (_invokes), else None: a record with no timestamp it reads orders nothing, and a line that does not
+    name the skill is not parsed."""
+    newest = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                if invocation["skill"] not in raw:
+                    continue
+                try:
+                    obj = json.loads(raw)
+                except ValueError:
+                    continue
+                if _invokes(obj, invocation, sc):
+                    at = sc.parse_ts(obj.get("timestamp"))
+                    if at is not None and (newest is None or at > newest):
+                        newest = at
+    except OSError:
+        return None
+    return newest
+
+
+def _invokes(obj, invocation, sc):
+    """Whether transcript record <obj> invokes <invocation> (cost-emission §1): a user record whose text -- its string
+    content, or its text blocks joined -- opens, past leading whitespace, with session-cost.py's MARKER_OPEN or
+    MARKER_MSG, whose first <command-name> holds /<skill>, and whose <command-args>, from the first ARGS_OPEN to the
+    last ARGS_CLOSE, equals <args> once both are stripped; or an assistant record holding a tool_use block named Skill
+    whose input's skill is <skill> and whose args, "" where absent, equal <args> once both are stripped. An envelope
+    quoted anywhere but at the start of a user record's text is none."""
+    if not isinstance(obj, dict):
+        return False
+    msg = obj.get("message")
+    content = msg.get("content") if isinstance(msg, dict) else None
+    skill, args = invocation["skill"], invocation["args"].strip()
+    if obj.get("type") == "user":
+        if isinstance(content, list):
+            content = "".join(c["text"] for c in content
+                              if isinstance(c, dict) and c.get("type") == "text" and isinstance(c.get("text"), str))
+        if not isinstance(content, str):
+            return False
+        text = content.lstrip()
+        if not text.startswith((sc.MARKER_OPEN, sc.MARKER_MSG)):
+            return False
+        at = text.find(sc.MARKER_OPEN)
+        end = text.find(sc.MARKER_CLOSE, at + len(sc.MARKER_OPEN)) if at >= 0 else -1
+        if end < 0 or text[at + len(sc.MARKER_OPEN):end].strip() != "/" + skill:
+            return False
+        a, b = text.find(ARGS_OPEN), text.rfind(ARGS_CLOSE)
+        return 0 <= a and a + len(ARGS_OPEN) <= b and text[a + len(ARGS_OPEN):b].strip() == args
+    if obj.get("type") == "assistant" and isinstance(content, list):
+        for block in content:
+            if not (isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Skill"):
+                continue
+            given = block.get("input")
+            if isinstance(given, dict) and given.get("skill") == skill:
+                got = "" if given.get("args") is None else given["args"]
+                if isinstance(got, str) and got.strip() == args:
+                    return True
+    return False
+
+
+def _measure(host, found, home, now):
+    """session-cost.py (cost-emission §2), host.here's, run by the interpreter running this, as a subprocess with no
+    stdin, on <found>'s transcript and subagents directory, with the price table (_prices), this session's checkpoint
+    and status-line snapshot under <home>/.claude/dev-workflows/, and <now> as --now-ts, within MEASURE_TIMEOUT
+    seconds: (its JSON, None), or (None, why) where it could not run, did not finish, exited non-zero, or printed no
+    JSON of the shape tail cost reads (_measured)."""
+    sid = found["session_id"]
+    local = os.path.join(home, ".claude", "dev-workflows")
+    argv = [sys.executable, os.path.join(host.here, "session-cost.py"), "--transcript", found["main"],
+            "--subagents-dir", found["subagents"], "--prices", _prices(host),
+            "--checkpoint", os.path.join(local, "cost-state", sid + ".json"),
+            "--snapshot", os.path.join(local, "cost-snapshots", sid + ".json"), "--now-ts", now]
+    try:
+        r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           timeout=MEASURE_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None, "session-cost.py did not finish within %d s" % MEASURE_TIMEOUT
+    except OSError as e:
+        return None, "session-cost.py could not run: %s" % (e.strerror or type(e).__name__)
+    if r.returncode != 0:
+        said = r.stderr.decode("utf-8", "replace").strip().splitlines()
+        return None, "session-cost.py exited %d%s" % (r.returncode, ": " + " ".join(said[0].split()) if said else "")
+    try:
+        result = json.loads(r.stdout.decode("utf-8"))
+    except ValueError:
+        return None, "session-cost.py printed no JSON object"
+    why = _measured(result)
+    return (None, "session-cost.py's output " + why) if why else (result, None)
+
+
+def _prices(host):
+    """cost-emission §4's price table: $DEV_WORKFLOWS_COST_PRICES where it names a file, else the shipped one,
+    references/cost-prices.yaml beside host.here's directory. §4's middle rung, a repo-local cost-prices.yaml, names
+    no repository, so none is looked for."""
+    given = os.environ.get("DEV_WORKFLOWS_COST_PRICES")
+    if given and os.path.isfile(given):
+        return given
+    return os.path.normpath(os.path.join(host.here, "..", "references", "cost-prices.yaml"))
+
+
+def _number(v):
+    """A finite number, or None, as an entry writes it: as JSON writes it, null for None."""
+    return json.dumps(v)
+
+
+def _finite(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _measured(result):
+    """Why <result> is not session-cost.py's §2 JSON as tail cost reads it, else None: models, a list of objects each
+    holding model (a string), cost_usd (a finite number, or null with a note, as §6 says a null row carries), the four
+    token counts (finite numbers), and, where present, note (a string) and modifiers (a list of strings);
+    cost_computed_usd, duration_s and compactions, finite numbers; cost_statusline_usd, a finite number or null; and
+    new_checkpoint, an object."""
+    if not isinstance(result, dict):
+        return "is not an object"
+    models = result.get("models")
+    if not isinstance(models, list):
+        return "lacks models, a list"
+    for n, m in enumerate(models, 1):
+        if not (isinstance(m, dict) and isinstance(m.get("model"), str) and all(_finite(m.get(k)) for k in COST_TOKENS)
+                and (m.get("note") is None or isinstance(m["note"], str))
+                and (_finite(m.get("cost_usd")) or (m.get("cost_usd") is None and isinstance(m.get("note"), str)))
+                and (m.get("modifiers") is None or (isinstance(m["modifiers"], list)
+                                                    and all(isinstance(x, str) for x in m["modifiers"])))):
+            return "holds models row %d, not a model's row whose null cost carries its note" % n
+    for k in ("cost_computed_usd", "duration_s", "compactions"):
+        if not _finite(result.get(k)):
+            return "lacks %s, a finite number" % k
+    if not (result.get("cost_statusline_usd") is None or _finite(result["cost_statusline_usd"])):
+        return "holds a cost_statusline_usd that is neither a finite number nor null"
+    if not isinstance(result.get("new_checkpoint"), dict):
+        return "lacks new_checkpoint, an object"
+    return None
+
+
+def labels(row, phase, role, data, specs, host):
+    """cost-emission §7's (phase, role) for a run of <row>, a row name: <phase> and <role> as passed where they are a
+    fixed pair; else <row>'s inference, read off <data>, the validated input, and the tree under <specs> (_infer) --
+    the four feedback commands and /diagnose-session inheriting target_command's (_inherit). ValueError where <row>
+    has no inference."""
+    if (phase, role) != (INFERRED, INFERRED):
+        return phase, role
+    if row in INHERITING:
+        return _inherit(data.get("target_command"), data, specs, host)
+    return _infer(row, data, specs, host)
+
+
+def _infer(row, data, specs, host):
+    """§7's inference for <row>, an inferred row that inherits nothing: /release-notes by whether a specification.md or
+    design.md stands anywhere under the run's PRD dir (prd_dir) -- none, on a run with none; /frames by the kind the
+    carrier of the run's folder asserts (host.carrier), brd giving brd-to-prd, and every other kind, a folder with no
+    carrier and a run with no folder -- the refused run's branch -- prd-creation; /conformance by the run's level, the
+    folder's placement (CONFORMANCE_ROLES), its role n/a on a run with no folder; /scan by run_role, n/a where it is
+    neither dev nor sec."""
+    folder, level = data.get("folder"), data.get("level")
+    if row == "/release-notes":
+        prd = prd_dir(specs, folder, level)
+        return RELEASE_NOTES[prd is not None and _engineered(prd)]
+    if row == "/frames":
+        carried = host.carrier(folder) if folder is not None and os.path.isdir(folder) else None
+        return FRAMES_BRD if carried and carried[0] == "brd" else FRAMES_OTHER
+    if row == "/conformance":
+        return "conformance", (CONFORMANCE_ROLES.get(level) if folder is not None else None) or "n/a"
+    if row == "/scan":
+        return "security-audit", data.get("run_role") if data.get("run_role") in SCAN_ROLES else "n/a"
+    raise ValueError("labels: %s has no inference" % row)
+
+
+def _engineered(prd):
+    """Whether a specification.md or a design.md stands anywhere under directory <prd>: §7's /release-notes
+    discriminator."""
+    return any("specification.md" in files or "design.md" in files for _, _, files in os.walk(prd))
+
+
+def _inherit(target, data, specs, host):
+    """§7's labels a feedback command or /diagnose-session inherits from <target>, its target_command, one level
+    only: a fixed row's pair; /release-notes', /frames' and /conformance's inference (_infer) -- the n/a case for
+    /release-notes on a run whose PRD dir does not stand, and for /conformance on one with no folder, the refused run's
+    branch for /frames with none; security-audit and n/a for /scan, whose run_role no feedback command holds; and the
+    n/a case, plugin-feedback and n/a, for n/a, a command with no row, an inheriting row, and no target at all."""
+    if COST_LABELS.get(target) is not None:
+        return COST_LABELS[target]
+    if target == "/release-notes":
+        prd = prd_dir(specs, data.get("folder"), data.get("level"))
+        return _infer(target, data, specs, host) if prd is not None and os.path.isdir(prd) else NO_PHASE
+    if target == "/frames":
+        return _infer(target, data, specs, host)
+    if target == "/conformance":
+        return _infer(target, data, specs, host) if data.get("folder") is not None else NO_PHASE
+    if target == "/scan":
+        return "security-audit", "n/a"
+    return NO_PHASE
+
+
+def _cost_fields(ctx, data, result, pair, now, prd):
+    """The fields of this run's entry (render_cost_entry): date, the UTC instant <now>; command, entry_command, else
+    the --command; phase and role, <pair>; prd, the key the carrier of <prd>, the standing PRD dir, holds, else the
+    run's key where its folder is at level brd or prd, else n/a; epic, the run's key at level epic; id, PD12's <the
+    Epic key, else the PRD key, else NOKEY>-<the command's first word, slash dropped>-<date>, the first being the
+    run's key, else that PRD key; plugin_version; and session-cost.py's duration_s, cost_computed_usd,
+    cost_statusline_usd and compactions."""
+    command = data["entry_command"] or ctx["command"]
+    key, level = data["key"], data["level"]
+    carried = ctx["host"].carrier(prd) if prd is not None else None
+    prd_key = carried[1] if carried else key if level in ("brd", "prd") else None
+    return {"id": "%s-%s-%s" % (key or prd_key or "NOKEY", command.split(" ")[0][1:], now), "date": now,
+            "command": command, "phase": pair[0], "role": pair[1], "prd": prd_key or "n/a",
+            "epic": key if level == "epic" else None, "plugin_version": data["plugin_version"],
+            "duration_s": result["duration_s"], "cost_computed_usd": result["cost_computed_usd"],
+            "cost_statusline_usd": result["cost_statusline_usd"], "compactions": result["compactions"]}
+
+
+def render_cost_entry(fields, models):
+    """One entry as cost-emission §6's example lays it out: its header ## <date> — <command> — <phase>, then the
+    fenced yaml block of id, date, command, phase, role, prd, epic (only where <fields>' epic is not null),
+    plugin_version, duration_s, cost_computed_usd, cost_statusline_usd (only where not null), compactions (only where
+    above 0), and models, one row per model of <models> (_model_row), or [] where there is none. A number is written
+    as JSON writes it, null for a null; every other field as it stands, the input's shape checked, save a model's id,
+    note and modifiers, which come from a transcript (_scalar)."""
+    rows = ["id: %s" % fields["id"], "date: %s" % fields["date"], "command: %s" % fields["command"],
+            "phase: %s" % fields["phase"], "role: %s" % fields["role"], "prd: %s" % fields["prd"]]
+    if fields.get("epic") is not None:
+        rows.append("epic: %s" % fields["epic"])
+    rows += ["plugin_version: %s" % fields["plugin_version"], "duration_s: %s" % _number(fields["duration_s"]),
+             "cost_computed_usd: %s" % _number(fields["cost_computed_usd"])]
+    if fields.get("cost_statusline_usd") is not None:
+        rows.append("cost_statusline_usd: %s" % _number(fields["cost_statusline_usd"]))
+    if (fields.get("compactions") or 0) > 0:
+        rows.append("compactions: %s" % _number(fields["compactions"]))
+    rows += (["models:"] + ["  - {%s}" % _model_row(m) for m in models]) if models else ["models: []"]
+    return "## %s — %s — %s\n\n```yaml\n%s\n```\n" % (fields["date"], fields["command"], fields["phase"],
+                                                      "\n".join(rows))
+
+
+def _model_row(m):
+    """One model's row of §6's models, inside its braces: model, cost_usd, input_tokens, output_tokens,
+    cache_read_tokens and cache_write_tokens, then modifiers where the list is not empty, then note where there is
+    one."""
+    parts = ["model: " + _scalar(m["model"]), "cost_usd: " + _number(m["cost_usd"])]
+    parts += ["%s: %s" % (k, _number(m[k])) for k in COST_TOKENS]
+    if m.get("modifiers"):
+        parts.append("modifiers: [%s]" % ", ".join(_scalar(x) for x in m["modifiers"]))
+    if m.get("note") is not None:
+        parts.append("note: " + _scalar(m["note"]))
+    return ", ".join(parts)
+
+
+def _scalar(text):
+    """<text> as a YAML scalar: as it stands where PLAIN_RE holds it whole and it is none of YAML_WORDS, else a JSON
+    string, which a YAML reader takes as the same text -- so a comma, a brace, a line break or a word like null in a
+    value a transcript gave cannot change an entry's structure, nor a printed line's."""
+    return text if PLAIN_RE.fullmatch(text) and text.lower() not in YAML_WORDS else json.dumps(text)
+
+
+def _lower_bound(host, models):
+    """cost-emission §6.1's warning, the three lines cost.lower-bound holds, where a model of <models> priced null has
+    the largest token total of them all, a tie included, and that total is above 0: it names the first such model and
+    the reason its note gives (_reason). Else []."""
+    totals = [sum(m[k] for k in COST_TOKENS) for m in models]
+    top = max(totals, default=0)
+    for m, total in zip(models, totals):
+        if m["cost_usd"] is None and total == top and total > 0:
+            return host.lines.fill("cost.lower-bound", {"<model-id>": _scalar(m["model"]),
+                                                        "<reason>": _reason(host, m["note"])}).split("\n")
+    return []
+
+
+def _reason(host, note):
+    """§6.1's <reason> for a null row's <note>: the words §6.1 gives that note (WHY; cost.why-geo, with the residency,
+    for unpriced-inference-geo:<value>), else the note itself, which §6.1 gives none."""
+    if note in WHY:
+        return host.lines.fill(WHY[note], {})
+    if note.startswith(GEO_NOTE):
+        return host.lines.fill("cost.why-geo", {"<value>": _scalar(note[len(GEO_NOTE):])})
+    return _scalar(note)
+
+
+def _cost_tiers(ctx, data, prd, sid8, day):
+    """cost-emission §8's files for the entry, in the order its ladder tries them, each (tier, its path relative to
+    SPECS_PATH): tier 1, <prd>/dev-workflows/cost/<sid8>.md, where <prd>, the PRD dir, stands; then tier 2's one
+    branch for the run -- documentation/<docs_repo_slug>/dev-workflows/cost/<sid8>.md where the --command is one of
+    DOCS_COMMANDS and docs_repo_slug is set; for /scan with no key, security/<repo_slug>/dev-workflows/cost/<sid8>.md
+    where repo_slug is set, and no file where it is not, which leaves report-only; else the pending file,
+    dev-workflows-cost/pending-<day>-<sid8>.md (§9). Neither named branch falls to pending, whose entry would never
+    leave it. The ladder reads SPECS_PATH and never source: tier 3, a passed directory, is not built (PD7)."""
+    tiers = []
+    if prd is not None:
+        tiers.append(("prd", os.path.relpath(os.path.join(prd, "dev-workflows", "cost", sid8 + ".md"),
+                                             os.path.realpath(ctx["specs"]))))
+    if ctx["command"] in DOCS_COMMANDS and data["docs_repo_slug"] is not None:
+        tiers.append(("documentation", "documentation/%s/dev-workflows/cost/%s.md" % (data["docs_repo_slug"], sid8)))
+    elif ctx["command"] == "/scan" and data["key"] is None:
+        if data["repo_slug"] is not None:
+            tiers.append(("security", "security/%s/dev-workflows/cost/%s.md" % (data["repo_slug"], sid8)))
+    else:
+        tiers.append(("pending", "dev-workflows-cost/pending-%s-%s.md" % (day, sid8)))
+    return tiers
+
+
+def _put_cost(ctx, tiers, prd_key, eid, text, sid8):
+    """The entry <text>, its id <eid>, appended to the first file of <tiers> (_cost_tiers) that takes it, through
+    _write_entry, in the file's own line ends and one blank line after what it holds -- the file created, §6's
+    frontmatter first, where none stands or it is empty: type dev-workflows-cost, prd (<prd_key> in tier 1, n/a in
+    every other), and session <sid8>. A file that is a link, or that cannot be read or written, gives way to the next;
+    past the last, and on a report-only call, the entry is in the report alone. Returns path, tier, failed ({path,
+    error} of each file that failed) and paths."""
+    failed = []
+    out = {"path": None, "tier": "report-only", "failed": failed, "paths": []}
+    if ctx["report_only"]:
+        return out
+    for tier, rel in tiers:
+        path = _target(ctx, rel)[0]
+        cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, rel)
+        if why is not None:
+            failed.append({"path": path, "error": why})
+            continue
+        norm = (cur or "").replace("\r\n", "\n")
+        if not norm:  # no file, or an empty one: §6's frontmatter first
+            body = "---\ntype: dev-workflows-cost\nprd: %s\nsession: %s\n---\n\n%s" % (
+                prd_key if tier == "prd" else "n/a", sid8, text)
+        else:  # one blank line between what the file holds and the entry
+            body = ("" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n") + text
+        if cur and "\r\n" in cur:  # appended in the file's own line ends
+            body = body.replace("\n", "\r\n")
+        wrote = _write_entry(ctx, rel, eid, body, "create" if cur is None else "append")
+        if wrote["ok"]:
+            return dict(out, path=wrote["path"], tier=tier, paths=[wrote["path"]])
+        failed.append({"path": wrote["path"], "error": wrote["error"]})
+    return out
+
+
+def _pending_files(ctx, sid8):
+    """cost-emission §9's pending files, each dev-workflows-cost/pending-*.md under SPECS_PATH that is no link and can
+    be read, in name order, as {file, date, session, commands, total, preselected}: file, its path; date, its first
+    entry's; session, its frontmatter's; commands, each entry's command, in order; total, the sum of their finite
+    cost_computed_usd; and preselected, where its session is <sid8> and no entry of it is charged to plugin-feedback,
+    which a later keyed run in the session does not make that PRD's spend (§9)."""
+    out = []
+    for name in _listing(os.path.join(os.path.realpath(ctx["specs"]), "dev-workflows-cost")):
+        if not (name.startswith("pending-") and name.endswith(".md")):
+            continue
+        rel = "dev-workflows-cost/" + name
+        path = _target(ctx, rel)[0]
+        text = None if os.path.islink(path) else _read(ctx, rel)[0]
+        if text is None:
+            continue
+        entries, session, total = _cost_entries(text), _front_field(text, "session"), 0.0
+        for e in entries:
+            try:
+                spent = float(e.get("cost_computed_usd", ""))
+            except ValueError:
+                continue
+            total += spent if math.isfinite(spent) else 0.0
+        out.append({"file": path, "date": entries[0].get("date") if entries else None, "session": session,
+                    "commands": [e.get("command") for e in entries], "total": round(total, 4),
+                    "preselected": session == sid8 and not any(e.get("phase") == NO_PHASE[0] for e in entries)})
+    return out
+
+
+def _front_field(text, name):
+    """The value of <name> in the frontmatter that opens <text>, the block between its first two --- lines, else
+    None. Line ends LF or CRLF."""
+    rows = [row[:-1] if row.endswith("\r") else row for row in text.split("\n")]
+    if not rows or rows[0] != "---":
+        return None
+    for row in rows[1:]:
+        if row == "---":
+            break
+        found = FIELD_RE.fullmatch(row)
+        if found and found.group(1) == name:
+            return found.group(2)
+    return None
+
+
+def _cost_entries(text):
+    """The entries of a cost file's <text> (cost-emission §6), each a dict of the top-level key: value lines of the
+    yaml block that opens it -- the first line that is not blank after its header (COST_HEAD_RE), opening a fence
+    whose info string is yaml -- up to the fence's close or the next header, a key's first value kept. Line ends LF
+    or CRLF."""
+    rows = [row[:-1] if row.endswith("\r") else row for row in text.split("\n")]
+    entries, i = [], 0
+    while i < len(rows):
+        if not COST_HEAD_RE.match(rows[i]):
+            i += 1
+            continue
+        i += 1
+        while i < len(rows) and not rows[i].strip():
+            i += 1
+        fence = YAML_FENCE_RE.fullmatch(rows[i]) if i < len(rows) else None
+        if fence is None:
+            continue
+        close = re.compile(r"`{%d,}[ \t]*" % len(fence.group(1)))
+        fields, i = {}, i + 1
+        while i < len(rows) and not close.fullmatch(rows[i]) and not COST_HEAD_RE.match(rows[i]):
+            found = FIELD_RE.fullmatch(rows[i])
+            if found:
+                fields.setdefault(found.group(1), found.group(2))
+            i += 1
+        entries.append(fields)
+    return entries
+
+
+def _checkpoint(home, session_id, new):
+    """cost-emission §3's checkpoint: <new>, session-cost.py's new_checkpoint, written whole as JSON over
+    <home>/.claude/dev-workflows/cost-state/<session_id>.json through _write_local. Its {ok, path, error}."""
+    return _write_local(os.path.join(home, ".claude", "dev-workflows", "cost-state", session_id + ".json"),
+                        json.dumps(new), "replace")
+
+
+_RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups, "cost": _cost}
 
 
 def _apply(target, text, mode):

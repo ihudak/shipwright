@@ -8,8 +8,9 @@ and left_behind() renders addressing §3's left-behind line, whose repeated clau
 standard library only; loaded by specs-git.py only for the subcommands that need it.
 
 Each template in TAIL_T is, in the same way, the exact text of one line a tail call prints (specs_git_tail.py), of
-the reference its id's prefix names in TAIL_SOURCES; tail_pins() finds each one there, and fill() takes an id TAIL_T
-holds where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
+the reference its id's prefix names in TAIL_SOURCES -- save cost.lower-bound, the three lines of that reference's
+fenced block, which the call prints as three; tail_pins() finds each one there, and fill() takes an id TAIL_T holds
+where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
@@ -415,8 +416,9 @@ BLOCKS = ("g0", "g1", "g2")
 SOURCE_NAMES = {"srg": "specs-repo-git.md", "addressing": "addressing.md", "hygiene": "session-hygiene.md"}
 
 # The lines a tail call prints (specs_git_tail.py), each the exact text of one line of the reference its id's prefix
-# names in TAIL_SOURCES, its <…> placeholders and […] segments as that source writes them; tail_pins() finds each one
-# there. A call prints only these and T's env.changed; every other outcome is a field of its JSON.
+# names in TAIL_SOURCES -- cost.lower-bound, of three -- its <…> placeholders and […] segments as that source writes
+# them; tail_pins() finds each one there. A call prints only these and T's env.changed; every other outcome is a field
+# of its JSON.
 TAIL_T = {
     # feedback-emission §5 and §6 emit-auto: tail feedback's line for an emit-auto call with no entry to write.
     "fb.no-signal": "no plugin-facing signal — nothing persisted",
@@ -435,6 +437,19 @@ TAIL_T = {
     # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
     # rendering joined by "; ", as §8 joins them.
     "fu.written": "<N> follow-up(s) written to <file>",
+    # cost-emission §1's line where no transcript holds the run's invocation, printed by tail cost with the cwd's slug.
+    "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds this run's "
+                          "invocation",
+    # cost-emission §6.1's warning, its three lines as the fenced block writes them; tail cost prints each as a line.
+    "cost.lower-bound": "⚠ Cost estimate is a lower bound — <model-id> is unpriced (<reason>) and\n"
+                        "accounts for the most tokens in this run; its cost is recorded as null and\n"
+                        "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it.",
+    # §6.1's <reason>, the row's note in words, for each note it gives words to: pieces of cost.lower-bound, each put
+    # in its <reason>.
+    "cost.why-model": "absent from cost-prices.yaml",
+    "cost.why-fast": "no fast-mode rates for this model in cost-prices.yaml",
+    "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
+    "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
