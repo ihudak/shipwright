@@ -764,7 +764,7 @@ This phase performs all of them; it does not re-express any of them.
    coverage statement Phase 7 computes, so put the two outcomes to them, quoting what could not be
    read and from where:
    `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
-   The second answer ends the run on the same path Phase 3's two run-ending answers take: finish
+   The second answer ends the run on the same path Phase 3's three run-ending answers take: finish
    nothing, write no artifact, name the slice in the report. The first is an exclusion like any
    other, and Phase 3's rule applies to it unchanged — it is named in the final report and
    enumerated in the coverage statement, together with the reason it was excluded here rather than
@@ -1189,7 +1189,20 @@ enumerated with the basis that decided it, and that no artifact was written.
 **On a run the walk ended** — the operator answered "Price the slice first", "Re-price it first" or
 "Land it first" — the report is that walk plus the list of slices still to price and of slice
 proposals still to land, and it says plainly that no artifact
-was written and nothing was excluded; the rest of this list describes a run that reached Phase 8.
+was written and nothing was excluded.
+**On a run Phase 6 ended** — the operator answered *End the run* at Phase 6 step 1, over a slice
+whose figure could not be read — the report is the walk, as this section's first sentence lists
+it; the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held
+no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
+each included slice; the profile's `engagement_model`, whether the profile was read back, corrected
+or re-grilled, and any correction that moved a field the included slices were priced under, with
+the slices it affects; every slice step 1 excluded before that answer, with what could not be read
+and from where; and the slice the run ended over, quoting what could not be read and from where,
+with the re-pricing run the answer named. It says
+plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff —
+and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits
+it only in Phase 11's handoff, which an ended run never reaches.
+The rest of this list describes a run that reached Phase 8.
 Every run that prints this report, an ended one included, carries the emitter tail's lines at the end of this list — the
 feedback, follow-up and cost paths, or their skip lines, and the `Specs repo:` line.
 Otherwise:
