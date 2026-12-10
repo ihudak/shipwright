@@ -249,8 +249,8 @@ question is a lookup, there is nothing to control for. This is the same rule thi
 identifier against a known set, never parse one out of free text. It settles the four `[DG#n]`
 classes without appeal to what each one "asserts", which is the reading that gets them wrong:
 
-- **Class 1** — a frame shows a field no requirement asks for. A negative, and over the `inventory`
-  the caller **handed the agent**. Lookup, not search: **no control**.
+- **Class 1** — a frame shows a field no requirement asks for. A negative, and over the requirement
+  inventory the caller **handed the agent**. Lookup, not search: **no control**.
 - **Class 2** — a requirement asks for a field no frame shows. A negative over the **frame set**,
   which is read rather than enumerated — the field may be there in a detail view this export does not
   carry, named differently, or shown in a legend. That is a search, and it is the one design class

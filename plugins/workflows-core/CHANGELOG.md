@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.17] — 2026-12-09
+
+LB10, its share in this plugin (`docs/superpowers/specs/2026-12-08-lb10-large-prd-ground-runs-design.md`, D4). **What changes for you.** Nothing a run does: two references now say what `product-workflows` 3.99.0's `/product-workflows:prd-ground` does. The run folder's `blind` area names the one kind of file, beside its own result path, that a command may hand a blind dispatch's agent — a file under `scratch/` that the command names in the dispatch's input and attaches, holding nothing a dispatch returned nor anything taken from one, as `/prd-ground`'s claim-list files hold the requirements' ids and text alone; and `grounding-format`'s design class 1 no longer names an `inventory` input, which the design grounder and the verifier now take as files.
+
+### Changed
+
+- **`references/run-folder.md` §4, *its area***: the command handed a `blind` dispatch's agent "its own result path and nothing else of the folder"; it now says so save a file under `scratch/` that the command names in the dispatch's input and attaches, and that holds nothing a dispatch returned, nor anything taken from one, naming `/prd-ground`'s claim-list files as such files. The input still names no file under `main/`.
+- **`references/grounding-format.md` §6.3, class 1**: a negative "over the requirement inventory the caller handed the agent", where it named the `inventory` input, which `product-workflows` 3.99.0's `design-grounder` and `grounding-verifier` take as `inventory_paths`, the claim-list files.
+
+Released with `product-workflows` 3.99.0, whose `/prd-ground` attaches the claim-list files to its blind dispatches; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.16] — 2026-12-09
 
 SH-AT, the resume pointer dates a record by its instant (`docs/superpowers/specs/2026-12-08-sh-at-record-instants-design.md`, approach A). **What changes for you.** A resume pointer carries an item asking for a command to run until a record that command writes is later than the item's waiting datetime. An `implementation.md` block and a `_conformance.md` record were dated by their heading's or `Run:` line's day and, on the waiting datetime's own day, by the `author-time` of the commit `git blame` names, so an item stayed carried where that record was not committed yet, sat on a session branch, reached the default branch by a squash on a later day, or came from a run that crossed midnight UTC. Each of the two records now carries an instant — an `implementation.md` block's `at:`, a conformance record's `At:` — and the pointer compares it with the waiting datetime in UTC, with no git call, so those items are settled once the record is later. A record with no instant, or one whose comparison cannot read the waiting datetime, is dated as before.
