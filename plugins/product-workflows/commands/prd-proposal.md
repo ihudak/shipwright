@@ -1071,7 +1071,7 @@ reasons applied** — the tier, or `--no-brief` — and, where a prior brief is 
 newly written proposal, that it describes the archived revision and not this one; whether this run was
 a revision, the archived paths, and whether `--redo` discarded the anchor; **the `priced-against` record** — stamped, and every input Phase 7's `check` found moved during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the `--baseline` path where
 one was given, cited as the operator gave it; the profile's `engagement_model` and whether the profile
-was read back, corrected or re-grilled; the pre-lint findings; the `proposal-reviewer` verdict with
+was read back, corrected, re-grilled, or grilled because none was on disk; the pre-lint findings; the `proposal-reviewer` verdict with
 the triage line per `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified
 findings, every dismissal with its reason and any settle prompt's answer; resolved model routing (+ any Opus gate or degradation, or `Model routing: bypassed — enforced <id> (flag|env)` in its place wherever `run_flags.enforced_model` is set, per `workflows-core:model-routing/classification` §10 — no gate or degradation applies); the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line), follow-up and cost paths (or, under `--skip-costs`, the `Session cost: …` line), with the cost line
 labelled as **model spend in USD, a different quantity from the hours above**; the

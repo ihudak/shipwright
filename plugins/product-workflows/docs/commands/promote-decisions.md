@@ -13,7 +13,7 @@ The product architect, after [`/harvest-decisions`](harvest-decisions.md) has bu
 ```
 
 - `--reconsider` proposes records marked `declined` or `rejected` again.
-- `--max <n>` caps each shortlist (default 10).
+- `--max <n>` caps each shortlist (default 10). `<n>` is a positive integer written in digits alone: a `--max` with no value, or with any other value — zero, a signed number, a fraction, a word — stops the run with `PROMOTE_BAD_MAX` before anything is written.
 - Run flags: `--skip-feedback` and `--enforce-model`. The command emits no cost entry, so `--skip-costs` does not apply.
 
 ## How it runs
