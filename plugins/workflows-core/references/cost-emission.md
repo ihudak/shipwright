@@ -235,7 +235,7 @@ every rate explicitly for that reason; the transcript's `ephemeral_5m` / `epheme
 pricing be exact, and a message without the split prices
 `cache_creation_input_tokens` at the 5m rate.
 
-**Resolution order (first found wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
+**Resolution order (the first that is a readable file wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
 the shipped `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`; there is no
 other place, and a `cost-prices.yaml` dropped into a repository is read by nothing. The shipped rates are the
 standard first-party Claude API prices (from Anthropic's pricing page) for every

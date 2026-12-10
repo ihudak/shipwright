@@ -98,7 +98,7 @@ Until that pull request merges, your specs checkout shows those files as modifie
 
 **Resolution.** First-found-wins, two tiers: `$DEV_WORKFLOWS_COST_PRICES` (a path) → the bundled `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`. Whichever file resolves must carry a top-level `models:` map keyed by model id — a file missing that wrapper, override or default, prices every model as `cost_usd: null` rather than raising an error.
 
-**When unset.** Resolution falls straight through to the bundled default; a `cost-prices.yaml` placed in a repository is read by nothing. Of the variables the family itself defines, this is the one most users never touch.
+**When unset.** Resolution falls straight through to the bundled default; a `cost-prices.yaml` dropped into a repository is read by nothing. Of the variables the family itself defines, this is the one most users never touch.
 
 **When it points somewhere unreadable.** Treated the same as "not set at this tier" — resolution continues to the bundled table rather than failing the run.
 
