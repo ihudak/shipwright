@@ -1234,7 +1234,7 @@ def selftest():
                 try:
                     fn()
                     results.append("PASS " + name)
-                except Exception as e:  # AssertionError or anything unexpected
+                except (Exception, SystemExit) as e:  # AssertionError, an argparse exit or anything unexpected
                     failures.append(name)
                     results.append("FAIL %s: %s: %s" % (name, type(e).__name__, e))
                 return fn

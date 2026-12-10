@@ -764,7 +764,7 @@ This phase performs all of them; it does not re-express any of them.
    coverage statement Phase 7 computes, so put the two outcomes to them, quoting what could not be
    read and from where:
    `choices: ["Exclude it, and disclose the exclusion in the coverage statement", "End the run — re-price it with /product-workflows:prd-proposal <SLICE-KEY>, then re-run the umbrella"]`
-   The second answer ends the run on the same path Phase 3's two run-ending answers take: finish
+   The second answer ends the run on the same path Phase 3's three run-ending answers take: finish
    nothing, write no artifact, name the slice in the report. The first is an exclusion like any
    other, and Phase 3's rule applies to it unchanged — it is named in the final report and
    enumerated in the coverage statement, together with the reason it was excluded here rather than
@@ -1150,7 +1150,8 @@ either: that is the gate working. The one exception is a halt on a tool the ai-c
    Surface the persisted path (or "no plugin-facing signal — nothing persisted").
 3. **Emit follow-up tasks.** Invoke `Skill(skill: "workflows-core:reference", args: "followup-emission")`
    and execute its steps inline over this run's qualifying follow-ups — every slice the walk
-   recommended pricing or re-running, every slice excluded from the roll-up, and every de-duplication
+   recommended pricing or re-running, every slice the walk recommended landing, the slice a Phase 6
+   *End the run* answer ended the run over, every slice excluded from the roll-up, and every de-duplication
    flag the operator left as two pieces of work against the run's own reading, each of which is work
    somebody has to do outside this run. Filter with the reference's §6 predicate, resolve the write
    target via its §2 ladder, dedupe per §5, and preview + confirm per §7. ADDITIVE: the same items
@@ -1189,9 +1190,26 @@ enumerated with the basis that decided it, and that no artifact was written.
 **On a run the walk ended** — the operator answered "Price the slice first", "Re-price it first" or
 "Land it first" — the report is that walk plus the list of slices still to price and of slice
 proposals still to land, and it says plainly that no artifact
-was written and nothing was excluded; the rest of this list describes a run that reached Phase 8.
-Every run that prints this report, an ended one included, carries the emitter tail's lines at the end of this list — the
-feedback, follow-up and cost paths, or their skip lines, and the `Specs repo:` line.
+was written and that answer excluded nothing.
+**On a run Phase 6 ended** — the operator answered *End the run* at Phase 6 step 1, over a slice
+whose figure could not be read — the report is the walk, as this section's first sentence lists
+it; the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held
+no umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for
+each included slice; the profile's `engagement_model`, whether the profile was read back, corrected,
+re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with
+the slices it affects; every slice step 1 excluded before that answer, with what could not be read
+and from where; and the slice the run ended over, quoting what could not be read and from where,
+with the re-pricing run the answer named. It says
+plainly that no umbrella artifact was written — no `proposal.md`, no brief, no archive, no handoff —
+and, where Phase 5 wrote the profile, that it stays written and uncommitted, since this run commits
+it only in Phase 11's handoff, which an ended run never reaches.
+The rest of this list describes a run that reached Phase 8.
+Every run that prints this report, an ended one included, carries at the end of this list the
+resolved model routing, with any Opus gate override or degradation, or
+`Model routing: bypassed — enforced <id> (flag|env)` in its place wherever `run_flags.enforced_model`
+is set; the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run
+(`workflows-core:run-flags` §6); and the emitter tail's lines — the feedback, follow-up and cost
+paths, or their skip lines, and the `Specs repo:` line.
 Otherwise:
 the umbrella check's verdict at Phase 2 with every reason it printed, or that the folder held no
 umbrella yet; every `Landed copy:` line Phases 3 and 5 printed; the `require-on-main` return for each included slice; **the umbrella's readiness tier, the slice that
@@ -1211,8 +1229,8 @@ and, when it was not, which of the two reasons applied** — the tier, or `--no-
 prior brief is left standing beside a newly written umbrella, that it describes the archived revision
 and not this one; whether this run was a revision, the archived paths, and whether `--redo` discarded
 the anchor; the `priced-against` record — stamped, with every input Phase 8's `check` found moved
-during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected or
-re-grilled, and any correction that moved a field the included slices were priced under, with the
+during the run, or that none did, and any pre-lint or post-triage re-stamp that wrote; the profile's `engagement_model`, whether the profile was read back, corrected,
+re-grilled, or grilled because none was on disk, and any correction that moved a field the included slices were priced under, with the
 slices it affects; the pre-lint findings; the `proposal-reviewer` verdict with the triage line per
 `workflows-core:finding-triage` § Reporting — the counts, survivors, unverified findings, every
 dismissal with its reason and any settle prompt's answer — and every survivor whose location was a
