@@ -469,11 +469,16 @@ file not under <root>/internal/ (internal/ where --root is .). A whole token is 
 ASCII whitespace, a quote, (, ), [, ], {, }, a comma and a colon, or, on one line, what lies between a ( and the next ),
 or between a quote and the next of the same quote -- a form's own delimiters -- so that a reference holding a space, or
 another of those characters, is found between them alone: [Start](Getting started.md) holds Getting started.md, and (a b
-c.md) holds no b c.md. A page's references, by row: under pages, summary and jupyter-toc, its path relative to --file's
-directory, where it lies under it; under jekyll-data, /<p>/ and /<p>.html, <p> its path relative to --root without its
-extension; under sidebars-json, its doc id, that <p>; under profile, every row's forms; and under nav-config, those
-and its path relative to --root -- each path, relative to the file's directory or to --root, tried as it is and without
-its extension, each with and without a leading ./. sibling names the first page, in the listing's order, whose reference
+c.md) holds no b c.md. In a file whose name ends .json, a whole token is instead a string that is an element of an
+array and stands alone on its line, the line one string literal and a comma or none, as nav-added reads a line -- the
+one form beside which nav-added holds an added entry -- so that a reference that is an object's key or value, as in
+{"type": "doc", "id": "<p>"} or {"title": "A", "url": "/<p>/"}, or that shares its line with another token, as in a
+list written on one line, is no sibling, and a file holding no other is no target. A page's references, by row:
+under pages, summary and jupyter-toc, its path relative to --file's directory, where it lies under it; under
+jekyll-data, /<p>/ and /<p>.html, <p> its path relative to --root without its extension; under sidebars-json, its doc
+id, that <p>; under profile, every row's forms; and under nav-config, those and its path relative to --root -- each
+path, relative to the file's directory or to --root, tried as it is and without its extension, each with and without a
+leading ./. sibling names the first page, in the listing's order, whose reference
 the file holds, by its path relative to --repo.
 
 nav-added holds a write to a navigation file to exactly one entry of the row's form, inside the list of a sibling's
@@ -654,39 +659,39 @@ naming <base> and not origin/<base>, where refs/remotes/origin/<base> resolves -
 and stops a run named for it. A base whose why is backlog or git stops --next and --batch, and is named at the consent
 of a run named for a unit; a base in dropped is named. A ref counted in more holds moves unknown, and one counted in
 records.unread records unknown: never read as moving nothing or as holding none. export exiting 3 leaves that commit
-unread, and exiting anything else but 0
--- a 4 among them -- is a stop; either way a partial --out is the caller's to remove with its scratch. edit exiting 3 or
-4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the caller restores the
-backlog from the copy it took before the edit, where finish-and-handoff.md section 6.4 step 4's tests let a restore
-through -- no symbolic link at the backlog or on its path, nothing there that is no regular file, and no second name for
-it -- else leaves it as it stands and names it, its copy kept: the one exit on which a caller restores it after a
-failed write. edit exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the
-read-back and the blocked undo after a write among them, an exit 2 before any write, and a crash: restoring there could
-overwrite another writer's change, and leaving it is the side that cannot destroy one. No caller reads stderr's line to
-decide anything. A walk verb exiting 4 or 5 is read as exiting 2. walk-check and id-class exiting anything but 0 is a
-stop, never a skip: never read as in shape or in class. walk-stamp, walk-record, walk-new and walk-append exiting 3
-wrote nothing, and exiting anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's
-line says, since no copy of a walkthrough is taken and no undo is made. walk-check --record's form out, like its shape
-out, is a record the caller refuses and never copies, and the caller reads role_in_roles and covers only where the form
-is written, the one place they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it
-was, never replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as
-it was, its record-form a record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or
-record-step, left the record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop,
-never a skip: never read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to
-refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as
-the walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
-refused: never as written, as a role among the roles, or as covered. A capture whose entry reads image_kind none, or
-whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
-never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it. nav-test
-exiting anything but 0, or printing anything but target true, is no target, never read as one; nav-added exiting
-anything but 0, or printing anything but held true, is a refused write, the file restored from the caller's copy
-where finish-and-handoff.md section 6.4 step 4's tests let a restore through, else left as it stands and named, its
-copy kept, never read as held.
+unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way a partial --out is the caller's to
+remove with its scratch. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and
+stops the run, and the caller restores the backlog from the copy it took before the edit, where finish-and-handoff.md
+section 6.4 step 4's tests let a restore through -- no symbolic link at the backlog or on its path, nothing there that
+is no regular file, and no second name for it -- else leaves it as it stands and names it, its copy kept: the one exit
+on which a caller restores it after a failed write. edit exiting 2 ends the unit and stops the run, and leaves the
+backlog as it is, to be compared with that copy -- the read-back and the blocked undo after a write among them, an exit
+2 before any write, and a crash: restoring there could overwrite another writer's change, and leaving it is the side
+that cannot destroy one. No caller reads stderr's line to decide anything. A walk verb exiting 4 or 5 is read as exiting
+2. walk-check and id-class exiting anything but 0 is a stop, never a skip: never read as in shape or in class.
+walk-stamp, walk-record, walk-new and walk-append exiting 3 wrote nothing, and exiting anything else but 0 stop the run,
+the walkthrough's state taken as unknown, whatever stderr's line says, since no copy of a walkthrough is taken and no
+undo is made. walk-check --record's form out, like its shape out, is a record the caller refuses and never copies, and
+the caller reads role_in_roles and covers only where the form is written, the one place they are printed. walk-new
+--record exiting 3, exists, leaves the record that stands as it was, never replaced. walk-new exiting 3, record-absent,
+record-form or record-step, wrote nothing and left the record as it was, its record-form a record to refuse, as
+walk-append --record's is. align exiting 3, record-absent, record-form or record-step, left the record as it was, its
+record-form a record to refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
+walk-append --record exiting 3 wrote nothing -- record-form being a record to refuse, as walk-check --record's form out
+is -- and exiting anything else but 0 leaves the record's state unknown, as the walkthrough's is. A caller that passed
+--roles or --covers and finds no form, or its key absent, reads the record as refused: never as written, as a role among
+the roles, or as covered. A capture whose entry reads image_kind none, or whose slot is outside its class, holds no
+image a caller uses; one whose entry reads url holds a URL by shape alone, never backlog-run.md section 11's URL, and a
+caller holds it to that URL before any page references it. nav-test exiting anything but 0, or printing anything but
+target true, is no target, never read as one; nav-added exiting anything but 0, or printing anything but held true, is a
+refused write, the file restored from the caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a
+restore through, else left as it stands and named, its copy kept, never read as held.
 
 Python standard library only.
 """
 
 import argparse
+import bisect
 import contextlib
 import errno
 import hashlib
@@ -748,6 +753,9 @@ NAV_BOUND = " \t\n\r\f\v\"'()[]{},:"  # what bounds a whole token, besides the t
 NAV_BOUND_RE = re.compile("[" + re.escape(NAV_BOUND) + "]+")
 # A token between a form's own delimiters, on one line: a link target's parentheses, or a quoted scalar's quotes.
 NAV_DELIMITED_RE = re.compile(r"\(([^()\n]*)\)|\"([^\"\n]*)\"|'([^'\n]*)'")
+# The tokens of a JSON text _nav_json_whole has read: a string, a structural character, or a run of anything else --
+# a number, true, false or null -- the whitespace between them passed over (_nav_json_tokens).
+NAV_JSON_TOKEN_RE = re.compile(r"\"(?:[^\"\\]|\\.)*\"|[\[\]{}:,]|[^\s\[\]{}:,\"]+")
 NAV_DENY = ("hooks", "plugins", "markdown_extensions", "theme", "INHERIT")  # R8's denylist, under nav-config
 NAV_KEY_RE = re.compile(r"(.*?):(?:[ \t]|\Z)")
 # A plain key YAML may read as other than a string -- a null, a boolean, a number, a date, or a symbol a reader of
@@ -4903,6 +4911,34 @@ def _nav_tokens(text):
     return tokens
 
 
+def _nav_json_tokens(text):
+    """A .json file's tokens for the sibling test (F4-D3 test 4, as amended by the controller's ruling on the batch 2
+    final fix wave, concern 3): each string that is an element of an array and stands alone on its line -- the line,
+    as nav-added reads one (_nav_text_of), one string literal and a comma or none (_nav_json_literal) -- the one form
+    beside which nav-added holds an added entry. A string that is an object's key or value, or shares its line with
+    another token, is none, so a file whose entries are objects, or whose lists are written on one line, holds no
+    sibling, and is no target rather than a target every write to which is refused. `text` is one JSON value as
+    _nav_json_whole reads it, nav-test's form test having passed it, so its tokens are read without a check of their
+    order: each string's container is the innermost [ or { still open before it."""
+    texts = [_nav_text_of(line) for line in _nav_lines(text.encode("utf-8"))]
+    breaks = [i for i, c in enumerate(text) if c == "\n"]
+    stack, rows = [], set()
+    for m in NAV_JSON_TOKEN_RE.finditer(text):
+        t = m.group(0)
+        if t in ("[", "{"):
+            stack.append(t)
+        elif t in ("]", "}"):
+            stack.pop()
+        elif t[0] == "\"" and stack and stack[-1] == "[":
+            rows.add(bisect.bisect_left(breaks, m.start()))
+    tokens = set()
+    for i in rows:
+        value = _nav_json_literal(texts[i]) if i < len(texts) and texts[i] is not None else None
+        if value is not None:
+            tokens.add(value)
+    return tokens
+
+
 def _nav_pages(top, root, page, file, index):
     """The pages git tracks under `root`, in `git ls-files`' order: each a tracked path ending .md or .mdx, in the
     relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
@@ -4927,8 +4963,9 @@ def _nav_pages(top, root, page, file, index):
 
 def _nav_sibling(top, file, page, root, row, text):
     """F4-D3 test 4: the first page _nav_pages gives, index pages left out, one of whose forms under `row` is a whole
-    token of `text` (_nav_tokens); None where none is."""
-    tokens = _nav_tokens(text)
+    token of `text` (_nav_tokens), or, in a file whose name ends .json, one of _nav_json_tokens' strings; None where
+    none is."""
+    tokens = _nav_json_tokens(text) if file.endswith(".json") else _nav_tokens(text)
     for q in _nav_pages(top, root, page, file, False):
         if any(form in tokens for _, form in _nav_forms(q, file, root, row)):
             return q
@@ -13678,6 +13715,49 @@ def case_nav_test_json_whole(tmp):
         "a .yml file is read as no JSON")
 
 
+DOCUSAURUS_OBJECTS = ('{\n  "docs": [\n    {\n      "type": "category",\n      "label": "Guides",\n      "items": [\n'
+                      '        {"type": "doc", "id": "guides/foo"},\n        {"type": "doc", "id": "a"}\n      ]\n'
+                      '    }\n  ]\n}\n')
+
+
+def case_nav_test_json_objects_no_sibling(tmp):
+    """Test 4 in a .json file (the controller's ruling on the batch 2 final fix wave, concern 3): a Docusaurus file
+    whose doc ids sit only in {"type": "doc", "id": ...} objects gives sibling under sidebars-json, and a file of
+    {"title", "url"} entries gives sibling under profile, since nav-added holds an entry beside no object; the
+    Docusaurus file with one doc id a string in its category's items array is a target, and an entry added before that
+    string is held."""
+    top = _nav_repo(tmp, dict(NAV_PAGES, **{"website/sidebars.json": DOCUSAURUS_OBJECTS,
+                                             "data/nav.json": '[\n  {"title": "A", "url": "/a/"},\n'
+                                                              '  {"title": "About", "url": "/about/"}\n]\n'}))
+    args = ("docs/guides/new.md", "docs", "sidebars-json")
+    _eq(_nav_test(top, "website/sidebars.json", *args), _no_target("sibling"), "doc ids in objects alone")
+    _eq(_nav_test(top, "data/nav.json", "docs/c.md", "docs", "profile"), _no_target("sibling"),
+        "title and url objects under profile")
+    one = DOCUSAURUS_OBJECTS.replace('        {"type": "doc", "id": "guides/foo"},\n', '        "guides/foo",\n')
+    _nav_put(top, "website/sidebars.json", one)
+    _eq(_nav_test(top, "website/sidebars.json", *args), _target("docs/guides/foo.md"), "one doc id a string in items")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", one,
+                   one.replace('        "guides/foo",\n', '        "guides/new",\n        "guides/foo",\n'), *args),
+        _held(7, 7), "an entry added before the string doc id, held")
+
+
+def case_nav_test_json_string_alone(tmp):
+    """Test 4 in a .json file takes a string only where it is an array's element alone on its line, as nav-added
+    reads a line: a list written on one line, two elements on one line, a key alone on its line before its colon, and
+    a value alone on its line after its key each give sibling; the same reference as an array's element alone on its
+    line is a target, in LF and in CRLF, and so is one written with an escaped /, read as the string it is."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    args = ("docs/guides/new.md", "docs", "sidebars-json")
+    for text in ('{"docs": ["guides/foo", "a"]}\n', '[\n  "guides/foo", "a"\n]\n', '{\n  "guides/foo"\n  : 1\n}\n',
+                 '{\n  "id":\n    "guides/foo"\n}\n'):
+        _nav_put(top, "website/sidebars.json", text)
+        _eq(_nav_test(top, "website/sidebars.json", *args), _no_target("sibling"), repr(text))
+    for text in ('{\n  "docs": [\n    "guides/foo"\n  ]\n}\n',
+                 '{\r\n  "docs": [\r\n    "guides/foo",\r\n    "x"\r\n  ]\r\n}\r\n', '[\n  "guides\\/foo"\n]\n'):
+        _nav_put(top, "website/sidebars.json", text)
+        _eq(_nav_test(top, "website/sidebars.json", *args), _target("docs/guides/foo.md"), repr(text))
+
+
 # The pages the nav-added cases' siblings name, under the content roots docs, src and book, and at the top.
 NAV_PAGES = {"docs/index.md": "# Home\n", "docs/a.md": "# A\n", "docs/about.md": "# About\n",
              "docs/guides/intro.md": "# Intro\n", "docs/guides/foo.md": "# Foo\n", "src/guides/foo.md": "# Foo\n",
@@ -14224,8 +14304,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused, case_nav_test_ci_host_refused,
          case_nav_test_dot_segment_refused, case_nav_test_form_refused, case_nav_test_place_refused,
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
-         case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_added_one_run_held,
-         case_nav_added_trailing_comma_held, case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
+         case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_test_json_objects_no_sibling,
+         case_nav_test_json_string_alone, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
+         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held)
 
