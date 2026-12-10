@@ -77,14 +77,16 @@ VERSION_RE = re.compile(r"[A-Za-z0-9.+_-]+")  # plugin_version, which an entry w
 # feedback-emission §6's five entry points, each with the origin §1 gives its entries.
 ORIGINS = {"emit-auto": "auto", "emit-bugs": "auto", "emit-block": "auto", "emit-manual": "manual",
            "emit-prompt": "prompt"}
-# feedback-emission §1's category vocabulary and impacts, which tf_vocab holds to the reference.
+# feedback-emission §1's category vocabulary, which a run reuses first and may extend with a kebab-case value of its
+# own (§1: "controlled, extensible, reuse-first"), so the input is held to its shape and never to this list; and the
+# impacts, a closed set. tf_vocab holds both to the reference.
 CATEGORIES = ("missing-capability", "wrong-output", "ambiguous-prompt", "missing-reference-doc", "model-routing",
               "manual-workaround", "false-positive", "docs-ux", "environment-defect", "unfollowed-rule", "other")
 IMPACTS = ("blocker", "friction", "polish")
 # feedback-emission §2 tier 2's documentation branch: the runs it names.
 DOCS_COMMANDS = ("/docs-init", "/docs-audit", "/docs-write", "/docs-verify", "/docs-capture", "/docs-brand",
                  "/document")
-SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # an entry's short slug, kebab-case (feedback-emission §1.1)
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # kebab-case: an entry's short slug (§1.1) and its category
 SEGMENT_RE = re.compile(r"[A-Za-z0-9._-]+")  # docs_repo_slug and repo_slug: one path segment
 ENTRY_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} — ")  # feedback-emission §1's entry header
 YAML_FENCE_RE = re.compile(r"(`{3,})[ \t]*yaml[ \t]*")
@@ -234,8 +236,9 @@ def _feedback_input(host, data):
     """tail feedback's own keys of <data> checked (_validate), with their defaults: entry, one of ORIGINS; command,
     the entries' command: field, /<name>, or n/a on emit-manual and emit-prompt, null (the --command) where absent;
     docs_repo_slug and repo_slug, each one path segment of letters, digits, '.', '_' and '-' that is not dots alone,
-    null where absent; entries, a list -- of exactly one on emit-block -- each an object holding category
-    (feedback-emission §1's vocabulary, CATEGORIES), impact (IMPACTS; optional on emit-block, which writes blocker),
+    null where absent; entries, a list -- of exactly one on emit-block -- each an object holding category (kebab-case:
+    feedback-emission §1's vocabulary, CATEGORIES, or a value the run coined), impact (IMPACTS; optional on emit-block,
+    which writes blocker),
     slug (kebab-case), friction and suggested_improvement, and, on emit-prompt alone, user_prompt and resolution;
     each of those four a string holding text that encodes as UTF-8, returned with its CRLF ends made LF and its
     surrounding whitespace dropped. The run has redacted every one of them (feedback-emission §1.1); nothing here
@@ -270,8 +273,8 @@ def _feedback_input(host, data):
         for k in keys:
             if k not in item and not (k == "impact" and entry == "emit-block"):
                 raise _usage(host, "entry %d lacks %s" % (n, k))
-        if item["category"] not in CATEGORIES:
-            raise _usage(host, "entry %d's category is one of feedback-emission §1's, got %r" % (n, item["category"]))
+        if not (isinstance(item["category"], str) and SLUG_RE.fullmatch(item["category"])):
+            raise _usage(host, "entry %d's category is kebab-case, got %r" % (n, item["category"]))
         if "impact" in item and item["impact"] not in IMPACTS:
             raise _usage(host, "entry %d's impact is one of %s, got %r" % (n, ", ".join(IMPACTS), item["impact"]))
         if not (isinstance(item["slug"], str) and SLUG_RE.fullmatch(item["slug"])):
@@ -384,18 +387,20 @@ def _maintenance(ctx, data):
 
 
 def _feedback(ctx, data):
-    """tail feedback: feedback-emission's writer, for every entry point of its §6, of the entries the run composed
-    and redacted. emit-bugs drops each polish entry; emit-block writes its one entry with impact blocker. With no
-    entry left it writes nothing, and on emit-auto prints fb.no-signal. Report-only, it writes nothing. Else it walks
-    the ladder (_ladder), and at each file in turn reads the ids its entries hold (_ids), resolves each entry's id
-    against them (_resolve), and appends the entries not skipped -- creating the file, §1's frontmatter first, where
-    none stands -- through _write_entry, in the file's own line ends: a read or a write that fails drops to the next
-    file, and past the last the call is report-only, as §2's tier 4 is. Where it wrote the unfiled file, it prints
-    fb.unfiled. Returns path (the file holding the entries, else null), tier (prd, documentation, security, unfiled
-    or report-only; null where no entry was left and the call was not report-only), entries ({id, outcome} each, in
-    order: outcome written or skipped -- or, on a call that ended report-only, report-only, save an auto entry this
-    call repeats, skipped), rendered (each entry as rendered, the text a report-only run prints), failed ({path,
-    error} of each file whose read or write failed), and paths (the file written, if any)."""
+    """tail feedback: feedback-emission's writer, for every entry point of its §6, of the entries the run composed and
+    redacted. emit-bugs drops each polish entry; emit-block writes its one entry with impact blocker. With no entry left
+    it writes nothing, and on emit-auto prints fb.no-signal. Report-only, it writes nothing. Else it walks the ladder
+    (_ladder), and at each file in turn reads the ids its entries hold (_ids), resolves each entry's id against them and
+    the ids of every file read before it (_resolve), so that an entry one file holds is logged in no file below it, and
+    appends the entries not skipped -- creating the file, §1's frontmatter first, where none stands -- through
+    _write_entry, in the file's own line ends: a read or a write that fails drops to the next file, and past the last
+    the call is report-only, as §2's tier 4 is. Where it wrote the unfiled file, it prints fb.unfiled. Returns path (the
+    file holding the entries, else null), tier (prd, documentation, security, unfiled or report-only; null where no
+    entry was left and the call was not report-only), entries ({id, outcome} each, in order: outcome written or skipped
+    -- or, on a call that ended report-only, report-only, save an auto entry a file the ladder read holds, or this call
+    repeats, which is skipped), rendered (each entry as rendered, the text a report-only run prints), failed ({path,
+    error} of each file whose read or write failed), and paths (the file written, if any). A skipped entry is in the
+    file path names, or in a file above it that the ladder read and could not append to."""
     host, entry = ctx["host"], data["entry"]
     origin, key, day = ORIGINS[entry], data["key"], host.today()
     command = data["command"] or ctx["command"]
@@ -418,6 +423,7 @@ def _feedback(ctx, data):
         return [_render(day, command, data["plugin_version"], origin, author, eid, e)
                 for (eid, _), e in zip(resolved, items)]
 
+    held = set()  # the ids of every file the ladder read
     if not ctx["report_only"]:
         prd = prd_dir(ctx["specs"], data["folder"], data["level"])
         prd = prd if prd is not None and os.path.isdir(prd) else None
@@ -426,7 +432,9 @@ def _feedback(ctx, data):
             if why is not None:
                 out["failed"].append({"path": _target(ctx, rel)[0], "error": why})
                 continue
-            resolved = _resolve(stem, origin, items, _ids(text or ""))
+            found = _ids(text or "")
+            resolved = _resolve(stem, origin, items, found | held)
+            held |= found  # an entry this file holds is logged: no file below it, nor the output, logs it again
             shown = rendered(resolved)
             done = dict(out, path=_target(ctx, rel)[0], tier=tier, rendered=shown,
                         entries=[{"id": eid, "outcome": outcome} for eid, outcome in resolved])
@@ -449,7 +457,7 @@ def _feedback(ctx, data):
                 return dict(done, path=w["path"], paths=[w["path"]])
             out["failed"].append({"path": w["path"], "error": w["error"]})
     resolved = [(eid, "report-only" if outcome == "written" else outcome)
-                for eid, outcome in _resolve(stem, origin, items, set())]
+                for eid, outcome in _resolve(stem, origin, items, held)]
     return dict(out, tier="report-only", rendered=rendered(resolved),
                 entries=[{"id": eid, "outcome": outcome} for eid, outcome in resolved])
 
@@ -549,15 +557,15 @@ def _front(host, key, prd, day):
 
 def _file_slug(host, key, prd, day):
     """feedback-emission §1's slug: the name of <prd>, the run's PRD directory, with a leading <KIND>-<key>- or
-    <key>- removed, <KIND> one of addressing §2's three folder kinds and <key> the key the run holds, else the key the
-    directory's carrier holds -- an Epic run's PRD directory carries its PRD's key -- and never one read out of the
-    name; the whole name where neither begins it; and the date <day> where the run holds no key or no PRD directory
-    stands."""
+    <key>- removed, <KIND> one of addressing §2's three folder kinds and <key> the key the directory's carrier holds,
+    else, where it has none, the key the run holds -- never one read out of the name, and never an Epic run's own key
+    before its PRD's, which would cut a PRD folder's name in two places for two runs; the whole name where neither
+    begins it; and the date <day> where the run holds no key or no PRD directory stands."""
     if key is None or prd is None:
         return day
     name = os.path.basename(prd)
     carried = host.carrier(prd)
-    for k in [key] + ([carried[1]] if carried and carried[1] != key else []):
+    for k in ([carried[1]] if carried else []) + ([key] if not carried or carried[1] != key else []):
         for prefix in ["%s-%s-" % (kind, k) for kind in host.folder_kinds] + [k + "-"]:
             if name.startswith(prefix) and len(name) > len(prefix):
                 return name[len(prefix):]

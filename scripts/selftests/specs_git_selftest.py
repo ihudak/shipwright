@@ -14975,6 +14975,7 @@ def selftest(groups=None):
                  "friction": FRICTION, "suggested_improvement": SUGGESTED}
         FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "tier",
                   "entries", "rendered", "failed"}
+        ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
 
         def case(name, fn):
             try:
@@ -15062,12 +15063,26 @@ def selftest(groups=None):
                   "tf_tier1_epic: an Epic's entry goes in the dev-workflows/ of the folder above it, its slug the PRD "
                   "folder's (%r, %r)" % (got, body(r, rel)))
             bounded(r, rel, "an Epic's tier 1")
+            r2, env2 = world(tmp, "tf-tier1-carrier")
+            env2["CLAUDE_CODE_SESSION_ID"] = SESSION
+            prd2 = "specifications/PRD-A-1-01-migration"
+            r2.write(prd2 + "/prd.md", "---\nkind: prd\nkey: A-1\n---\n")
+            r2.write(prd2 + "/EPIC-A-1-01-y/epic.md", "---\nkind: epic\nkey: A-1-01\n---\n")
+            r2.commit_all("A-1 Add a PRD whose slug opens like its Epic's key")
+            fb(r2, env2, dict(KEYED, key="A-1-01", folder=prd2 + "/EPIC-A-1-01-y", level="epic", entry="emit-auto",
+                              entries=[ENTRY]))
+            fb(r2, env2, dict(KEYED, folder=prd2, entry="emit-auto", entries=[ENTRY]))
+            heads = [(body(r2, prd2 + "/dev-workflows/%s-feedback.md" % k) or b"")[:len(front(k, "01-migration"))]
+                     for k in ("A-1-01", "A-1")]
+            check(heads == [front("A-1-01", "01-migration").encode(), front("A-1", "01-migration").encode()],
+                  "tf_tier1_epic: the slug is cut by the PRD folder's own key first, so an Epic run and a PRD run "
+                  "give one slug (%r)" % (heads,))
 
         def dedupe_auto():
             r, env = fworld("tf-dedupe")
             data = dict(KEYED, entry="emit-auto", entries=[ENTRY])
             rel = PRD_DIR + "/dev-workflows/A-1-feedback.md"
-            first = fb(r, env, data)
+            first, days1, _ = dated(lambda: fb(r, env, data))
             before = body(r, rel)
             second = fb(r, env, data)
             check(first.get("entries") == [{"id": "A-1-tf-x-registry-timeout", "outcome": "written"}]
@@ -15077,21 +15092,26 @@ def selftest(groups=None):
                   and before is not None and body(r, rel) == before,
                   "tf_dedupe_auto: an auto entry whose id the file holds is skipped, the file byte-identical (%r)"
                   % (second,))
-            twice = fb(r, env, dict(data, entries=[dict(ENTRY, slug="once"), dict(ENTRY, slug="once")]))
+            twice, days2, _ = dated(lambda: fb(r, env, dict(data, entries=[dict(ENTRY, slug="once"),
+                                                                         dict(ENTRY, slug="once")])))
             check(twice.get("entries") == [{"id": "A-1-tf-x-once", "outcome": "written"},
                                            {"id": "A-1-tf-x-once", "outcome": "skipped"}]
                   and (body(r, rel) or b"").count(b"id: A-1-tf-x-once\n") == 1,
                   "tf_dedupe_auto: an auto entry repeated in one call is written once (%r)" % (twice,))
+            check(any(body(r, rel) == (front("A-1", "x") + "\n" + entry(d1, "A-1-tf-x-registry-timeout") + "\n"
+                                       + entry(d2, "A-1-tf-x-once")).encode() for d1 in days1 for d2 in days2),
+                  "tf_dedupe_auto: an appended entry follows the file's last one after one blank line (%r)"
+                  % (body(r, rel),))
             bounded(r, rel, "a deduplicated file")
 
         def id_lookalike():
             r, env = fworld("tf-lookalike")
             rel = PRD_DIR + "/dev-workflows/A-1-feedback.md"
             seeded = (front("A-1", "x") + "\n" + entry("2026-01-02", "A-1-design-real", command="/design")[:-1]
-                      + " A line of it reads like a field:\nid: A-1-design-x\n\n```yaml\nid: A-1-design-z\n```\n")
-            r.write(rel, seeded)
-            got = fb(r, env, dict(KEYED, entry="emit-auto", command="/design",
-                                  entries=[dict(ENTRY, slug=s) for s in ("x", "z", "real")]))
+                      + " A line of it reads like a field:\nid: A-1-design-x\n\n```yaml\nid: A-1-design-z\n```")
+            r.write(rel, seeded)  # no line end after its last line
+            got, days, _ = dated(lambda: fb(r, env, dict(KEYED, entry="emit-auto", command="/design",
+                                                         entries=[dict(ENTRY, slug=s) for s in ("x", "z", "real")])))
             check(got["_rc"] == 0 and got.get("entries") == [{"id": "A-1-design-x", "outcome": "written"},
                                                              {"id": "A-1-design-z", "outcome": "written"},
                                                              {"id": "A-1-design-real", "outcome": "skipped"}]
@@ -15099,13 +15119,17 @@ def selftest(groups=None):
                   and (body(r, rel) or b"").count(b"\n## ") == 3,
                   "tf_id_lookalike: an id: line in an entry's prose, or in a fence that is not its first, is no id; "
                   "the one in its yaml fence is (%r, %r)" % (got, body(r, rel)))
+            check(any(body(r, rel) == (seeded + "\n\n" + entry(d, "A-1-design-x", command="/design") + "\n"
+                                       + entry(d, "A-1-design-z", command="/design")).encode() for d in days),
+                  "tf_id_lookalike: a file with no line end after its last line gets one, then a blank line (%r)"
+                  % (body(r, rel),))
             bounded(r, rel, "a file with id-like prose")
             r2, env2 = fworld("tf-lookalike-crlf")
-            crlf = (front("A-1", "x") + "\n" + entry("2026-01-02", "A-1-design-y", command="/design")).replace(
+            crlf = (front("A-1", "x") + "\n" + entry("2026-01-02", "A-1-design-y", command="/design") + "\n").replace(
                 "\n", "\r\n")
-            r2.write(rel, crlf)
-            got = fb(r2, env2, dict(KEYED, entry="emit-auto", command="/design",
-                                    entries=[dict(ENTRY, slug=s) for s in ("y", "w")]))
+            r2.write(rel, crlf)  # a blank line after its last entry already
+            got, days, _ = dated(lambda: fb(r2, env2, dict(KEYED, entry="emit-auto", command="/design",
+                                                           entries=[dict(ENTRY, slug=s) for s in ("y", "w")])))
             after = body(r2, rel) or b""
             check(got["_rc"] == 0 and got.get("entries") == [{"id": "A-1-design-y", "outcome": "skipped"},
                                                              {"id": "A-1-design-w", "outcome": "written"}]
@@ -15113,6 +15137,9 @@ def selftest(groups=None):
                   and b"\n" not in after.replace(b"\r\n", b""),
                   "tf_id_lookalike: a file with CRLF ends is read as one with LF ends, and appended to in its own "
                   "(%r, %r)" % (got, after))
+            check(any(after == (crlf + entry(d, "A-1-design-w", command="/design").replace("\n", "\r\n")).encode()
+                      for d in days),
+                  "tf_id_lookalike: a file ending in a blank line takes no second one (%r)" % (after,))
             bounded(r2, rel, "a file with CRLF ends")
 
         def manual_suffix():
@@ -15258,6 +15285,12 @@ def selftest(groups=None):
                   and got.get("print") == ["unfiled — move under the PRD dir if it belongs to one."]
                   and got["print"] == [lines.fill("fb.unfiled", {})],
                   "tf_security: a /scan with no repo_slug writes the unfiled file, with the unfiled line (%r)" % (got,))
+            keyed = fb(r, env, dict(KEYLESS, key="A-1", entry="emit-auto", repo_slug="api", entries=[ENTRY]),
+                       command="/scan")
+            check(keyed["_rc"] == 0 and keyed.get("tier") == "unfiled"
+                  and keyed.get("path") == at(r, "dev-workflows-feedback/A-1.md"),
+                  "tf_security: a keyed /scan with no PRD folder is not filed under security/, even with repo_slug "
+                  "(%r)" % (keyed,))
 
         def keyless():
             r, env = fworld("tf-keyless")
@@ -15293,6 +15326,21 @@ def selftest(groups=None):
                   and any(got.get("rendered") == [entry(d, eid, author="unknown")] for d in days)
                   and os.listdir(cwd) == [] and r.git("status", "--porcelain") == "",
                   "tf_report_only: with SPECS_PATH unset nothing is written, the entry is rendered (%r)" % (got,))
+            mis = fb(r, env, dict(KEYED, misrooted=True, entry="emit-auto", entries=[ENTRY]))
+            check(mis["_rc"] == 0 and mis.get("tier") == "report-only" and mis.get("reason") == "misrooted"
+                  and mis.get("path") is None and mis.get("entries") == [{"id": eid, "outcome": "report-only"}]
+                  and r.git("status", "--porcelain") == "",
+                  "tf_report_only: the input's misrooted makes the call report-only, nothing written (%r)" % (mis,))
+            if not ROOT:  # no mode bit refuses root a write
+                os.chmod(r.path, 0o555)
+                try:
+                    shut = fb(r, env, dict(KEYED, entry="emit-auto", entries=[ENTRY]))
+                finally:
+                    os.chmod(r.path, 0o755)
+                check(shut["_rc"] == 0 and shut.get("tier") == "report-only" and shut.get("reason") == "unwritable"
+                      and shut.get("path") is None and r.git("status", "--porcelain") == "",
+                      "tf_report_only: a SPECS_PATH with no write bit makes the call report-only, nothing written (%r)"
+                      % (shut,))
 
         def write_fails():
             r, env = fworld("tf-fails")
@@ -15305,8 +15353,55 @@ def selftest(groups=None):
                   and [f.get("path") for f in got.get("failed") or []] == [at(r, PRD_DIR + "/dev-workflows/"
                                                                                        "A-1-feedback.md")]
                   and (body(r, rel) or b"").startswith(front("A-1", "x").encode()),
-                  "tf_write_fails: a tier-1 write that fails falls to the unfiled file, with its line (%r)" % (got,))
+                  "tf_write_fails: a tier-1 file that cannot be read falls to the unfiled file, with its line (%r)"
+                  % (got,))
             bounded(r, rel, "the fallen-through file")
+            tier1 = PRD_DIR + "/dev-workflows/A-1-feedback.md"
+            # A write that fails after its read: a dangling link where the file belongs, which create cannot open,
+            # root or not; and, but as root, a dev-workflows/ with no write bit.
+            r3, env3 = fworld("tf-fails-link")
+            os.makedirs(at(r3, PRD_DIR + "/dev-workflows"))
+            os.symlink("nowhere/A-1-feedback.md", at(r3, tier1))
+            cases = [("a dangling link", r3, env3, lambda: None)]
+            if not ROOT:
+                r4, env4 = fworld("tf-fails-shut")
+                os.makedirs(at(r4, PRD_DIR + "/dev-workflows"))
+                os.chmod(at(r4, PRD_DIR + "/dev-workflows"), 0o555)
+                cases.append(("a dev-workflows/ with no write bit", r4, env4,
+                              lambda: os.chmod(at(r4, PRD_DIR + "/dev-workflows"), 0o755)))
+            for what, rr, ee, undo in cases:
+                try:
+                    got = fb(rr, ee, dict(KEYED, entry="emit-auto", entries=[ENTRY]))
+                finally:
+                    undo()
+                check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "unfiled"
+                      and got.get("path") == at(rr, rel) and got.get("print") == [lines.fill("fb.unfiled", {})]
+                      and [f.get("path") for f in got.get("failed") or []] == [at(rr, tier1)]
+                      and b"id: A-1-tf-x-registry-timeout\n" in (body(rr, rel) or b""),
+                      "tf_write_fails: a write that fails after its read falls to the unfiled file, with its line: %s "
+                      "(%r)" % (what, got))
+                bounded(rr, rel, "the file below %s" % what)
+            if not ROOT:  # an entry a file the ladder read holds is not logged again below it
+                r5, env5 = fworld("tf-fails-held")
+                fb(r5, env5, dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, slug="a")]))
+                os.chmod(at(r5, tier1), 0o444)
+                r5.write("dev-workflows-feedback", "a file, where the directory belongs\n")
+                try:
+                    shown = fb(r5, env5, dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, slug=s) for s in "ab"]))
+                    os.remove(at(r5, "dev-workflows-feedback"))
+                    moved = fb(r5, env5, dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, slug=s) for s in "ab"]))
+                finally:
+                    os.chmod(at(r5, tier1), 0o644)
+                check(shown.get("tier") == "report-only"
+                      and shown.get("entries") == [{"id": "A-1-tf-x-a", "outcome": "skipped"},
+                                                   {"id": "A-1-tf-x-b", "outcome": "report-only"}]
+                      and moved.get("tier") == "unfiled"
+                      and moved.get("entries") == [{"id": "A-1-tf-x-a", "outcome": "skipped"},
+                                                   {"id": "A-1-tf-x-b", "outcome": "written"}]
+                      and b"id: A-1-tf-x-a\n" not in (body(r5, rel) or b"id: A-1-tf-x-a\n")
+                      and b"id: A-1-tf-x-b\n" in (body(r5, rel) or b""),
+                      "tf_write_fails: an auto entry a file the ladder read holds is skipped in every file below it, "
+                      "and in the output (%r, %r)" % (shown, moved))
             r2, env2 = fworld("tf-fails-all")
             r2.write(PRD_DIR + "/dev-workflows", "a file\n")
             r2.write("dev-workflows-feedback", "a file\n")
@@ -15366,8 +15461,9 @@ def selftest(groups=None):
                     "UTF-8"),
                    ("a slug that is not kebab-case", dict(KEYED, entry="emit-auto",
                                                           entries=[dict(ENTRY, slug="Registry Timeout")]), "slug"),
-                   ("an unknown category", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, category="misc")]),
-                    "'misc'"),
+                   ("a category that is not kebab-case", dict(KEYED, entry="emit-auto",
+                                                              entries=[dict(ENTRY, category="Misc\nid: X")]),
+                    "category"),
                    ("an unknown impact", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, impact="minor")]),
                     "'minor'"),
                    ("a command that is not /<name>", dict(KEYED, entry="emit-auto", command="design",
@@ -15392,6 +15488,14 @@ def selftest(groups=None):
             check(tuple(listed) == tail.CATEGORIES and len(listed) == 11
                   and impact is not None and tuple(v.strip() for v in impact.group(1).split("|")) == tail.IMPACTS,
                   "tf_vocab: the categories and impacts are §1's (%r, %r)" % (listed, impact and impact.group(1)))
+            r, env = fworld("tf-vocab")
+            coined = fb(r, env, dict(KEYED, entry="emit-manual", entries=[dict(ENTRY, category="performance"),
+                                                                          dict(ENTRY, slug="other")]))
+            check(coined["_rc"] == 0 and [e.get("outcome") for e in coined.get("entries") or []] == ["written"] * 2
+                  and "— performance\n" in ((coined.get("rendered") or [""])[0])
+                  and b"\ncategory: performance\n" in (body(r, PRD_DIR + "/dev-workflows/A-1-feedback.md") or b""),
+                  "tf_vocab: a kebab-case category outside §1's list, which §1 lets a run coin, is written (%r)"
+                  % (coined,))
 
         def pins():
             texts = {}
