@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [3.99.1] — 2026-12-10
 
-B74, a self-test runner that missed `SystemExit` (the self-test runners of four scripts, and `run-folder.py`). **What changes for you.** Nothing a command does. A case of `evidence-check.py`, `proposal-record.py`, `question-registry.py`, `split-rows.py` or `run-folder.py` that ends in an argparse exit is now reported as that case failing, where it aborted `--selftest` with exit 2, no summary line and every later case unrun.
+B74, a self-test runner that missed `SystemExit` (the self-test runners of four scripts, and `run-folder.py`). **What changes for you.** Nothing a command does. A case of `evidence-check.py`, `proposal-record.py`, `question-registry.py`, `split-rows.py` or `run-folder.py` that ends in an argparse exit is now reported as that case failing, where it aborted `--selftest` with exit 2 and every later case unrun; the first four printed no summary line, and `run-folder.py`, which holds every `PASS` and `FAIL` line and prints them at the end, printed no case's line at all, the earlier cases' included.
 
 ### Fixed
 

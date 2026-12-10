@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.72.17] — 2026-12-10
 
-B74, a self-test runner that missed `SystemExit` (`scripts/run-folder.py`, a byte-identical copy of `workflows-core`'s). **What changes for you.** Nothing a command does. `run-folder.py --selftest` now reports a case that drives `main` into an argparse error as that case failing, where it aborted the whole run with exit 2, no summary and every later case unrun.
+B74, a self-test runner that missed `SystemExit` (`scripts/run-folder.py`, a byte-identical copy of `workflows-core`'s). **What changes for you.** Nothing a command does. `run-folder.py --selftest` now reports a case that drives `main` into an argparse error as that case failing, where it aborted the whole run with exit 2, printing no case's line (`run-folder.py` holds every `PASS` and `FAIL` line and prints them at the end, so the earlier cases' lines were lost too) and running none after it.
 
 ### Fixed
 

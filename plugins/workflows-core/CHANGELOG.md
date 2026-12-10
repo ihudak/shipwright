@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.109.18] — 2026-12-10
 
-B74, a self-test runner that missed `SystemExit` (`weakness-classes.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a run does. A `weakness-classes.py --selftest` or `run-folder.py --selftest` case that ends in an argparse exit is now reported as that case failing, where it aborted the run with exit 2, no summary line and every later case unrun.
+B74, a self-test runner that missed `SystemExit` (`weakness-classes.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a run does. A `weakness-classes.py --selftest` or `run-folder.py --selftest` case that ends in an argparse exit is now reported as that case failing, where it aborted the run with exit 2 and left every later case unrun; `weakness-classes.py` printed no summary line, and `run-folder.py`, which holds every `PASS` and `FAIL` line and prints them at the end, printed no case's line at all, the earlier cases' included.
 
 ### Fixed
 
