@@ -79,21 +79,21 @@
 |---|---|---|---|---|
 | 1 | F1, F2, F3 | `feat/doc-d-g1-to-fix-b1`, cut in this worktree from `feat/doc-d-g1-to-fix`, so the design and this plan land with it; `origin/main` merged in first | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix` | `docs-workflows` 1.51.0; `workflows-core` 1.109.6 |
 | 2 | F4, F5 | `feat/doc-d-g1-to-fix-b2`, from `origin/main` after batch 1 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b2` | `docs-workflows` 1.52.0 |
-| 3 | F6 | `feat/doc-d-g1-to-fix-b3`, from `origin/main` after batch 2 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b3` | `docs-workflows` 1.53.0; `workflows-core` 1.109.7 |
-| 4 | F7, F8 | `feat/doc-d-g1-to-fix-b4`, from `origin/main` after batch 3 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b4` | `docs-workflows` 1.54.0 |
+| 3 | F6 | `feat/doc-d-g1-to-fix-b3`, from `origin/main` after batch 2 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b3` | `docs-workflows` 1.53.0; `workflows-core` 1.109.20 (re-derived 2026-12-10 at `9170806c1`, batch 3's head note) |
+| 4 | F7, F8 | `feat/doc-d-g1-to-fix-b4`, from `origin/main` after batch 3 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b4` | `docs-workflows` 1.54.0, re-derived at its own start |
 
 `dev-workflows` 4.72.9 is unchanged: no batch edits a file under `plugins/dev-workflows/`. A sweep that finds a false sentence there releases a patch of it (*Release*).
 
-**Base:** `30ab75b93`, this branch: the design's commits on `main` at `745c8d5c3`. Every `file:line` the design and this plan cite is at `745c8d5c3`. Between `745c8d5c3` and `972a09075` (`origin/main` at plan time, #249, the repository's rename), only these changed: `CLAUDE.md` (35,845 → 35,839), each plugin's `plugin.json`, `CHANGELOG.md` and `docs/getting-started.md`, `plugins/acli/README.md`, the root `README.md` and `marketplace.json`. No other cited line moved. **Locate every site by its quoted phrase**; a line number is a finding aid.
+**Base:** `30ab75b93`, this branch: the design's commits on `main` at `745c8d5c3`. Every `file:line` the design and this plan cite is at `745c8d5c3`. Between `745c8d5c3` and `972a09075` (`origin/main` at plan time, #249, the repository's rename), only these changed: `CLAUDE.md` (35,845 → 35,839), each plugin's `plugin.json`, `CHANGELOG.md` and `docs/getting-started.md`, `plugins/acli/README.md`, the root `README.md` and `marketplace.json`. No other cited line moved. **Batch 3's citations are re-anchored at `9170806c1`**, `main` after batches 1 and 2 (its head note). **Locate every site by its quoted phrase**; a line number is a finding aid.
 
 **The GIT-G1 edits**, all in batch 3, each re-derived at batch 3's landing (*Exact copy*, *The GIT-G1 edits*):
 
 | # | Site | Kind | Task |
 |---|---|---|---|
-| 1 | PH:472, §4.0's register row for `release-notes.md` | approved by name | 3.6 |
+| 1 | PH:478, §4.0's register row for `release-notes.md` | approved by name | 3.6 |
 | 2 | RN:791, `/release-notes`' decline line | approved by name | 3.6 |
 | 3 | RN:786, the sentence introducing the decline line | truth edit, standing approval | 3.6 |
-| 4 | PH:435, §4.0's class table, its *advisory* row | truth edit, standing approval; regenerates `reference-parts/phase-handoff/handoff-to-main.md` | 3.6 |
+| 4 | PH:441, §4.0's class table, its *advisory* row (`handoff-to-main.md`:233) | truth edit, standing approval; regenerates `reference-parts/phase-handoff/handoff-to-main.md` | 3.6 |
 
 ---
 
@@ -103,12 +103,13 @@
 
 - **Never edited:**
   - `workflows-core:specs-repo-git` and `.claude/rules/workflows-core-git.md`;
+  - `.claude/rules/workflows-core-handoff.md`, `phase-handoff`'s authority rules file (the controller's ruling R-A3);
   - every agent of `workflows-core`, `code-scanner` and `doc-location-finder` included (the design's non-goals);
   - `phase-handoff.md` save edits 1 and 4, and its generated parts save the regeneration edit 4 needs;
   - `commands/release-notes.md` save edits 2 and 3;
   - `.github/`;
   - the backlog's `schema_version`.
-- **Left as they stand** (the design's *Left as they stand*): PH §5 rule 2's named readers (PH:692); SRG; the register's other rows. Batch 3's pull request names them.
+- **Left as they stand** (the design's *Left as they stand*): PH §5 rule 2's named readers (PH:708); SRG; the register's other rows. Batch 3's pull request names them.
 - **Any other GIT-G1 sentence a step finds false** gets a truth-only edit under the standing approval, named in the pull request with its before and after. Anything that adds a rule or changes a class goes to the controller as a question and is not edited.
 - **No new command, agent, reference file, hook, skill or environment variable.** So `CLAUDE.md`'s counts do not move, and `check-questions` stays at 40.
 
@@ -168,9 +169,9 @@ m=$(command mktemp -d -p '<the session scratchpad>') && git -C '<worktree>' arch
 - `backlog-lines.py --selftest` prints `selftest: <n> passed`:
   - 216 at base;
   - 236 after batch 1 (Task 1.3 adds 10, Task 1.4 adds 10);
-  - 254 after batch 2 (Task 2.2 adds 18);
-  - 275 after batch 3 (Task 3.1 adds 14, Task 3.2 adds 7);
-  - 297 after batch 4 (Task 4.2 adds 11, Task 4.4 adds 11); 286 where F8-D3's stop fires.
+  - 254 after batch 2 (Task 2.2 adds 18), as planned; **260 as batch 2 landed**, measured at `9170806c1` (2026-12-10);
+  - 283 after batch 3 (Task 3.1 adds 15, to 275; Task 3.2 adds 8, to 283), each task's last case the controller's ruling R-E1's (batch 3's head note);
+  - 305 after batch 4 (Task 4.2 adds 11, to 294; Task 4.4 adds 11, to 305); 294 where F8-D3's stop fires.
 
   A task that lands more or fewer cases than its list names says why in its report, and every later expected count moves with it.
 
@@ -223,48 +224,58 @@ Traces are named by family:
 | 2 | who reads `documentation_paths` | PS:140, KD §1, three docs pages | `Only the commit scan reads it` (1 → 0); `Nothing else reads it` (→ 0) |
 | 2 | where a drafted page's navigation entry goes | DW:172, UB:40, the `/docs-write` page | `the repository's own navigation decides` (each hit read); `page or navigation config` (UB, → `navigation file` form) |
 | 2 | the family's documentation paths | KD:36-63 | `_data/navigation.yml` and `sidebars.json` in KD (0 → 1 each, per row shipped) |
-| 3 | who renders a *What's new* page, and how many per release | ST:73 (whole paragraph), ST §3.10, CM:33, `ia-planner`:48, DW:100, DV:156, DC:126, the route page, RAT:759 | `pasted by hand` (→ 0 outside history); `one per major version` (→ 0 outside history); `DOCS_WRITE_RELEASE_UNIT` (→ 0 outside history) |
-| 3 | which specs documents a backlog run reads | BKR:19, BR §3 and §8, DW:519, RAT:759 | `one kind of specs document` (→ 0 outside history) |
-| 3 | the readers of `release-notes.md` | PH:435, PH:472, RN:786, RN:791, RNT §1, `.claude/rules/release-notes.md`:35, `workflows-core/docs/family-map.md`:169 | in PH alone: `the two readers` (1 → 0) and `the three readers` (0 → 1); `/docs-workflows:docs-write` in PH (1 at base, PH:692 → 3), in `handoff-to-main.md` (0 → 1) and in `require-on-main.md` (1, unchanged) |
-| 3 | who writes and who reviews a drafted page | BKR:20, DW:3 (the command's `description`), DW:174, the `/docs-write` page's diagram nodes `p5` and `p8`, FH §6.6, `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts, AUD:97 and the same D17 and D20 sentence in `commands/docs-init.md`:57 and `commands/docs-brand.md`:55 (the three commands' pages re-read and left), UB §1 | `every \`/docs-write\` dispatch` (BKR, 1 → 0); `one Opus write and one Opus review` (1, extended); `passes a high-tier review with no tiering by unit` (6, unchanged; `save \`/docs-write\`'s release page` 0 → 3, in the commands alone); `each unit's verdict` (FH, 1, extended) |
-| 3 | a release surface's title | `agents/docs-auditor.md`:72, its handoff, `agents/ia-planner.md`:42 | `what a reader would call it` (each hit read) |
+| 3 | who renders a *What's new* page, how many per release, and what links it | ST:73 (whole paragraph), ST §3.10 (the hub :312, the per-major page :317-334), CM:33, `ia-planner`:48, DW:100, DV:158, DC:126, the route page (`docs/docs-workflow.md`:101, its *What's new* step and step 4), `docs/reference/docs-coverage-model.md`:19, FG:46, RAT:763 | `pasted by hand` (2: DV:158, DC:126 → 0); `pasted in by hand` (1: `docs-workflow.md`:101 → 0); `one per major version` (2: CM:33, `ia-planner`:48 → 0); `A "What's new" page per major version` (1: `docs-coverage-model.md`:19 → 0); `` the major version's `explanation` `` (1: `ia-planner`:48 → 0); `DOCS_WRITE_RELEASE_UNIT` (2 outside history: DW:100, the `/docs-write` page :128 → 0; `CHANGELOG.md`:607 is history and stays); `` /docs-write` refuses a `release` unit `` (1: ST:73 → 0); `the scaffold's What's new section says` (3: DW:100, DV:158, DC:126 → 1, DC:126, whose clause the rewritten ST:73 keeps true); `the per-major pages carry that` (1: ST:312 → 0); `listed for completeness only` (1: FG:46 → 0); `the hub that links them` (0 → 1: ST:73, each hit read) |
+| 3 | which specs documents a backlog run reads | BKR:19, BR §3 (:35, the class program :46-62) and §8 (:178-182), DW:3's evidence list, DW:164, DW:643, RAT:763, the `/docs-write` page (:36, :55, :82), `docs/reference/docs-evidence.md`:41, `docs/docs-workflow.md`:105 | `one kind of specs document` (2: BKR:19, RAT:763 → 0); `the one specs document` (4: DW:164, BR:35, `docs-workflow.md`:105, `docs-evidence.md`:41 → 0); `The only specs document` (1: the `/docs-write` page :36 → 0) |
+| 3 | the readers of `release-notes.md` | PH:441, PH:478, RN:786, RN:791, RNT §1, `.claude/rules/release-notes.md`:35, `workflows-core/docs/family-map.md`:169, the `/release-notes` page (`docs/commands/release-notes.md`:78); the N6 claim's three sites, re-read and left — PH:478's "None gates on it", the advisory array's "no command stops on this" (PH:621, presented at RN:794) and the `/release-notes` page's "no command stops on it" (:78) | in PH alone: `the two readers` (1 → 0) and `the three readers` (0 → 1); `/docs-workflows:docs-write` in PH (1, PH:708 → 3), in `handoff-to-main.md` (0 → 1) and in `require-on-main.md` (1, unchanged); `` `/docs-audit` and `/ready` included `` (1: the `/release-notes` page :78 → 0); `no command stops on it` and `no command stops on this` (3 and 14 outside history, unchanged) |
+| 3 | who writes and who reviews a drafted page | BKR:20, DW:3 (the command's `description`), DW:73 and its record's `reason` (:78), DW:209, the `/docs-write` page (:9, its diagram's nodes `p5` and `p8`, :86), FH:219, `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts, AUD:97 and the same D17 and D20 sentence in `commands/docs-init.md`:57 and `commands/docs-brand.md`:55 (the three commands' pages re-read and left), UB §1 and §2 | `every \`/docs-write\` dispatch` (BKR, 1 → 0); `one Opus write and one Opus review` (1, DW:209, extended); `gated by an Opus review` (2 in DW, :73 and :78, each extended; DV:132, DV:137 and two `product-workflows` pages are other commands' and stay); `reviewed by an Opus reviewer` (1, the `/docs-write` page :9, extended); `passes a high-tier review with no tiering by unit` (6, unchanged; `save \`/docs-write\`'s release page` 0 → 3, in the commands alone); `each unit's verdict` (FH:219, 1, extended) |
+| 3 | a release surface's title | `agents/docs-auditor.md`:72, its handoff, `agents/ia-planner.md`:42 | `what a reader would call it` (1, each hit read) |
+| 3 | where `/docs-capture`'s invariant lives (the BKR move, R-C1) | BKR:11, BKR:17, BKM:11, BKM-2's title and :11, `.claude/rules/docs-workflows.md`:13; `CLAUDE.md`:99 re-read and left, since it names no line range (R-C3) | `the bullet on its capture below` (1: BKR:17 → 0); `the backlog runs' invariants` (1: `docs-workflows.md`:13 → 0); `the backlog's invariants are there.` (1: BKM:11 → 0); `` `/docs-capture` moves a unit to `captured` `` (2: BKR:22 and `docs/reference/docs-backlog.md`:21 → 2: BKM-2's moved bullet and that page, unchanged) |
 | 4 | who changes an existing walkthrough step, and whether a copy is taken | S2's Goal 3, EC:164, DV:220, DV:418, DV:520, DV:824, WC's *Hard rules*, BL:426-427, BF:148 ("is mended by hand first"), the `/docs-verify` page | `never a step rewritten, renumbered or removed` (→ 0); `no copy of a walkthrough is taken` (1 → 0); `frozen` (EC:164 and `docs/docs-workflow.md`:161, each re-read against the changed shape) |
 | 4 | what `verified` asserts for a user page | EC:23, EC:63, BF:113, BF:119, BF:132, BKR:21, the route's step 6 | `observed in a walk` (each hit read); `observed or attested` (0 → each site) |
 | 4 | what sends a user unit to the unresolved exit, and the token's cases | DV:155, DV:220, DV:518, BF:148, BKR:21, FH:178, FH:222, the `/docs-verify` page's *Limits* | `takes no token` and `writes no token` (each hit read, each gaining the *Can't tell* end) |
 | 4 | a walkthrough's top-level keys and step count | EC:114-115, EC:137, EC:196, BL:222, DV:174, DV:430, WC:49, WC:151, DC:1700 | `1 to 200 steps` (each hit read); `less two keys` (→ `less three`) |
 | 4 | what a `coverage` entry carries | UB:114, UB:176, UB:190, UB:196, UB:286, WC's *Output* | ``carries no `steps` `` (1 at base, UB:176 → 0) |
 
-**The exclusivity probe** (refinement 3) runs over "only", "never", "no command", "by hand", "pasted", "reads only", "the two readers", "the one", "is refused" and "this release".
+**The exclusivity probe** (refinement 3) runs over "only", "never", "no command", "by hand", "pasted", "reads only", "the two readers", "the one", "is refused", "this release" and "for completeness".
 
 ### Budgets
 
-Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`. Every task that edits one of these files measures it before and after; a rules file above 20,000, or `CLAUDE.md` above 36,000, stops the task.
+Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`, and for batch 3 again at `9170806c1` (2026-12-10), where `wc -m` equals Python's `len`, which `validate-catalog.py` measures. Every task that edits one of these files measures it before and after; a rules file above 20,000, or `CLAUDE.md` above 36,000, stops the task.
 
-| File | Now | Expected growth | Plan |
-|---|---|---|---|
-| `CLAUDE.md` | 35,839 | +21 for the BKM split (row :99), +11 for the coupling rotation (row :118) | 35,871 at the end; no other edit |
-| BKR | 17,592 | about +1,800 over batches 1 to 4, with *Exact copy*'s BKR sentences | about 19,400; an edit that would pass 20,000 stops its task, and the controller names the move, as BKM was once split out of BKR |
-| BKM | 19,378 | about +850: each command's map line grows in batches 1 to 4 | **the BKM split** (below) |
-| `.claude/rules/docs-workflows.md` | 19,416 | +238 for the split's two pointers, to 19,654 | under 20,000; any other growth measured first |
-| `.claude/rules/release-notes.md` | 11,724 | about +80 (batch 3) | under |
-| `.claude/rules/plugin-updates-coupling.md` | 18,747 | +~600 (batch 1), +~1,200 (batch 3), +~600 (batch 4) | **the coupling rotation** (below), in batch 3 |
-| `.claude/rules/plugin-updates-coupling-history-9.md` | 5,382 | +~4,750 (batch 3's rotation) | about 10,130 |
-| `.claude/rules/workflows-core-git.md` | 19,763 | none | not edited |
+| File | At `972a09075` | At `9170806c1` | Batch 3, measured on a simulation (below) | Plan |
+|---|---|---|---|---|
+| `CLAUDE.md` | 35,839 | 35,969 | no edit: the BKR move and the rotation touch no row of it (R-B3, R-C3) | 35,969; any edit measured first, against 36,000 |
+| BKR | 17,592 | 19,429 | the move −2,968, to 16,461 (Task 3.3 Step 1); Task 3.3's BKR:19 +283, to 16,744; Task 3.7's BKR:20 +87 and BKR:15 +424, to 17,255 | under 20,000, with batch 4's BKR:21 clauses and BKR:15 sentence |
+| BKM | 19,378 | 12,942 | +34 for the move's pointer (BKM:11), to 12,976; then Task 3.7's `/docs-write` map line, measured there | under 20,000 |
+| BKM-2 | — | 10,608 | +3,270 for the move, to 13,878 | under 20,000 |
+| `.claude/rules/docs-workflows.md` | 19,416 | 19,654 | +20 for the move's pointer (:13), to 19,674 | under 20,000; any other growth measured first |
+| `.claude/rules/release-notes.md` | 11,724 | 11,724 | +305 for :35 (*Exact copy*, F6), to 12,029 | under 20,000 |
+| `.claude/rules/plugin-updates-coupling.md` | 18,747 | 19,480 | **the coupling rotation** (below): 17,956 after edits 1, 4 and 5; 18,922 with batch 3's two bullets — 20,446 with them and no rotation | batch 4's bullet measured there |
+| `.claude/rules/plugin-updates-coupling-history-10.md` | — | 8,390 | 10,386, its landing date ten characters | under 20,000 |
+| `.claude/rules/plugin-updates-coupling-history.md` | — | 19,957 | 19,958 (edit 7) | 42 under the warning; not edited again |
+| `.claude/rules/plugin-updates.md` | — | 4,374 | 4,376 (edit 6) | under |
+| `.claude/rules/plugin-updates-coupling-history-9.md` | 5,382 | 19,138 | not edited: it has no room | — |
+| `.claude/rules/workflows-core-git.md` | 19,763 | 19,763 | none | not edited |
 
-**The BKM split**, run first by whichever task's BKM edit would carry BKM past 20,000 (expected in batch 3 or 4):
-- Create `.claude/rules/docs-workflows-backlog-map-2.md` with BKM's `paths:`. Its body is a title, one paragraph saying it continues BKM, and `## Workflow map` with a fenced block holding BKM's `/docs-capture` map line and its two caller lines (`skeleton-planner`, `capture-reader`), byte for byte (*Exact copy*, *The BKM split*).
-- Delete those three lines from BKM, and point to the new file from BKM's opening paragraph, BKR:11, `.claude/rules/docs-workflows.md`:13 and :31, and `CLAUDE.md`:99 (*Exact copy*).
-- **The gate on the new file is `validate-catalog`'s `paths:` check.** A Read of a rules file made in the same session proves nothing.
+**The simulations**, in `/tmp/claude-1000/s/169491817995/scratchpad/b3am/` (a session scratchpad, not kept): `bin/simbkr2.py` applies the BKR move (*Exact copy*, *The BKR move*), Task 3.3's BKR:19 edits and Task 3.7's BKR:20 and BKR:15 sentences to the tree's files and prints each size; `bin/simrot2.py` applies the rotation's edits 1 to 8 (*Exact copy*, *The coupling rotation*), its date `2026-12-11`; `.claude/rules/release-notes.md`:35 was measured by the same replacement in Python. Each task re-measures its own edit, since a bullet's wording, a landing date or a later merge moves the figures.
 
-**The coupling rotation**, in batch 3's release task, before its two bullets (the file, at about 19,350 after batch 1's bullet, would pass 20,000 with them):
-- Move the coupling file's oldest bullet, `workflows-core` 1.108.0 (line 16, 4,594 characters), byte for byte, to the end of `.claude/rules/plugin-updates-coupling-history-9.md`'s list, which has room (R22).
-- Re-point the range in `-history-9.md`'s heading and paragraph, the coupling file's :10, `plugin-updates.md`:24, `plugin-updates-coupling-history.md`:10 and `CLAUDE.md`:118 (*Exact copy*, *The coupling rotation*). No file is added, so `read all ten` stands.
-- Expected: the coupling file at about 14,750 after the rotation, about 15,950 with batch 3's bullets, and about 16,550 after batch 4's.
+**The BKM split** was made by batch 1 (Task 1.8): `.claude/rules/docs-workflows-backlog-map-2.md` holds `/docs-capture`'s map line and its two caller lines, and BKM, BKR:11, `.claude/rules/docs-workflows.md`:13 and :31 and `CLAUDE.md`:99 point to it. No batch splits BKM again; Task 3.7's `/docs-write` map line has about 7,000 characters of room.
+
+**The BKR move** (the controller's ruling R-C1), Task 3.3's first step, before its BKR:19 edits. At 19,429 after batches 1 and 2, BKR would reach about 20,080 with batch 3's sentences, so:
+- Move BKR:22, `/docs-capture`'s invariant (3,059 characters with its line feed), byte for byte to the end of `.claude/rules/docs-workflows-backlog-map-2.md`, under a new `## Invariants` heading after its workflow map. BKM-2's `paths:` equal BKR's, so the invariant loads wherever it did.
+- Re-point, by phrase, each pointer that names where `/docs-capture`'s invariant lives: BKM-2's title and opening paragraph; BKR:11; BKR:17's "as the bullet on its capture below says", whose "below" would point at nothing; BKM:11's "the backlog's invariants are there"; and `.claude/rules/docs-workflows.md`:13 (*Exact copy*, *The BKR move*). `CLAUDE.md`:99 names the three files and "the docs backlog: invariants; map", no line range, and stays (R-C3); `docs/maintainers/rationale.md`:751's four reasons are BKR:15, :17, :19 and :21's, none of them the moved one, and stay.
+- **The gate on BKM-2's new heading is `validate-catalog`'s rules-file checks**; the pointers are held by the sweep's row (*The sweep*, batch 3's last row).
+
+**The coupling rotation** (R22, rewritten by the controller's ruling R-B1), in batch 3's release task, before its two bullets. At 19,480, the coupling file would reach 20,446 with them. The tree's practice, each history file's header says, moves the oldest bullet to the newest history file with room, and makes a new file only where none has room; `-history-10.md`, at 8,390, has room:
+- Move the coupling file's oldest bullet, `workflows-core` 1.109.10's (line 16, 1,623 characters with its line feed), byte for byte to the end of `.claude/rules/plugin-updates-coupling-history-10.md`.
+- Edits 2 to 8 (*Exact copy*, *The coupling rotation*): `-history-10.md`'s heading and paragraph; the coupling file's :10 and its 1.109.11 bullet, whose "the bullets above" would point at nothing; `plugin-updates.md`:24; `plugin-updates-coupling-history.md`:10, which also mends a range `026dae32d` left at 1.109.8 (R-B2); and the two bullets. No file is added, so "read all ten" (the coupling file's :10) and "Read all eleven" (`plugin-updates.md`:24) stand, and `CLAUDE.md`:118, which names no range, takes no edit (R-B3).
+- Measured on the simulation: the coupling file 17,956 after the move and edits 4 and 5, 18,922 with the two bullets; `-history-10.md` 10,386; `plugin-updates-coupling-history.md` 19,958; `plugin-updates.md` 4,376; `CLAUDE.md` 35,969.
 
 ### Shared names (every task uses these, exactly)
 
 **Classes** — BR §3's, unchanged: `UNIT_ID`, `ARTIFACT_PATH`, `OBJECT_ID`, the branch class, `rel-path`, `abs-path`, the containment test. New:
-- **`VERSION`** — `^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, ASCII (F6-D2), in BR §3 and BL alike.
+- **`VERSION`** — `^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, ASCII (F6-D2), in BR §3 and BL alike. Task 3.1 writes BR §3's bullet (the controller's ruling R-D1).
+- **`release-artifact-path`** — `ARTIFACT_PATH`'s release form, `^specifications(/<folder>)+/release-notes\.md$`, the folder rule `artifact-path`'s, admitted only for a unit whose surface is of kind `release`: a class of BR §3's class program, tested there as `artifact-path` is, `release-notes.md` in `ard.md`'s place (F6-D1; the controller's ruling R-D2). Task 3.3 adds it.
 - **A class word** — one of `rationale`, `off-screen`, `timing`, `other-role`, `precondition` (F8-D1). Classes 1 to 3, the attestable ones, are the first three.
 - **A navigation row** — one of `pages`, `summary`, `jekyll-data`, `sidebars-json` (F4-D1's four candidates, each tried at its fixed path only where Task 2.1 ships it), plus `profile` (a `documentation_paths` file) and `nav-config` (an existing `nav:` config, R8). **`profile` and `nav-config` accept the four candidates' reference forms together**, and any form Task 2.1 adds, whether or not Task 2.1 ships a row's fixed path: a form says how a file names a page, not where the table looks.
 
@@ -314,7 +325,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`. Every task that edits one o
 | `nav-added --repo <top> --copy <abs> --file <rel> --page <rel> --root <rel> --row <row>` | 2 | `{"held": true, "added": [<first line>, <last line>]}` or `{"held": false, "reason": "link"\|"changed"\|"runs"\|"long"\|"reference"\|"yaml"}` | none |
 | `release-drafts --specs <abs> --commit <oid> --path <rel> … [--title <version>]` | 3 | `{"absent": [<rel>...], "outside_class": <n>, "versions": [{"heading": <text>, "files": [<rel>...]}...]}`; with `--title`, also `"title_index": <k>\|null` (1-based) and, for that entry, `"files"`, `"lacking"`, `"sections"`, `"keys_twice"` and `"major": <digits>\|null`, writing nothing (R11) | `outline` (`path`, `line`, `reason`); `file` (`path`, `reason`: `too-large`, `not-utf8`, `not-regular`) |
 | `release-drafts … --version-index <k> --out <abs>` | 3 | `{"version_index": <k>, "files": [...], "lacking": [...], "sections": {"Breaking changes": <n>, "Feature updates": <n>, "Fixes": <n>}, "keys_twice": [<key>...], "sha256": <hex>}` | as above |
-| `release-page --repo <top> --id <unit> --root <rel> --page <rel> --version <version> --commit <oid> --path <rel> … --review-by <date> --today <date> --body <abs> --sha256 <hex> [--order --major <digits>]` | 3 | `{"page": <rel>, "sha256": <the page's hex>, "published": <bool>, "meta": <bool>, "order": <n>\|null, "created_dirs": [<rel>...]}` | `exists`, `hash`, `marker`, `unit`, `version`, `place`, `order` (R12) |
+| `release-page --repo <top> --id <unit> --root <rel> --page <rel> --version <version> --commit <oid> --path <rel> … --review-by <date> --today <date> --body <abs> --sha256 <hex> [--order --major <digits>]` | 3 | `{"page": <rel>, "sha256": <the page's hex>, "published": <bool>, "meta": <bool>, "order": <n>\|null, "created_dirs": [<rel>...]}` | `exists`, `hash`, `marker`, `unit`, `version`, `place`, `order`, `encoding` (R12) |
 | `walk-record … --n <n> --answer <file>` (answer gains `renamed` or `gone`) | 4 | as today | as today, `result` for a key on the wrong outcome or on a step absent from `retargetable` |
 | `walk-retarget --repo <top> --id <wid> --n <n>` | 4 | `{"n": <n>, "lines": [<line>...], "expect_retargeted": [<m>...], "conflicts": [<m>...], "blob": <oid>}` | `target` (neither form), `renamed` (no `renamed` result), `name` (outside the class), `shape` |
 | `walk-remove --repo <top> --id <wid> --n <n>` | 4 | `{"removed": <n>, "expect_set": [<m>...], "blob": <oid>}` | `step`, `kept` (not gone, or held by R27's test, with its `why` and `by`), `shape` |
@@ -324,7 +335,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`. Every task that edits one o
 | `walk-record … --attestation <n> --answer <file>` | 4 (F8) | as `walk-record` | `attestation` (no such entry), `result` |
 | `walk-check … [--claims <abs>]` | 4 | today's keys, then `"renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...], "gone_kept": [{"n": <n>, "why": "first"\|"before"\|"capture"\|"expect", "by": <m>\|null}...]` (R27); from F8 also `"attestations": [<n>...], "attestation_outcomes": {"attested": [...], "differs": [...], "blocked": [...], "none": [...]}, "attested_no_basis": [<n>...]`. `--claims` writes `{"attestations": [{"n", "claim"}...]}` to a new file and prints no text (R17) | as today |
 
-`walk-retarget`, `walk-remove` and both forms of `walk-attest` print `blob`, the walkthrough's `git hash-object --no-filters` after the write (R16). **A walk verb and the three new walk verbs never exit 4 or 5**, and a caller reads either as 2.
+`release-drafts` and `release-page` read each `--path`, and `release-page` every other argument it writes into the page, as UTF-8 whatever the locale's codec — `os.fsencode(<the argument>).decode("utf-8", "surrogateescape")` — and hand a path to git as that text's UTF-8 bytes; a `--path` whose bytes are not strict UTF-8 is `release-drafts`' exit 2, a class failure, and `release-page`'s exit 3 `encoding` (R12; the controller's ruling R-E1). `walk-retarget`, `walk-remove` and both forms of `walk-attest` print `blob`, the walkthrough's `git hash-object --no-filters` after the write (R16). **A walk verb and the three new walk verbs never exit 4 or 5**, and a caller reads either as 2.
 
 **The stop codes this plan adds or reshapes.** `<RUN>` is `DOCS_WRITE`, `DOCS_VERIFY` or `DOCS_CAPTURE`:
 - `<RUN>_BASE_UNREADABLE` (batch 1, new);
@@ -455,12 +466,18 @@ GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.au
 - **F5-D3's report line:** `Evidence left out: <path> lies under <the content root <root> | the documentation_paths entry <entry>>, and the documentation is no evidence of itself.`
 - **UB:40** (F4, the design's words): `each is an existing page or navigation config` becomes `each is an existing page, navigation config or navigation file`.
 
-#### F6 — the release page (Tasks 3.3 to 3.7)
+#### F6 — the release page (Tasks 3.1 to 3.7)
 
+*Re-anchored 2026-12-10 at `9170806c1` (batch 3's head note). The lines marked* new *are the controller's rulings on batch 3's pre-flight; every other line stands as revision 3 wrote it, its citation re-anchored.*
+
+**The run's lines** (DW):
 - **The pass-over reason** (F6-D1, the design's words): `nothing on the specs default branch to draft from: <each draft file, absent there or holding no <version> heading>`
 - `DOCS_WRITE_RELEASE_SOURCE: <id> has nothing on the specs default branch to draft from — <each draft file, absent there or holding no <version> heading>. A version's page is drafted from the drafts the default branch holds.`
 - `DOCS_WRITE_RELEASE_VERSION: <id>'s surface title is not a release version heading — set it to the heading its drafts are filed under, such as 1.24.0.`
 - `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (<reason>) — correct that file in the specs repository, and run again.` Its second form, for `refused: file` (R13): `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are not a regular UTF-8 file of at most 1 MiB at the specs default branch (<reason>) — correct that file in the specs repository, and run again.`
+- **New: `DOCS_WRITE_ARTIFACT`'s release form** (DW:164, Task 3.4; R-D2). Its first alternative, `its evidence entry <k> is not an ard.md under the specifications tree with every folder on its path named in workflows-core:addressing §2's class, the one specs document this run reads: correct the entry, rename the folder into that class, or write the page by hand`, becomes:
+  `its evidence entry <k> is not <an ard.md | a release-notes.md> under the specifications tree with every folder on its path named in workflows-core:addressing §2's class, which is what this run reads of the specs repository <for any unit but a release one | for a release unit>: correct the entry, rename the folder into that class, or write the page by hand`
+  — `a release-notes.md` and `for a release unit` for a unit whose surface is of kind `release`, the others otherwise. The line's other alternatives stand.
 - **A file the commit lacks, where the working tree holds it** (BR §8's form): `Specs: <path> is in the specs working tree alone, not on the default branch, so its drafts are left out of this page.`
 - **The consent, for a release unit**, beyond any unit's:
   `Drafts read at the specs default branch: <each file>. <Each absent or lacking file: <path> — <absent there | holds no <version> heading>>: its drafts are left out of this page, and no command re-drafts a drafted page. Sections: Breaking changes <n>, Feature updates <n>, Fixes <n>.[ Drafted twice: <each key> — both drafts are on the page; settle it in the drafts.]`
@@ -474,52 +491,94 @@ GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.au
   - `order: <n>` only under `--order`.
 
   Each value is written as UB §3.3 step 2 writes one.
+- **New: the body call's print differing** (Phase 5, Task 3.5; R-D5, R11), a unit-level end, in the report's *Units* line for the unit:
+  `<id>: backlog-lines.py release-drafts, writing the page's body, <printed <each of files, lacking files, section counts and twice-drafted keys that differs> other than the consent showed | exited <n>, or printed no JSON object> — so the unit ends before its page is written; run /docs-write <id> again.`
+- **New: `release-page`'s ends** (Phase 5, Task 3.5; R-D5, R12), each a unit-level end, in the report's *Units* line for the unit:
+  `<id>'s release page: backlog-lines.py release-page <refused to write it (<word>): <reason> — so the unit ends, and no page or directory was written | gave no answer (<exit <n> | no JSON object printed>) — so the unit ends, and §6.4 takes whatever stands at <page path> as a created path>.`
+  `<reason>`, by the `refused` word:
+  - `exists`: `something now stands at <page path>, which named no file at the consent`;
+  - `hash`: `the body file is not the one release-drafts wrote, by its hash`;
+  - `marker`: `this plugin's evidence-contract reference gives no page-level marker in the words the program reads — the plugin's files are out of step; update the plugin`;
+  - `unit`: `<id> is not one entry of the backlog the program read`;
+  - `version`: `the version is not, whole, <id>'s surface title as the backlog holds it`;
+  - `place`: `<page path> lies through a symbolic link, or outside its content root, on the path the program would make`;
+  - `order`: `an order was asked for a page whose directory is not <content root>/whats-new/v<major>`;
+  - `encoding`: `a path it was given is not UTF-8 text` (R-E1).
+- **New: the release page test's line** (Phases 5 to 9, Task 3.5; R-D5), a unit-level end, printed only where DW's *The page's own test* passed first — a failure of that test prints that test's own line (DW:377):
+  `<page path>: the release page is not, byte for byte, what backlog-lines.py release-page wrote — <its sha256 differs from the one release-page printed | the page test gave no answer> — after <the release brief's dispatch | the style check | the builds | Phase 9's test of the page> — so the unit ends, and no later step reads the page.`
 - **Phase 6's question**, nothing recommended (the design's array):
   ```
   choices: ["Keep the drafts' words and go on", "Cancel"]
   ```
-  Its text names each violation and says: `A release page's body is its drafts' words, so a fix belongs in the drafts, in the specs repository, then a new run.` *Cancel* is a unit-level end: `Cancelled at the style check: <id> is not drafted, and its files are restored — correct its drafts in the specs repository, then run /docs-write <id> again.`
-- **Phase 7's content failure:** `<id>'s release page fails the build: <the failure> — the page is its drafts' bytes, so fix the drafts in the specs repository, and run /docs-write <id> again.`
+  Its text names each violation and says: `A release page's body is its drafts' words, so a fix belongs in the drafts, in the specs repository, then a new run.` **New** (R-D8): *Cancel* takes *Units and their ends*' *Cancel* after Phase 3 (DW:26) — §6.4 for the unit, then the stop route — and the report's stop reads: `Cancelled at the style check: <id> is not drafted, and §6.4 has undone its unit as the Units section says — correct its drafts in the specs repository, then run /docs-write <id> again.`
+- **Phase 7's content failure**, a unit-level end with no fixer: `<id>'s release page fails the build: <the failure> — the page is its drafts' bytes, so fix the drafts in the specs repository, and run /docs-write <id> again.`
 - **Phase 8, the report's review section:** `No review: a release page's body is its drafts' bytes, held byte for byte, and its frontmatter a program's; each navigation entry's label is unreviewed.`
-- **DV:156** (the design's words): `its text is that version's /docs-workflows:release-notes drafts, pasted by hand` becomes `its page is that version's /docs-workflows:release-notes drafts, which /docs-workflows:docs-write assembles — verify it by hand, as the documentation route's step 6 says, and move its unit to verified by hand`.
-- **DC:126** (the design's words): `its text is that version's … drafts, pasted by hand` becomes `its page is drafted from that version's /docs-workflows:release-notes drafts by /docs-workflows:docs-write`.
-- **CM:33's *Feeds* cell** (the design's words): `one per major version, plus its maintenance page` becomes `one per release version, under its major's hub page, plus its maintenance page`.
-- **`ia-planner`:48** (the design's words): `the unit here is the major version's \`explanation\`` becomes `the unit here is the version's \`explanation\`, its page under its major's hub`. The same paragraph's quote of CM's cell, `§2 names *"one per major version, plus its maintenance page"*`, becomes `§2 names *"one per release version, under its major's hub page, plus its maintenance page"*`, so the quote stays CM's words.
-- **BKR:19** (Task 3.3), four edits:
+- **New: the report's per-unit artifact line** (DW:542, Task 3.5; R-D3). Its `<how it was read> being <the specs commit it was read at | the Specs: line Phase 4 printed | resolves nowhere>` becomes `<how it was read> being <the specs commit it was read at | the Specs: line Phase 4 printed | resolves nowhere>, or, for a release unit's drafts file, <read by release-drafts at <the held commit>[, holding no <version> heading there] | the Specs: line Phase 1 printed | resolves nowhere>`.
+- **New: the report's `Hub:` line** (Task 3.5; R-E2), under a release unit that committed, whose page's directory `<page dir>` is `<content root>/whats-new/v<major>` and none of whose placement targets is `<page dir>/index.md`:
+  `Hub: <page dir>/index.md, the major's page, does not link <page path>, and no command edits it — where it lists its major's versions, add this one's link there by hand, newest first.`
+
+**DW's executed prose** (Tasks 3.4 and 3.5):
+- **New: DW:26**, *Units and their ends* (Task 3.5; R-D8). After `and the page's own test (Phase 5);` insert: ` for a release unit, \`release-drafts\`' body call printing other than Phase 1's print or exiting other than 0, \`release-page\` refusing the page or giving no answer, the release page test, and a build's content failure, which takes no fixer (Phases 5 and 7);`
+- **New: DW:73**, the model routing's classification (Task 3.5; R-D7): `written from evidence the run reads and gated by an Opus review, its blast radius` becomes `written from evidence the run reads and gated by an Opus review — save a release unit's page, which a program writes from its drafts' bytes and no review reads — its blast radius`. **DW:78**, the record's `reason`: `"one page per unit, written from read evidence and gated by an Opus review; nothing merges"` becomes `"one page per unit, written from read evidence and gated by an Opus review, a release page by a program and unreviewed; nothing merges"`.
+- **New: Phase 5 step 4** (DW:393, Task 3.5; R-D8): `then \`status: DONE\` with the page written goes on` becomes `then \`status: DONE\` with the page written — under a release brief, with each placement target's entry added and nothing else written, the page among it — goes on`.
+- **DW:209** (the consent's batch sentence): `For a batch, that each unit takes one Opus write and one Opus review.` becomes `For a batch, that each unit takes one Opus write and one Opus review, save a release unit, whose page a program writes, which takes one Opus placement write where it has a placement target, and no review.`
+- **DW:3, the command's `description`** (R-D7): `from the unit's evidence: the code repositories it names, read at their default branch, an ARD on the specs default branch, and a captured unit's walkthrough` becomes `from the unit's evidence: its code repositories, at their default branch, an ARD or a release's drafts on the specs default branch, and a captured unit's walkthrough`, and `runs the build and an Opus review` becomes `runs the build and an Opus review (none for a release page)`. Measured with `validate-catalog.py`'s own `frontmatter_description`: 564 → 598, under its `ENTRY_DESC_WARN` of 600 (`b3am/bin/desc.py`, which imports it).
+
+**The references and the agents** (Task 3.3, unless named):
+- **BKR:19**, four edits:
   - its opening, `A backlog run reads one kind of specs document — an \`ard.md\` under \`$SPECS_PATH\`'s \`specifications/\` tree, at \`<default-ref>\` alone —`, becomes `A backlog run reads two kinds of specs document — an \`ard.md\` under \`$SPECS_PATH\`'s \`specifications/\` tree, and, for a \`release\` unit alone, a \`release-notes.md\` there, each at \`<default-ref>\` alone —`;
   - `The set is the one file \`/docs-workflows:docs-audit\`'s \`decision\` kind enumerates.` becomes `The set is the one file \`/docs-workflows:docs-audit\`'s \`decision\` kind enumerates and, for a \`release\` unit, the drafts files its \`release\` kind groups by version.`;
   - `and reads an admitted one by \`git -C "$SPECS_PATH" show '<commit>:./<path>'\`,` becomes `and reads an admitted \`ard.md\` by \`git -C "$SPECS_PATH" show '<commit>:./<path>'\`, and a \`release\` unit's drafts by \`backlog-lines.py release-drafts\` alone, which never passes their text through the orchestrator,`;
   - its last sentence stands, now naming the set of two.
-- **BR §8** (Task 3.3): it resolves `<default-ref>`'s commit and names a copy only the working tree holds, for both kinds; an `ard.md` is read by `git show` as today, and **a `release-notes.md` is read by `release-drafts` alone**, never by `git show` into the orchestrator.
-- **BKR:20:** `a brief without \`answers\` — every \`/docs-write\` dispatch — reads both agents by` becomes `a brief without \`answers\` — every \`/docs-write\` dispatch but a release brief, which reads \`doc-writer\` by §3.5 and dispatches no \`doc-reviewer\` — reads both agents by`.
-- **DW:174:** `For a batch, that each unit takes one Opus write and one Opus review.` becomes `For a batch, that each unit takes one Opus write and one Opus review, save a release unit, whose page a program writes, which takes one Opus placement write where it has a placement target, and no review.`
-- **DW:3, the command's `description`:** `runs the build and an Opus review` becomes `runs the build and an Opus review (none for a release page)`. Measured with `validate-catalog.py`'s own `frontmatter_description`: 564 → 590, under its `ENTRY_DESC_WARN` of 600.
-- **The D17 and D20 sentence**, in the three command sites alone — AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, whose set includes "the artefact-writing commands that design plans after them": `passes a high-tier review with no tiering by unit` becomes `passes a high-tier review with no tiering by unit, save \`/docs-write\`'s release page, whose body is its drafts' bytes, held byte for byte, so no review runs on it`. **The three commands' docs pages are re-read and left**: their sentence's set is the three portal-building commands, which never held `/docs-write`.
-- **RAT:759** (Task 3.3), whole: `**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a \`release\` unit's \`release-notes.md\`, is read at the specs default branch by \`backlog-lines.py release-drafts\` alone, never into the orchestrator, and \`workflows-core:phase-handoff\`'s row for that file names \`/docs-write\` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).` The old reason, that reading the file would add a third reader and so a `release` unit is refused, leaves with the refusal.
-- **FH §6.6:** `each unit's verdict` becomes `each unit's verdict, or, for a release page, that no review ran (\`/docs-workflows:docs-write\` Phase 8)`.
-- **The `/docs-write` page's diagram:** node `p5`'s label `Phase 5 — Write: doc-writer @Opus, the tree read before and after` becomes `Phase 5 — Write: doc-writer @Opus, the tree read before and after; a release page by program`, and node `p8`'s `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review` becomes `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review; none for a release page`, each label quoted as it stands.
-- **The family map** (`plugins/workflows-core/docs/family-map.md`), a new line after :169:
-  `    rnfinal -.->|"release-notes.md, a release unit's drafts"| docswrite`
-  — the label quoted for the mermaid gate.
-- **ST:73, whole:**
+- **BR §8** (:178-182): it resolves `<default-ref>`'s commit and names a copy only the working tree holds, for both kinds; an `ard.md` is read by `git show` as today, and **a `release-notes.md` is read by `release-drafts` alone**, never by `git show` into the orchestrator.
+- **RAT:763**, whole: `**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a \`release\` unit's \`release-notes.md\`, is read at the specs default branch by \`backlog-lines.py release-drafts\` alone, never into the orchestrator, and \`workflows-core:phase-handoff\`'s row for that file names \`/docs-write\` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).` The old reason, that reading the file would add a third reader and so a `release` unit is refused, leaves with the refusal.
+- **FH:219** (Task 3.5): `each unit's verdict` becomes `each unit's verdict, or, for a release page, that no review ran (\`/docs-workflows:docs-write\` Phase 8)`.
+- **The D17 and D20 sentence** (Task 3.5), in the three command sites alone — AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, whose set includes "the artefact-writing commands that design plans after them": `passes a high-tier review with no tiering by unit` becomes `passes a high-tier review with no tiering by unit, save \`/docs-write\`'s release page, whose body is its drafts' bytes, held byte for byte, so no review runs on it`. **The three commands' docs pages are re-read and left**: their sentence's set is the three portal-building commands, which never held `/docs-write`.
+- **CM:33's *Feeds* cell** (the design's words): `one per major version, plus its maintenance page` becomes `one per release version, under its major's hub page, plus its maintenance page`.
+- **`ia-planner`:48** (the design's words): `the unit here is the major version's \`explanation\`` becomes `the unit here is the version's \`explanation\`, its page under its major's hub`. The same paragraph's quote of CM's cell, `§2 names *"one per major version, plus its maintenance page"*`, becomes `§2 names *"one per release version, under its major's hub page, plus its maintenance page"*`, so the quote stays CM's words.
+- **New: FG:46** (R-D7), the `release-notes` row's cell: `\`/release-notes\` drafts the note; listed for completeness only` becomes `\`/release-notes\` drafts the note, and \`/docs-write\` sets this value on a release version's *What's new* page where the pages beside it carry a \`meta:\` block holding \`content-type:\``.
+- **ST:73, whole** (its last clause new, R-E2):
   ```
-  **"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged, under `whats-new/v<MAJOR>/`; the per-major page is the hub that links them. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
+  **"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged, under `whats-new/v<MAJOR>/`, where the generated `nav:` lists it (§4); the per-major page is the hub that links them, each link added by hand, since no command edits that page. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
   ```
-- **ST §3.10's per-major page** (`docs/whats-new/v<MAJOR>/index.md`): its body after the frontmatter becomes:
+- **ST §3.10's per-major page** (`docs/whats-new/v<MAJOR>/index.md`): its body after the frontmatter becomes (its second paragraph new, R-E2):
   ```
   One major version's hub. Each release version in this major has a page of its own here, drafted by `/docs-write` from that version's release-notes drafts, its sections following `references/release-note-types.md`: breaking changes, feature updates, fixes.
 
-  **What belongs here:** links to this major's version pages, newest first.
+  **What belongs here:** links to this major's version pages, newest first, each added by hand when its page is drafted: the generated `nav:` lists every version page under this section (§4), and no command edits this page.
 
   **What does not:** the changes themselves, which each version's page carries, and migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
   ```
-- **ST §3.10's hub** (`docs/whats-new/index.md`): `Nothing that has to be edited when a release ships—the per-major pages carry that.` becomes `Nothing that has to be edited when a release ships—each version's page, under its major's page, carries that.`
+- **ST §3.10's hub** (`docs/whats-new/index.md`, :312): `Nothing that has to be edited when a release ships—the per-major pages carry that.` becomes `Nothing that has to be edited when a release ships—each version's page, under its major's page, carries that.`
+
+**The rules** (Task 3.7):
+- **BKR:20:** `a brief without \`answers\` — every \`/docs-write\` dispatch — reads both agents by` becomes `a brief without \`answers\` — every \`/docs-write\` dispatch but a release brief, which reads \`doc-writer\` by §3.5 and dispatches no \`doc-reviewer\` — reads both agents by`.
+- **New: `.claude/rules/release-notes.md`:35** (measured +305): after its last clause, `a change to the \`stage:\` line, the \`at:\` line or the first line's date is a change to \`/ready\` too`, insert `; and §1 names \`/docs-workflows:docs-write\` among the readers of the file's outline and of both comment openings, which \`backlog-lines.py release-drafts\` reads at the specs default branch for a \`release\` unit's page: a change to either is a change to that script too, whose \`--selftest\` reads them from §1`.
+
+**The pages** (Task 3.7):
+- **DV:158** (the design's words, to the line's end; R-D9): `its text is that version's /docs-workflows:release-notes drafts, pasted by hand, as the scaffold's What's new section says.` becomes `its page is that version's /docs-workflows:release-notes drafts, which /docs-workflows:docs-write assembles — verify it by hand, as the documentation route's step 6 says, and move its unit to verified by hand.` The line's closing backtick stands.
+- **DC:126** (the design's words): `its text is that version's … drafts, pasted by hand` becomes `its page is drafted from that version's /docs-workflows:release-notes drafts by /docs-workflows:docs-write`. Its trailing `, as the scaffold's What's new section says.` stays, since the rewritten ST:73 says so.
+- **The `/docs-write` page's diagram:** node `p5`'s label `Phase 5 — Write: doc-writer @Opus, the tree read before and after` becomes `Phase 5 — Write: doc-writer @Opus, the tree read before and after; a release page by program`, and node `p8`'s `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review` becomes `Phase 8 — Review: doc-reviewer @Opus, triage, one fix cycle and one re-review; none for a release page`. **New** (R-D7): node `p4`'s (:55) `Phase 4 — Ground: read the decision records at the specs default branch; one code scan per repository` becomes `Phase 4 — Ground: read the decision records at the specs default branch; one code scan per repository; neither for a release page`. Each label quoted as it stands.
+- **New: the `/docs-write` page's prose** (R-D7):
+  - :9: `reviewed by an Opus reviewer (unless \`--enforce-model\` pins another model);` becomes `reviewed by an Opus reviewer (unless \`--enforce-model\` pins another model) — save a release version's *What's new* page, which a program writes from that version's drafts and no reviewer reads;`.
+  - :36: `The only specs document the run reads is an \`ard.md\` under the specifications tree, at the specs repository's default branch — never a working-tree copy, and never a scan of that repository.` becomes `The specs documents the run reads are an \`ard.md\` under the specifications tree and, for a release version's *What's new* page, that version's \`release-notes.md\` drafts files, each at the specs repository's default branch — never a working-tree copy, and never a scan of that repository.`
+  - :82, the Phase 4 row's second cell, whole (196 characters, under check 6's 200): `Read each decision record at the specs default branch; scan each code repository at its default branch, at most four at a time, the documentation's own files filtered out; a release page, neither.`
+  - :86, the Phase 8 row's second cell gains, at its end, ` None for a release version's page.` (141 characters).
+- **New: `docs/commands/release-notes.md`:78** (R-D7, the pre-flight's C9): before `The run prints that cost,` insert `[\`/docs-write\`](docs-write.md) drafts a version's *What's new* page from the drafts on the default branch alone, so it leaves a declined draft off that page; where none of a version's drafts is there, it has nothing to draft the page from. `; and `` `/docs-audit` and `/ready` included `` becomes `` `/docs-audit`, `/docs-write` and `/ready` included ``.
+- **New: `docs/reference/docs-evidence.md`:41** (R-D7): `an \`artifact\` entry — an architecture decision record, the one specs document it reads — has` becomes `an \`artifact\` entry — an architecture decision record, or, on a release version's page, one of that version's release-notes drafts files, the specs documents it reads — has`.
+- **New: `docs/docs-workflow.md`** (R-D7):
+  - :101: `and which is not the *What's new* page of a release version, whose content is that version's [\`/release-notes\`](commands/release-notes.md) drafts, pasted in by hand.` becomes `and, where it is the *What's new* page of a release version, whose title is a version some of that version's [\`/release-notes\`](commands/release-notes.md) drafts on the specs default branch are filed under.`
+  - :105: `and reads an architecture decision record, the one specs document it reads, at the specs repository's default branch — never a working-tree copy.` becomes `and reads an architecture decision record — or, for a release version's *What's new* page, that version's release-notes drafts — at the specs repository's default branch, never a working-tree copy.`
+- **New: `docs/reference/docs-coverage-model.md`:19** (R-D7): `A "What's new" page per major version, plus its maintenance page` becomes `A "What's new" page per release version, under its major's hub page, plus its maintenance page`.
+- **The family map** (`plugins/workflows-core/docs/family-map.md`, Task 3.6), a new line after :169:
+  `    rnfinal -.->|"release-notes.md, a release unit's drafts"| docswrite`
+  — the label quoted for the mermaid gate.
 
 #### The GIT-G1 edits (Task 3.6)
 
-Copied from the design, character for character. Each `…` is the row's text before the quoted part, which stands.
+Copied from the design, character for character. Each `…` is the row's text before the quoted part, which stands. *Re-anchored 2026-12-10 at `9170806c1`: edits 1 to 3 are exact, once each; edit 4's* Before *and* After *take the ending B67's fix pass (`6cd73c04a`) gave the sentence (the controller's ruling R-A3).*
 
-1. **PH:472, §4.0's register row for `release-notes.md`** (approved by name).
+1. **PH:478, §4.0's register row for `release-notes.md`** (approved by name).
    - Before: "… `/docs-workflows:docs-audit` reads the drafts under `$SPECS_PATH` for its `release` kind — at the specs repository's `HEAD`, so a declined draft is missing from it — and `/dev-workflows:ready` reads a PRD folder's file from `<default-ref>` alone, counting a dev-stage draft toward the PRD's *Release Preparation* stage only once it is there: the two readers for which "what reads it reads your working copy" does not hold, which `/docs-workflows:release-notes` Phase 8 step 1a names in its line above the array. None gates on it, and §3.4 names no row for it"
    - After: "… `/docs-workflows:docs-audit` reads the drafts under `$SPECS_PATH` for its `release` kind — at the specs repository's `HEAD`, so a declined draft is missing from it — `/dev-workflows:ready` reads a PRD folder's file from `<default-ref>` alone, counting a dev-stage draft toward the PRD's *Release Preparation* stage only once it is there, and `/docs-workflows:docs-write` reads the drafts a `release` unit's evidence names from `<default-ref>` alone, so a declined draft is missing from the *What's new* page it drafts, and a version none of whose drafts is there yet has nothing it can draft from: the three readers for which "what reads it reads your working copy" does not hold, which `/docs-workflows:release-notes` Phase 8 step 1a names in its line above the array. None gates on it, and §3.4 names no row for it"
 2. **RN:791, `/release-notes`' decline line** (approved by name).
@@ -528,11 +587,12 @@ Copied from the design, character for character. Each `…` is the row's text be
 3. **RN:786** (truth edit).
    - Before: "— the array's "what reads it reads your working copy" holding for every reader but `/docs-workflows:docs-audit` and `/dev-workflows:ready`: `/docs-audit` reads the drafts at the specs repository's `HEAD` and so misses one left uncommitted, and `/ready` counts a dev-stage draft toward the PRD's *Release Preparation* stage only once it is on the default branch, and a pm-stage one never."
    - After: "— the array's "what reads it reads your working copy" holding for every reader but `/docs-workflows:docs-audit`, `/dev-workflows:ready` and `/docs-workflows:docs-write`: `/docs-audit` reads the drafts at the specs repository's `HEAD` and so misses one left uncommitted; `/ready` counts a dev-stage draft toward the PRD's *Release Preparation* stage only once it is on the default branch, and a pm-stage one never; and `/docs-write` drafts a version's *What's new* page from the drafts on the default branch alone."
-4. **PH:435, the *advisory* row** (truth edit).
-   - Before: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD` and `/dev-workflows:ready` on the default branch, are the two cases."
-   - After: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD`, and `/dev-workflows:ready` and `/docs-workflows:docs-write` on the default branch, are the two cases."
+4. **PH:441, the *advisory* row** (truth edit; the generated part `handoff-to-main.md`:233).
+   - Before: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD` and `/dev-workflows:ready` on the default branch, are the two cases that print one."
+   - After: "… and `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD`, and `/dev-workflows:ready` and `/docs-workflows:docs-write` on the default branch, are the two cases that print one."
+   - The sentence after it, B67's, names `grounding/baselines.md`'s reader "a third such reader" and stands: "the two cases" counts artifacts.
 
-**The pull request's GIT-G1 section** names edits 1 and 2 as approved by name, and edits 3 and 4 as truth edits under the standing approval, each before and after. It also names edit 1's added clause, `and a version none of whose drafts is there yet has nothing it can draft from`, with PH:435 quoted exactly, and the one stop it describes: where every draft of a version was declined, `/docs-write <unit-id>` stops for the content the decline left absent (the N6 ruling). It then names *Left as they stand*.
+**The pull request's GIT-G1 section** names edits 1 and 2 as approved by name, and edits 3 and 4 as truth edits under the standing approval, each before and after. It also names edit 1's added clause, `and a version none of whose drafts is there yet has nothing it can draft from`, with PH:441 quoted exactly, and the one stop it describes: where every draft of a version was declined, `/docs-write <unit-id>` stops for the content the decline left absent (the N6 ruling); and, so that the maintainer reads the claim whole, its three sites, each left as it stands on that ruling: PH:478's "None gates on it", the advisory array's second option, "no command stops on this; what reads it reads your working copy" (PH §4.3, PH:621), which `/release-notes` presents (RN:794), and the `/release-notes` page's "no command stops on it" (`docs/commands/release-notes.md`:78), beside which Task 3.7 adds `/docs-write`'s sentence (the controller's ruling R-D7). It then names *Left as they stand*.
 
 #### F7 — the step (Tasks 4.2, 4.3)
 
@@ -588,11 +648,13 @@ Copied from the design, character for character. Each `…` is the row's text be
 `<X>` and `<Y>` are the versions each release task takes.
 
 - **Batch 1:** `- **Update \`workflows-core\` <Y1> with \`docs-workflows\` <X1>**: no run breaks in either direction. \`workflows-core\` <Y1>'s one change is \`bounded-run\`'s consumer list naming \`docs-workflows:docs-iteration/backlog-run\` §4's capped fetch of \`origin\`; beside an older \`workflows-core\` the list omits it, and beside an older \`docs-workflows\` it names a fetch not yet installed. Update both together.`
-- **Batch 3, two plugins:** `- **Update \`workflows-core\` <Y3> with \`docs-workflows\` <X3>**: no run breaks in either direction. Beside an older \`workflows-core\`, \`phase-handoff\`'s register row and class table for \`release-notes.md\`, and the family map, do not name \`/docs-workflows:docs-write\` as a reader of the drafts; no program reads them at run time, so only a producer's prose is incomplete. The reverse names a reader not yet installed, which is harmless. Update both together.`
+- **Batch 3, two plugins:** `- **Update \`workflows-core\` <Y3> with \`docs-workflows\` <X3>**: no run breaks in either direction. Beside an older \`workflows-core\`, \`phase-handoff\`'s register row and class table for \`release-notes.md\`, and the family map, do not name \`/docs-workflows:docs-write\` as a reader of the drafts; no program reads them at run time, so \`phase-handoff\`'s register and class table omit a reader the producer's line names — wording. The reverse names a reader not yet installed, which is harmless. Update both together.` (The controller's ruling R-B5: the producer, `/release-notes`, names `/docs-write` in its own line, so the gap is `phase-handoff`'s. `<X3>` is 1.53.0 and `<Y3>` 1.109.20 at `9170806c1`, re-derived at landing.)
 - **Batch 3, two machines:** `- **Update \`docs-workflows\` to <X3> on every machine that runs \`/docs-workflows:docs-audit\` on a documentation repository where another machine's <X3> drafts**: an older \`docs-auditor\` gives a new \`release\` surface a free-text title on \`/docs-audit --refresh\`, and \`/docs-write\` <X3> then finds that title outside the release-version class, or naming no draft heading, and passes the unit over or stops on it, naming a hand edit as the remedy.`
 - **Batch 4, two machines:** `- **Update \`docs-workflows\` to <X4> on every machine that runs \`/docs-workflows:docs-verify\`, \`/docs-workflows:docs-write\` or \`/docs-workflows:docs-capture\` on a documentation repository where another machine's <X4> walks**: an older \`docs-workflows\` reads a walkthrough holding an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step, as out of shape, or refuses it, and names a remedy that is wrong.` **Where F8-D3's stop fires**, the bullet reads `a \`renamed\` or \`gone\` result` in place of `an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step`, and F8's later release writes its own.
 
-#### The BKM split and the coupling rotation
+#### The BKM split, the BKR move and the coupling rotation
+
+**The BKM split** (made by batch 1's Task 1.8; kept as history):
 
 - **`.claude/rules/docs-workflows-backlog-map-2.md`**: BKM's frontmatter, byte for byte; then `# docs-workflows — the docs backlog's workflow map, continued`; then `Loaded with \`.claude/rules/docs-workflows-backlog-map.md\`, whose \`paths:\` it shares and which it continues: \`/docs-capture\`'s map line and its two agents' caller lines, split out to keep that file under 20,000 characters.`; then `## Workflow map` and the fenced block.
 - **BKM's opening paragraph** gains: `` `/docs-capture`'s map line and its two agents' caller lines are in `.claude/rules/docs-workflows-backlog-map-2.md`. ``
@@ -600,14 +662,30 @@ Copied from the design, character for character. Each `…` is the row's text be
 - **`.claude/rules/docs-workflows.md`:13:** `` the backlog runs' map lines and `capture-reader`'s, `claim-reader`'s, `skeleton-planner`'s and `walkthrough-composer`'s caller lines → `.claude/rules/docs-workflows-backlog-map.md` `` becomes `` `/docs-write`'s and `/docs-verify`'s map lines and `claim-reader`'s and `walkthrough-composer`'s caller lines → `.claude/rules/docs-workflows-backlog-map.md`; `/docs-capture`'s map line and `capture-reader`'s and `skeleton-planner`'s caller lines → `.claude/rules/docs-workflows-backlog-map-2.md` ``.
 - **`.claude/rules/docs-workflows.md`:31:** `` the backlog runs' lines and `capture-reader`'s, `claim-reader`'s, `skeleton-planner`'s and `walkthrough-composer`'s caller lines are in `.claude/rules/docs-workflows-backlog-map.md`, loaded with this file `` becomes `` `/docs-write`'s and `/docs-verify`'s lines and `claim-reader`'s and `walkthrough-composer`'s caller lines are in `.claude/rules/docs-workflows-backlog-map.md`, and `/docs-capture`'s line and `capture-reader`'s and `skeleton-planner`'s caller lines in `.claude/rules/docs-workflows-backlog-map-2.md`, both loaded with this file ``.
 - **`CLAUDE.md`:99:** `` | `docs-workflows-backlog.md`, `-backlog-map.md` | `` becomes `` | `docs-workflows-backlog.md`, `-backlog-map.md`, `-backlog-map-2.md` | `` (+21).
-- **`.claude/rules/plugin-updates-coupling-history-9.md`** (R22):
-  - its heading `(continued, 1.107.5)` becomes `(continued, 1.107.5 to 1.108.0)`;
-  - its paragraph gains, before `New bullets go to \`plugin-updates-coupling.md\`.`, the sentence `The bullet for \`workflows-core\` 1.108.0 followed on <the date>, when that file took the DOC-D-G1 to-fix batch 3's two bullets and this one had room.`;
-  - the 1.108.0 bullet, byte for byte, after its last bullet.
-- **The coupling file's :10:** `The bullets up to \`workflows-core\` 1.107.5 continue in \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5),` becomes `The bullets up to \`workflows-core\` 1.108.0 continue in \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5 to 1.108.0),`. `read all ten` stands.
-- **`plugin-updates.md`:24:** `for releases up to \`workflows-core\` 1.107.5, \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5),` becomes `for releases up to \`workflows-core\` 1.108.0, \`.claude/rules/plugin-updates-coupling-history-9.md\` (1.107.5 to 1.108.0),`.
-- **`plugin-updates-coupling-history.md`:10:** `and those for 1.107.5 in \`.claude/rules/plugin-updates-coupling-history-9.md\`` becomes `and those for 1.107.5 to 1.108.0 in \`.claude/rules/plugin-updates-coupling-history-9.md\``.
-- **`CLAUDE.md`:118:** `, 1.107.5 |` becomes `, 1.107.5 to 1.108.0 |` (+11).
+
+**The BKR move** (Task 3.3 Step 1; the controller's ruling R-C1), each replacement exact once in its file, measured on `b3am/bin/simbkr2.py`:
+- **BKR:22**, the bullet opening `- **\`/docs-capture\` moves a unit to \`captured\` only in the one commit that holds its walkthrough and its images.**`, is removed from BKR with its line feed, and appended, byte for byte, to `.claude/rules/docs-workflows-backlog-map-2.md` after a blank line, `## Invariants` and a blank line, the file then ending with the bullet's line feed.
+- **BKM-2's title**, `# docs-workflows — the docs backlog's workflow map, continued`, becomes `# docs-workflows — the docs backlog's workflow map, continued, and \`/docs-capture\`'s invariant`.
+- **BKM-2's opening paragraph**: `\`/docs-capture\`'s map line and its two agents' caller lines, split out to keep that file under 20,000 characters.` becomes `\`/docs-capture\`'s map line and its two agents' caller lines, split out to keep that file under 20,000 characters; and \`/docs-capture\`'s invariant, moved out of \`.claude/rules/docs-workflows-backlog.md\`, whose \`paths:\` it shares too, to keep that file under 20,000 characters.`
+- **BKR:11:** `the backlog's workflow map is in \`.claude/rules/docs-workflows-backlog-map.md\` and, for \`/docs-capture\`, \`.claude/rules/docs-workflows-backlog-map-2.md\`;` becomes `the backlog's workflow map is in \`.claude/rules/docs-workflows-backlog-map.md\` and, for \`/docs-capture\`, \`.claude/rules/docs-workflows-backlog-map-2.md\`, which also holds \`/docs-capture\`'s invariant;`.
+- **BKR:17:** `as the bullet on its capture below says.` becomes `as the bullet on its capture in \`.claude/rules/docs-workflows-backlog-map-2.md\` says.`
+- **BKM:11:** `the backlog's invariants are there. \`/docs-capture\`'s map line and its two agents' caller lines are in \`.claude/rules/docs-workflows-backlog-map-2.md\`.` becomes `the backlog's invariants are there, save \`/docs-capture\`'s, which \`.claude/rules/docs-workflows-backlog-map-2.md\` holds with \`/docs-capture\`'s map line and its two agents' caller lines.`
+- **`.claude/rules/docs-workflows.md`:13:** `` `/docs-capture`'s map line and `capture-reader`'s and `skeleton-planner`'s caller lines → `.claude/rules/docs-workflows-backlog-map-2.md`; the backlog runs' invariants → `.claude/rules/docs-workflows-backlog.md`. `` becomes `` `/docs-capture`'s map line and invariant and `capture-reader`'s and `skeleton-planner`'s caller lines → `.claude/rules/docs-workflows-backlog-map-2.md`; the backlog runs' other invariants → `.claude/rules/docs-workflows-backlog.md`. ``
+- Sizes: BKR 19,429 → 16,461; BKM-2 10,608 → 13,878; BKM 12,942 → 12,976; `.claude/rules/docs-workflows.md` 19,654 → 19,674. `CLAUDE.md` takes no edit (R-C3).
+
+**The coupling rotation** (Task 3.8 Step 3; R22 as the controller's ruling R-B1 rewrites it), the pre-flight's re-plan, its edits 1 to 8 verbatim, `<date>` the landing date (UTC), each exact once in its file:
+1. **Move** the coupling file's line 16, the bullet opening `- **Update \`workflows-core\` 1.109.10 with \`product-workflows\` 3.98.6**`, byte for byte with its line feed, to the end of `.claude/rules/plugin-updates-coupling-history-10.md`. Its own clause, "the 1.109.9 bullet, now in `…-history-10.md`, among them", stays true there.
+2. **`-history-10.md`'s heading:** `(continued, 1.109.6 to 1.109.9)` becomes `(continued, 1.109.6 to 1.109.10)`.
+3. **`-history-10.md`'s paragraph:** before ` New bullets go to \`plugin-updates-coupling.md\`.` insert:
+   ` The bullet for \`workflows-core\` 1.109.10 — with \`product-workflows\` 3.98.6 — followed on <date>, when that file took the bullets for \`workflows-core\` 1.109.20 — with \`docs-workflows\` 1.53.0 — and for \`docs-workflows\` 1.53.0 on every machine that runs \`/docs-workflows:docs-audit\`: with it kept there that file would have been 20,446 characters, measured the same way.`
+   The figure is the coupling file's length with both bullets and the 1.109.10 bullet kept, re-measured at landing (the pre-flight's 20,391 had the bullet's wording before R-B5).
+4. **The coupling file's :10:** `The bullets up to \`workflows-core\` 1.109.9 continue in \`.claude/rules/plugin-updates-coupling-history-10.md\` (1.109.6 to 1.109.9),` becomes `The bullets up to \`workflows-core\` 1.109.10 continue in \`.claude/rules/plugin-updates-coupling-history-10.md\` (1.109.6 to 1.109.10),`.
+5. **The coupling file's 1.109.11 bullet** (the pointer face, as `026dae32d` did for 1.109.10): `so the bullets above apply to this set too.` becomes `so the earlier bullets apply to this set too, the 1.109.10 bullet, now in \`.claude/rules/plugin-updates-coupling-history-10.md\`, among them.` Without it, "above" points at nothing.
+6. **`plugin-updates.md`:24:** `for releases up to \`workflows-core\` 1.109.9, \`.claude/rules/plugin-updates-coupling-history-10.md\` (1.109.6 to 1.109.9),` becomes `for releases up to \`workflows-core\` 1.109.10, \`.claude/rules/plugin-updates-coupling-history-10.md\` (1.109.6 to 1.109.10),`.
+7. **`plugin-updates-coupling-history.md`:10:** `and those for 1.109.6 to 1.109.8 in \`.claude/rules/plugin-updates-coupling-history-10.md\`` becomes `and those for 1.109.6 to 1.109.10 in \`.claude/rules/plugin-updates-coupling-history-10.md\``. **This also mends a defect that predates this batch** (R-B2): `026dae32d`, the 1.109.9 move, left the range at 1.109.8. The pull request names it as a truth edit.
+8. **The two bullets** (*Coupling*, batch 3) go after the 1.109.19 bullet and before the `product-workflows` 3.97.0 bullet: the two-plugin bullet first, then the machine bullet, as `-history-8.md` pairs its 3.94.0 machine bullet.
+
+`CLAUDE.md`:118 takes no edit: its row names no range ("`plugin-updates.md` names each file's `workflows-core` range"), and no file is added (R-B3). Measured on `b3am/bin/simrot2.py`, its date `2026-12-11`: the coupling file 19,480 → 17,956 after edits 1, 4 and 5, → 18,922 with edit 8; `-history-10.md` 8,390 → 10,386; `plugin-updates-coupling-history.md` 19,957 → 19,958; `plugin-updates.md` 4,374 → 4,376; `CLAUDE.md` 35,969, unchanged.
 
 #### BKR's sentences (Tasks 1.8, 2.5, 3.7, 4.8)
 
@@ -615,13 +693,15 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
 - **Batch 1, BKR:18** (the finish invariant), after its bold opening sentence: `Before its base read it fetches \`origin\` once, capped at 60 seconds, its output discarded and its exit alone read (\`backlog-run.md\` §4); that fetch writes \`refs/remotes/origin/*\` and \`FETCH_HEAD\`, and no branch, index or working tree.`
 - **Batch 1, BKR:15**, after `and \`moved --records\` and \`align\`, are tested by the same \`--selftest\`.`: `So are \`moved\`'s \`presumed\`, \`why\` and \`dropped\`, the lifecycle order \`moved_lifecycle_order_pinned\` holds to \`backlog-format.md\` §3, its whole-call budget, and \`--records\`' read of every ref, of a ref outside the branch class and of the other worktrees.`
 - **Batch 2, BKR:15**, after batch 1's sentence: `\`nav-test\` and \`nav-added\`, the one reading of a navigation file's entries, are tested by it too; \`/docs-workflows:docs-write\` passes the first at its Phase 2 and the second at its Phase 5, for every placement target that is no page.`
-- **Batch 3, BKR:15**, after batch 2's: `\`release-drafts\`, the one reader of a release's drafts, and \`release-page\`, the one writer of a release page, are tested by it too, the self-test reading \`release-note-types.md\` §1's outline paragraph and scope-comment example, so that outline and the script change in one commit.`
-- **Batch 4, BKR:15**, after batch 3's: `\`walk-retarget\`, \`walk-remove\` and \`walk-restore\`, and \`walk-check\`'s \`retargetable\` and \`gone_kept\`, are tested by it too.` Where F8 ships, Task 4.8 adds: ` So are \`walk-attest\`, \`walk-record --attestation\` and a walkthrough of no step.`
+- **Batch 3, BKR:15** (re-anchored 2026-12-10, the controller's ruling R-D9, in batch 2's ruled form), after batch 2's sentence as it landed, which ends `` to every placement target that is no `linked_from` page. ``: `` `release-drafts` and `release-page`, the verbs of the one program that writes a release page from its drafts' bytes, are tested by the same `--selftest` too, which reads `release-note-types.md` §1's outline paragraph and scope-comment example, so that outline and the script change in one commit; `/docs-workflows:docs-write` passes the first at its Phase 1 and Phase 5, and the second at its Phase 5, for a `release` unit. `` — never "the one reader of a release's drafts", since `/docs-audit`, `docs-auditor`, `/ready` and `/release-notes` read them too. Measured +424 (`b3am/bin/simbkr2.py`).
+- **Batch 4, BKR:15**, after batch 3's: `\`walk-retarget\`, \`walk-remove\` and \`walk-restore\`, and \`walk-check\`'s \`retargetable\` and \`gone_kept\`, are tested by the same \`--selftest\` too.` ("by it too" until 2026-12-10, when batch 3's sentence before it took the ruled form and no longer ends on the self-test.) Where F8 ships, Task 4.8 adds: ` So are \`walk-attest\`, \`walk-record --attestation\` and a walkthrough of no step.`
 
 #### The to-fix, feature-gaps and to-test updates
 
 - **TF, the DOC-D-G1 section's opening paragraph**, per batch: `The to-fix batch's batch <k> (\`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md\`; \`docs-workflows\` <X>) fixed <its entries>, and moved what it could not close to *Accepted*.`
 - **A residual in *Accepted***, one bullet per row of the design's *Residuals* that the batch reaches: `- **<ENTRY>: <the row's residual cell>.** Its sign: <the row's sign cell>. Narrowed by the DOC-D-G1 to-fix design and accepted (MD9); \`docs-workflows\` <X>.`
+- **Batch 3's sentence** (the controller's rulings R-D10 and R-E2): the template above as it stands, `<its entries>` reading `WHATSNEW-WRITE`, its clause on *Accepted* kept, since the design's *Residuals* gives WHATSNEW-WRITE one row, the hub's link (R-E2); that row takes the bullet above.
+- **TF:233's WHATSNEW-WRITE sentence** (batch 3; R-D10), in the paragraph's "fixed it (below), and it is not listed" form, its pointer re-aimed: `WHATSNEW-WRITE is the design's own entry; its other, DOCUMENT-NAV,` becomes `WHATSNEW-WRITE was the design's own entry; the to-fix batch's batch 3 fixed it (below), and it is not listed. The design's other, DOCUMENT-NAV,` — "its other" would otherwise name WHATSNEW-WRITE's.
 - **RELEASE-PAGE-STALE** (batch 3), under *From DOC-D-G1*: `- **RELEASE-PAGE-STALE — a draft filed under a version after its *What's new* page was drafted is not on the page, and no command re-drafts a drafted page.** Owner: DOC-D-G2's \`/docs-drift\`, whose \`stale\` edges are where a re-draft belongs. Until then, add the draft to the page by hand. Source: the DOC-D-G1 to-fix design, F6-D8; \`docs-workflows\` <X3>.`
 - **The feature-gaps review's DOC-D-G2 heading** (batch 1, then RELEASE-PAGE-STALE's note in batch 3):
   - `/docs-drift's backward edges (published → stale → drafted) must re-read backlog-lines.py moved's lifecycle-order comparison (the DOC-D-G1 to-fix design, F2-D2), which reads a base status later in the order as the base's move.`
@@ -668,15 +748,17 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
   - for that entry, the `files`, `lacking`, `sections` and `keys_twice` the body call will print, so the consent shows them before Phase 5. **Where `title_index` is `null`**, these print as `"files": []`, `"lacking"` every file read at the commit (the absent ones stay in `absent`), each section `0`, and `"keys_twice": []`;
   - `major`: the version's leading ASCII digits after one optional leading `v`, as a string, or `null` where it opens with no digit (`v2` gives `"2"`, `2026.12` gives `"2026"`, `1.24.0` gives `"1"`).
 
-  The run passes the index alone to `--version-index`, and the major alone to `release-page --major` (F6-D2). Phase 5 compares the body call's printed `files`, `lacking`, `sections` and `keys_twice` with the title call's; any difference is a unit-level end.
+  The run passes the index alone to `--version-index`, and the major alone to `release-page --major` (F6-D2). Phase 5 compares the body call's printed `files`, `lacking`, `sections` and `keys_twice` with the title call's; any difference is a unit-level end, with its line (*Exact copy*, F6).
+  - **Where the title call's print is held** (the controller's ruling R-D4): in `<scratch>/<unit id>/release-title.json`, the call's standard output redirected there by the shell, so a program writes it, never the orchestrator. `<scratch>/<unit id>/` is made first, at Phase 1, by batch 2's route: where the run has not made the scratch directory, DW unit test 7's (DW:125) — the session's scratchpad tested by `test -d`, then `command mktemp -d -t dw-docs-write-XXXXXX`, then `backlog-run.md` §3's scratch test, a failure of any being `DOCS_WRITE_SCRATCH`, a stop; then `command mkdir -p -- '<scratch>/<unit id>'`, as Phase 4 step 3 makes it (DW:296). Phase 5 reuses the directory for the body file (F6-D5 step 4).
 - **R12 — the page's program is a BL verb, `release-page`.**
   - Every argument is in its class, and `--path` is the set the body call printed as `files`.
+  - **Each `--path`, and every other argument it writes into the page, is read as UTF-8** (the controller's ruling R-E1, on ARGV-LOCALE): `os.fsencode(<the argument>).decode("utf-8", "surrogateescape")`, before its class test; a value that is not strict UTF-8 is refused, exit 3 `encoding`, nothing written, no directory included. `release-drafts` reads its own `--path` the same way and hands git its UTF-8 bytes (F6-D4), since the paths `release-page` is given are the ones `release-drafts` printed: under a non-UTF-8 locale on a Python before 3.15, a non-ASCII folder would otherwise reach the page mis-decoded whatever this verb did.
   - **`--version` is held**: it must be, whole, the `title` of the surface the unit names, as the working backlog holds it, or the verb refuses `version`.
   - It reads `type`, `audience` and `visibility` from the working backlog by `--id`, and the marker from EC §3 by BR §10.1's phrase, as `marker_phrase_pinned` holds.
   - **Containment** (`place`): no segment of `<root>/<page>` below `<top>` is a symbolic link; the deepest existing parent's realpath lies inside `<top>/<root>`'s realpath; each missing directory is made by `mkdir` one segment at a time, never through a link, and printed in `created_dirs` for the report; the page is opened `O_CREAT|O_EXCL|O_NOFOLLOW`.
   - **The convention read** reads at most 200 tracked `*.md` pages (`git ls-files -z`) of the directory it settles on, each only to its frontmatter's close within its first 256 lines.
   - **`--order --major <digits>`** writes `order:` only where the page's parent, relative to `--root`, is exactly `whats-new/v<digits>`; otherwise it refuses `order`. The command passes it only where regenerate applies, `major` is not `null`, and `<top>/<root>/whats-new/v<major>` was a directory and no link before Phase 5 (`test -d`, `test -L`). Where that directory does not exist, MD5's *where the repository has that section* fails: no `--order` is passed, `doc-location-finder`'s summary names no such section, and the page goes where its target says, `release-page` making any missing directory as above.
-  - **The page test** is an inline program: the page is a regular file and no link, and its sha256 equals the one `release-page` printed. It runs after the dispatch, after Phases 6 and 7, and at Phase 9 before `unit:` (F6-D5 step 7).
+  - **The page test** (the controller's ruling R-D5) runs at each of its sites only after DW's *The page's own test* (DW:375) has passed there: `test -L` on each directory on the page's path below `<top>`, the outermost first, then on `<top>/<page path>` itself, then `test -f` on it — batch 2's half of the old "a regular file and no link". Then an inline program reads the page and compares its sha256 with the one `release-page` printed: exit 0, equal; exit 1, differs; any other exit or output, no answer. Each failure but the own test's is the release page test's line (*Exact copy*, F6), a unit-level end; the own test's failure prints that test's line. Its sites: after the release brief's dispatch, where there is one; after each style check (Phase 6); after each run of the builds (Phase 7); and at Phase 9, after step 1's test and before `unit:` (F6-D5 step 7). So the program never follows a link on a directory, nor waits for ever on a FIFO.
 - **R13 — `release-drafts` refuses a file it cannot read as text**, exit 3 `refused: file`, with `DOCS_WRITE_RELEASE_SHAPE`'s second form. The design's "at most 1 MiB, strict UTF-8" gives no route for the failure.
 - **R14 — a version heading** is a line opening `# ` at column 0, outside a fence, its text the rest of the line with trailing spaces and tabs stripped. No setext heading counts. A `# ` heading whose text is outside `VERSION` is counted in `outside_class` and never printed. **The title line** is line 1 where it opens `# Release notes — ` (RNT:31, RN:134), set aside, never a version; a `# Release notes — ` line anywhere else is outside the class.
 - **R15 — `walk-retarget` takes no `--to`.** It reads the new name from the step's own recorded `renamed`, which *Take these answers* carries across runs. A `--to` file would be a second copy that a program would have to write from the walkthrough. This departs from F7-D2's signature, and batch 4's pull request names the departure.
@@ -707,7 +789,7 @@ Each is inserted where it says; BKR:19 and BKR:20 are F6's (*Exact copy*, F6), B
 
   So the 40 pages and the 4/3/3 split of each type form. Istio's four explanation pages cover its three, and only a third extension round would find it empty, where the round robin skips it. Task 4.1 Step 1 gives the round-robin rule and the halves.
 - **R21 — the BKM split moves `/docs-capture`'s block.** It is BKM's largest (about 9,050 characters), and this track grows `/docs-write`'s and `/docs-verify`'s lines, which stay together with `/docs-audit`'s.
-- **R22 — the coupling rotation** moves the 1.108.0 bullet into `-history-9.md` (the controller's ruling 2). That file has room (5,382 characters), and the tree's practice, each history file's header says, is a new file only where the newest one has none. This departs from the design's "a new history file", and batch 3's pull request names it.
+- **R22 — the coupling rotation** (rewritten 2026-12-10 by the controller's ruling R-B1, on the pre-flight's re-plan) moves the coupling file's oldest bullet, `workflows-core` 1.109.10's, into `-history-10.md`, the newest history file with room (8,390 characters); `-history-9.md`, at 19,138, has none: the 1.108.0 bullet, which revision 3 planned to move there, moved there with other work, and the file now runs to 1.109.4. The tree's practice, each history file's header says, is a new file only where the newest one has no room — as the design's *Sweeps and budgets*, amended the same day (R-B4), now says too, so batch 3 departs from nothing. Its edits 1 to 8 and their sizes are *Exact copy*'s *The coupling rotation* and *Budgets*'; edit 7 also mends a range `026dae32d` left behind (R-B2), and `CLAUDE.md`:118 takes no edit (R-B3).
 - **R23 — the i18n proxy for F7** (the design: "may") is not measured. It gates nothing, and batch 4's to-test entry says the rate is unmeasured.
 - **R24 — F8-D3's second reader** is a fresh Opus reviewer (the controller's ruling 1), given the entries, EC §4 and §5 and WC Method steps 3 to 5, and never the measurer's judgments. Batch 4's pull request names it, beside R15, R18, R19 and R20.
 - **R25 — TF's commit.** Each entry leaves TF in its batch's release commit, the commit that ships its fix (TF:3; sp3's practice).
@@ -750,14 +832,14 @@ The inputs a person will meet that no gate exercises, most likely first. Each ha
 | F5-D1 a profile-named file | 2.3 |
 | F5-D2 PS:140 | 2.4 |
 | F5-D3 the scan filter | 2.4 |
-| F6-D1 the drafts' read, not actionable | 3.3 (BR), 3.4 (DW Phase 1) |
-| F6-D2 the version and its class, `docs-auditor` | 3.1, 3.3, 3.4 |
+| F6-D1 the drafts' read, not actionable; `release-artifact-path` | 3.3 (BR), 3.4 (DW Phase 1, `DOCS_WRITE_ARTIFACT`) |
+| F6-D2 the version and its class, `docs-auditor` | 3.1 (`VERSION` in BL and BR §3), 3.3, 3.4 |
 | F6-D3 the body's shape | 3.1 |
-| F6-D4 `release-drafts` | 3.1 |
-| F6-D5 the release path, phase by phase | 3.2 (the page program), 3.4 (Phase 1), 3.5 (Phases 2, 4 to 9, UB §3.5, GL §9) |
+| F6-D4 `release-drafts`, its `--path` read as UTF-8 | 3.1 |
+| F6-D5 the release path, phase by phase | 3.2 (the page program, its UTF-8 read), 3.4 (Phase 1, the scratch directory), 3.5 (Phases 2, 4 to 9, DW:26, the report's lines, UB §1, §2 and §3.5, GL §9) |
 | F6-D6 no review | 3.5 |
-| F6-D7 the marker; DV and DC still refusing | 3.2 (the marker), 3.7 (DV:156, DC:126) |
-| F6-D8 per version under a hub; RELEASE-PAGE-STALE | 3.3 (ST, CM, `ia-planner`), 3.7, 3.8 (TF) |
+| F6-D7 the marker; DV and DC still refusing | 3.2 (the marker), 3.7 (DV:158, DC:126) |
+| F6-D8 per version under a hub, its links by hand; RELEASE-PAGE-STALE | 3.3 (ST, CM, `ia-planner`, FG), 3.5 (the `Hub:` line), 3.7, 3.8 (TF) |
 | The GIT-G1 edits 1 to 4 | 3.6 |
 | F7-D1 to F7-D6 | 4.2 (BL, EC), 4.3 (DV, UB, BF, FH) |
 | F8-D1 the method, the class word | 4.4 (EC), 4.5 (WC), 4.6 (DV) |
@@ -768,8 +850,8 @@ The inputs a person will meet that no gate exercises, most likely first. Each ha
 | F8-D6 the move test, *Can't tell* | 4.6, 4.7 |
 | F8-D7 the apply brief, the marker | 4.7 |
 | *Departures*' dated lines | 1.8, 3.7, 4.8 |
-| *Residuals* to *Accepted* | 1.9, 2.6, 4.9 (none in batch 3) |
-| *Sweeps and budgets* | each pages task; the BKM split; 3.8 (the rotation) |
+| *Residuals* to *Accepted* | 1.9, 2.6, 3.8 (WHATSNEW-WRITE's hub row), 4.9 |
+| *Sweeps and budgets* | each pages task; the BKM split (1.8); the BKR move (3.3); 3.8 (the rotation) |
 | *Release shape*, coupling | 1.9, 2.6, 3.8, 4.9 |
 | *The to-fix, feature-gaps and to-test updates* | each release task |
 | *What is left to the builder* | *Exact copy* (wording), *Shared names* (JSON, verbs), R7 to R17, 2.1 (the table), 2.4 (F5-D3's handoff field) |
@@ -1209,21 +1291,33 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
 
 *Usable:* `/docs-write` drafts a `release` unit's page from the drafts on the specs default branch, its body their bytes. It writes the page with a program, places its entry with a placement-only brief, and commits it with the unit's move. It passes over, or stops on, a unit with nothing to draft from.
 
+**Re-anchored 2026-12-10** against `main` at `9170806c1`, which holds batches 1 and 2 (`docs-workflows` 1.52.0, `workflows-core` 1.109.19), by the controller's rulings on batch 3's read-only pre-flight (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/b3-preflight-report.md`; the rulings in `b3-amend-brief.md` there, named R-A1 to R-E2 below). The design's sections this batch cites carry a dated line each. What changed here:
+- **Citations** (R-A1), each to the pre-flight's current line, its text checked: DW:138 → DW:146, DW:146-149 → unit test 9 (:129) and *Sources* (:162-165), DW:519 and :522 → DW:643 and :646, DW:174 → DW:209, the DW phases (Phase 2 :169-251, its step 3 :188-207 and consent :209; Phase 4 :269-342, step 1 :273; Phase 5 :346-393, *The page's own test* :375; Phase 6 :397-427; Phase 7 :431-439; Phase 8 :443-480; Phase 9 :484-494), FH §6.6 → FH:219, GL §9's fixer sentence GL:188 and last paragraph GL:190, UB §1 :5-24, §2 :26-63, §3.4 :163-215 (§3.5 goes before §4, :216), PH:472 → PH:478, PH:435 → PH:441 (`handoff-to-main.md`:233), PH:692 → PH:708 (`require-on-main.md`:273), DV:156 → DV:158, RAT:759 → RAT:763, BR §5 step 3 → BR:146, BR §8 → BR:178-182 (its `Specs:` line :182), BKM's `/docs-write` line → BKM:20, TF's entry → TF:235 (and TF:233), the feature-gaps DOC-D-G2 heading → :292; the design's BL:68-71 → BL:85-88 and BL:4124 → BL:6003. Every other batch 3 citation was found true where it stood.
+- **Counts and versions** (R-A2): `backlog-lines.py --selftest` 260 at the base, 275 after Task 3.1, 283 after Task 3.2 (R-E1's two cases among them); batch 4 to 305, or 294 on F8-D3's stop. `docs-workflows` 1.53.0 and `workflows-core` 1.109.20; batch 4 takes `docs-workflows` 1.54.0, re-derived at its start. *Budgets* re-measured.
+- **GIT-G1 edit 4** (R-A3): its *Before* and *After* end "are the two cases that print one", B67's wording; `.claude/rules/workflows-core-handoff.md` joins *Never edited*.
+- **The coupling rotation** (R-B1 to R-B5): R22, *Exact copy*'s rotation and Task 3.8 Step 3 replaced by the pre-flight's re-plan, the 1.109.10 bullet into `-history-10.md`; `plugin-updates-coupling-history.md`:10 mended (R-B2); no `CLAUDE.md` edit (R-B3); the two-plugin bullet's gap worded where it lies (R-B5).
+- **The BKR move** (R-C1 to R-C3): BKR:22, `/docs-capture`'s invariant, moves into BKM-2 as Task 3.3's first step, so BKR stays under 20,000.
+- **Conflicts the pre-flight found** (R-D1 to R-D10): BR §3's `VERSION` moves into Task 3.1; `release-artifact-path` (Task 3.3) and `DOCS_WRITE_ARTIFACT`'s release form (Task 3.4); Phase 4's §8 read exempted and the report's artifact line given a release form (Task 3.5); the scratch directory made at Phase 1 (Task 3.4); the page test after DW's *The page's own test*, and a report line for each release end (Task 3.5); UB §1 and §2 for a release brief (Task 3.5); the sites the sweep missed (Tasks 3.3 to 3.5 and 3.7); Phase 6's *Cancel*, DW:26 and Phase 5 step 4 (Task 3.5); DV:158 to the line's end, BKR:15 in batch 2's ruled form, and the added sweep strings (Task 3.7); TF's sentences (Task 3.8).
+- **Design-level** (R-E1, R-E2): `release-page` — and, by this amendment's own finding, `release-drafts` — read their paths as UTF-8 (Tasks 3.1, 3.2); and a scaffold's per-major hub links its versions by hand, a residual with its `Hub:` line (Tasks 3.3, 3.5, 3.8).
+
 ### Task 3.1: `release-drafts` (F6-D2 to F6-D4) [security-sensitive]
 
-**Files:** `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, `VERSION`, `DRAFTS_FILE_CAP`, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
+**Files:**
+- `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, `VERSION`, `DRAFTS_FILE_CAP`, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
+- `plugins/docs-workflows/references/docs-iteration/backlog-run.md` §3: the `VERSION` bullet (*Shared names*), which `release_drafts_heading_class` reads — moved here from Task 3.3 so that this task's self-test passes at its own commit (the controller's ruling R-D1).
 
 **Interfaces** (*Shared names*' table; Tasks 3.4 and 3.5 call these):
 - **The read:** each file is read at the commit by object id, `git -C '<specs>' ls-tree` then `cat-file blob`, as `moved` reads a backlog. A file the commit lacks goes in `absent`.
+- **Each `--path`** is read as UTF-8 whatever the locale's codec, `os.fsencode(<the argument>).decode("utf-8", "surrogateescape")`, before its class test, and reaches git as that text's UTF-8 bytes; one whose bytes are not strict UTF-8 fails `ARTIFACT_PATH`'s release form, exit 2 (F6-D4; R12; the controller's ruling R-E1, carried to this verb).
 - **The outline** is RNT §1's three levels (R14), and a fence follows F6-D4's rule.
 - **The body** is F6-D3's bytes, in evidence-file order then file order. It is written by `O_CREAT|O_EXCL`, and its sha256 is printed.
 - **Exit 3** for `outline` and `file` (R13).
 
-- [ ] **Step 1: The failing cases** (14 new):
+- [ ] **Step 1: The failing cases** (15 new):
   - `release_drafts_listing`: two files list the union of their versions by first appearance in path order, with `absent` and `outside_class`.
   - `release_drafts_title_index`: `--title 1.2` over `1.1` and `1.2` gives `title_index` 2 (1-based), with that entry's `files`, `lacking`, `sections` and `keys_twice`, equal to what `--version-index 2 --out` then prints, and nothing written; `major` is `"1"`, and `"2"` for `v2`, `"2026"` for `2026.12`, `null` for `beta`; an absent title gives `title_index` `null`.
   - `release_drafts_unreleased_set_aside`: `# Unreleased` is in no list, and `--title Unreleased` gives `null`; line 1's `# Release notes — K-1 slug` is the title line, set aside (R14).
-  - `release_drafts_heading_class` (RF3): `# v1.24.0` and `# 1.24.0 ` are in; `# 1.24.0 — 2026-12-01` is counted. BL's `VERSION` pattern equals the one BR §3 states, read from `backlog-run.md` itself.
+  - `release_drafts_heading_class` (RF3): `# v1.24.0` and `# 1.24.0 ` are in; `# 1.24.0 — 2026-12-01` is counted. BL's `VERSION` pattern equals the one BR §3 states, read from `backlog-run.md` itself — the bullet this task adds there.
   - `release_drafts_body_sections`: RNT's section order, each section only where filled.
   - `release_drafts_scope_and_superseded`: no scope comment in either form; a superseded note removed from its `<!-- superseded by` line, which RN:761 puts directly above the note's own scope comment, up to the scope comment after its own, or the next `##` or `#` heading (F6-D3's words); the note's text is on no page.
   - `release_drafts_legacy_kept`: a legacy draft with no scope line is kept as the section holds it.
@@ -1234,9 +1328,10 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `release_drafts_absent`: a path the commit lacks is in `absent`, never refused.
   - `release_drafts_out_exclusive`: an existing `--out` is exit 2, nothing written.
   - `release_drafts_rnt_pinned`: RNT §1's outline paragraph and its scope-comment example, read from the reference, hold the verb's levels and both comment openings.
+  - **New** `release_drafts_argv_utf8` (R-E1): a drafts file under a folder named in a non-ASCII script, its `--path` given as the text a process whose locale codec is not UTF-8 holds for those bytes (in the self-test, the surrogate-escaped form `os.fsdecode` gives under an ASCII codec), is read at the commit and printed in `files` as its UTF-8 text; a `--path` whose bytes are not strict UTF-8 is exit 2, nothing printed on stdout.
 
   `moved_records_caps_pinned` gains `DRAFTS_FILE_CAP` (R5). Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 268 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
+- [ ] **Step 2: Implement. Run:** `selftest: 275 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
 
 ### Task 3.2: `release-page` (F6-D5 step 5, R12) [security-sensitive]
 
@@ -1248,12 +1343,13 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `<!-- docs-visibility: internal -->` on an internal unit;
   - the marker read from EC §3;
   - the body file's bytes.
+- **Its arguments, read as UTF-8**: each `--path`, and every other argument it writes into the page, by `os.fsencode(<the argument>).decode("utf-8", "surrogateescape")`, before its class test (R12; the controller's ruling R-E1).
 - **The convention read** looks at the tracked Markdown pages (`git ls-files -z`) in the page's directory, or, where it holds none, the nearest directory above within `--root`, at most 200 pages, each only to its frontmatter's close within its first 256 lines (R12). It looks for a top-level `published:` line, and a top-level `meta:` block holding `content-type:`.
 - **Containment and directories** as R12 says: no link segment, the deepest existing parent inside `<top>/<root>`, each missing directory made one segment at a time and printed in `created_dirs`, the page opened `O_CREAT|O_EXCL|O_NOFOLLOW`.
 - **`--order --major <digits>`** writes `order: <1000000 − (minor × 1000 + patch)>` by F6-D5's rule, only where the page's parent, relative to `--root`, is exactly `whats-new/v<digits>`; otherwise it refuses `order`.
-- **Its refusals:** `exists`; `hash`, the body's sha256 not `--sha256`; `marker`, EC giving none; `unit`, `--id` not one entry; `version`, `--version` not the unit's surface title as the backlog holds it; `place`, containment failing; `order`. Each writes nothing, no directory included.
+- **Its refusals:** `exists`; `hash`, the body's sha256 not `--sha256`; `marker`, EC giving none; `unit`, `--id` not one entry; `version`, `--version` not the unit's surface title as the backlog holds it; `place`, containment failing; `order`; `encoding`, an argument not strict UTF-8 (R-E1). Each writes nothing, no directory included.
 
-- [ ] **Step 1: The failing cases** (7 new):
+- [ ] **Step 1: The failing cases** (8 new):
   - `release_page_frontmatter`: every key in order, `evidence` one entry per `--path` with `ref` the commit.
   - `release_page_conventions`: a sibling with `published:` and `meta: content-type:` gives both; none gives neither; a sibling one directory up gives both.
   - `release_page_order`: under `whats-new/v1/`, `1.24.3` gives 975997, and `1.1000.1` caps at 999 (1000000 − 999001 = 999); under `whats-new/v2/`, `2.0.0-rc.1` and `v2` each give 1000000; `--order --major 1` for a page under `whats-new/v2/`, or under `guides/`, gives exit 3 `order`; without `--order` there is none.
@@ -1261,135 +1357,154 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `release_page_hash_refused`: a body hash that differs, and a `--version` that is not the unit's surface title, each give exit 3 (`hash`, `version`), and no file.
   - `release_page_exclusive`: an existing page gives exit 3 `exists`; a page path through a symbolic-link directory gives `place`; a missing `whats-new/v3/` is made and printed in `created_dirs`.
   - `release_page_yaml_quoting`: `--version 1.0` writes `title: "1.0"`; a version holding `+` is quoted.
+  - **New** `release_page_argv_utf8` (R-E1): a `--path` under a folder named in a non-ASCII script, given as `release_drafts_argv_utf8` gives it, is written into `evidence:` as its UTF-8 text; a `--path` whose bytes are not strict UTF-8 gives exit 3 `encoding`, and no file and no directory.
 
   Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 275 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-page writes a release page whose body is its drafts' bytes`.
+- [ ] **Step 2: Implement. Run:** `selftest: 283 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-page writes a release page whose body is its drafts' bytes`.
 
-### Task 3.3: The release unit's references — BR, RNT, `docs-auditor`, `ia-planner`, CM, ST (F6-D1, F6-D2, F6-D7, F6-D8) [security-sensitive]
+### Task 3.3: The release unit's references — BR, RNT, `docs-auditor`, `ia-planner`, CM, ST, FG (F6-D1, F6-D2, F6-D7, F6-D8) [security-sensitive]
 
 **Files:**
-- **BR** §3:
-  - `ARTIFACT_PATH` admits a last segment `release-notes.md` only for a unit whose surface is of kind `release`;
-  - `VERSION`.
-- **BR** §5 step 3: its refusals cover both kinds.
-- **BR** §8 (*Exact copy*, F6): it resolves the commit and names a working-tree-only copy for both kinds; a `release-notes.md`'s content is read by `release-drafts` alone, never by `git show` into the orchestrator.
-- **RNT** §1: it names `/docs-write` among the readers of the outline and of both comment openings, so a change to either is a change to `release-drafts`.
+- **First, the BKR move** (*Budgets*, *The BKR move*; *Exact copy*, *The BKR move*; the controller's rulings R-C1 and R-C2): BKR:22 into `.claude/rules/docs-workflows-backlog-map-2.md` under `## Invariants`, and the pointers in BKM-2, BKR:11, BKR:17, BKM:11 and `.claude/rules/docs-workflows.md`:13. It comes first because this task is BKR's first editor in batch 3, before its BKR:19 edits.
+- **BR** §3 (:35-62):
+  - `ARTIFACT_PATH` (:35) admits a last segment `release-notes.md` only for a unit whose surface is of kind `release`, its words no longer "the one specs document this run reads";
+  - the class program (:46-62) gains `release-artifact-path`, `ARTIFACT_PATH`'s release form (*Shared names*; the controller's ruling R-D2): the folder rule of `artifact-path` (:59), `release-notes.md` in `ard.md`'s place, its test written beside that one's;
+  - `VERSION` is already there (Task 3.1).
+- **BR** §5 step 3 (:146): its refusals cover both kinds, an entry of a `release` unit held to `release-artifact-path`.
+- **BR** §8 (:178-182; *Exact copy*, F6): it resolves the commit and names a working-tree-only copy for both kinds; a `release-notes.md`'s content is read by `release-drafts` alone, never by `git show` into the orchestrator.
+- **RNT** §1: it names `/docs-write` among the readers of the outline and of both comment openings, so a change to either is a change to `release-drafts`. **It keeps the anchors `release_drafts_rnt_pinned` reads** — the outline paragraph and the scope-comment example, as Task 3.1 pinned them (the controller's ruling R-D1); the edit adds a sentence and changes none of them.
 - **`agents/docs-auditor.md`** step 5 (:72), and `references/handoff/docs-auditor.md`: a `release` surface's `title` is its version heading's text exactly.
-- **`agents/ia-planner.md`**:48 (both its sentence and its quote of CM), CM:33, ST:73, ST §3.10's per-major page and its hub (*Exact copy*, F6).
-- **BKR:19** (*Exact copy*, F6, its four edits) and **RAT:759** (*Exact copy*, F6, whole). They are the invariant on what a backlog run may read from the specs repository, so they ride with the references that change it.
+- **`agents/ia-planner.md`**:48 (both its sentence and its quote of CM), CM:33, ST:73, ST §3.10's per-major page (:317-334) and its hub (:312) (*Exact copy*, F6) — the per-major page saying its links are added by hand (the controller's ruling R-E2).
+- **FG**:46 (*Exact copy*, F6; the controller's ruling R-D7).
+- **BKR:19** (*Exact copy*, F6, its four edits) and **RAT:763** (*Exact copy*, F6, whole). They are the invariant on what a backlog run may read from the specs repository, so they ride with the references that change it.
 
-- [ ] **Step 1: Edit; measure BKR. Step 2: Traces:**
+- [ ] **Step 1: The BKR move.** Measure BKR, BKM-2, BKM and `.claude/rules/docs-workflows.md` before; make the move and its pointers; measure after — BKR 16,461, BKM-2 13,878, BKM 12,976, `docs-workflows.md` 19,674 at `9170806c1` (*Budgets*). Count the sweep's BKR-move row: `the bullet on its capture below` 1 → 0, `the backlog runs' invariants` 1 → 0, `the backlog's invariants are there.` 1 → 0. Read `CLAUDE.md`:99: it names the three files and no line range, so it takes no edit (R-C3). Run `python3 scripts/validate-catalog.py`: `0 error(s), 0 warning(s)`.
+- [ ] **Step 2: The rest of the edits; measure BKR** (+283 for BKR:19, to 16,744). Count `the one specs document` at BR:35 (1 → 0 in BR).
+- [ ] **Step 3: Traces:**
   - **T-W1:** `docs-auditor`'s handoff on a drafts file holding `# 1.24.0` gives a surface titled `1.24.0`.
   - **T-W2:** `$SPECS_PATH` unset refuses the unit (BR §5 step 3).
-- [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a release unit's drafts are a backlog run's second kind of specs document; a release surface is titled by its version`.
+  - **T-W21:** the class program: `specifications/PRD-1/release-notes.md` passes `release-artifact-path` and fails `artifact-path`; `specifications/PRD-1/ard.md` the reverse; `specifications/x/../release-notes.md` fails both.
+- [ ] **Step 4: Gates. Step 5: Commit:** `feat(doc-d-g1): a release unit's drafts are a backlog run's second kind of specs document; a release surface is titled by its version`. The commit message names the BKR move.
 
 ### Task 3.4: `/docs-write` Phase 1 takes a `release` unit (F6-D1, F6-D2, F6-D5 step 1) [security-sensitive]
 
 **Files:** `commands/docs-write.md`:
 - unit test 4 (:100), with `DOCS_WRITE_RELEASE_UNIT` removed;
-- the candidates (:138);
-- *Sources* (:146-149), unit test 9 for a release unit, in this order:
+- the candidates (:146), "surface kind not `release`" removed;
+- unit test 9 (:129) and *Sources* (:162-165), for a release unit, in this order:
   1. the title's `VERSION` test, `DOCS_WRITE_RELEASE_VERSION`;
-  2. `release-drafts --title` at the held commit, `<default-ref>` resolved once and held for every later phase;
-  3. **its exit first**: exit 3 is `DOCS_WRITE_RELEASE_SHAPE`, in its `outline` or `file` form, and anything but 0 or 3 is a stop; only an exit 0 print is read, and it is held to a scratch file for Phase 5's comparison (R11);
-  4. each absent file tested in the working tree, for the `Specs:` line;
-  5. `title_index` `null` (its print then as R11 gives it): not actionable, with the pass-over reason or `DOCS_WRITE_RELEASE_SOURCE`, each file named from `absent` or `lacking`.
+  2. **`<scratch>/<unit id>/`, made by batch 2's route** (R11; the controller's ruling R-D4): where the run has not made the scratch directory, unit test 7's route (:125) — `test -d` on the session's scratchpad, `command mktemp -d -t dw-docs-write-XXXXXX`, `backlog-run.md` §3's scratch test, each failure `DOCS_WRITE_SCRATCH`, a stop — then `command mkdir -p -- '<scratch>/<unit id>'`, as Phase 4 step 3 makes it (:296);
+  3. `release-drafts --title` at the held commit, `<default-ref>` resolved once and held for every later phase, its standard output redirected to `<scratch>/<unit id>/release-title.json`;
+  4. **its exit first**: exit 3 is `DOCS_WRITE_RELEASE_SHAPE`, in its `outline` or `file` form, and anything but 0 or 3 is a stop; only an exit 0 print is read, and that file is what Phase 5 compares with (R11);
+  5. each absent file tested in the working tree, for the `Specs:` line;
+  6. `title_index` `null` (its print then as R11 gives it): not actionable, with the pass-over reason or `DOCS_WRITE_RELEASE_SOURCE`, each file named from `absent` or `lacking`.
+- `DOCS_WRITE_ARTIFACT` (:164), its release form (*Exact copy*, F6; the controller's ruling R-D2), so that an entry of a `release` unit is held to `release-artifact-path`;
 - the consent's release clause (*Exact copy*), its files, lacking files, section counts and twice-drafted keys from that print;
-- the invariants (:519, :522).
+- the invariants (:643, :646).
 
 A `release` unit holds no code entry, so no clone is resolved.
 
-**Interfaces:** consumes Task 3.1. Produces `<k>`, `major`, the held commit and the held `--title` print for Task 3.5.
+**Interfaces:** consumes Task 3.1 and Task 3.3's `release-artifact-path`. Produces `<k>`, `major`, the held commit, `<scratch>/<unit id>/` and the held `--title` print for Task 3.5.
 
-- [ ] **Step 1: Edit. Step 2: Traces:**
+- [ ] **Step 1: Edit. Count** `the one specs document` at DW:164 (1 → 0 in DW) and `DOCS_WRITE_RELEASE_UNIT` in DW (1 → 0). **Step 2: Traces:**
   - **T-W3:** one of two draft files only the working tree holds. Drafted from the other; the consent and the `Specs:` line name the absent one.
   - **T-W4:** both absent. `--next` passes the unit over; `<unit-id>` stops with `DOCS_WRITE_RELEASE_SOURCE`.
   - **T-W5:** a unit titled `1.2` whose held files hold `1.1` and `1.2`, and `1.1` alone. Drafted from the first, the second named as lacking `1.2`.
   - **T-W6:** the title `Release 1.2`. `DOCS_WRITE_RELEASE_VERSION`, the title never printed.
   - **T-W7 (RF3):** a draft with `## 1.24.0` before any `#` heading gives `DOCS_WRITE_RELEASE_SHAPE`.
   - **T-W8:** `--batch 3` holding a `release` unit, and `--next` choosing one.
+  - **T-W22:** a run whose first scratch use is a release unit's test 9: the scratch directory and `<unit id>/` are made there, the `--title` print held in `release-title.json`; a `mktemp` that fails stops with `DOCS_WRITE_SCRATCH`.
+  - **T-W23:** a release unit's evidence entry naming `specifications/x/ard.md`: `DOCS_WRITE_ARTIFACT` in its release form.
 - [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-write takes a release unit, its version resolved against its drafts' headings on the specs default branch`.
 
 ### Task 3.5: The release path, Phases 2 and 4 to 9 (F6-D5, F6-D6) [security-sensitive]
 
 **Files:**
 - `commands/docs-write.md`, each phase as F6-D5 says:
-  - **Phase 2:** `doc-location-finder`'s summary names a *What's new* page under `whats-new/v<major>/`, `<major>` the held `major`, only where `major` is not `null` and `<top>/<root>/whats-new/v<major>` is a directory and no link (`test -d`, `test -L`) — MD5's *where the repository has that section*.
-  - **Phase 4:** no scan.
-  - **Phase 5:**
-    - make `<scratch>/<unit id>/`;
-    - run `release-drafts --version-index <k> --out`, holding `sha256`; compare its `files`, `lacking`, `sections` and `keys_twice` with the held `--title` print, any difference a unit-level end (R11);
-    - run `release-page` with `--root`, and with `--path` the set the body call printed as `files`; add `--order --major <major>` only where regenerate applies, `major` is not `null`, and the page's directory is `<root>/whats-new/v<major>`, which existed before this phase (R12). Where it did not exist, no `--order` is passed, and `created_dirs` joins the report;
+  - **Phase 2** (:169-251): `doc-location-finder`'s summary names a *What's new* page under `whats-new/v<major>/`, `<major>` the held `major`, only where `major` is not `null` and `<top>/<root>/whats-new/v<major>` is a directory and no link (`test -d`, `test -L`) — MD5's *where the repository has that section*.
+  - **Phase 4** (:269-342): no scan; and **step 1 (:273) makes no `backlog-run.md` §8 read** of a `release` unit's drafts files, which `release-drafts` reads (the controller's ruling R-D3).
+  - **Phase 5** (:346-393):
+    - reuse `<scratch>/<unit id>/`, which Phase 1 made (Task 3.4);
+    - run `release-drafts --version-index <k> --out '<scratch>/<unit id>/release-body.md'`, holding `sha256`; compare its `files`, `lacking`, `sections` and `keys_twice` with the held `--title` print, any difference, or an exit other than 0, a unit-level end with its line (*Exact copy*, F6; R11);
+    - run `release-page` with `--root`, and with `--path` the set the body call printed as `files`; add `--order --major <major>` only where regenerate applies, `major` is not `null`, and the page's directory is `<root>/whats-new/v<major>`, which existed before this phase (R12). Where it did not exist, no `--order` is passed, and `created_dirs` joins the report. Its exit 3, by its `refused` word, and any other exit or output, each a unit-level end with its line (*Exact copy*, F6);
     - the release brief's `doc-writer` dispatch, only where a placement target exists;
-    - then the page test (R12) and each target's test.
-  - **Phase 6:** the question (*Exact copy*), with no `doc-fixer`.
-  - **Phase 7:** a content failure is a unit-level end with no fixer.
-  - **Phase 8:** no review; the report's line; the gate ledger printed.
-  - **Phase 9:** the page test before `unit:`, then as any page.
-  - DW:174's batch sentence and DW:3's `description` (*Exact copy*, F6).
-- The D17 and D20 sentence in AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, and FH §6.6's verdict line (*Exact copy*, F6): executed prose, so here rather than in the pages task.
-- `references/docs-iteration/unit-brief.md`:
-  - §1 names §3.5;
-  - §2's `release_page: true`;
-  - a new §3.5, *`doc-writer` under a release brief*: `write_targets` are the placement targets alone; add only the page's entry to each, as §3.3 step 2 says; write nothing else; the page is no write target.
-- `references/gate-ledger.md` §9: `build_check`'s fixer sentence gains the release page's exception; its last paragraph says the ledger is printed in the report where no `doc-reviewer` runs.
+    - then, at each of the release tests' sites, *The page's own test* (:375) first, then the page test (R12), then each target's test (F6-D5 step 7; the controller's ruling R-D5);
+    - step 4 (:393), its release-brief form of `DONE` (*Exact copy*, F6; R-D8).
+  - **Phase 6** (:397-427): the question (*Exact copy*), with no `doc-fixer`; its *Cancel* is *Units and their ends*' *Cancel* after Phase 3 (R-D8).
+  - **Phase 7** (:431-439): a content failure is a unit-level end with no fixer.
+  - **Phase 8** (:443-480): no review; the report's line; the gate ledger printed.
+  - **Phase 9** (:484-494): the page test, after step 1's test, before `unit:`, then as any page.
+  - **Phase 11**, the report: the per-unit artifact line's release form (:542; R-D3); the release lines of *Exact copy*, F6, in the *Units* section; and the `Hub:` line (the controller's ruling R-E2).
+  - *Units and their ends* (:26), the release ends among the unit-level ends (R-D8); the model routing's reason (:73, :78; R-D7); the consent's batch sentence (:209) and the `description` (:3) (*Exact copy*, F6).
+- The D17 and D20 sentence in AUD:97, `commands/docs-init.md`:57 and `commands/docs-brand.md`:55, and FH:219's verdict line (*Exact copy*, F6): executed prose, so here rather than in the pages task.
+- `references/docs-iteration/unit-brief.md` (the controller's ruling R-D6):
+  - §1 (:5-24) defines **a release brief** as it defines an apply brief at :24: a brief that carries `release_page: true` as a top-level field of its own, besides `brief_kind: unit`, `/docs-workflows:docs-write`'s for a `release` unit; where `release_page` is met only inside another field's value, the brief is no release brief. §1's `doc-writer` entries name §3.5 under a release brief;
+  - §2 (:26-63): `release_page: true` among the fields; and `write_targets` (:40), `page_path` (:48), `evidence` (:50) and `artifacts` (:52) each say that under a release brief §3.5 gives the field, so that none of their bullets is false under one;
+  - a new §3.5, *`doc-writer` under a release brief*, before §4 (:216): `write_targets` are the placement targets alone; `page_path` is the page `release-page` wrote, a file that exists and is no write target; `artifacts` and `evidence` are `[]`, since no draft passes through the orchestrator and the writer grounds no claim; add only the page's entry to each target, as §3.3 step 2 says; write nothing else.
+  - BKR:16, the rule on `unit-brief.md` §1, is re-read in the same change, as it says; where §3.5 holds a paragraph saying how a section §1 does not name reads under a release brief, BKR:16's list of such paragraphs takes it, and BKR is measured.
+- `references/gate-ledger.md` §9: `build_check`'s fixer sentence (GL:188) gains the release page's exception; its last paragraph (GL:190) says the ledger is printed in the report where no `doc-reviewer` runs.
 
 **Interfaces:** consumes Tasks 2.3, 3.2 and 3.4.
 
-- [ ] **Step 1: Edit. Step 2: Traces:**
-  - **T-W9:** a unit whose version two PRD folders' drafts hold, one with a superseded draft and one with a legacy draft. The page holds both folders' drafts in RNT's order, no scope comment and no superseded draft; the page test passes; the commit message holds no version.
+- [ ] **Step 1: Edit. Count** `gated by an Opus review` in DW (2, each extended), `Opus write and one Opus review` (1, extended), `each unit's verdict` (1, extended), `save \`/docs-write\`'s release page` (0 → 3). Measure DW:3 with `validate-catalog.py`'s `frontmatter_description`: 598.
+- [ ] **Step 2: Traces:**
+  - **T-W9:** a unit whose version two PRD folders' drafts hold, one with a superseded draft and one with a legacy draft. The page holds both folders' drafts in RNT's order, no scope comment and no superseded draft; the page test passes; the commit message holds no version; the report's artifact line reads each file as read by `release-drafts` at the held commit.
   - **T-W10:** a non-ASCII character and a fenced `#` line, byte for byte on the page.
   - **T-W11:** two release units in one batch. Two body files, no collision.
   - **T-W12:** a sibling page carrying `published:` and `meta.content-type`. The page carries both.
   - **T-W13:** a non-scaffolded repository with `SUMMARY.md`. The entry is placed by the release brief.
-  - **T-W14:** a `doc-writer` that changes a byte of the page. The unit ends.
-  - **T-W15:** a style violation. No fixer, and the question.
+  - **T-W14:** a `doc-writer` that changes a byte of the page. The unit ends, with the release page test's line.
+  - **T-W15:** a style violation. No fixer, and the question; its *Cancel* runs §6.4, then the stop route.
   - **T-W16:** a draft with a broken relative link. The build fails and the unit ends with no fixer.
-  - **T-W17:** a scaffolded repository. `order:` is written, no placement target, and regenerate lists the page after `maintenance.md`.
-  - **T-W20:** a scaffolded repository with no `whats-new/v2/` for version `2.0.0`. No `--order`; the page goes where its target says, any missing directory made and reported.
+  - **T-W17:** a scaffolded repository. `order:` is written, no placement target, regenerate lists the page after `maintenance.md`, and the report prints the `Hub:` line for `whats-new/v1/index.md`.
+  - **T-W20:** a scaffolded repository with no `whats-new/v2/` for version `2.0.0`. No `--order`; the page goes where its target says, any missing directory made and reported; no `Hub:` line.
+  - **T-W24:** a `doc-writer` that leaves a symbolic link, then in a second run a FIFO, at the page's path. *The page's own test* ends the unit with its own line; the page test never reads the page.
+  - **T-W25:** the body file changed between Phase 5's two calls (simulated by a held file): `release-page` refuses `hash`, its line printed, nothing written.
 - [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): /docs-write drafts a release page by program, places it by a placement-only brief, and reviews nothing a person did not write`.
 
 ### Task 3.6: The GIT-G1 edits and the family map [security-sensitive]
 
 **Files:**
-- `plugins/workflows-core/references/phase-handoff.md` (edits 1 and 4);
-- `plugins/docs-workflows/commands/release-notes.md` (edits 2 and 3);
-- `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` (generated);
+- `plugins/workflows-core/references/phase-handoff.md` (edits 1 and 4, PH:478 and PH:441);
+- `plugins/docs-workflows/commands/release-notes.md` (edits 2 and 3, RN:791 and RN:786);
+- `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` (generated; edit 4's row at :233);
 - `plugins/workflows-core/docs/family-map.md`:169 (*Exact copy*).
 
-- [ ] **Step 1: Re-derive each edit's *Before*** against the tree, by `command grep -F` on its quoted text. Any that has moved goes to the controller before an edit.
+- [ ] **Step 1: Re-derive each edit's *Before*** against the tree, by `command grep -F` on its quoted text: each exact once. Edit 4's is the re-anchored one (*Exact copy*; the controller's ruling R-A3). Any that has moved since 2026-12-10 goes to the controller before an edit.
 - [ ] **Step 2: Edits 1 to 4** (*Exact copy*), then `python3 scripts/reference-parts.py generate`. `git diff --stat` shows `handoff-to-main.md` changed and no other generated file.
-- [ ] **Step 3: Counts**, in PH alone (*The sweep*, batch 3's readers row): `the two readers` 0; `the three readers` 1; `/docs-workflows:docs-write` 3 (1 at base, PH:692); in `handoff-to-main.md` 1, and in `require-on-main.md` 1, unchanged. The register's other rows are unchanged (`git diff -U0` shows two hunks in PH).
+- [ ] **Step 3: Counts**, in PH alone (*The sweep*, batch 3's readers row): `the two readers` 0; `the three readers` 1; `/docs-workflows:docs-write` 3 (1 at `9170806c1`, PH:708); in `handoff-to-main.md` 1, and in `require-on-main.md` 1, unchanged. The register's other rows are unchanged (`git diff -U0` shows two hunks in PH).
 - [ ] **Step 4: Trace T-W18:** RN's decline line printed with the new reader.
 - [ ] **Step 5: Gates. Step 6: Commit:** `docs(doc-d-g1): GIT-G1 — /docs-write reads release-notes.md from the default branch (edits 1 and 2 approved by name; 3 and 4 truth edits)`. **Step 7: The mermaid gate**, on that commit (the family map).
 
 ### Task 3.7: Pages, rules and sweep, batch 3 [mechanical]
 
 **Files:**
-- the `/docs-write` page (a release unit), the `/docs-verify` and `/docs-capture` pages (their reworded stops), and `docs/docs-workflow.md`, its *What's new* step and step 4, plus a sentence that an older scaffold's per-major page keeps its paste text until edited by hand;
-- `commands/docs-verify.md`:156 and `commands/docs-capture.md`:126 (*Exact copy*);
-- *The sweep*'s batch 3 row on who writes and reviews a drafted page (*Exact copy*, F6), its rules and pages: BKR:20, the `/docs-write` page's diagram nodes, and `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts (Task 3.5 makes the row's command and reference edits);
-- batch 3's BKR:15 sentence (*Exact copy*, *BKR's sentences*);
-- `.claude/rules/release-notes.md`:35 (`/docs-write` among the readers);
-- BKM's `/docs-write` line (split first where needed);
+- the `/docs-write` page (a release unit; :9, :36, the diagram's `p4` (:55), `p5` (:57) and `p8` (:61), :82, :86, and its failure modes at :128, `DOCS_WRITE_RELEASE_UNIT` out and the three new stops in), the `/docs-verify` and `/docs-capture` pages (their reworded stops), and `docs/docs-workflow.md` (:101, :105, its *What's new* step and step 4, plus a sentence that an older scaffold's per-major page keeps its paste text until edited by hand, and that each version's link on its major's page is added by hand);
+- `docs/commands/release-notes.md`:78, `docs/reference/docs-evidence.md`:41 and `docs/reference/docs-coverage-model.md`:19 (*Exact copy*, F6; the controller's ruling R-D7);
+- `commands/docs-verify.md`:158, to the line's end (R-D9), and `commands/docs-capture.md`:126 (*Exact copy*);
+- *The sweep*'s batch 3 row on who writes and reviews a drafted page (*Exact copy*, F6), its rules and pages: BKR:20, the `/docs-write` page's diagram nodes and prose, and `docs/docs-workflow.md` and the `/docs-write` page where they name the review verdicts (Task 3.5 makes the row's command and reference edits);
+- batch 3's BKR:15 sentence (*Exact copy*, *BKR's sentences*; R-D9);
+- `.claude/rules/release-notes.md`:35 (*Exact copy*, F6);
+- BKM's `/docs-write` line (BKM:20);
 - the dated lines under P's third question, P-D14 and P-D5 (P:71, P:74).
 
-- [ ] **Step 1: The sweep**, batch 3's five rows, and the probe. **Step 2: Edits; after counts; sizes. Step 3: Traces T-W19:** `/docs-verify` and `/docs-capture` stop on a `release` unit with the reworded lines. **Step 4: Gates. Step 5: Commit:** `docs(doc-d-g1): batch 3 on the pages and in the rules — a version's What's new page is drafted`. **Step 6: The mermaid gate**, on that commit (the `/docs-write` page's diagram).
+- [ ] **Step 1: The sweep**, batch 3's seven rows, and the probe; each count before, over refinement 4's scope. **Step 2: Edits; after counts** — among them `pasted by hand` 2 → 0, `pasted in by hand` 1 → 0, `the one specs document` 4 → 0 (with Tasks 3.3 and 3.4), `The only specs document` 1 → 0, `A "What's new" page per major version` 1 → 0, `DOCS_WRITE_RELEASE_UNIT` 2 → 0 outside history (with Task 3.4), `` `/docs-audit` and `/ready` included `` 1 → 0; **sizes**: BKR 16,744 → 17,255 (+87, +424), `.claude/rules/release-notes.md` 11,724 → 12,029, BKM 12,976 → measured with its line. **Step 3: Traces T-W19:** `/docs-verify` and `/docs-capture` stop on a `release` unit with the reworded lines. **Step 4: Gates. Step 5: Commit:** `docs(doc-d-g1): batch 3 on the pages and in the rules — a version's What's new page is drafted`. **Step 6: The mermaid gate**, on that commit (the `/docs-write` page's diagram).
 
 ### Task 3.8: Release, batch 3 [mechanical]
 
 - [ ] **Step 1: Merge; re-derive** every count, size and version, and every GIT-G1 edit.
-- [ ] **Step 2: Versions:** `docs-workflows`' next free minor (1.53.0), and `workflows-core`'s next free patch (1.109.7). The CHANGELOG names:
+- [ ] **Step 2: Versions:** `docs-workflows`' next free minor (1.53.0 at `9170806c1`), and `workflows-core`'s next free patch (1.109.20). The CHANGELOG names:
   - a release unit drafted;
   - MD4, MD5 and MD6;
   - the N6 ruling's stop;
   - the narrower frontmatter's cost;
   - the marker shown until a hand verification (F6-D7);
+  - the hub's link added by hand, in *Known limits* (R-E2);
   - RELEASE-PAGE-STALE.
 
   `workflows-core`'s names the GIT-G1 edits and the family map.
-- [ ] **Step 3: The coupling rotation, then the two bullets** (*Exact copy*, *The coupling rotation*). Measure: the coupling file about 14,750 after the rotation and 15,950 with the bullets; `-history-9.md` about 10,130; `CLAUDE.md` +11. `validate-catalog` still prints 0 warnings.
-- [ ] **Step 4: TF:** delete WHATSNEW-WRITE; add RELEASE-PAGE-STALE; the sentence. **To-test:** the design's check 3. **Feature-gaps:** the version, and DOC-D-G2's RELEASE-PAGE-STALE note.
+- [ ] **Step 3: The coupling rotation, then the two bullets** (*Exact copy*, *The coupling rotation*, edits 1 to 8, `<date>` the landing date; the controller's rulings R-B1 to R-B5). Measure: the coupling file 19,480 → 17,956 after edits 1, 4 and 5, → 18,922 with the two bullets; `-history-10.md` 8,390 → 10,386; `plugin-updates-coupling-history.md` 19,957 → 19,958; `plugin-updates.md` 4,374 → 4,376; `CLAUDE.md` 35,969, no edit (R-B3). Edit 3's figure, the coupling file with both bullets and the 1.109.10 bullet kept (20,446 at `9170806c1`), is re-measured with the bullets as written. `validate-catalog` still prints 0 warnings.
+- [ ] **Step 4: TF:** delete WHATSNEW-WRITE (TF:235); TF:233's sentence (*Exact copy*, *The to-fix …*; R-D10); add RELEASE-PAGE-STALE; WHATSNEW-WRITE's residual to *Accepted* (the design's *Residuals*, its hub row; R-E2); batch 3's sentence, its clause on *Accepted* kept. **To-test:** the design's check 3. **Feature-gaps:** the version, and DOC-D-G2's RELEASE-PAGE-STALE note (:292).
 - [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X>, workflows-core <Y> — the to-fix batch 3: a version's What's new page drafted from its drafts`.
 
 ### Task 3.9: Close, batch 3 [security-sensitive]
@@ -1398,19 +1513,24 @@ A `release` unit holds no code entry, so no clone is resolved.
   - Every batch 3 line and the Phase 6 array are verbatim.
   - The four GIT-G1 edits are byte-equal to *Exact copy*.
   - `release-drafts`' levels equal RNT §1's (`release_drafts_rnt_pinned`).
-- [ ] **Step 2: No regression.** Batches 1 and 2's traces. An `ard.md` artifact unit reads as before. The design's mixed batch: `--batch 3` with a `release` unit, a page placed in a navigation file and one placed by regenerate.
+  - No live bullet of UB §2 is false under a release brief (R-D6), read bullet by bullet.
+- [ ] **Step 2: No regression.** Batches 1 and 2's traces. An `ard.md` artifact unit reads as before, its report line unchanged. The design's mixed batch: `--batch 3` with a `release` unit, a page placed in a navigation file and one placed by regenerate.
 - [ ] **Step 3: Fail-closed.**
-  - A draft path `specifications/x/../release-notes.md` fails `ARTIFACT_PATH`.
+  - A draft path `specifications/x/../release-notes.md` fails `ARTIFACT_PATH`'s release form.
   - A body file replaced between Phase 5's two calls gives `hash`.
   - A title holding a newline is not actionable, never printed.
   - `--version-index` beyond the list is exit 2.
   - A page path through a directory swapped for a link after Phase 2 gives `release-page`'s `place`, and nothing is written.
+  - A link or a FIFO at the page's path after the dispatch ends the unit at *The page's own test*, before the page test reads it.
+  - A `--path` whose bytes are not UTF-8 gives `release-drafts`' exit 2, and `release-page`'s `encoding`.
 - [ ] **Step 4: GIT-G1 audit:** exactly edits 1 to 4 and the regenerated part. **Step 5: The sweep's counts; the full CI list.**
 - [ ] **Step 6: The PR text:**
-  - *The pull request's GIT-G1 section* (*Exact copy*);
+  - *The pull request's GIT-G1 section* (*Exact copy*), the N6 claim's three sites among it;
   - MD4 to MD6, and the N6 ruling;
   - the design's departures this batch makes (P's third question, P-D14, P-D5 with AUD:97's D17 and D20, `docs-auditor`:72, CM:33 and `ia-planner`:48);
-  - the rotation into `-history-9.md`, which departs from the design's "a new history file" (R22, the controller's ruling 2);
+  - the rotation into `-history-10.md`, the newest history file with room (R22, the controller's ruling R-B1), and edit 7's truth edit to `plugin-updates-coupling-history.md`:10, a range `026dae32d` left at 1.109.8 (R-B2);
+  - the BKR move (R-C1);
+  - R-E1, ARGV-LOCALE closed for the two release verbs, and R-E2, the hub's residual;
   - the attribution lines.
 
 ### Task 3.10: Verification record, batch 3 [mechanical]
@@ -1483,7 +1603,7 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
   - `walk_rename_name_text` (RF5): names holding `"`, `#`, `: `, a leading `-` and non-ASCII are recorded, read back in shape, and retargeted exactly.
 
   `walk_shape_paragraph_pinned` reads EC's new §4. Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 286 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough step can be retargeted, removed and restored, each on a recorded answer`.
+- [ ] **Step 2: Implement. Run:** `selftest: 294 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough step can be retargeted, removed and restored, each on a recorded answer`.
 
 ### Task 4.3: `/docs-verify` retargets and removes a step (F7) [security-sensitive]
 
@@ -1557,7 +1677,7 @@ Runs only where Task 4.1 decided F8 ships.
   - `walk_attestations_shape_pinned`: EC §4's block paragraph and example, read from EC, hold the verbs.
 
   Run: FAIL.
-- [ ] **Step 2: Implement. Run:** `selftest: 297 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough's attestations block, its verbs, and a walkthrough of no step`.
+- [ ] **Step 2: Implement. Run:** `selftest: 305 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): a walkthrough's attestations block, its verbs, and a walkthrough of no step`.
 
 ### Task 4.5: `walkthrough-composer` — the class word, the mapping, no step (F8-D1, F8-D2, F8-D5) [security-sensitive]
 
