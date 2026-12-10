@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.18] — 2026-12-10
+
+B74, a self-test runner that missed `SystemExit` (`weakness-classes.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a run does. A `weakness-classes.py --selftest` or `run-folder.py --selftest` case that ends in an argparse exit is now reported as that case failing, where it aborted the run with exit 2 and left every later case unrun; `weakness-classes.py` printed no summary line, and `run-folder.py`, which holds every `PASS` and `FAIL` line and prints them at the end, printed no case's line at all, the earlier cases' included.
+
+### Fixed
+
+- **`scripts/weakness-classes.py`, `selftest`** and **`scripts/run-folder.py`, `case`**: the per-case loop caught `Exception` only; it now catches `(Exception, SystemExit)`, and each comment says so. `weakness-classes.py` stays at 57/57 and `run-folder.py` at 71 `PASS`. `run-folder.py` is the source of the copies in `dev-workflows`, `product-workflows` and `security-workflows`, which change byte for byte with it. No reference, command or agent changes, so no coupling bullet.
+
 ## [1.109.17] — 2026-12-09
 
 LB10, its share in this plugin (`docs/superpowers/specs/2026-12-08-lb10-large-prd-ground-runs-design.md`, D4). **What changes for you.** Nothing a run does: two references now say what `product-workflows` 3.99.0's `/product-workflows:prd-ground` does. The run folder's `blind` area names the one kind of file, beside its own result path, that a command may hand a blind dispatch's agent — a file under `scratch/` that the command names in the dispatch's input and attaches, holding nothing a dispatch returned nor anything taken from one, as `/prd-ground`'s claim-list files hold the requirements' ids and text alone; and `grounding-format`'s design class 1 no longer names an `inventory` input, which the design grounder and the verifier now take as files.
