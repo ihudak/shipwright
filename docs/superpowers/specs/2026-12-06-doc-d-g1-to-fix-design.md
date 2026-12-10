@@ -539,6 +539,8 @@ Any other change is a refused write: a unit-level end, the file restored (FH §6
 
 *Amended 2026-12-10 by the controller's ruling on Task 2.6's re-review 1. The cost line above ends "and the page's entry is added by hand", but a refused write ends the unit uncommitted, and the page with it, so there is no committed page to add an entry for. What the user does is to change the file's form by hand — the scalar entry made a list, the empty list given an entry for another page — and run again, as `/docs-write`'s refused-write line says and as *Residuals* records the cost. The sentence above stays as history.*
 
+*Amended 2026-12-10 again, by the controller's rulings on Task 2.5's review, I1, and on its re-review 1, N3, which the close of batch 2 found unrecorded here. Departures :240 quotes `/docs-write`'s refused-write line as ending "; the page is in no navigation until someone adds its entry by hand", which a unit that ends uncommitted cannot follow, since the page is not committed either. The line now ends "; the unit is not committed: put back any copy named above first, then run again, first changing the file — or, for one the profile's documentation_paths names, taking it out — where the cause above lies in the file's own form rather than the writer's entry". Row :240's quote stays as history.*
+
 **What changes.**
 
 - **DW** Phase 2 step 3: the table, the code forms, F4-D3's tests, the order of F5-D1 then F4-D1, and the consent's text for each target and for none.

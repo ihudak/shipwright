@@ -468,7 +468,7 @@ or between a quote and the next of the same quote -- a form's own delimiters -- 
 another of those characters, is found between them alone: [Start](Getting started.md) holds Getting started.md, and (a b
 c.md) holds no b c.md. A page's references, by row: under pages, summary and jupyter-toc, its path relative to --file's
 directory, where it lies under it; under jekyll-data, /<p>/ and /<p>.html, <p> its path relative to --root without its
-extension; under sidebars-json, its doc id, that <p>; under profile, all three rows' forms; and under nav-config, those
+extension; under sidebars-json, its doc id, that <p>; under profile, every row's forms; and under nav-config, those
 and its path relative to --root -- each path, relative to the file's directory or to --root, tried as it is and without
 its extension, each with and without a leading ./. sibling names the first page, in the listing's order, whose reference
 the file holds, by its path relative to --repo.
