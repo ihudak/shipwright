@@ -33,7 +33,7 @@ None of this touches git directly — the entry is committed later, once, by the
 
 **A run that ends early still writes its entry.** A command's named stop, a *Cancel*, or any other answer that ends the run takes a short tail: the cost entry, unless `--skip-costs`, then the terminal commit of the specs repository. It writes no resume pointer and runs no session maintenance. Each command's own page names its exceptions.
 
-**A resumed run writes its entry once.** A [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming) run that is stopped and resumed skips the cost entry, the feedback and the resume pointer an earlier session finished, so none is written twice. Its maintenance step is not guarded yet: on a resume it runs again.
+**A resumed run writes its entry once.** A run of [`/prd-ground`](../commands/prd-ground.md#stopping-and-resuming), [`/brd-intake`](../commands/brd-intake.md#stopping-and-resuming) or [`/brd-interview`](../commands/brd-interview.md#how-it-runs) that is stopped and resumed, and then finishes, skips the maintenance step, the feedback, the cost entry and the resume pointer an earlier session finished, so none of those is made twice. A stop's own cost entry is not recorded as made — nor, after a `/prd-ground` stop in Phase 3, 5 or 7, which runs them too, its maintenance and feedback — so the session that finishes the run measures its own spend and runs its own maintenance and feedback.
 
 ## How cost is computed and what a figure covers
 

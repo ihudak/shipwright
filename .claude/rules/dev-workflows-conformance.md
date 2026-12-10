@@ -5,7 +5,7 @@ paths:
 
 # dev-workflows — `/conformance`, its mitigations and threats, the readers of its record, `/ready`'s optional rung, and `/implement`'s gate on its unit's documents
 
-Loaded with `.claude/rules/dev-workflows.md`, whose `paths:` it shares. Split out of `.claude/rules/dev-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is here rather than in `.claude/rules/dev-workflows-implement.md`, which holds its other invariants and had no room for it.
+Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` it shares, to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is here rather than in `.claude/rules/dev-workflows-implement.md`, which holds its other invariants and had no room for it.
 
 ## Workflow map
 
@@ -30,12 +30,13 @@ Loaded with `.claude/rules/dev-workflows.md`, whose `paths:` it shares. Split ou
 
 ## The record's readers
 
-`plugins/dev-workflows/references/conformance-format.md` §6 names the readers of `_conformance.md` and what each reads, so a change to a field it reads, or to what a status or flag means (§4), is a change to that reader too:
+`dev-workflows:conformance-format` §6 names the readers of `_conformance.md` and what each reads, so a change to a field it reads, or to what a status or flag means (§4), is a change to that reader too:
 
 - `/conformance`'s own later runs, which carry each decided entry forward — save an `accept` on what is now a mitigation, or on an `[AD#n]` Rule a landed threat model they could not use, a file only the working tree holds at a known path, or a threat with no readable Disposition, may rest on, which they put again — and mark it `resolved` or `requirement withdrawn` (§5), and never read back the `Threats:` line or `## Threats`, which each run writes anew (§2);
 - `/implement`, which reads back the `withdraws:` lines of the PRD folder's record so that it never builds a follow-up a PRD run withdrew (§3);
 - `/ready`, which reads the PRD folder's record from `<default-ref>` by `git show`, never the working tree, and tests from it, and from the `implementation.md` blocks in the PRD's tree, each ordered against the record by instant where both carry one and by date otherwise, whether the PRD reaches the optional *Delivery verified* rung (its Phase 1 step 2b): it maps no decision, so its test is its own and not `workflows-core:source-truth` §7.8's;
 - `/product-workflows:create-ard`, whose refine of a threat model reads the record of the model's folder, of each Epic folder under a PRD folder that `workflows-core:threat-intake`'s guard lets it read, and of the PRD folder above an Epic folder, each from `<default-ref>` by `git show`, never the working tree — the file itself on a specs tree that is no git repository — and gated by nothing, to find a threat open on a decision — an entry on an `[AD#n]` Rule decided `amend-document` or `accept`, not `resolved`, `orphaned` or `requirement withdrawn`, and carrying no `superseded-by:`: it maps and takes no decision, so its test is that reference's own, not §7.8's, and it shows no entry's `shipped:` or `rationale:`; it nominates a threat for a question to the architect and, once that is answered, writes each nominating entry's key, `[DD#n]`, decision and status into the model's `## Answered when sent back` (format §11, whose record-source pattern spells the nominating values) (`.claude/rules/threat-model.md` invariant 11);
+- `workflows-core:session-hygiene` §1's resume pointer: `Run:` and `At:`;
 - `/document` (keyed mode: Phase 3, and Phase 5.8 step 0) and `/release-notes` (Phase 0 and Phase 3), which read every record in their scope from the working tree, as data, and take the decision a person recorded in place of asking again. Which records, which entries are open (never one whose `document:` names `design.md`), which of two entries on one claim wins, what each decision maps to and how far the code has moved since are §7.8's, the one authority on them (`.claude/rules/workflows-core.md`), save that `/release-notes` keeps its own commits-read test of how far the code has moved; neither `docs-workflows` nor `workflows-core` can load `conformance-format`, so §7.8, `/document` and `/release-notes` each state the fields they read.
 
 ## /ready and the optional rung

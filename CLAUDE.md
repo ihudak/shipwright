@@ -115,7 +115,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
 | `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | which plugins to update together, one bullet per release pair |
-| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-9.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
+| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-10.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
 
 The evidence behind the rules — measured cases, refused widenings, history — is in `docs/maintainers/rationale.md`, reached by each rule's `why` link. It is never auto-loaded; read a rule's section before proposing to change the rule.
 
