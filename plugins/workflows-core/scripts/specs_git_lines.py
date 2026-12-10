@@ -429,8 +429,8 @@ TAIL_T = {
     # tail followups with the number of its items; its N rendered by fill_count(), as fu.no-folder's is.
     "fu.misrooted": "⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N "
                     "follow-up(s) kept in this report only.",
-    # followup-emission §5's report of a match, printed by tail followups once for each item it skipped as the exact
-    # repeat of an open line.
+    # followup-emission §5's report of a match, printed by tail followups once for each item it skipped as the repeat
+    # of an open line.
     "fu.skip": "SKIP — already exists",
     # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
     # rendering joined by "; ", as §8 joins them.

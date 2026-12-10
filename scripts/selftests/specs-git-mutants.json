@@ -891,8 +891,8 @@
     "id": "end_refused_chain_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
-    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
+    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
     "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   },
   {
@@ -1038,5 +1038,21 @@
     "old": "               else \"a link, not a file: %s\" % path if os.path.islink(path) else None)",
     "new": "               else None)",
     "fails": "tu_link: a follow-ups.md that is a link inside"
+  },
+  {
+    "id": "tu_withdraw_exact",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w[\"line\"]]",
+    "new": "        hits = [i for i, row in enumerate(rows) if bare(row).startswith(OPEN + w[\"line\"])]",
+    "fails": "tu_withdraw: a line the withdrawn one only begins is no match"
+  },
+  {
+    "id": "tu_trailing_space",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return row.rstrip()",
+    "new": "        return row[:-1] if row.endswith(\"\\r\") else row",
+    "fails": "tu_open_repeat: an open line with trailing whitespace is a repeat"
   }
 ]

@@ -266,8 +266,9 @@ def _feedback_input(host, data):
     feedback-emission §1's vocabulary, CATEGORIES, or a value the run coined), impact (IMPACTS; optional on emit-block,
     which writes blocker),
     slug (kebab-case), friction and suggested_improvement, and, on emit-prompt alone, user_prompt and resolution;
-    each of those four a string holding text that encodes as UTF-8, returned with its CRLF ends made LF and its
-    surrounding whitespace dropped. The run has redacted every one of them (feedback-emission §1.1); nothing here
+    each of those four a string holding text that encodes as UTF-8 and holds no NUL -- which makes git take the file
+    for binary, and session-branch.py's merge of it fail -- returned with its CRLF ends made LF and its surrounding
+    whitespace dropped. The run has redacted every one of them (feedback-emission §1.1); nothing here
     redacts."""
     entry = data["entry"]
     if entry not in ORIGINS:
@@ -306,8 +307,9 @@ def _feedback_input(host, data):
         if not (isinstance(item["slug"], str) and SLUG_RE.fullmatch(item["slug"])):
             raise _usage(host, "entry %d's slug is kebab-case, got %r" % (n, item["slug"]))
         for k in prose:
-            if not (isinstance(item[k], str) and item[k].strip() and _utf8(item[k])):
-                raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, got %r" % (n, k, item[k]))
+            if not (isinstance(item[k], str) and item[k].strip() and _utf8(item[k]) and "\x00" not in item[k]):
+                raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, with no NUL, got %r"
+                             % (n, k, item[k]))
         entries.append(dict(item, **{k: item[k].replace("\r\n", "\n").strip() for k in prose}))
     return {"command": command, "docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug"),
             "entries": entries}
@@ -322,9 +324,10 @@ def _followups_input(host, specs, data):
     unit_folder and unit_level, optional, placed the same way, are never set beside an item's folder (§8).
     withdrawals, [] where absent, a list of /conformance's in-place edits, each an object holding line, suffix (§5's
     withdrawn: <KEY>/[DD#n], with " (requirement withdrawn)" or " (orphaned)" after it or not), folder and level,
-    both required. A line, a heading and a suffix are each one line of text, in UTF-8, returned with its surrounding
-    whitespace dropped; a body is text in UTF-8, returned with its CRLF and CR ends made LF and its surrounding
-    whitespace dropped. The run composed every one of them; nothing here rewords one."""
+    both required. A line, a heading and a suffix are each one line of text, in UTF-8, with no control character but
+    tab (_one_line), returned with its surrounding whitespace dropped; a body is text in UTF-8 holding no NUL,
+    returned with its CRLF and CR ends made LF and its surrounding whitespace dropped. The run composed every one of
+    them; nothing here rewords one."""
     items = data["items"]
     if not isinstance(items, list):
         raise _usage(host, "items is a list, got %r" % (items,))
@@ -338,8 +341,8 @@ def _followups_input(host, specs, data):
         if note is not None:
             _keys(host, note, what + "'s note", ("heading", "body"), ())
             body = note["body"]
-            if not (isinstance(body, str) and body.strip() and _utf8(body)):
-                raise _usage(host, "%s's note body is a string holding text, in UTF-8, got %r" % (what, body))
+            if not (isinstance(body, str) and body.strip() and _utf8(body) and "\x00" not in body):
+                raise _usage(host, "%s's note body is a string holding text, in UTF-8, with no NUL, got %r" % (what, body))
             note = {"heading": _one_line(host, note["heading"], what + "'s note heading"),
                     "body": body.replace("\r\n", "\n").replace("\r", "\n").strip()}
         key = item.get("key")
@@ -386,9 +389,10 @@ def _keys(host, obj, what, required, optional):
 
 def _one_line(host, text, what):
     """<text>, named <what> in a usage error, with its surrounding whitespace dropped: a string holding text, in UTF-8,
-    with no line feed or carriage return in it, so that it cannot open a line of its own in the file."""
-    if not (isinstance(text, str) and text.strip() and _utf8(text) and "\n" not in text and "\r" not in text):
-        raise _usage(host, "%s is one line of text, in UTF-8, got %r" % (what, text))
+    with no control character but tab in it -- no line feed or carriage return, so that it cannot open a line of its
+    own in the file, and no NUL, which makes git take the file for binary and its union merge refuse it."""
+    if not (isinstance(text, str) and text.strip() and _utf8(text) and not any(c < " " and c != "\t" for c in text)):
+        raise _usage(host, "%s is one line of text, in UTF-8, with no control character but tab, got %r" % (what, text))
     return text.strip()
 
 
@@ -692,21 +696,22 @@ def _render(day, command, version, origin, author, eid, e):
 
 def _followups(ctx, data):
     """tail followups: followup-emission's writer, of the items the user approved at its §7 preview and of
-    /conformance's withdrawals (§5, *Withdrawing a follow-up*). With neither, it writes and prints nothing. Report-only,
-    it writes nothing, and prints fu.misrooted for the items where the reason is misrooted, else fu.no-folder for those
-    with no folder; it makes no withdrawal. Else each item lands in follow-ups.md in its own folder, else in
-    unit_folder, else in folder, each as it stands (§2) -- an item with none of the three is kept in the report, and
-    fu.no-folder printed for them -- and each withdrawal in its own folder's. Each file is read, edited (_edit) and
-    written once through _write_entry, created where no file stands and replaced whole where one does, in its own line
-    ends; an item skipped as an open line's exact repeat prints fu.skip. A file whose folder is no directory, that is
-    a link, or that cannot be read or written fails alone, its folder never made and the file left as it stood, and
-    the call goes on to the next. Where any item was written, it prints, last, one line of fu.written for each file
-    written into, joined by "; " (§8 Guarded). Returns files ({path, written, skipped, withdrawn} of each follow-ups.md
-    it did not fail on, standing or not, in the order the items and then the withdrawals first name it: written the
-    number of items placed, skipped and withdrawn the lines), not_found (each withdrawal whose open line its file does
-    not hold -- ticked, absent, or no file or folder there), failed ({path, error} of each file that failed, save a
-    folder that is not there and that only withdrawals name), paths (each file written), and error (the failures'
-    errors, joined by "; ", else null)."""
+    /conformance's withdrawals (§5, *Withdrawing a follow-up*). With neither, it writes and prints nothing.
+    Report-only, it writes nothing, and prints fu.misrooted for the items where the reason is misrooted, else
+    fu.no-folder for those with no folder; it makes no withdrawal. Else each item lands in follow-ups.md in its own
+    folder, else in unit_folder, else in folder, each as it stands (§2) -- an item with none of the three is kept in
+    the report, and fu.no-folder printed for them -- and each withdrawal in its own folder's. Each file is read,
+    edited (_edit) and written once through _write_entry, created where no file stands and replaced whole where one
+    does, in its own line ends; an item skipped as the repeat of an open line prints fu.skip. A file an item names
+    whose folder is not there, and any file that is a link or cannot be read or written, fails alone, its folder
+    never made and the file left as it stood, and the call goes on to the next; a folder that is not there and that
+    only withdrawals name holds no line, so each of them is not found. Where any item was written, it prints, last,
+    one line of fu.written for each file written into, joined by "; " (§8 Guarded). Returns files ({path, written,
+    skipped, withdrawn} of each follow-ups.md it did not fail on, standing or not, in the order the items and then
+    the withdrawals first name it: written the number of items placed, skipped and withdrawn the lines), not_found
+    (each withdrawal whose open line its file does not hold -- ticked, absent, or no file or folder there), failed
+    ({path, error} of each file that failed), paths (each file written), and error (the failures' errors, joined by
+    "; ", else null)."""
     host, items, withdrawals = ctx["host"], data["items"], data["withdrawals"]
     out = {"files": [], "not_found": [], "failed": [], "paths": [], "error": None}
     if not items and not withdrawals:
@@ -770,28 +775,29 @@ def _ticked(w):
 
 
 def _edit(text, items, withdrawals):
-    """<text>, a follow-ups.md's whole text (empty where no file stands), with <withdrawals> made and <items> placed,
-    as PD13 places them, in the file's own line ends -- CRLF where it holds one, else LF -- every other byte as it
-    stood. First each withdrawal ticks every line equal, its line end aside, to - [ ] <its line>, wherever it stands,
-    as _ticked writes the tick; a withdrawal that finds no such line is missing. Then each item whose - [ ] <line>
-    equals an open line -- of the file once those ticks are made, or of an item placed before it -- is skipped; a
-    ticked line is no repeat. The items not skipped go in, in order, as - [ ] <line> each: after the last line that is
-    not blank before the file's first line opening "## ", or, where the file has no such line, after its last line
-    that is not blank; where it has none of those either, at the top, with a blank line between them and a "## " line
-    that follows. Each placed item's note then goes at the end, after one blank line, as a section of its own:
-    ## <heading>, a blank line, then its body. Returns (the text, the items placed, the item lines skipped, the
-    withdrawals made, the withdrawals missing)."""
+    """<text>, a follow-ups.md's whole text (empty where no file stands), with <withdrawals> made and <items>
+    placed, as PD13 places them, in the file's own line ends -- CRLF where it holds one, else LF -- every other byte
+    as it stood. A line is compared with its line end and its trailing whitespace dropped (bare), as each line the
+    run passes is stripped. First each withdrawal ticks every line equal so to - [ ] <its line>, wherever it stands,
+    as _ticked writes the tick, keeping that line's CRLF and dropping its trailing whitespace; a withdrawal that
+    finds no such line is missing. Then each item whose - [ ] <line> equals an open line -- of the file once those
+    ticks are made, or of an item placed before it -- is skipped; a ticked line is no repeat. The items not skipped
+    go in, in order, as - [ ] <line> each: after the last line that is not blank before the file's first line
+    opening "## ", or, where the file has no such line, after its last line that is not blank; where it has none of
+    those either, at the top, with a blank line between them and a "## " line that follows. Each placed item's note
+    then goes at the end, after one blank line, as a section of its own: ## <heading>, a blank line, then its body.
+    Returns (the text, the items placed, the item lines skipped, the withdrawals made, the withdrawals missing)."""
     eol = "\r\n" if "\r\n" in text else "\n"
     rows = text.split("\n")  # each row without its "\n", a CRLF row keeping its "\r"
 
-    def bare(row):
-        return row[:-1] if row.endswith("\r") else row
+    def bare(row):  # a row as it is compared: its CRLF's "\r" and any trailing whitespace dropped
+        return row.rstrip()
 
     ticked, missing = [], []
     for w in withdrawals:
         hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w["line"]]
         for i in hits:
-            rows[i] = _ticked(w) + rows[i][len(bare(rows[i])):]
+            rows[i] = _ticked(w) + ("\r" if rows[i].endswith("\r") else "")
         (ticked if hits else missing).append(w)
     opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith(OPEN)}
     placed, skipped = [], []

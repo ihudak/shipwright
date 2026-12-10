@@ -15459,6 +15459,17 @@ def selftest(groups=None):
                    ("a friction holding a lone surrogate", dict(KEYED, entry="emit-auto",
                                                                 entries=[dict(ENTRY, friction="a \ud800 b")]),
                     "UTF-8"),
+                   ("a friction holding a NUL", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, friction="a\x00b")]),
+                    "friction"),
+                   ("a suggested improvement holding a NUL",
+                    dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, suggested_improvement="a\x00b")]),
+                    "suggested_improvement"),
+                   ("a user prompt holding a NUL",
+                    dict(KEYED, entry="emit-prompt", command="n/a",
+                         entries=[dict(ENTRY, user_prompt="p\x00", resolution="r")]), "user_prompt"),
+                   ("a resolution holding a NUL",
+                    dict(KEYED, entry="emit-prompt", command="n/a",
+                         entries=[dict(ENTRY, user_prompt="p", resolution="r\x00")]), "resolution"),
                    ("a slug that is not kebab-case", dict(KEYED, entry="emit-auto",
                                                           entries=[dict(ENTRY, slug="Registry Timeout")]), "slug"),
                    ("a category that is not kebab-case", dict(KEYED, entry="emit-auto",
@@ -15709,6 +15720,12 @@ def selftest(groups=None):
             check(got["_rc"] == 0 and body(r, FILE) == before and got.get("files") == [entry(r, FILE, skipped=["L"])],
                   "tu_open_repeat: an item's line is taken with its surrounding whitespace dropped, so '  L' repeats L "
                   "(%r)" % (got,))
+            r.write(FILE_1, "- [ ] S \t\r\n")
+            got = fu(r, env, dict(KEYED, folder=EPIC_1, level="epic", items=[item("S")]))
+            check(got["_rc"] == 0 and body(r, FILE_1) == b"- [ ] S \t\r\n"
+                  and got.get("files") == [entry(r, FILE_1, skipped=["S"])],
+                  "tu_open_repeat: an open line with trailing whitespace is a repeat, its trailing whitespace aside "
+                  "(%r, %r)" % (got, body(r, FILE_1)))
             bounded(r, FILE, "a file holding repeats")
 
         def per_item_folder():
@@ -15789,6 +15806,31 @@ def selftest(groups=None):
                                                           "- [x] D — withdrawn: A-1/[DD#2]\n").encode(),
                   "tu_withdraw: every open copy of the line is ticked, one task wherever it stands (%r, %r)"
                   % (dup, body(r, FILE_2)))
+            r.write(FILE_2, "- [ ] Fix X — longer\n")
+            longer = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("Fix X", 2, folder=EPIC_2, level="epic")]))
+            check(longer["_rc"] == 0 and body(r, FILE_2) == "- [ ] Fix X — longer\n".encode()
+                  and len(longer.get("not_found") or []) == 1 and longer.get("paths") == [],
+                  "tu_withdraw: a line the withdrawn one only begins is no match, the file byte-identical (%r, %r)"
+                  % (longer, body(r, FILE_2)))
+            r.write(FILE_2, "- [ ] W\n")
+            same = fu(r, env, dict(KEYED, items=[item("W", folder=EPIC_2, level="epic")],
+                                   withdrawals=[wd("W", 2, folder=EPIC_2, level="epic")]))
+            check(same["_rc"] == 0 and body(r, FILE_2) == b"- [x] W \xe2\x80\x94 withdrawn: A-1/[DD#2]\n- [ ] W\n"
+                  and same.get("files") == [entry(r, FILE_2, written=1, withdrawn=["W"])],
+                  "tu_withdraw: an item equal to a line withdrawn in the same call is written open again, after the "
+                  "tick (%r, %r)" % (same, body(r, FILE_2)))
+            r.write(FILE_2, "- [ ] V \t\n")
+            spaced = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("V", 2, folder=EPIC_2, level="epic")]))
+            check(spaced["_rc"] == 0 and body(r, FILE_2) == "- [x] V — withdrawn: A-1/[DD#2]\n".encode()
+                  and spaced.get("not_found") == [],
+                  "tu_withdraw: an open line with trailing whitespace is matched, as the stripped withdrawal is, and "
+                  "ticked without it (%r, %r)" % (spaced, body(r, FILE_2)))
+            gone = PRD_DIR + "/EPIC-A-1-09-gone"
+            lost = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("W", 2, folder=gone, level="epic")]))
+            check(lost["_rc"] == 0 and lost.get("error") is None and lost.get("failed") == []
+                  and len(lost.get("not_found") or []) == 1 and not os.path.exists(at(r, gone)),
+                  "tu_withdraw: withdrawals alone into a folder that is not there are in not_found, never failed, and "
+                  "set no error (%r)" % (lost,))
 
         def report_only():
             r, env = uworld("tu-report")
@@ -15823,16 +15865,28 @@ def selftest(groups=None):
             check(got["_rc"] == 0 and body(r, FILE) == b"- [ ] W\n" and got.get("print") == []
                   and got.get("not_found") == [] and got.get("paths") == [],
                   "tu_report_only: misrooted: no withdrawal is made, and none is named not found (%r)" % (got,))
+            mixed = dict(KEYLESS, items=[item("m"), item("n", folder=EPIC_1, level="epic")])
+            got = fu(r, env, mixed)
+            check(got["_rc"] == 0 and got.get("print") == [lines.fill_count("fu.no-folder", 1), written((FILE_1, 1))]
+                  and body(r, FILE_1) == b"- [ ] n\n",
+                  "tu_report_only: a mixed call: the No resolved folder line counts only the item with no folder, the "
+                  "other written (%r)" % (got,))
             if not ROOT:  # no mode bit refuses root a write
                 os.chmod(r.path, 0o555)
                 try:
                     shut = fu(r, env, dict(KEYED, items=[item("a")]))
+                    shut_mixed = fu(r, env, dict(mixed, items=[item("m"), item("o", folder=EPIC_1, level="epic")]))
                 finally:
                     os.chmod(r.path, 0o755)
                 check(shut["_rc"] == 0 and shut.get("reason") == "unwritable" and shut.get("print") == []
-                      and shut.get("files") == [] and r.git("status", "--porcelain") == "",
+                      and shut.get("files") == [] and body(r, FILE) == b"- [ ] W\n",
                       "tu_report_only: a SPECS_PATH with no write bit, a folder resolved: no notice of §2's, nothing "
                       "written (%r)" % (shut,))
+                check(shut_mixed["_rc"] == 0 and shut_mixed.get("reason") == "unwritable"
+                      and shut_mixed.get("print") == [lines.fill_count("fu.no-folder", 1)]
+                      and body(r, FILE_1) == b"- [ ] n\n",
+                      "tu_report_only: report-only, a mixed call: the No resolved folder line counts only the item with "
+                      "no folder (%r)" % (shut_mixed,))
 
         def empty():
             r, env = uworld("tu-empty")
@@ -15875,6 +15929,11 @@ def selftest(groups=None):
                                                         "## Note A\r\n\r\nbody\r\n\r\n## H\r\n\r\nx\r\ny\r\n").encode(),
                   "tu_crlf: a withdrawal in a CRLF file keeps the line's CRLF, the rest byte-identical (%r, %r)"
                   % (got, body(r, FILE)))
+            r.write(FILE_1, "- [ ] V  \r\n- [ ] k\r\n")
+            got = fu(r, env, dict(KEYED, items=[], withdrawals=[wd("V", 2, folder=EPIC_1, level="epic")]))
+            check(got["_rc"] == 0 and body(r, FILE_1) == "- [x] V — withdrawn: A-1/[DD#2]\r\n- [ ] k\r\n".encode(),
+                  "tu_crlf: a withdrawn CRLF line with trailing whitespace keeps its CRLF and drops the whitespace "
+                  "(%r, %r)" % (got, body(r, FILE_1)))
             bounded(r, FILE, "a CRLF file")
 
         def write_fails():
@@ -15947,6 +16006,14 @@ def selftest(groups=None):
                    ("a line holding a line feed", dict(KEYED, items=[item("a\n## b")]), "item 1's line"),
                    ("a line holding a carriage return", dict(KEYED, items=[item("a\r- [ ] b")]), "item 1's line"),
                    ("a line holding a lone surrogate", dict(KEYED, items=[item("a \ud800")]), "UTF-8"),
+                   ("a line holding a NUL", dict(KEYED, items=[item("a\x00b")]), "item 1's line"),
+                   ("a line holding an escape", dict(KEYED, items=[item("a\x1b[2Jb")]), "item 1's line"),
+                   ("a note heading holding a NUL", dict(KEYED, items=[item("a", note={"heading": "h\x00", "body": "b"})]),
+                    "item 1's note heading"),
+                   ("a note body holding a NUL", dict(KEYED, items=[item("a", note={"heading": "h", "body": "b\x00c"})]),
+                    "item 1's note body"),
+                   ("a withdrawal's line holding a NUL", dict(KEYED, items=[], withdrawals=[dict(wd("a", 1), line="a\x00")]),
+                    "withdrawal 1's line"),
                    ("a note that is not an object", dict(KEYED, items=[item("a", note="b")]), "item 1's note"),
                    ("a note without its body", dict(KEYED, items=[item("a", note={"heading": "h"})]), "lacks body"),
                    ("an unknown note key", dict(KEYED, items=[item("a", note={"heading": "h", "body": "b", "x": 1})]),
@@ -15987,6 +16054,10 @@ def selftest(groups=None):
                 got = fu(r, env, data)
                 check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before,
                       "tu_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
+            got = fu(r, env, dict(KEYED, items=[item("a\tb", note={"heading": "h\ti", "body": "x\ty\n\tz"})]))
+            check(got["_rc"] == 0 and body(r, FILE) == b"- [ ] a\tb\n\n## h\ti\n\nx\ty\n\tz\n",
+                  "tu_input: a tab, the one control character a line keeps, is written as it stands (%r, %r)"
+                  % (got, body(r, FILE)))
 
         def pins():
             texts = {}
