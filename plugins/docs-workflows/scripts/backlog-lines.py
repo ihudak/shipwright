@@ -584,9 +584,9 @@ outline, the first out of release-notes' outline, the release-note-types referen
 version's # heading, a section's ## heading and a draft's ### title. It reads each file one line at a time, its lines
 split on \n alone, a CR ending one only before its \n. It holds each file's bytes and, once for each version heading the
 file holds, the spans of that heading's sections, none of its lines: a section's span is read again for a body, and each
-draft is written into the body as it is read. So what it holds is a few times its input, save the listing: one entry,
-held and printed, for each distinct version heading, which a file of many short, distinct headings makes tens of times
-the file's size -- a residual. A heading is a line opening, past at most three spaces, with 1 to 6 #s and then a space,
+draft is written into the body as it is read. So what it holds is a few times its input, save one entry for each
+distinct version heading, held for each file that holds it and once in the listing it prints, which files of many
+short, distinct headings make tens of times their size -- a residual. A heading is a line opening, past at most three spaces, with 1 to 6 #s and then a space,
 a tab or the line's end; no setext heading counts. A fenced code block opens on a line of at most three spaces and three
 or more backticks, with no backtick after them, or three or more tildes, and closes on a line of at most three spaces
 and at least as many of its character, with nothing after them but spaces and tabs. In a section, outside a fence, a
@@ -15100,6 +15100,12 @@ def case_release_drafts_keys_twice(tmp):
               b"## Fixes\n\nFixed a.\n\nFixed b.\n\nFixed c.\n\nFixed d.\n\nFixed f.\n", "both drafts of each key")
     _eq(_drafts_ok(specs, oid, RD_A, RD_B, title="1.0")["keys_twice"], ["PRD-2", "PRD-1"], "--title prints them too")
     _eq(_drafts_ok(specs, oid, RD_A, RD_B, title="2.0")["keys_twice"], ["PRD-3"], "the other version's")
+    c = ("# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-7") + "Fixed h.\n\n" + _scope_line("PRD-7") + "Fixed i.\n\n"
+         "## Breaking changes\n\n" + _scope_line("PRD-8") + "Broke j.\n\n" + _scope_line("PRD-8") + "Broke k.\n")
+    specs2, oid2 = _drafts_repo(tmp, {RD_A: c}, name="specs-order")
+    got2, body2 = _drafts_body(tmp, specs2, oid2, RD_A)
+    _eq(got2["keys_twice"], ["PRD-8", "PRD-7"], "the body's section order, not the file's")
+    _eq(body2, b"## Breaking changes\n\nBroke j.\n\nBroke k.\n\n## Fixes\n\nFixed h.\n\nFixed i.\n", "RNT's order")
 
 
 def case_release_drafts_bytes_exact(tmp):
