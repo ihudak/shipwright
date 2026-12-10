@@ -12,7 +12,7 @@ Whoever wants to know why a run went the way it did: the engineer who ran it, or
 /workflows-core:diagnose-session [<session-id> | <transcript path>] [<what went wrong>] [--skip-costs]
 ```
 
-Only the first token can name the session: an existing `.jsonl` file is its transcript, a token shaped like a session id is looked up in the harness's session store, and anything else leaves the session the current one. The rest is your description of what went wrong, kept verbatim, where the problem intake starts — a word in it that names a directory is still description.
+Only the first token can name the session: an existing `.jsonl` file is its transcript, a token shaped like a session id is looked up in the harness's session store, and anything else leaves the session the current one. The lookup goes by the id alone, opening no transcript, and for Claude Code it covers every working directory's folder, since a past session may have run in another one. Where the store holds no session by that id, the run stops before it asks you anything, rather than diagnose another session in its place: the stop names the ways on — the session's transcript path, the id of a session this machine holds, or no session token to diagnose the current one — and still writes the run's session-cost entry, unless `--skip-costs`, and ends with the terminal commit of the specs repository. The rest is your description of what went wrong, kept verbatim, where the problem intake starts — a word in it that names a directory is still description.
 
 `--skip-costs` (or `$WORKFLOWS_SKIP_COSTS`, [`environment.md`](../reference/environment.md)) skips this run's session-cost entry, still advancing the checkpoint; `--skip-feedback` and `--enforce-model` are reported ignored, since the run dispatches no `impl-maintenance` and routes no model.
 
@@ -23,7 +23,9 @@ The analysts of Phase 3 are the run's only dispatch, and nothing past Phase 1 st
 ```mermaid
 flowchart TD
     p0["Phase 0 — Arguments and specs-repo preflight: the session token, then your description"]
-    p0 --> p1["Phase 1 — Problem intake: one question at a time until the statement is agreed — a scoped request is its own statement"]
+    p0 --> d0{"A session id the session store does not hold?"}
+    d0 -->|"yes"| stop0["Stop, naming the ways on — then the session-cost entry and the terminal commit"]
+    d0 -->|"no"| p1["Phase 1 — Problem intake: one question at a time until the statement is agreed — a scoped request is its own statement"]
     p1 --> p2["Phase 2 — Locate: every transcript measured, the case directory and case.md written"]
     p2 --> p3["Phase 3 — Triage: read the region around the problem first"]
     p3 --> d3{"Main transcript past 20,000 lines?"}
@@ -45,7 +47,7 @@ flowchart TD
 
 ## What it produces
 
-A case directory per run, `~/.claude/workflows-core/diagnoses/<session-id>-<timestamp>/`, outside every repository, holding:
+A case directory per run that finds its session, `~/.claude/workflows-core/diagnoses/<session-id>-<timestamp>/`, outside every repository, holding:
 
 - **`case.md`** — the agreed problem statement, the session files with their sizes, the environment the records show, and the record meanings and extraction commands every reader uses.
 - **`report.md`** — the verdict, a `path:line` after every claim and a confidence; the sessions examined; a timeline with one row per prompt; the findings of seven dimensions — timeline, plan adherence, repeated work, stumbles, claims and evidence, conflicting instructions, cost and time; the family's involvement; and what was not read.
