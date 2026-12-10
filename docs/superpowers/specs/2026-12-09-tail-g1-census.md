@@ -576,4 +576,246 @@ A standalone `/docs-brand` sends each stop through the Phase 11 report and the e
 
 ## workflows-core
 
+Measured at `3b09e4eef`. The seven command files are byte-identical at `af9b4d270` (`git diff --stat af9b4d270 3b09e4eef -- plugins/workflows-core/commands` prints nothing), so every line number in this section holds at both commits. None keeps a run folder (`close-run` and `run-folder` match no line of the seven), so none has an exit-9 row. Two cede — `/prompt-brainstorm`, where its Phase 1 found `superpowers:brainstorming`, and `/prompt-grill-me` — and each writes the §13.1 deferred record (C) and commits (E) before its Phase 3 hand-off, the cede exception (spec §2, §6.2); `cedes` matches three lines of the seven, all theirs (prompt-brainstorm.md:69, 106; prompt-grill-me.md:62). Only `/frames` has an *Ending early* paragraph (frames.md:33). The four logging commands, `/feedback`, `/prompt`, `/prompt-brainstorm` and `/prompt-grill-me`, and `/diagnose-session` have none: their routes are in their phases. `/statusline` writes nothing into `$SPECS_PATH`. The `--skip-feedback` difference that the `product-workflows` intro states family-wide holds for `/frames`, the one command of this section that runs M (frames.md:438).
+
+**What each runs.** The four logging commands dispatch no `impl-maintenance` (feedback.md:26, prompt.md:26, prompt-brainstorm.md:21, prompt-grill-me.md:25). They run F through `emit-manual` (`/feedback`) or `emit-prompt` (the other three), never `emit-auto`. `/feedback` and `/prompt` run C through `emit-cost`, or `skip-cost` under `--skip-costs`; the two that cede run it as the §13.1 deferred record, written with `"skip": true` under `--skip-costs` (prompt-brainstorm.md:89, prompt-grill-me.md:82). None of the four runs U or R: `/feedback` and `/prompt` say they have "no follow-ups or `resume.md` step" (feedback.md:93–94, prompt.md:88–89), and the two that cede hold neither step. `/diagnose-session` runs C and E alone, its only write into `$SPECS_PATH` being its cost entry (diagnose-session.md:27). `/frames` runs M F C E. By PD2 every finished run of these six is `full`.
+
+**No run-flag stop is reachable in six of the seven.** Of the six other than `/frames`, five name `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` in their `strip-run-flags` sentence, and `/diagnose-session` names neither (diagnose-session.md:20). Both stops apply only to an `--enforce-model` that `strip-run-flags`' applicability step has found applicable (run-flags.md:54), and that step finds it applicable only to a command that invokes `workflows-core:model-routing` (run-flags.md:74). The four logging commands and `/diagnose-session` each say that only `--skip-costs` applies to them, and `/statusline` that no run flag does (statusline.md:29). `/frames` invokes `model-routing` (frames.md:119–120), so its two run-flag stops are live.
+
+### `/feedback`
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/feedback` | finished run, keyed or keyless, under `--skip-costs` or not | F C E | Phase 1's note and Phase 2's metadata, confirmed with the user, before F, which is `emit-manual`; Phase 4's report, which carries E's `Specs repo:` line, after E. `/feedback` runs no M, U or R. | `full` | feedback.md:26, 30, 39–46, 48–67, 71–75, 77, 79–80, 91–94, 96, 104–108 |
+
+**Stop ids.** The command names no stop of its own: `command grep -oE '\bFEEDBACK_[A-Z0-9_]+\b' plugins/workflows-core/commands/feedback.md` prints nothing. The shared ids it names, `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 26), are in *Not a stop*.
+
+**Not a stop.** `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` cannot fire here, since `--enforce-model` does not apply to `/feedback` (the section intro). Neither Phase 1's request for an empty note nor Phase 2's grouped confirmation names an answer that ends the run (feedback.md:41–42, 50–51).
+
+### `/prompt`
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/prompt` | finished run, keyed or keyless, under `--skip-costs` or not | F C E | Phase 1's target and Phase 2's correction, made in the user's own files, before F, which is `emit-prompt`; Phase 4's report, which carries E's `Specs repo:` line, after E. `/prompt` runs no M, U or R. | `full` | prompt.md:26, 30, 32, 41–49, 51–54, 58–70, 72, 74–75, 86–89, 91, 99–104 |
+
+**Stop ids.** The command names no stop of its own: `command grep -oE '\bPROMPT_[A-Z0-9_]+\b' plugins/workflows-core/commands/prompt.md` prints nothing. The shared ids it names, `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 26), are in *Not a stop*.
+
+**Not a stop.** The two run-flag ids cannot fire here (the section intro). Phase 1 asks only where the target is ambiguous, and an answer naming no command becomes `n/a` (prompt.md:43–49).
+
+### `/prompt-brainstorm`
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/prompt-brainstorm` | finished run with `superpowers:brainstorming` present — the cede | F C E, E before the hand-off | Phase 1's target and its skill check, before F, which is `emit-prompt`; C is the §13.1 deferred record, not `emit-cost`; after E, its `Specs repo:` line and any `Run flags:` line, the run's last printed output, then Phase 3 invokes `superpowers:brainstorming`, which takes over the session | `full` | prompt-brainstorm.md:21, 25, 27, 36–47, 51–67, 69–98, 100–106, 110–112 |
+| `/prompt-brainstorm` | finished run with the skill absent | F C E | as the cede's, save that F's Resolution names the two commands that can take the correction on, and that Phase 3 invokes nothing: after E it prints the absent-skill message, and the run ends there | `full` | prompt-brainstorm.md:42–47, 55–58, 69–70, 106, 114–118 |
+
+**Stop ids.** The command names no stop of its own: `command grep -oE '\bPROMPT_[A-Z0-9_]+\b' plugins/workflows-core/commands/prompt-brainstorm.md` prints nothing. The shared ids it names, `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 21), are in *Not a stop*.
+
+**Not a stop.** The two run-flag ids cannot fire here (the section intro). An absent skill ends the run at Phase 3, after E, in the second row: "its Phase 2 commit and deferred cost record stand as written" (prompt-brainstorm.md:117–118).
+
+### `/prompt-grill-me`
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/prompt-grill-me` | finished run — the cede | F C E, E before the hand-off | Phase 1's target, before F, which is `emit-prompt`; C is the §13.1 deferred record, not `emit-cost`; after E, its `Specs repo:` line and any `Run flags:` line, the run's last printed output, then Phase 3's inline grill of at most five questions, which takes over the session | `full` | prompt-grill-me.md:25, 29, 31, 40–44, 48–60, 62–91, 93–100, 102–116 |
+
+**Stop ids.** The command names no stop of its own: `command grep -oE '\bPROMPT_[A-Z0-9_]+\b' plugins/workflows-core/commands/prompt-grill-me.md` prints nothing. The shared ids it names, `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 25), are in *Not a stop*.
+
+**Not a stop.** The two run-flag ids cannot fire here (the section intro). The grill's confirmation gate before the fix is acted on comes after E, inside the cede (prompt-grill-me.md:111–113).
+
+### `/statusline`
+
+`/statusline` writes nothing into `$SPECS_PATH`: `SPECS_PATH`, `specs-preflight`, `commit-artifacts` and `specs-git` match no line of it, it calls no feedback or cost entry point, and it "NEVER commits and writes only under `~/.claude/`" (statusline.md:97–98). It takes no tail on any end.
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/statusline` | every run, finished or stopped — Phase 4's *Cancel* among them | — | — | `none` | statusline.md:29, 67–68, 97–98 |
+
+**Stop ids.** `command grep -oE '\bSTATUSLINE_[A-Z0-9_]+\b' plugins/workflows-core/commands/statusline.md` prints nothing. `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 29) cannot fire: "No run flag applies to this command" (statusline.md:29).
+
+**Not a stop.** No id, and none needed: every end of the command is in the one row.
+
+### `/frames`
+
+`/frames` runs no U and no R on any route: it has no follow-up phase, and it writes no `resume.md` (frames.md:417–419; `session-hygiene` §1's *Skipped* list). By PD2 its finished run is `full`. Its preflight runs at the end of step 1's resolution, on `found`, before the carrier and kind tests read the folder (frames.md:80–87, 137–138), so step 1's address stops come before it and `FRAMES_NO_CARRIER` and `FRAMES_NOT_A_SPEC_FOLDER` after it. Every stop passes C the key its resolution record carries, or `null` where it resolved none or the folder asserts none (frames.md:462).
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/frames` | finished run, a run that found no `design/`, no frame set or only empty sets included: Phase 1 step 2 skips Phases 2 and 3 and goes to Phase 4 | M F C E | Phase 3's handoff, where an index this run wrote is absent from `<default-ref>` or differs there, before M; the Final report, which carries E's `Specs repo:` line, after E. `/frames` runs no U or R. | `full` | frames.md:164–173, 347–381, 417–419, 429–431, 440, 451, 456, 464, 479, 509–519 |
+| `/frames` | a stop after the preflight: Phase 0 step 1's `FRAMES_NO_CARRIER` and `FRAMES_NOT_A_SPEC_FOLDER`; every stop `branch-check` makes, its §6.2 question's *Stop* answer included; a plugin-gap halt | C E | `emit-block` at a plugin-gap halt, before it escalates; E's `Specs repo:` line printed after the stop message; no Final report | `refusal` | frames.md:33, 89–103, 107–111, 148, 433–436, 462, 470 |
+| `/frames` | a stop before the preflight: a run flag (`RUN_FLAGS_BAD_MODEL`, `RUN_FLAGS_MODEL_UNAVAILABLE`); step 0's unset `$SPECS_PATH` (*Required path environment variable unset*) and `FRAMES_EXTRA_ARGUMENT`; step 1's address stops — none given, malformed or `invalid` (`FRAMES_NEEDS_ADDRESS`), `absent` (`FRAMES_NO_FOLDER`), `ambiguous`, `misrooted` (`SPECS_PATH_INSIDE_TREE`), `misnamed` (`ADDRESS_FOLDER_NAME`) | C E (`end --no-preflight`) | — | `refusal` | frames.md:33, 39, 43–45, 54–58, 61–66, 69–76, 87, 462 |
+
+**Stop ids.** `command grep -oE '\bFRAMES_[A-Z0-9_]+\b' plugins/workflows-core/commands/frames.md | sort -u` prints five: `FRAMES_EXTRA_ARGUMENT`, `FRAMES_NEEDS_ADDRESS`, `FRAMES_NOT_A_SPEC_FOLDER`, `FRAMES_NO_CARRIER`, `FRAMES_NO_FOLDER`. All five are in rows: `FRAMES_NO_CARRIER` and `FRAMES_NOT_A_SPEC_FOLDER` in the second, the other three in the third. The shared references' ids the file names are in the third: `RUN_FLAGS_BAD_MODEL` and `RUN_FLAGS_MODEL_UNAVAILABLE` (line 39), `SPECS_PATH_INSIDE_TREE` (lines 33, 75 and 462) and `ADDRESS_FOLDER_NAME` (line 76).
+
+**Not a stop.** No id. Phase 3's *Cancel* on the handoff's consent choice declines the handoff, every index stays written, and the run goes on through Phase 4 (frames.md:33, 389). Phase 1 step 2's report on a folder with no `design/` or no set is "a clean outcome, not a failure and not a stop worth a hard-stop token", in the first row (frames.md:164–173). A set `frame-describer` could not look at, an index that could not be written and a frame that would not open are recorded against their set, and the run goes on (frames.md:289–291, 317–320).
+
+### `/diagnose-session`
+
+`/diagnose-session` runs no M, F, U or R on any route: it dispatches no maintenance agent (diagnose-session.md:20), and its only write into `$SPECS_PATH` is its cost entry (diagnose-session.md:27). By PD2 its finished run is `full`. Its preflight runs in Phase 0 with an empty run key set, and its C passes `key: null`: "A keyless run lands in §9's pending file" (diagnose-session.md:27, 78).
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| `/diagnose-session` | finished run, under `--skip-costs` or not | C E | Phases 1–5 — the problem statement, the case directory and its `case.md`, the analysts, `report.md` and the `/feedback` line — before C; the Final report, which carries E's `Specs repo:` line, after E. `/diagnose-session` runs no M, F, U or R. | `full` | diagnose-session.md:20, 27, 29–72, 76, 78, 80, 90–102 |
+
+**Stop ids.** The command names no stop: `command grep -oE '\bDIAGNOSE_[A-Z0-9_]+\b' plugins/workflows-core/commands/diagnose-session.md` prints nothing. Its one id-shaped token, `INPUT_MISSING` (line 58), is an analyst's status, in *Not a stop*.
+
+**Not a stop.** An analyst returning `BLOCKED` or `INPUT_MISSING` is re-dispatched once or left out, and the run goes on (diagnose-session.md:58). Phase 1 waits for the user's answer rather than stopping (diagnose-session.md:35). The Final report's "the stop message of a run that ends before it" is the shared untrusted-content paragraph (diagnose-session.md:92): the command names no such stop, and no run-flag stop is reachable (the section intro).
+
 ## Result
+
+Drawn from every row above: 145 rows over the 41 commands of the five sections. The five command files under `plugins/guideline-reviewers/` and `plugins/prose-style/` are outside the census; none of them matches any recipe of *Cross-checks*.
+
+### The profile set
+
+| Profile | Members, in order | Rows it covers (count) |
+|---|---|---|
+| `full` | `maintenance`, `feedback`, `followups`, `cost`, `resume`, `commit` (M F U C R E) | 55 |
+| `no-resume` | `maintenance`, `feedback`, `followups`, `cost`, `commit` (M F U C E) | 1 |
+| `refusal` | `cost`, `commit` (C E) | 59 |
+| `none` | none: no member, and no `end` | 30 |
+
+Task 6's `PROFILES` is this table: each profile's name, and its members as written in the second column, in that order. The member names are Task 6's `MEMBERS`; the marks in brackets are this census's.
+
+- **No row is `NEW:`.** Tasks 1 to 4 wrote none, and this section's rows need none, so no profile is added.
+- **`full` stays.** It covers every finished run, and every stop that runs the whole emitter tail: the six docs setup and backlog commands' stops, `/brd-proposal`'s three operator ends, and the run-environment *Stop* routes of `/design` and `/specify`. By PD2 it also covers a finished run that runs fewer members because its command never runs the rest, such as `/upgrade`'s M F E or `/diagnose-session`'s C E.
+- **`no-resume` stays, for one route class.** It covers `/prd-ground`'s stops in Phases 3, 5 and 7, which run M F C E (prd-ground.md:3980–3996). No other profile can take them. `/prd-ground` runs R on its finished run, so once R is scripted for it, `full` on these stops would make `end` print a false `NOTE:` for R on each. `refusal` would leave M and F, which these stops do run, outside the check. The two rows that fit `no-resume` by today's text alone, `/implement`'s direct run and `/document`'s Mode B finished run, are `full`: their missing R is a difference batch 2 removes (PD2, PD3; *Findings* 4).
+- **`refusal` stays.** It covers `specs-repo-git` §4's refusal tail, before the preflight and after it. It also covers each stop whose tail is E alone, because each belongs to a command that never runs C: `/upgrade`, `/vuln`, `/harvest-decisions`, `/promote-decisions`. Read by PD2, `refusal` there checks C only where the command's scripted members hold it, and they never will.
+- **`commit-only` is dropped.** No row takes it. The parent design's four candidates for it (GIT-G1 §5.3) are the four commands just named, whose stops take `refusal`. No stop of a command that runs C has a tail of E alone. The smallest covering set therefore leaves it out. Should a later command need it, it is one entry in `PROFILES`.
+- **`none` stays.** It names a stop that calls no member and no `end`. Its rows are: a run folder taken over (exit 9, or a read finding it gone); a finished run whose `close-run` exits 9; `/prd-ground`'s `PRD_GROUND_TYPED_ONLY`; a stop before the target resolves in the six docs setup and backlog commands and in `/document`'s direct mode (Mode B); every end of an `--inline` `/docs-brand` run; and every end of `/docs-profile`, `/docs-serve` and `/statusline`. It stays in the table so that every row names a profile of the set. No call ever passes it to `end`, and Task 6's `missing()` finds nothing in it, since it holds no member.
+
+### Members per command
+
+Which members each command's tail runs, on any of its routes, read from its rows. Batch 2 builds `SCRIPTED` from this table. F counts `emit-auto` and `emit-bugs`, and in the logging commands `emit-manual` and `emit-prompt`. C counts `emit-cost`, `skip-cost` and the §13.1 deferred record. Every command here but `/docs-profile`, `/docs-serve` and `/statusline` runs E, which is `end` itself and never in `SCRIPTED`. Command names are written as the scripts take them (`--command /<name>`, the `specs-git` skill): `/scan`, not `/security-workflows:scan`.
+
+| Command | M | F | U | C | R |
+|---|---|---|---|---|---|
+| `/design` | yes | yes |  | yes | yes |
+| `/implement` | yes | yes | yes | yes | yes |
+| `/ready` | yes | yes | yes | yes | yes |
+| `/conformance` | yes | yes | yes | yes | yes |
+| `/upgrade` | yes | yes |  |  |  |
+| `/vuln` | yes | yes |  |  |  |
+| `/scan` | yes | yes | yes | yes | yes |
+| `/idea` | yes | yes |  | yes |  |
+| `/create-prd` | yes | yes |  | yes | yes |
+| `/update-prd` | yes | yes |  | yes | yes |
+| `/create-ard` | yes | yes |  | yes | yes |
+| `/specify` | yes | yes |  | yes | yes |
+| `/update-spec` | yes | yes |  | yes | yes |
+| `/epics` | yes | yes | yes | yes | yes |
+| `/harvest-decisions` |  |  |  |  |  |
+| `/promote-decisions` | yes | yes |  |  |  |
+| `/brd-intake` | yes | yes |  | yes | yes |
+| `/brd-split` | yes | yes |  | yes | yes |
+| `/prd-ground` | yes | yes |  | yes | yes |
+| `/brd-interview` | yes | yes |  | yes | yes |
+| `/brd-package` | yes | yes |  | yes | yes |
+| `/brd-reconcile` | yes | yes |  | yes | yes |
+| `/prd-proposal` | yes | yes | yes | yes | yes |
+| `/brd-proposal` | yes | yes | yes | yes | yes |
+| `/docs-audit` | yes | yes | yes | yes | yes |
+| `/docs-brand` | yes | yes | yes | yes | yes |
+| `/docs-init` | yes | yes | yes | yes | yes |
+| `/docs-profile` |  |  |  |  |  |
+| `/docs-serve` |  |  |  |  |  |
+| `/docs-write` | yes | yes | yes | yes | yes |
+| `/docs-verify` | yes | yes | yes | yes | yes |
+| `/docs-capture` | yes | yes | yes | yes | yes |
+| `/document` | yes | yes | yes | yes | yes |
+| `/release-notes` | yes | yes | yes | yes | yes |
+| `/feedback` |  | yes |  | yes |  |
+| `/prompt` |  | yes |  | yes |  |
+| `/prompt-brainstorm` |  | yes |  | yes |  |
+| `/prompt-grill-me` |  | yes |  | yes |  |
+| `/statusline` |  |  |  |  |  |
+| `/frames` | yes | yes |  | yes |  |
+| `/diagnose-session` |  |  |  | yes |  |
+
+Totals: M 32, F 36, U 15, C 34, R 27. `/implement` and `/document` have R `yes`: `/implement` runs R on its keyed run and `/document` on its Mode A run, while `/implement`'s direct run and `/document`'s Mode B do not call R today (*Findings* 4).
+
+### Own actions between members
+
+A command's own actions that sit between two members (spec §6.4), from the rows. Every handoff, report and Final report a row places before M or after E is left out, and so are the agents a command dispatches beside M (`/implement`, `/ready`, `/conformance`, `/scan`, `/epics`, `/document`), which run alongside it.
+
+| Command | Action | Between which members |
+|---|---|---|
+| `/design`, `/ready`, `/conformance` | `close-run`, on a finished run | R and E |
+| `/brd-intake`, `/brd-interview` | `close-run`, on a finished run, once the Final report's values that read the folder are held | R and E |
+| `/upgrade`, `/vuln` | `close-run`, on a finished run | F and E |
+| `/implement` | Phase 4.5's specs handoff; Phase 4.6's code-repo handoff, with the session-branch `commit`, `lift` and `put-back` where they apply; Phase 4.7's implementation record, on a keyed run; Phase 5's report | F and U |
+| `/implement` | `run-state.py remove` | R and E on a keyed run; C and E on a direct run, which calls no R today, and on each stop that holds the run's own run-state file |
+| `/scan` | the fix-back run record (`register.py commit`, effect `p76-fix-back`), for each finding whose line U's preview left out; then the maintenance proposals | U and C |
+| `/scan` | `close-run`, which removes `run_dir`, or, where the run folder is unavailable, the `mktemp` `$run_dir` removal | R and E, on a finished run |
+| `/scan` | the `mktemp` `$run_dir` removal | C and E, on a stop |
+| `/scan` | the settle line, where it applies | after E, on a finished run and on a stop |
+| `/epics` | Phase 9's Final Report | F and U |
+| `/prd-ground` | the Final report's earlier parts, where it has more than one | C and R, on a finished run |
+| `/prd-ground` | on a resumed run the `kept` read; then `close-run` | R and E, on a finished run |
+| `/prd-ground` | step 5's removal of the run's `mktemp` parts, where it holds any | R and E on a finished run; C and E on its `no-resume` and `refusal` stops |
+| `/document` | Mode A: the tree comparisons and Agent 1's path check | M and F |
+| `/document` | Mode A: the second regenerate, Phase 8.5's squash, documentation-paths check, push offer and pull-request draft, Phase 8.6's maintenance proposals and the Phase 9 report | F and U |
+| `/document` | Mode B: Agent 1's path check and the tree comparison, its files removed | M and F |
+| `/document` | Mode B: Phase 4.5's maintenance proposals and the Phase 5 report | F and U |
+
+Two own actions have a place the text does not state (*Findings* 2): `/scan`'s deletion, on a stop, of a scan folder that no record names, and `/brd-proposal`'s removal of the landed copies' directory on an end the operator chooses.
+
+### The cede exception
+
+Three routes cede: each runs E, then hands the session to something that runs on after it. In each, E comes before the hand-off, and the members keep the canonical order.
+
+| Command | Route | Members, in order | After E | Where |
+|---|---|---|---|---|
+| `/brd-split` | a finished run with Phase 7's *Ground now* confirmed | M F C R E | the Final report, then the continuation: the merge gate, and one complete `/product-workflows:prd-ground --from-split` run per chosen child, each with its own tail | brd-split.md:2026, 2042, 2105–2166 |
+| `/prompt-brainstorm` | a finished run with `superpowers:brainstorming` present | F C E, C the §13.1 deferred record | its `Specs repo:` line and any `Run flags:` line, then Phase 3's hand-off to `superpowers:brainstorming` | prompt-brainstorm.md:69–73, 100–106, 110–112 |
+| `/prompt-grill-me` | every finished run | F C E, C the §13.1 deferred record | its `Specs repo:` line and any `Run flags:` line, then Phase 3's inline grill | prompt-grill-me.md:62–66, 93–100, 102–113 |
+
+- **What the cede breaks is E's place as the run's last action, not the members' order** (*Findings* 1).
+- **`/prompt-brainstorm` with the skill absent does not cede.** It runs the same members, writes the deferred record all the same, and prints the absent-skill message after E. The run ends there (prompt-brainstorm.md:69–70, 114–118). It has its own `full` row.
+- **A `/prd-ground` run that *Ground now* starts is a complete run** and takes `/prd-ground`'s rows (prd-ground.md:45–59).
+
+### Cross-checks
+
+Each recipe was run over `plugins/*/commands/*.md` at `3b09e4eef`: 46 files, 41 of them this census's. The plan's expectations were taken at `af9b4d270`. Between the two commits SH-AT and LB10 landed, and of the command files only `prd-ground.md` changed (`git diff --stat af9b4d270 3b09e4eef -- plugins/*/commands`). B73 was already in `af9b4d270`. B74, merged into `main` after this branch was cut, changes no command file (`git diff --stat 0b7dbbb19 origin/main -- plugins/*/commands` prints nothing). Every recipe returns the plan's expected count. Where a census count differs from its recipe's, the commands on one side and not the other are named.
+
+| Census count | Recipe | Expected at `af9b4d270` | Returned at `3b09e4eef` | Census count | Difference |
+|---|---|---|---|---|---|
+| commands with M | `command grep -l 'workflows-core:impl-maintenance' plugins/*/commands/*.md \| wc -l` | 32 | 32 | 32 | none: the same 32 files |
+| commands with F | `command grep -l 'emit-auto' plugins/*/commands/*.md \| wc -l` | 32 | 32 | 36, 32 of them by `emit-auto` | the four logging commands run F by `emit-manual` (`/feedback`) or `emit-prompt` (`/prompt`, `/prompt-brainstorm`, `/prompt-grill-me`), which the recipe does not match; the 32 that run it by `emit-auto` are the recipe's 32 files, the same 32 as M's |
+| commands with U | `command grep -l 'args: "followup-emission")' plugins/*/commands/*.md \| wc -l` | 15 | 15 | 15 | none: the same 15 files |
+| commands with C by `emit-cost` | `command grep -l 'emit-cost' plugins/*/commands/*.md \| wc -l` | 32, plus the 2 deferring commands | 32 | 34, 32 of them by `emit-cost` | `/prompt-brainstorm` and `/prompt-grill-me` run C as the §13.1 deferred record, which names no `emit-cost`; the other 32 are the recipe's 32 files |
+| commands with `skip-cost` | `command grep -l 'run-flags skip-cost' plugins/*/commands/*.md \| wc -l` | 32 (finding F1: not `grep -lF skip-cost`, which returns 40) | 32 | 32 | none: the same 32 files as `emit-cost`'s; the two deferring commands write their record with `"skip": true` instead. `command grep -lF skip-cost` returns 40 here too; its eight more files (`upgrade.md`, `vuln.md`, `promote-decisions.md`, `docs-profile.md`, `docs-serve.md`, `statusline.md`, `prompt-brainstorm.md`, `prompt-grill-me.md`) match only inside `--skip-costs` |
+| commands with R | `command grep -l 'resume-pointer' plugins/*/commands/*.md \| wc -l` | 27 | 27 | 27 | none: the same 27 files |
+| commands with `close-run` | `command grep -l 'close-run' plugins/*/commands/*.md \| wc -l` | 9 | 9 | 9 | none: `/design`, `/ready`, `/conformance`, `/upgrade`, `/vuln`, `/scan`, `/brd-intake`, `/prd-ground`, `/brd-interview` |
+| commands with E | ``command grep -lE 'commit-artifacts` entry point\|args: "specs-repo-git commit-artifacts\|workflows-core:specs-git", args: "end' plugins/*/commands/*.md \| wc -l`` | 38 | 38 | 38 | none: every command of the census but `/docs-profile`, `/docs-serve` and `/statusline` |
+
+The census counts are *Members per command*'s totals. Each was compared with its recipe file by file, not only by number. A command whose route skips a member today counts as running it where another of its routes runs it (PD2, PD3): `/implement` and `/document` in R, and the 32 that run M in F, which their `--skip-feedback` route skips where no defect is found (*Findings* 4).
+
+### Findings
+
+Each is written as found, for the maintainer; none is fixed here.
+
+1. **No route breaks the canonical order of the members**, the three cedes included: every row's members run in the order M F U C R E. Spec §2 says "The canonical order holds everywhere but the cede exception (`/prompt-brainstorm`, `/prompt-grill-me`, `/brd-split`'s *Ground now*)". In all three, `/brd-split`'s *Ground now* among them (brd-split.md:2026), the members keep that order and E comes before the hand-off. What runs after E is not a member: the hand-off, and on `/brd-split` other complete runs, each with its own tail. So the exception is to E being the run's last action, which is how `specs-repo-git` §4 states it (specs-repo-git.md:722–736), and not to the members' order.
+2. **Two own actions sit at a place the text does not state.** Neither breaks the members' order, but batch 3's slimming must place each between two member calls.
+   - On a `/scan` stop, a scan folder that Phase 4 created or copied into, and that no record names, is deleted save where the run folder is kept (scan.md:58).
+   - On a `/brd-proposal` end the operator chooses, the landed copies' directory, where Phase 3 or Phase 5 made it, is removed "before it reports" (brd-proposal.md:68).
+3. **One stop's outcome is unstated, and no stop went unplaced.** `/promote-decisions` step 1 says only that `<n>` "must be a positive integer" (promote-decisions.md:31). The usage block's "any other argument stops the run" (promote-decisions.md:18–21) does not clearly cover a bad value of an argument it names. The stop is placed in the command's pre-preflight `refusal` row, by its neighbours. Every other stop is in a row or a *Not a stop* list: every id the method's `grep`s printed, and every unnamed stop a paragraph or a phase names.
+4. **Differences batch 2 removes (PD3: every member a profile runs is called, even with nothing to write).**
+   - `/implement`'s direct run never calls R: the pointer is written "keyed runs only" (implement.md:1734).
+   - `/document` Mode B's finished run never calls R: Mode B is on `session-hygiene` §1's *Skipped* list (session-hygiene.md:64–65).
+   - Under `--skip-feedback`, a run whose `defect-reporter` returns no defect calls no F: it "otherwise load[s] nothing". This holds in all 32 commands that run M (the `product-workflows` intro).
+
+   Each becomes a call with nothing to write: an R call that writes no file, as `/scan`'s keyless run already makes, or an F call with an empty Defects list.
+5. **Where `end`'s profile check sees nothing, or must see past a record** (spec §6.6; PD5: a call records only into the record its `--started` names).
+   - **A whole tail with no start.** A standalone `/docs-brand`'s Phase 0 steps 2 and 3, and the step 4 `*_NOT_WRITEABLE` stop of `/docs-write`, `/docs-verify` and `/docs-capture`, run M F U C R E before any preflight, then `end --no-preflight`. No member call there records anything, and `end` checks no profile. Spec §6.6 weighs this cost as "mostly the refusal tail, two members long". These four routes are `full`, so a member dropped on them goes unseen across six members, not two.
+   - **A start with no end.** `/document` Mode B's stop on an unreadable `@file` comes after the shared preflight and takes no tail (`none`), so its start record, which holds no `end_commit`, stays an open run (specs-repo-git.md:588). For up to 7 days, while HEAD stays on its branch, a later run of the session is then one typed mid-run, and a later `end` with no start writes nothing (specs-repo-git.md:602). Batch 2 should check that case. The exit-9 rows also leave a start with no end, by design: another session owns the run (run-folder invariant 2). The `@file` stop is the one whose missing end nothing else explains.
+   - **Two starts in one run.** `/document` Mode A and `/release-notes` run `specs-preflight` again with the slice's key set after a `*_BRD_NOT_SLICED` re-entry (document.md:103–104, release-notes.md:102–104). Which start's record the tail's `--started` names is batch 2's to settle.
+   - **Members recorded beyond the profile.** `/document` Mode A's Phase 8.5 push *Cancel* runs M and F at Phase 8, then takes `refusal`. `end` must ignore the two recorded members `refusal` does not hold. Task 6's `missing()` reads only the profile's members, so this holds by construction.
+6. **C with no resolved folder (for Task 6).** These routes reach C with no folder:
+   - every `refusal` row before the preflight, and every `/frames` stop that resolved no key (frames.md:462);
+   - `/idea`'s stops on an `absent` folder before Phase 4's first write, and `/create-prd`'s idea-route stops before Phase 3's (idea.md:58–63, 842–843; create-prd.md:168);
+   - `/implement`'s direct run;
+   - the six docs setup and backlog commands, which resolve no PRD folder;
+   - a keyless run of each logging command (prompt.md:30);
+   - every `/diagnose-session` (diagnose-session.md:78).
+
+   `cost-emission` §8 files each below its tier 1: on tier 2's documentation branch, in §9's pending file, or report-only. Task 6's `cost` input, and `cost-defer`'s, must take `folder: null`, as the plan's common keys allow.
