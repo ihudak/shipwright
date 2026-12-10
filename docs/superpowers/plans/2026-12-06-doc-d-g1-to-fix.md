@@ -294,6 +294,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`, and for batch 3 again at `9
 | `NAV_FILE_CAP` | 262144 (bytes) | F4-D3 test 1 |
 | `NAV_RUN_CAP` | 20 (lines) | F4-D4 |
 | `DRAFTS_FILE_CAP` | 1048576 (bytes) | F6-D4 |
+| `DRAFTS_TOTAL_CAP` | 16777216 (bytes), the drafts files' sizes summed from `cat-file -s` before any blob is read | F6-D4 (Task 3.1's review, M4) |
 
 `SHAPE_CAP`, `REF_CAP`, `EXAMINE_CAP` (60), `READ_REFS_CAP` (20) and `GIT_TIMEOUT` (30) are unchanged.
 
@@ -476,7 +477,7 @@ GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.au
 - **The pass-over reason** (F6-D1, the design's words): `nothing on the specs default branch to draft from: <each draft file, absent there or holding no <version> heading>`
 - `DOCS_WRITE_RELEASE_SOURCE: <id> has nothing on the specs default branch to draft from — <each draft file, absent there or holding no <version> heading>. A version's page is drafted from the drafts the default branch holds.`
 - `DOCS_WRITE_RELEASE_VERSION: <id>'s surface title is not a release version heading — set it to the heading its drafts are filed under, such as 1.24.0.`
-- `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (<reason>) — correct that file in the specs repository, and run again.` Its second form, for `refused: file` (R13): `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are not a regular UTF-8 file of at most 1 MiB at the specs default branch (<reason>) — correct that file in the specs repository, and run again.` **At unit test 9 the unit is then not actionable**: a `<unit-id>` run stops with this line, and `--next` and `--batch` pass the unit over with the same words as its reason. At Phase 5 the body call reads the same files at the held commit, and any exit but 0 there is a unit-level end with the body call's own line (below), never this one (the amendment re-review's concern 3).
+- `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (<reason>) — correct that file in the specs repository, and run again.` Its second form, for `refused: file` (R13): `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> cannot be read at the specs default branch (<reason>): each drafts file must be a regular UTF-8 file of at most 1 MiB holding no control character, and a version's drafts files 16 MiB together — correct that file in the specs repository, and run again.` (Task 3.1's review: `control` and `too-large-total` name a regular UTF-8 file of at most 1 MiB, so the form names every reason's rule.) **At unit test 9 the unit is then not actionable**: a `<unit-id>` run stops with this line, and `--next` and `--batch` pass the unit over with the same words as its reason. At Phase 5 the body call reads the same files at the held commit, and any exit but 0 there is a unit-level end with the body call's own line (below), never this one (the amendment re-review's concern 3).
 - **New: `DOCS_WRITE_RELEASE_READ`** (unit test 9, Task 3.4; the amendment review's I1), for a `mkdir` of `<scratch>/<unit id>` that failed, and for `release-drafts --title` exiting anything but 0 or 3, exiting 3 with a print that is not one JSON object holding `refused` as `outline` or `file` with that form's fields, or exiting 0 with a print that is not one JSON object holding `title_index` (the re-review's N1); a stop under every selector, its alternatives naming the exit alone, never stderr:
   `DOCS_WRITE_RELEASE_READ: <id>'s drafts could not be read at the specs default branch — <the run's scratch directory for <id> could not be made | backlog-lines.py release-drafts exited <n> | backlog-lines.py release-drafts printed no JSON object> — so the run cannot tell which versions those drafts are filed under. No page, navigation entry or backlog change was written; run /docs-write again, and, where it stops here again, write this version's page by hand.`
 - **New: `DOCS_WRITE_ARTIFACT`'s release form** (DW:164, Task 3.4; R-D2). Its first alternative, `its evidence entry <k> is not an ard.md under the specifications tree with every folder on its path named in workflows-core:addressing §2's class, the one specs document this run reads: correct the entry, rename the folder into that class, or write the page by hand`, becomes:
@@ -1344,7 +1345,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
 ### Task 3.1: `release-drafts` (F6-D2 to F6-D4) [security-sensitive]
 
 **Files:**
-- `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, `VERSION`, `DRAFTS_FILE_CAP`, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
+- `plugins/docs-workflows/scripts/backlog-lines.py`: the verb, `VERSION`, `DRAFTS_FILE_CAP`, `DRAFTS_TOTAL_CAP`, the docstring's opening sentence and usage lines, its paragraph and caller rule, the self-test.
 - `plugins/docs-workflows/references/docs-iteration/backlog-run.md` §3: the `VERSION` bullet, and in the class program's `C` (BR:47) the entry `"version": r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"`, which the program's last branch matches whole under `re.ASCII` (*Shared names*; the amendment review's I2) — both moved here from Task 3.3, so that this task's self-test passes at its own commit (the controller's ruling R-D1) and Task 3.4 can hold a title to `VERSION` by the class test, with no copy of the pattern of its own.
 
 **Interfaces** (*Shared names*' table; Tasks 3.4 and 3.5 call these):
@@ -1371,7 +1372,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
   - `release_drafts_rnt_pinned`: RNT §1's outline paragraph and its scope-comment example, read from the reference, hold the verb's levels and both comment openings.
   - **New** `release_drafts_argv_utf8` (R-E1): a drafts file under a folder named in a non-ASCII script, its `--path` given as the text a process whose locale codec is not UTF-8 holds for those bytes (in the self-test, the surrogate-escaped form `os.fsdecode` gives under an ASCII codec), is read at the commit and printed in `files` as its UTF-8 text; a `--path` whose bytes are not strict UTF-8 is exit 2, nothing printed on stdout.
 
-  `moved_records_caps_pinned` gains `DRAFTS_FILE_CAP` (R5). Run: FAIL.
+  `moved_records_caps_pinned` gains `DRAFTS_FILE_CAP` (R5), and Task 3.1's fix round `DRAFTS_TOTAL_CAP`. Run: FAIL.
 - [ ] **Step 2: Implement. Run:** `selftest: 275 passed`. **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): backlog-lines.py release-drafts reads a version's drafts in release-notes' outline and writes their bytes`.
 
 ### Task 3.2: `release-page` (F6-D5 step 5, R12) [security-sensitive]
