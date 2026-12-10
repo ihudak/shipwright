@@ -449,8 +449,9 @@ reference forms it reads: pages, summary, jekyll-data, sidebars-json and jupyter
 of conventional navigation files; profile, a file the profile's documentation_paths names; and nav-config, an existing
 nav: config. It prints {"target": true, "sibling": <path>}, or {"target": false, "failed": "<word>"}: place, the file
 read below --repo one segment at a time, each directory opened without following a link and the file a regular file by
-lstat, opened without following one and never waited on, at most 256 KiB (262,144 bytes) -- so a symbolic link at any
-segment, an absent file, one of another kind, or one above the cap is place, and no file outside the repository is read;
+lstat, opened without following one and never waited on, at most 248 KiB (253,952 bytes) -- 256 KiB (262,144 bytes),
+the most nav-added reads, less 8 KiB of room for the one entry a write adds -- so a symbolic link at any segment, an
+absent file, one of another kind, or one above 248 KiB is place, and no file outside the repository is read;
 executed, a segment but the last opening with ., a file name opening with . but exactly .pages or .nav.yml, or a name a
 build, a CI service or a host reads as its configuration or manifest, in any case: one opening mkdocs, or one of
 docusaurus.config, _config, book, hugo, config, conf, package, pyproject, cargo, composer, deno, netlify, vercel,
@@ -487,82 +488,82 @@ regular file of at most 256 KiB, and it compares the two line by line, as bytes,
 keeping its own ending, writing nothing; --repo must be a git work tree's top level, as for nav-test, since a sibling is
 a page git tracks. It prints {"held": true, "added": [<first>, <last>]}, the added run's first and last line in the
 file, 1-based, or {"held": false, "reason": "<word>"}, its tests in this order: link, the file failing nav-test's place
-read; changed, a line of the copy that does not stand in the file, in order and unchanged, or a file of no more lines
-than the copy that is not it; runs, every line of the copy standing but the added lines not one run; long, a run of more
-than 20 lines; then the run's own, by its target's class -- JSON, a file whose name ends .json, Markdown, one that ends
-.md, and YAML, every other file and every nav: config -- each target's reading of the copy, and of the file, made once.
-A YAML target's are, in order: yaml, under every row, where the copy, lexed line by line by this script's own reading --
-its value read and that read's reasons block-scalar, unclosed-quote, unclosed-flow and continuation -- holds anywhere,
-before the run or after it, a line that reading cannot bound, since a key past it may replace the run's list unseen: a
-document marker, --- or ... at column 0, but a lone --- as its first line, spaces and a comment after it or none; a flow
-collection left open, a value the read refuses, a ? key, a tag or an anchor before a key, a multi-line quoted key, a tab
-in an indent, a line not strict UTF-8, or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028
-or U+2029; changed, under every row, where a mapping of the copy holds a key twice, since YAML keeps the last of two
-equal keys and drops what the first holds -- two key lines at one column under one parent, a key after a line's "- "
-opening a new item's mapping and a shallower line closing each deeper one, a quoted key compared as the scalar it reads
-as, and any two plain keys of a form YAML may read as other than a string, a null, a boolean, a number, a date or a Ruby
-symbol, compared as equal whatever their values, so that 1 and 2 refuse as 1 and 1.0 do -- or where the copy holds a key
-that reading cannot read: one holding a \, plain or quoted, an alias, or <<, plain or quoted, the plain one YAML's merge
-key, which merges a mapping's keys into its parent's and drops those the parent holds (a key after a tag or an anchor, a
-? key or a flow collection as a key is one too, but stops that reading, so gives yaml first); under nav-config, changed
-where the last key at column 0 above the run, a line opening - and a space there passed over, is not nav: with nothing
-after its colon but spaces or tabs and a comment -- so that no entry joins plugins:, markdown_extensions:,
-extra_javascript: or any other key's list -- or where an added line's key, the text before its first colon that a space,
-a tab or the line's end follows, past its indent and any "- " entries, one pair of quotes around it stripped, is hooks,
-plugins, markdown_extensions, theme or INHERIT, R8's denylist; yaml where an added line is not strict UTF-8, holds a
-character the relative-path class refuses, a tab among them, or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, holds
-a comment, or holds !, & or * outside a quoted scalar or a quote it does not close -- a quote opening a quoted scalar
-only where YAML begins a node, at the line's start past its indent, after a sequence entry's "- " there, or after a
-mapping's ": ", and anywhere else being a plain scalar's own character; yaml where the run is not one entry: a first
-line, its indent in spaces, then "- " and a scalar, or a key, a colon, spaces and a scalar, and only after such a key
-further lines at that key's column, each a key, a colon, spaces and a scalar -- a key a quoted scalar or plain text
-opening with none of YAML's indicators, a scalar a quoted one closed at its line's end or a plain one opening with none
-of them, holding no ": " and not ending with a colon, so that no line of the run leaves a node open for the next -- and
-its keys, read as the copy's are, hold none twice and none that reading cannot read, since YAML would drop the first of
-two; yaml where the copy, in that reading, has before the run a construct still open there, or a construct that holds
-the copy's line after the run: a block scalar; a value continued on deeper lines, the value written on its key's line
-or, where that line holds the key alone, on the next line deeper than the key that opens neither an entry nor a key; or
-a quoted scalar left open; or where the run lies deeper than the column of the value before it, which it would continue;
-yaml where the copy's first line after the run that is neither blank nor a comment lies deeper than the run's dash,
-which the entry would adopt; reference where no value of the entry equals one of the page's forms, nav-test's under
---row, a key never counting; and changed where neither neighbour is a sibling: the nearest line at the run's indent
-before the run, or after it, with no line shallower between them, lines deeper, blank, comments or inside a construct
-passed over, that opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first
-key but under nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that
-holds the page's reference in the run equals a form, of the same kind as the page's there, of a page git tracks under
---root (`git -c core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the
-path, the permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A
-Markdown target takes a write only where the whole file with the run, and the copy, is a plain summary: every line
-blank, spaces only; an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at
-column 0, exactly ---, *** or ___, never --- directly after a marker-less link line, which would make it a setext
-heading; a whole-line HTML comment at column 0, opening <!-- and holding --> past it; a setext title, a line at column 0
-in a label's characters directly followed by = alone; a list line, its indent in spaces, its marker -, * or + and
-exactly one space, then a link, [<text>](<ref>) with nothing after it but spaces, <text> holding none of the backslash,
-the backtick, [, ], < and >, <ref> no space, no backslash, and none of (, ), < and >, and empty as an mdBook draft
-chapter's may be, or a label, text opening with a letter or a digit, no ordered-list marker at its start, and holding
-none of the backslash, the backtick, <, >, ~, [, ] and |; or a marker-less link line at column 0, which, and a setext
-title too, may follow only the file's start, a blank line, a heading, a break, a comment, a setext heading or another
-marker-less link line -- and no line holding a tab or a CR. A list block runs from its first list line to the next
-heading, break, comment, setext heading or marker-less line, blank lines not ending it; its first list line is indented
-3 columns or less, and each later one sits at the indent of an item still open on the path to the previous list line,
-that item's sibling, or from the previous list line's content column, its indent + 2, to that column + 3, its child; any
-other indent is no plain summary. Its rules are: changed where the run is more than one line, its line is not strict
-UTF-8, holds a character the relative-path class refuses or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, either
-file is no plain summary, the run's line is no list line opening with a link, or a list line is its child, which it
-would adopt; reference where its <ref> equals none of the page's forms; and changed where neither the list line before
-it nor the one after it with the same parent in its block is a link line of its marker -- a different marker at one
-level starting a new list -- whose target is a sibling's form of the same kind. A JSON target's are: changed where the
-run is more than one line, its line fails the same character rule or is not one string literal and a comma or none, or
-the copy's first line after it that is not blank lies deeper than it; reference where the literal equals none of the
-page's forms; changed where neither the copy's line directly before the run nor the one directly after it, blank
-lines passed over and no other line, is a string-literal line at the run's indent whose literal is a sibling's form of
-the same kind; and changed where the file with the run is not one JSON value as nav-test's form test reads one -- as a
-run with no comma before a line of its list, or a comma left before the list's close, leaves it -- so that a held
-write leaves the file one a JSON reader reads. Only in a JSON target may the line directly before the run differ from
-the copy's by a comma alone, before its own ending, as a JSON list needs. Where the file reads as the copy with one run
-inserted in more than one way, as a run beside lines of its own text can, every way is tried, the latest first and the
-comma's last, and the file is held where one way's run passes, since each gives the file's bytes; otherwise the reason
-is the first way's.
+read with 256 KiB in place of its 248 KiB, the room nav-test leaves being the entry's; changed, a line of the copy that
+does not stand in the file, in order and unchanged, or a file of no more lines than the copy that is not it; runs, every
+line of the copy standing but the added lines not one run; long, a run of more than 20 lines; then the run's own, by its
+target's class -- JSON, a file whose name ends .json, Markdown, one that ends .md, and YAML, every other file and every
+nav: config -- each target's reading of the copy, and of the file, made once. A YAML target's are, in order: yaml, under
+every row, where the copy, lexed line by line by this script's own reading -- its value read and that read's reasons
+block-scalar, unclosed-quote, unclosed-flow and continuation -- holds anywhere, before the run or after it, a line that
+reading cannot bound, since a key past it may replace the run's list unseen: a document marker, --- or ... at column 0,
+but a lone --- as its first line, spaces and a comment after it or none; a flow collection left open, a value the read
+refuses, a ? key, a tag or an anchor before a key, a multi-line quoted key, a tab in an indent, a line not strict UTF-8,
+or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029; changed, under every row,
+where a mapping of the copy holds a key twice, since YAML keeps the last of two equal keys and drops what the first
+holds -- two key lines at one column under one parent, a key after a line's "- " opening a new item's mapping and a
+shallower line closing each deeper one, a quoted key compared as the scalar it reads as, and any two plain keys of a
+form YAML may read as other than a string, a null, a boolean, a number, a date or a Ruby symbol, compared as equal
+whatever their values, so that 1 and 2 refuse as 1 and 1.0 do -- or where the copy holds a key that reading cannot read:
+one holding a \, plain or quoted, an alias, or <<, plain or quoted, the plain one YAML's merge key, which merges a
+mapping's keys into its parent's and drops those the parent holds (a key after a tag or an anchor, a ? key or a flow
+collection as a key is one too, but stops that reading, so gives yaml first); under nav-config, changed where the last
+key at column 0 above the run, a line opening - and a space there passed over, is not nav: with nothing after its colon
+but spaces or tabs and a comment -- so that no entry joins plugins:, markdown_extensions:, extra_javascript: or any
+other key's list -- or where an added line's key, the text before its first colon that a space, a tab or the line's end
+follows, past its indent and any "- " entries, one pair of quotes around it stripped, is hooks, plugins,
+markdown_extensions, theme or INHERIT, R8's denylist; yaml where an added line is not strict UTF-8, holds a character
+the relative-path class refuses, a tab among them, or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, holds a comment,
+or holds !, & or * outside a quoted scalar or a quote it does not close -- a quote opening a quoted scalar only where
+YAML begins a node, at the line's start past its indent, after a sequence entry's "- " there, or after a mapping's ": ",
+and anywhere else being a plain scalar's own character; yaml where the run is not one entry: a first line, its indent in
+spaces, then "- " and a scalar, or a key, a colon, spaces and a scalar, and only after such a key further lines at that
+key's column, each a key, a colon, spaces and a scalar -- a key a quoted scalar or plain text opening with none of
+YAML's indicators, a scalar a quoted one closed at its line's end or a plain one opening with none of them, holding no
+": " and not ending with a colon, so that no line of the run leaves a node open for the next -- and its keys, read as
+the copy's are, hold none twice and none that reading cannot read, since YAML would drop the first of two; yaml where
+the copy, in that reading, has before the run a construct still open there, or a construct that holds the copy's line
+after the run: a block scalar; a value continued on deeper lines, the value written on its key's line or, where that
+line holds the key alone, on the next line deeper than the key that opens neither an entry nor a key; or a quoted scalar
+left open; or where the run lies deeper than the column of the value before it, which it would continue; yaml where the
+copy's first line after the run that is neither blank nor a comment lies deeper than the run's dash, which the entry
+would adopt; reference where no value of the entry equals one of the page's forms, nav-test's under --row, a key never
+counting; and changed where neither neighbour is a sibling: the nearest line at the run's indent before the run, or
+after it, with no line shallower between them, lines deeper, blank, comments or inside a construct passed over, that
+opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first key but under
+nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that holds the page's
+reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git -c
+core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
+permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A Markdown target
+takes a write only where the whole file with the run, and the copy, is a plain summary: every line blank, spaces only;
+an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at column 0, exactly ---,
+*** or ___, never --- directly after a marker-less link line, which would make it a setext heading; a whole-line HTML
+comment at column 0, opening <!-- and holding --> past it; a setext title, a line at column 0 in a label's characters
+directly followed by = alone; a list line, its indent in spaces, its marker -, * or + and exactly one space, then a
+link, [<text>](<ref>) with nothing after it but spaces, <text> holding none of the backslash, the backtick, [, ], < and
+>, <ref> no space, no backslash, and none of (, ), < and >, and empty as an mdBook draft chapter's may be, or a label,
+text opening with a letter or a digit, no ordered-list marker at its start, and holding none of the backslash, the
+backtick, <, >, ~, [, ] and |; or a marker-less link line at column 0, which, and a setext title too, may follow only
+the file's start, a blank line, a heading, a break, a comment, a setext heading or another marker-less link line -- and
+no line holding a tab or a CR. A list block runs from its first list line to the next heading, break, comment, setext
+heading or marker-less line, blank lines not ending it; its first list line is indented 3 columns or less, and each
+later one sits at the indent of an item still open on the path to the previous list line, that item's sibling, or from
+the previous list line's content column, its indent + 2, to that column + 3, its child; any other indent is no plain
+summary. Its rules are: changed where the run is more than one line, its line is not strict UTF-8, holds a character the
+relative-path class refuses or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, either file is no plain summary, the
+run's line is no list line opening with a link, or a list line is its child, which it would adopt; reference where its
+<ref> equals none of the page's forms; and changed where neither the list line before it nor the one after it with the
+same parent in its block is a link line of its marker -- a different marker at one level starting a new list -- whose
+target is a sibling's form of the same kind. A JSON target's are: changed where the run is more than one line, its line
+fails the same character rule or is not one string literal and a comma or none, or the copy's first line after it that
+is not blank lies deeper than it; reference where the literal equals none of the page's forms; changed where neither the
+copy's line directly before the run nor the one directly after it, blank lines passed over and no other line, is a
+string-literal line at the run's indent whose literal is a sibling's form of the same kind; and changed where the file
+with the run is not one JSON value as nav-test's form test reads one -- as a run with no comma before a line of its
+list, or a comma left before the list's close, leaves it -- so that a held write leaves the file one a JSON reader
+reads. Only in a JSON target may the line directly before the run differ from the copy's by a comma alone, before its
+own ending, as a JSON list needs. Where the file reads as the copy with one run inserted in more than one way, as a run
+beside lines of its own text can, every way is tried, the latest first and the comma's last, and the file is held where
+one way's run passes, since each gives the file's bytes; otherwise the reason is the first way's.
 
 The arguments are tested before anything is read or run: --id against the unit-id class; --walkthrough against the same
 class, less every value YAML reads, written plain as edit writes it, as something other than a string -- a null,
@@ -726,7 +727,16 @@ RECORDS_REFS_CAP = 2000  # refs: moved --records takes at most off its listing p
 # MOVED_BUDGET, the worktrees within its first half; the base's and the local <base>'s records reads are under
 # MOVED_BUDGET alone (F3-D1, R5)
 RECORDS_BUDGET = 20
-NAV_FILE_CAP = 262144  # bytes: a navigation file nav-test takes, and nav-added reads, at most (F4-D3 test 1)
+NAV_FILE_CAP = 262144  # bytes: a navigation file nav-added reads at most, before or after a write (F4-D3 test 1)
+# bytes: the room nav-test leaves below NAV_FILE_CAP for the one entry a write adds, so that a file it passes is one
+# nav-added can still read with the entry (F4-D3 test 1, as amended by the controller's ruling on the batch 2 final fix
+# wave): nav-test passes a file of at most NAV_FILE_CAP - NAV_ENTRY_ROOM bytes, 253,952. An entry holds one reference
+# to the page, whose path is at most 4,096 bytes (--page's class, EXPORT_NAME_CAP's figure), and a reference adds at
+# most a leading ./ or / and a trailing / or .html to it; 4 KiB would not hold even that path with its punctuation.
+# 8 KiB holds it and leaves some 4,000 bytes for the line's indent, a title, the form's punctuation and line ending,
+# and any further keys of a sibling's shape, none of which a class bounds. A longer entry still fails closed: nav-added
+# reads no file above NAV_FILE_CAP, and refuses the write (link).
+NAV_ENTRY_ROOM = 8192
 NAV_RUN_CAP = 20  # lines: the one run of added lines nav-added holds, at most (F4-D4)
 # The navigation rows nav-test and nav-added take as --row, each with the kinds of reference it reads a page by
 # (_nav_forms): F4-D1's five table rows, profile -- a file the profile's documentation_paths names -- and nav-config --
@@ -4975,7 +4985,7 @@ def _nav_sibling(top, file, page, root, row, text):
 def cmd_nav_test(top, file, page, root, row, internal):
     _require_top(top)
     data = _nav_read(top, file)
-    if data is None:
+    if data is None or len(data) > NAV_FILE_CAP - NAV_ENTRY_ROOM:  # room for one entry under nav-added's cap
         return 0, {"target": False, "failed": "place"}
     if _nav_executed(file):
         return 0, {"target": False, "failed": "executed"}
@@ -13325,7 +13335,7 @@ def case_moved_records_caps_pinned(tmp):
     timeout stand."""
     _eq((MOVED_BUDGET, REFLOG_CAP, RECORDS_REFS_CAP, RECORDS_BUDGET), (240, 100, 2000, 20), "batch 1's constants")
     _eq((EXAMINE_CAP, READ_REFS_CAP, GIT_TIMEOUT), (60, 20, 30), "the status read's caps, and GIT_TIMEOUT")
-    _eq((NAV_FILE_CAP, NAV_RUN_CAP), (262144, 20), "batch 2's constants")
+    _eq((NAV_FILE_CAP, NAV_RUN_CAP, NAV_ENTRY_ROOM), (262144, 20, 8192), "batch 2's constants")
 
 
 # moved's stdout without --records over _records_repo with a bad-shape branch, taken from the script at c973ad798,
@@ -13550,9 +13560,10 @@ def case_nav_test_form_refused(tmp):
 def case_nav_test_place_refused(tmp):
     """Test 1, and the arguments before it, for both verbs. nav-test: a symbolic link, a directory and a 300 KiB file
     give place, as do an absent file, a file below a linked directory and a link out of the repository, and a file
-    of exactly 256 KiB passes. nav-added reads --file as test 1 does: each of those gives link, and the real file is
-    held. An argument outside its class, --repo no work tree's top level, or a --copy outside its class is exit 2,
-    nothing read or run before the arguments pass."""
+    of exactly 256 KiB, which leaves no room for an entry (case_nav_test_room_for_one_entry). nav-added reads --file as
+    test 1 does, with 256 KiB its cap: each of the others gives link, and the real file is held. An argument outside
+    its class, --repo no work tree's top level, or a --copy outside its class is exit 2, nothing read or run before the
+    arguments pass."""
     top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "docs/nav.yml": "- foo.md\n", "docs/real/nav.yml": "- foo.md\n",
                           "docs/real/a.md": "# A\n"})
     os.symlink("nav.yml", os.path.join(top, "docs", "link.yml"))
@@ -13568,7 +13579,7 @@ def case_nav_test_place_refused(tmp):
         _eq(_nav_test(top, name, "docs/new.md", "docs", "profile"), _no_target("place"), name)
         _eq(_nav_added(top, tmp, name, "- a.md\n", None, "docs/new.md", "docs", "profile"), _not_held("link"), name)
     _eq(os.path.getsize(os.path.join(top, "docs", "edge.yml")), NAV_FILE_CAP, "the edge file's size")
-    _eq(_nav_test(top, "docs/edge.yml", "docs/new.md", "docs", "profile"), _target("docs/foo.md"), "256 KiB")
+    _eq(_nav_test(top, "docs/edge.yml", "docs/new.md", "docs", "profile"), _no_target("place"), "256 KiB")
     _nav_put(top, "docs/real/nav.yml", "- a.md\n- new.md\n")
     _eq(_nav_added(top, tmp, "docs/real/nav.yml", "- a.md\n", None, "docs/real/new.md", "docs", "profile"),
         _held(2, 2), "the real file")
@@ -13610,6 +13621,31 @@ def case_nav_test_place_refused(tmp):
         _refused(*_call(["nav-added", "--repo", top] + argv), WHY_COPY)
     _refused(*_call(["nav-added", "--repo", os.path.join(top, "docs"), "--copy", copy, "--file", "nav.yml", "--page",
                      "new.md", "--root", ".", "--row", "profile"]), WHY_NOT_TOP)
+
+
+def case_nav_test_room_for_one_entry(tmp):
+    """Test 1 leaves room for one entry (the controller's ruling on the batch 2 final fix wave): a navigation file of
+    exactly 253,952 bytes, 256 KiB less NAV_ENTRY_ROOM's 8 KiB, is a target, and an entry whose page path is 4,096
+    bytes, the longest --page takes, added to it is held; one byte more gives place, and so does a file 8 bytes short
+    of 256 KiB, the final fix wave's reproduction, whose one 9-byte entry takes it past nav-added's cap, so that every
+    write to it gives link. The sizes are written out, not derived from the constant, so that each check fails where
+    the room is 0."""
+    top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "website/x.md": "# X\n"})
+    edge = "- foo.md\n#"
+    for size, want in ((253952, _target("docs/foo.md")), (253953, _no_target("place")),
+                       (262144 - 8, _no_target("place"))):
+        text = edge + "x" * (size - len(edge) - 1) + "\n"
+        _nav_put(top, "docs/nav.yml", text)
+        _eq(os.path.getsize(os.path.join(top, "docs", "nav.yml")), size, "the fixture's size")
+        _eq(_nav_test(top, "docs/nav.yml", "docs/new.md", "docs", "profile"), want, "%d bytes" % size)
+    near = edge + "x" * (262144 - 8 - len(edge) - 1) + "\n"
+    _eq(_nav_added(top, tmp, "docs/nav.yml", near, near.replace("- foo.md\n", "- foo.md\n- new.md\n"), "docs/new.md",
+                   "docs", "profile"), _not_held("link"), "the reproduction: no write to it is held")
+    page = "docs/" + "/".join(["d" * 200] * 19) + "/" + "p" * (4096 - len("docs/") - 19 * 201 - len(".md")) + ".md"
+    _eq(len(page), 4096, "the page path's length")
+    big = edge + "x" * (253952 - len(edge) - 1) + "\n"
+    _eq(_nav_added(top, tmp, "docs/nav.yml", big, big.replace("- foo.md\n", "- foo.md\n- %s\n" % page[5:]), page,
+                   "docs", "profile"), _held(2, 2), "a 4,096-byte page path's entry, on the largest file test 1 passes")
 
 
 def case_nav_test_index_never_sibling(tmp):
@@ -14303,6 +14339,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_moved_without_records_unchanged,
          case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused, case_nav_test_ci_host_refused,
          case_nav_test_dot_segment_refused, case_nav_test_form_refused, case_nav_test_place_refused,
+         case_nav_test_room_for_one_entry,
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
          case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_test_json_objects_no_sibling,
          case_nav_test_json_string_alone, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
