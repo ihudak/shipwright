@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.17] — 2026-12-10
+
+B74, a self-test runner that missed `SystemExit` (`scripts/run-folder.py`, a byte-identical copy of `workflows-core`'s). **What changes for you.** Nothing a command does. `run-folder.py --selftest` now reports a case that drives `main` into an argparse error as that case failing, where it aborted the whole run with exit 2, printing no case's line (`run-folder.py` holds every `PASS` and `FAIL` line and prints them at the end, so the earlier cases' lines were lost too) and running none after it.
+
+### Fixed
+
+- **`scripts/run-folder.py`, `selftest`'s `case` decorator**: it caught `Exception` only, so a case that raised `SystemExit` (an argparse refusal in an in-process `main` call) escaped it; it now catches `(Exception, SystemExit)`, and its comment says so. Its 71 `PASS` lines are unchanged. The same change is in the copies in `workflows-core`, `product-workflows` and `security-workflows`, byte for byte.
+
 ## [4.72.16] — 2026-12-09
 
 SH-AT, its pages and the record's readers. **What changes for you.** Nothing a command does. The *Resume and checkpoints* page now says how `workflows-core` 1.109.16's resume pointer dates an `implementation.md` block or a `_conformance.md` record that carries an instant: by that instant, with no git call, so an item waiting on `/implement` or `/conformance` is settled where the record was not committed yet, sat on a session branch, or reached the default branch by a squash on a later day. The `/conformance` page, and `conformance-format`'s list of the record's readers, now name that pointer among the readers of the record's `At:` line.

@@ -838,8 +838,8 @@ this run hands its brief off in the same run rather than being a phase a later r
    persisted").
 3. **Session cost (ALWAYS runs).** **Under `run_flags.skip_costs`**, do not call `emit-cost` and do not load `cost-emission`: execute `skip-cost` (`Skill(skill: "workflows-core:reference", args: "run-flags skip-cost")`) instead, which advances the checkpoint and drops any deferred record, and surface `Session cost: skipped (--skip-costs)` (or `(WORKFLOWS_SKIP_COSTS)`). The terminal `commit-artifacts` step below runs unchanged either way. Otherwise, invoke `Skill(skill: "workflows-core:reference", args: "cost-emission emit-cost")` and call its `emit-cost` entry point with `command: /idea`, `phase: prd-creation`, `role: pm`, `key` = the run's own key,
    the run's `source`, and `plugin_version`. On a run that wrote `idea.md` the key's folder exists —
-   `/idea` refuses to run without a key — so the entry lands on the keyed tier and never on the
-   pending ladder (§9); a run that ended early (*Ending early*) with no folder yet, or no key, files
+   `/idea` refuses to run without a key — so the entry lands on the keyed tier, save where the run
+   carries `specs_git: misrooted`, which §8 reports only, and never on the pending ladder (§9); a run that ended early (*Ending early*) with no folder yet, or no key, files
    it wherever §8 places it, pending included. Either way `emit-cost`
    **advances the chained checkpoint** (§3); surface the persisted path (or the report-only notice).
 4. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages

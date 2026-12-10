@@ -17,10 +17,10 @@ These shared references load by part — `escalation-rules`, `finding-triage`, `
 
 Usage: `/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-feedback] [--enforce-model=<model>]`
 - `--reconsider` also proposes records marked `declined` or `rejected`;
-- `--max <n>` caps each shortlist (default 10);
+- `--max <n>` caps each shortlist (default 10); a `--max` whose `<n>` is missing or not a positive integer stops the run with Phase 0 step 1's `PROMOTE_BAD_MAX`, not with this usage line;
 - any other argument stops the run with this usage line.
 
-**Ending early.** Every stop in this run — the usage line, each Phase 0 and `promotion-guards` stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, Phase 3's stop with nothing to promote, a scout `ERROR`, any other answer that ends the run, and every stop `architecture-promotion.md` names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it, as that reference says — and the `Specs repo:` line end the run; the final report is not printed. Declining Phase 6's specs-repository handoff is not one of these: the marks stay written and uncommitted, and the run goes on through Phase 7.
+**Ending early.** Every stop in this run — the usage line, Phase 0 step 1's `PROMOTE_BAD_MAX`, each other Phase 0 and `promotion-guards` stop, the model gate's **Cancel** and its relaunch answer, a script's exit 2, Phase 3's stop with nothing to promote, a scout `ERROR`, any other answer that ends the run, and every stop `architecture-promotion.md` names after the branch is cut — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 7's step 4 alone, `commit-artifacts`, which commits what an earlier run left and prints the run's `Specs repo:` line once. It runs no maintenance or feedback step (steps 1–2), and this command writes no cost entry (step 3). The stop's own message — which, after the branch is cut, names the branch and the paths left on it, as that reference says — and the `Specs repo:` line end the run; the final report is not printed. Declining Phase 6's specs-repository handoff is not one of these: the marks stay written and uncommitted, and the run goes on through Phase 7.
 
 ## Phase 0 — Guards
 
@@ -28,7 +28,7 @@ Usage: `/product-workflows:promote-decisions [--reconsider] [--max <n>] [--skip-
 
 **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
-1. Parse `--reconsider` and `--max <n>` from what `strip-run-flags` leaves. `<n>` must be a positive integer.
+1. Parse `--reconsider` and `--max <n>` from what `strip-run-flags` leaves, `--max` taking the token after it as `<n>`. `<n>` must be a positive integer, written in decimal digits alone: a `--max` with no token after it, or whose `<n>` is anything else — zero, a signed or negative number, a fraction, a word — stops the run here, before the preflight: `PROMOTE_BAD_MAX: --max takes a positive integer — re-run /product-workflows:promote-decisions with '--max <n>', or without the flag for the default of 10.`
 2. `command -v python3` fails → stop: `/product-workflows:promote-decisions needs python3 — its signals are a bundled script.`
 3. Run `promotion-guards` (`architecture-promotion.md` §1); its step 4 runs **`specs-preflight`** (`workflows-core:specs-repo-git` §3, `Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`) as a keyless run. Keep `<root>`, `<arch-ref>` and the specs `<default-ref>`. Every stop there writes nothing.
 

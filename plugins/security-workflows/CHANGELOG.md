@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.15] — 2026-12-10
+
+B74, a self-test runner that missed `SystemExit` (`register.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a command does. A `register.py --selftest` case that ends in an argparse exit (`register.py`'s own usage error exits 2) is now reported as that case failing, where it aborted the run with exit 2, no summary line and every later case unrun.
+
+### Fixed
+
+- **`scripts/register.py`, `selftest`** and **`scripts/run-folder.py`, `case`**: the per-case loop caught `Exception` only; it now catches `(Exception, SystemExit)`. `register.py` stays at 121/121 and `run-folder.py` at 71 `PASS`. `run-folder.py` is a copy and changes byte for byte with `workflows-core`'s.
+
 ## [0.13.14] — 2026-12-08
 
 B73, fix pass 1. **What changes for you.** A resumed `/security-workflows:scan` whose `--skip-feedback` setting differs from the session that saved Agent 4's report — the flag typed, or `WORKFLOWS_SKIP_FEEDBACK` changed — no longer reads a Lessons Learned report as a Defects list, or the reverse. It dispatches Agent 4, or `defect-reporter`, again where the feedback is not yet written, and says so where it is.

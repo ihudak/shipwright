@@ -648,9 +648,15 @@ $SPECS_PATH/dev-workflows-cost/pending-<date>-<sid8>.md
 
 (same `type: dev-workflows-cost` format; `prd: n/a`).
 
-**`/idea` is not an example of this tier and never reaches it.** The key is a mandatory
-argument — Phase 0 refuses the run without one (`IDEA_NEEDS_KEY`) — so an idea run always
-resolves a folder and always lands on §8 tier 1. What reaches pending is a run that resolved
+**`/idea` reaches this tier only on a stop taken while no folder resolves for its key.** The key is a
+mandatory argument, but a key resolves on §8's ladder only through its folder, and where Phase 0's
+resolution returns `absent` that folder is first created by Phase 4's write. So `IDEA_NEEDS_KEY`,
+taken with no key read, a stop at Phase 0's resolution on any outcome but `found`, and a stop
+before Phase 4's write on a key that resolved `absent` each resolve none, and §8 files each entry
+as it files any run's that resolved none — here, save where §8 reports the entry only. A run that
+wrote `idea.md`, or that stopped once Phase 0 resolved its folder `found`, is §8 tier 1's, save
+where §8 reports the entry only — as it does for a run carrying `specs_git: misrooted`, which
+`/idea` carries for the whole run once set. What reaches pending is a run that resolved
 no folder at all and that neither of §8 tier 2's named branches settles — among them `/feedback` or `/prompt` invoked outside any PRD, `/implement` in
 direct mode, and every `/diagnose-session`, which never resolves one. Derive the set from §8 tier 2's `Otherwise` branch rather than from any list,
 here or elsewhere.
