@@ -575,51 +575,54 @@ of --specs, the specs repository's top level, at --commit, by object id as moved
 so no filter or textconv runs, nothing is fetched and the working tree is never read. A path the tree holds no entry at
 is absent, never refused. It takes every --path's entry and size first, in --path's order, before it reads any blob, and
 refuses, exit 3, file, the first whose entry is no regular file's blob -- a symbolic link's, whose blob is its target's
-name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), or whose size
-takes the sum of the files' sizes above 16 MiB (too-large-total). It then reads each blob, in --path's order, and
-refuses, exit 3, file, the first whose bytes are not strict UTF-8 (not-utf8) or hold a C0 control character other than
-TAB, LF and CR, DEL, or a C1 control, U+0080 to U+009F (control) -- U+2028, U+2029 and the bidirectional controls are a
-page's content, not the file's shape, and stay as the drafts hold them -- or, exit 3, outline, the first out of
-release-notes' outline, the release-note-types reference's section 1, of three levels -- a version's # heading, a
-section's ## heading and a draft's ### title. It reads each file one line at a time, its lines split on \n alone, a CR
-ending one only before its \n, holding each file's bytes and none of its lines: a section is held as the span of bytes
-it covers, read again for a body. A heading is a line opening, past at most three spaces, with 1 to 6 #s and then a
-space, a tab or the line's end; no setext heading counts. A fenced code block opens on a line of at most three spaces
-and three or more backticks, with no backtick after them, or three or more tildes, and closes on a line of at most three
-spaces and at least as many of its character, with nothing after them but spaces and tabs. In a section, outside a
-fence, a scope comment opens on a line opening, past at most three spaces, with `<!-- release-note scope:`, and runs to
-the line holding --> -- its first, in the legacy one-line form -- and a marker line opens, past at most three spaces,
-with `<!-- superseded by`; no line inside a fence is a heading, a scope comment or a marker line, and none inside a
-scope comment opens a fence. Line 1, where it opens `# Release notes — `, is the file's title, set aside. Each other
-level-1 heading opens a part of the file, which runs to the next: a version heading's where the line opens `# ` at
-column 0 and the rest of it, its trailing spaces and tabs stripped, is in the version class,
-^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where that rest is Unreleased, in any ASCII case, whose part is set aside,
-counted nowhere --; and otherwise a heading outside the class, counted in outside_class and never printed, a `# Release
-notes — ` line past line 1 among them. A ## heading in a part opens a section, which runs to the next heading of level 1
-or 2: `## ` at column 0 and one of Breaking changes, Feature updates and Fixes, its trailing spaces and tabs stripped. A
-file out of the outline is refused at its first line so, with one reason: before-version, a line other than a blank one,
-which holds spaces and tabs alone, before the first part; section, a level-2 heading that is not one of the three;
-version-text, a line other than a blank one in a part before its first section; level, a heading of level 4 to 6 in a
-section; fence, a fenced block left open at the file's end, at its opening line; and comment, a scope comment whose
-lines reach a heading, or the file's end, before one holding -->, at its opening line. Every part is held to the
-outline, Unreleased's and one outside the class too. A version's drafts are, under each of its version headings, each
-section's lines less those that are no draft's (F6-D3): each scope comment; and each superseded note, from its marker
-line up to the line before the next scope comment or marker line, or the section's end -- save that a scope comment it
-reaches across blank lines alone is the note's own, left out with it, the note then running on past it to the next; a
-scope comment it reaches across a line that is not blank is no note's own: the note ends there, and that scope comment's
-draft stands. Each scope comment left opens a draft, which runs to the next scope comment or marker line, or the
-section's end, and the text before a section's first is a draft too, the legacy drafts that carry no scope line, as the
-section holds them; each draft loses its leading and trailing blank lines, and one of blank lines alone is none. A
-draft's key is the first word after `<!-- release-note scope:` on its scope comment's first line, up to any -->. Without
---title or --version-index it prints {"absent": [<path>...], "outside_class": <n>, "versions": [{"heading": <version>,
-"files": [<path>...]}...]}: absent each --path the tree holds nothing at; outside_class the level-1 headings counted, in
-every file read; versions each version heading's text once, by first appearance, the files in --path's order and each
-file's lines in theirs, each with the files holding it -- every path in --path's order, one given twice read once. With
---title <version> it also prints, writing nothing, "title_index": <k>|null, the 1-based place in versions of the entry
-whose heading is --title, whole, as text, or null where none is; "files", the files holding that heading, and "lacking",
-every other file read, an absent one staying in absent alone; "sections", {"Breaking changes": <n>, "Feature updates":
-<n>, "Fixes": <n>}, each section's drafts under that heading; "keys_twice", each key two or more of those drafts name,
-by first appearance in the body's order (below), printed only where it is in workflows-core:addressing section 1's key
+name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), whatever the
+sum, or whose size takes the sum of the files' sizes above 16 MiB (too-large-total). It then reads each blob, in
+--path's order, and refuses, exit 3, file, the first whose bytes are not strict UTF-8 (not-utf8) or hold a C0 control
+character other than TAB, LF and CR, DEL, or a C1 control, U+0080 to U+009F (control) -- U+2028, U+2029 and the
+bidirectional controls are a page's content, not the file's shape, and stay as the drafts hold them -- or, exit 3,
+outline, the first out of release-notes' outline, the release-note-types reference's section 1, of three levels -- a
+version's # heading, a section's ## heading and a draft's ### title. It reads each file one line at a time, its lines
+split on \n alone, a CR ending one only before its \n. It holds each file's bytes and, once for each version heading the
+file holds, the spans of that heading's sections, none of its lines: a section's span is read again for a body, and each
+draft is written into the body as it is read. So what it holds is a few times its input, save the listing: one entry,
+held and printed, for each distinct version heading, which a file of many short, distinct headings makes tens of times
+the file's size -- a residual. A heading is a line opening, past at most three spaces, with 1 to 6 #s and then a space,
+a tab or the line's end; no setext heading counts. A fenced code block opens on a line of at most three spaces and three
+or more backticks, with no backtick after them, or three or more tildes, and closes on a line of at most three spaces
+and at least as many of its character, with nothing after them but spaces and tabs. In a section, outside a fence, a
+scope comment opens on a line opening, past at most three spaces, with `<!-- release-note scope:`, and a marker opens on
+one opening so with `<!-- superseded by`; each is a comment, running to the line holding -->, its first in the one-line
+form. No line inside a fence is a heading, a scope comment or a marker, and none inside a comment opens a fence or
+another comment. Line 1, where it opens `# Release notes — `, is the file's title, set aside. Each other level-1 heading
+opens a part of the file, which runs to the next: a version heading's where the line opens `# ` at column 0 and the rest
+of it, its trailing spaces and tabs stripped, is in the version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where
+that rest is Unreleased, in any ASCII case, whose part is set aside, counted nowhere --; and otherwise a heading outside
+the class, counted in outside_class and never printed, a `# Release notes — ` line past line 1 among them. A ## heading
+in a part opens a section, which runs to the next heading of level 1 or 2: `## ` at column 0 and one of Breaking
+changes, Feature updates and Fixes, its trailing spaces and tabs stripped. A file out of the outline is refused at its
+first line so, with one reason: before-version, a line other than a blank one, which holds spaces and tabs alone, before
+the first part; section, a level-2 heading that is not one of the three; version-text, a line other than a blank one in
+a part before its first section; level, a heading of level 4 to 6 in a section; fence, a fenced block left open at the
+file's end, at its opening line; and comment, a scope comment or a marker whose lines reach a heading, or the file's
+end, before one holding -->, at its opening line. Every part is held to the outline, Unreleased's and one outside the
+class too. A version's drafts are, under each of its version headings, each section's lines less those that are no
+draft's (F6-D3): each scope comment; and each superseded note, from its marker's first line up to the line before the
+next scope comment or marker, or the section's end -- save that a scope comment it reaches from the marker's last line
+across blank lines alone is the note's own, left out with it, the note then running on past it to the next; a scope
+comment it reaches across a line that is not blank is no note's own: the note ends there, and that scope comment's draft
+stands. Each scope comment left opens a draft, which runs to the next scope comment or marker, or the section's end, and
+the text before a section's first is a draft too, the legacy drafts that carry no scope line, as the section holds them;
+each draft loses its leading and trailing blank lines, and one of blank lines alone is none. A draft's key is the first
+word after `<!-- release-note scope:` on its scope comment's first line, up to any -->. Without --title or
+--version-index it prints {"absent": [<path>...], "outside_class": <n>, "versions": [{"heading": <version>, "files":
+[<path>...]}...]}: absent each --path the tree holds nothing at; outside_class the level-1 headings counted, in every
+file read; versions each version heading's text once, by first appearance, the files in --path's order and each file's
+lines in theirs, each with the files holding it -- every path in --path's order, one given twice read once. With --title
+<version> it also prints, writing nothing, "title_index": <k>|null, the 1-based place in versions of the entry whose
+heading is --title, whole, as text, or null where none is; "files", the files holding that heading, and "lacking", every
+other file read, an absent one staying in absent alone; "sections", {"Breaking changes": <n>, "Feature updates": <n>,
+"Fixes": <n>}, each section's drafts under that heading; "keys_twice", each key two or more of those drafts name, by
+first appearance in the body's order (below), printed only where it is in workflows-core:addressing section 1's key
 grammar, ^[A-Z][A-Z0-9_]*(-[0-9]+)+$, and otherwise named nowhere; and "major", --title's leading ASCII digits after one
 optional leading v, as a string, or null where it opens with no digit. Where title_index is null, files is [], lacking
 every file read, each section 0 and keys_twice []. With --version-index <k>, a place in versions, and --out it writes
@@ -788,6 +791,7 @@ Python standard library only.
 """
 
 import argparse
+import array
 import bisect
 import contextlib
 import errno
@@ -1116,7 +1120,7 @@ WHY_VERSION_INDEX = "--version-index is not a whole number from 1"
 WHY_VERSION_PAST = "--version-index names no version the drafts list"
 WHY_DRAFTS_TREE = "git could not list a --path at --commit, or answered outside its form"
 WHY_DRAFTS_BLOB = "git did not give a drafts file's blob as its listing named it"
-WHY_BODY_WRITE = "the body could not be written; whatever --out names now is not the body"
+WHY_BODY_WRITE = "the body could not be written in full; --out is not to be read"
 
 _IO = {"git": 0, "reads": 0, "writes": 0}  # what a run did, for --selftest's "nothing read or written"
 
@@ -5972,10 +5976,11 @@ def _rd_lines(data, start=0, end=None):
 
 def _rd_tag(n, text, state):
     """A section's line n, outside a heading: its tag, state -- [the fence open, as (its character, its run's length,
-    its line), the scope comment open, as its first line], each None where none is -- moved past it. "comment" for
-    a scope comment's line after its first, to the one holding -->; "text" inside a fence, where no line is a
-    heading, a comment or a marker, and for a fence's own lines; "scope" for a scope comment's first line and
-    "superseded" for a marker line, each opening past at most three spaces; "text" for every other."""
+    its line), the comment open, a scope comment or a marker, as its first line], each None where none is -- moved
+    past it. "comment" for a scope comment's or a marker's line after its first, to the one holding -->; "text"
+    inside a fence, where no line is a heading, a comment or a marker, and for a fence's own lines; "scope" for a
+    scope comment's first line and "superseded" for a marker's, each opening past at most three spaces, either one
+    opening a comment where no --> follows its opening on that line; "text" for every other."""
     if state[1] is not None:
         if "-->" in text:
             state[1] = None
@@ -5989,42 +5994,45 @@ def _rd_tag(n, text, state):
     if opens and not (opens.group(1)[0] == "`" and "`" in opens.group(2)):
         state[0] = (opens.group(1)[0], len(opens.group(1)), n)
         return "text"
-    scope = RN_SCOPE_RE.match(text)
-    if scope:
-        if "-->" not in text[scope.end():]:
-            state[1] = n
-        return "scope"
-    return "superseded" if RN_SUPERSEDED_RE.match(text) else "text"
+    for regex, tag in ((RN_SCOPE_RE, "scope"), (RN_SUPERSEDED_RE, "superseded")):
+        m = regex.match(text)
+        if m:
+            if "-->" not in text[m.end():]:
+                state[1] = n
+            return tag
+    return "text"
 
 
 def _rd_outline(data):
-    """A drafts file read in release-notes' outline (the docstring's release-drafts paragraph): (its version
-    headings' parts, each (the version, its sections, each [name, the offset of its first line, the offset after
-    its last]), in file order; the level-1 headings it counts in outside_class). Each line is read once and none is
-    held: a section is kept as the span of bytes it covers, which _rd_drafts reads again. _Outline at the first line
-    out of the outline."""
-    parts, sections, section, outside, state, in_part = [], None, None, 0, [None, None], False
+    """A drafts file read in release-notes' outline (the docstring's release-drafts paragraph): ({each version
+    heading it holds, in first-appearance order: an array('q') of its sections, under every part it heads, in file
+    order, each three numbers -- its name's place in RN_SECTIONS, the offset of its first line, the offset after its
+    last -- or () where it heads none}, the level-1 headings it counts in outside_class). Each line is read once and
+    none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. _Outline
+    at the first line out of the outline."""
+    parts, version, sec, outside, state, in_part = {}, None, None, 0, [None, None], False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
         heading = RN_HEADING_RE.match(text)
-        if section is not None and (state[0] is not None or state[1] is not None):
-            if state[1] is not None and heading:  # a heading inside a scope comment: it is not closed before it
+        if sec is not None and (state[0] is not None or state[1] is not None):
+            if state[1] is not None and heading:  # a heading inside a comment: it is not closed before it
                 raise _Outline(state[1], "comment")
             _rd_tag(n, text, state)
             continue
         if heading:
             level = len(heading.group(1))
-            if level <= 2 and section is not None:
-                section[2], section = start, None
+            if level <= 2 and sec is not None:
+                _rd_span(parts, version, sec, start)
+                sec = None
             if level == 1:
                 if n == 1 and text.startswith(RN_TITLE):
                     continue  # the file's title, set aside: no part opens
                 v = text[2:].rstrip(" \t") if text.startswith("# ") else None
-                in_part, sections = True, None
+                in_part, version = True, None
                 if v is not None and v.isascii() and v.lower() == RN_UNRELEASED:
                     continue  # Unreleased's part: held to the outline, counted nowhere
                 if v is not None and VERSION_RE.fullmatch(v):
-                    sections = []
-                    parts.append((v, sections))
+                    version = v
+                    parts.setdefault(v, ())
                 else:
                     outside += 1
                 continue
@@ -6034,16 +6042,14 @@ def _rd_outline(data):
                 name = text[3:].rstrip(" \t") if text.startswith("## ") else None
                 if name not in RN_SECTIONS:
                     raise _Outline(n, "section")
-                section = [name, stop, len(data)]
-                if sections is not None:
-                    sections.append(section)
+                sec = (RN_SECTIONS.index(name), stop)
                 continue
-            if section is None:
+            if sec is None:
                 raise _Outline(n, "version-text")
             if level > 3:
                 raise _Outline(n, "level")
             continue  # a draft's ### title: text of its section
-        if section is None:
+        if sec is None:
             if not _rd_blank(text):
                 raise _Outline(n, "before-version" if not in_part else "version-text")
             continue
@@ -6052,7 +6058,19 @@ def _rd_outline(data):
         raise _Outline(state[1], "comment")
     if state[0] is not None:
         raise _Outline(state[0][2], "fence")
+    if sec is not None:
+        _rd_span(parts, version, sec, len(data))
     return parts, outside
+
+
+def _rd_span(parts, version, sec, end):
+    """A closed section, `sec` (its name's place, its first line's offset) up to `end`, added to `version`'s spans in
+    `parts`, its array made at its first section; nothing where the part it lies in is no version heading's."""
+    if version is not None:
+        spans = parts[version]
+        if not spans:
+            spans = parts[version] = array.array("q")
+        spans.extend((sec[0], sec[1], end))
 
 
 def _rd_key(text):
@@ -6061,74 +6079,82 @@ def _rd_key(text):
     return words[0] if words else None
 
 
+def _rd_draft(data, first, last):
+    """A draft's bytes: data[first:last], given a \\n where its last line has none."""
+    draft = data[first:last]
+    return draft if draft.endswith(b"\n") else draft + b"\n"
+
+
 def _rd_drafts(data, start, end):
-    """The drafts of the section data[start:end] covers, [(key or None, bytes)...] in file order (F6-D3), its lines
-    read once more and none held. A superseded note is left out from its marker line up to the next scope comment or
-    marker line, or the section's end -- save that a scope comment it reaches across blank lines alone is its own,
-    left out with it, the note then running on past it to the next; one it reaches across a line that is not blank
-    ends the note, and that scope comment's note stands. Each scope comment left opens a draft, its key the
-    comment's, which runs to the next scope comment or marker line, or the section's end, and the text before the
-    first is a draft too, holding the legacy drafts that carry no scope line: each the span from its first line that
-    is not blank to its last, its last line given a \\n where it has none, and a draft of blank lines alone none. No
-    scope comment's line is in any."""
-    drafts, state = [], [None, None]
+    """The drafts of the section data[start:end] covers, each (key or None, bytes), yielded in file order (F6-D3),
+    its lines read once more and none held. A superseded note is left out from its marker -- one line, or a comment
+    running to the line holding --> -- up to the next scope comment or marker, or the section's end; save that a
+    scope comment it reaches from the marker's last line across blank lines alone is its own, left out with it, the
+    note then running on past it to the next, and one it reaches across a line that is not blank ends the note, that
+    scope comment's note standing. Each scope comment left opens a draft, its key the comment's, which runs to the
+    next scope comment or marker, or the section's end, and the text before the first is a draft too, holding the
+    legacy drafts that carry no scope line: each the span from its first line that is not blank to its last, its last
+    line given a \\n where it has none, and a draft of blank lines alone none. No comment's line is in any."""
+    state = [None, None]
     live, key, first, last = True, None, None, None  # the draft open: its key, its first and last filled lines' span
     own = done = False  # in a superseded note: whether a scope comment may still be its own, and whether one was
-
-    def close():
-        if live and first is not None:
-            draft = data[first:last]
-            drafts.append((key, draft if draft.endswith(b"\n") else draft + b"\n"))
     for n, (lo, hi, text) in enumerate(_rd_lines(data, start, end), 1):
         tag = _rd_tag(n, text, state)
         if tag == "comment":
-            continue
-        if tag == "superseded":
-            close()
-            live, own, done = False, True, False
-        elif tag == "scope" and not live and own and not done:
+            continue  # a comment's line after its first: a marker's own reach counts from its last line
+        if tag == "scope" and not live and own and not done:
             own, done = False, True  # the superseded note's own scope comment, left out with it
-        elif tag == "scope":
-            close()
-            live, key, first, last = True, _rd_key(text), None, None
+        elif tag in ("superseded", "scope"):
+            if live and first is not None:
+                yield key, _rd_draft(data, first, last)
+            if tag == "superseded":
+                live, own, done = False, True, False
+            else:
+                live, key, first, last = True, _rd_key(text), None, None
         elif not _rd_blank(text):
             if live:
                 first, last = lo if first is None else first, hi
             else:
                 own = False  # a line that is not blank: no scope comment after it is this note's own
-    close()
-    return drafts
+    if live and first is not None:
+        yield key, _rd_draft(data, first, last)
 
 
 def _rd_entry(read, version):
     """(files, lacking, sections, keys_twice, body) for `version` -- None for none -- over `read`, each file read
-    at the commit, in --path's order, as (its path, its bytes, its version parts) (F6-D3, R11): the files holding a
-    version heading equal to it, every other file lacking it; each section's drafts, from each file, each of its
-    parts under that heading and each of their sections of that name, in that order; each key two or more drafts
-    hold, in the key class, by first appearance in the body's order; and the body: each section in RN_SECTIONS'
-    order that holds a draft, its heading `## <name>` and a \\n, a blank line before each but the first, then each
-    of its drafts, a blank line before each."""
-    files, lacking, gathered = [], [], {name: [] for name in RN_SECTIONS}
+    at the commit, in --path's order, as (its path, its bytes, its parts) (F6-D3, R11): the files holding a version
+    heading equal to it, every other file lacking it; each section's drafts, from each file, each of its parts under
+    that heading and each of their sections of that name, in that order, each written into its section's body as it
+    is read, no draft held apart; each key two or more drafts hold, in the key class, by first appearance in the
+    body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `## <name>` and a
+    \\n, a blank line before each but the first, then each of its drafts, a blank line before each."""
+    files, lacking = [], []
+    bodies, counts = [bytearray() for _ in RN_SECTIONS], [0] * len(RN_SECTIONS)
+    keys = [{} for _ in RN_SECTIONS]  # each section's keys, in first-appearance order, with their counts
     for path, data, parts in read:
-        held = [sections for v, sections in parts if v == version]
-        (files if held else lacking).append(path)
-        for sections in held:
-            for name, start, end in sections:
-                gathered[name] += _rd_drafts(data, start, end)
-    counts, order = {}, []
-    for name in RN_SECTIONS:
-        for key, _ in gathered[name]:
-            if key is not None:
-                order += [] if key in counts else [key]
-                counts[key] = counts.get(key, 0) + 1
+        if version not in parts:
+            lacking.append(path)
+            continue
+        files.append(path)
+        spans = parts[version]
+        for i in range(0, len(spans), 3):
+            k = spans[i]
+            for key, draft in _rd_drafts(data, spans[i + 1], spans[i + 2]):
+                bodies[k] += b"\n"
+                bodies[k] += draft
+                counts[k] += 1
+                if key is not None:
+                    keys[k][key] = keys[k].get(key, 0) + 1
+    totals = {}
+    for k in range(len(RN_SECTIONS)):
+        for key, count in keys[k].items():
+            totals[key] = totals.get(key, 0) + count
     out = []
-    for name in RN_SECTIONS:
-        if gathered[name]:
-            out += ([b"\n"] if out else []) + [b"## " + name.encode("ascii") + b"\n"]
-            for _, data in gathered[name]:
-                out += [b"\n", data]
-    return (files, lacking, {name: len(gathered[name]) for name in RN_SECTIONS},
-            [key for key in order if counts[key] > 1 and RN_KEY_RE.fullmatch(key)], b"".join(out))
+    for k, name in enumerate(RN_SECTIONS):
+        if counts[k]:
+            out += ([b"\n"] if out else []) + [b"## " + name.encode("ascii") + b"\n", bodies[k]]
+    return (files, lacking, dict(zip(RN_SECTIONS, counts)),
+            [key for key, count in totals.items() if count > 1 and RN_KEY_RE.fullmatch(key)], b"".join(out))
 
 
 def _rd_tree(specs, commit, path):
@@ -6168,6 +6194,12 @@ def _rd_write(fd, data):
     os.fsync(fd)
 
 
+def _rd_fstat(fd):
+    """os.fstat of the body's descriptor, whose device and inode tell a failed write's removal the file it made:
+    release-drafts' one fstat, which --selftest wraps."""
+    return os.fstat(fd)
+
+
 def _rd_create(out, body):
     """--out created holding `body`: exclusively, mode 0600, relative to its parent's descriptor, opened without
     following a link, and through no link -- NotRun(WHY_OUT) where any entry has its name at the create. A write that
@@ -6185,7 +6217,7 @@ def _rd_create(out, body):
             raise NotRun(WHY_BODY_WRITE)
         made = None
         try:
-            made = os.fstat(fd)
+            made = _rd_fstat(fd)
             _rd_write(fd, body)
         except OSError:
             with contextlib.suppress(OSError):
@@ -6236,7 +6268,7 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
         outside += got[1]
     versions, places = [], {}  # places: each heading's 1-based place in versions
     for path, _, parts in read:
-        for v, _ in parts:
+        for v in parts:
             if v not in places:
                 places[v] = len(versions) + 1
                 versions.append({"heading": v, "files": [path]})
@@ -14911,6 +14943,11 @@ def case_release_drafts_title_index(tmp):
     _eq({k: got[k] for k in ("absent", "title_index") + RD_ENTRY},
         {"absent": [RD_C], "title_index": None, "files": [], "lacking": [RD_A, RD_B], "sections": RD_NONE,
          "keys_twice": []}, "a title no file holds")
+    bare = "specifications/PRD-4/release-notes.md"  # a file holding the heading alone, no section under it
+    specs, oid = _drafts_repo(tmp, {RD_A: a, bare: RD_TITLE + "\n# 1.2\n"}, name="specs-bare")
+    got = _drafts_ok(specs, oid, RD_A, bare, title="1.2")
+    _eq({k: got[k] for k in RD_ENTRY}, dict(entry, files=[RD_A, bare], lacking=[]),
+        "a file holding the heading with no section under it holds it")
 
 
 def case_release_drafts_unreleased_set_aside(tmp):
@@ -14968,17 +15005,18 @@ def case_release_drafts_body_sections(tmp):
     """F6-D3: the body holds the three sections in the release-note-types reference's order, each only where a
     draft is filed under it, a section that holds none in every file left out; each section's drafts in --path's
     order and then file order, a blank line before each and before each section but the first; no version heading
-    and no title line."""
+    and no title line. A version heading a file holds twice gives the drafts under both, in file order."""
     a = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-1") + "Fixed a.\n\n## Feature updates\n\n"
          "## Breaking changes\n\n" + _scope_lines("PRD-3") + "**Category:** API\n\n### Gone\n\nThe old call is gone.\n"
-         "\n\n# 2.0\n\n## Feature updates\n\n" + _scope_line("PRD-1") + "Later.\n")
+         "\n\n# 2.0\n\n## Feature updates\n\n" + _scope_line("PRD-1") + "Later.\n\n"
+         "# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-4") + "Fixed a, under the heading again.\n")
     b = "# Release notes — PRD-2 slug\n\n# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-2") + "Fixed b.\n"
     specs, oid = _drafts_repo(tmp, {RD_A: a, RD_B: b})
     got, body = _drafts_body(tmp, specs, oid, RD_B, RD_A)
     _eq(body, b"## Breaking changes\n\n**Category:** API\n\n### Gone\n\nThe old call is gone.\n\n"
-              b"## Fixes\n\nFixed b.\n\nFixed a.\n", "the body")
+              b"## Fixes\n\nFixed b.\n\nFixed a.\n\nFixed a, under the heading again.\n", "the body")
     _eq({k: got[k] for k in RD_ENTRY}, {"files": [RD_B, RD_A], "lacking": [], "keys_twice": [],
-                                        "sections": {"Breaking changes": 1, "Feature updates": 0, "Fixes": 2}},
+                                        "sections": {"Breaking changes": 1, "Feature updates": 0, "Fixes": 3}},
         "the counts")
     got, body = _drafts_body(tmp, specs, oid, RD_B, RD_A, index=2)
     _eq((body, got["files"], got["lacking"]), (b"## Feature updates\n\nLater.\n", [RD_A], [RD_B]), "the other version")
@@ -14990,7 +15028,8 @@ def case_release_drafts_scope_and_superseded(tmp):
     heading, two markers stacked over one note and a marker over a draft with no scope line among them; its text is
     on no page, and its key counts toward no keys_twice. A scope comment reached from a marker across a line that is
     not blank is no note's own: that note stands (I1). A scope comment and a marker each open past up to three
-    spaces too (M3)."""
+    spaces too (M3). A marker of two lines is one comment, to its -->, its own scope comment reached from that last
+    line, so the note it marks stays off the page (N1)."""
     a = (RD_TITLE + "\n# 1.0\n\n## Feature updates\n\n"
          + _scope_lines("PRD-1") + "**Category:** A\n\n### Kept one\n\nKept prose one.\n\n"
          + RD_SUPERSEDED + _scope_lines("PRD-1") + "**Category:** B\n\n### Gone one\n\nSUPERSEDED one.\n\n"
@@ -15003,7 +15042,9 @@ def case_release_drafts_scope_and_superseded(tmp):
          "# 3.0\n\n## Fixes\n\n" + RD_SUPERSEDED + "SUPERSEDED five, a draft with no scope line.\n\n"
          + _scope_line("PRD-7") + "Fixed live, after it.\n\n"
          "  " + RD_SUPERSEDED + "   " + _scope_lines("PRD-8") + "SUPERSEDED six, under indented comments.\n\n"
-         "   " + _scope_line("PRD-9") + "Fixed under an indented scope comment.\n")
+         "   " + _scope_line("PRD-9") + "Fixed under an indented scope comment.\n\n"
+         "# 4.0\n\n## Fixes\n\n<!-- superseded by the note under ## Fixes,\n2026-12-02 -->\n" + _scope_lines("PRD-1")
+         + "SUPERSEDED seven, under a marker of two lines.\n\n" + _scope_line("PRD-1") + "Fixed, the new claim.\n")
     specs, oid = _drafts_repo(tmp, {RD_A: a})
     got, body = _drafts_body(tmp, specs, oid, RD_A)
     _eq(body, b"## Feature updates\n\n**Category:** A\n\n### Kept one\n\nKept prose one.\n\n"
@@ -15022,6 +15063,10 @@ def case_release_drafts_scope_and_superseded(tmp):
          dict(RD_NONE, Fixes=2), []), "the live note after a scope-less superseded one, and the indented comments")
     for text in (b"release-note scope", b"superseded", b"SUPERSEDED", b"read:"):
         _true(text not in body, "%r is on no page" % text)
+    got, body = _drafts_body(tmp, specs, oid, RD_A, index=4)
+    _eq((body, got["sections"], got["keys_twice"]),
+        (b"## Fixes\n\nFixed, the new claim.\n", dict(RD_NONE, Fixes=1), []),
+        "a marker of two lines: the note it marks off the page, its key counted once")
 
 
 def case_release_drafts_legacy_kept(tmp):
@@ -15087,8 +15132,8 @@ def case_release_drafts_outline_refused(tmp):
     the listing, --title and the body call alike, nothing written: a ## heading that is none of the three, under a
     version or under Unreleased (section); text, a ## heading or a fence before the first version heading
     (before-version); a heading below ### in a section, indented too (level); text or a ### heading under a version
-    outside a section (version-text); a fence left open (fence); a scope comment not closed before the next heading
-    or the file's end (comment). The first file in --path's order so refused is named."""
+    outside a section (version-text); a fence left open (fence); a scope comment or a marker not closed before the
+    next heading or the file's end (comment). The first file in --path's order so refused is named."""
     seen = set()
     for i, (data, line, reason) in enumerate((
             (RD_TITLE + "\n# 1.0\n\n## Notes\n\nText.\n", 5, "section"),
@@ -15104,6 +15149,8 @@ def case_release_drafts_outline_refused(tmp):
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- release-note scope: PRD-1 2026-12-01\nstage: dev\n\n"
              "## Feature updates\n-->\nX\n", 7, "comment"),
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- release-note scope: PRD-1 2026-12-01\nstage: dev\n", 7,
+             "comment"),
+            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- superseded by the note under\n\n## Feature updates\n", 7,
              "comment"))):
         specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs%d" % i)
         _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": line, "reason": reason})
@@ -15122,27 +15169,41 @@ def case_release_drafts_file_refused(tmp):
     """F6-D4, R13: a file over 1 MiB, sized by cat-file -s and never read, one not UTF-8, a symbolic link's blob, a
     tree and a submodule's entry each give exit 3, file, nothing written; a file of exactly 1 MiB is read. A file
     holding NUL, another C0 control but TAB, LF and CR, DEL or a C1 control is control, and one holding TAB, CR,
-    U+2028 and a bidirectional control is read. The files' sizes, summed from cat-file -s before any blob is read,
-    above DRAFTS_TOTAL_CAP are too-large-total, at the first path whose size takes the sum past it -- an entry or a
-    size refused before any file's bytes, so a file not UTF-8 earlier in --path's order is not the one named."""
+    U+2028 and a bidirectional control is read; one both not UTF-8 and holding NUL is not-utf8, the decode tested
+    first. The files' sizes, summed from cat-file -s before any blob is read, above DRAFTS_TOTAL_CAP are
+    too-large-total, at the first path whose size takes the sum past it -- an entry or a size refused before any
+    file's bytes, so a file not UTF-8 earlier in --path's order is not the one named -- save that a file whose own
+    size passes 1 MiB is too-large, whatever the sum. Every file reason is met."""
     head = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n").encode("utf-8")
     exact = "specifications/PRD-5/release-notes.md"
     tree = "specifications/PRD-4/release-notes.md"
     module = "specifications/PRD-6/release-notes.md"
+    both = "specifications/C-both/release-notes.md"
     controls = {"specifications/C%d/release-notes.md" % i: head + b"Fixed" + c + b".\n"
                 for i, c in enumerate((b"\x00", b"\x01", b"\x0b", b"\x1b", b"\x7f", "\u0085".encode("utf-8"),
                                        "\u009f".encode("utf-8")))}
-    fine = "specifications/C-fine/release-notes.md"
+    fine, fine_data = "specifications/C-fine/release-notes.md", head + "Fixed\ta\rb \u2028 \u202e.\r\n".encode("utf-8")
     specs, oid = _src(tmp, dict({RD_A: head + b"x" * (DRAFTS_FILE_CAP - len(head)) + b"\n",
                                  RD_B: head + b"Fixed \xff.\n", RD_C: "../PRD-1/release-notes.md",
                                  tree + "/x": b"x\n", exact: head + b"x" * (DRAFTS_FILE_CAP - len(head) - 1) + b"\n",
-                                 fine: head + "Fixed\ta\rb   ‮.\r\n".encode("utf-8")}, **controls))
+                                 fine: fine_data, both: head + b"Fixed \xff\x00.\n"}, **controls))
     oid = _commit_entry(specs, "160000", oid, module)
+    seen = set()
+
+    def refused(paths, path, reason, **caps):
+        """release-drafts over `paths` refuses `path` with `reason`, under each DRAFTS_TOTAL_CAP in `caps`, or as is."""
+        want = {"refused": "file", "path": path, "reason": reason}
+        if caps:
+            code, out, err = _with("DRAFTS_TOTAL_CAP", caps["total"], lambda: _drafts(specs, oid, *paths))
+            _eq((code, _obj(out), err), (3, want, ""), "%r under a total cap of %d" % (paths, caps["total"]))
+        else:
+            _drafts_refused(tmp, specs, oid, paths, want)
+        seen.add(reason)
     for path, reason in ((RD_A, "too-large"), (RD_B, "not-utf8"), (RD_C, "not-regular"), (tree, "not-regular"),
-                         (module, "not-regular")):
-        _drafts_refused(tmp, specs, oid, [path], {"refused": "file", "path": path, "reason": reason})
+                         (module, "not-regular"), (both, "not-utf8")):
+        refused([path], path, reason)
     for path in controls:
-        _drafts_refused(tmp, specs, oid, [path], {"refused": "file", "path": path, "reason": "control"})
+        refused([path], path, "control")
     _eq(_drafts_ok(specs, oid, fine)["versions"], [{"heading": "1.0", "files": [fine]}], "TAB, CR, U+2028 and a bidi")
     sizes = [len(head + b"Fixed \xff.\n"), len(head) + len(b"Fixed\x00.\n")]
     calls, real = [], _git
@@ -15155,9 +15216,10 @@ def case_release_drafts_file_refused(tmp):
         "_git", watch, lambda: _drafts(specs, oid, RD_B, first_control, fine)))
     _eq((code, _obj(out)), (3, {"refused": "file", "path": first_control, "reason": "too-large-total"}),
         "the sum past the total cap, before RD_B's bytes are read")
+    seen.add("too-large-total")
     _true(not any(a[:2] == ("cat-file", "blob") for a in calls), "no blob read before the total is held")
-    code, out, err = _with("DRAFTS_TOTAL_CAP", sum(sizes), lambda: _drafts(specs, oid, RD_B, first_control))
-    _eq((code, _obj(out)), (3, {"refused": "file", "path": RD_B, "reason": "not-utf8"}), "the sum at the cap is read")
+    refused([RD_B, first_control], RD_B, "not-utf8", total=sum(sizes))  # the sum at the cap is read
+    refused([fine, RD_A], RD_A, "too-large", total=len(fine_data))  # past 1 MiB and past the sum: too-large
     calls.clear()
     big = _fx(specs, "rev-parse", oid + ":" + RD_A).strip()
     code, out, err = _with("_git", watch, lambda: _drafts(specs, oid, RD_A))
@@ -15165,6 +15227,7 @@ def case_release_drafts_file_refused(tmp):
     _true(("cat-file", "-s", big) in calls, "its size asked")
     _true(not any(a[:2] == ("cat-file", "blob") for a in calls), "its blob never read")
     _eq(_drafts_ok(specs, oid, exact)["versions"], [{"heading": "1.0", "files": [exact]}], "exactly 1 MiB is read")
+    _eq(seen, set(FILE_REASONS), "every file reason")
 
 
 def case_release_drafts_absent(tmp):
@@ -15193,7 +15256,7 @@ def case_release_drafts_out_exclusive(tmp):
     naming nothing -- is exit 2 before anything is read or run; one made there after the arguments' test, or after
     the create's own test of its parent and before the open, which O_EXCL alone then holds, is exit 2 at the create,
     the file as it was and nothing made through the link; a write failing after the create leaves nothing at --out,
-    exit 2."""
+    exit 2; and where the new file's fstat gives nothing, the file is left as made, never unlinked by name, exit 2."""
     specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed a.\n"})
     d = os.path.join(tmp, "x")
     os.mkdir(d)
@@ -15240,6 +15303,14 @@ def case_release_drafts_out_exclusive(tmp):
     code, stdout, err = _with("_rd_write", failing, lambda: _drafts(specs, oid, RD_A, index=1, out=out))
     _refused(code, stdout, err, WHY_BODY_WRITE)
     _eq(os.listdir(d), [], "no partial body left")
+
+    def no_fstat(fd):
+        raise OSError(errno.EIO, "failed (the self-test's)")
+    code, stdout, err = _with("_rd_fstat", no_fstat, lambda: _drafts(specs, oid, RD_A, index=1, out=out))
+    _refused(code, stdout, err, WHY_BODY_WRITE)
+    _eq((os.listdir(d), _bytes_of(out)), (["release-body.md"], b""),
+        "fstat giving nothing: the file left, not unlinked")
+    os.unlink(out)
     _eq(_drafts_body(tmp, specs, oid, RD_A)[1], b"## Fixes\n\nFixed a.\n", "the body written")
 
 
