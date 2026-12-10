@@ -13628,8 +13628,8 @@ def case_nav_test_room_for_one_entry(tmp):
     exactly 253,952 bytes, 256 KiB less NAV_ENTRY_ROOM's 8 KiB, is a target, and an entry whose page path is 4,096
     bytes, the longest --page takes, added to it is held; one byte more gives place, and so does a file 8 bytes short
     of 256 KiB, the final fix wave's reproduction, whose one 9-byte entry takes it past nav-added's cap, so that every
-    write to it gives link. The sizes are written out, not derived from the constant, so that each check fails where
-    the room is 0."""
+    write to it gives link. The sizes are written out, not derived from the constant, so that any room but 8 KiB fails
+    one of them."""
     top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "website/x.md": "# X\n"})
     edge = "- foo.md\n#"
     for size, want in ((253952, _target("docs/foo.md")), (253953, _no_target("place")),
