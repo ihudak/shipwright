@@ -81,7 +81,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `gates-reference-parts.md` | as `gates.md` | the reference-parts gate |
 | `gates-branch-check.md` | as `gates.md` | the reference-parts script's branch-check gate |
 | `gates-check-docs-late.md` | as `gates.md` | `check-docs.sh`'s checks 22 to 29 |
-| `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_state.py`, `specs_git_lines.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
+| `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_*.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
 | `dev-workflows.md` | `dev-workflows/**` | invariants, map, callers, three authorities |
 | `dev-workflows-implement.md` | `dev-workflows/**` | `/implement` invariants |
 | `dev-workflows-conformance.md` | as `dev-workflows.md` | `/conformance`, mitigations, threats, record readers, `/ready` rung, `/implement` spec gate |
@@ -108,9 +108,8 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
-| `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_state.py`, `specs_git_lines.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
-| `workflows-core-read-only.md` | as `workflows-core-git.md` | the read-only-repos authority |
-| `workflows-core-handoff.md` | as `workflows-core-git.md` | the `phase-handoff` authority |
+| `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
+| `workflows-core-read-only.md`, `-handoff.md`, `-tail.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities; the end-of-run tail |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |

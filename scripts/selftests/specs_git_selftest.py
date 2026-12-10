@@ -14386,6 +14386,505 @@ def selftest(groups=None):
 
         case("k_started", k_started)
 
+    def scenarios_tail(tmp):
+        """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
+        anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
+        check before any write (PD16), the input's keys (PD6, PD10), the seam's containment, PROFILES as the census fixes
+        them, SCRIPTED, CALLS, the line pins (PD8), the record's tail field, and prd_dir. Each case builds its own world
+        under tmp, with a HOME of its own and session s-tail; every expected line is rendered from the pins."""
+        import ast
+
+        state, lines = _flow()
+        CMD = "/tl-x"
+        SESSION = "s-tail"
+        STAMP_AT = "2026-12-10T10:00:00Z"
+        COMMON = {"key": None, "folder": None, "level": None, "source": "specs", "plugin_version": "1.0.0"}
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def module():
+            return _load_module("specs_git_tail")
+
+        def tworld(name, **extra):
+            """world, its session s-tail, and any variables <extra> names."""
+            r, env = world(tmp, name)
+            return r, dict(env, CLAUDE_CODE_SESSION_ID=SESSION, **extra)
+
+        def start_(r, env):
+            got = cli("--specs", r.path, "start", "--command", CMD, env=env)
+            if got["_rc"] != 0 or not got.get("started"):
+                raise AssertionError("start did not run: %r" % got)
+            return got["started"]
+
+        def tail_(r, env, call, *args, data=None, specs=None):
+            """`tail <call>` on <r>, its input <data> on stdin through --input - where given: bytes as they stand, else
+            as JSON."""
+            stdin = None if data is None else data if isinstance(data, bytes) else json.dumps(data).encode()
+            return cli("--specs", r.path if specs is None else specs, "tail", call, "--command", CMD, *args,
+                       *(("--input", "-") if data is not None else ()), env=env, stdin=stdin)
+
+        def rec_file(env):
+            return os.path.join(env["HOME"], ".claude", "dev-workflows", "specs-git", SESSION, "tl-x.json")
+
+        def raw(path):
+            try:
+                with open(path, "rb") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def fields(got):
+            return {k for k in got if not k.startswith("_")}
+
+        def values(r, repos):
+            """An Environment: line's values for <r>, as env.changed names them: SPECS_PATH's real path, its origin (a
+            local path, which the redaction keeps whole) and REPOS_PATH."""
+            return "SPECS_PATH=%s (origin %s), REPOS_PATH=%s" % (os.path.realpath(r.path), r.bare, repos)
+
+        def cli_usage():
+            r, env = tworld("tl-usage")
+            started = start_(r, env)
+            before = (raw(rec_file(env)), r.git("status", "--porcelain"))
+            missing_file = os.path.join(tmp, "tl-usage-no-such-input.json")
+            cases = (
+                ("no call", cli("--specs", r.path, "tail", "--command", CMD, env=env)),
+                ("an unknown call", tail_(r, env, "bogus", "--started", started)),
+                ("no --command", cli("--specs", r.path, "tail", "maintenance", "--started", started, env=env)),
+                ("a --command that is not /<name>", cli("--specs", r.path, "tail", "maintenance", "--command", "tl-x",
+                                                        "--started", started, env=env)),
+                ("no --specs", cli("tail", "maintenance", "--command", CMD, "--started", started, env=env)),
+                ("a --started that is no stamp", tail_(r, env, "maintenance", "--started", "yesterday")),
+                ("--input - given []", tail_(r, env, "maintenance", "--started", started, data=[])),
+                ("--input - given {\"bogus\": 1}", tail_(r, env, "maintenance", "--started", started,
+                                                         data={"bogus": 1})),
+                ("--input - given bytes that are not UTF-8", tail_(r, env, "maintenance", "--started", started,
+                                                                   data=b"{\"agent\": \"\xff\"}")),
+                ("--input - given no JSON", tail_(r, env, "maintenance", "--started", started, data=b"{")),
+                ("--input naming no file", tail_(r, env, "maintenance", "--started", started, "--input",
+                                                 missing_file)),
+                ("an agent maintenance does not name", tail_(r, env, "maintenance", "--started", started,
+                                                             data={"agent": "code-review"})),
+            )
+            for what, got in cases:
+                check(one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+                      and got["_raw"] == b"",
+                      "tl_cli_usage: %s is one usage line, exit 2 (%r)" % (what, got))
+            check(before[0] is not None and (raw(rec_file(env)), r.git("status", "--porcelain")) == before,
+                  "tl_cli_usage: the record and the repository unchanged (%r)" % (before[1],))
+
+        def not_built():
+            r, env = tworld("tl-not-built")
+            tail = module()
+            todo = [c for c in tail.CALLS if c not in tail.BUILT]
+            for call in todo:
+                got = tail_(r, env, call, data={} if call == "skip-cost" else dict(COMMON))
+                check(one_not_run_line(got)
+                      and got["_err"] == "specs-git: not run (usage: tail %s is not built yet)\n" % call,
+                      "tl_not_built: tail %s, with an input it takes, names the call in one usage line (%r)"
+                      % (call, got))
+            check("maintenance" in tail.BUILT and set(tail.BUILT) <= set(tail.CALLS),
+                  "tl_not_built: maintenance is built, and every built call is a call (%r)" % (sorted(tail.BUILT),))
+
+        def records_attempt():
+            r, env = tworld("tl-attempt")
+            started = start_(r, env)
+            got = tail_(r, env, "maintenance", "--started", started)
+            rec = record(env, CMD) or {}
+            entry = (rec.get("tail") or {}).get("maintenance") or {}
+            check(got["_rc"] == 0 and got.get("recorded") is True and got.get("report_only") is False
+                  and got.get("reason") is None and got.get("error") is None and got.get("call") == "maintenance"
+                  and got.get("member") == "maintenance" and got.get("paths") == [] and got.get("print") == []
+                  and got.get("agent") is None
+                  and fields(got) == {"call", "member", "recorded", "report_only", "reason", "paths", "print",
+                                      "error", "agent"},
+                  "tl_records_attempt: exit 0, recorded, nothing printed or written (%r)" % got)
+            check(entry.get("outcome") == "done" and entry.get("call") == "maintenance"
+                  and state.STARTED_RE.fullmatch(entry.get("at") or "") is not None
+                  and r.git("status", "--porcelain") == "",
+                  "tl_records_attempt: the record's tail holds maintenance done, at a started stamp (%r)" % (entry,))
+            got = tail_(r, env, "maintenance", "--started", started, data={"agent": "defect-reporter"})
+            check(got["_rc"] == 0 and got.get("agent") == "defect-reporter" and got.get("recorded") is True,
+                  "tl_records_attempt: the agent the input names is returned (%r)" % got)
+
+        def rerun_carries():
+            r, env = tworld("tl-rerun")
+            started = start_(r, env)
+            tail_(r, env, "maintenance", "--started", started)
+            got = cli("--specs", r.path, "start", "--command", CMD, "--rerun", "--started", started, env=env)
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and ((rec.get("tail") or {}).get("maintenance") or {}).get("outcome") == "done",
+                  "tl_rerun_carries: a start --rerun keeps the members the run recorded (%r, %r)" % (got, rec.get("tail")))
+
+        def failed_counts():
+            r, env = tworld("tl-failed")
+            started = start_(r, env)
+            tail = module()
+            host = _tail_host()
+
+            def broken(specs):
+                raise OSError("the Environment line broke")
+
+            fake = types.SimpleNamespace(**dict(vars(host), env_line=broken))
+            got, raised = None, None
+            with in_env(env):
+                try:
+                    got = tail.member(fake, "maintenance", r.path, CMD, started, {})
+                except Exception as e:
+                    raised = e
+            rec = record(env, CMD) or {}
+            entry = (rec.get("tail") or {}).get("maintenance") or {}
+            keep = dict(tail.SCRIPTED)
+            try:
+                tail.SCRIPTED.clear()
+                tail.SCRIPTED[CMD] = frozenset({"maintenance"})
+                gap = tail.missing(rec, CMD, "full")
+                control = tail.missing(dict(rec, tail={}), CMD, "full")
+            finally:
+                tail.SCRIPTED.clear()
+                tail.SCRIPTED.update(keep)
+            check(raised is None and got is not None and got.get("error") and got.get("recorded") is True
+                  and entry.get("outcome") == "failed" and "maintenance" not in gap and control == ["maintenance"],
+                  "tl_failed_counts: a call that fails after its attempt is recorded failed, and not missing (%r, %r, "
+                  "%r, %r, %r)" % (raised, got, entry, gap, control))
+
+        def no_session():
+            r, env = tworld("tl-no-session")
+            env.pop("CLAUDE_CODE_SESSION_ID")
+            got = tail_(r, env, "maintenance")
+            got2 = tail_(r, env, "maintenance", "--started", STAMP_AT)
+            check(all(g["_rc"] == 0 and g.get("recorded") is False and g.get("error") is None for g in (got, got2))
+                  and not os.path.exists(os.path.join(env["HOME"], ".claude", "dev-workflows", "specs-git")),
+                  "tl_no_session: no session id runs the call, records nothing and writes no record (%r, %r)"
+                  % (got, got2))
+
+        def no_started():
+            r, env = tworld("tl-no-started")
+            start_(r, env)
+            before = raw(rec_file(env))
+            got = tail_(r, env, "maintenance")
+            check(before is not None and got["_rc"] == 0 and got.get("recorded") is False
+                  and raw(rec_file(env)) == before,
+                  "tl_no_started: no --started records nothing, the command's record untouched (%r)" % got)
+            got = tail_(r, env, "maintenance", "--started", STAMP_AT)
+            listed = sorted(os.listdir(os.path.dirname(rec_file(env))))
+            check(got["_rc"] == 0 and got.get("recorded") is False and raw(rec_file(env)) == before
+                  and listed == ["tl-x.json"],
+                  "tl_no_started: a stamp that names no record records nothing, and makes no record (%r, %r)"
+                  % (got, listed))
+
+        def env_changed():
+            a, b = os.path.join(tmp, "tl-repos-a"), os.path.join(tmp, "tl-repos-b")
+            r, env = tworld("tl-env", REPOS_PATH=a)
+            started = start_(r, env)
+            got = tail_(r, dict(env, REPOS_PATH=b), "maintenance", "--started", started)
+            want = lines.fill("env.changed", {"<the values the line recorded>": values(r, a),
+                                              "<the values printed now>": values(r, b)})
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "misrooted"
+                  and got.get("print") == [want] and got["print"][0].startswith("Environment changed: started in")
+                  and rec.get("specs_git") == "misrooted" and rec.get("misrooted_notice") == [want]
+                  and ((rec.get("tail") or {}).get("maintenance") or {}).get("outcome") == "done",
+                  "tl_env_changed: a changed Environment line makes the call report-only, prints the notice and "
+                  "records misrooted (%r, %r)" % (got, {k: rec.get(k) for k in ("specs_git", "misrooted_notice")}))
+            got = tail_(r, dict(env, REPOS_PATH=b), "maintenance", "--started", started)
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("print") == [],
+                  "tl_env_changed: the notice is printed once per run (%r)" % got)
+            r2, env2 = tworld("tl-env-same", REPOS_PATH=a)
+            started2 = start_(r2, env2)
+            got = tail_(r2, env2, "maintenance", "--started", started2)
+            check(got["_rc"] == 0 and got.get("report_only") is False and got.get("print") == []
+                  and (record(env2, CMD) or {}).get("specs_git") is None,
+                  "tl_env_changed: the same Environment line changes nothing (%r)" % got)
+
+        def misrooted_record():
+            r, env = tworld("tl-misrooted")
+            seed(env, CMD, specs_git="misrooted", misrooted_notice=["an earlier notice"])
+            started = (record(env, CMD) or {}).get("started")
+            got = tail_(r, dict(env, REPOS_PATH=os.path.join(tmp, "tl-repos-elsewhere")), "maintenance",
+                        "--started", started)
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "misrooted"
+                  and got.get("print") == [] and got.get("recorded") is True
+                  and (record(env, CMD) or {}).get("misrooted_notice") == ["an earlier notice"],
+                  "tl_misrooted_record: a record marked misrooted makes the call report-only, printing no notice "
+                  "again (%r)" % got)
+
+        def input_misrooted():
+            r = new_repo(tmp, "tl-input-misrooted")
+            tail, host = module(), _tail_host()
+            got = {}
+            for name, data in (("misrooted", {"misrooted": True}), ("control", {"misrooted": False})):
+                ctx = tail._context(host, r.path, CMD, None)
+                tail._environment(ctx, data)
+                got[name] = (ctx["rec"], ctx["report_only"], ctx["reason"])
+            check(got["misrooted"] == (None, True, "misrooted") and got["control"] == (None, False, None),
+                  "tl_input_misrooted: with no record, the input's misrooted makes the call report-only (%r)" % got)
+
+        def report_only_reasons():
+            r = new_repo(tmp, "tl-reasons")
+            r.write("specifications/PRD-ACME-1-x/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n")
+            plain = os.path.join(tmp, "tl-reasons-file")
+            with open(plain, "w", encoding="utf-8") as fh:
+                fh.write("x\n")
+            tail, host = module(), _tail_host()
+            got = {}
+            for what, specs in (("unset", ""), ("a file", plain), ("not there", os.path.join(tmp, "tl-no-such")),
+                                ("below the top level", os.path.join(r.path, "specifications"))):
+                ctx = tail._context(host, specs, CMD, None)
+                tail._environment(ctx, {})
+                got[what] = (ctx["report_only"], ctx["reason"])
+            check(got == {"unset": (True, "unset"), "a file": (True, "unwritable"), "not there": (True, "unwritable"),
+                          "below the top level": (True, "misrooted")},
+                  "tl_report_only_reasons: unset, unwritable and gate's misrooted each make the call report-only (%r)"
+                  % got)
+            below = os.path.join(r.path, "specifications")
+            ctx = tail._context(host, below, CMD, None)
+            ctx["rec"] = {"started_by_script": False, "specs_git": None, "env_line": None}  # declined's, no start's
+            tail._environment(ctx, {})
+            check((ctx["report_only"], ctx["reason"]) == (True, "misrooted"),
+                  "tl_report_only_reasons: a record no start made holds no placement test, so the gate runs (%r)"
+                  % ((ctx["report_only"], ctx["reason"]),))
+
+        def contained():
+            r, env = tworld("tl-contained")
+            outside = os.path.join(tmp, "tl-outside")
+            os.makedirs(outside)
+            os.makedirs(os.path.join(r.path, "specifications"), exist_ok=True)
+            os.symlink(outside, os.path.join(r.path, "specifications", "out"))
+            tail, host = module(), _tail_host()
+            ctx = tail._context(host, r.path, CMD, None)
+            escaped = os.path.join(tmp, "tl-escaped.md")
+            refused = {
+                "<specs>/../x": tail._write_entry(ctx, os.path.join(r.path, "..", "tl-escaped.md"), None, "x\n",
+                                                  "create"),
+                "../x": tail._write_entry(ctx, "../tl-escaped.md", None, "x\n", "append"),
+                "an absolute path elsewhere": tail._write_entry(ctx, escaped, None, "x\n", "replace"),
+                "through a symlink out": tail._write_entry(ctx, "specifications/out/f.md", None, "x\n", "append"),
+                "SPECS_PATH itself": tail._write_entry(ctx, r.path, None, "x\n", "replace"),
+            }
+            check(all(w.get("ok") is False and w.get("error") for w in refused.values())
+                  and not os.path.exists(escaped) and os.listdir(outside) == [],
+                  "tl_contained: a path outside SPECS_PATH is refused, nothing written (%r)" % refused)
+            unset = tail._write_entry(dict(ctx, specs=""), "specifications/f.md", None, "x\n", "append")
+            check(unset.get("ok") is False and not os.path.exists(os.path.join(r.path, "specifications", "f.md")),
+                  "tl_contained: with SPECS_PATH unset nothing is written (%r)" % unset)
+            call = next(c for c in tail.CALLS if c not in ("maintenance", "skip-cost"))
+            status = r.git("status", "--porcelain")
+            for what, folder in (("an absolute path elsewhere", outside), ("specifications/../..", "specifications/../.."),
+                                 ("a symlink out", "specifications/out/PRD-ACME-2-y"),
+                                 ("the specifications folder itself", "specifications")):
+                got = tail_(r, env, call, data=dict(COMMON, folder=folder, level="prd"))
+                check(one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+                      and "folder" in got["_err"] and r.git("status", "--porcelain") == status,
+                      "tl_contained: a folder %s is a usage error (%r)" % (what, got))
+            good = tail._validate(host, call, r.path, dict(COMMON, folder="specifications/PRD-ACME-1-x", level="prd"))
+            check(good.get("folder") == os.path.join(os.path.realpath(r.path), "specifications", "PRD-ACME-1-x")
+                  and good.get("misrooted") is False and good.get("misrooted_notice") == [],
+                  "tl_contained: a folder under specifications/ passes, as its real path (%r)" % good)
+
+        def seam_modes():
+            r = new_repo(tmp, "tl-seam")
+            tail, host = module(), _tail_host()
+            ctx = tail._context(host, r.path, CMD, None)
+            rel = "specifications/PRD-ACME-1-x/dev-workflows/f.md"
+            full = os.path.join(r.path, rel)
+            seen = []
+            for mode, text in (("append", "a\n"), ("append", "b\r\n"), ("create", "c\n"), ("replace", "d\n"),
+                               ("delete", None)):
+                w = tail._write_entry(ctx, rel, "e-1", text, mode)
+                seen.append((mode, w.get("ok"), raw(full)))
+            check(seen == [("append", True, b"a\n"), ("append", True, b"a\nb\r\n"), ("create", False, b"a\nb\r\n"),
+                           ("replace", True, b"d\n"), ("delete", True, None)]
+                  and tail._write_entry(ctx, rel, None, "x", "create")["path"] == os.path.normpath(full),
+                  "tl_seam_modes: append, create on a missing file only, replace whole, delete (%r)" % seen)
+            report = tail._write_entry(dict(ctx, report_only=True, reason="misrooted"), "specifications/g.md", None,
+                                       "x\n", "append")
+            check(report.get("ok") is False and not os.path.exists(os.path.join(r.path, "specifications", "g.md")),
+                  "tl_seam_modes: a report-only call writes nothing through the seam (%r)" % report)
+            home = os.path.join(tmp, "tl-seam-home")
+            os.makedirs(home)
+            with in_env({"HOME": home}):
+                inside = tail._write_local(os.path.join(home, ".claude", "dev-workflows", "cp.json"), "{}\n",
+                                           "replace")
+                out = tail._write_local(os.path.join(home, "cp.json"), "{}\n", "replace")
+            check(inside.get("ok") is True and out.get("ok") is False
+                  and raw(os.path.join(home, ".claude", "dev-workflows", "cp.json")) == b"{}\n"
+                  and not os.path.exists(os.path.join(home, "cp.json")),
+                  "tl_seam_modes: _write_local writes under ~/.claude/ only (%r, %r)" % (inside, out))
+
+        def seam_only():
+            path = os.path.join(HERE, "specs_git_tail.py")
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            owner = {}
+            for top in tree.body:
+                for n in ast.walk(top):
+                    owner[n] = top.name if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef)) else None
+            os_writes = {"replace", "remove", "unlink", "rename", "renames", "makedirs", "mkdir", "rmdir", "removedirs",
+                         "symlink", "link", "truncate", "open", "write"}
+            shutil_writes = {"move", "copy", "copy2", "copyfile", "copytree", "rmtree", "copymode", "copystat"}
+
+            def write_call(node):
+                f = node.func
+                if isinstance(f, ast.Name):
+                    mod, name = None, f.id
+                elif isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+                    mod, name = f.value.id, f.attr
+                else:
+                    return False
+                if (mod, name) in ((None, "open"), ("os", "fdopen"), ("io", "open")):
+                    mode = node.args[1] if len(node.args) > 1 else next(
+                        (k.value for k in node.keywords if k.arg == "mode"), None)
+                    if mode is None:
+                        return False
+                    return not (isinstance(mode, ast.Constant) and isinstance(mode.value, str)) \
+                        or bool(set(mode.value) & set("wax+"))
+                return (mod == "os" and name in os_writes) or (mod == "shutil" and name in shutil_writes) \
+                    or (mod == "tempfile" and name in ("mkstemp", "mkdtemp", "NamedTemporaryFile", "TemporaryFile"))
+
+            writes = [(n.lineno, owner.get(n)) for n in ast.walk(tree) if isinstance(n, ast.Call) and write_call(n)]
+            uses = [(n.lineno, owner.get(n)) for n in ast.walk(tree)
+                    if isinstance(n, ast.Name) and n.id == "_apply" and isinstance(n.ctx, ast.Load)]
+            imports = [n.lineno for n in ast.walk(tree)
+                       if (isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0]
+                           in ("os", "shutil", "tempfile", "io", "pathlib"))
+                       or (isinstance(n, ast.Import) and any(a.name.split(".")[0] == "pathlib"
+                                                             or (a.asname and a.name in ("os", "shutil", "tempfile", "io"))
+                                                             for a in n.names))]
+            check(writes and all(o == "_apply" for _, o in writes)
+                  and {o for _, o in uses} == {"_write_entry", "_write_local"} and not imports,
+                  "tl_seam_only: every write sits in _apply, which only _write_entry and _write_local call (writes "
+                  "%r, calls %r, imports %r)" % (writes, uses, imports))
+
+        def profiles():
+            tail = module()
+            want = {"full": ("maintenance", "feedback", "followups", "cost", "resume", "commit"),
+                    "no-resume": ("maintenance", "feedback", "followups", "cost", "commit"),
+                    "refusal": ("cost", "commit"),
+                    "none": ()}
+            order = tail.MEMBERS
+            check(tail.PROFILES == want
+                  and order == ("maintenance", "feedback", "followups", "cost", "resume", "commit")
+                  and all(list(p) == sorted(p, key=order.index) and ("commit" not in p or p[-1] == "commit")
+                          for p in tail.PROFILES.values())
+                  and tail.missing({"tail": {}}, CMD, "none") == [],
+                  "tl_profiles: PROFILES is the census's table, each in MEMBERS' order, commit last (%r)"
+                  % (tail.PROFILES,))
+            check(tail.CALLS == {"maintenance": "maintenance", "feedback": "feedback", "followups": "followups",
+                                 "cost": "cost", "skip-cost": "cost", "cost-defer": "cost", "cost-relocate": None,
+                                 "resume": "resume"},
+                  "tl_calls: each call and the member it records (%r)" % (tail.CALLS,))
+
+        def scripted_empty():
+            check(module().SCRIPTED == {}, "tl_scripted_empty: batch 1 switches no command (%r)" % (module().SCRIPTED,))
+
+        def pins():
+            texts = {}
+            for name in sorted(set(lines.TAIL_SOURCES.values())):
+                with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
+                    texts[name] = fh.read()
+            real = lines.tail_pins(texts)
+            sources = {p: lines.tail_source_of(p + "x") for p in ("fb.", "fu.", "cost.", "flags.", "rp.", "zz.")}
+            keep = dict(lines.TAIL_T)
+            try:
+                lines.TAIL_T.clear()
+                lines.TAIL_T.update({"fb.tl-a": "Alpha   beta gamma.", "rp.tl-b": "Delta <KEY> epsilon."})
+                synthetic = {"feedback-emission.md": "x Alpha beta\n gamma. y", "session-hygiene.md": "Delta <KEY>\nepsilon."}
+                ok = lines.tail_pins(synthetic)
+                bad = lines.tail_pins(dict(synthetic, **{"feedback-emission.md": "x Alpha beta delta. y"}))
+                rendered = lines.fill("rp.tl-b", {"<KEY>": "ACME-1"})
+                lines.TAIL_T.update({"zz.tl-c": "Zeta.", "env.changed": lines.T["env.changed"]})
+                stray = lines.tail_pins(dict(synthetic, other="Zeta."))
+            finally:
+                lines.TAIL_T.clear()
+                lines.TAIL_T.update(keep)
+            check(real == [] and sources == {"fb.": "feedback-emission.md", "fu.": "followup-emission.md",
+                                             "cost.": "cost-emission.md", "flags.": "run-flags.md",
+                                             "rp.": "session-hygiene.md", "zz.": None},
+                  "tl_pins: every TAIL_T template is in the reference its prefix names (%r, %r)" % (real, sources))
+            check(ok == [] and bad == ["fb.tl-a: not found in feedback-emission.md"] and rendered == "Delta ACME-1 epsilon."
+                  and len(stray) == 2 and stray[0].startswith("zz.tl-c: ") and stray[1].startswith("env.changed: "),
+                  "tl_pins: a template whose words its source lacks fails, naming it; fill takes TAIL_T's (%r, %r, %r, "
+                  "%r)" % (ok, bad, rendered, stray))
+
+        def record_old():
+            home = os.path.join(tmp, "tl-home-old")
+            with in_env({"HOME": home, "CLAUDE_CODE_SESSION_ID": SESSION}):
+                rec = state.new(CMD)
+                rec.pop("tail", None)
+                path = state.path(SESSION, CMD)
+                os.makedirs(os.path.dirname(path))
+                with open(path, "w", encoding="utf-8") as fh:
+                    json.dump(rec, fh)
+                got = state.load(SESSION, CMD)
+            check(got is not None and got.get("tail") == {} and state.FIELDS.get("tail") == {}
+                  and state.new(CMD, session=SESSION).get("tail") == {},
+                  "tl_record_old: a record written without tail reads as holding none (%r)" % (got,))
+
+        def prd_dir():
+            tail = module()
+            specs = os.path.join(tmp, "tl-prd-dir")
+            folder = os.path.join(specs, "specifications", "PRD-ACME-1-x")
+            epic = os.path.join(folder, "EPIC-ACME-1-01-y")
+            got = (tail.prd_dir(specs, folder, "brd"), tail.prd_dir(specs, folder, "prd"),
+                   tail.prd_dir(specs, epic, "epic"), tail.prd_dir(specs, folder, None), tail.prd_dir(specs, None, None),
+                   tail.prd_dir(specs, "specifications/PRD-ACME-1-x", "prd"))
+            check(got == (folder, folder, folder, None, None, folder),
+                  "tl_prd_dir: the folder at brd and prd, its parent at epic, None without one (%r)" % (got,))
+
+        def input_keys():
+            r = new_repo(tmp, "tl-input-keys")
+            tail, host = module(), _tail_host()
+            call = next(c for c in tail.CALLS if c not in ("maintenance", "skip-cost"))
+            bad = (("a key outside the grammar", dict(COMMON, key="acme-1")),
+                   ("a folder without its level", dict(COMMON, folder="specifications/PRD-ACME-1-x")),
+                   ("an unknown level", dict(COMMON, folder="specifications/PRD-ACME-1-x", level="spec")),
+                   ("an unknown source", dict(COMMON, source="cwd")),
+                   ("no plugin_version", {k: v for k, v in COMMON.items() if k != "plugin_version"}),
+                   ("no folder key", {k: v for k, v in COMMON.items() if k != "folder"}),
+                   ("misrooted as a string", dict(COMMON, misrooted="yes")),
+                   ("misrooted_notice as a string", dict(COMMON, misrooted_notice="a notice")),
+                   ("a folder outside the tree, with SPECS_PATH unset", dict(COMMON, folder="/x", level="prd")),
+                   ("a common key to maintenance", {"key": None}))
+            for what, data in bad:
+                specs = "" if "unset" in what else r.path
+                try:
+                    tail._validate(host, "maintenance" if "maintenance" in what else call, specs, data)
+                    said = None
+                except NotRun as e:
+                    said = str(e)
+                check(said is not None and said.startswith("usage: "),
+                      "tl_input_keys: %s is a usage error (%r)" % (what, said))
+            ok = tail._validate(host, call, r.path, dict(COMMON, key="ACME-1", misrooted=True,
+                                                         misrooted_notice=["n"]))
+            check(ok.get("key") == "ACME-1" and ok.get("misrooted") is True and ok.get("misrooted_notice") == ["n"]
+                  and ok.get("folder") is None,
+                  "tl_input_keys: a whole input passes as given (%r)" % (ok,))
+
+        case("tl_cli_usage", cli_usage)
+        case("tl_not_built", not_built)
+        case("tl_records_attempt", records_attempt)
+        case("tl_rerun_carries", rerun_carries)
+        case("tl_failed_counts", failed_counts)
+        case("tl_no_session", no_session)
+        case("tl_no_started", no_started)
+        case("tl_env_changed", env_changed)
+        case("tl_misrooted_record", misrooted_record)
+        case("tl_input_misrooted", input_misrooted)
+        case("tl_report_only_reasons", report_only_reasons)
+        case("tl_contained", contained)
+        case("tl_seam_modes", seam_modes)
+        case("tl_seam_only", seam_only)
+        case("tl_profiles", profiles)
+        case("tl_scripted_empty", scripted_empty)
+        case("tl_pins", pins)
+        case("tl_record_old", record_old)
+        case("tl_prd_dir", prd_dir)
+        case("tl_input_keys", input_keys)
+
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set
         file both name; and the session variable, never written with a $ where checks 5 and 9 would read it as one."""
@@ -14787,7 +15286,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, skill, selftest")
+               "replay, start, midrun, tail, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -14867,7 +15366,7 @@ def selftest(groups=None):
               ("state", scenarios_state),
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
-              ("skill", scenarios_skill), ("selftest", scenarios_selftest))
+              ("tail", scenarios_tail), ("skill", scenarios_skill), ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
         print("specs-git: not run (usage: --group takes one of: %s)" % ", ".join(names), file=sys.stderr)

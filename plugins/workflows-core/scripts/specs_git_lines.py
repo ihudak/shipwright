@@ -7,6 +7,10 @@ its source, so a reference's wording and the script's cannot drift apart; fill()
 and left_behind() renders addressing §3's left-behind line, whose repeated clause no single template holds. Python
 standard library only; loaded by specs-git.py only for the subcommands that need it.
 
+Each template in TAIL_T is, in the same way, the exact text of one line a tail call prints (specs_git_tail.py), of
+the reference its id's prefix names in TAIL_SOURCES; tail_pins() finds each one there, and fill() takes an id TAIL_T
+holds where T holds none.
+
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
 
@@ -410,6 +414,14 @@ ROWS = (
 BLOCKS = ("g0", "g1", "g2")
 SOURCE_NAMES = {"srg": "specs-repo-git.md", "addressing": "addressing.md", "hygiene": "session-hygiene.md"}
 
+# The lines a tail call prints (specs_git_tail.py), each the exact text of one line of the reference its id's prefix
+# names in TAIL_SOURCES, its <…> placeholders and […] segments as that source writes them; tail_pins() finds each one
+# there. A call prints only these and T's env.changed; every other outcome is a field of its JSON.
+TAIL_T = {}
+
+TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
+                "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
+
 
 def source_of(tid):
     """Which reference holds template <tid>: addressing §3 for root.*, session-hygiene §7 for env.*, else SRG."""
@@ -418,6 +430,15 @@ def source_of(tid):
     if tid.startswith("env."):
         return "hygiene"
     return "srg"
+
+
+def tail_source_of(tid):
+    """The file name of the reference that holds TAIL_T template <tid>, by its id's prefix (TAIL_SOURCES); None where
+    no prefix there begins it."""
+    for prefix, name in TAIL_SOURCES.items():
+        if tid.startswith(prefix):
+            return name
+    return None
 
 
 def count_files(n):
@@ -611,10 +632,10 @@ def _spans(text):
 
 
 def placeholder(tid, start):
-    """The placeholder of T[tid] that is <start>, or the one placeholder it begins — any key fill() takes for that
-    template, an alternation's whole text and the placeholders inside its alternatives included. ValueError where
-    none, or more than one, matches."""
-    spans = _spans(T[tid])
+    """The placeholder of T[tid] -- or of TAIL_T[tid] where T holds no <tid> -- that is <start>, or the one placeholder
+    it begins — any key fill() takes for that template, an alternation's whole text and the placeholders inside its
+    alternatives included. ValueError where none, or more than one, matches."""
+    spans = _spans(T[tid] if tid in T else TAIL_T[tid])
     if start in spans:
         return start
     found = sorted({s for s in spans if s.startswith(start)})
@@ -676,9 +697,9 @@ def _render(t, values, used, root):
 
 
 def fill(template_or_id, values):
-    """Render a template (or the template T names by that id) with <values>, keyed by placeholder as the template
-    writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or ", …"
-    straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
+    """Render a template (or the one T, else TAIL_T, names by that id) with <values>, keyed by placeholder as the
+    template writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or
+    ", …" straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
     not opening "[SEC#", kept without its brackets where every placeholder in it has a value that is not None and
     dropped whole otherwise; then every placeholder replaced by its value — a list value, with no list marker after
     it, one item per occurrence in order; an alternation (one holding " | " at its own level) by the alternative an
@@ -690,9 +711,10 @@ def fill(template_or_id, values):
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
     placeholder reaches a user. A template holding a repeated clause ("; …") is never filled whole: left_behind()
     renders addressing §3's."""
-    t = T.get(template_or_id, template_or_id)
+    t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
     if "; …" in t:
-        raise ValueError("fill: %s repeats a clause; render its pieces" % (template_or_id if template_or_id in T else "the template"))
+        raise ValueError("fill: %s repeats a clause; render its pieces" % (
+            template_or_id if template_or_id in T or template_or_id in TAIL_T else "the template"))
     if "(<N> files)" in t:
         if values.get("<N>") is None:
             raise ValueError("fill: no value for <N>")
@@ -778,4 +800,22 @@ def pins(srg, addressing, hygiene):
         src = source_of(tid)
         if _collapse(text) not in sources[src]:
             failures.append("%s: not found in %s" % (tid, SOURCE_NAMES[src]))
+    return failures
+
+
+def tail_pins(texts):
+    """One failure per TAIL_T template its source does not hold, each compared whitespace-collapsed on both sides, as
+    pins() compares T's: <texts> maps each reference's file name (TAIL_SOURCES) to its text, a file it lacks holding
+    no text. A template whose id no prefix of TAIL_SOURCES begins fails too, and so does one whose id T also holds,
+    since fill() takes T's."""
+    failures = []
+    sources = {name: _collapse(text) for name, text in texts.items()}
+    for tid, text in TAIL_T.items():
+        name = tail_source_of(tid)
+        if tid in T:
+            failures.append("%s: T holds this id too, and fill() takes T's" % tid)
+        elif name is None:
+            failures.append("%s: no prefix of TAIL_SOURCES begins this id" % tid)
+        elif _collapse(text) not in sources.get(name, ""):
+            failures.append("%s: not found in %s" % (tid, name))
     return failures

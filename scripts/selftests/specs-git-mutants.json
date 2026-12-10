@@ -918,5 +918,21 @@
     "old": "    \"remedy.refused.elsewhere\": \"{ test \\\"$(git -C <path> symbolic-ref -q --short HEAD)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
     "new": "    \"remedy.refused.elsewhere\": \"git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
     "fails": "e_refused_elsewhere_moved: the worktree it names on another branch now"
+  },
+  {
+    "id": "tl_env_changed",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if host.redact_env_line(now) != host.redact_env_line(recorded):",
+    "new": "            if False:",
+    "fails": "tl_env_changed: a changed Environment line"
+  },
+  {
+    "id": "tl_no_started",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        at = state.find(session, command, started)[0] if started is not None else None",
+    "new": "        at = state.find(session, command, started)[0] if started is not None else state.path(session, command)",
+    "fails": "tl_no_started: no --started records nothing"
   }
 ]

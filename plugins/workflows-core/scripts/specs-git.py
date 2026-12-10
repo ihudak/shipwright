@@ -32,6 +32,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> land --default-ref <ref> --retry-held [--register-rebuild <path>]
   specs-git.py --specs <root> land --default-ref <ref> --drop-held <sha7>
   specs-git.py --specs <root> snapshot
+  specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
   specs-git.py --selftest [--group <name>]...
 
 redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
@@ -60,23 +61,31 @@ rejected as non-fast-forward, in a call of its own: it runs session-branch.py's 
 row it gives -- for end, end's object, the record removed; for start, the row in its Specs preflight: form and the
 next call. In session-branch mode (specs-repo-git §8) start and end run session-branch.py's commit, lift and put-back
 in process: start wraps each move of the checkout in lift and put-back and ends the preflight with put-back, end
-commits on the session branch and pushes it, and neither hands out a replay. The state and lines modules load only for
-the subcommands that need them, so a copy of this script without them still runs the primitives above.
+commits on the session branch and pushes it, and neither hands out a replay. The state, lines and tail modules load
+only for the subcommands that need them, so a copy of this script without them still runs the primitives above.
 
-land is specs-repo-git §4 step 1's landing, and loads both modules: the run's own session-file change -- from the
-snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now -- committed on the
-default branch without moving the checkout, by session-branch.py's move_branch, or by a refspec push where another
-worktree has the default branch checked out, then lifted out of the working tree; where --branch is the default
-branch, or with --here, committed on HEAD's branch instead, its index restored and no file written. A landing refused
-is kept as a held commit under refs/workflows/held/, listed in this worktree's held record (rev-parse --git-path
-workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits again, and
---drop-held <sha7> drops one, its files left as they stand.
+land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
+change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
+committed on the default branch without moving the checkout, by session-branch.py's move_branch, or by a refspec push
+where another worktree has the default branch checked out, then lifted out of the working tree; where --branch is the
+default branch, or with --here, committed on HEAD's branch instead, its index restored and no file written. A
+landing refused is kept as a held commit under refs/workflows/held/, listed in this worktree's held record (rev-parse
+--git-path workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits
+again, and --drop-held <sha7> drops one, its files left as they stand.
+
+tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, the tail module being specs_git_tail.py:
+<call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
+file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
+outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
+that names no record, it records nothing and runs all the same. It runs session-hygiene §7's environment check before
+any write, and makes every write into the specs repository through that module's _write_entry.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
-where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start and end take is
-never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay and land
-writes the working tree, the index or a ref, save handoff-stage, which writes the index (update-index over the declared paths),
-and handoff-commit, which commits them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
+where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
+take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay,
+land and tail writes the working tree, the index or a ref -- tail only files, through the tail module's _write_entry --
+save handoff-stage, which writes the index (update-index over the declared paths), and handoff-commit, which commits
+them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before it saves its record, its first write; after it, a failure is exit 0
@@ -90,7 +99,9 @@ or push of the default branch, or the update-ref of HEAD's branch. The remote-tr
 to verify a refspec landing's journal, is not one, and objects written before it do not count. After it, a failure is
 exit 0 with error set, --retry-held printing beside it what it had done; where a move was under way, the held record
 keeps its journal entry for end --resume or the next preflight's held stage, which finish it only where its move is
-verified. snapshot exits 2 only before it prints.
+verified. snapshot exits 2 only before it prints. tail exits 2 only before its first write: on a usage error, an
+input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
+it, a failure is exit 0 with error set.
 """
 
 import argparse
@@ -108,6 +119,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -4400,11 +4412,12 @@ def _carry(rec, old):
     or the merged-branch leave reported (which §3.4's loop skips for the whole run), the branch B4 left, the declined
     paths, the session branch's creation by a call other than the flush, which the run carries to its end (§8.2), and
     the run's snapshot (§7), since a re-run takes none of its own and _close only narrows the one it carries, and the
-    open run the earlier start was typed under (midrun), which start then tests again (specs-repo-git §3.5), and the
-    run's earlier stamps (started_before, _earlier_stamps), so that any stamp its starts returned names the new record
-    (state.find). Never the stay: each preflight derives its own (§4 step 1), so a stay's reason is always one this preflight met -- an
-    early stop asks branch-merged afresh (_stop_stay) -- and none survives where this one would no longer leave the
-    branch or has left it."""
+    open run the earlier start was typed under (midrun), which start then tests again (specs-repo-git §3.5), the
+    members of the tail the run has called (tail, specs_git_tail.py), and the run's earlier stamps (started_before,
+    _earlier_stamps), so that any stamp its starts returned names the new record (state.find). Never the stay: each
+    preflight derives its own (§4 step 1), so a stay's reason is always one this preflight met -- an early stop asks
+    branch-merged afresh (_stop_stay) -- and none survives where this one would no longer leave the branch or has left
+    it."""
     if rec["specs_git"] is None and old.get("specs_git"):
         rec["specs_git"] = old["specs_git"]
         if old["specs_git"] == "misrooted":
@@ -4418,6 +4431,7 @@ def _carry(rec, old):
                session_branch_created=old.get("session_branch_created"),
                start_dirty=dict(snap) if isinstance(snap, dict) else None,
                midrun=dict(old["midrun"]) if isinstance(old.get("midrun"), dict) else None,
+               tail=dict(old["tail"]) if isinstance(old.get("tail"), dict) else {},
                started_before=_earlier_stamps(old))
 
 
@@ -5812,6 +5826,41 @@ def land_cli(a):
                                                   "reason": stuck["refused"]["reason"], "path": stuck["refused"]["path"]})
 
 
+def _tail_host():
+    """What specs_git_tail.member needs of this script (PD11), handed over so that the module imports nothing from it
+    and a test can pass a fake: the state and lines modules; env_line, gate, carrier (_carrier) and redact_text;
+    redact_env_line (_redact_env_line) and env_values (_values), the form two Environment: lines compare in and the
+    values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
+    here (HERE); not_run (NotRun); and key_re (KEY_RE)."""
+    state, lines = _flow()
+    return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
+                                 redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
+                                 today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
+                                 not_run=NotRun, key_re=KEY_RE)
+
+
+def tail_cli(a):
+    """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
+    {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
+    returns. An input that cannot be read, is not UTF-8 or is not JSON is a usage error, before anything is written."""
+    tail = _load_module("specs_git_tail")
+    data = {}
+    if a.input is not None:
+        try:
+            if a.input == "-":
+                raw = sys.stdin.buffer.read()
+            else:
+                with open(a.input, "rb") as fh:
+                    raw = fh.read()
+        except OSError as e:
+            raise NotRun("usage: --input could not be read: %s" % " ".join(str(e).split()))
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except ValueError as e:  # UnicodeDecodeError among them
+            raise NotRun("usage: --input is not one JSON object in UTF-8: %s" % " ".join(str(e).split()))
+    return tail.member(_tail_host(), a.call, a.specs, a.command, a.started, data)
+
+
 class Parser(argparse.ArgumentParser):
     """A usage error is one "not run" line, as every exit 2 is."""
 
@@ -5903,6 +5952,11 @@ def main():
     p.add_argument("--retry-held", action="store_true")
     p.add_argument("--drop-held")
     sub.add_parser("snapshot")
+    p = sub.add_parser("tail")
+    p.add_argument("call")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
+    p.add_argument("--input")
     a = ap.parse_args()
     try:  # a path comes back as git's -z record gave it, a byte that is no UTF-8 included
         sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
@@ -5951,6 +6005,11 @@ def main():
                                  a.session_branch_created, declined_paths, a.resume, a.started,
                                  a.superseded, unread), indent=2,
                              ensure_ascii=False))
+            return 0
+        if a.cmd == "tail":  # the --specs exception, as start's and end's
+            if a.specs is None:
+                raise NotRun("usage: tail needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(tail_cli(a), indent=2, ensure_ascii=False))
             return 0
         if not a.specs:
             raise NotRun("--specs is required")
