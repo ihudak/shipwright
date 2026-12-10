@@ -15,7 +15,7 @@ One transcript line can exceed a megabyte, or embed a whole earlier history. Pri
 
 ## 2. Locating a session
 
-**Resolve each session to verified absolute paths.** A path the user supplies is used as given, once it exists. A session id is looked for under the harness's session store — for Claude Code, as `~/.claude/projects/*/<session-id>.jsonl`, under any `<cwd-slug>` (below), since a past session may have run in another working directory. An id the store does not hold names no session to read: `/diagnose-session` stops on it (its Phase 0), and never reads the current session, or a session whose id is merely close, in its place. With neither a path nor an id, the session is the current one.
+**Resolve each session to verified absolute paths.** A transcript path the user supplies is used as given where it names an existing file. A session id is looked for under the harness's session store — for Claude Code, as `~/.claude/projects/*/<session-id>.jsonl`, under any `<cwd-slug>` (below), since a past session may have run in another working directory. A path that names no file, and an id the store does not hold, name no session to read: `/diagnose-session` stops on either (its Phase 0), and never reads the current session, or a session whose path or id is merely close, in its place. With neither a path nor an id, the session is the current one.
 
 **Claude Code's store** — starting points observed in its transcripts, which every run verifies against the records in front of it rather than assumes, since a later Claude Code may write them differently:
 

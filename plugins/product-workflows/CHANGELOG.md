@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.3] — 2026-12-10
+
+B76, its share in this plugin. **What changes for you.** Nothing a run does: `/idea`'s Phase 6 now says what `workflows-core`'s `cost-emission` §8 already did with the cost entry of a run that wrote `idea.md` while carrying `specs_git: misrooted` — a `$SPECS_PATH` below its repository's top level, say — which is reported in the run's output, never filed on the keyed tier.
+
+### Fixed
+
+- **`commands/idea.md` Phase 6 step 3**: it said a run that wrote `idea.md` files its cost entry on the keyed tier, unqualified. A run whose preflight's §3.1 notice, or `env-check`, set `specs_git: misrooted` goes on to write `idea.md`, and §8 reports its entry only, before tier 1. The sentence now names that exception; its "never on the pending ladder" and the early-stop clause after it were already true.
+
+Released with `workflows-core` 1.109.19, whose `cost-emission` §9 says the same of `/idea`; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.2] — 2026-12-10
 
 B75, four command-prose stops found by TAIL-G1's census, and what its review found beside them in `/brd-proposal`'s ended reports. **What changes for you.** `/promote-decisions --max` with no value, or with zero, a negative number, a fraction or a word, now stops before the preflight with `PROMOTE_BAD_MAX`, where no sentence said what such a value did. `/brd-proposal`'s final report on a run you end at the roll-up — *End the run* over a slice whose figure cannot be read — now has a stated form, and every ended run's report — that one, *Stop — the umbrella is current*'s and the walk's — keeps the model-routing line, with any gate override or degradation, and the `Run flags:` line, which no ended form carried; that run's slice, and every slice the walk recommended landing, now become follow-ups. Two lists of stops now name what they left out, with no run behaving differently: `/brd-interview`'s *Ending early* names a `depends-on:` key's `misnamed` stop beside its `ambiguous` one, and `/prd-ground`'s says a stop in Phase 8 takes the refusal tail and leaves the files Phase 8 wrote uncommitted.
