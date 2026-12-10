@@ -458,10 +458,13 @@ amplify, buildspec, azure-pipelines, bitbucket-pipelines, readthedocs, _quarto, 
 appveyor, cloudbuild, bitrise, codemagic, wercker, circle, codeship-services, codeship-steps, render, heroku, railway,
 firebase, now, app, docker-compose, compose, serverless and skaffold, whole or followed by a dot and any extension -- so
 no file under .github/ or .vitepress/, and no file whose name is on that list, is a target; form, a name ending none of
-.yml, .yaml, .json and .md and not exactly .pages -- so a TOML file is none, or bytes not strict UTF-8; sibling, the
-file holding, as a whole token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files
--z -- ':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file,
-whose name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
+.yml, .yaml, .json and .md and not exactly .pages -- so a TOML file is none --, bytes not strict UTF-8, or, for a name
+ending .json, text that is not one JSON value as a strict reader reads it -- json.loads, with no key twice in one
+object, since a JSON reader keeps the last of two equal keys, and no NaN, Infinity or -Infinity -- so that a JSON file
+nav-test passes is one whose held write nav-added can check by the same reading; sibling, the file holding, as a whole
+token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files -z --
+':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file, whose
+name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
 file not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of
 ASCII whitespace, a quote, (, ), [, ], {, }, a comma and a colon, or, on one line, what lies between a ( and the next ),
 or between a quote and the next of the same quote -- a form's own delimiters -- so that a reference holding a space, or
@@ -546,12 +549,15 @@ it nor the one after it with the same parent in its block is a link line of its 
 level starting a new list -- whose target is a sibling's form of the same kind. A JSON target's are: changed where the
 run is more than one line, its line fails the same character rule or is not one string literal and a comma or none, or
 the copy's first line after it that is not blank lies deeper than it; reference where the literal equals none of the
-page's forms; and changed where neither the copy's line directly before the run nor the one directly after it, blank
+page's forms; changed where neither the copy's line directly before the run nor the one directly after it, blank
 lines passed over and no other line, is a string-literal line at the run's indent whose literal is a sibling's form of
-the same kind. Only in a JSON target may the line directly before the run differ from the copy's by a comma alone,
-before its own ending, as a JSON list needs. Where the file reads as the copy with one run inserted in more than one
-way, as a run beside lines of its own text can, every way is tried, the latest first and the comma's last, and the file
-is held where one way's run passes, since each gives the file's bytes; otherwise the reason is the first way's.
+the same kind; and changed where the file with the run is not one JSON value as nav-test's form test reads one -- as a
+run with no comma before a line of its list, or a comma left before the list's close, leaves it -- so that a held
+write leaves the file one a JSON reader reads. Only in a JSON target may the line directly before the run differ from
+the copy's by a comma alone, before its own ending, as a JSON list needs. Where the file reads as the copy with one run
+inserted in more than one way, as a run beside lines of its own text can, every way is tried, the latest first and the
+comma's last, and the file is held where one way's run passes, since each gives the file's bytes; otherwise the reason
+is the first way's.
 
 The arguments are tested before anything is read or run: --id against the unit-id class; --walkthrough against the same
 class, less every value YAML reads, written plain as edit writes it, as something other than a string -- a null,
@@ -651,8 +657,10 @@ records.unread records unknown: never read as moving nothing or as holding none.
 unread, and exiting anything else but 0
 -- a 4 among them -- is a stop; either way a partial --out is the caller's to remove with its scratch. edit exiting 3 or
 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the caller restores the
-backlog from the copy it took before the edit: the one exit on which a caller restores it after a failed write. edit
-exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the
+backlog from the copy it took before the edit, where finish-and-handoff.md section 6.4 step 4's tests let a restore
+through -- no symbolic link at the backlog or on its path, nothing there that is no regular file, and no second name for
+it -- else leaves it as it stands and names it, its copy kept: the one exit on which a caller restores it after a
+failed write. edit exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the
 read-back and the blocked undo after a write among them, an exit 2 before any write, and a crash: restoring there could
 overwrite another writer's change, and leaving it is the side that cannot destroy one. No caller reads stderr's line to
 decide anything. A walk verb exiting 4 or 5 is read as exiting 2. walk-check and id-class exiting anything but 0 is a
@@ -671,8 +679,9 @@ refused: never as written, as a role among the roles, or as covered. A capture w
 whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
 never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it. nav-test
 exiting anything but 0, or printing anything but target true, is no target, never read as one; nav-added exiting
-anything but 0, or printing anything but held true, is a refused write, the file restored from the caller's copy,
-never read as held.
+anything but 0, or printing anything but held true, is a refused write, the file restored from the caller's copy
+where finish-and-handoff.md section 6.4 step 4's tests let a restore through, else left as it stands and named, its
+copy kept, never read as held.
 
 Python standard library only.
 """
@@ -4825,16 +4834,30 @@ def _nav_executed(rel):
     return low.startswith("mkdocs") or any(low == s or low.startswith(s + ".") for s in NAV_EXECUTED)
 
 
+def _nav_json_whole(text):
+    """Whether `text` is one JSON value as a strict reader reads it: json.loads, with no key twice in one object and
+    no NaN, Infinity or -Infinity, which JSON has not. A JSON reader keeps the last of two equal keys, dropping an
+    entry written under the first, as YAML does. nav-test's form test for a .json file, and nav-added's check of a
+    JSON target's file with the run, so that a file nav-test passes is one whose held write can be checked."""
+    try:
+        json.loads(text, object_pairs_hook=_no_dup, parse_constant=_no_constant)
+    except Exception:  # a parse, a key twice, a constant, a nesting too deep: all one answer
+        return False
+    return True
+
+
 def _nav_text(rel, data):
-    """F4-D3 test 3: the file's text, where its name ends in one of NAV_FORMS, or is exactly .pages, and its bytes
-    are strict UTF-8; None otherwise."""
+    """F4-D3 test 3: the file's text, where its name ends in one of NAV_FORMS, or is exactly .pages, its bytes are
+    strict UTF-8, and, where its name ends .json, that text is one JSON value as _nav_json_whole reads it; None
+    otherwise."""
     name = rel.rsplit("/", 1)[-1]
     if name != ".pages" and not name.endswith(NAV_FORMS):
         return None
     try:
-        return data.decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         return None
+    return None if name.endswith(".json") and not _nav_json_whole(text) else text
 
 
 def _nav_bare(path):
@@ -5577,13 +5600,17 @@ def _nav_run_md(md, k, run, keys_of, sib):
 class _NavJson:
     """A JSON copy, decoded once (Ruling D): texts, indent (its leading spaces and tabs, as written), lit, each line's
     one string literal or None, and before and after, for each k, the nearest line before k, and at or after k, that is
-    not blank."""
-    __slots__ = ("texts", "indent", "lit", "before", "after")
+    not blank; and whole, whether the file with the run is one JSON value as _nav_json_whole reads it, read once."""
+    __slots__ = ("texts", "indent", "lit", "before", "after", "whole")
 
 
-def _nav_json(old):
-    """_NavJson of the copy's lines `old`."""
+def _nav_json(old, new):
+    """_NavJson of the copy's lines `old`, and of the file's lines `new` its whole."""
     js = _NavJson()
+    try:
+        js.whole = _nav_json_whole(b"".join(new).decode("utf-8"))
+    except UnicodeDecodeError:
+        js.whole = False
     n = len(old)
     js.texts = [_nav_text_of(line) for line in old]
     js.indent = [None if t is None else t[:len(t) - len(t.lstrip(" \t"))] for t in js.texts]
@@ -5603,7 +5630,8 @@ def _nav_run_json(js, k, run, keys_of, sib):
     after it that is not blank lies deeper than it; reference, where the literal equals none of the page's forms;
     changed, where neither the copy's line directly before the run nor the one directly after it, blank lines passed
     over and no other line, is a string-literal line at the run's indent whose literal is a sibling's form of the same
-    kind."""
+    kind; and changed, where the file with the run is not one JSON value as _nav_json_whole reads it (js.whole), as a
+    run with no comma before a line of its list, or a comma left before the list's close, leaves it."""
     if len(run) != 1:
         return "changed"
     t = _nav_text_of(run[0])
@@ -5621,7 +5649,7 @@ def _nav_run_json(js, k, run, keys_of, sib):
         return "reference"
     for j in (js.before[k], after):
         if j is not None and js.indent[j] == d and js.lit[j] is not None and sib.get(js.lit[j], set()) & keys:
-            return None
+            return None if js.whole else "changed"
     return "changed"
 
 
@@ -5660,7 +5688,7 @@ def _nav_compare(top, old, new, file, page, root, row):
         plain_old = _nav_md_plain([_nav_text_of(line) for line in old])[0]
         ctx = _nav_md_plain([_nav_text_of(line) for line in new])[0] if plain_old is not None else None
     else:
-        ctx = _nav_json(old)
+        ctx = _nav_json(old, new)
     reasons = []
     for k in places:
         run = new[k:k + n]
@@ -13627,6 +13655,29 @@ def case_nav_test_implicit_listing(tmp):
         _no_target("sibling"), "sidebars.json: autogenerated")
 
 
+def case_nav_test_json_whole(tmp):
+    """Test 3, for a .json file (the batch 2 final review's M3): one that is not one JSON value as a strict reader
+    reads it gives form, each holding a sibling's doc id -- a comma left before a list's close, a line with no comma
+    before the next, a comment, a key twice in one object, which a JSON reader keeps the last of, and NaN -- under
+    sidebars-json and under profile; the same file well formed is a target; and a .yml file holding a comment, which is
+    no JSON, is a target, the test reading a .json name alone."""
+    good = '{\n  "docs": {\n    "Guides": [\n      "guides/foo"\n    ]\n  }\n}\n'
+    top = _nav_repo(tmp, {"website/sidebars.json": good, "docs/nav.json": good, "docs/guides/foo.md": "# Foo\n",
+                          "docs/nav.yml": "# the site\n- guides/foo\n"})
+    for name, row in (("website/sidebars.json", "sidebars-json"), ("docs/nav.json", "profile")):
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", row), _target("docs/guides/foo.md"), name + ": whole")
+        for bad in (good.replace('"guides/foo"\n', '"guides/foo",\n'),
+                    good.replace('"guides/foo"\n', '"guides/foo"\n      "x"\n'),
+                    good.replace('    "Guides"', '    // the guides\n    "Guides"'),
+                    good.replace('  "docs": {', '  "docs": {"Guides": []},\n  "docs": {'),
+                    good.replace('"guides/foo"\n', '"guides/foo",\n      NaN\n')):
+            _nav_put(top, name, bad)
+            _eq(_nav_test(top, name, "docs/guides/new.md", "docs", row), _no_target("form"), "%s: %r" % (name, bad))
+        _nav_put(top, name, good)
+    _eq(_nav_test(top, "docs/nav.yml", "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"),
+        "a .yml file is read as no JSON")
+
+
 # The pages the nav-added cases' siblings name, under the content roots docs, src and book, and at the top.
 NAV_PAGES = {"docs/index.md": "# Home\n", "docs/a.md": "# A\n", "docs/about.md": "# About\n",
              "docs/guides/intro.md": "# Intro\n", "docs/guides/foo.md": "# Foo\n", "src/guides/foo.md": "# Foo\n",
@@ -13728,6 +13779,29 @@ def case_nav_added_trailing_comma_held(tmp):
             ("SUMMARY.md", "# Summary\n\n- [Foo](foo.md)\n", "# Summary\n\n- [Foo](foo.md),\n- [New](new.md)\n",
              "new.md", ".", "summary")):
         _eq(_nav_added(top, tmp, file, old, new, page, root, row), _not_held("changed"), "M2: %s" % file)
+
+
+def case_nav_added_json_whole(tmp):
+    """A JSON target's run that passes every line rule is held only where the file with it is one JSON value as a
+    strict reader reads it (the batch 2 final review's M3): an entry added after the list's last line with no comma on
+    the line before, one with a comma left before the list's close, one added inside the list with no comma before the
+    next line, and one under the first of two equal keys, which a JSON reader drops, are each changed, under
+    sidebars-json and under profile; the same entry well formed, after the list's last line or inside it, is held."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = '{\n  "docs": [\n    "guides/foo"\n  ]\n}\n'
+    mid = '[\n  "guides/foo",\n  "a"\n]\n'
+    twice = '{\n  "docs": [\n    "guides/foo"\n  ],\n  "docs": []\n}\n'
+    for file, row in (("website/sidebars.json", "sidebars-json"), ("docs/nav.json", "profile")):
+        args = ("docs/guides/new.md", "docs", row)
+        for base, new in ((old, old.replace('"guides/foo"\n', '"guides/foo"\n    "guides/new"\n')),
+                          (old, old.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new",\n')),
+                          (mid, mid.replace('"guides/foo",\n', '"guides/foo",\n  "guides/new"\n')),
+                          (twice, twice.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new"\n'))):
+            _eq(_nav_added(top, tmp, file, base, new, *args), _not_held("changed"), "%s: %r" % (file, new))
+        _eq(_nav_added(top, tmp, file, old, old.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new"\n'), *args),
+            _held(4, 4), "%s: well formed, after the list's last line" % file)
+        _eq(_nav_added(top, tmp, file, mid, mid.replace('"guides/foo",\n', '"guides/foo",\n  "guides/new",\n'), *args),
+            _held(3, 3), "%s: well formed, inside the list" % file)
 
 
 def case_nav_added_changed_or_yaml_refused(tmp):
@@ -14150,8 +14224,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused, case_nav_test_ci_host_refused,
          case_nav_test_dot_segment_refused, case_nav_test_form_refused, case_nav_test_place_refused,
          case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
-         case_nav_test_implicit_listing, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
-         case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
+         case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_added_one_run_held,
+         case_nav_added_trailing_comma_held, case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
          case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
          case_nav_added_crlf_held)
 
