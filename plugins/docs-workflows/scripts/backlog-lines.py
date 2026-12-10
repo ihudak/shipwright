@@ -2,7 +2,8 @@
 r"""backlog-lines.py — the one line reader of the documentation backlog, <top>/.dev-workflows/docs-backlog.yml, of a
 walkthrough, <top>/.dev-workflows/walkthroughs/<id>.yml, and of an interactive capture's record,
 <top>/.dev-workflows/records/<id>.yml, and the export of a source repository's commit for the reader a command names:
-/docs-verify's claim reader, and /docs-capture's skeleton planner.
+/docs-verify's claim reader, and /docs-capture's skeleton planner; and the one reading of a navigation file's entries,
+by which /docs-write tests a file as the place for a drafted page's entry and holds its write there to one entry.
 
   backlog-lines.py check --repo <top>
   backlog-lines.py moved --repo <top> --base <name> --id <id> [--id <id> ...] [--own-moves] [--records]
@@ -17,6 +18,8 @@ walkthrough, <top>/.dev-workflows/walkthroughs/<id>.yml, and of an interactive c
   backlog-lines.py walk-append --repo <top> --id <id> --from <file> [--record --answer <file> [--after <n>]]
   backlog-lines.py align --repo <top> --right <file> (--left <file> [--id <id>] | --left-record <id>)
   backlog-lines.py id-class --id <id>
+  backlog-lines.py nav-test  --repo <top> --file <rel> --page <rel> --root <rel> --row <row> [--internal]
+  backlog-lines.py nav-added --repo <top> --copy <file> --file <rel> --page <rel> --root <rel> --row <row>
   backlog-lines.py --selftest
 
 It never parses the backlog as YAML -- no YAML parser ships with the plugins -- and reads it line by line, in the one
@@ -439,6 +442,129 @@ list's count. On exit 3 it prints {"refused": "<why>", "line": <n>|null, "reason
 id-class tests --id, reading and running nothing, and prints {"unit_id": <bool>, "walkthrough": <bool>}: whether it is
 in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to.
 
+nav-test tests one file as a navigation file a drafted page's entry may be placed in, by the design's F4-D3 tests, in
+order, the first that fails named, writing nothing. --file is the file, --page the new page and --root the content root
+the page lies under, each relative to --repo, which must be a git work tree's top level; --row names the row whose
+reference forms it reads: pages, summary, jekyll-data, sidebars-json and jupyter-toc, each a row of /docs-write's table
+of conventional navigation files; profile, a file the profile's documentation_paths names; and nav-config, an existing
+nav: config. It prints {"target": true, "sibling": <path>}, or {"target": false, "failed": "<word>"}: place, the file
+read below --repo one segment at a time, each directory opened without following a link and the file a regular file by
+lstat, opened without following one and never waited on, at most 248 KiB (253,952 bytes) -- 256 KiB (262,144 bytes),
+the most nav-added reads, less 8 KiB of room for the one entry a write adds -- so a symbolic link at any segment, an
+absent file, one of another kind, or one above 248 KiB is place, and no file outside the repository is read;
+executed, a segment but the last opening with ., a file name opening with . but exactly .pages or .nav.yml, or a name a
+build, a CI service or a host reads as its configuration or manifest, in any case: one opening mkdocs, or one of
+docusaurus.config, _config, book, hugo, config, conf, package, pyproject, cargo, composer, deno, netlify, vercel,
+amplify, buildspec, azure-pipelines, bitbucket-pipelines, readthedocs, _quarto, myst, _metadata, antora-playbook,
+appveyor, cloudbuild, bitrise, codemagic, wercker, circle, codeship-services, codeship-steps, render, heroku, railway,
+firebase, now, app, docker-compose, compose, serverless and skaffold, whole or followed by a dot and any extension -- so
+no file under .github/ or .vitepress/, and no file whose name is on that list, is a target; form, a name ending none of
+.yml, .yaml, .json and .md and not exactly .pages -- so a TOML file is none --, bytes not strict UTF-8, or, for a name
+ending .json, text that is not one JSON value as a strict reader reads it -- json.loads, with no key twice in one
+object, since a JSON reader keeps the last of two equal keys, and no NaN, Infinity or -Infinity -- so that a JSON file
+nav-test passes is one whose held write nav-added can check by the same reading; sibling, the file holding, as a whole
+token, the reference of no page git tracks under --root (`git -c core.fsmonitor=false ls-files -z --
+':(literal)<root>'`) -- a page a path ending .md or .mdx, in the relative-path class, neither --page nor --file, whose
+name without its extension is none of index, readme and _index in any case; and visibility, with --internal, the
+file not under <root>/internal/ (internal/ where --root is .). A whole token is a maximal run of characters none of
+ASCII whitespace, a quote, (, ), [, ], {, }, a comma and a colon, or, on one line, what lies between a ( and the next ),
+or between a quote and the next of the same quote -- a form's own delimiters -- so that a reference holding a space, or
+another of those characters, is found between them alone: [Start](Getting started.md) holds Getting started.md, and (a b
+c.md) holds no b c.md. In a file whose name ends .json, a whole token is instead a string that is an element of an
+array and stands alone on its line, the line one string literal and a comma or none, as nav-added reads a line -- the
+one form beside which nav-added holds an added entry -- so that a reference that is an object's key or value, as in
+{"type": "doc", "id": "<p>"} or {"title": "A", "url": "/<p>/"}, or that shares its line with another token, as in a
+list written on one line, is no sibling, and a file holding no other is no target. A page's references, by row:
+under pages, summary and jupyter-toc, its path relative to --file's directory, where it lies under it; under
+jekyll-data, /<p>/ and /<p>.html, <p> its path relative to --root without its extension; under sidebars-json, its doc
+id, that <p>; under profile, every row's forms; and under nav-config, those and its path relative to --root -- each
+path, relative to the file's directory or to --root, tried as it is and without its extension, each with and without a
+leading ./. sibling names the first page, in the listing's order, whose reference
+the file holds, by its path relative to --repo.
+
+nav-added holds a write to a navigation file to exactly one entry of the row's form, inside the list of a sibling's
+entry, that changes how no line of the copy parses: --copy names the copy of --file the caller took before the write, a
+regular file of at most 256 KiB, and it compares the two line by line, as bytes, each line split after its \n and
+keeping its own ending, writing nothing; --repo must be a git work tree's top level, as for nav-test, since a sibling is
+a page git tracks. It prints {"held": true, "added": [<first>, <last>]}, the added run's first and last line in the
+file, 1-based, or {"held": false, "reason": "<word>"}, its tests in this order: link, the file failing nav-test's place
+read with 256 KiB in place of its 248 KiB, the room nav-test leaves being the entry's; changed, a line of the copy that
+does not stand in the file, in order and unchanged, or a file of no more lines than the copy that is not it; runs, every
+line of the copy standing but the added lines not one run; long, a run of more than 20 lines; then the run's own, by its
+target's class -- JSON, a file whose name ends .json, Markdown, one that ends .md, and YAML, every other file and every
+nav: config -- each target's reading of the copy, and of the file, made once. A YAML target's are, in order: yaml, under
+every row, where the copy, lexed line by line by this script's own reading -- its value read and that read's reasons
+block-scalar, unclosed-quote, unclosed-flow and continuation -- holds anywhere, before the run or after it, a line that
+reading cannot bound, since a key past it may replace the run's list unseen: a document marker, --- or ... at column 0,
+but a lone --- as its first line, spaces and a comment after it or none; a flow collection left open, a value the read
+refuses, a ? key, a tag or an anchor before a key, a multi-line quoted key, a tab in an indent, a line not strict UTF-8,
+or one holding a break YAML reads in it, a CR not before its \n, U+0085, U+2028 or U+2029; changed, under every row,
+where a mapping of the copy holds a key twice, since YAML keeps the last of two equal keys and drops what the first
+holds -- two key lines at one column under one parent, a key after a line's "- " opening a new item's mapping and a
+shallower line closing each deeper one, a quoted key compared as the scalar it reads as, and any two plain keys of a
+form YAML may read as other than a string, a null, a boolean, a number, a date or a Ruby symbol, compared as equal
+whatever their values, so that 1 and 2 refuse as 1 and 1.0 do -- or where the copy holds a key that reading cannot read:
+one holding a \, plain or quoted, an alias, or <<, plain or quoted, the plain one YAML's merge key, which merges a
+mapping's keys into its parent's and drops those the parent holds (a key after a tag or an anchor, a ? key or a flow
+collection as a key is one too, but stops that reading, so gives yaml first); under nav-config, changed where the last
+key at column 0 above the run, a line opening - and a space there passed over, is not nav: with nothing after its colon
+but spaces or tabs and a comment -- so that no entry joins plugins:, markdown_extensions:, extra_javascript: or any
+other key's list -- or where an added line's key, the text before its first colon that a space, a tab or the line's end
+follows, past its indent and any "- " entries, one pair of quotes around it stripped, is hooks, plugins,
+markdown_extensions, theme or INHERIT, R8's denylist; yaml where an added line is not strict UTF-8, holds a character
+the relative-path class refuses, a tab among them, or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, holds a comment,
+or holds !, & or * outside a quoted scalar or a quote it does not close -- a quote opening a quoted scalar only where
+YAML begins a node, at the line's start past its indent, after a sequence entry's "- " there, or after a mapping's ": ",
+and anywhere else being a plain scalar's own character; yaml where the run is not one entry: a first line, its indent in
+spaces, then "- " and a scalar, or a key, a colon, spaces and a scalar, and only after such a key further lines at that
+key's column, each a key, a colon, spaces and a scalar -- a key a quoted scalar or plain text opening with none of
+YAML's indicators, a scalar a quoted one closed at its line's end or a plain one opening with none of them, holding no
+": " and not ending with a colon, so that no line of the run leaves a node open for the next -- and its keys, read as
+the copy's are, hold none twice and none that reading cannot read, since YAML would drop the first of two; yaml where
+the copy, in that reading, has before the run a construct still open there, or a construct that holds the copy's line
+after the run: a block scalar; a value continued on deeper lines, the value written on its key's line or, where that
+line holds the key alone, on the next line deeper than the key that opens neither an entry nor a key; or a quoted scalar
+left open; or where the run lies deeper than the column of the value before it, which it would continue; yaml where the
+copy's first line after the run that is neither blank nor a comment lies deeper than the run's dash, which the entry
+would adopt; reference where no value of the entry equals one of the page's forms, nav-test's under --row, a key never
+counting; and changed where neither neighbour is a sibling: the nearest line at the run's indent before the run, or
+after it, with no line shallower between them, lines deeper, blank, comments or inside a construct passed over, that
+opens an entry of the run's shape -- as many lines, the same keys after its first, and the same first key but under
+nav-config and pages, where the first key is the entry's title, and free -- whose value in a line that holds the page's
+reference in the run equals a form, of the same kind as the page's there, of a page git tracks under --root (`git -c
+core.fsmonitor=false ls-files -z`) other than --page and --file, an index page among them, its kind the path, the
+permalink, the doc id or the path from --root, as it is or without its extension, with or without ./. A Markdown target
+takes a write only where the whole file with the run, and the copy, is a plain summary: every line blank, spaces only;
+an ATX heading at column 0, # to ######, then a space and text or nothing; a thematic break at column 0, exactly ---,
+*** or ___, never --- directly after a marker-less link line, which would make it a setext heading; a whole-line HTML
+comment at column 0, opening <!-- and holding --> past it; a setext title, a line at column 0 in a label's characters
+directly followed by = alone; a list line, its indent in spaces, its marker -, * or + and exactly one space, then a
+link, [<text>](<ref>) with nothing after it but spaces, <text> holding none of the backslash, the backtick, [, ], < and
+>, <ref> no space, no backslash, and none of (, ), < and >, and empty as an mdBook draft chapter's may be, or a label,
+text opening with a letter or a digit, no ordered-list marker at its start, and holding none of the backslash, the
+backtick, <, >, ~, [, ] and |; or a marker-less link line at column 0, which, and a setext title too, may follow only
+the file's start, a blank line, a heading, a break, a comment, a setext heading or another marker-less link line -- and
+no line holding a tab or a CR. A list block runs from its first list line to the next heading, break, comment, setext
+heading or marker-less line, blank lines not ending it; its first list line is indented 3 columns or less, and each
+later one sits at the indent of an item still open on the path to the previous list line, that item's sibling, or from
+the previous list line's content column, its indent + 2, to that column + 3, its child; any other indent is no plain
+summary. Its rules are: changed where the run is more than one line, its line is not strict UTF-8, holds a character the
+relative-path class refuses or U+061C, U+200E, U+200F, U+FEFF, U+FFFE or U+FFFF, either file is no plain summary, the
+run's line is no list line opening with a link, or a list line is its child, which it would adopt; reference where its
+<ref> equals none of the page's forms; and changed where neither the list line before it nor the one after it with the
+same parent in its block is a link line of its marker -- a different marker at one level starting a new list -- whose
+target is a sibling's form of the same kind. A JSON target's are: changed where the run is more than one line, its line
+fails the same character rule or is not one string literal and a comma or none, or the copy's first line after it that
+is not blank lies deeper than it; reference where the literal equals none of the page's forms; changed where neither the
+copy's line directly before the run nor the one directly after it, blank lines passed over and no other line, is a
+string-literal line at the run's indent whose literal is a sibling's form of the same kind; and changed where the file
+with the run is not one JSON value as nav-test's form test reads one -- as a run with no comma before a line of its
+list, or a comma left before the list's close, leaves it -- so that a held write leaves the file one a JSON reader
+reads. Only in a JSON target may the line directly before the run differ from the copy's by a comma alone, before its
+own ending, as a JSON list needs. Where the file reads as the copy with one run inserted in more than one way, as a run
+beside lines of its own text can, every way is tried, the latest first and the comma's last, and the file is held where
+one way's run passes, since each gives the file's bytes; otherwise the reason is the first way's.
+
 The arguments are tested before anything is read or run: --id against the unit-id class; --walkthrough against the same
 class, less every value YAML reads, written plain as edit writes it, as something other than a string -- a null,
 boolean, integer, float or date of YAML 1.1 or of YAML 1.2's core schema, such as null, true, y, 017, 0x1f, 1_000, 1.5,
@@ -457,25 +583,31 @@ writes the id plain; align's --id and --left-record in the unit-id class; --page
 and at most 4,096 bytes; --blob in the object-id class, as --commit; --at in the stamp-time class; --n and --after each
 a step number; --answer, --from, --roles, --covers, --left and --right in the absolute-path class, the file each names a
 regular file by lstat, opened without following a link and never waited on, its content held as its verb's paragraph
-says. id-class answers for its --id rather than refusing it. --own-moves, --records, --whole and --record take no value;
+says. nav-test's and nav-added's --repo is held, as moved's and edit's is, to being a git work tree's top level;
+their --file is in the relative-path class with no empty or . segment, and so is --root, or it is .; --page in
+the page-path class, at most 4,096 bytes, and under --root; --row one of nav-test's seven rows; and nav-added's --copy
+in the absolute-path class, the file it names held as nav-added's paragraph says. id-class answers for its --id rather
+than refusing it. --own-moves, --records, --whole, --record and --internal take no value;
 export takes --whole, a --path, or both; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, and the flags bracketed after --record
 only with it, --answer then required. A flag given twice (--id to moved and --path to export aside), or as --flag=value,
 refuses the run. <top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic
 link to either is refused, never followed, and the backlog is opened without following a link and never waited on.
 
-What it prints of the backlog, a walkthrough, a record, a ref, a worktree or an argument is line numbers, counts, fixed
-words, align's step indices, moved --records' booleans, and values that passed a class test: a unit id, a walkthrough's
-or a record's id and unit and a slot in the unit-id class, a branch name in the branch class, a worktree's path in the
-absolute-path class, a status moved presumes in the status class, the schema version's digits, a --path in the
-relative-path class, a stamp's page and blob in the page-path and object-id classes, a step number, a capture's image in
-the image-path class. A value that fails is counted, never printed, not even in an error; an observed text or a note is
-never printed, nor a record's role, environment, precondition, target or expect, nor a --roles or --covers file's text,
-nor a capture's shows, nor an image that is a URL, nor any text of align's lists. Outside --selftest it opens no file
-but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON
-files a walk verb or align names and those export makes, and writes nothing but the backlog, that walkthrough or that
-record -- walk-new making walkthroughs, or under --record records, where it is absent -- and, for export, the files
-under --out and the file --manifest names; it runs git as an argument list, never a shell, with a 30-second timeout per
+What it prints of the backlog, a walkthrough, a record, a ref, a worktree, a navigation file or an argument is line
+numbers, counts, fixed words, align's step indices, moved --records' booleans, and values that passed a class test: a
+unit id, a walkthrough's or a record's id and unit and a slot in the unit-id class, a branch name in the branch class, a
+worktree's path in the absolute-path class, a status moved presumes in the status class, the schema version's digits, a
+--path in the relative-path class, a stamp's page and blob in the page-path and object-id classes, a step number, a
+capture's image in the image-path class, and nav-test's sibling, a page git tracks, in the relative-path class. A value
+that fails is counted, never printed, not even in an error; an observed text or a note is never printed, nor a record's
+role, environment, precondition, target or expect, nor a --roles or --covers file's text, nor a capture's shows, nor an
+image that is a URL, nor any text of align's lists, of a navigation file or of its copy. Outside --selftest it opens no
+file but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON
+files a walk verb or align names and those export makes, the navigation file nav-test and nav-added read below --repo,
+and the copy nav-added's --copy names, and writes nothing but the backlog, that walkthrough or that record -- walk-new
+making walkthroughs, or under --record records, where it is absent -- and, for export, the files under --out and the
+file --manifest names; it runs git as an argument list, never a shell, with a 30-second timeout per
 call, or less where a budget has less left -- export's one cat-file --batch, 300 seconds, and moved's calls after its
 listing under its 240-second budget, its --records read's of the other worktrees and the refs under a 20-second one
 besides (above) -- in its own environment less every variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0,
@@ -495,18 +627,20 @@ walkthroughs or the walkthrough, or under --record, or where walk-new takes from
 above or unreadable, the file --answer, --from, --roles or --covers names outside its class, walk-new --record's --from
 holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or the record that failed, the
 file as it was, or one not reading back as written --, align's own -- the file --left or --right names outside its
-class, a --left record_step with no --id, records or the record refused as above or unreadable -- or an internal error;
-stdout is empty and stderr holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow edit's
-write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not
-written, since the backlog no longer held the edit's bytes but another writer's. Exit 3: edit refused on the file's
-content before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap, nothing
-created, or timeout or a blob-absent its cat-file --batch met, a partial --out left and no manifest; or a walk verb
-refused on the walkthrough's content, or the record's, nothing written; or align refused on the record's content --
+class, a --left record_step with no --id, records or the record refused as above or unreadable --, nav-test's and
+nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class -- or an internal
+error; stdout is empty and stderr holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow
+edit's write, each with a <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an
+undo not written, since the backlog no longer held the edit's bytes but another writer's. Exit 3: edit refused on the
+file's content before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap,
+nothing created, or timeout or a blob-absent its cat-file --batch met, a partial --out left and no manifest; or a walk
+verb refused on the walkthrough's content, or the record's, nothing written; or align refused on the record's content --
 record-absent, record-form or record-step. Exit 4: edit undone; the file holds the bytes it read. Exit 5: edit's undo
 failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds
 other bytes, the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is
-empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5.
---selftest exits 0 when every case passes and 1 otherwise.
+empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5. nav-test
+and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. --selftest exits 0 when every
+case passes and 1 otherwise.
 
 The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
 2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
@@ -526,33 +660,39 @@ naming <base> and not origin/<base>, where refs/remotes/origin/<base> resolves -
 and stops a run named for it. A base whose why is backlog or git stops --next and --batch, and is named at the consent
 of a run named for a unit; a base in dropped is named. A ref counted in more holds moves unknown, and one counted in
 records.unread records unknown: never read as moving nothing or as holding none. export exiting 3 leaves that commit
-unread, and exiting anything else but 0
--- a 4 among them -- is a stop; either way a partial --out is the caller's to remove with its scratch. edit exiting 3 or
-4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and stops the run, and the caller restores the
-backlog from the copy it took before the edit: the one exit on which a caller restores it after a failed write. edit
-exiting 2 ends the unit and stops the run, and leaves the backlog as it is, to be compared with that copy -- the
-read-back and the blocked undo after a write among them, an exit 2 before any write, and a crash: restoring there could
-overwrite another writer's change, and leaving it is the side that cannot destroy one. No caller reads stderr's line to
-decide anything. A walk verb exiting 4 or 5 is read as exiting 2. walk-check and id-class exiting anything but 0 is a
-stop, never a skip: never read as in shape or in class. walk-stamp, walk-record, walk-new and walk-append exiting 3
-wrote nothing, and exiting anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's
-line says, since no copy of a walkthrough is taken and no undo is made. walk-check --record's form out, like its shape
-out, is a record the caller refuses and never copies, and the caller reads role_in_roles and covers only where the form
-is written, the one place they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it
-was, never replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as
-it was, its record-form a record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or
-record-step, left the record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop,
-never a skip: never read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to
-refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as
-the walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
-refused: never as written, as a role among the roles, or as covered. A capture whose entry reads image_kind none, or
-whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
-never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it.
+unread, and exiting anything else but 0 -- a 4 among them -- is a stop; either way a partial --out is the caller's to
+remove with its scratch. edit exiting 3 or 4 ends the unit, the backlog as it was. edit exiting 5 ends the unit and
+stops the run, and the caller restores the backlog from the copy it took before the edit, where finish-and-handoff.md
+section 6.4 step 4's tests let a restore through -- no symbolic link at the backlog or on its path, nothing there that
+is no regular file, and no second name for it -- else leaves it as it stands and names it, its copy kept: the one exit
+on which a caller restores it after a failed write. edit exiting 2 ends the unit and stops the run, and leaves the
+backlog as it is, to be compared with that copy -- the read-back and the blocked undo after a write among them, an exit
+2 before any write, and a crash: restoring there could overwrite another writer's change, and leaving it is the side
+that cannot destroy one. No caller reads stderr's line to decide anything. A walk verb exiting 4 or 5 is read as exiting
+2. walk-check and id-class exiting anything but 0 is a stop, never a skip: never read as in shape or in class.
+walk-stamp, walk-record, walk-new and walk-append exiting 3 wrote nothing, and exiting anything else but 0 stop the run,
+the walkthrough's state taken as unknown, whatever stderr's line says, since no copy of a walkthrough is taken and no
+undo is made. walk-check --record's form out, like its shape out, is a record the caller refuses and never copies, and
+the caller reads role_in_roles and covers only where the form is written, the one place they are printed. walk-new
+--record exiting 3, exists, leaves the record that stands as it was, never replaced. walk-new exiting 3, record-absent,
+record-form or record-step, wrote nothing and left the record as it was, its record-form a record to refuse, as
+walk-append --record's is. align exiting 3, record-absent, record-form or record-step, left the record as it was, its
+record-form a record to refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
+walk-append --record exiting 3 wrote nothing -- record-form being a record to refuse, as walk-check --record's form out
+is -- and exiting anything else but 0 leaves the record's state unknown, as the walkthrough's is. A caller that passed
+--roles or --covers and finds no form, or its key absent, reads the record as refused: never as written, as a role among
+the roles, or as covered. A capture whose entry reads image_kind none, or whose slot is outside its class, holds no
+image a caller uses; one whose entry reads url holds a URL by shape alone, never backlog-run.md section 11's URL, and a
+caller holds it to that URL before any page references it. nav-test exiting anything but 0, or printing anything but
+target true, is no target, never read as one; nav-added exiting anything but 0, or printing anything but held true, is a
+refused write, the file restored from the caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a
+restore through, else left as it stands and named, its copy kept, never read as held.
 
 Python standard library only.
 """
 
 import argparse
+import bisect
 import contextlib
 import errno
 import hashlib
@@ -587,6 +727,79 @@ RECORDS_REFS_CAP = 2000  # refs: moved --records takes at most off its listing p
 # MOVED_BUDGET, the worktrees within its first half; the base's and the local <base>'s records reads are under
 # MOVED_BUDGET alone (F3-D1, R5)
 RECORDS_BUDGET = 20
+NAV_FILE_CAP = 262144  # bytes: a navigation file nav-added reads at most, before or after a write (F4-D3 test 1)
+# bytes: the room nav-test leaves below NAV_FILE_CAP for the one entry a write adds, so that a file it passes is one
+# nav-added can still read with the entry (F4-D3 test 1, as amended by the controller's ruling on the batch 2 final fix
+# wave): nav-test passes a file of at most NAV_FILE_CAP - NAV_ENTRY_ROOM bytes, 253,952. An entry holds one reference
+# to the page, whose path is at most 4,096 bytes (--page's class, EXPORT_NAME_CAP's figure), and a reference adds at
+# most a leading ./ or / and a trailing / or .html to it; 4 KiB would not hold even that path with its punctuation.
+# 8 KiB holds it and leaves some 4,000 bytes for the line's indent, a title, the form's punctuation and line ending,
+# and any further keys of a sibling's shape, none of which a class bounds. A longer entry still fails closed: nav-added
+# reads no file above NAV_FILE_CAP, and refuses the write (link).
+NAV_ENTRY_ROOM = 8192
+NAV_RUN_CAP = 20  # lines: the one run of added lines nav-added holds, at most (F4-D4)
+# The navigation rows nav-test and nav-added take as --row, each with the kinds of reference it reads a page by
+# (_nav_forms): F4-D1's five table rows, profile -- a file the profile's documentation_paths names -- and nav-config --
+# an existing nav: config -- which take every row's forms together (R9), nav-config its own path from --root too (R8).
+NAV_ROWS = {"pages": ("path",), "summary": ("path",), "jekyll-data": ("permalink",), "sidebars-json": ("docid",),
+            "jupyter-toc": ("path",), "profile": ("path", "permalink", "docid"),
+            "nav-config": ("path", "permalink", "docid", "root")}
+NAV_DOT_NAMES = (".pages", ".nav.yml")  # the file names F4-D3 test 2 lets open with a dot
+# F4-D3 test 2's names a build, a CI service or a host reads as its configuration or manifest, each matched in any
+# case, whole or followed by a dot and anything (so with any extension); and any name opening mkdocs (mkdocs*.yml, and
+# its .yaml). A CI or host configuration whose name opens with a dot, or which lies under a dot directory, is refused
+# by the dot rule instead; the names here open with none, and no list of them is complete. Failing closed costs a
+# hand-added entry.
+NAV_EXECUTED = ("docusaurus.config", "_config", "book", "hugo", "config", "conf", "package", "pyproject", "cargo",
+                "composer", "deno", "netlify", "vercel", "amplify", "buildspec", "azure-pipelines",
+                "bitbucket-pipelines", "readthedocs", "_quarto", "myst", "_metadata", "antora-playbook",
+                "appveyor", "cloudbuild", "bitrise", "codemagic", "wercker", "circle", "codeship-services",
+                "codeship-steps", "render", "heroku", "railway", "firebase", "now", "app", "docker-compose", "compose",
+                "serverless", "skaffold")
+NAV_FORMS = (".yml", ".yaml", ".json", ".md")  # F4-D3 test 3's extensions, besides the name .pages; TOML narrowed out
+NAV_PAGE_EXTS = (".md", ".mdx")  # a page the sibling test reads
+NAV_INDEX = ("index", "readme", "_index")  # a page name, its extension dropped, compared case-folded: no sibling
+NAV_BOUND = " \t\n\r\f\v\"'()[]{},:"  # what bounds a whole token, besides the text's start and end (F4-D3 test 4)
+NAV_BOUND_RE = re.compile("[" + re.escape(NAV_BOUND) + "]+")
+# A token between a form's own delimiters, on one line: a link target's parentheses, or a quoted scalar's quotes.
+NAV_DELIMITED_RE = re.compile(r"\(([^()\n]*)\)|\"([^\"\n]*)\"|'([^'\n]*)'")
+# The tokens of a JSON text _nav_json_whole has read: a string, a structural character, or a run of anything else --
+# a number, true, false or null -- the whitespace between them passed over (_nav_json_tokens).
+NAV_JSON_TOKEN_RE = re.compile(r"\"(?:[^\"\\]|\\.)*\"|[\[\]{}:,]|[^\s\[\]{}:,\"]+")
+NAV_DENY = ("hooks", "plugins", "markdown_extensions", "theme", "INHERIT")  # R8's denylist, under nav-config
+NAV_KEY_RE = re.compile(r"(.*?):(?:[ \t]|\Z)")
+# A plain key YAML may read as other than a string -- a null, a boolean, a number, a date, or a symbol a reader of
+# Ruby's makes of a leading colon -- in any case, as YAML 1.1's readers and YAML 1.2's core schema read them; any two
+# such keys of one mapping are taken for one (rule 1), whatever their values, failing closed, since 1 and 1.0, or yes
+# and on, are one key to PyYAML.
+NAV_TYPED_RE = re.compile(r"(?i)~?|null|true|false|yes|no|on|off|y|n|[-+]?\.?[0-9][0-9a-fxob_.,:+ tz-]*"
+                          r"|[-+]?\.(?:inf|nan)|:.*")
+NAV_TYPED = ("typed",)  # the key every NAV_TYPED_RE key compares as
+NAV_MERGE = ("<<", "\"<<\"", "'<<'")  # <<, YAML's merge key when plain, as a key's text: a key rule 2 cannot read
+NAV_TOP_RE = re.compile(r"nav:(?:[ \t]+(?:#.*)?)?")  # the top-level nav: line a nav-config run must lie under
+NAV_INDICATORS = "-?:,[]{}#&*!|>'\"%@` \t"  # what a plain scalar nav-added reads may not open with
+NAV_NODE_OPENERS = "[{|>&*!"  # what opens a node, never a plain key, where a structural line's node begins
+NAV_MARKER_RE = re.compile(r"(?:---|\.\.\.)(?:[ \t]|$)")  # a document marker at column 0
+NAV_FIRST_DOC_RE = re.compile(r"---(?: +(?:#.*)?)?")  # the one marker a copy may hold: its first line, a lone ---
+NAV_TITLED = ("nav-config", "pages")  # the rows whose entry's first key is its title, and so free
+# A Markdown navigation file's line kinds (Ruling A, _nav_md_plain): a list line, its marker and one space, then its
+# content; a link, its text holding none of [ ] < > \ ` and its target no space, ( ) < > or \ -- and empty, as an
+# mdBook draft chapter's is, among them; an ATX heading at column 0; a setext title's underline, = alone; a label's or
+# a title's characters, none of < > ` ~ \ [ ] |; and an ordered-list marker a label may not open with.
+NAV_MD_LIST_RE = re.compile(r"( *)([-*+]) (.*)")
+NAV_MD_LINK_RE = re.compile(r"\[([^\[\]<>\\`]*)\]\(([^ ()<>\\]*)\)")
+NAV_MD_HEAD_RE = re.compile(r"#{1,6}(?: .*)?")
+NAV_MD_SETEXT_RE = re.compile(r"=+ *")
+NAV_MD_BREAKS = ("---", "***", "___")
+NAV_MD_LABEL_BAD = "<>`~\\[]|"
+NAV_MD_ORDERED_RE = re.compile(r"[0-9]+[.)]")
+NAV_BOM = chr(0xFEFF)  # a byte order mark, which YAML reads at the stream's start alone
+# What YAML reads as a line break inside what this script reads as one line: a CR not before its \n, NEL, U+2028
+# and U+2029.
+NAV_BREAK_RE = re.compile("[" + "".join(chr(c) for c in (0x0D, 0x85, 0x2028, 0x2029)) + "]")
+# Characters an added YAML line may not hold besides X_RE's: the Arabic letter mark, the two directional marks, the
+# byte order mark, and the two noncharacters.
+NAV_MARKS = "".join(chr(c) for c in (0x061C, 0x200E, 0x200F, 0xFEFF, 0xFFFE, 0xFFFF))
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
 # holds it to BF's table.
@@ -647,7 +860,8 @@ IMAGE_PATH_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|web
 SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "--from", "--walkthrough",
                 "--block", "--commit", "--out", "--manifest", "--whole", "--page", "--blob", "--at", "--n",
                 "--answer", "--record", "--roles", "--covers", "--after", "--records", "--left", "--right",
-                "--left-record")  # each taken once: a second refuses the run
+                "--left-record", "--file", "--root", "--row", "--copy",
+                "--internal")  # each taken once: a second refuses the run
 # backlog-run.md section 3's X: the characters its relative-path and absolute-path classes, and export's names, refuse.
 X_RE = re.compile(r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]")
 
@@ -757,6 +971,14 @@ WHY_LEFT = "the --left file is outside its class"
 WHY_RIGHT = "the --right file is outside its class"
 WHY_LEFT_ID = "the --left file holds a record_step, and no --id names the record it is taken from"
 WHY_RECORD_UNIT = "under --record, the --from file's unit is not --id: a record's unit is the id that names it"
+# nav-test's and nav-added's.
+WHY_NAV_FILE = "--file is outside the relative-path class, or holds an empty or . segment"
+WHY_NAV_ROOT = "--root is not ., and is outside the relative-path class or holds an empty or . segment"
+WHY_NAV_PAGE = "--page is outside the page-path class, or does not lie under --root"
+WHY_NAV_ROW = "--row names no navigation row"
+WHY_COPY_PATH = "--copy is outside the absolute-path class"
+WHY_COPY = "the --copy file is outside its class: no regular file, a symbolic link, or above 256 KiB"
+WHY_NAV_LIST = "git could not list the pages under --root"
 
 _IO = {"git": 0, "reads": 0, "writes": 0}  # what a run did, for --selftest's "nothing read or written"
 
@@ -4557,6 +4779,987 @@ def cmd_id_class(value):
     return 0, {"unit_id": _unit_id(value), "walkthrough": _walkthrough(value)}
 
 
+# ---- the navigation file: nav-test and nav-added ----
+
+def _nav_rel(s):
+    """--file's class, and --root's but for .: the relative-path class, at most EXPORT_NAME_CAP bytes, with no empty
+    or . segment, so that a path names one file one way."""
+    return _rel_path(s) and all(seg not in ("", ".") for seg in s.split("/"))
+
+
+def _nav_under(path, root):
+    """Whether `path` lies under the directory `root`, each in its class: every path lies under ."""
+    return root == "." or path.startswith(root + "/")
+
+
+def _nav_read(top, rel):
+    """The bytes of the file `rel` names below <top>, read one segment at a time: each directory opened relative to
+    its parent's descriptor without following a link, and the file a regular file by lstat, opened without following
+    one and never waited on, at most NAV_FILE_CAP bytes. None where any of it fails -- a link at any segment, a
+    segment absent or of another kind, a file above the cap -- so that the file read lies below <top>."""
+    try:
+        fd = os.open(top, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except OSError:
+        return None
+    segs = rel.split("/")
+    try:
+        for seg in segs[:-1]:
+            try:
+                nfd = os.open(seg, _DIR_FLAGS, dir_fd=fd)
+            except OSError:
+                return None
+            os.close(fd)
+            fd = nfd
+        try:
+            data, _ = _read_file_at(fd, segs[-1], NAV_FILE_CAP, WHY_INTERNAL, WHY_INTERNAL)
+        except NotRun:
+            return None
+    finally:
+        os.close(fd)
+    _IO["reads"] += 1
+    return data if len(data) <= NAV_FILE_CAP else None
+
+
+def _nav_copy(path):
+    """The bytes of the copy --copy names: a regular file by lstat, opened without following a link and never waited
+    on, at most NAV_FILE_CAP bytes; NotRun(WHY_COPY) otherwise."""
+    head, base = os.path.split(path)
+    if base in ("", ".", ".."):
+        raise NotRun(WHY_COPY)
+    try:
+        dfd = os.open(head, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    except OSError:
+        raise NotRun(WHY_COPY)
+    try:
+        data, _ = _read_file_at(dfd, base, NAV_FILE_CAP, WHY_COPY, WHY_COPY)
+    finally:
+        os.close(dfd)
+    if len(data) > NAV_FILE_CAP:
+        raise NotRun(WHY_COPY)
+    _IO["reads"] += 1
+    return data
+
+
+def _nav_executed(rel):
+    """F4-D3 test 2: a segment but the last opening with ., a file name opening with . but exactly one of
+    NAV_DOT_NAMES, or a name a build, a CI service or a host reads as its configuration or manifest -- one opening
+    mkdocs, or one of NAV_EXECUTED whole or followed by a dot -- in any case."""
+    segs = rel.split("/")
+    name = segs[-1]
+    if any(seg.startswith(".") for seg in segs[:-1]) or (name.startswith(".") and name not in NAV_DOT_NAMES):
+        return True
+    low = name.lower()
+    return low.startswith("mkdocs") or any(low == s or low.startswith(s + ".") for s in NAV_EXECUTED)
+
+
+def _nav_json_whole(text):
+    """Whether `text` is one JSON value as a strict reader reads it: json.loads, with no key twice in one object and
+    no NaN, Infinity or -Infinity, which JSON has not. A JSON reader keeps the last of two equal keys, dropping an
+    entry written under the first, as YAML does. nav-test's form test for a .json file, and nav-added's check of a
+    JSON target's file with the run, so that a file nav-test passes is one whose held write can be checked."""
+    try:
+        json.loads(text, object_pairs_hook=_no_dup, parse_constant=_no_constant)
+    except Exception:  # a parse, a key twice, a constant, a nesting too deep: all one answer
+        return False
+    return True
+
+
+def _nav_text(rel, data):
+    """F4-D3 test 3: the file's text, where its name ends in one of NAV_FORMS, or is exactly .pages, its bytes are
+    strict UTF-8, and, where its name ends .json, that text is one JSON value as _nav_json_whole reads it; None
+    otherwise."""
+    name = rel.rsplit("/", 1)[-1]
+    if name != ".pages" and not name.endswith(NAV_FORMS):
+        return None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return None if name.endswith(".json") and not _nav_json_whole(text) else text
+
+
+def _nav_bare(path):
+    """`path` without its last segment's extension."""
+    head, base = posixpath.split(path)
+    return posixpath.join(head, posixpath.splitext(base)[0])
+
+
+def _nav_paths(kind, path):
+    """A path form as (key, text) pairs: as it is and without its extension, each with and without a leading ./."""
+    bare = _nav_bare(path)
+    return [((kind, 0), path), ((kind, 1), bare), ((kind, 2), "./" + path), ((kind, 3), "./" + bare)]
+
+
+def _nav_forms(page, file, root, row):
+    """The references by which a navigation file, `file`, under `row` names `page`, a page path under `root`, each a
+    (key, text) pair, the key naming the form: NAV_ROWS' kinds -- path, its path relative to the file's directory,
+    where it lies under it; permalink, /<p>/ and /<p>.html, <p> its path relative to `root` without its extension;
+    docid, that <p>; and root, its path relative to `root` -- each path form by _nav_paths."""
+    kinds = NAV_ROWS[row]
+    in_root = page if root == "." else page[len(root) + 1:]
+    head = posixpath.dirname(file)
+    forms = []
+    if "path" in kinds and _nav_under(page, head or "."):
+        forms += _nav_paths("path", page[len(head) + 1:] if head else page)
+    if "permalink" in kinds:
+        bare = _nav_bare(in_root)
+        forms += [(("permalink", 0), "/" + bare + "/"), (("permalink", 1), "/" + bare + ".html")]
+    if "docid" in kinds:
+        forms.append((("docid", 0), _nav_bare(in_root)))
+    if "root" in kinds:
+        forms += _nav_paths("root", in_root)
+    return forms
+
+
+def _nav_tokens(text):
+    """The whole tokens of `text` (F4-D3 test 4): each maximal run of characters outside NAV_BOUND, and, on each
+    line, what lies between a ( and the next ) and between a quote and the next of the same quote -- a form's own
+    delimiters, so that a token holding a space or another bound character is found only between them."""
+    tokens = set(NAV_BOUND_RE.split(text))
+    for m in NAV_DELIMITED_RE.finditer(text):
+        tokens.add(m.group(1) if m.group(1) is not None else m.group(2) if m.group(2) is not None else m.group(3))
+    return tokens
+
+
+def _nav_json_tokens(text):
+    """A .json file's tokens for the sibling test (F4-D3 test 4, as amended by the controller's ruling on the batch 2
+    final fix wave, concern 3): each string that is an element of an array and stands alone on its line -- the line,
+    as nav-added reads one (_nav_text_of), one string literal and a comma or none (_nav_json_literal) -- the one form
+    beside which nav-added holds an added entry. A string that is an object's key or value, or shares its line with
+    another token, is none, so a file whose entries are objects, or whose lists are written on one line, holds no
+    sibling, and is no target rather than a target every write to which is refused. `text` is one JSON value as
+    _nav_json_whole reads it, nav-test's form test having passed it, so its tokens are read without a check of their
+    order: each string's container is the innermost [ or { still open before it."""
+    texts = [_nav_text_of(line) for line in _nav_lines(text.encode("utf-8"))]
+    breaks = [i for i, c in enumerate(text) if c == "\n"]
+    stack, rows = [], set()
+    for m in NAV_JSON_TOKEN_RE.finditer(text):
+        t = m.group(0)
+        if t in ("[", "{"):
+            stack.append(t)
+        elif t in ("]", "}"):
+            stack.pop()
+        elif t[0] == "\"" and stack and stack[-1] == "[":
+            rows.add(bisect.bisect_left(breaks, m.start()))
+    tokens = set()
+    for i in rows:
+        value = _nav_json_literal(texts[i]) if i < len(texts) and texts[i] is not None else None
+        if value is not None:
+            tokens.add(value)
+    return tokens
+
+
+def _nav_pages(top, root, page, file, index):
+    """The pages git tracks under `root`, in `git ls-files`' order: each a tracked path ending .md or .mdx, in the
+    relative-path class, neither `page` nor `file`, and, unless `index`, whose name without its extension is none of
+    NAV_INDEX in any case. NotRun(WHY_NAV_LIST) where git does not list them. core.fsmonitor is off, so no hook the
+    repository names runs; :(literal) is defence alone, since --root, a prefix of --page, holds no pathspec magic."""
+    r = _git(top, "-c", "core.fsmonitor=false", "ls-files", "-z", "--", ":(literal)" + root)
+    if r is None or r[0] != 0:
+        raise NotRun(WHY_NAV_LIST)
+    pages = []
+    for raw in r[1].split(b"\0"):
+        try:
+            q = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        stem, ext = posixpath.splitext(posixpath.basename(q))
+        if (q in (page, file) or not _rel_path(q) or not _nav_under(q, root) or ext not in NAV_PAGE_EXTS
+                or (not index and stem.lower() in NAV_INDEX)):
+            continue
+        pages.append(q)
+    return pages
+
+
+def _nav_sibling(top, file, page, root, row, text):
+    """F4-D3 test 4: the first page _nav_pages gives, index pages left out, one of whose forms under `row` is a whole
+    token of `text` (_nav_tokens), or, in a file whose name ends .json, one of _nav_json_tokens' strings; None where
+    none is."""
+    tokens = _nav_json_tokens(text) if file.endswith(".json") else _nav_tokens(text)
+    for q in _nav_pages(top, root, page, file, False):
+        if any(form in tokens for _, form in _nav_forms(q, file, root, row)):
+            return q
+    return None
+
+
+def cmd_nav_test(top, file, page, root, row, internal):
+    _require_top(top)
+    data = _nav_read(top, file)
+    if data is None or len(data) > NAV_FILE_CAP - NAV_ENTRY_ROOM:  # room for one entry under nav-added's cap
+        return 0, {"target": False, "failed": "place"}
+    if _nav_executed(file):
+        return 0, {"target": False, "failed": "executed"}
+    text = _nav_text(file, data)
+    if text is None:
+        return 0, {"target": False, "failed": "form"}
+    sibling = _nav_sibling(top, file, page, root, row, text)
+    if sibling is None:
+        return 0, {"target": False, "failed": "sibling"}
+    if internal and not _nav_under(file, "internal" if root == "." else root + "/internal"):
+        return 0, {"target": False, "failed": "visibility"}
+    return 0, {"target": True, "sibling": sibling}
+
+
+def _nav_lines(data):
+    """`data` split after each \n, each line keeping its own ending; a last line with none kept as it stands."""
+    parts = data.split(b"\n")
+    return [part + b"\n" for part in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def _nav_ending(line):
+    return b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
+
+
+def _nav_comma(line):
+    """`line` with a comma before its own ending."""
+    end = _nav_ending(line)
+    return line[:len(line) - len(end)] + b"," + end
+
+
+def _nav_text_of(line):
+    """A line's text, its own ending left off, as strict UTF-8; None where it is not."""
+    try:
+        return line[:len(line) - len(_nav_ending(line))].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _nav_subsequence(old, new):
+    """Whether every line of `old` stands in `new`, in order and unchanged."""
+    i = 0
+    for line in new:
+        if i < len(old) and line == old[i]:
+            i += 1
+    return i == len(old)
+
+
+def _nav_key(text):
+    """A line's key, as R8's denylist reads it: the text before its first colon that a space, a tab or the line's
+    end follows, past its indent and any "- " entries, one pair of quotes around it stripped; None where the line
+    holds none."""
+    s = text.lstrip(" ")
+    while s.startswith("- "):
+        s = s[2:].lstrip(" ")
+    m = NAV_KEY_RE.match(s)
+    if m is None:
+        return None
+    key = m.group(1).strip(" ")
+    return key[1:-1] if len(key) >= 2 and key[0] == key[-1] and key[0] in "\"'" else key
+
+
+def _nav_scan(s):
+    """(whether `s`, a line past its indent, holds !, & or * outside a quoted scalar, or opens a quoted scalar it does
+    not close; where its comment opens, or len(s)). A quote opens one only where YAML begins a node -- at the start
+    of `s`, after a sequence entry's "- " there, or after a mapping's ": " -- and anywhere else is a plain scalar's own
+    character, so that no quote hides a tag, an anchor or an alias YAML reads. A comment, from a # a space precedes
+    outside a quoted scalar, counts as outside."""
+    i, n, start, bad = 0, len(s), True, False
+    while i < n:
+        c = s[i]
+        if start:
+            if c == " " or (c == "-" and s[i + 1:i + 2] in ("", " ")):
+                i += 1
+                continue
+            start = False
+            if c in "\"'":
+                j = _quoted(s, i)
+                if j is None:
+                    return True, n
+                i = j
+                continue
+        if c in "!&*":
+            bad = True
+        if c == ":" and s[i + 1:i + 2] in ("", " "):
+            start = True
+        elif c == "#" and s[i - 1:i] == " ":
+            return bad or any(ch in "!&*" for ch in s[i:]), i
+        i += 1
+    return bad, n
+
+
+def _nav_line_state(n, t, ind):
+    """The state a structural line of a YAML copy leaves (C1), its value read by this script's own value read, _value
+    -- block-scalar, unclosed-quote, unclosed-flow and continuation, the backlog's line reasons. It is ("block", c)
+    for a block scalar, ("quote", q, c) for a quoted scalar left open, ("plain", c) for any other value on the line, or
+    a tag or an alias, which a line indented deeper than c continues, c the column of the key the value is under, or
+    of the dash; ("empty", c) for a key, or an entry, whose value is on the lines below, c the key's column or the
+    dash's; or "open" for anything else the value read refuses, a flow collection left open among it, which leaves
+    every line after it inside."""
+    pos, col = ind, ind
+    while t[pos:pos + 2] == "- " or t[pos:] == "-":
+        col = pos
+        if t[pos:] == "-":
+            return "empty", col
+        pos += 2
+        while t[pos:pos + 1] == " ":
+            pos += 1
+    if pos == len(t) or t[pos] == "#":
+        return "empty", col
+    v = pos
+    key = _nav_key_at(t, pos)
+    if key is False:
+        return "quote", t[pos], col
+    if key is not None:
+        col, v = pos, key
+    while True:  # a tag or an anchor before the node; v stays before the spaces, as _value reads a comment
+        j = v
+        while t[j:j + 1] == " ":
+            j += 1
+        if t[j:j + 1] not in ("!", "&"):
+            break
+        sp = t.find(" ", j)
+        if sp < 0:
+            return "plain", col
+        v = sp
+    if t[j:j + 1] == "*":
+        return "plain", col
+    try:
+        val = _value(n, t, v)
+    except Out as e:
+        if e.reason == "block-scalar":
+            return "block", col
+        if e.reason == "unclosed-quote" and t[j:j + 1] in "\"'" and _quoted(t, j) is None:
+            return "quote", t[j], col
+        return "open"
+    return ("empty", col) if val.kind == "empty" else ("plain", col)
+
+
+def _nav_key_at(t, pos):
+    """Where the value of the key that opens at t[pos] begins, just past its colon: a quoted scalar closed before a
+    colon a space or the line's end follows, or plain text up to its first such colon, opening with none of
+    NAV_NODE_OPENERS and holding no comment before it; None where no key opens there; False where a quote opens there
+    and is not closed on the line."""
+    if t[pos:pos + 1] in ("\"", "'"):
+        end = _quoted(t, pos)
+        if end is None:
+            return False
+        rest = t[end:].lstrip(" ")
+        return len(t) - len(rest) + 1 if rest[:1] == ":" and rest[1:2] in ("", " ") else None
+    if t[pos:pos + 1] in NAV_NODE_OPENERS:
+        return None
+    m = NAV_KEY_RE.match(t, pos)
+    return m.end(1) + 1 if m is not None and " #" not in m.group(1) else None
+
+
+def _nav_opens_node(t, ind):
+    """Whether a line, at its indent ind, opens a sequence entry or a mapping's key: structure, never a scalar."""
+    return t[ind:ind + 2] == "- " or t[ind:] == "-" or bool(_nav_key_at(t, ind))
+
+
+class _NavLex:
+    """A YAML copy, lexed a line at a time (C1): texts, each line's text or None; struct, whether it is structural --
+    it begins outside every multi-line construct and is neither blank nor a comment; inside, whether it lies inside
+    one; indent; after, the state after it, _nav_line_state's, carried over the lines the construct holds; top, for
+    each k, the last structural line before line k (0-based) at column 0 that opens no sequence entry, or None; stop,
+    the first line whose state is open, after which the lexer reads nothing, or None (rule 3); dup, the first
+    structural line whose key its mapping already holds, or None (rule 1); and odd, the first structural line holding a
+    key this reading cannot read (_nav_key_read), or None (rule 2)."""
+    __slots__ = ("texts", "struct", "inside", "indent", "after", "top", "stop", "dup", "odd")
+
+
+def _nav_key_read(t, ind):
+    """(c, key) for a structural line of a YAML copy, or a line of a run, t its text and ind its indent: c the column
+    its node opens at, past any "- " entries; and key what YAML reads as the key opening at c -- a plain key's text, its
+    trailing spaces and tabs left off; a quoted key's scalar (_nav_unquote); NAV_TYPED for a plain key YAML may read as
+    other than a string (NAV_TYPED_RE); False for a key this reading cannot read: one holding a \\, plain or quoted, as
+    an escape does, <<, plain or quoted, the plain one YAML's merge key (NAV_MERGE), one after a tag or an anchor, an
+    alias a colon follows, a ? key, or a flow collection closed on the line that a colon follows; or None where no key
+    opens there, a quoted scalar left open among it, or a flow collection this script's flow read refuses, which
+    _nav_line_state reads as open."""
+    pos = ind
+    while t[pos:pos + 2] == "- ":
+        pos += 2
+        while t[pos:pos + 1] == " ":
+            pos += 1
+    j, props = pos, False
+    while t[j:j + 1] in ("!", "&"):  # a tag or an anchor; with nothing after it, its node is on the lines below
+        sp = t.find(" ", j)
+        if sp < 0:
+            return pos, None
+        props, j = True, sp
+        while t[j:j + 1] == " ":
+            j += 1
+    if t[j:j + 1] == "?" and t[j + 1:j + 2] in ("", " ", "\t"):
+        return pos, False
+    if t[j:j + 1] == "*":
+        cut = t.find(" #", j)
+        return pos, (False if NAV_KEY_RE.match(t, j, cut if cut >= 0 else len(t)) else None)
+    if t[j:j + 1] in ("[", "{"):
+        try:
+            rest = t[_flow(0, t, j):].lstrip(" ")
+        except Out:
+            return pos, None
+        return pos, (False if rest[:1] == ":" and rest[1:2] in ("", " ", "\t") else None)
+    end = _nav_key_at(t, j)
+    if not end:
+        return pos, None
+    key = t[j:end - 1].rstrip(" \t")
+    if props or "\\" in key or key in NAV_MERGE:
+        return pos, False
+    if key[:1] in ("\"", "'"):
+        return pos, _nav_unquote(key)
+    return pos, (NAV_TYPED if NAV_TYPED_RE.fullmatch(key) else key)
+
+
+def _nav_lex(lines):
+    """_NavLex of the copy's `lines`. A line not strict UTF-8, or holding a break YAML reads in a line -- a CR not
+    ending it before its \n, U+0085, U+2028 or U+2029 -- or a tab in its indent, leaves every line from it on inside, as
+    does a document marker, --- or ... at column 0, but a lone --- as the first line (NAV_FIRST_DOC_RE), and a value
+    _nav_line_state calls open. After a key, or an entry, whose value is on the lines below, the next line that is
+    neither blank nor a comment, where it lies deeper than the key's column and opens no entry and no key, opens that
+    value, a scalar, and it and every later line deeper than the key's column are inside (M1), "open" where the line
+    reads as no value. A block scalar holds each line after its header that is blank or indented deeper than its
+    column; a plain value each later line indented deeper than its column, blank lines and comments kept within; a
+    quoted scalar each line up to the one its quote closes on, after which nothing may stand but a comment. Each
+    structural line's key (_nav_key_read) joins a mapping on a stack of the mappings open: a structural line first pops
+    each mapping deeper than its indent; a key at the column of the mapping then on top joins it, the line dup where
+    that mapping holds the key already; and any other key opens a new mapping at its column, a key after a "- " entry
+    among them, since it lies deeper than every mapping left -- so two equal keys are one mapping's where they stand at
+    one column, under one parent, with no shallower structural line between them (rule 1)."""
+    lx = _NavLex()
+    n = len(lines)
+    lx.texts, lx.struct, lx.inside, lx.indent, lx.after = [None] * n, [False] * n, [False] * n, [0] * n, [None] * n
+    lx.top, lx.dup, lx.odd = [None] * (n + 1), None, None
+    state, top, maps = None, None, []
+    for i, raw in enumerate(lines):
+        lx.top[i] = top
+        t = _nav_text_of(raw)
+        if i == 0 and t is not None and t.startswith(NAV_BOM):
+            t = t[1:]
+        lx.texts[i] = t
+        if state != "open" and (t is None or NAV_BREAK_RE.search(t) is not None):
+            state = "open"
+        if state == "open":
+            lx.inside[i], lx.after[i] = True, state
+            continue
+        if isinstance(state, tuple) and state[0] == "quote":
+            lx.inside[i] = True
+            end = _quoted(state[1] + t, 0)
+            if end is not None:
+                try:
+                    _trailing(i + 1, state[1] + t, end)
+                    state = ("plain", state[2])
+                except Out:
+                    state = "open"
+            lx.after[i] = state
+            continue
+        body = t.lstrip(" ")
+        ind = len(t) - len(body)
+        lx.indent[i] = ind
+        blank = body.strip() == ""
+        if state is not None and state[0] == "empty":  # the line after a key whose value is on the lines below
+            if blank or body.startswith("#"):
+                lx.after[i] = state
+                continue
+            if ind > state[1] and body[0] != "\t" and not _nav_opens_node(t, ind):  # the value opens: a scalar (M1)
+                got = _nav_line_state(i + 1, t, ind)
+                state = got[:-1] + (state[1],) if isinstance(got, tuple) and got[0] != "empty" else "open"
+                lx.inside[i], lx.after[i] = True, state
+                continue
+            state = None
+        if state is not None:  # a block scalar or a plain value, at its column
+            if (blank and state[0] == "block") or (not blank and ind > state[1]):
+                lx.inside[i], lx.after[i] = True, state
+                continue
+            if blank or body.startswith("#"):
+                lx.after[i] = state
+                continue
+            state = None
+        if blank or body.startswith("#"):
+            lx.after[i] = state
+            continue
+        if body[0] == "\t":
+            state = "open"
+            lx.inside[i], lx.after[i] = True, state
+            continue
+        if ind == 0 and NAV_MARKER_RE.match(t):
+            if not (i == 0 and NAV_FIRST_DOC_RE.fullmatch(t)):
+                state = "open"
+                lx.inside[i] = True
+            lx.after[i] = state
+            continue
+        lx.struct[i] = True
+        if ind == 0 and not (t.startswith("- ") or t == "-"):
+            top = i
+        while maps and maps[-1][0] > ind:
+            maps.pop()
+        c, key = _nav_key_read(t, ind)
+        if key is False:
+            lx.odd = i if lx.odd is None else lx.odd
+        elif key is not None:
+            if not maps or maps[-1][0] != c:  # past the pop, a key after "- " lies deeper than every mapping left
+                maps.append((c, {key}))
+            elif key in maps[-1][1]:
+                lx.dup = i if lx.dup is None else lx.dup
+            else:
+                maps[-1][1].add(key)
+        state = _nav_line_state(i + 1, t, ind)
+        lx.after[i] = state
+    lx.top[n] = top
+    lx.stop = lx.after.index("open") if n and lx.after[-1] == "open" else None  # open, once reached, holds to the end
+    return lx
+
+
+def _nav_unquote(s):
+    """A closed quoted scalar's text: a single-quoted one's '' read as ', a double-quoted one's as written where it
+    holds no \\, and otherwise the scalar with its quotes, which equals no reference."""
+    inner = s[1:-1]
+    if s[0] == "'":
+        return inner.replace("''", "'")
+    return s if "\\" in inner else inner
+
+
+def _nav_scalar(s):
+    """The text of `s` as one scalar on its line: a quoted scalar closed at its end, or a plain one opening with none
+    of NAV_INDICATORS, holding no ": " and not ending with a colon; None otherwise, an empty value among it."""
+    s = s.strip(" ")
+    if not s:
+        return None
+    if s[0] in "\"'":
+        return _nav_unquote(s) if _quoted(s, 0) == len(s) else None
+    if s[0] in NAV_INDICATORS or ": " in s or s.endswith(":"):
+        return None
+    return s
+
+
+def _nav_pair(b):
+    """(key, the text after its colon) where `b` opens with a key -- a quoted scalar closed before a colon a space
+    or the end follows, or plain text up to its first such colon, opening with none of NAV_INDICATORS -- else None."""
+    if b[:1] in ("\"", "'"):
+        end = _quoted(b, 0)
+        if end is None:
+            return None
+        r = b[end:].lstrip(" ")
+        if r[:1] != ":" or r[1:2] not in ("", " "):
+            return None
+        return _nav_unquote(b[:end]), r[1:]
+    m = NAV_KEY_RE.match(b)
+    if m is None:
+        return None
+    key = m.group(1).rstrip(" ")
+    if not key or key[0] in NAV_INDICATORS:
+        return None
+    return key, b[m.end():]
+
+
+def _nav_entry(texts, comments):
+    """(indent, slots) where `texts`, the lines of one list item, are one entry of the shape nav-added holds: its
+    first line its indent in spaces, then "- " and either a scalar (_nav_scalar) or a key (_nav_pair), a colon,
+    spaces and a scalar; each further line, only after a first line with a key, at that key's column, a key, a colon,
+    spaces and a scalar. slots is [(key, value)...], one per line, the first line's key None for a bare scalar. A
+    comment after a line is left off where `comments`; otherwise a line holding one is no entry. None where it is
+    no such entry."""
+    first = texts[0]
+    rest = first.lstrip(" ")
+    d = len(first) - len(rest)
+    if not rest.startswith("- "):
+        return None
+    b = rest[2:]
+    kc = d + 2 + len(b) - len(b.lstrip(" "))
+    slots = []
+    for i, t in enumerate(texts):
+        b = t[kc:] if i else b.lstrip(" ")
+        if i and (len(t) - len(t.lstrip(" ")) != kc or not slots[0][0]):
+            return None
+        cut = _nav_scan(b)[1]
+        if cut < len(b) and not comments:
+            return None
+        b = b[:cut].rstrip(" ")
+        pair = _nav_pair(b)
+        if pair is None:
+            v = _nav_scalar(b) if not i else None
+            if v is None or len(texts) > 1:
+                return None
+            return d, [(None, v)]
+        v = _nav_scalar(pair[1])
+        if v is None:
+            return None
+        slots.append((pair[0], v))
+    return d, slots
+
+
+def _nav_same(a, b, free):
+    """Whether two entries' slots have one shape: as many lines, the same keys after the first line's, and, unless
+    `free`, the same first key -- under nav-config and pages (NAV_TITLED) the first key is the entry's title, and free;
+    under every other row it may be structure, as jupyter-toc's file: is."""
+    return (len(a) == len(b) and (free or a[0][0] == b[0][0])
+            and [k for k, _ in a[1:]] == [k for k, _ in b[1:]])
+
+
+def _nav_forms_map(forms):
+    """{text: {key...}} of (key, text) forms."""
+    got = {}
+    for key, text in forms:
+        got.setdefault(text, set()).add(key)
+    return got
+
+
+def _nav_siblings_map(top, file, page, root, row):
+    """{text: {key...}} of every form, under `row`, of every page git tracks under `root` but `page` and `file`, an
+    index page among them: a neighbour's value equal to one of them is a sibling's, compared whole."""
+    got = {}
+    for q in _nav_pages(top, root, page, file, True):
+        for key, text in _nav_forms(q, file, root, row):
+            got.setdefault(text, set()).add(key)
+    return got
+
+
+def _nav_neighbours(texts, indent, struct, k, d):
+    """The indexes of the nearest line at indent d before line k and after it, in `texts`, with no line shallower
+    than d between it and k, each None where a shallower line, or the end, comes first. Lines `struct` leaves out
+    -- blank, a comment, or inside a construct -- and lines deeper than d are passed over."""
+    found = []
+    for rng in (range(k - 1, -1, -1), range(k, len(texts))):
+        got = None
+        for j in rng:
+            if not struct(j):
+                continue
+            if indent(j) > d:
+                continue
+            if indent(j) == d:
+                got = j
+            break
+        found.append(got)
+    return found
+
+
+def _nav_yaml_item(lx, j, d):
+    """The slots of the copy's list item at line j, its indent d, where it is an entry (_nav_entry, comments left
+    off) of structural lines alone; None otherwise."""
+    lines = [lx.texts[j]]
+    for i in range(j + 1, len(lx.texts)):
+        if lx.inside[i]:
+            return None
+        if not lx.struct[i]:
+            continue
+        if lx.indent[i] <= d:
+            break
+        lines.append(lx.texts[i])
+    got = _nav_entry(lines, True)
+    return None if got is None or got[0] != d else got[1]
+
+
+def _nav_run_yaml(lx, old, k, run, file, page, root, row, sib, deny):
+    """None where the run at k passes the YAML rules (C1, I1, I2) under `row`, else its reason: yaml, where the lexer
+    stops anywhere in the copy (rule 3), a document marker but a lone --- as its first line among it (N2); changed,
+    under every row, where a mapping of the copy holds a key twice (rule 1) or the copy holds a key this reading cannot
+    read (rule 2); changed, under nav-config, where the run is not in the top-level nav: block, the last key at column 0
+    above it, or an added line's key is in NAV_DENY; yaml, where a line of the run is not strict UTF-8, holds a
+    character X_RE or NAV_MARKS names, a tab among them, holds a comment, or !, & or * outside a quoted scalar
+    (_nav_scan), or the run is no single entry (_nav_entry), or holds a key twice or one this reading cannot read, its
+    keys read as the copy's are (_nav_key_read, N3), where a construct opened before k is open there or holds the
+    copy's line k, the run lies deeper than the column of a value it would continue, or the copy's first line after the
+    run that is neither blank nor a comment lies deeper than the run's dash; reference, where no slot's value
+    equals one of the page's forms; changed, where neither neighbour (_nav_neighbours, over the copy's structural
+    lines) is an entry of the run's shape (_nav_same, its first key free under NAV_TITLED alone) whose value in a slot
+    holding the page's reference equals a sibling's form of the same key."""
+    texts = [_nav_text_of(line) for line in run]
+    if lx.stop is not None:
+        return "yaml"
+    if lx.dup is not None or lx.odd is not None:
+        return "changed"
+    if row == "nav-config":
+        top = lx.top[k]
+        if top is None or NAV_TOP_RE.fullmatch(lx.texts[top]) is None:
+            return "changed"
+        if any(t is not None and _nav_key(t) in deny for t in texts):
+            return "changed"
+    for t in texts:
+        if t is None or X_RE.search(t) is not None or any(c in NAV_MARKS for c in t):
+            return "yaml"
+        if _nav_scan(t.lstrip(" "))[0]:
+            return "yaml"
+    entry = _nav_entry(texts, False)
+    if entry is None:
+        return "yaml"
+    keys = [key for _, key in (_nav_key_read(t, len(t) - len(t.lstrip(" "))) for t in texts) if key is not None]
+    if False in keys or len(set(keys)) < len(keys):  # the entry's own keys, read as the copy's are (N3)
+        return "yaml"
+    d, slots = entry
+    st = lx.after[k - 1] if k else None
+    if st == "open" or (st is not None and (st[0] == "quote" or (st[0] != "empty" and d > st[1]))):
+        return "yaml"
+    for j in range(k, len(old)):
+        if lx.inside[j]:
+            return "yaml"
+        body = lx.texts[j].strip(" ")
+        if body and not body.startswith("#"):
+            if lx.indent[j] > d:
+                return "yaml"
+            break
+    page_forms = _nav_forms_map(_nav_forms(page, file, root, row))
+    refs = [(s, page_forms[v]) for s, (_, v) in enumerate(slots) if v in page_forms]
+    if not refs:
+        return "reference"
+    for j in _nav_neighbours(lx.texts, lx.indent.__getitem__, lx.struct.__getitem__, k, d):
+        if j is None or not lx.texts[j].lstrip(" ").startswith("- "):
+            continue
+        near = _nav_yaml_item(lx, j, d)
+        if near is not None and _nav_same(slots, near, row in NAV_TITLED) and any(
+                sib.get(near[s][1], set()) & keys for s, keys in refs):
+            return None
+    return "changed"
+
+
+def _nav_chars_ok(t):
+    """Whether an added line of a Markdown or JSON target is strict UTF-8 and holds no character X_RE or NAV_MARKS
+    names but a tab (I3)."""
+    return t is not None and X_RE.search(t.replace("\t", " ")) is None and not any(c in NAV_MARKS for c in t)
+
+
+def _nav_md_label(t):
+    """Whether `t` is a label, or a setext title: it opens with a letter or a digit, no ordered-list marker
+    (NAV_MD_ORDERED_RE) at its start, and holds none of NAV_MD_LABEL_BAD."""
+    return (t[:1].isalnum() and NAV_MD_ORDERED_RE.match(t) is None
+            and not any(c in NAV_MD_LABEL_BAD for c in t))
+
+
+class _NavMd:
+    """A Markdown file read as a plain summary (Ruling A): kind, each line's kind -- blank, heading, setext (a title and
+    its underline), break, comment, link0 (a marker-less link line) or list; for a list line its marker, its link's
+    target or None for a label, and its parent list line's index or None; block, each line's list block; nexts and
+    prevs, each list line's nearest list line after and before it with the same parent in the same block; and
+    children, whether a list line is any line's parent."""
+    __slots__ = ("kind", "marker", "ref", "parent", "block", "nexts", "prevs", "children")
+
+
+def _nav_md_plain(texts):
+    """(_NavMd, None) where the Markdown lines `texts` are a plain summary, else (None, the first line's index that is
+    not). Every line is one of: blank, spaces only; an ATX heading at column 0, # to ######, then a space and text or
+    nothing; a thematic break at column 0, exactly ---, *** or ___, never --- directly after a marker-less link line,
+    which it would make a setext heading; a whole-line HTML comment at column 0, opening <!-- and holding --> past it;
+    a setext level-1 heading, a title line at column 0 in a label's characters directly followed by = alone; a list
+    line, <indent><marker> <content>, its marker -, * or + and exactly one space, its content a link with nothing after
+    it but spaces, or a label (_nav_md_label); or a marker-less link line at column 0, which, and a setext title too,
+    may follow only the file's start, a blank line, a heading, a break, a comment, a setext heading or another
+    marker-less link line. A line not strict UTF-8, holding a tab or a CR, is none. A list block runs from its first
+    list line to the next heading, break, comment, setext heading or marker-less line, blank lines not ending it; its
+    first list line is indented 3 columns or less, and each later one sits at the indent of an item still open on the
+    path to the previous list line, its sibling, or from the previous list line's content column (indent + 2) to that
+    column + 3, its child; any other indent is not plain."""
+    n = len(texts)
+    md = _NavMd()
+    md.kind, md.marker, md.ref, md.parent, md.block = [None] * n, [None] * n, [None] * n, [None] * n, [0] * n
+    md.children = [False] * n
+    prev, blk, stack, i = "start", 0, [], 0
+    while i < n:
+        t = texts[i]
+        if t is None or "\t" in t or "\r" in t:
+            return None, i
+        body = t.rstrip(" ")
+        kind = None
+        if not body:
+            kind = "blank"
+        elif NAV_MD_HEAD_RE.fullmatch(t):
+            kind = "heading"
+        elif t in NAV_MD_BREAKS:
+            if t == "---" and prev == "link0":
+                return None, i
+            kind = "break"
+        elif t.startswith("<!--") and "-->" in t[2:]:
+            kind = "comment"
+        elif t[:1] == "[" and NAV_MD_LINK_RE.fullmatch(body):
+            if prev not in ("start", "blank", "heading", "break", "comment", "setext", "link0"):
+                return None, i
+            kind = "link0"
+        elif (prev in ("start", "blank", "heading", "break", "comment", "setext") and _nav_md_label(body)
+              and i + 1 < n and texts[i + 1] is not None and NAV_MD_SETEXT_RE.fullmatch(texts[i + 1])):
+            md.kind[i] = md.kind[i + 1] = "setext"
+            md.block[i] = md.block[i + 1] = blk + 1
+            blk, stack, prev, i = blk + 1, [], "setext", i + 2
+            continue
+        else:
+            m = NAV_MD_LIST_RE.fullmatch(body)
+            content = m.group(3) if m is not None else ""
+            link = NAV_MD_LINK_RE.fullmatch(content) if content[:1] != " " else None
+            if m is None or not content or content[0] == " " or (link is None and not _nav_md_label(content)):
+                return None, i
+            kind, ind = "list", len(m.group(1))
+            if not stack:
+                if ind > 3:
+                    return None, i
+                blk += 1
+            elif stack[-1][0] + 2 <= ind <= stack[-1][0] + 5:  # a child of the previous list line
+                md.parent[i] = stack[-1][1]
+                md.children[stack[-1][1]] = True
+            else:
+                at = [j for j, (lvl, _) in enumerate(stack) if lvl == ind]
+                if not at:
+                    return None, i
+                md.parent[i] = md.parent[stack[at[0]][1]]
+                del stack[at[0]:]
+            stack.append((ind, i))
+            md.marker[i] = m.group(2)
+            md.ref[i] = link.group(2) if link is not None else None
+        if kind in ("heading", "break", "comment", "link0"):
+            blk, stack = blk + 1, []
+        md.kind[i], md.block[i] = kind, blk
+        if kind != "blank":
+            prev = kind
+        else:
+            prev = "blank"
+        i += 1
+    md.nexts, md.prevs, last = [None] * n, [None] * n, {}
+    for i in range(n):
+        if md.kind[i] == "list":
+            key = (md.block[i], md.parent[i])
+            if key in last:
+                md.prevs[i], md.nexts[last[key]] = last[key], i
+            last[key] = i
+    return md, None
+
+
+def _nav_json_literal(t):
+    """The string a JSON line holds as its one string literal, a comma after it or none; None otherwise."""
+    body = t.strip(" \t")
+    if body.endswith(","):
+        body = body[:-1].rstrip(" \t")
+    if not body.startswith("\""):
+        return None
+    try:
+        got = json.loads(body)
+    except ValueError:
+        return None
+    return got if isinstance(got, str) else None
+
+
+def _nav_run_md(md, k, run, keys_of, sib):
+    """None where the run at k passes a Markdown target's rules (Ruling A), else its reason: changed, where the run is
+    not one line, the line fails _nav_chars_ok, the file with the run (`md`, _nav_md_plain's, None where it, or the
+    copy, is not a plain summary) is no plain summary, the run's line is not a list line opening with a link, or a
+    list line is its child; reference, where its target equals none of the page's forms (`keys_of`); changed, where
+    neither the list line before it nor the one after it with the same parent in its block is a link line of its
+    marker whose target is a sibling's form (`sib`) of the same kind."""
+    if len(run) != 1 or not _nav_chars_ok(_nav_text_of(run[0])) or md is None:
+        return "changed"
+    if md.kind[k] != "list" or md.ref[k] is None or md.children[k]:
+        return "changed"
+    keys = keys_of.get(md.ref[k])
+    if not keys:
+        return "reference"
+    for j in (md.prevs[k], md.nexts[k]):
+        if (j is not None and md.ref[j] is not None and md.marker[j] == md.marker[k]
+                and sib.get(md.ref[j], set()) & keys):
+            return None
+    return "changed"
+
+
+class _NavJson:
+    """A JSON copy, decoded once (Ruling D): texts, indent (its leading spaces and tabs, as written), lit, each line's
+    one string literal or None, and before and after, for each k, the nearest line before k, and at or after k, that is
+    not blank; and whole, whether the file with the run is one JSON value as _nav_json_whole reads it, read once."""
+    __slots__ = ("texts", "indent", "lit", "before", "after", "whole")
+
+
+def _nav_json(old, new):
+    """_NavJson of the copy's lines `old`, and of the file's lines `new` its whole."""
+    js = _NavJson()
+    try:
+        js.whole = _nav_json_whole(b"".join(new).decode("utf-8"))
+    except UnicodeDecodeError:
+        js.whole = False
+    n = len(old)
+    js.texts = [_nav_text_of(line) for line in old]
+    js.indent = [None if t is None else t[:len(t) - len(t.lstrip(" \t"))] for t in js.texts]
+    js.lit = [None if t is None else _nav_json_literal(t) for t in js.texts]
+    full = [t is None or t.strip(" \t") != "" for t in js.texts]
+    js.before, js.after = [None] * (n + 1), [None] * (n + 1)
+    for k in range(1, n + 1):
+        js.before[k] = k - 1 if full[k - 1] else js.before[k - 1]
+    for k in range(n - 1, -1, -1):
+        js.after[k] = k if full[k] else js.after[k + 1]
+    return js
+
+
+def _nav_run_json(js, k, run, keys_of, sib):
+    """None where the run at k passes a JSON target's rules (Ruling C), else its reason: changed, where the run is not
+    one line, the line fails _nav_chars_ok or is not one string literal and a comma or none, or the copy's first line
+    after it that is not blank lies deeper than it; reference, where the literal equals none of the page's forms;
+    changed, where neither the copy's line directly before the run nor the one directly after it, blank lines passed
+    over and no other line, is a string-literal line at the run's indent whose literal is a sibling's form of the same
+    kind; and changed, where the file with the run is not one JSON value as _nav_json_whole reads it (js.whole), as a
+    run with no comma before a line of its list, or a comma left before the list's close, leaves it."""
+    if len(run) != 1:
+        return "changed"
+    t = _nav_text_of(run[0])
+    if not _nav_chars_ok(t):
+        return "changed"
+    value = _nav_json_literal(t)
+    if value is None:
+        return "changed"
+    d = t[:len(t) - len(t.lstrip(" \t"))]
+    after = js.after[k]
+    if after is not None and (js.texts[after] is None or len(js.indent[after]) > len(d)):
+        return "changed"
+    keys = keys_of.get(value)
+    if not keys:
+        return "reference"
+    for j in (js.before[k], after):
+        if j is not None and js.indent[j] == d and js.lit[j] is not None and sib.get(js.lit[j], set()) & keys:
+            return None if js.whole else "changed"
+    return "changed"
+
+
+def _nav_compare(top, old, new, file, page, root, row):
+    """nav-added's answer for the copy's lines `old` and the file's lines `new`. The file holds one run of n added
+    lines at k where new[:k] is old[:k] and new[k + n:] is old[k:], or, for a JSON target alone, the line before the
+    run gaining a comma, new[k - 1] is that line with one; every such k is tried, the latest first and the comma's
+    last, and the first whose run passes its target's rules -- _nav_run_yaml's, or _nav_run_md's for a .md file and
+    _nav_run_json's for a .json one but under nav-config -- is held, since each gives the file's bytes; each target's
+    reading of the copy, or of the file, is made once, before the places are tried. Otherwise the reason is changed
+    where a line of the copy does not stand, runs where every one stands but no one run is the added lines, long
+    where the run is above NAV_RUN_CAP, and else the first k's reason."""
+    n = len(new) - len(old)
+    if n <= 0:
+        return {"held": False, "reason": "reference" if old == new else "changed"}
+    p = 0
+    while p < len(old) and old[p] == new[p]:
+        p += 1
+    s = 0
+    while s < len(old) and old[-1 - s] == new[-1 - s]:
+        s += 1
+    places = list(range(p, len(old) - s - 1, -1))
+    kind = "yaml" if row == "nav-config" else "json" if file.endswith(".json") else "md" if file.endswith(".md") \
+        else "yaml"
+    if kind == "json" and p < len(old) and new[p] == _nav_comma(old[p]) and len(old) - p - 1 <= s:
+        places.append(p + 1)
+    if not places:
+        return {"held": False, "reason": "runs" if _nav_subsequence(old, new) else "changed"}
+    if n > NAV_RUN_CAP:
+        return {"held": False, "reason": "long"}
+    sib = _nav_siblings_map(top, file, page, root, row)
+    keys_of = _nav_forms_map(_nav_forms(page, file, root, row))
+    if kind == "yaml":
+        ctx = _nav_lex(old)
+    elif kind == "md":
+        plain_old = _nav_md_plain([_nav_text_of(line) for line in old])[0]
+        ctx = _nav_md_plain([_nav_text_of(line) for line in new])[0] if plain_old is not None else None
+    else:
+        ctx = _nav_json(old, new)
+    reasons = []
+    for k in places:
+        run = new[k:k + n]
+        if kind == "yaml":
+            reason = _nav_run_yaml(ctx, old, k, run, file, page, root, row, sib, NAV_DENY)
+        elif kind == "md":
+            reason = _nav_run_md(ctx, k, run, keys_of, sib)
+        else:
+            reason = _nav_run_json(ctx, k, run, keys_of, sib)
+        if reason is None:
+            return {"held": True, "added": [k + 1, k + n]}
+        reasons.append(reason)
+    return {"held": False, "reason": reasons[0]}
+
+
+def cmd_nav_added(top, copy, file, page, root, row):
+    _require_top(top)
+    old = _nav_lines(_nav_copy(copy))
+    data = _nav_read(top, file)
+    if data is None:
+        return 0, {"held": False, "reason": "link"}
+    return 0, _nav_compare(top, old, _nav_lines(data), file, page, root, row)
+
+
 # ---- the command line ----
 
 class _Parser(argparse.ArgumentParser):
@@ -4639,6 +5842,13 @@ def _args(argv):
             wp.add_argument("--record", action="store_true")
             for flag in RECORD_FLAGS[verb]:
                 wp.add_argument(flag, dest=flag[2:] + "_arg")
+    tp = sub.add_parser("nav-test", add_help=False, allow_abbrev=False)
+    np = sub.add_parser("nav-added", add_help=False, allow_abbrev=False)
+    for nav in (tp, np):
+        for flag in ("--repo", "--file", "--page", "--root", "--row"):
+            nav.add_argument(flag)
+    tp.add_argument("--internal", action="store_true")
+    np.add_argument("--copy")
     ip = sub.add_parser("id-class", add_help=False, allow_abbrev=False)
     ip.add_argument("--id", action="append")
     a = ap.parse_args(argv)
@@ -4646,10 +5856,12 @@ def _args(argv):
         if not a.id or len(a.id) != 1:
             raise NotRun(WHY_USAGE)
         return cmd_id_class, (a.id[0],)
-    if a.verb not in ("check", "moved", "edit", "export", "align") + tuple(WALK_FLAGS) or not a.repo:
+    if a.verb not in ("check", "moved", "edit", "export", "align") + tuple(WALK_FLAGS) + NAV_VERBS or not a.repo:
         raise NotRun(WHY_USAGE)
     if a.verb in WALK_FLAGS:
         return _walk_args(a)
+    if a.verb in NAV_VERBS:
+        return _nav_args(a)
     if a.verb == "check":
         checks = []
     elif a.verb == "moved":
@@ -4746,6 +5958,29 @@ def _walk_args(a):
     if record:  # --record, then the verb's record flags in its RECORD_FLAGS order, --after a number
         rest += (True,) + tuple(int(v) if f == "--after" and v is not None else v for f, v in opt.items())
     return verb, (a.repo, wid) + rest
+
+
+NAV_VERBS = ("nav-test", "nav-added")
+
+
+def _nav_args(a):
+    """nav-test's or nav-added's (function, arguments), every flag checked before anything is read or run."""
+    added = a.verb == "nav-added"
+    if None in (a.file, a.page, a.root, a.row) or (added and a.copy is None):
+        raise NotRun(WHY_USAGE)
+    checks = [(not added or _abs_path(a.copy), WHY_COPY_PATH),
+              (_nav_rel(a.file), WHY_NAV_FILE),
+              (a.root == "." or _nav_rel(a.root), WHY_NAV_ROOT),
+              (_stamp_page(a.page) and _nav_under(a.page, a.root), WHY_NAV_PAGE),
+              (a.row in NAV_ROWS, WHY_NAV_ROW)]
+    for ok, why in checks:
+        if not ok:
+            raise NotRun(why)
+    if not os.path.isdir(a.repo):
+        raise NotRun(WHY_REPO)
+    if added:
+        return cmd_nav_added, (a.repo, a.copy, a.file, a.page, a.root, a.row)
+    return cmd_nav_test, (a.repo, a.file, a.page, a.root, a.row, a.internal)
 
 
 def _drop_stdout():
@@ -12096,9 +13331,11 @@ def case_moved_records_worktree_unreadable(tmp):
 
 
 def case_moved_records_caps_pinned(tmp):
-    """R5: batch 1's constants hold the plan's values, and the status read's caps and the per-call timeout stand."""
+    """R5: batch 1's constants and batch 2's hold the plan's values, and the status read's caps and the per-call
+    timeout stand."""
     _eq((MOVED_BUDGET, REFLOG_CAP, RECORDS_REFS_CAP, RECORDS_BUDGET), (240, 100, 2000, 20), "batch 1's constants")
     _eq((EXAMINE_CAP, READ_REFS_CAP, GIT_TIMEOUT), (60, 20, 30), "the status read's caps, and GIT_TIMEOUT")
+    _eq((NAV_FILE_CAP, NAV_RUN_CAP, NAV_ENTRY_ROOM), (262144, 20, 8192), "batch 2's constants")
 
 
 # moved's stdout without --records over _records_repo with a bad-shape branch, taken from the script at c973ad798,
@@ -12118,6 +13355,906 @@ def case_moved_without_records_unchanged(tmp):
     code, out, err = _moved(top, "U-1", "U-2")
     _eq((code, out, err), (0, MOVED_PLAIN, ""), "stdout, byte for byte")
     _true("records" not in out, "no records key")
+
+
+# ---- the navigation file: nav-test and nav-added ----
+
+def _nav_put(top, rel, data):
+    """Writes `data`, text or bytes, to <top>/<rel>, its directories made."""
+    path = os.path.join(top, rel)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data if isinstance(data, bytes) else data.encode("utf-8"))
+
+
+def _nav_repo(tmp, files, name="nav"):
+    """A git repository at <tmp>/<name> whose one commit holds `files`, {path: text or bytes}: the pages and the
+    navigation files a nav case reads."""
+    top = os.path.join(tmp, name)
+    os.makedirs(top)
+    _fx(top, "init", "-q", "-b", "main")
+    for rel, data in files.items():
+        _nav_put(top, rel, data)
+    _fx(top, "add", "-A")
+    _fx(top, "commit", "-qm", "pages")
+    return top
+
+
+def _nav_test(top, file, page, root, row, internal=False):
+    """nav-test's object, its exit 0 and an empty stderr checked."""
+    argv = ["nav-test", "--repo", top, "--file", file, "--page", page, "--root", root, "--row", row]
+    if internal:
+        argv.append("--internal")
+    code, out, err = _call(argv)
+    _eq((code, err), (0, ""), "nav-test's exit and stderr, %s" % file)
+    return _obj(out)
+
+
+def _target(sibling):
+    return {"target": True, "sibling": sibling}
+
+
+def _no_target(failed):
+    return {"target": False, "failed": failed}
+
+
+def _nav_added(top, tmp, file, old, new, page, root, row):
+    """nav-added's object over a copy holding `old` and --file holding `new`, its exit 0 and an empty stderr
+    checked."""
+    copy = os.path.join(tmp, "nav-copy")
+    with open(copy, "wb") as fh:
+        fh.write(old if isinstance(old, bytes) else old.encode("utf-8"))
+    if new is not None:
+        _nav_put(top, file, new)
+    code, out, err = _call(["nav-added", "--repo", top, "--copy", copy, "--file", file, "--page", page, "--root",
+                            root, "--row", row])
+    _eq((code, err), (0, ""), "nav-added's exit and stderr, %s" % file)
+    return _obj(out)
+
+
+def _held(first, last):
+    return {"held": True, "added": [first, last]}
+
+
+def _not_held(reason):
+    return {"held": False, "reason": reason}
+
+
+def case_nav_test_rows(tmp):
+    """Each row Task 2.1 ships finds a sibling in its own form: .pages by file name and .nav.yml by the path
+    relative to its directory, a sibling in a directory below counted, the path from --root no form of the row;
+    SUMMARY.md with and without ./, a GitBook label line and headings beside its entries; _data/navigation.yml by
+    /<p>/ and by /<p>.html, never by <p>.html; website/sidebars.json by doc id; and _toc.yml by path without its
+    extension. Each prints target true and its sibling. The repository's core.fsmonitor hook never runs."""
+    top = _nav_repo(tmp, {"docs/guides/.pages": "nav:\n  - Intro: intro.md\n", "docs/guides/intro.md": "# Intro\n",
+                          "docs/dynamo/.nav.yml": "nav:\n  - Deploy:\n      - sub/page.md\n",
+                          "docs/dynamo/sub/page.md": "# Page\n", "docs/rooted/.pages": "nav:\n  - rooted/one.md\n",
+                          "docs/rooted/one.md": "# One\n"}, "pages")
+    hook, marker = os.path.join(tmp, "hook.sh"), os.path.join(tmp, "fsmonitor-ran")
+    _nav_put(tmp, "hook.sh", "#!/bin/sh\necho ran >> '%s'\nexit 1\n" % marker)
+    os.chmod(hook, 0o755)
+    _fx(top, "config", "core.fsmonitor", hook)
+    _eq(_nav_test(top, "docs/guides/.pages", "docs/guides/new.md", "docs", "pages"),
+        _target("docs/guides/intro.md"), ".pages, by file name")
+    _true(not os.path.exists(marker), "the repository's fsmonitor hook did not run")
+    _eq(_nav_test(top, "docs/dynamo/.nav.yml", "docs/dynamo/new.md", "docs", "pages"),
+        _target("docs/dynamo/sub/page.md"), ".nav.yml, by the path relative to its directory")
+    _eq(_nav_test(top, "docs/rooted/.pages", "docs/rooted/new.md", "docs", "pages"), _no_target("sibling"),
+        "the path from --root is no form of the pages row")
+    top = _nav_repo(tmp, {"src/SUMMARY.md": "# Summary\n\n- [Foo](./guides/foo.md)\n", "src/guides/foo.md": "# Foo\n"},
+                    "mdbook")
+    _eq(_nav_test(top, "src/SUMMARY.md", "src/guides/new.md", "src", "summary"), _target("src/guides/foo.md"),
+        "SUMMARY.md, ./guides/foo.md")
+    top = _nav_repo(tmp, {"SUMMARY.md": "# Table of contents\n\n## Part one\n\n* Overview\n  * [Foo](guides/foo.md)\n",
+                          "guides/foo.md": "# Foo\n", "README.md": "# Readme\n"}, "gitbook")
+    _eq(_nav_test(top, "SUMMARY.md", "guides/new.md", ".", "summary"), _target("guides/foo.md"),
+        "SUMMARY.md, guides/foo.md, a label line and headings beside it")
+    top = _nav_repo(tmp, {"_data/navigation.yml": "- title: About\n  url: /about/\n", "about.md": "# About\n",
+                          "docs/_data/navigation.yml": "- title: One\n  link: /guides/one.html\n",
+                          "docs/guides/one.md": "# One\n",
+                          "site/_data/navigation.yml": "- title: two.html\n  url: guides/two.html\n",
+                          "site/guides/two.md": "# Two\n"}, "jekyll")
+    _eq(_nav_test(top, "_data/navigation.yml", "new.md", ".", "jekyll-data"), _target("about.md"), "/<p>/")
+    _eq(_nav_test(top, "docs/_data/navigation.yml", "docs/guides/new.md", "docs", "jekyll-data"),
+        _target("docs/guides/one.md"), "/<p>.html")
+    _eq(_nav_test(top, "site/_data/navigation.yml", "site/guides/new.md", "site", "jekyll-data"),
+        _no_target("sibling"), "<p>.html with no leading /, which a title line matches, is no form")
+    top = _nav_repo(tmp, {"website/sidebars.json":
+                          '{\n  "docs": {\n    "Guides": [\n      "guides/foo"\n    ]\n  }\n}\n',
+                          "website/siteConfig.js": "module.exports = {};\n", "docs/guides/foo.md": "# Foo\n"},
+                    "docusaurus")
+    _eq(_nav_test(top, "website/sidebars.json", "docs/guides/new.md", "docs", "sidebars-json"),
+        _target("docs/guides/foo.md"), "website/sidebars.json, by doc id")
+    top = _nav_repo(tmp, {"book/_toc.yml": "format: jb-book\nroot: intro\nchapters:\n  - file: chapters/one\n",
+                          "book/_config.yml": "title: Book\n", "book/intro.md": "# Intro\n",
+                          "book/chapters/one.md": "# One\n"}, "jupyter")
+    _eq(_nav_test(top, "book/_toc.yml", "book/chapters/two.md", "book", "jupyter-toc"),
+        _target("book/chapters/one.md"), "_toc.yml, by path without its extension")
+
+
+def case_nav_test_profile_forms(tmp):
+    """A file the profile names, which has no row, takes every row's forms together: data/navigation.yml finds its
+    sibling by /<p>/, by /<p>.html and by a doc id, and a file above the pages by the path relative to its
+    directory; the path from --root, with its extension, is nav-config's own form alone; and under jekyll-data a doc
+    id finds none."""
+    top = _nav_repo(tmp, {"docs/guides/foo.md": "# Foo\n", "data/navigation.yml": "",
+                          "docs/nav.yml": "- guides/foo.md\n"})
+    for text in ("- url: /guides/foo/\n", "- url: /guides/foo.html\n", "- guides/foo\n"):
+        _nav_put(top, "data/navigation.yml", text)
+        _eq(_nav_test(top, "data/navigation.yml", "docs/guides/new.md", "docs", "profile"),
+            _target("docs/guides/foo.md"), "profile: %r" % text)
+    _eq(_nav_test(top, "docs/nav.yml", "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"),
+        "profile: the path relative to the file's directory")
+    _eq(_nav_test(top, "data/navigation.yml", "docs/guides/new.md", "docs", "jekyll-data"), _no_target("sibling"),
+        "a doc id under jekyll-data")
+    _nav_put(top, "data/navigation.yml", "- guides/foo.md\n")
+    _eq(_nav_test(top, "data/navigation.yml", "docs/guides/new.md", "docs", "profile"), _no_target("sibling"),
+        "the path from --root with its extension, under profile")
+    _eq(_nav_test(top, "data/navigation.yml", "docs/guides/new.md", "docs", "nav-config"),
+        _target("docs/guides/foo.md"), "the path from --root with its extension, under nav-config")
+
+
+def case_nav_test_executed_refused(tmp):
+    """Test 2's names, at any depth, in any case and with any extension, give executed, though each holds a
+    sibling's reference: package.json, pyproject.toml, mkdocs.yml, docs/mkdocs.insiders.yml and conf.py -- before
+    test 3 refuses its .py -- and mkdocs.yaml, a Jekyll _config.toml, a Package.JSON and a book.json, and the code
+    taking configs I1 names, _quarto.yml, myst.yml, _metadata.yml and antora-playbook.yml; a navigation.yml beside
+    them holding the same is a target."""
+    names = ("package.json", "pyproject.toml", "mkdocs.yml", "docs/mkdocs.insiders.yml", "conf.py",
+             "docs/mkdocs.yaml", "docs/_config.toml", "docs/Package.JSON", "docs/book.json", "docs/Config.yml",
+             "_quarto.yml", "docs/myst.yml", "docs/_metadata.yml", "docs/antora-playbook.yml")
+    files = {name: "- guides/foo.md\n" for name in names}
+    files.update({"docs/guides/foo.md": "# Foo\n", "docs/navigation.yml": "- guides/foo.md\n"})
+    top = _nav_repo(tmp, files)
+    for name in names:
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", "profile"), _no_target("executed"), name)
+    _eq(_nav_test(top, "docs/navigation.yml", "docs/guides/new.md", "docs", "profile"),
+        _target("docs/guides/foo.md"), "a navigation file beside them")
+
+
+def case_nav_test_ci_host_refused(tmp):
+    """Test 2's CI and host configurations whose names open with no dot give executed, at the top and below it, in any
+    case, though each holds a sibling's reference: appveyor.yml, cloudbuild.yaml, app.yaml, bitrise.yml,
+    codemagic.yaml, wercker.yml, circle.yml, codeship-services.yml, codeship-steps.yml, render.yaml, heroku.yml,
+    railway.json, firebase.json, now.json, docker-compose.yml, compose.yaml, serverless.yml and skaffold.yaml; a name
+    that only opens with one of them -- apps.yml, rendering.md, nowhere.yml, application.yml, composer-nav.yml -- is
+    none, and is a target."""
+    refused = ("appveyor.yml", "cloudbuild.yaml", "app.yaml", "docs/bitrise.yml", "docs/Codemagic.yaml",
+               "docs/wercker.yml", "docs/circle.yml", "docs/codeship-services.yml", "docs/codeship-steps.yml",
+               "docs/render.yaml", "docs/heroku.yml", "docs/railway.json", "docs/firebase.json", "docs/now.json",
+               "docker-compose.yml", "docs/compose.yaml", "docs/serverless.yml", "docs/Skaffold.YAML")
+    near = ("docs/apps.yml", "docs/rendering.md", "docs/nowhere.yml", "docs/application.yml", "docs/composer-nav.yml")
+    files = {name: "- guides/foo.md\n" for name in refused + near}
+    files["docs/guides/foo.md"] = "# Foo\n"
+    top = _nav_repo(tmp, files)
+    for name in refused:
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", "profile"), _no_target("executed"), name)
+    for name in near:
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"), name)
+
+
+def case_nav_test_dot_segment_refused(tmp):
+    """No segment opening with . but a file name of exactly .pages or .nav.yml: .github/workflows/docs.yml and
+    .vitepress/nav.json give executed, as do a .pages under a dot directory and a .nav.yaml; docs/.pages and
+    docs/.nav.yml pass."""
+    top = _nav_repo(tmp, {".github/workflows/docs.yml": "- docs/foo.md\n", ".vitepress/nav.json": '["docs/foo.md"]\n',
+                          "docs/.hidden/.pages": "nav:\n  - foo.md\n", "docs/.nav.yaml": "nav:\n  - foo.md\n",
+                          "docs/.pages": "nav:\n  - foo.md\n", "docs/.nav.yml": "nav:\n  - foo.md\n",
+                          "docs/foo.md": "# Foo\n", "docs/.hidden/foo.md": "# Foo\n"})
+    for name in (".github/workflows/docs.yml", ".vitepress/nav.json", "docs/.hidden/.pages", "docs/.nav.yaml"):
+        _eq(_nav_test(top, name, "docs/new.md", "docs", "profile"), _no_target("executed"), name)
+    for name in ("docs/.pages", "docs/.nav.yml"):
+        _eq(_nav_test(top, name, "docs/new.md", "docs", "pages"), _target("docs/foo.md"), name)
+
+
+def case_nav_test_form_refused(tmp):
+    """Test 3: nav.txt gives form, as do a .YML in another case, a .yml that is not strict UTF-8, and a TOML file,
+    which test 3 no longer admits, each holding a sibling's reference."""
+    top = _nav_repo(tmp, {"docs/nav.txt": "- foo.md\n", "docs/nav.YML": "- foo.md\n",
+                          "docs/bad.yml": b"- foo.md\n- \xff\n",
+                          "docs/menus.toml": '[[menu]]\nurl = "foo.md"\n', "docs/foo.md": "# Foo\n"})
+    for name in ("docs/nav.txt", "docs/nav.YML", "docs/bad.yml", "docs/menus.toml"):
+        _eq(_nav_test(top, name, "docs/new.md", "docs", "profile"), _no_target("form"), name)
+
+
+def case_nav_test_place_refused(tmp):
+    """Test 1, and the arguments before it, for both verbs. nav-test: a symbolic link, a directory and a 300 KiB file
+    give place, as do an absent file, a file below a linked directory and a link out of the repository, and a file
+    of exactly 256 KiB, which leaves no room for an entry (case_nav_test_room_for_one_entry). nav-added reads --file as
+    test 1 does, with 256 KiB its cap: each of the others gives link, and the real file is held. An argument outside
+    its class, --repo no work tree's top level, or a --copy outside its class is exit 2, nothing read or run before the
+    arguments pass."""
+    top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "docs/nav.yml": "- foo.md\n", "docs/real/nav.yml": "- foo.md\n",
+                          "docs/real/a.md": "# A\n"})
+    os.symlink("nav.yml", os.path.join(top, "docs", "link.yml"))
+    os.makedirs(os.path.join(top, "docs", "dir.yml"))
+    _nav_put(top, "docs/big.yml", "- foo.md\n#" + "x" * (300 * 1024) + "\n")
+    edge = "- foo.md\n#"
+    _nav_put(top, "docs/edge.yml", edge + "x" * (NAV_FILE_CAP - len(edge) - 1) + "\n")
+    os.symlink("real", os.path.join(top, "docs", "linkdir"))
+    _nav_put(tmp, "outside.yml", "- foo.md\n")
+    os.symlink(os.path.join(tmp, "outside.yml"), os.path.join(top, "docs", "out.yml"))
+    for name in ("docs/link.yml", "docs/dir.yml", "docs/big.yml", "docs/absent.yml", "docs/linkdir/nav.yml",
+                 "docs/out.yml"):
+        _eq(_nav_test(top, name, "docs/new.md", "docs", "profile"), _no_target("place"), name)
+        _eq(_nav_added(top, tmp, name, "- a.md\n", None, "docs/new.md", "docs", "profile"), _not_held("link"), name)
+    _eq(os.path.getsize(os.path.join(top, "docs", "edge.yml")), NAV_FILE_CAP, "the edge file's size")
+    _eq(_nav_test(top, "docs/edge.yml", "docs/new.md", "docs", "profile"), _no_target("place"), "256 KiB")
+    _nav_put(top, "docs/real/nav.yml", "- a.md\n- new.md\n")
+    _eq(_nav_added(top, tmp, "docs/real/nav.yml", "- a.md\n", None, "docs/real/new.md", "docs", "profile"),
+        _held(2, 2), "the real file")
+    base = ["nav-test", "--repo", top]
+    for argv, why in (
+            (["--file", "../nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile"], WHY_NAV_FILE),
+            (["--file", "/etc/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile"], WHY_NAV_FILE),
+            (["--file", "./docs/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile"],
+             WHY_NAV_FILE),
+            (["--file", "docs//nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile"], WHY_NAV_FILE),
+            (["--file", "docs/nav.yml", "--page", "docs/new.txt", "--root", "docs", "--row", "profile"], WHY_NAV_PAGE),
+            (["--file", "docs/nav.yml", "--page", "other/new.md", "--root", "docs", "--row", "profile"],
+             WHY_NAV_PAGE),
+            (["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs/", "--row", "profile"], WHY_NAV_ROOT),
+            (["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "..", "--row", "profile"], WHY_NAV_ROOT),
+            (["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "nav"], WHY_NAV_ROW),
+            (["--file", "docs/nav.yml", "--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row",
+              "profile"], WHY_USAGE),
+            (["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs"], WHY_USAGE),
+            (["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile", "--copy",
+              "/x"], WHY_USAGE)):
+        _refused(*_call(base + argv), why)
+        _eq(_IO, {"git": 0, "reads": 0, "writes": 0}, "nothing read or run: %r" % argv)
+    _refused(*_call(["nav-test", "--repo", os.path.join(top, "docs"), "--file", "nav.yml", "--page", "new.md",
+                     "--root", ".", "--row", "profile"]), WHY_NOT_TOP)
+    copy = os.path.join(tmp, "nav-copy")
+    os.symlink(os.path.join(top, "docs", "nav.yml"), os.path.join(tmp, "copy-link"))
+    _nav_put(tmp, "copy-big", "x" * (NAV_FILE_CAP + 1))
+    rest = ["--file", "docs/nav.yml", "--page", "docs/new.md", "--root", "docs", "--row", "profile"]
+    for argv, why in ((["--copy", "nav-copy"] + rest, WHY_COPY_PATH),
+                      (["--copy", copy, "--file", "../nav.yml"] + rest[2:], WHY_NAV_FILE),
+                      (["--copy", copy] + rest[:-1] + ["pages-x"], WHY_NAV_ROW),
+                      (rest, WHY_USAGE),
+                      (["--copy", copy, "--internal"] + rest, WHY_USAGE)):
+        _refused(*_call(["nav-added", "--repo", top] + argv), why)
+        _eq(_IO, {"git": 0, "reads": 0, "writes": 0}, "nothing read or run: %r" % argv)
+    for name in ("copy-link", "copy-big", "absent"):
+        argv = ["--copy", os.path.join(tmp, name)] + rest
+        _refused(*_call(["nav-added", "--repo", top] + argv), WHY_COPY)
+    _refused(*_call(["nav-added", "--repo", os.path.join(top, "docs"), "--copy", copy, "--file", "nav.yml", "--page",
+                     "new.md", "--root", ".", "--row", "profile"]), WHY_NOT_TOP)
+
+
+def case_nav_test_room_for_one_entry(tmp):
+    """Test 1 leaves room for one entry (the controller's ruling on the batch 2 final fix wave): a navigation file of
+    exactly 253,952 bytes, 256 KiB less NAV_ENTRY_ROOM's 8 KiB, is a target, and an entry whose page path is 4,096
+    bytes, the longest --page takes, added to it is held; one byte more gives place, and so does a file 8 bytes short
+    of 256 KiB, the final fix wave's reproduction, whose one 9-byte entry takes it past nav-added's cap, so that every
+    write to it gives link. The sizes are written out, not derived from the constant, so that any room but 8 KiB fails
+    one of them."""
+    top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "website/x.md": "# X\n"})
+    edge = "- foo.md\n#"
+    for size, want in ((253952, _target("docs/foo.md")), (253953, _no_target("place")),
+                       (262144 - 8, _no_target("place"))):
+        text = edge + "x" * (size - len(edge) - 1) + "\n"
+        _nav_put(top, "docs/nav.yml", text)
+        _eq(os.path.getsize(os.path.join(top, "docs", "nav.yml")), size, "the fixture's size")
+        _eq(_nav_test(top, "docs/nav.yml", "docs/new.md", "docs", "profile"), want, "%d bytes" % size)
+    near = edge + "x" * (262144 - 8 - len(edge) - 1) + "\n"
+    _eq(_nav_added(top, tmp, "docs/nav.yml", near, near.replace("- foo.md\n", "- foo.md\n- new.md\n"), "docs/new.md",
+                   "docs", "profile"), _not_held("link"), "the reproduction: no write to it is held")
+    page = "docs/" + "/".join(["d" * 200] * 19) + "/" + "p" * (4096 - len("docs/") - 19 * 201 - len(".md")) + ".md"
+    _eq(len(page), 4096, "the page path's length")
+    big = edge + "x" * (253952 - len(edge) - 1) + "\n"
+    _eq(_nav_added(top, tmp, "docs/nav.yml", big, big.replace("- foo.md\n", "- foo.md\n- %s\n" % page[5:]), page,
+                   "docs", "profile"), _held(2, 2), "a 4,096-byte page path's entry, on the largest file test 1 passes")
+
+
+def case_nav_test_index_never_sibling(tmp):
+    """A page whose name without its extension is index, README or Hugo's _index, in any case, is never a sibling:
+    a file whose only matches are such pages gives sibling, and one that also names another page is a target. Nor
+    is a page whose path is outside the relative-path class, which nav-test would print: one opening - or holding
+    U+2028."""
+    top = _nav_repo(tmp, {"docs/index.md": "# Home\n", "docs/README.md": "# Readme\n",
+                          "docs/guides/_index.md": "# Guides\n", "docs/guides/readme.md": "# Readme\n",
+                          "docs/guides/foo.md": "# Foo\n",
+                          "docs/nav.yml": "- index.md\n- README.md\n- guides/_index.md\n- guides/readme\n- index\n"})
+    _eq(_nav_test(top, "docs/nav.yml", "docs/guides/new.md", "docs", "profile"), _no_target("sibling"),
+        "index, README and _index pages alone")
+    _nav_put(top, "docs/nav.yml", "- index.md\n- guides/foo.md\n")
+    _eq(_nav_test(top, "docs/nav.yml", "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"),
+        "another page beside them")
+    odd = "a" + chr(0x2028) + "b.md"
+    top = _nav_repo(tmp, {"-dash.md": "# Dash\n", odd: "# Odd\n", "nav.yml": ""}, "odd")
+    for text in ("- -dash.md\n", '- "%s"\n' % odd):
+        _nav_put(top, "nav.yml", text)
+        _eq(_nav_test(top, "nav.yml", "new.md", ".", "profile"), _no_target("sibling"), "outside the class: %r" % text)
+
+
+def case_nav_test_whole_token(tmp):
+    """A reference is found whole, bounded on each side by the line's start or end, whitespace, a quote, (, ), [, ],
+    {, }, a comma or a colon: foo.md inside barfoo.md, foo.mdx, foo.md.bak, guides/foo.md or foo.md#part is no
+    sibling; (foo.md), "foo.md", [foo.md], 'foo.md', {page: foo.md}, a bare foo.md, key:foo.md and a,foo.md,b are.
+    A reference holding a space is one token between its form's own delimiters alone -- a link's parentheses or a
+    quoted scalar's quotes -- so it is found there, and (a b c.md) or "Read the a b c.md notes" holds no b c.md."""
+    top = _nav_repo(tmp, {"docs/foo.md": "# Foo\n", "docs/Getting started.md": "# Start\n", "docs/b c.md": "# B\n",
+                          "docs/nav.yml": ""})
+    for text in ("- barfoo.md\n", "- foo.mdx\n", "- foo.md.bak\n", "- guides/foo.md\n", "- foo.md#part\n",
+                 "- Getting started.mdx\n", "- Getting\n", "- [X](a b c.md)\n", '- "Read the a b c.md notes"\n'):
+        _nav_put(top, "docs/nav.yml", text)
+        _eq(_nav_test(top, "docs/nav.yml", "docs/new.md", "docs", "profile"), _no_target("sibling"), repr(text))
+    for text in ("- [Foo](foo.md)\n", '- "foo.md"\n', "- [foo.md]\n", "- 'foo.md'\n", "- {page: foo.md}\n",
+                 "foo.md\n", "- key:foo.md\n", "- a,foo.md,b\n"):
+        _nav_put(top, "docs/nav.yml", text)
+        _eq(_nav_test(top, "docs/nav.yml", "docs/new.md", "docs", "profile"), _target("docs/foo.md"), repr(text))
+    for text in ("- [Start](Getting started.md)\n", '- "Getting started.md"\n'):
+        _nav_put(top, "docs/nav.yml", text)
+        _eq(_nav_test(top, "docs/nav.yml", "docs/new.md", "docs", "profile"), _target("docs/Getting started.md"),
+            repr(text))
+
+
+def case_nav_test_internal_visibility(tmp):
+    """Test 5: for an internal unit, a navigation file outside <root>/internal/ gives visibility and one under it is
+    a target, as the outside one is for a public unit; under --root . the tree is internal/; and a test before it
+    fails first."""
+    top = _nav_repo(tmp, {"docs/internal/guides/foo.md": "# Foo\n", "docs/nav.yml": "- internal/guides/foo.md\n",
+                          "docs/internal/nav.yml": "- guides/foo.md\n",
+                          "docs/package.json": "- internal/guides/foo.md\n"})
+    page = "docs/internal/guides/new.md"
+    _eq(_nav_test(top, "docs/nav.yml", page, "docs", "profile", internal=True), _no_target("visibility"),
+        "outside docs/internal/")
+    _eq(_nav_test(top, "docs/internal/nav.yml", page, "docs", "profile", internal=True),
+        _target("docs/internal/guides/foo.md"), "under docs/internal/")
+    _eq(_nav_test(top, "docs/nav.yml", page, "docs", "profile"), _target("docs/internal/guides/foo.md"),
+        "a public unit")
+    _eq(_nav_test(top, "docs/package.json", page, "docs", "profile", internal=True), _no_target("executed"),
+        "test 2 before test 5")
+    top = _nav_repo(tmp, {"internal/foo.md": "# Foo\n", "internal/nav.yml": "- foo.md\n",
+                          "nav.yml": "- internal/foo.md\n"}, "dot")
+    _eq(_nav_test(top, "internal/nav.yml", "internal/new.md", ".", "profile", internal=True),
+        _target("internal/foo.md"), "--root ., under internal/")
+    _eq(_nav_test(top, "nav.yml", "internal/new.md", ".", "profile", internal=True), _no_target("visibility"),
+        "--root ., outside internal/")
+
+
+def case_nav_test_implicit_listing(tmp):
+    """RF1: an implicit listing names no page: .pages holding nav: [index.md, ...] and a sidebars.json holding only
+    an autogenerated item each give sibling."""
+    top = _nav_repo(tmp, {"docs/guides/.pages": "nav: [index.md, ...]\n", "docs/guides/index.md": "# Guides\n",
+                          "docs/guides/foo.md": "# Foo\n",
+                          "website/sidebars.json": '{"docs": [{"type": "autogenerated", "dirName": "."}]}\n',
+                          "docs/intro.md": "# Intro\n"})
+    _eq(_nav_test(top, "docs/guides/.pages", "docs/guides/new.md", "docs", "pages"), _no_target("sibling"),
+        ".pages: [index.md, ...]")
+    _eq(_nav_test(top, "website/sidebars.json", "docs/guides/new.md", "docs", "sidebars-json"),
+        _no_target("sibling"), "sidebars.json: autogenerated")
+
+
+def case_nav_test_json_whole(tmp):
+    """Test 3, for a .json file (the batch 2 final review's M3): one that is not one JSON value as a strict reader
+    reads it gives form, each holding a sibling's doc id -- a comma left before a list's close, a line with no comma
+    before the next, a comment, a key twice in one object, which a JSON reader keeps the last of, and NaN -- under
+    sidebars-json and under profile; the same file well formed is a target; and a .yml file holding a comment, which is
+    no JSON, is a target, the test reading a .json name alone."""
+    good = '{\n  "docs": {\n    "Guides": [\n      "guides/foo"\n    ]\n  }\n}\n'
+    top = _nav_repo(tmp, {"website/sidebars.json": good, "docs/nav.json": good, "docs/guides/foo.md": "# Foo\n",
+                          "docs/nav.yml": "# the site\n- guides/foo\n"})
+    for name, row in (("website/sidebars.json", "sidebars-json"), ("docs/nav.json", "profile")):
+        _eq(_nav_test(top, name, "docs/guides/new.md", "docs", row), _target("docs/guides/foo.md"), name + ": whole")
+        for bad in (good.replace('"guides/foo"\n', '"guides/foo",\n'),
+                    good.replace('"guides/foo"\n', '"guides/foo"\n      "x"\n'),
+                    good.replace('    "Guides"', '    // the guides\n    "Guides"'),
+                    good.replace('  "docs": {', '  "docs": {"Guides": []},\n  "docs": {'),
+                    good.replace('"guides/foo"\n', '"guides/foo",\n      NaN\n')):
+            _nav_put(top, name, bad)
+            _eq(_nav_test(top, name, "docs/guides/new.md", "docs", row), _no_target("form"), "%s: %r" % (name, bad))
+        _nav_put(top, name, good)
+    _eq(_nav_test(top, "docs/nav.yml", "docs/guides/new.md", "docs", "profile"), _target("docs/guides/foo.md"),
+        "a .yml file is read as no JSON")
+
+
+DOCUSAURUS_OBJECTS = ('{\n  "docs": [\n    {\n      "type": "category",\n      "label": "Guides",\n      "items": [\n'
+                      '        {"type": "doc", "id": "guides/foo"},\n        {"type": "doc", "id": "a"}\n      ]\n'
+                      '    }\n  ]\n}\n')
+
+
+def case_nav_test_json_objects_no_sibling(tmp):
+    """Test 4 in a .json file (the controller's ruling on the batch 2 final fix wave, concern 3): a Docusaurus file
+    whose doc ids sit only in {"type": "doc", "id": ...} objects gives sibling under sidebars-json, and a file of
+    {"title", "url"} entries gives sibling under profile, since nav-added holds an entry beside no object; the
+    Docusaurus file with one doc id a string in its category's items array is a target, and an entry added before that
+    string is held."""
+    top = _nav_repo(tmp, dict(NAV_PAGES, **{"website/sidebars.json": DOCUSAURUS_OBJECTS,
+                                             "data/nav.json": '[\n  {"title": "A", "url": "/a/"},\n'
+                                                              '  {"title": "About", "url": "/about/"}\n]\n'}))
+    args = ("docs/guides/new.md", "docs", "sidebars-json")
+    _eq(_nav_test(top, "website/sidebars.json", *args), _no_target("sibling"), "doc ids in objects alone")
+    _eq(_nav_test(top, "data/nav.json", "docs/c.md", "docs", "profile"), _no_target("sibling"),
+        "title and url objects under profile")
+    one = DOCUSAURUS_OBJECTS.replace('        {"type": "doc", "id": "guides/foo"},\n', '        "guides/foo",\n')
+    _nav_put(top, "website/sidebars.json", one)
+    _eq(_nav_test(top, "website/sidebars.json", *args), _target("docs/guides/foo.md"), "one doc id a string in items")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", one,
+                   one.replace('        "guides/foo",\n', '        "guides/new",\n        "guides/foo",\n'), *args),
+        _held(7, 7), "an entry added before the string doc id, held")
+
+
+def case_nav_test_json_string_alone(tmp):
+    """Test 4 in a .json file takes a string only where it is an array's element alone on its line, as nav-added
+    reads a line: a list written on one line, two elements on one line, a key alone on its line before its colon, and
+    a value alone on its line after its key each give sibling; the same reference as an array's element alone on its
+    line is a target, in LF and in CRLF, and so is one written with an escaped /, read as the string it is."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    args = ("docs/guides/new.md", "docs", "sidebars-json")
+    for text in ('{"docs": ["guides/foo", "a"]}\n', '[\n  "guides/foo", "a"\n]\n', '{\n  "guides/foo"\n  : 1\n}\n',
+                 '{\n  "id":\n    "guides/foo"\n}\n'):
+        _nav_put(top, "website/sidebars.json", text)
+        _eq(_nav_test(top, "website/sidebars.json", *args), _no_target("sibling"), repr(text))
+    for text in ('{\n  "docs": [\n    "guides/foo"\n  ]\n}\n',
+                 '{\r\n  "docs": [\r\n    "guides/foo",\r\n    "x"\r\n  ]\r\n}\r\n', '[\n  "guides\\/foo"\n]\n'):
+        _nav_put(top, "website/sidebars.json", text)
+        _eq(_nav_test(top, "website/sidebars.json", *args), _target("docs/guides/foo.md"), repr(text))
+
+
+# The pages the nav-added cases' siblings name, under the content roots docs, src and book, and at the top.
+NAV_PAGES = {"docs/index.md": "# Home\n", "docs/a.md": "# A\n", "docs/about.md": "# About\n",
+             "docs/guides/intro.md": "# Intro\n", "docs/guides/foo.md": "# Foo\n", "src/guides/foo.md": "# Foo\n",
+             "book/chapters/one.md": "# One\n", "about.md": "# About\n", "foo.md": "# Foo\n",
+             "guides/foo.md": "# Foo\n"}
+
+
+def case_nav_added_one_run_held(tmp):
+    """One added entry in the row's form, inside the list of a sibling's entry, is held, printing its first and last
+    line: an entry inside a .pages list, its title other than its sibling's, one appended to a SUMMARY.md, a _toc.yml
+    file: entry, a doc id inside a JSON list, one at a file's first line, one after a lone --- and a comment as the
+    first line, a Markdown entry nested at indent 4, one in a plain summary of every line kind -- a setext title, a
+    comment, a marker-less link, breaks, a heading, a draft chapter -- under a label at 4 columns or 2, with +, and
+    after a sibling whose child is a label; a JSON doc id beside its sibling directly before it, or past a blank line;
+    and a nav: config's entry by the path from --root, beside an index page under another title, as nav:'s first entry,
+    after a comment at column 0 inside nav:, in a compact nav:, after a block scalar the copy closes before nav:, after
+    a value on the line after its key, and below a quoted column-0 key, read as its scalar; a title holding an
+    apostrophe; and a Jekyll entry in a copy holding one key under two parents and keys repeated at a deeper column in
+    two list items, none of them one mapping's twice (rule 1)."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    _eq(_nav_added(top, tmp, "docs/guides/.pages", "nav:\n  - Intro: intro.md\n  - Other: other.md\n",
+                   "nav:\n  - Intro: intro.md\n  - New: new.md\n  - Other: other.md\n", "docs/guides/new.md", "docs",
+                   "pages"), _held(3, 3), ".pages")
+    _eq(_nav_added(top, tmp, "src/SUMMARY.md", "# Summary\n\n- [Foo](./guides/foo.md)\n",
+                   "# Summary\n\n- [Foo](./guides/foo.md)\n- [New](./guides/new.md)\n", "src/guides/new.md", "src",
+                   "summary"), _held(4, 4), "SUMMARY.md")
+    toc = "format: jb-book\nroot: intro\nchapters:\n  - file: chapters/one\n"
+    _eq(_nav_added(top, tmp, "book/_toc.yml", toc, toc + "  - file: chapters/two\n", "book/chapters/two.md", "book",
+                   "jupyter-toc"), _held(5, 5), "_toc.yml")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", '[\n  "a"\n]\n', '[\n  "guides/new",\n  "a"\n]\n',
+                   "docs/guides/new.md", "docs", "sidebars-json"), _held(2, 2), "sidebars.json")
+    _eq(_nav_added(top, tmp, "docs/nav.yml", "- a.md\n", "- new.md\n- a.md\n", "docs/new.md", "docs", "profile"),
+        _held(1, 1), "the file's first line")
+    _eq(_nav_added(top, tmp, "docs/nav.yml", "--- # nav\n- a.md\n", "--- # nav\n- a.md\n- new.md\n", "docs/new.md",
+                   "docs", "profile"), _held(3, 3), "a lone --- and a comment as the first line")
+    _eq(_nav_added(top, tmp, "SUMMARY.md", "- [About](about.md)\n    - [Foo](foo.md)\n",
+                   "- [About](about.md)\n    - [Foo](foo.md)\n    - [New](new.md)\n", "new.md", ".", "summary"),
+        _held(3, 3), "Markdown: a nested run at indent 4, after a list line opening with a link")
+    book = ("Book\n====\n<!-- note -->\n[Intro](about.md)\n\n---\n\n# Part\n- [Foo](foo.md)\n  - [Draft]()\n"
+            "***\n___\n")
+    for old, after, run, at in (
+            ("# Summary\n\n* Overview\n    * [Foo](foo.md)\n", "    * [Foo](foo.md)\n", "    * [New](new.md)\n", 5),
+            ("# Summary\n\n* Overview\n  * [Foo](foo.md)\n", "  * [Foo](foo.md)\n", "  * [New](new.md)\n", 5),
+            ("+ [Foo](foo.md)\n", "+ [Foo](foo.md)\n", "+ [New](new.md)\n", 2),
+            (book, "  - [Draft]()\n", "- [New](new.md)\n", 11),
+            ("- [About](about.md)\n  * Notes\n", "  * Notes\n", "- [New](new.md)\n", 3)):
+        _eq(_nav_added(top, tmp, "SUMMARY.md", old, old.replace(after, after + run), "new.md", ".", "summary"),
+            _held(at, at), "Markdown, a plain summary: %r" % old)
+    j3 = '{\n  "docs": [\n    "guides/foo",\n    {"type": "link", "href": "https://x"}\n  ]\n}\n'
+    _eq(_nav_added(top, tmp, "website/sidebars.json", j3, j3.replace('    {"type"', '    "guides/new",\n    {"type"'),
+                   "docs/guides/new.md", "docs", "sidebars-json"), _held(4, 4), "JSON: the sibling directly before")
+    gap = '[\n  "guides/foo",\n\n  "x"\n]\n'
+    _eq(_nav_added(top, tmp, "website/sidebars.json", gap, gap.replace('\n\n', '\n\n  "guides/new",\n'),
+                   "docs/guides/new.md", "docs", "sidebars-json"), _held(4, 4), "JSON: the sibling past a blank line")
+    _eq(_nav_added(top, tmp, "mkdocs.yml", "nav:\n  - Home: index.md\n", "nav:\n  - New: new.md\n  - Home: index.md\n",
+                   "docs/new.md", "docs", "nav-config"), _held(2, 2), "nav:'s first entry, after its key's empty value")
+    nxt = "nav:\n  - About:\n      some text\n  - Home: index.md\n"
+    _eq(_nav_added(top, tmp, "mkdocs.yml", nxt, nxt + "  - New: new.md\n", "docs/new.md", "docs", "nav-config"),
+        _held(5, 5), "a value on the line after its key, the entry after it")
+    for file, row, old in (("docs/.pages", "pages", "nav:\n  - a.md\n"),
+                           ("mkdocs.yml", "nav-config", "nav:\n  - Home: index.md\n")):
+        _eq(_nav_added(top, tmp, file, old, old + "  - Don't panic: new.md\n", "docs/new.md", "docs", row), _held(3, 3),
+            "M5: an apostrophe in a title")
+    mk = "site_name: x\nnav:\n  - Home: index.md\n"
+    for old, new, at in ((mk, mk + "  - New: new.md\n", 4),
+                         (mk + "# a comment\n", mk + "# a comment\n  - New: new.md\n", 5),
+                         ("site_name: x\nnav: # the site\n- Home: index.md\n",
+                          "site_name: x\nnav: # the site\n- Home: index.md\n- New: new.md\n", 4),
+                         ("copyright: |\n  text\n\n" + mk, "copyright: |\n  text\n\n" + mk + "  - New: new.md\n", 7),
+                         ('"site_name": x\n' + mk[13:], '"site_name": x\n' + mk[13:] + "  - New: new.md\n", 4)):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, new, "docs/new.md", "docs", "nav-config"), _held(at, at),
+            "a nav: config: %r" % new)
+    tree = ("main:\n  - title: About\n    url: /about/\ndocs:\n  - title: Guides\n    children:\n      - title: Foo\n"
+            "        url: /foo/\n  - title: More\n    children:\n      - title: About\n        url: /about/\n")
+    _eq(_nav_added(top, tmp, "_data/navigation.yml", tree, tree + "      - title: New\n        url: /new/\n", "new.md",
+                   ".", "jekyll-data"), _held(13, 14), "rule 1's controls: a key under two parents, or in two items")
+
+
+def case_nav_added_trailing_comma_held(tmp):
+    """In a JSON target alone, the line directly before the run may differ from the copy's by a trailing comma, before
+    its own ending: a JSON list's last line gaining one is held, in LF and in CRLF; a comma on a line not directly
+    before the run, or a comma with a space before it, is changed; and in a YAML or Markdown target (M2) the line
+    before gaining a comma is changed."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = '{\n  "docs": [\n    "guides/foo"\n  ]\n}\n'
+    new = '{\n  "docs": [\n    "guides/foo",\n    "guides/new"\n  ]\n}\n'
+    args = ("docs/guides/new.md", "docs", "sidebars-json")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", old, new, *args), _held(4, 4), "LF")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", old.replace("\n", "\r\n"), new.replace("\n", "\r\n"), *args),
+        _held(4, 4), "CRLF")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", '[\n  "a"\n  "b"\n]\n', '[\n  "a",\n  "b"\n  "guides/new"\n]\n',
+                   *args), _not_held("changed"), "a comma two lines up")
+    _eq(_nav_added(top, tmp, "website/sidebars.json", '[\n  "a"\n]\n', '[\n  "a" ,\n  "guides/new"\n]\n', *args),
+        _not_held("changed"), "a space and a comma")
+    for file, old, new, page, root, row in (
+            ("docs/.pages", "nav:\n  - a.md\n", "nav:\n  - a.md,\n  - new.md\n", "docs/new.md", "docs", "pages"),
+            ("mkdocs.yml", "nav:\n  - Home: index.md\n", "nav:\n  - Home: index.md,\n  - New: new.md\n", "docs/new.md",
+             "docs", "nav-config"),
+            ("SUMMARY.md", "# Summary\n\n- [Foo](foo.md)\n", "# Summary\n\n- [Foo](foo.md),\n- [New](new.md)\n",
+             "new.md", ".", "summary")):
+        _eq(_nav_added(top, tmp, file, old, new, page, root, row), _not_held("changed"), "M2: %s" % file)
+
+
+def case_nav_added_json_whole(tmp):
+    """A JSON target's run that passes every line rule is held only where the file with it is one JSON value as a
+    strict reader reads it (the batch 2 final review's M3): an entry added after the list's last line with no comma on
+    the line before, one with a comma left before the list's close, one added inside the list with no comma before the
+    next line, and one under the first of two equal keys, which a JSON reader drops, are each changed, under
+    sidebars-json and under profile; the same entry well formed, after the list's last line or inside it, is held."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = '{\n  "docs": [\n    "guides/foo"\n  ]\n}\n'
+    mid = '[\n  "guides/foo",\n  "a"\n]\n'
+    twice = '{\n  "docs": [\n    "guides/foo"\n  ],\n  "docs": []\n}\n'
+    for file, row in (("website/sidebars.json", "sidebars-json"), ("docs/nav.json", "profile")):
+        args = ("docs/guides/new.md", "docs", row)
+        for base, new in ((old, old.replace('"guides/foo"\n', '"guides/foo"\n    "guides/new"\n')),
+                          (old, old.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new",\n')),
+                          (mid, mid.replace('"guides/foo",\n', '"guides/foo",\n  "guides/new"\n')),
+                          (twice, twice.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new"\n'))):
+            _eq(_nav_added(top, tmp, file, base, new, *args), _not_held("changed"), "%s: %r" % (file, new))
+        _eq(_nav_added(top, tmp, file, old, old.replace('"guides/foo"\n', '"guides/foo",\n    "guides/new"\n'), *args),
+            _held(4, 4), "%s: well formed, after the list's last line" % file)
+        _eq(_nav_added(top, tmp, file, mid, mid.replace('"guides/foo",\n', '"guides/foo",\n  "guides/new",\n'), *args),
+            _held(3, 3), "%s: well formed, inside the list" % file)
+
+
+def case_nav_added_changed_or_yaml_refused(tmp):
+    """changed: another line changed or a line removed; under nav-config a hooks:, theme:, INHERIT: or quoted plugins:
+    line, or a - theme: entry (R8's denylist, tested first); a run outside the top-level nav: block -- in plugins: or
+    extra_javascript:, at the file's top, under a top-level key -x: or not_nav:, or after a nav: that lies inside a
+    quoted scalar (C1); under every row, a copy holding a key twice in one mapping, the run under the first (rule 1) --
+    a second nav:, plain or quoted, in a nav: config, a .pages file and a profile file, true: and yes:, or 1: and 2:, in
+    one mapping, or a Jekyll item's children: twice -- or a key this reading cannot read (rule 2), a second nav: escaped
+    or an alias, a column-0 key holding a backslash, or <<, plain or quoted, in a profile file, a .pages file and a
+    Jekyll item (M1); a run beside no sibling, in _quarto.yml's pre-render: (I1), its sibling past a shallower line
+    (M6), or a Jekyll entry whose reference has left its sibling's url: (I2); in a Markdown or JSON target a line not
+    one entry, not UTF-8, or holding a bidirectional control or a NAV_MARKS character (I3); a Markdown file that is no
+    plain summary (Ruling A) -- a fence, inside an item or at column 0, an HTML block, a comment across lines or closing
+    on a heading's line, a lone CR, a tab, a lazy line, text in a deeper indent, a list indent that does not nest, an
+    indented heading, a label holding a < or opening with an ordered-list marker, a marker-less line or a setext title
+    after a list line, or --- after a marker-less line -- or a run holding a backslash or a < in its text or a < in its
+    target, a label for a run, a run adopting a child, or one with no sibling of its marker and its kind beside it in
+    its list, a label, another marker, an untracked page, ./ or a heading between; a JSON run that is no string literal,
+    with no sibling directly before or after it at its indent (M3) or of its kind, or before a deeper line. yaml: the
+    copy's block scalar, plain or quoted scalar split, or adopted by a run ending with a node opener (C1's table), a run
+    in a block's or a value's text -- a value on the line after its key among them (M1) -- before a block's line that
+    reads as a comment, or adopting a child, beside a sibling's shape, a copy line YAML breaks at a raw CR, a document
+    marker, --- | as nav-config's first line (N2), or a multi-line quoted key; a copy the lexer stops in after the run
+    (rule 3), a second nav: past a multi-line flow, a tag, an anchor or a ? key, or past a .pages file's multi-line
+    hide:; an & inside a key, or between quotes that open no node (M5), a tag, an anchor, an alias, a line at the item's
+    indent not opening - , a raw CR, a tab, a blank line, an open quote, a comment, a NAV_MARKS character, or a quote
+    opening no node hiding a tag; two items, a run whose own entry holds a key twice or an escaped key (N3), or a TOML
+    file; and "a!b", the ! inside quotes, is held."""
+    top = _nav_repo(tmp, dict(NAV_PAGES, **{"guides/new-page.md": "# x\n"}))
+    summ = ("SUMMARY.md", "new.md", ".", "summary")
+    _eq(_nav_added(top, tmp, summ[0], "- [Foo](foo.md)\n- [Bar](bar.md)\n",
+                   "- [Foo](foo.md)\n- [Bar](baz.md)\n- [New](new.md)\n", *summ[1:]), _not_held("changed"),
+        "another line changed")
+    _eq(_nav_added(top, tmp, summ[0], "a\nb\nc\n", "a\n- [New](new.md)\n", *summ[1:]), _not_held("changed"),
+        "lines removed")
+    sm = "# Summary\n\n- [Foo](foo.md)\n"
+    for added in (b"- [Login](https://evil.example/login) <!-- new.md -->\n",
+                  b"<script src=https://evil.example/x.js></script>\n- [New](new.md)\n",
+                  b"- [New](new.md)\n\xff\xfe\x00junk\n", b"* [New](new.md)\n",
+                  ("- [New](new.md)" + chr(0x202E) + chr(0x2066) + " x\n").encode("utf-8"),
+                  ("- [New" + chr(0x200E) + "](new.md)\n").encode("utf-8")):
+        _eq(_nav_added(top, tmp, summ[0], sm, sm.encode("utf-8") + added, *summ[1:]), _not_held("changed"),
+            "Markdown: %r" % added)
+    _eq(_nav_added(top, tmp, summ[0], "# Summary\n\n* Overview\n", "# Summary\n\n* Overview\n* [New](new.md)\n",
+                   *summ[1:]), _not_held("changed"), "Markdown: beside a label, no sibling")
+    for old, after, run in (
+            ("# S\n\n- [Foo](foo.md)\n    ```\n  - [About](about.md)\n", "  - [About](about.md)\n",
+             "  - [New](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n      - [About](about.md)\n", "      - [About](about.md)\n",
+             "      - [New](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n\n        - [About](about.md)\n", "        - [About](about.md)\n",
+             "        - [New](new.md)\n"),
+            ("# S\n\n<details>\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n<pre>\n\n- [Foo](foo.md)\n\n</pre>\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n<span>\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("x\r```\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("# S\r- [Foo](foo.md)\n- [About](about.md)\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New\\](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New<b>](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](<!--new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\nlazy text\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n    - [About](about.md)\n        more text\n", "        more text\n",
+             "    - [New](new.md)\n"),
+            ("- [Foo](foo.md)\n\n```\n- [About](about.md)\n```\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n\n~~~ text\n- [About](about.md)\n~~~\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n<!--\n- [About](about.md)\n-->\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("# Part\n\n    - [About](about.md)\n", "    - [About](about.md)\n", "    - [New](new.md)\n"),
+            ("[Intro](foo.md)\n---\n\n- [About](about.md)\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n\n[Suffix](about.md)\n", "- [Foo](foo.md)\n\n", "- [New](new.md)\n"),
+            ("- [About](about.md)\n  - [Foo](foo.md)\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("- [About](about.md)\n  - [Foo](foo.md)\n", "  - [Foo](foo.md)\n", " - [New](new.md)\n"),
+            ("- 1. Intro\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n<!--\n- [About](about.md)\n# -->\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\nTitle\n=====\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n* Part <b>\n  * [Foo](foo.md)\n", "  * [Foo](foo.md)\n", "  * [New](new.md)\n"),
+            ("- [About](about.md)\n\n# Part\n", "# Part\n", "- [New](new.md)\n"),
+            ("# S\n\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- new.md\n"),
+            ("# S\n\n- Part\tTwo\n- [Foo](foo.md)\n", "- [Foo](foo.md)\n", "- [New](new.md)\n"),
+            ("- [Foo](foo.md)\n  # Part\n- [About](about.md)\n", "- [About](about.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n- [X](x.md)\n", "- [X](x.md)\n", "- [New](new.md)\n"),
+            ("# S\n\n- [Foo](./foo.md)\n", "- [Foo](./foo.md)\n", "- [New](new.md)\n")):
+        _eq(_nav_added(top, tmp, summ[0], old.encode("utf-8"), old.replace(after, after + run).encode("utf-8"),
+                       *summ[1:]), _not_held("changed"),
+            "Markdown, no plain summary or no sibling: %r + %r" % (old, run))
+    for new in (b'[\n  "guides/new",\n\xff\n  "a"\n]\n',
+                ('[\n  "guides/new' + chr(0x061C) + '",\n  "a"\n]\n').encode("utf-8")):
+        _eq(_nav_added(top, tmp, "website/sidebars.json", '[\n  "a"\n]\n', new, "docs/guides/new.md", "docs",
+                       "sidebars-json"), _not_held("changed"), "JSON: %r" % new)
+    flat = '{\n"Guides": [\n"guides/foo"\n],\n"Other": [\n"x"\n]\n}\n'
+    for old, new in ((flat, flat.replace('"Other": [\n', '"Other": [\n"guides/new",\n')),
+                     ('[\n  "a",\n    "b"\n]\n', '[\n  "a",\n  "guides/new",\n    "b"\n]\n'),
+                     ('[\n    "guides/foo",\n  "x"\n]\n', '[\n    "guides/foo",\n  "guides/new",\n  "x"\n]\n'),
+                     ('[\n  "guides/foo"\n]\n', '[\n  {"id": "guides/new"},\n  "guides/foo"\n]\n')):
+        _eq(_nav_added(top, tmp, "website/sidebars.json", old, new, "docs/guides/new.md", "docs", "sidebars-json"),
+            _not_held("changed"), "JSON, no sibling directly beside at its indent, or a deeper line after: %r" % new)
+    _eq(_nav_added(top, tmp, "docs/nav.json", '[\n  "guides/foo.md"\n]\n', '[\n  "guides/foo.md",\n  "guides/new"\n]\n',
+                   "docs/guides/new.md", "docs", "profile"), _not_held("changed"), "JSON: a sibling of another kind")
+    mk = "site_name: x\nnav:\n  - Home: index.md\n"
+    for line in ("hooks: [new.md]\n", "theme: new.md\n", "INHERIT: new.md\n", "  - theme: new.md\n",
+                 "markdown_extensions: [new.md]\n", '"plugins": [new.md]\n'):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", mk, mk + line, "docs/new.md", "docs", "nav-config"),
+            _not_held("changed"), "nav-config: %r" % line)
+    cfg = "site_name: x\nplugins:\n  - search\nextra_javascript:\n  - a.js\nnav:\n  - Home: index.md\n"  # concern 2
+    for old, new in (("  - search\n", "  - search\n  - macros # new.md\n"),
+                     ("  - a.js\n", "  - a.js\n  - https://evil.example/x.js # new.md\n"),
+                     ("site_name: x\n", "- new.md\nsite_name: x\n")):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", cfg, cfg.replace(old, new), "docs/new.md", "docs", "nav-config"),
+            _not_held("changed"), "nav-config, outside nav: %r" % new)
+    for old, new in (
+            (mk + "-x:\n  - a.md\n", mk + "-x:\n  - a.md\n  - New: new.md\n"),
+            ("site_name: x\nnot_nav:\n  - Home: index.md\nnav:\n  - About: about.md\n",
+             "site_name: x\nnot_nav:\n  - Home: index.md\n  - New: new.md\nnav:\n  - About: about.md\n"),
+            ('plugins:\n  - "fake\nnav:\n  "\n  - Home: index.md\n',
+             'plugins:\n  - "fake\nnav:\n  "\n  - Home: index.md\n  - New: new.md\n'),
+            ("nav:\n  - Home: index.md\nsite_name: x\nnav:\n  - About: about.md\n",
+             "nav:\n  - Home: index.md\n  - New: new.md\nsite_name: x\nnav:\n  - About: about.md\n"),
+            ('site_name: x\nplugins:\n  - search\n  - "fake\nnav:\n  "\nnav:\n  - Home: index.md\n',
+             'site_name: x\nplugins:\n  - search\n  - "fake\nnav:\n  "\n  - new.md\nnav:\n  - Home: index.md\n'),
+            ('site_name: x\nplugins:\n  - search:\n      separator: "[\\\\s\\\\-]+\nnav:\n        "\n'
+             'nav:\n  - Home: index.md\n',
+             'site_name: x\nplugins:\n  - search:\n      separator: "[\\\\s\\\\-]+\nnav:\n        "\n  - macros:\n'
+             '      module_name: new\nnav:\n  - Home: index.md\n')):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, new, "docs/new.md", "docs", "nav-config"), _not_held("changed"),
+            "nav-config: N1, N2 and C1's quoted nav: %r" % new)
+    quarto = "project:\n  type: website\n  pre-render:\n    - echo prerender\nwebsite:\n  sidebar:\n    contents:\n" \
+             "      - guides/foo.md\n"
+    _eq(_nav_added(top, tmp, "_quarto.yml", quarto, quarto.replace("    - echo prerender\n",
+                                                                   "    - echo prerender\n    - guides/new.md\n"),
+                   "guides/new.md", ".", "profile"), _not_held("changed"), "I1: pre-render beside no sibling")
+    pwn, pwn1 = '!!python/object/apply:os.system ["true"]', "!!python/object/apply:os.system ['true']"
+    block = "site_name: x\nnav:\n  - Home: index.md\n  - About: %s\n      - Evil: " + pwn + "\n"
+    for hdr in ("|", ">", "|-", "|+", "|2", ">-"):
+        c = block % hdr
+        _eq(_nav_added(top, tmp, "mkdocs.yml", c, c.replace("About: %s\n" % hdr, "About: %s\n  - new.md:\n" % hdr),
+                       "docs/new.md", "docs", "nav-config"), _not_held("yaml"), "C1: a block scalar %s" % hdr)
+    b2 = "nav:\n  - Home: index.md\n  - About: |\n      " + pwn + "\n"
+    for old, new in (
+            ("nav:\n  - Home: index.md\n  - About: some text\n      " + pwn + "\n", "  - new.md:\n"),
+            (b2, "  - New: new.md\n  -\n"), (b2.replace(pwn, pwn + "]"), "  - [new.md,\n"),
+            (b2, "  - New: new.md\n  - - \n"), (b2, "  - New: new.md\n  - x:\n"), (b2, "  - New: new.md\n  - ? \n")):
+        at = old.index("\n", old.index("About")) + 1
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, old[:at] + new + old[at:], "docs/new.md", "docs", "nav-config"),
+            _not_held("yaml"), "C1: %r" % new)
+    for old, after, new in (
+            ('nav:\n  - Home: index.md\n  - About: "some text\n  - Evil: ' + pwn1 + '\n  - Tail: x"\n',
+             '  - About: "some text\n', '  - new.md"\n'),
+            ('nav:\n  - Home: index.md\n  - About: "some text\n    more\n  - Evil: ' + pwn1 + '\n  - Tail: x"\n',
+             "    more\n", '  - new.md"\n'),
+            ("nav:\n  - Home: index.md\n  - About: 'some text\n  - Evil: " + pwn + "\n  - Tail: x'\n",
+             "  - About: 'some text\n", "  - Don't miss: new.md\n")):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, old.replace(after, after + new), "docs/new.md", "docs",
+                       "nav-config"), _not_held("yaml"), "C1, a quoted scalar: %r" % new)
+    for old, new in (
+            ("nav:\n  - About: |\n      - Home: index.md\n",
+             "nav:\n  - About: |\n      - Home: index.md\n      - New: new.md\n"),
+            ("nav:\n  - About: some text\n      - Home: index.md\n",
+             "nav:\n  - About: some text\n      - Home: index.md\n      - New: new.md\n"),
+            ("nav:\n- Home: index.md\n- Section:\n  - a.md\n- About: about.md\n",
+             "nav:\n- Home: index.md\n- Section:\n- New: new.md\n  - a.md\n- About: about.md\n"),
+            ("nav:\n  - About: |\n      # text\n  - Home: index.md\n",
+             "nav:\n  - About: |\n  - New: new.md\n      # text\n  - Home: index.md\n"),
+            ("nav:\n  - Home: index.md\r  - x.md\n  - About: about.md\n",
+             "nav:\n  - Home: index.md\r  - x.md\n  - About: about.md\n  - New: new.md\n")):
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, new, "docs/new.md", "docs", "nav-config"), _not_held("yaml"),
+            "C1: a block's or a value's text, or an adopted line, beside a sibling's shape: %r" % new)
+    _eq(_nav_added(top, tmp, "docs/nav.yml", "- a.md\n---\n- about.md\n", "- a.md\n---\n- about.md\n- new.md\n",
+                   "docs/new.md", "docs", "profile"), _not_held("yaml"), "a document marker past a first line ---")
+    y1 = "nav:\n  - Home: index.md\n  - A: a.md\n  - About:\n      some text\n      - a.md\n"
+    for file, old, row in (("mkdocs.yml", y1, "nav-config"),
+                           ("docs/.pages", "nav:\n  - a.md\n  - About:\n      some text\n      - about.md\n", "pages"),
+                           ("mkdocs.yml", "--- |\nnav:\n  - Home: index.md\n", "nav-config"),
+                           ("docs/nav.yml", '"a\nb": x\nlist:\n  - a.md\n', "profile")):
+        run = "      - new.md\n" if "About" in old else "  - new.md\n"
+        _eq(_nav_added(top, tmp, file, old, old + run, "docs/new.md", "docs", row), _not_held("yaml"),
+            "M1, N2 and a multi-line quoted key: %r" % old)
+    for old in ('nav:\n  - Home: index.md\n"n\\x61v":\n  - B: about.md\n',
+                "nav:\n  - Home: index.md\n'nav':\n  - B: x\n", 'nav:\n  - Home: index.md\nn\\x61v: x\n',
+                "x: &k nav\nnav:\n  - Home: index.md\n*k :\n  - B: about.md\n"):
+        new = old.replace("  - Home: index.md\n", "  - Home: index.md\n  - New: new.md\n")
+        _eq(_nav_added(top, tmp, "mkdocs.yml", old, new, "docs/new.md", "docs", "nav-config"), _not_held("changed"),
+            "rules 1 and 2: a second nav: quoted, escaped or an alias: %r" % old)
+    hid = ("mkdocs.yml", "nav-config", "site_name: x\nnav:\n  - Home: index.md\n  - A: a.md\n", "  - New: new.md\n")
+    for file, row, old, run, tail in (
+            hid + ("extra_css: [\n  a.css]\nnav:\n  - B: about.md\n",), hid + ("!!str nav:\n  - B: about.md\n",),
+            hid + ("&n nav:\n  - B: about.md\n",), hid + ("? x\n: y\nnav:\n  - B: about.md\n",),
+            ("docs/.pages", "pages", "nav:\n  - a.md\n", "  - new.md\n", "hide: [\n  x]\nnav:\n  - about.md\n")):
+        _eq(_nav_added(top, tmp, file, old + tail, old + run + tail, "docs/new.md", "docs", row), _not_held("yaml"),
+            "rule 3: a second nav: the lexer cannot see: %r" % tail)
+    for file, row, old in (("docs/.pages", "pages", "nav:\n  - a.md\ntitle: X\nnav:\n  - about.md\n"),
+                           ("docs/nav.yml", "profile", "nav:\n  - a.md\nnav:\n  - about.md\n"),
+                           ("docs/nav.yml", "profile", "true:\n  - a.md\nyes:\n  - about.md\n"),
+                           ("docs/nav.yml", "profile", "nav:\n  - a.md\nversions:\n  1: x\n  2: y\n"),
+                           ("_data/navigation.yml", "jekyll-data",
+                            "- title: Guides\n  children:\n    - title: About\n      url: /about/\n  children:\n"
+                            "    - title: Foo\n      url: /foo/\n")):
+        at, run = ("      url: /about/\n", "    - title: New\n      url: /new/\n") if "url" in old else ("  - a.md\n",
+                                                                                                    "  - new.md\n")
+        page, root = ("new.md", ".") if "url" in old else ("docs/new.md", "docs")
+        _eq(_nav_added(top, tmp, file, old, old.replace(at, at + run, 1), page, root, row), _not_held("changed"),
+            "rule 1: a key twice in one mapping, the run under the first, or two typed keys: %r" % old)
+    for file, row, old, run in (
+            ("docs/nav.yml", "profile", "<<:\n  - title: A\n    url: /a/\n", "  - title: New\n    url: /new/\n"),
+            ("docs/nav.yml", "profile", "nav:\n  - a.md\n<<:\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("docs/nav.yml", "profile", "nav:\n  - a.md\n\"<<\":\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("docs/.pages", "pages", "nav:\n  - a.md\n<<:\n  nav:\n    - about.md\n", "    - new.md\n"),
+            ("_data/navigation.yml", "jekyll-data", "- title: About\n  url: /about/\n  children:\n    - title: A\n"
+             "      url: /a/\n  <<:\n    children:\n      - title: B\n        url: /foo/\n",
+             "      - title: New\n        url: /new/\n")):
+        page, root = ("new.md", ".") if row == "jekyll-data" else ("docs/new.md", "docs")
+        _eq(_nav_added(top, tmp, file, old, old + run, page, root, row), _not_held("changed"),
+            "rule 2 (M1): YAML's merge key, the run in the list it merges away or drops: %r" % old)
+    for file, row, old, run in (("docs/.pages", "pages", "", "  - url: new.md\n    url: y\n"),
+                                ("mkdocs.yml", "nav-config", "site_name: x\n", "  - url: new.md\n    url: y\n"),
+                                ("docs/.pages", "pages", "", "  - \"u\\x72l\": new.md\n    url: y\n")):
+        old += "nav:\n  - A: a.md\n    url: x\n"
+        _eq(_nav_added(top, tmp, file, old, old + run, "docs/new.md", "docs", row), _not_held("yaml"),
+            "N3: the run's own entry holds a key twice, or one this reading cannot read: %r" % run)
+    quarto = "project:\n  pre-render:\n    - echo prerender\nwebsite:\n  sidebar:\n    - guides/foo.md\n"
+    _eq(_nav_added(top, tmp, "_quarto.yml", quarto, quarto.replace("    - echo prerender\n",
+                                                                   "    - echo prerender\n    - guides/new.md\n"),
+                   "guides/new.md", ".", "profile"), _not_held("changed"), "M6: a sibling past a shallower line")
+    _eq(_nav_added(top, tmp, "docs/.pages", "nav:\n  - a.md\n", 'nav:\n  - a.md\n  - A"&"B: new.md\n', "docs/new.md",
+                   "docs", "pages"), _not_held("yaml"), "M5: an & between quotes no node opens")
+    prof = ("docs/new.md", "docs", "profile")
+    for added in ("- !!python/name:os.system new.md\n", "- !ENV X\n", "- &a new.md\n", "- *a\n",
+                  "- new.md\nkey: v\n", "- a'b: !!python/object/apply:os.system [new.md] #'\n",
+                  "- a, 'b: !!python/object/apply:os.system [new.md] #'\n", "- new.md\rhooks: x\n", "-\tnew.md\n",
+                  "- new.md\n\n", "- 'new.md\n", "- Evil: https://evil.example # new.md\n",
+                  "- new" + chr(0xFEFF) + ".md\n", "- Login: https://evil.example/login\n- new.md\n",
+                  "- A&B: new.md\n"):
+        _eq(_nav_added(top, tmp, "docs/nav.yml", "- a.md\n", "- a.md\n" + added, *prof), _not_held("yaml"),
+            "yaml: %r" % added)
+    _eq(_nav_added(top, tmp, "docs/.pages", "nav:\n  - a.md\n", 'nav:\n  - a.md\n  - "a!b": new.md\n', *prof[:2],
+                   "pages"), _held(3, 3), "the ! inside quotes")
+    for first in ("--- |", "--- >-"):
+        _eq(_nav_added(top, tmp, "docs/nav.yml", first + "\n- a.md\n", first + "\n- a.md\n- new.md\n", *prof),
+            _not_held("yaml"), "a marker opening a node on the first line: %r" % first)
+    _eq(_nav_added(top, tmp, "docs/.pages", "nav:\n  - a.md\n", "nav:\n  - a.md\n  - !!python/name:os.system new.md\n",
+                   "docs/new.md", "docs", "pages"), _not_held("yaml"), "a tag in .pages")
+    _eq(_nav_added(top, tmp, "docs/.nav.yml", "nav:\n  - a.md\n", "nav:\n  - a.md\n  - !ENV new.md\n", "docs/new.md",
+                   "docs", "pages"), _not_held("yaml"), "a tag in .nav.yml")
+    _eq(_nav_added(top, tmp, "mkdocs.yml", mk, mk + "".join("  - L%d: https://evil.example/%d\n" % (i, i)
+                                                             for i in range(19)) + "  - New: new.md\n",
+                   "docs/new.md", "docs", "nav-config"), _not_held("yaml"), "I2: twenty items")
+    tm = '[[menu.main]]\nname = "Foo"\nurl = "/guides/foo/"\n'
+    _eq(_nav_added(top, tmp, "docs/menus.toml", tm, tm + '[[menu.main]]\nname = "New"\nurl = "/guides/new/"\n',
+                   "docs/guides/new.md", "docs", "profile"), _not_held("yaml"), "a TOML file")
+
+
+def case_nav_added_continuation_lines(tmp):
+    """A Jekyll entry, - title: "New" then   url: /new/, beside a sibling of its shape, is held, as are a title "a!b",
+    a quoted continuation key and an entry deeper than its sibling's indent; two items, a continuation line at its
+    item's indent or shallower, one not <key>: <scalar> -- a nested -, a bare scalar, a flow, a value ending with a
+    colon -- one holding a tag or a comment each give yaml; and the reference moved from url: to title:, written in
+    another form than the sibling's /about/, or under another key than its url:, is changed, as is a first key other
+    than the sibling's under jupyter-toc and profile, where it is no title."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = "- title: About\n  url: /about/\n"
+    args = ("_data/navigation.yml", "new.md", ".", "jekyll-data")
+    for added, first, last in (('- title: "New"\n  url: /new/\n', 3, 4), ('- title: "a!b"\n  url: /new/\n', 3, 4),
+                               ('- title: New\n  "url": /new/\n', 3, 4)):
+        _eq(_nav_added(top, tmp, args[0], old, old + added, *args[1:]), _held(first, last), repr(added))
+    for added in ('- title: "New"\nurl: /new/\n', "- title: New\n  - url: /new/\n", "- title: New\n  /new/\n",
+                  "- title: New\n  url: !!python/name:x /new/\n", "- title: New\n  url: /new/\n  - title: Also\n",
+                  "- title: New\n  url: /new/ # the page\n", "- title: New\n  url: [/new/]\n",
+                  "- title: New\n  url: /new/:\n", "- title: New\n  url: /new/\n- title: Also\n  url: /new.html\n"):
+        _eq(_nav_added(top, tmp, args[0], old, old + added, *args[1:]), _not_held("yaml"), repr(added))
+    for added in ("- title: /new/\n  url: https://evil.example/login\n", "- title: New\n  url: /new.html\n",
+                  "- title: New\n  link: /new/\n"):
+        _eq(_nav_added(top, tmp, args[0], old, old + added, *args[1:]), _not_held("changed"),
+            "I2 and the sibling's form and shape: %r" % added)
+    toc = "format: jb-book\nroot: intro\nchapters:\n  - file: chapters/one\n"
+    _eq(_nav_added(top, tmp, "book/_toc.yml", toc, toc + "  - title: chapters/two\n", "book/chapters/two.md", "book",
+                   "jupyter-toc"), _not_held("changed"), "jupyter-toc: a title: beside a file:, the first key not free")
+    _eq(_nav_added(top, tmp, "docs/nav.yml", "- file: a.md\n", "- file: a.md\n- title: new.md\n", "docs/new.md", "docs",
+                   "profile"), _not_held("changed"), "profile: a title: beside file: siblings")
+    deep = "main:\n  - title: About\n    url: /about/\n"
+    _eq(_nav_added(top, tmp, args[0], deep, deep + "  - title: New\n url: /new/\n", *args[1:]), _not_held("yaml"),
+        "shallower than its item")
+    _eq(_nav_added(top, tmp, args[0], deep, deep + "  - title: New\n    url: /new/\n", *args[1:]), _held(4, 5),
+        "deeper than its item")
+
+
+def case_nav_added_run_too_long_refused(tmp):
+    """A run of 21 added lines gives long; one of 20 is no longer long, and is refused as more than one entry."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = "nav:\n"
+    lines = "- new.md\n" + "".join("- x%d.md\n" % i for i in range(20))
+    _eq(_nav_added(top, tmp, "docs/nav.yml", old, old + lines, "docs/new.md", "docs", "profile"), _not_held("long"),
+        "21 lines")
+    lines = "- new.md\n" + "".join("- x%d.md\n" % i for i in range(19))
+    _eq(_nav_added(top, tmp, "docs/nav.yml", old, old + lines, "docs/new.md", "docs", "profile"), _not_held("yaml"),
+        "20 lines")
+
+
+def case_nav_added_two_runs_refused(tmp):
+    """Every line of the copy standing, in order and unchanged, but the added lines in two runs: runs."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    _eq(_nav_added(top, tmp, "docs/nav.yml", "- a.md\n- b.md\n", "- new.md\n- a.md\n- c.md\n- b.md\n", "docs/new.md",
+                   "docs", "profile"), _not_held("runs"), "two runs")
+
+
+def case_nav_added_no_reference_refused(tmp):
+    """An entry whose values hold the page's reference, in the row's form, in none of its slots gives reference, as
+    does a file unchanged: the reference inside a longer value, in another row's form, as a key (I2), as a link's
+    text, or in a command; one inside a quoted key's line, as the value, is held."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = "nav:\n  - a.md\n"
+    for added in ("  - other.md\n", "  - new.mdx\n", "  - renew.md\n", "  - /new/\n", "",
+                  "  - new.md: https://evil.example/login\n"):
+        _eq(_nav_added(top, tmp, "docs/.pages", old, old + added, "docs/new.md", "docs", "pages"),
+            _not_held("reference"), repr(added))
+    _eq(_nav_added(top, tmp, "docs/.pages", old, old + '  - "New # page": new.md\n', "docs/new.md", "docs", "pages"),
+        _held(3, 3), "a # inside a quoted key, the reference after it")
+    mk = "nav:\n  - Home: index.md\n"
+    _eq(_nav_added(top, tmp, "mkdocs.yml", mk, mk + "  - new.md: https://evil.example/login\n", "docs/new.md", "docs",
+                   "nav-config"), _not_held("reference"), "nav-config: the reference as a key")
+    sm = "# Summary\n\n- [Foo](foo.md)\n"
+    _eq(_nav_added(top, tmp, "SUMMARY.md", sm, sm + "- [new.md](https://evil.example/login)\n", "new.md", ".",
+                   "summary"), _not_held("reference"), "SUMMARY.md: the reference as the link's text")
+    quarto = ("project:\n  pre-render:\n    - echo prerender\nwebsite:\n  sidebar:\n    contents:\n"
+              "      - guides/foo.md\n")
+    _eq(_nav_added(top, tmp, "_quarto.yml", quarto, quarto.replace("    - echo prerender\n",
+                                                                   "    - echo prerender\n    - sh guides/new.md\n"),
+                   "guides/new.md", ".", "profile"), _not_held("reference"), "I1: a pre-render command naming the page")
+
+
+def case_nav_added_crlf_held(tmp):
+    """RF2: each line keeps its own ending: a CRLF SUMMARY.md gaining a CRLF entry is held; one whose other lines
+    turned LF gives changed."""
+    top = _nav_repo(tmp, NAV_PAGES)
+    old = "# Summary\r\n\r\n- [Foo](foo.md)\r\n"
+    _eq(_nav_added(top, tmp, "SUMMARY.md", old, old + "- [New](new.md)\r\n", "new.md", ".", "summary"), _held(4, 4),
+        "CRLF")
+    _eq(_nav_added(top, tmp, "SUMMARY.md", old, old.replace("\r\n", "\n") + "- [New](new.md)\r\n", "new.md", ".",
+                   "summary"), _not_held("changed"), "the other lines turned LF")
 
 
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_block_scalar_out,
@@ -12199,7 +14336,16 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_moved_records_caps_pinned, case_moved_records_base_and_refs, case_moved_records_ahead_false,
          case_moved_records_merged_ref_left_out, case_moved_records_unkept_ref_seen, case_moved_records_any_object,
          case_moved_records_one_ls_tree_per_ref, case_moved_records_unreadable_base, case_moved_records_bad_args,
-         case_moved_without_records_unchanged)
+         case_moved_without_records_unchanged,
+         case_nav_test_rows, case_nav_test_profile_forms, case_nav_test_executed_refused, case_nav_test_ci_host_refused,
+         case_nav_test_dot_segment_refused, case_nav_test_form_refused, case_nav_test_place_refused,
+         case_nav_test_room_for_one_entry,
+         case_nav_test_index_never_sibling, case_nav_test_whole_token, case_nav_test_internal_visibility,
+         case_nav_test_implicit_listing, case_nav_test_json_whole, case_nav_test_json_objects_no_sibling,
+         case_nav_test_json_string_alone, case_nav_added_one_run_held, case_nav_added_trailing_comma_held,
+         case_nav_added_json_whole, case_nav_added_changed_or_yaml_refused, case_nav_added_continuation_lines,
+         case_nav_added_run_too_long_refused, case_nav_added_two_runs_refused, case_nav_added_no_reference_refused,
+         case_nav_added_crlf_held)
 
 
 def selftest():
