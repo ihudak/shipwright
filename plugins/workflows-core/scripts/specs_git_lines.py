@@ -417,7 +417,12 @@ SOURCE_NAMES = {"srg": "specs-repo-git.md", "addressing": "addressing.md", "hygi
 # The lines a tail call prints (specs_git_tail.py), each the exact text of one line of the reference its id's prefix
 # names in TAIL_SOURCES, its <…> placeholders and […] segments as that source writes them; tail_pins() finds each one
 # there. A call prints only these and T's env.changed; every other outcome is a field of its JSON.
-TAIL_T = {}
+TAIL_T = {
+    # feedback-emission §5 and §6 emit-auto: tail feedback's line for an emit-auto call with no entry to write.
+    "fb.no-signal": "no plugin-facing signal — nothing persisted",
+    # feedback-emission §2 tier 2's notice, printed where tail feedback wrote the unfiled file.
+    "fb.unfiled": "unfiled — move under the PRD dir if it belongs to one.",
+}
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}

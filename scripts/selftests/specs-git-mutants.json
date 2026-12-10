@@ -942,5 +942,21 @@
     "old": "    if data.get(\"misrooted\"):",
     "new": "    if data.get(\"misrooted\") and _misrooted(ctx, []) is None:",
     "fails": "tl_input_misrooted: with a record, the input's misrooted leaves the record"
+  },
+  {
+    "id": "tf_dedupe_auto",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if eid in ids:  # already logged, so this auto entry is skipped",
+    "new": "            if False:  # already logged, so this auto entry is skipped",
+    "fails": "tf_dedupe_auto:"
+  },
+  {
+    "id": "tf_epic_parent",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    return os.path.dirname(path) if level == \"epic\" else path",
+    "new": "    return path",
+    "fails": "tf_tier1_epic:"
   }
 ]

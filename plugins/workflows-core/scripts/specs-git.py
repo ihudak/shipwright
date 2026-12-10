@@ -33,6 +33,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> land --default-ref <ref> --drop-held <sha7>
   specs-git.py --specs <root> snapshot
   specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
+  specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --selftest [--group <name>]...
 
 redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
@@ -78,7 +79,11 @@ tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, th
 file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
 outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
 that names no record, it records nothing and runs all the same. It runs session-hygiene §7's environment check before
-any write into the specs repository, and makes every such write through that module's _write_entry.
+any write into the specs repository, and makes every such write through that module's _write_entry. tail feedback is
+feedback-emission's writer for each of its five entry points, its input naming the entry point and the entries the run
+composed: it walks that reference's §2 ladder, a file it cannot read or write giving way to the next, skips or
+renumbers each entry by its §3 id rule, and appends the rest, creating the file with its §1 frontmatter; for emit-block
+it records no member.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
@@ -5826,17 +5831,28 @@ def land_cli(a):
                                                   "reason": stuck["refused"]["reason"], "path": stuck["refused"]["path"]})
 
 
+def _git_config(root, name):
+    """git -C <root> config <name>'s value, or None where it is unset, empty, or git fails there, or where <root> is
+    no directory: git -C "" would read the working directory's repository instead."""
+    if not root or not os.path.isdir(root):
+        return None
+    r = sb.git(root, "config", name, check=False)
+    return (sb.text(r) or None) if r.returncode == 0 else None
+
+
 def _tail_host():
     """What specs_git_tail.member needs of this script (PD11), handed over so that the module imports nothing from it
     and a test can pass a fake: the state and lines modules; env_line, gate, carrier (_carrier) and redact_text;
     redact_env_line (_redact_env_line) and env_values (_values), the form two Environment: lines compare in and the
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
-    here (HERE); not_run (NotRun); and key_re (KEY_RE)."""
+    here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); and folder_kinds, addressing §2's three
+    folder kind prefixes (FOLDER_KINDS)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
                                  redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
                                  today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
-                                 not_run=NotRun, key_re=KEY_RE)
+                                 not_run=NotRun, key_re=KEY_RE, git_config=_git_config,
+                                 folder_kinds=tuple(FOLDER_KINDS.values()))
 
 
 def tail_cli(a):

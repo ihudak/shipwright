@@ -5,16 +5,16 @@ entry, the resume pointer, and the commit, which is specs-git.py's end. A tail p
 kind of stop runs, in that order; the census, docs/superpowers/specs/2026-12-09-tail-g1-census.md, fixes the set, and
 this table is its one definition. SCRIPTED names, for each command, the members it runs through this script, and
 missing() the members a stop's profile required that its run made no call for. CALLS maps each call to the member it
-records; BUILT holds the calls this module runs.
+records, save that tail feedback for emit-block records none (PD4); BUILT holds the calls this module runs.
 
 member() is the one entry point. It refuses, as a usage error and before anything is written, a call it cannot run:
 an unknown call or command, a stamp that is no started stamp, or an input that is not what the call takes
-(_validate). Where the record the call's --started names stands (state.find), it records the attempt there before
-the environment check and any other write, so a call that then fails still counts as made; runs the environment check
-(_environment), which can make the call report-only; runs the call; and records its outcome, done or failed, last. A
-call records nothing where no session id is set, where no --started is given -- <command>.json can be another run's --
-or where the stamp names no record, and runs all the same. Past its usage checks and the attempt, nothing raises: a
-failure is the error member returns.
+(_validate). Where the call records a member and the record its --started names stands (state.find), it records the
+attempt there before the environment check and any other write, so a call that then fails still counts as made; runs
+the environment check (_environment), which can make the call report-only; runs the call; and records the member's
+outcome, done or failed, last. A call records nothing where no session id is set, where no --started is given --
+<command>.json can be another run's -- or where the stamp names no record, and runs all the same. Past its usage
+checks and the attempt, nothing raises: a failure is the error member returns.
 
 Every write into the specs repository goes through _write_entry, which refuses a path whose real path is not under
 the repository's, and every other file under ~/.claude/ -- the cost checkpoint and the deferred-cost file -- through
@@ -24,11 +24,12 @@ write, which follow-ups to offer and the user's answer to the preview, the point
 passes it in its input; this module guesses none of it.
 
 It imports nothing from specs-git.py, which hands member() a host (specs-git.py's _tail_host): its state and lines
-modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run and key_re.
-Python standard library only; loaded by specs-git.py only for the tail subcommand.
+modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run, key_re,
+git_config and folder_kinds. Python standard library only; loaded by specs-git.py only for the tail subcommand.
 """
 
 import os
+import re
 import tempfile
 
 MEMBERS = ("maintenance", "feedback", "followups", "cost", "resume", "commit")
@@ -44,7 +45,8 @@ PROFILES = {
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
 SCRIPTED = {}
 
-# Call -> the member it records; None for a call that records none.
+# Call -> the member it records; None for a call that records none. tail feedback for emit-block records none either
+# (PD4), which member() reads off its input (_member_of).
 CALLS = {
     "maintenance": "maintenance",
     "feedback": "feedback",
@@ -57,18 +59,36 @@ CALLS = {
 }
 
 # The calls member() runs; any other call of CALLS is a usage error naming it, once its input passes.
-BUILT = frozenset({"maintenance"})
+BUILT = frozenset({"maintenance", "feedback"})
 
 # The input keys every call but maintenance and skip-cost takes, each required (True) or optional (False).
 COMMON = {"key": True, "folder": True, "level": False, "source": True, "plugin_version": True, "misrooted": False,
           "misrooted_notice": False}
 TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost"))
 # Each call's own input keys beyond the common ones, required (True) or optional (False).
-OWN = {"maintenance": {"agent": False}}
+OWN = {"maintenance": {"agent": False},
+       "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False}}
 AGENTS = ("impl-maintenance", "defect-reporter")
 LEVELS = ("brd", "prd", "epic")
 SOURCES = ("specs", "directory", "none")
 MODES = ("append", "create", "replace", "delete")
+VERSION_RE = re.compile(r"[A-Za-z0-9.+_-]+")  # plugin_version, which an entry writes into a field of its own
+
+# feedback-emission §6's five entry points, each with the origin §1 gives its entries.
+ORIGINS = {"emit-auto": "auto", "emit-bugs": "auto", "emit-block": "auto", "emit-manual": "manual",
+           "emit-prompt": "prompt"}
+# feedback-emission §1's category vocabulary and impacts, which tf_vocab holds to the reference.
+CATEGORIES = ("missing-capability", "wrong-output", "ambiguous-prompt", "missing-reference-doc", "model-routing",
+              "manual-workaround", "false-positive", "docs-ux", "environment-defect", "unfollowed-rule", "other")
+IMPACTS = ("blocker", "friction", "polish")
+# feedback-emission §2 tier 2's documentation branch: the runs it names.
+DOCS_COMMANDS = ("/docs-init", "/docs-audit", "/docs-write", "/docs-verify", "/docs-capture", "/docs-brand",
+                 "/document")
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # an entry's short slug, kebab-case (feedback-emission §1.1)
+SEGMENT_RE = re.compile(r"[A-Za-z0-9._-]+")  # docs_repo_slug and repo_slug: one path segment
+ENTRY_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} — ")  # feedback-emission §1's entry header
+YAML_FENCE_RE = re.compile(r"(`{3,})[ \t]*yaml[ \t]*")
+ID_LINE_RE = re.compile(r"id:[ \t]*(['\"]?)([^\s'\"#]+)\1[ \t]*(?:#.*)?")
 
 
 def _usage(host, text):
@@ -78,11 +98,11 @@ def _usage(host, text):
 def member(host, call, specs, command, started, data):
     """The one entry point: <call> for the run of <command> in this session, on <specs> (SPECS_PATH as set, "" for
     unset), its record the one <started> names (None: no record), <data> its input. A usage error is raised, before
-    anything is written, as host.not_run; then the attempt {at, outcome: started, call} is saved in the record, the
-    environment check runs, the call runs, and its outcome, done or failed, is saved last. Returns {call, member,
-    recorded, report_only, reason, paths, print, error} and the call's own fields; from the attempt on, never raises:
-    a failure is error, and the outcome failed. Exit 2 only before the first write: a usage error, or a record the
-    attempt could not be saved in."""
+    anything is written, as host.not_run; then, where the call records a member (_member_of), the attempt {at,
+    outcome: started, call} is saved in the record, the environment check runs, the call runs, and the member's
+    outcome, done or failed, is saved last. Returns {call, member, recorded, report_only, reason, paths, print,
+    error} and the call's own fields; from the attempt on, never raises: a failure is error, and the outcome failed.
+    Exit 2 only before the first write: a usage error, or a record the attempt could not be saved in."""
     state = host.state
     if call not in CALLS:
         raise _usage(host, "tail takes one of: %s, got %s" % (", ".join(CALLS), call))
@@ -94,7 +114,7 @@ def member(host, call, specs, command, started, data):
     if call not in BUILT:
         raise _usage(host, "tail %s is not built yet" % call)
     ctx = _context(host, specs, command, started)
-    name = CALLS[call]
+    name = _member_of(call, data)
     out = {"call": call, "member": name, "recorded": False, "report_only": False, "reason": None, "paths": [],
            "print": ctx["print"], "error": None}
     if name is not None and ctx["rec"] is not None:
@@ -116,6 +136,14 @@ def member(host, call, specs, command, started, data):
             except Exception:  # the attempt stands, so the call still counts as made
                 pass
     return out
+
+
+def _member_of(call, data):
+    """The member <call> records, None for none: CALLS[call], save that tail feedback for emit-block records none
+    (PD4) -- it fires mid-run, at a halt, and counting it would hide a tail's dropped emit-auto."""
+    if call == "feedback" and data.get("entry") == "emit-block":
+        return None
+    return CALLS[call]
 
 
 def missing(rec, command, profile):
@@ -146,9 +174,9 @@ def _validate(host, call, specs, data):
     key of addressing §1's grammar or null; folder, a path absolute or relative to <specs>, or null, kept as its real
     path, which must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there, the
     PRD directory prd_dir gives; level, brd, prd, epic or null, required where folder is set; source, specs,
-    directory or none; plugin_version, a string; misrooted, a boolean, false where absent; misrooted_notice, a list
-    of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
-    defect-reporter."""
+    directory or none; plugin_version, a version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted,
+    a boolean, false where absent; misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone,
+    impl-maintenance or defect-reporter; feedback takes its own keys too (_feedback_input)."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
@@ -163,6 +191,8 @@ def _validate(host, call, specs, data):
         raise _usage(host, "agent is one of %s, got %r" % (", ".join(AGENTS), out["agent"]))
     if call in TAKES_COMMON:
         out.update(_common(host, specs, out))
+    if call == "feedback":
+        out.update(_feedback_input(host, out))
     return out
 
 
@@ -179,8 +209,9 @@ def _common(host, specs, data):
         raise _usage(host, "level is required where folder is set")
     if data["source"] not in SOURCES:
         raise _usage(host, "source is one of %s, got %r" % (", ".join(SOURCES), data["source"]))
-    if not isinstance(data["plugin_version"], str) or not data["plugin_version"]:
-        raise _usage(host, "plugin_version is a string, got %r" % (data["plugin_version"],))
+    if not (isinstance(data["plugin_version"], str) and VERSION_RE.fullmatch(data["plugin_version"])):
+        raise _usage(host, "plugin_version is a version, of letters, digits, '.', '+', '_' and '-', got %r"
+                     % (data["plugin_version"],))
     misrooted = data.get("misrooted", False)
     if not isinstance(misrooted, bool):
         raise _usage(host, "misrooted is true or false, got %r" % (misrooted,))
@@ -197,6 +228,69 @@ def _common(host, specs, data):
         if level == "epic" and not os.path.dirname(folder).startswith(under):  # no PRD folder above it (prd_dir)
             raise _usage(host, "folder %s is at level epic with no folder above it under %s" % (folder, under))
     return {"folder": folder, "level": level, "misrooted": misrooted, "misrooted_notice": list(notice)}
+
+
+def _feedback_input(host, data):
+    """tail feedback's own keys of <data> checked (_validate), with their defaults: entry, one of ORIGINS; command,
+    the entries' command: field, /<name>, or n/a on emit-manual and emit-prompt, null (the --command) where absent;
+    docs_repo_slug and repo_slug, each one path segment of letters, digits, '.', '_' and '-' that is not dots alone,
+    null where absent; entries, a list -- of exactly one on emit-block -- each an object holding category
+    (feedback-emission §1's vocabulary, CATEGORIES), impact (IMPACTS; optional on emit-block, which writes blocker),
+    slug (kebab-case), friction and suggested_improvement, and, on emit-prompt alone, user_prompt and resolution;
+    each of those four a string holding text that encodes as UTF-8, returned with its CRLF ends made LF and its
+    surrounding whitespace dropped. The run has redacted every one of them (feedback-emission §1.1); nothing here
+    redacts."""
+    entry = data["entry"]
+    if entry not in ORIGINS:
+        raise _usage(host, "entry is one of %s, got %r" % (", ".join(ORIGINS), entry))
+    named = entry in ("emit-manual", "emit-prompt")  # whose command may be n/a (feedback-emission §6)
+    command = data.get("command")
+    if command is not None and not (isinstance(command, str) and (host.state.COMMAND_RE.fullmatch(command)
+                                                                  or (named and command == "n/a"))):
+        raise _usage(host, "command is /<name>%s, got %r" % (", or n/a" if named else "", command))
+    for k in ("docs_repo_slug", "repo_slug"):
+        v = data.get(k)
+        if v is not None and not (isinstance(v, str) and SEGMENT_RE.fullmatch(v) and v.strip(".")):
+            raise _usage(host, "%s is one path segment of letters, digits, '.', '_' and '-', not dots alone, or null, "
+                               "got %r" % (k, v))
+    items = data["entries"]
+    if not isinstance(items, list):
+        raise _usage(host, "entries is a list, got %r" % (items,))
+    if entry == "emit-block" and len(items) != 1:
+        raise _usage(host, "emit-block takes one entry, got %d" % len(items))
+    prose = ("friction", "suggested_improvement") + (("user_prompt", "resolution") if entry == "emit-prompt" else ())
+    keys = ("category", "impact", "slug") + prose
+    entries = []
+    for n, item in enumerate(items, 1):
+        if not isinstance(item, dict):
+            raise _usage(host, "entry %d of entries is an object, got %r" % (n, item))
+        for k in sorted(item):
+            if k not in keys:
+                raise _usage(host, "entry %d takes no key %s" % (n, k))
+        for k in keys:
+            if k not in item and not (k == "impact" and entry == "emit-block"):
+                raise _usage(host, "entry %d lacks %s" % (n, k))
+        if item["category"] not in CATEGORIES:
+            raise _usage(host, "entry %d's category is one of feedback-emission §1's, got %r" % (n, item["category"]))
+        if "impact" in item and item["impact"] not in IMPACTS:
+            raise _usage(host, "entry %d's impact is one of %s, got %r" % (n, ", ".join(IMPACTS), item["impact"]))
+        if not (isinstance(item["slug"], str) and SLUG_RE.fullmatch(item["slug"])):
+            raise _usage(host, "entry %d's slug is kebab-case, got %r" % (n, item["slug"]))
+        for k in prose:
+            if not (isinstance(item[k], str) and item[k].strip() and _utf8(item[k])):
+                raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, got %r" % (n, k, item[k]))
+        entries.append(dict(item, **{k: item[k].replace("\r\n", "\n").strip() for k in prose}))
+    return {"command": command, "docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug"),
+            "entries": entries}
+
+
+def _utf8(text):
+    """Whether <text> encodes as UTF-8: a lone surrogate, which a JSON \\u escape can carry, does not."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _context(host, specs, command, started):
@@ -289,7 +383,201 @@ def _maintenance(ctx, data):
     return {"agent": data.get("agent")}
 
 
-_RUN = {"maintenance": _maintenance}
+def _feedback(ctx, data):
+    """tail feedback: feedback-emission's writer, for every entry point of its §6, of the entries the run composed
+    and redacted. emit-bugs drops each polish entry; emit-block writes its one entry with impact blocker. With no
+    entry left it writes nothing, and on emit-auto prints fb.no-signal. Report-only, it writes nothing. Else it walks
+    the ladder (_ladder), and at each file in turn reads the ids its entries hold (_ids), resolves each entry's id
+    against them (_resolve), and appends the entries not skipped -- creating the file, §1's frontmatter first, where
+    none stands -- through _write_entry, in the file's own line ends: a read or a write that fails drops to the next
+    file, and past the last the call is report-only, as §2's tier 4 is. Where it wrote the unfiled file, it prints
+    fb.unfiled. Returns path (the file holding the entries, else null), tier (prd, documentation, security, unfiled
+    or report-only; null where no entry was left and the call was not report-only), entries ({id, outcome} each, in
+    order: outcome written or skipped -- or, on a call that ended report-only, report-only, save an auto entry this
+    call repeats, skipped), rendered (each entry as rendered, the text a report-only run prints), failed ({path,
+    error} of each file whose read or write failed), and paths (the file written, if any)."""
+    host, entry = ctx["host"], data["entry"]
+    origin, key, day = ORIGINS[entry], data["key"], host.today()
+    command = data["command"] or ctx["command"]
+    items = data["entries"]
+    if entry == "emit-bugs":
+        items = [e for e in items if e["impact"] != "polish"]
+    elif entry == "emit-block":
+        items = [dict(items[0], impact="blocker")]
+    out = {"path": None, "tier": "report-only" if ctx["report_only"] else None, "entries": [], "rendered": [],
+           "failed": [], "paths": []}
+    if not items:
+        if entry == "emit-auto":
+            ctx["print"].append(host.lines.fill("fb.no-signal", {}))
+        return out
+    author = host.git_config(ctx["specs"], "user.email")
+    author = author if author and "\n" not in author and "\r" not in author else "unknown"
+    stem = "%s-%s-" % (key or "NOKEY", origin if command == "n/a" else command[1:])
+
+    def rendered(resolved):
+        return [_render(day, command, data["plugin_version"], origin, author, eid, e)
+                for (eid, _), e in zip(resolved, items)]
+
+    if not ctx["report_only"]:
+        prd = prd_dir(ctx["specs"], data["folder"], data["level"])
+        prd = prd if prd is not None and os.path.isdir(prd) else None
+        for tier, rel in _ladder(ctx, data, key, prd, day):
+            text, why = _read(ctx, rel)
+            if why is not None:
+                out["failed"].append({"path": _target(ctx, rel)[0], "error": why})
+                continue
+            resolved = _resolve(stem, origin, items, _ids(text or ""))
+            shown = rendered(resolved)
+            done = dict(out, path=_target(ctx, rel)[0], tier=tier, rendered=shown,
+                        entries=[{"id": eid, "outcome": outcome} for eid, outcome in resolved])
+            new = [t for t, (_, outcome) in zip(shown, resolved) if outcome == "written"]
+            if not new:
+                return done
+            norm = (text or "").replace("\r\n", "\n")
+            if not norm:  # no file, or an empty one: feedback-emission §1's frontmatter first
+                head = _front(host, key, prd, day) + "\n"
+            else:  # one blank line between the file's last entry and the first appended
+                head = "" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n"
+            body = head + "\n".join(new)
+            if text and "\r\n" in text:  # appended in the file's own line ends
+                body = body.replace("\n", "\r\n")
+            w = _write_entry(ctx, rel, tuple(eid for eid, outcome in resolved if outcome == "written"), body,
+                             "create" if text is None else "append")
+            if w["ok"]:
+                if tier == "unfiled":
+                    ctx["print"].append(host.lines.fill("fb.unfiled", {}))
+                return dict(done, path=w["path"], paths=[w["path"]])
+            out["failed"].append({"path": w["path"], "error": w["error"]})
+    resolved = [(eid, "report-only" if outcome == "written" else outcome)
+                for eid, outcome in _resolve(stem, origin, items, set())]
+    return dict(out, tier="report-only", rendered=rendered(resolved),
+                entries=[{"id": eid, "outcome": outcome} for eid, outcome in resolved])
+
+
+def _ladder(ctx, data, key, prd, day):
+    """feedback-emission §2's files for the call, in the order its ladder tries them, each (tier, its path relative to
+    SPECS_PATH): tier 1, <PRD-dir>/dev-workflows/<key>-feedback.md, where the run holds a key and <prd>, its PRD
+    directory (prd_dir), stands; then tier 2's documentation branch, documentation/<docs_repo_slug>/dev-workflows/
+    feedback/<date>.md, where the --command is one of DOCS_COMMANDS and docs_repo_slug is set -- the run passing it
+    only where that branch takes the run, /docs-brand on its standalone path and /document in direct mode among
+    them; its security branch, security/<repo_slug>/dev-workflows/feedback/<date>.md, where the --command is /scan,
+    the run holds no key and repo_slug is set; and the unfiled file, dev-workflows-feedback/<key, else the date>.md,
+    always last. The ladder reads SPECS_PATH and never source: tier 3, a passed directory, is not built (PD7)."""
+    tiers = []
+    if key is not None and prd is not None:
+        path = os.path.join(prd, "dev-workflows", key + "-feedback.md")
+        tiers.append(("prd", os.path.relpath(path, os.path.realpath(ctx["specs"]))))
+    if ctx["command"] in DOCS_COMMANDS and data["docs_repo_slug"] is not None:
+        tiers.append(("documentation",
+                      "documentation/%s/dev-workflows/feedback/%s.md" % (data["docs_repo_slug"], day)))
+    if ctx["command"] == "/scan" and key is None and data["repo_slug"] is not None:
+        tiers.append(("security", "security/%s/dev-workflows/feedback/%s.md" % (data["repo_slug"], day)))
+    tiers.append(("unfiled", "dev-workflows-feedback/%s.md" % (key or day)))
+    return tiers
+
+
+def _read(ctx, path):
+    """The text of <path>, resolved as the seam resolves it (_target), its bytes as UTF-8 with a surrogate-escaped
+    byte for any other and its line ends kept: (text, None); (None, None) where no file stands there; (None, why)
+    where it lies outside SPECS_PATH or cannot be read, which the ladder takes as a failed write."""
+    target, why = _target(ctx, path)
+    if why is not None:
+        return None, why
+    try:
+        with open(target, encoding="utf-8", errors="surrogateescape", newline="") as fh:
+            return fh.read(), None
+    except FileNotFoundError:
+        return None, None
+    except OSError as e:
+        return None, "%s: %s" % (e.strerror or type(e).__name__, target)
+
+
+def _ids(text):
+    """The ids the entries of <text> hold (feedback-emission §3): each id: line inside the fenced yaml block that
+    opens an entry -- the first line that is not blank after the entry's header (ENTRY_HEAD_RE), opening a fence whose
+    info string is yaml -- up to the fence's close or the next header. An id: line anywhere else, in an entry's prose
+    or in a fence after its first, holds no id. Line ends LF or CRLF."""
+    lines = [line[:-1] if line.endswith("\r") else line for line in text.split("\n")]
+    ids, i = set(), 0
+    while i < len(lines):
+        if not ENTRY_HEAD_RE.match(lines[i]):
+            i += 1
+            continue
+        i += 1
+        while i < len(lines) and not lines[i].strip():
+            i += 1
+        fence = YAML_FENCE_RE.fullmatch(lines[i]) if i < len(lines) else None
+        if fence is None:
+            continue
+        close = re.compile(r"`{%d,}[ \t]*" % len(fence.group(1)))
+        i += 1
+        while i < len(lines) and not close.fullmatch(lines[i]) and not ENTRY_HEAD_RE.match(lines[i]):
+            found = ID_LINE_RE.fullmatch(lines[i])
+            if found:
+                ids.add(found.group(2))
+            i += 1
+    return ids
+
+
+def _resolve(stem, origin, items, ids):
+    """[(id, outcome)] of each of <items>, in order (feedback-emission §3): its id <stem> and its slug, tested
+    against <ids>, the ids its file holds, which this extends with each id it gives. An auto (<origin>) entry whose id
+    is there, or was given earlier in the call, is skipped; a manual or prompt entry whose id is taken takes the first
+    of -2, -3, ... that is free; every entry not skipped is written."""
+    resolved = []
+    for e in items:
+        eid = stem + e["slug"]
+        if origin == "auto":
+            if eid in ids:  # already logged, so this auto entry is skipped
+                resolved.append((eid, "skipped"))
+                continue
+        else:
+            base, n = eid, 2
+            while eid in ids:
+                eid, n = "%s-%d" % (base, n), n + 1
+        ids.add(eid)
+        resolved.append((eid, "written"))
+    return resolved
+
+
+def _front(host, key, prd, day):
+    """feedback-emission §1's file frontmatter: type dev-workflows-feedback; prd, the run's key, else n/a; slug
+    (_file_slug)."""
+    return "---\ntype: dev-workflows-feedback\nprd: %s\nslug: %s\n---\n" % (key or "n/a",
+                                                                             _file_slug(host, key, prd, day))
+
+
+def _file_slug(host, key, prd, day):
+    """feedback-emission §1's slug: the name of <prd>, the run's PRD directory, with a leading <KIND>-<key>- or
+    <key>- removed, <KIND> one of addressing §2's three folder kinds and <key> the key the run holds, else the key the
+    directory's carrier holds -- an Epic run's PRD directory carries its PRD's key -- and never one read out of the
+    name; the whole name where neither begins it; and the date <day> where the run holds no key or no PRD directory
+    stands."""
+    if key is None or prd is None:
+        return day
+    name = os.path.basename(prd)
+    carried = host.carrier(prd)
+    for k in [key] + ([carried[1]] if carried and carried[1] != key else []):
+        for prefix in ["%s-%s-" % (kind, k) for kind in host.folder_kinds] + [k + "-"]:
+            if name.startswith(prefix) and len(name) > len(prefix):
+                return name[len(prefix):]
+    return name
+
+
+def _render(day, command, version, origin, author, eid, e):
+    """One entry as feedback-emission §1's example writes it: its header ## <day> — <command> — <category>; the
+    fenced yaml block of §1's eight fields, in its order; the Friction and Suggested improvement paragraphs; and, on a
+    prompt entry, User prompt and Resolution."""
+    text = ("## %s — %s — %s\n\n```yaml\nid: %s\ndate: %s\ncommand: %s\nplugin_version: %s\norigin: %s\nauthor: %s\n"
+            "category: %s\nimpact: %s\n```\n\n**Friction:** %s\n\n**Suggested improvement:** %s\n"
+            % (day, command, e["category"], eid, day, command, version, origin, author, e["category"], e["impact"],
+               e["friction"], e["suggested_improvement"]))
+    if "user_prompt" in e:
+        text += "\n**User prompt:** %s\n\n**Resolution:** %s\n" % (e["user_prompt"], e["resolution"])
+    return text
+
+
+_RUN = {"maintenance": _maintenance, "feedback": _feedback}
 
 
 def _apply(target, text, mode):
@@ -298,8 +586,13 @@ def _apply(target, text, mode):
     temporary file beside it and os.replace, keeping the file's mode or, where none stands, giving create's
     (_kept_mode) (replace), or <target> removed (delete); the directories above it made where missing, save on a
     delete. The text is written as UTF-8, a surrogate-escaped byte as the byte it stands for, and its line ends as it
-    holds them. {ok, path, error}, error the OSError's reason and <target>; a replace that fails leaves the file as it
-    stood."""
+    holds them; a text UTF-8 cannot write, a lone surrogate in it, is refused before anything is made or opened.
+    {ok, path, error}, error the OSError's reason and <target>; a replace that fails leaves the file as it stood."""
+    if mode != "delete":
+        try:
+            text.encode("utf-8", "surrogateescape")
+        except UnicodeEncodeError:
+            return {"ok": False, "path": target, "error": "not writable as UTF-8: %s" % target}
     try:
         if mode == "delete":
             os.remove(target)
@@ -341,29 +634,41 @@ def _kept_mode(target):
 
 def _write_entry(ctx, path, entry_id, text, mode):
     """The seam (TAIL-G1 §6.7): every write into the specs repository. <path>, absolute or relative to ctx's specs,
-    is written by <mode>, as _apply takes it; <entry_id> names the entry written (None for a whole file).
+    is written by <mode>, as _apply takes it; <entry_id> names the entry written, a tuple of ids where <text> holds
+    several entries, None for a whole file.
     MIDRUN-LATEWRITE's record of which run wrote which entry belongs here; TAIL-G1 records nothing per entry. Refused,
-    nothing written, where the call is report-only, where SPECS_PATH is unset, or where <path>'s real path, every
-    symlink on it followed, is not under SPECS_PATH's. {ok, path, error}, path absolute and normalised where
-    SPECS_PATH is set."""
+    nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
+    on it followed, is not under SPECS_PATH's, or, by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path
+    absolute and normalised where SPECS_PATH is set."""
     if mode not in MODES:
         raise ValueError("_write_entry: mode %r" % (mode,))
-    specs = ctx["specs"]
-    target = os.path.abspath(os.path.join(specs, path)) if specs else path
+    target, why = _target(ctx, path)
     if ctx["report_only"]:
         return {"ok": False, "path": target, "error": "report-only (%s)" % ctx["reason"]}
+    if why is not None:
+        return {"ok": False, "path": target, "error": why}
+    return _apply(target, text, mode)
+
+
+def _target(ctx, path):
+    """<path>, absolute or relative to ctx's specs, as the seam resolves it: (its absolute, normalised path, None) --
+    <path> as given where SPECS_PATH is unset -- or (that path, why) where SPECS_PATH is unset, or where its real
+    path, every symlink on it followed, is not under SPECS_PATH's."""
+    specs = ctx["specs"]
     if not specs:
-        return {"ok": False, "path": target, "error": "SPECS_PATH is unset"}
+        return path, "SPECS_PATH is unset"
+    target = os.path.abspath(os.path.join(specs, path))
     root = os.path.realpath(specs)
     if not os.path.realpath(target).startswith(root + os.sep):
-        return {"ok": False, "path": target, "error": "not under %s" % root}
-    return _apply(target, text, mode)
+        return target, "not under %s" % root
+    return target, None
 
 
 def _write_local(path, text, mode):
     """The writer of every file under ~/.claude/ but the run's state record, which the state module writes -- the cost
     checkpoint and the deferred-cost file, outside every repository: <path>, absolute, written by <mode>, as _apply
-    takes it. Refused, nothing written, where its real path is not under ~/.claude/'s. {ok, path, error}."""
+    takes it. Refused, nothing written, where its real path is not under ~/.claude/'s, or, by _apply, where UTF-8
+    cannot write <text>. {ok, path, error}."""
     if mode not in MODES:
         raise ValueError("_write_local: mode %r" % (mode,))
     root = os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude"))
