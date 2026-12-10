@@ -42,6 +42,8 @@ M = maintenance (`impl-maintenance`, or `defect-reporter` under `--skip-feedback
 
 **A member a route runs only under a condition** (the environment comparison's *Stop*, `--skip-costs`, `misrooted`) still counts as run. Report-only is the member's own business (`specs-repo-git` §4's refusal tail).
 
+**A finished run whose `close-run` `close` exits 9** has a row of its own in each command that keeps a run folder. That row describes only what comes after the finished run's members, which have already run by then: nothing, since the terminal commit never runs (`workflows-core:run-folder` `close-run` step 2). Its Members column is `—`, followed in brackets by the finished run's members, and its profile is `none`, because `end` is never called.
+
 ## dev-workflows
 
 Measured at `6ad3e4975`. The six command files are byte-identical at `af9b4d270`, where the method's worked example was taken (`git diff --stat af9b4d270 6ad3e4975 -- plugins/dev-workflows/commands` prints nothing), so the worked example's line numbers still hold; its rows are re-derived below, with the own actions it left out added. No command of this plugin cedes: `cedes` matches no line of any of the six.
@@ -68,7 +70,7 @@ Measured at `6ad3e4975`. The six command files are byte-identical at `af9b4d270`
 | Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
 |---|---|---|---|---|---|
 | `/implement` | finished keyed run | M F U C R E | Phase 4's clearing of its handoff files (`run-state.py set files …`) before M; Agents 1–3 dispatched beside M; Phase 4.5's specs handoff, Phase 4.6's code-repo handoff (with the session-branch `commit`, `lift` and `put-back` where they apply), Phase 4.7's implementation record and Phase 5's report between F and U; `run-state.py remove` between R and E | `full` | implement.md:1385, 1394, 1459, 1474, 1494, 1510, 1548, 1581, 1682, 1711, 1734, 1740, 1742 |
-| `/implement` | finished direct run (`mode: direct`) | M F U C E | as the keyed run, save Phase 4.7, which a direct run skips; `run-state.py remove` between C and E. The resume pointer is written on keyed runs only. | `no-resume` | implement.md:1552, 1734, 1740, 1742 |
+| `/implement` | finished direct run (`mode: direct`) | M F U C E today (R not called) | as the keyed run, save Phase 4.7, which a direct run skips; `run-state.py remove` between C and E. **A difference batch 2 removes:** `/implement` direct mode never calls the pointer step today (it writes the pointer on keyed runs only), and PD3 requires the call. Called with nothing to write, as `/scan`'s keyless run already calls R, it runs M F U C R E. | `full` | implement.md:1552, 1734, 1740, 1742 |
 | `/implement` | a stop before the preflight: the address — none given, `invalid`, `ambiguous`, `misrooted`, `misnamed`, `absent`, or on a resume a folder other than the earlier run's `unit_folder` — the session-model gate, the stopped-run question's *Cancel* or its `peek`, the specs-repository test (`IMPLEMENT_IN_SPECS_REPO`, a keyed run's), a token's checks, the no-description stop, the design-doc guard, or a run flag (`RUN_FLAGS_BAD_MODEL`, `RUN_FLAGS_MODEL_UNAVAILABLE`) | C E (`end --no-preflight`) | none: no run-state file of its own, so no removal, and no session-branch `put-back` before the preflight | `refusal` | implement.md:16, 22, 84, 89, 167 |
 | `/implement` | a stop after the preflight and before the run holds a run-state file of its own: Phase 0's (`IMPLEMENT_BRD_NOT_SLICED`, `IMPLEMENT_NEEDS_SPEC`, `IMPLEMENT_SPEC_NOT_HANDED_OFF`, `IMPLEMENT_NEEDS_DESIGN`, `IMPLEMENT_DESIGN_NOT_HANDED_OFF`, `IMPLEMENT_LINEAGE_FAILED`, `IMPLEMENT_UPSTREAM_STALE`, a folder it cannot place, `branch-check`'s, `require-on-main`'s stopping states, an `unmerged` ARD, the lineage *Stop*, the picker's and the built-unit question's *Cancel*, *Split into Epics first*) and Phase 1's (its multi-component questions); on a resume, each before step 9's `init --resume` — step 4's run-environment *Stop* (under `specs_git: misrooted`), step 5's unproven state or *Cancel*, step 7's gate, step 9's chain exits | C E | §8.3's `put-back` before C, in session-branch mode where *Resuming* step 5 lifted the session files again; `emit-block` at a plugin-gap halt | `refusal` | implement.md:16, 91, 92, 94, 113 |
 | `/implement` | a stop once the run holds its own run-state file that runs no Phase 4.6: Phase 1.4's own stops, Phase 1.7's escalations, Phase 2A's and Phase 2B's *Cancel* and *Stop*, Pre-Phase 3.5's *Cancel*, a snapshot that fails twice before the run's first edit, the run-state file's exit `4` met after an edit, and every other ending answer | C E | §8.3's `put-back` before C where `session_branch_lift` is `true` (none on exit `4`); `run-state.py remove` between C and E | `refusal` | implement.md:16, 624, 628, 632, 634, 1528, 1740 |
@@ -109,7 +111,7 @@ Measured at `6ad3e4975`. The six command files are byte-identical at `af9b4d270`
 
 ### `/upgrade`
 
-`/upgrade` runs no U, C or R on any route: it emits no cost entry, and it writes no `resume.md` (`session-hygiene` §1's skip list). By PD2 its finished run is `full` and its stops `refusal`.
+`/upgrade` runs no U, C or R on any route: it emits no cost entry, and it writes no `resume.md` (`session-hygiene` §1's skip list). By PD2 its finished run is `full` and its stops `refusal`. A stop's tail is E alone, yet its profile is `refusal` (C E): `/upgrade` never runs C, so step 10's `commit-artifacts` is the whole of its refusal tail (upgrade.md:28).
 
 | Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
 |---|---|---|---|---|---|
@@ -125,7 +127,7 @@ Measured at `6ad3e4975`. The six command files are byte-identical at `af9b4d270`
 
 ### `/vuln`
 
-`/vuln` runs no U, C or R on any route: it emits no cost entry, and it writes no `resume.md` (`session-hygiene` §1's skip list). By PD2 its finished run is `full` and its stops `refusal`.
+`/vuln` runs no U, C or R on any route: it emits no cost entry, and it writes no `resume.md` (`session-hygiene` §1's skip list). By PD2 its finished run is `full` and its stops `refusal`. A stop's tail is E alone, yet its profile is `refusal` (C E): `/vuln` never runs C, so Step 4's terminal `commit-artifacts` is the whole of its refusal tail (vuln.md:22).
 
 | Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
 |---|---|---|---|---|---|
