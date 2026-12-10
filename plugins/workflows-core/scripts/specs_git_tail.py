@@ -10,17 +10,18 @@ records; BUILT holds the calls this module runs.
 member() is the one entry point. It refuses, as a usage error and before anything is written, a call it cannot run:
 an unknown call or command, a stamp that is no started stamp, or an input that is not what the call takes
 (_validate). Where the record the call's --started names stands (state.find), it records the attempt there before
-the environment check and any write, so a call that then fails still counts as made; runs the environment check
+the environment check and any other write, so a call that then fails still counts as made; runs the environment check
 (_environment), which can make the call report-only; runs the call; and records its outcome, done or failed, last. A
 call records nothing where no session id is set, where no --started is given -- <command>.json can be another run's --
 or where the stamp names no record, and runs all the same. Past its usage checks and the attempt, nothing raises: a
 failure is the error member returns.
 
 Every write into the specs repository goes through _write_entry, which refuses a path whose real path is not under
-the repository's, and every write under ~/.claude/ through _write_local; both write through _apply, which nothing
-else calls. The run keeps what only it knows -- the maintenance report, which feedback entries to write, which
-follow-ups to offer and the user's answer to the preview, the pointer's body, the cost labels -- and passes it in
-its input; this module guesses none of it.
+the repository's, and every other file under ~/.claude/ -- the cost checkpoint and the deferred-cost file -- through
+_write_local; both write through _apply, which nothing else calls. The run's state record is written through the
+state module (host.state). The run keeps what only it knows -- the maintenance report, which feedback entries to
+write, which follow-ups to offer and the user's answer to the preview, the pointer's body, the cost labels -- and
+passes it in its input; this module guesses none of it.
 
 It imports nothing from specs-git.py, which hands member() a host (specs-git.py's _tail_host): its state and lines
 modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run and key_re.
@@ -130,7 +131,7 @@ def missing(rec, command, profile):
 def prd_dir(specs, folder, level):
     """The PRD directory of the folder the run resolved (PD6): <folder> at level brd or prd, the folder above it at
     level epic, as feedback-emission §2's tier 1 places it; a relative <folder> is taken under <specs>. None where
-    <folder> or <level> is None."""
+    <folder> or <level> is None. On a folder _validate passed, never specifications/ itself."""
     if folder is None or level is None:
         return None
     if level not in LEVELS:
@@ -143,9 +144,10 @@ def _validate(host, call, specs, data):
     """<data>, <call>'s input, checked (PD10) and returned as a copy holding each optional key's default: an unknown
     key, a missing required key or a wrong type is a usage error. A call in TAKES_COMMON takes COMMON's keys: key, a
     key of addressing §1's grammar or null; folder, a path absolute or relative to <specs>, or null, kept as its real
-    path, which must lie under realpath(<specs>)/specifications/ (PD6); level, brd, prd, epic or null, required where
-    folder is set; source, specs, directory or none; plugin_version, a string; misrooted, a boolean, false where
-    absent; misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
+    path, which must lie under realpath(<specs>)/specifications/ (PD6), and at level epic below a folder there, the
+    PRD directory prd_dir gives; level, brd, prd, epic or null, required where folder is set; source, specs,
+    directory or none; plugin_version, a string; misrooted, a boolean, false where absent; misrooted_notice, a list
+    of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
     defect-reporter."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
@@ -192,6 +194,8 @@ def _common(host, specs, data):
         folder = os.path.realpath(os.path.join(specs, folder))
         if not folder.startswith(under):
             raise _usage(host, "folder %s is not under %s" % (folder, under))
+        if level == "epic" and not os.path.dirname(folder).startswith(under):  # no PRD folder above it (prd_dir)
+            raise _usage(host, "folder %s is at level epic with no folder above it under %s" % (folder, under))
     return {"folder": folder, "level": level, "misrooted": misrooted, "misrooted_notice": list(notice)}
 
 
@@ -237,28 +241,30 @@ def _put_member(rec, name, entry):
 
 
 def _misrooted(ctx, notice):
-    """specs_git: misrooted and <notice> saved in the run's record, so later calls and end act on it (PD16)."""
+    """specs_git: misrooted and <notice> saved in the run's record, so later calls and end act on it: the environment
+    check's own finding of a changed Environment: line (PD16)."""
     _save(ctx, lambda rec: rec.update(specs_git="misrooted", misrooted_notice=list(notice)))
 
 
 def _environment(ctx, data):
-    """session-hygiene §7's environment check, before any write (PD16), setting ctx's report_only and reason. Where
-    the record stands: its specs_git misrooted; else the input's misrooted, saved there with its notice; else an
-    Environment: line that differs, whole and in _redact_env_line's form, from the one the run's start recorded --
-    the env.changed notice printed, and saved there with specs_git misrooted, so it is printed once a run -- each
-    reason misrooted. Where none stands: the input's misrooted (misrooted). Then SPECS_PATH unset (unset), not a
-    directory or not writable (unwritable); then, where no record a start made stands -- none, or one only declined
-    wrote, which holds no placement test, as end reads it -- gate's misrooted (misrooted). specs_git: blocked changes
-    nothing here: the files are written, and end refuses the commit."""
+    """session-hygiene §7's environment check, before any write into the specs repository (PD16), setting ctx's
+    report_only and reason. The input's misrooted (misrooted), the record left as it stands: the run carries that flag
+    from outside the script, and hands its notice to end on --misrooted-stdin, which a record marked misrooted would
+    keep end from reading. Else, where the record stands: its specs_git misrooted; else an Environment: line that
+    differs, whole and in _redact_env_line's form, from the one the run's start recorded -- the env.changed notice
+    printed, and saved there with specs_git misrooted, so it is printed once a run -- each reason misrooted. Then
+    SPECS_PATH unset (unset), not a directory or not writable (unwritable); then, where no record a start made stands
+    -- none, or one only declined wrote, which holds no placement test, as end reads it -- gate's misrooted
+    (misrooted). specs_git: blocked changes nothing here: the files are written, and end refuses the commit."""
     host, rec, specs = ctx["host"], ctx["rec"], ctx["specs"]
     reason = None
-    if rec is not None:
+    # the run's own flag: its notice goes to end on --misrooted-stdin, so the record stays as it stands
+    if data.get("misrooted"):
+        reason = "misrooted"
+    elif rec is not None:
         recorded = rec.get("env_line")
         if rec.get("specs_git") == "misrooted":
             reason = "misrooted"
-        elif data.get("misrooted"):
-            reason = "misrooted"
-            _misrooted(ctx, [host.redact_text(n) for n in data.get("misrooted_notice") or []])
         elif isinstance(recorded, str) and recorded:
             now = host.env_line(specs)
             if host.redact_env_line(now) != host.redact_env_line(recorded):
@@ -267,8 +273,6 @@ def _environment(ctx, data):
                                                        "<the values printed now>": host.env_values(now)})
                 ctx["print"].append(line)
                 _misrooted(ctx, [line])
-    elif data.get("misrooted"):
-        reason = "misrooted"
     if reason is None and not specs:
         reason = "unset"
     elif reason is None and not (os.path.isdir(specs) and os.access(specs, os.W_OK)):
@@ -291,10 +295,11 @@ _RUN = {"maintenance": _maintenance}
 def _apply(target, text, mode):
     """The one place this module writes a file, called by _write_entry and _write_local alone: <text> appended to
     <target> (append), written whole to <target> where no file stands there (create), or in place of it through a
-    temporary file beside it and os.replace (replace), or <target> removed (delete); the directories above it made
-    where missing, save on a delete. The text is written as UTF-8, a surrogate-escaped byte as the byte it stands
-    for, and its line ends as it holds them. {ok, path, error}, error the OSError's reason and <target>; a replace
-    that fails leaves the file as it stood."""
+    temporary file beside it and os.replace, keeping the file's mode or, where none stands, giving create's
+    (_kept_mode) (replace), or <target> removed (delete); the directories above it made where missing, save on a
+    delete. The text is written as UTF-8, a surrogate-escaped byte as the byte it stands for, and its line ends as it
+    holds them. {ok, path, error}, error the OSError's reason and <target>; a replace that fails leaves the file as it
+    stood."""
     try:
         if mode == "delete":
             os.remove(target)
@@ -306,6 +311,7 @@ def _apply(target, text, mode):
                 try:
                     with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
                         fh.write(text)
+                    os.chmod(tmp, _kept_mode(target))
                     os.replace(tmp, target)
                 except BaseException:
                     try:
@@ -320,6 +326,17 @@ def _apply(target, text, mode):
     except OSError as e:
         return {"ok": False, "path": target, "error": "%s: %s" % (e.strerror or type(e).__name__, target)}
     return {"ok": True, "path": target, "error": None}
+
+
+def _kept_mode(target):
+    """The mode replace gives <target>: the file's own where one stands there, else the one create gives a new file,
+    0o666 less the umask (a temporary file is made 0o600)."""
+    try:
+        return os.stat(target).st_mode & 0o7777
+    except FileNotFoundError:
+        umask = os.umask(0)
+        os.umask(umask)
+        return 0o666 & ~umask
 
 
 def _write_entry(ctx, path, entry_id, text, mode):
@@ -344,9 +361,9 @@ def _write_entry(ctx, path, entry_id, text, mode):
 
 
 def _write_local(path, text, mode):
-    """The one writer under ~/.claude/ -- the cost checkpoint and the deferred-cost file, outside every repository:
-    <path>, absolute, written by <mode>, as _apply takes it. Refused, nothing written, where its real path is not
-    under ~/.claude/'s. {ok, path, error}."""
+    """The writer of every file under ~/.claude/ but the run's state record, which the state module writes -- the cost
+    checkpoint and the deferred-cost file, outside every repository: <path>, absolute, written by <mode>, as _apply
+    takes it. Refused, nothing written, where its real path is not under ~/.claude/'s. {ok, path, error}."""
     if mode not in MODES:
         raise ValueError("_write_local: mode %r" % (mode,))
     root = os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude"))

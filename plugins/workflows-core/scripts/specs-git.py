@@ -78,7 +78,7 @@ tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, th
 file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
 outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
 that names no record, it records nothing and runs all the same. It runs session-hygiene §7's environment check before
-any write, and makes every write into the specs repository through that module's _write_entry.
+any write into the specs repository, and makes every such write through that module's _write_entry.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail

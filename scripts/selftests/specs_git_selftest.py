@@ -14622,6 +14622,27 @@ def selftest(groups=None):
                 got[name] = (ctx["rec"], ctx["report_only"], ctx["reason"])
             check(got["misrooted"] == (None, True, "misrooted") and got["control"] == (None, False, None),
                   "tl_input_misrooted: with no record, the input's misrooted makes the call report-only (%r)" % got)
+            notice = "SPECS_PATH_INSIDE_TREE: a notice the run handed on to its end"
+            r2, env2 = tworld("tl-input-misrooted-rec")
+            started = start_(r2, env2)
+            before = raw(rec_file(env2))
+            with in_env(env2):
+                ctx = tail._context(host, r2.path, CMD, started)
+                tail._environment(ctx, {"misrooted": True, "misrooted_notice": ["another notice"]})
+            kept = raw(rec_file(env2))
+            ended = cli("--specs", r2.path, "end", "--command", CMD, "--misrooted-stdin", "--started", started, env=env2,
+                        stdin=(notice + "\n").encode())
+            check((ctx["report_only"], ctx["reason"]) == (True, "misrooted") and before is not None and kept == before
+                  and ended["_rc"] == 0 and notice in (ended.get("print") or []),
+                  "tl_input_misrooted: with a record, the input's misrooted leaves the record as it stands, and end "
+                  "prints the notice handed to it (%r, %r)" % ((ctx["report_only"], ctx["reason"]), ended))
+            r3, env3 = tworld("tl-input-misrooted-blocked")
+            seed(env3, CMD, specs_git="blocked", guard_block="a guard block")
+            with in_env(env3):
+                ctx = tail._context(host, r3.path, CMD, (record(env3, CMD) or {}).get("started"))
+                tail._environment(ctx, {"misrooted": True})
+            check(ctx["report_only"] is True and (record(env3, CMD) or {}).get("specs_git") == "blocked",
+                  "tl_input_misrooted: with a record, a blocked record stays blocked (%r)" % (record(env3, CMD),))
 
         def report_only_reasons():
             r = new_repo(tmp, "tl-reasons")
@@ -14700,6 +14721,25 @@ def selftest(groups=None):
                            ("replace", True, b"d\n"), ("delete", True, None)]
                   and tail._write_entry(ctx, rel, None, "x", "create")["path"] == os.path.normpath(full),
                   "tl_seam_modes: append, create on a missing file only, replace whole, delete (%r)" % seen)
+            umask = os.umask(0)
+            os.umask(umask)
+            plain = 0o666 & ~umask
+
+            def mode_of(path):
+                return os.stat(path).st_mode & 0o7777
+
+            modes = []
+            tail._write_entry(ctx, rel, None, "e\n", "replace")  # no file stands there: made by replace
+            modes.append(mode_of(full))
+            os.remove(full)
+            tail._write_entry(ctx, rel, None, "f\n", "create")
+            modes.append(mode_of(full))
+            os.chmod(full, 0o755)
+            tail._write_entry(ctx, rel, None, "g\n", "replace")
+            modes.append(mode_of(full))
+            check(modes == [plain, plain, 0o755] and raw(full) == b"g\n",
+                  "tl_seam_modes: replace keeps a file's mode, and makes a new file as create does (%r, want %r)"
+                  % ([oct(m) for m in modes], [oct(plain), oct(plain), oct(0o755)]))
             report = tail._write_entry(dict(ctx, report_only=True, reason="misrooted"), "specifications/g.md", None,
                                        "x\n", "append")
             check(report.get("ok") is False and not os.path.exists(os.path.join(r.path, "specifications", "g.md")),
@@ -14724,7 +14764,7 @@ def selftest(groups=None):
                 for n in ast.walk(top):
                     owner[n] = top.name if isinstance(top, (ast.FunctionDef, ast.AsyncFunctionDef)) else None
             os_writes = {"replace", "remove", "unlink", "rename", "renames", "makedirs", "mkdir", "rmdir", "removedirs",
-                         "symlink", "link", "truncate", "open", "write"}
+                         "symlink", "link", "truncate", "open", "write", "chmod", "chown", "utime"}
             shutil_writes = {"move", "copy", "copy2", "copyfile", "copytree", "rmtree", "copymode", "copystat"}
 
             def write_call(node):
@@ -14848,7 +14888,9 @@ def selftest(groups=None):
                    ("misrooted as a string", dict(COMMON, misrooted="yes")),
                    ("misrooted_notice as a string", dict(COMMON, misrooted_notice="a notice")),
                    ("a folder outside the tree, with SPECS_PATH unset", dict(COMMON, folder="/x", level="prd")),
-                   ("a common key to maintenance", {"key": None}))
+                   ("a common key to maintenance", {"key": None}),
+                   ("an epic folder directly under specifications/",
+                    dict(COMMON, folder="specifications/EPIC-ACME-1-01-y", level="epic")))
             for what, data in bad:
                 specs = "" if "unset" in what else r.path
                 try:
@@ -14860,9 +14902,14 @@ def selftest(groups=None):
                       "tl_input_keys: %s is a usage error (%r)" % (what, said))
             ok = tail._validate(host, call, r.path, dict(COMMON, key="ACME-1", misrooted=True,
                                                          misrooted_notice=["n"]))
+            epic = tail._validate(host, call, r.path, dict(COMMON, folder="specifications/PRD-ACME-1-x/EPIC-ACME-1-01-y",
+                                                           level="epic"))
             check(ok.get("key") == "ACME-1" and ok.get("misrooted") is True and ok.get("misrooted_notice") == ["n"]
-                  and ok.get("folder") is None,
-                  "tl_input_keys: a whole input passes as given (%r)" % (ok,))
+                  and ok.get("folder") is None
+                  and epic.get("folder") == os.path.join(os.path.realpath(r.path), "specifications", "PRD-ACME-1-x",
+                                                         "EPIC-ACME-1-01-y"),
+                  "tl_input_keys: a whole input passes as given, an epic folder under a PRD folder too (%r, %r)"
+                  % (ok, epic))
 
         case("tl_cli_usage", cli_usage)
         case("tl_not_built", not_built)
