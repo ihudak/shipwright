@@ -724,7 +724,8 @@ NAV_DOT_NAMES = (".pages", ".nav.yml")  # the file names F4-D3 test 2 lets open 
 # F4-D3 test 2's names a build, a CI service or a host reads as its configuration or manifest, each matched in any
 # case, whole or followed by a dot and anything (so with any extension); and any name opening mkdocs (mkdocs*.yml, and
 # its .yaml). A CI or host configuration whose name opens with a dot, or which lies under a dot directory, is refused
-# by the dot rule instead; the names here are the ones that open with none. Failing closed costs a hand-added entry.
+# by the dot rule instead; the names here open with none, and no list of them is complete. Failing closed costs a
+# hand-added entry.
 NAV_EXECUTED = ("docusaurus.config", "_config", "book", "hugo", "config", "conf", "package", "pyproject", "cargo",
                 "composer", "deno", "netlify", "vercel", "amplify", "buildspec", "azure-pipelines",
                 "bitbucket-pipelines", "readthedocs", "_quarto", "myst", "_metadata", "antora-playbook",
@@ -4814,8 +4815,8 @@ def _nav_copy(path):
 
 def _nav_executed(rel):
     """F4-D3 test 2: a segment but the last opening with ., a file name opening with . but exactly one of
-    NAV_DOT_NAMES, or a name a build or a host reads as its configuration or manifest -- one opening mkdocs, or one
-    of NAV_EXECUTED whole or followed by a dot -- in any case."""
+    NAV_DOT_NAMES, or a name a build, a CI service or a host reads as its configuration or manifest -- one opening
+    mkdocs, or one of NAV_EXECUTED whole or followed by a dot -- in any case."""
     segs = rel.split("/")
     name = segs[-1]
     if any(seg.startswith(".") for seg in segs[:-1]) or (name.startswith(".") and name not in NAV_DOT_NAMES):
