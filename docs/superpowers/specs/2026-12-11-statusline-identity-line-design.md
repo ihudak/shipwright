@@ -1,6 +1,6 @@
 # The status line's identity line — design
 
-Status: draft for the maintainer, 2026-12-11. Spans two repositories: this one (`workflows-core`'s status line, its refresh hook, their docs, and a new forking guide) and the AI-Container launcher, `ai-containers`, a separate repository with the same maintainer.
+Status: approved by the maintainer, 2026-12-12; the plan is `docs/superpowers/plans/2026-12-12-statusline-identity-line.md`. Spans two repositories: this one (`workflows-core`'s status line, its refresh hook, their docs, and a new forking guide) and the AI-Container launcher, `ai-containers`, a separate repository with the same maintainer.
 
 ## 1. Intent
 
