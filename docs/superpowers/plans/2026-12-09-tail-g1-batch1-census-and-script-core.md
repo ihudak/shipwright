@@ -654,13 +654,13 @@ Each census task commits its section alone: `docs: TAIL-G1 census — <plugin>`.
 - Consumes `missing()`, `PROFILES` and `SCRIPTED` (Task 6).
 - `end(…, profile=None)`.
   - An unknown `--profile` is a usage error, before any write.
-  - The check runs only where `profile` is given, `--started` is given, the record found was made by the script's start (`started_by_script`), and neither `--no-preflight`, `--resume` nor `--superseded` is given.
-  - It loads the tail module there alone, so a copy without it still runs every primitive.
-  - It appends one `end.tail-missing` line per missing member, in profile order, to `run["pre"]`. The lines print before the `Specs repo:` line on every path that prints `run["pre"]`: `_stop`, `finish_end` and the error path.
+  - The check runs only where `profile` is given, `--started` is given, the record found was made by the script's start (`started_by_script`), and neither `--no-preflight` nor `--superseded` is given; `--resume` checks as a first call does (Ruling T12-3).
+  - It loads the tail module only where `--profile` is given, so a copy without it runs every primitive and every end without `--profile`.
+  - It appends one `end.tail-missing` line per missing member, in profile order, to `run["tail_pre"]`, which `_pre()` prints after `run["pre"]` and before the `Specs repo:` line on every path that prints a line (`_stop`, `finish_end`, `_push_step`, `_midrun_kept` and the error path), and alone on the silent no-op (Ruling T12-1).
   - The JSON gains `tail_missing` (a list, `[]` where unchecked).
-- The template, added to `specs-repo-git` §6 inside this paragraph:
+- The template, added to `specs-repo-git` §6 inside this paragraph (its gating sentence per Ruling T12-2):
 
-  > **A member the stop's tail profile runs, and the run never called.** Where `end` is given the stop's profile (`--profile`), it prints, before the `Specs repo:` line, one line for each member that profile runs, that the script runs for this command, and that the run made no call for: `NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.` It is never fatal. A call that failed still counts as made, and an end run by hand prints none.
+  > **A member the stop's tail profile runs, and the run never called.** Where `end` is given the stop's profile (`--profile`), it prints, before the `Specs repo:` line, one line for each member that profile runs, that the script runs for this command, and that the run made no call for: `NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.` It is never fatal. Save on an end with `--no-preflight` or `--superseded`, or without the `--started` of a start the script made, which checks no profile and says nothing about it, every end prints these lines, an end with `--resume` included, and on the silent no-op they are the only lines it prints. A call that failed still counts as made, and an end run by hand prints none.
 
 - [ ] **Step 1: Write the failing checks.** These are in-process `end()` calls on a repository with a start record. `SCRIPTED` is patched through `_load_module("specs_git_tail").SCRIPTED` and restored in a `finally`.
 
@@ -669,7 +669,8 @@ Each census task commits its section alone: `docs: TAIL-G1 census — <plugin>`.
   | `te_names_missing:` | `SCRIPTED["/te-x"] = {"maintenance", "feedback", "cost"}`; the record's `tail` holds `maintenance` and `cost`; `profile="full"`: `tail_missing == ["feedback"]`; the `NOTE: tail member feedback did not run — the full tail runs it, and this run made no call for it.` line comes before the `Specs repo:` line in `print` |
   | `te_attempt_counts:` | `feedback` recorded `failed`: not named |
   | `te_unscripted:` | `feedback` absent from `SCRIPTED`: not named |
-  | `te_quiet:` | no `profile`; `no_preflight`; no `started`; `resume`: `tail_missing == []`, and no `NOTE: tail member` line |
+  | `te_quiet:` | no `profile`; `no_preflight`; no `started`; `superseded`; a record no start of the script made; a `--started` naming no record: `tail_missing == []`, and no `NOTE: tail member` line |
+  | `te_resume:`, `te_silent:`, `te_commit:`, `te_misrooted:`, `te_error_path:` | (review round 1) `--resume` names the missing member; the silent no-op prints the NOTE lines alone; `commit` is never named; the NOTE precedes the misrooted row and the error path's NOT FINISHED line |
   | `te_order:` | two missing members: their lines in profile order |
   | `te_unknown_profile:` | the CLI's `--profile bogus` exits 2 with a usage line, and the record is unchanged |
   | `te_pinned:` | `lines.pins(...)` over the edited reference finds `end.tail-missing` (covered by `l_pins_all`; this check asserts the id is in `T`) |
