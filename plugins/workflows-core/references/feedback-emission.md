@@ -161,7 +161,8 @@ mount / permission) drops to the next tier with the same notice.
   (`-2`, `-3`, …) and warn if one looks near-identical.
 - The file is created from the frontmatter template (§1) on first write.
 - **Attribution:** `author` from `git config user.email` run in the specs repo
-  (best-effort; `unknown` if unset). The *commit* author gives a second,
+  (best-effort; where `$SPECS_PATH` is unset or names no directory, so there is no specs repo, `git config --global
+  user.email`; `unknown` if unset). The *commit* author gives a second,
   authoritative layer once the engineer commits and pushes the specs.
   `plugin_version` is **supplied by the caller** — the version of the plugin whose command ran, read at run time from **that plugin's** `.claude-plugin/plugin.json` (`python3 -c "import json;print(json.load(open('<path>'))['version'])"`), which is exactly what every calling command already passes in. It is **not** resolved here: this reference is read through the loader skill, so a `${CLAUDE_PLUGIN_ROOT}` written *in this file* resolves to the plugin that **ships this reference**, and thirty-one of the thirty-seven callers ship from a sibling (`grep -l 'feedback-emission' plugins/*/commands/*.md`, `workflows-core`'s own six aside) — their entries would silently take `workflows-core`'s version number instead of their own, beside a `command:` naming a command `workflows-core` does not ship — named outright, because every reader of this sentence is in a different plugin from the one it is about.
 

@@ -14779,10 +14779,26 @@ def selftest(groups=None):
                     COMMON, unit_folder="specifications/PRD-ACME-1-x", unit_level="prd",
                     items=[{"line": "a", "folder": "specifications/PRD-ACME-1-x/" + secret, "level": "epic"}])),
                 ("resume body", "resume", dict(COMMON, body=bad)),
+                ("an input key no call takes", "maintenance", {secret: 1}),
+                ("a common call's unknown input key", "resume", dict(COMMON, body="x\n", **{secret: 1})),
+                ("a feedback entry's unknown key", "feedback", dict(COMMON, entry="emit-auto",
+                                                                   entries=[dict(good_entry, **{secret: "x"})])),
+                ("a followups item's unknown key", "followups", dict(COMMON, items=[{"line": "a", secret: 1}])),
+                ("a followups note's unknown key", "followups", dict(COMMON, items=[
+                    {"line": "a", "note": {"heading": "h", "body": "b", secret: 1}}])),
+                ("a followups withdrawal's unknown key", "followups", dict(COMMON, items=[], withdrawals=[
+                    {"line": "a", "suffix": "withdrawn: A-1/[DD#1]", "folder": "specifications/PRD-ACME-1-x",
+                     "level": "prd", secret: 1}])),
+                ("a cost invocation's unknown key", "cost", dict(COMMON, invocation={"skill": "implement", "args": "",
+                                                                                      secret: 1},
+                                                                phase="inferred", role="inferred")),
+                ("a pending file named twice", "cost-relocate", {
+                    "files": ["dev-workflows-cost/pending-SECRETTOK.md"] * 2, "folder": "specifications/PRD-ACME-1-x",
+                    "level": "prd", "key": None}),
             )
             leaked, silent = [], []
             for what, call, data in cases:
-                command = {"cost": "/implement", "cost-defer": "/prompt-grill-me"}.get(call, CMD)
+                command = {"cost": "/implement", "cost-defer": "/prompt-grill-me", "cost-relocate": "/implement"}.get(call, CMD)
                 try:
                     tail._validate(host, call, r.path, data, command)
                     silent.append(what)
@@ -14841,6 +14857,23 @@ def selftest(groups=None):
             check(ok.get("ok") is True and ok2.get("ok") is True and os.path.exists(os.path.join(r.path, b, "fresh.md"))
                   and os.path.exists(os.path.join(r.path, b, "fresh2.md")),
                   "tl_seam_linked: a SPECS_PATH that is itself a link writes, by either path to it (%r, %r)" % (ok, ok2))
+            # The final component too: a link at the file's own place, to a file inside SPECS_PATH, is refused in every
+            # mode, the file it names left as it stood and the link still a link; a dangling one as well.
+            c = "specifications/PRD-L-3-c"
+            r.write(c + "/real.md", "real\n")
+            os.symlink("real.md", os.path.join(r.path, c, "ln.md"))
+            os.symlink("nowhere.md", os.path.join(r.path, c, "dangling.md"))
+            final = {mode: tail._write_entry(ctx, c + "/ln.md", None, "" if mode == "delete" else "w\n", mode)
+                     for mode in ("append", "create", "replace", "delete")}
+            final["create at a dangling link"] = tail._write_entry(ctx, c + "/dangling.md", None, "w\n", "create")
+            final["an absolute path"] = tail._write_entry(ctx, os.path.join(r.path, c, "ln.md"), None, "w\n", "append")
+            check(all(w.get("ok") is False and "a link, not a file" in (w.get("error") or "") for w in final.values())
+                  and raw(os.path.join(r.path, c, "real.md")) == b"real\n"
+                  and os.path.islink(os.path.join(r.path, c, "ln.md"))
+                  and os.path.islink(os.path.join(r.path, c, "dangling.md"))
+                  and not os.path.exists(os.path.join(r.path, c, "nowhere.md")),
+                  "tl_seam_final_link: a link at the file's own place is refused in every mode, \"a link, not a file\", "
+                  "its target and the link left as they stood (%r)" % (final,))
 
         def seam_modes():
             r = new_repo(tmp, "tl-seam")
@@ -15038,7 +15071,7 @@ def selftest(groups=None):
                    ("misrooted_notice as a string", dict(COMMON, misrooted_notice="a notice"), "misrooted_notice"),
                    ("a folder outside the tree, with SPECS_PATH unset", dict(COMMON, folder="/x", level="prd"),
                     "folder "),
-                   ("a common key to maintenance", {"key": None}, "no input key key"),
+                   ("a common key to maintenance", {"key": None}, "no input key but agent"),
                    ("an epic folder directly under specifications/",
                     dict(COMMON, folder="specifications/EPIC-ACME-1-01-y", level="epic"), "folder "))
             for what, data, word in bad:
@@ -15561,6 +15594,50 @@ def selftest(groups=None):
                   "tf_no_session_writes: no session id writes the file and records nothing (%r, %r)" % (got, got2))
             bounded(r, rel, "a call with no session")
 
+        def link():
+            """A link at a ladder file's own place, to a file inside the repository, is refused, read and write alike."""
+            tier1 = PRD_DIR + "/dev-workflows/A-1-feedback.md"
+            unfiled = "dev-workflows-feedback/A-1.md"
+            eid = "A-1-tf-x-registry-timeout"
+            r, env = fworld("tf-link")
+            prd = b"---\nkind: prd\nkey: A-1\n---\n"
+            os.makedirs(at(r, PRD_DIR + "/dev-workflows"))
+            os.symlink("../prd.md", at(r, tier1))
+            got = fb(r, env, dict(KEYED, entry="emit-auto", entries=[ENTRY]))
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "unfiled"
+                  and got.get("path") == at(r, unfiled) and got.get("print") == [lines.fill("fb.unfiled", {})]
+                  and [f.get("path") for f in got.get("failed") or []] == [at(r, tier1)]
+                  and got.get("entries") == [{"id": eid, "outcome": "written"}]
+                  and body(r, PRD_DIR + "/prd.md") == prd and os.path.islink(at(r, tier1))
+                  and b"id: " + eid.encode() + b"\n" in (body(r, unfiled) or b""),
+                  "tf_link: a link at tier 1 to a file in the repository is refused, the target byte-identical, the entry "
+                  "in the unfiled file with its line (%r)" % (got,))
+            bounded(r, unfiled, "the file below a link")
+            r2, env2 = fworld("tf-link-all")
+            os.makedirs(at(r2, PRD_DIR + "/dev-workflows"))
+            os.makedirs(at(r2, "dev-workflows-feedback"))
+            os.symlink("../prd.md", at(r2, tier1))
+            os.symlink("../" + PRD_DIR + "/prd.md", at(r2, unfiled))
+            got, days, _ = dated(lambda: fb(r2, env2, dict(KEYED, entry="emit-auto", entries=[ENTRY])))
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "report-only"
+                  and got.get("path") is None and got.get("paths") == [] and got.get("print") == []
+                  and [f.get("path") for f in got.get("failed") or []] == [at(r2, tier1), at(r2, unfiled)]
+                  and got.get("entries") == [{"id": eid, "outcome": "report-only"}]
+                  and any(got.get("rendered") == [entry(d, eid)] for d in days)
+                  and body(r2, PRD_DIR + "/prd.md") == prd,
+                  "tf_link: every tier a link: the entry stays in the output, nothing written (%r)" % (got,))
+            # The read: a link to another feedback file that holds the entry's id is no dedupe source.
+            r3, env3 = fworld("tf-link-read")
+            os.makedirs(at(r3, PRD_DIR + "/dev-workflows"))
+            os.symlink("other.md", at(r3, tier1))
+            held = front("A-1", "x") + "\n" + entry("2026-01-01", eid)
+            r3.write(PRD_DIR + "/dev-workflows/other.md", held)
+            got = fb(r3, env3, dict(KEYED, entry="emit-auto", entries=[ENTRY]))
+            check(got["_rc"] == 0 and got.get("tier") == "unfiled" and got.get("entries") == [{"id": eid, "outcome": "written"}]
+                  and body(r3, PRD_DIR + "/dev-workflows/other.md") == held.encode()
+                  and [f.get("path") for f in got.get("failed") or []] == [at(r3, tier1)],
+                  "tf_link: a file read through a link is no feedback file: its ids are not this ladder's (%r)" % (got,))
+
         def author():
             r, env = fworld("tf-author")
             r.git("config", "user.email", "dev@example.invalid")
@@ -15571,6 +15648,27 @@ def selftest(groups=None):
                   and "\nauthor: unknown\n" in ((second.get("rendered") or [""])[0]),
                   "tf_author: author is the specs repository's user.email, else unknown (%r, %r)" % (first, second))
             bounded(r, PRD_DIR + "/dev-workflows/A-1-feedback.md", "the author's file")
+            # No specs repository: the global user.email stands in, git's own account of who the user is; the file
+            # is a throwaway one the run names through GIT_CONFIG_GLOBAL, never the real global configuration.
+            cfg = os.path.join(tmp, "tf-author-global.gitconfig")
+            with open(cfg, "w", encoding="utf-8") as fh:
+                fh.write("[user]\n\temail = dev@example.invalid\n")
+            cwd = os.path.join(tmp, "tf-author-cwd")
+            os.makedirs(cwd)
+            unset = fb(r, dict(env, GIT_CONFIG_GLOBAL=cfg), dict(KEYLESS, key="A-1", entry="emit-auto",
+                                                                   entries=[dict(ENTRY, slug="three")]), specs="", cwd=cwd)
+            bare = fb(r, dict(env, GIT_CONFIG_GLOBAL=os.devnull), dict(KEYLESS, key="A-1", entry="emit-auto",
+                                                                        entries=[dict(ENTRY, slug="four")]), specs="",
+                      cwd=cwd)
+            r.git("config", "user.email", "repo@example.invalid")
+            local = fb(r, dict(env, GIT_CONFIG_GLOBAL=cfg), dict(KEYED, entry="emit-auto",
+                                                                   entries=[dict(ENTRY, slug="five")]))
+            check(unset.get("reason") == "unset" and "\nauthor: dev@example.invalid\n" in ((unset.get("rendered") or [""])[0])
+                  and "\nauthor: unknown\n" in ((bare.get("rendered") or [""])[0])
+                  and "\nauthor: repo@example.invalid\n" in ((local.get("rendered") or [""])[0]),
+                  "tf_author_global: with no specs repository the global user.email is the author, else unknown, and "
+                  "the repository's own wins where there is one (%r, %r, %r)"
+                  % (unset.get("rendered"), bare.get("rendered"), local.get("rendered")))
 
         def input_():
             r, env = fworld("tf-input")
@@ -15581,7 +15679,8 @@ def selftest(groups=None):
                    ("an unknown entry point", dict(KEYED, entry="emit-later", entries=[ENTRY]), "entry is one of"),
                    ("entries that are not a list", dict(KEYED, entry="emit-auto", entries=ENTRY), "entries is a list"),
                    ("an entry that is not an object", dict(KEYED, entry="emit-auto", entries=["x"]), "entry 1 "),
-                   ("an unknown entry key", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, why="x")]), "why"),
+                   ("an unknown entry key", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, why="x")]),
+                    "takes no key but category"),
                    ("no friction", dict(KEYED, entry="emit-auto",
                                         entries=[{k: v for k, v in ENTRY.items() if k != "friction"}]),
                     "lacks friction"),
@@ -15667,6 +15766,7 @@ def selftest(groups=None):
         case("tf_report_only", report_only)
         case("tf_write_fails", write_fails)
         case("tf_no_session_writes", no_session_writes)
+        case("tf_link", link)
         case("tf_author", author)
         case("tf_input", input_)
         case("tf_vocab", vocab)
@@ -16132,7 +16232,7 @@ def selftest(groups=None):
                    ("an item that is not an object", dict(KEYED, items=["a"]), "item 1 "),
                    ("an item without its line", dict(KEYED, items=[{"note": {"heading": "h", "body": "b"}}]),
                     "lacks line"),
-                   ("an unknown item key", dict(KEYED, items=[item("a", why="x")]), "why"),
+                   ("an unknown item key", dict(KEYED, items=[item("a", why="x")]), "takes no key but line"),
                    ("a blank line", dict(KEYED, items=[item("  ")]), "item 1's line"),
                    ("a line holding a line feed", dict(KEYED, items=[item("a\n## b")]), "item 1's line"),
                    ("a line holding a carriage return", dict(KEYED, items=[item("a\r- [ ] b")]), "item 1's line"),
@@ -16148,7 +16248,7 @@ def selftest(groups=None):
                    ("a note that is not an object", dict(KEYED, items=[item("a", note="b")]), "item 1's note"),
                    ("a note without its body", dict(KEYED, items=[item("a", note={"heading": "h"})]), "lacks body"),
                    ("an unknown note key", dict(KEYED, items=[item("a", note={"heading": "h", "body": "b", "x": 1})]),
-                    "takes no key x"),
+                    "takes no key but heading, body"),
                    ("a note heading holding a line feed",
                     dict(KEYED, items=[item("a", note={"heading": "h\n- [ ] c", "body": "b"})]), "item 1's note heading"),
                    ("a blank note body", dict(KEYED, items=[item("a", note={"heading": "h", "body": " \n"})]),
@@ -16169,7 +16269,8 @@ def selftest(groups=None):
                     dict(KEYED, items=[], withdrawals=[{k: v for k, v in w1.items() if k != "folder"}]), "lacks folder"),
                    ("a withdrawal whose folder is null", dict(KEYED, items=[], withdrawals=[dict(w1, folder=None)]),
                     "withdrawal 1's folder"),
-                   ("an unknown withdrawal key", dict(KEYED, items=[], withdrawals=[dict(w1, why="x")]), "why"),
+                   ("an unknown withdrawal key", dict(KEYED, items=[], withdrawals=[dict(w1, why="x")]),
+                    "takes no key but line, suffix"),
                    ("a suffix not of followup-emission §5's forms",
                     dict(KEYED, items=[], withdrawals=[dict(w1, suffix="overruled by the PE")]),
                     "withdrawal 1's suffix"),
@@ -16647,6 +16748,27 @@ def selftest(groups=None):
             got = tail.resolve_transcript(cwd, home, INV, host)
             check(got is None,
                   "tc_transcript_cwd_field: with a directory of the cwd's slug, no other directory is read (%r)" % (got,))
+            # The fallback reads only a transcript modified within the last 24 hours: the run's own is being written.
+            home, cwd = place("tc-cwd-age")
+            projects = os.path.join(home, ".claude", "projects")
+            old = transcript(home, cwd, SID_B, [dict(typed("2026-01-01T12:00:00Z"), cwd=cwd)],
+                             folder=os.path.join(projects, "stale"))
+            then = time.time() - 25 * 3600
+            os.utime(old, (then, then))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is None,
+                  "tc_transcript_age: a transcript last modified 25 hours ago is not read in the cwd fallback (%r)" % (got,))
+            transcript(home, cwd, SID_A, [dict(typed("2026-01-01T10:00:00Z"), cwd=cwd)],
+                       folder=os.path.join(projects, "fresh"))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got == found(home, cwd, SID_A, folder=os.path.join(projects, "fresh")),
+                  "tc_transcript_age: a transcript modified just now is, and the stale one beside it is not (%r)" % (got,))
+            recent = os.path.join(projects, "fresh", SID_A + ".jsonl")
+            near = time.time() - 23 * 3600
+            os.utime(recent, (near, near))
+            got = tail.resolve_transcript(cwd, home, INV, host)
+            check(got is not None and got["session_id"] == SID_A,
+                  "tc_transcript_age: one modified 23 hours ago still is (%r)" % (got,))
 
         def transcript_none():
             r, env, cwd = cworld("tc-none", records=[typed(FIRST, args="A-1-02"), spend("2026-01-01T10:00:05Z")])
@@ -17221,7 +17343,7 @@ def selftest(groups=None):
                    ("an invocation with no args", dict(KEYED, invocation={"skill": "dev-workflows:design"}),
                     "invocation lacks args", CMD),
                    ("an invocation with an unknown key", dict(KEYED, invocation=dict(INV, cwd="/x")),
-                    "invocation takes no key cwd", CMD),
+                    "invocation takes no key but skill, args", CMD),
                    ("a skill holding a space", dict(KEYED, invocation=dict(INV, skill="dev workflows")),
                     "invocation's skill is", CMD),
                    ("a skill opening with a slash", dict(KEYED, invocation=dict(INV, skill="/design")),
@@ -17398,6 +17520,43 @@ def selftest(groups=None):
                   and again.get("replayed") == [] and os.path.islink(path),
                   "tc_defer_unreadable: a deferred file that is a link is never written through, and tail cost leaves "
                   "it (%r, %r)" % (got, again))
+
+        def replay_ceded_forms():
+            """A ceded_at any ISO 8601 instant that carries a UTC offset reads as that instant in cost-emission §13's
+            own form: the replayed entry is dated, and the replay reported, as for the same instant written as STAMP
+            writes it. One that carries no offset leaves the file unreadable, and a record cost-defer appends to is
+            written as it stood beside the new one."""
+            for what, form in (("milliseconds and Z", "2026-01-01T09:00:30.123Z"),
+                               ("+00:00", "2026-01-01T09:00:30+00:00"),
+                               ("microseconds and +00:00", "2026-01-01T09:00:30.123456+00:00"),
+                               ("another offset, +02:00", "2026-01-01T11:00:30+02:00"),
+                               ("an offset south of UTC, -05:00", "2026-01-01T04:00:30-05:00")):
+                r, env, cwd = grill_world("tc-ceded-" + re.sub(r"[^a-z0-9]+", "-", what.lower()).strip("-"))
+                seed_window(env["HOME"])
+                path = put_deferred(env["HOME"], [record(r, ceded_at=form)])
+                got = tc(r, env, cwd, KEYED)
+                e_rep = replayed_entry()
+                check(got["_rc"] == 0 and got.get("error") is None and got.get("deferred_unreadable") is False
+                      and got.get("replayed") == [{"command": GRILL, "ceded_at": CEDED, "entry": e_rep,
+                                                   "path": at(r, TIER1), "tier": "prd"}]
+                      and (body(r, TIER1) or b"").endswith(("\n" + e_rep).encode()) and not os.path.exists(path),
+                      "tc_ceded_forms: a record ceded %s is read as the instant CEDED, its entry dated in §13's form, "
+                      "and the file deleted after the replay (%r)" % (what, got))
+            r, env, cwd = grill_world("tc-ceded-naive")
+            path = put_deferred(env["HOME"], [record(r, ceded_at="2026-01-01T09:00:30")])
+            got = tc(r, env, cwd, KEYED)
+            check(got["_rc"] == 0 and got.get("deferred_unreadable") is True and got.get("replayed") == []
+                  and os.path.exists(path),
+                  "tc_ceded_forms: an instant with no UTC offset leaves the file unreadable, as before (%r)" % (got,))
+            held = [record(r, ceded_at="2026-01-01T09:00:30.123Z")]
+            path = put_deferred(env["HOME"], held)
+            got = tc(r, env, cwd, DEFER, call="cost-defer", command=GRILL)
+            now = json.loads(raw_file(path) or b"null")
+            check(got["_rc"] == 0 and got.get("error") is None and isinstance(now, list) and len(now) == 2
+                  and now[0] == held[0] and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z",
+                                                         now[1].get("ceded_at") or ""),
+                  "tc_ceded_forms: cost-defer appends beside a record read in another form, writing that record as it "
+                  "stood and its own in §13's form (%r)" % (now,))
 
         def replay_matched():
             r, env, cwd = grill_world("tc-replay")
@@ -17855,7 +18014,8 @@ def selftest(groups=None):
                     dict(DEFER, key="A-1-01", folder=EPIC_DIR, level="epic", epic="A-1-02"), GRILL, "epic "),
                    ("cost-defer", "skip as a string", dict(DEFER, skip="yes"), GRILL, "skip "),
                    ("cost-defer", "no invocation", without(DEFER, "invocation"), GRILL, "lacks invocation"),
-                   ("skip-cost", "a common key", {"invocation": INV, "key": None}, CMD, "takes no input key key"),
+                   ("skip-cost", "a common key", {"invocation": INV, "key": None}, CMD,
+                    "takes no input key but invocation"),
                    ("skip-cost", "no invocation", {}, CMD, "lacks invocation"),
                    ("skip-cost", "a command that defers", {"invocation": INV_G}, GRILL, "gives a row"),
                    ("cost", "a command that defers", dict(KEYED, phase="inferred", role="inferred", invocation=INV_G),
@@ -17863,7 +18023,7 @@ def selftest(groups=None):
                    ("cost-relocate", "a file that is no pending file", dict(RELOC, files=[TIER1]), CMD, "pending file"),
                    ("cost-relocate", "a file outside dev-workflows-cost",
                     dict(RELOC, files=["specifications/pending-2026-01-01-aaaaaaaa.md"]), CMD, "pending file"),
-                   ("cost-relocate", "a file named twice", dict(RELOC, files=[ONE, "./" + ONE]), CMD, "again"),
+                   ("cost-relocate", "a file named twice", dict(RELOC, files=[ONE, "./" + ONE]), CMD, "names the same file as file 1"),
                    ("cost-relocate", "a file not named pending-*.md", dict(RELOC, files=["dev-workflows-cost/notes.md"]),
                     CMD, "pending file"),
                    ("cost-relocate", "files not a list", dict(RELOC, files=ONE), CMD, "files is a list"),
@@ -17872,7 +18032,7 @@ def selftest(groups=None):
                    ("cost-relocate", "no folder", dict(RELOC, folder=None), CMD, "folder is a path"),
                    ("cost-relocate", "a folder holding a NUL", dict(RELOC, folder="specifications/\x00"), CMD,
                     "with no NUL"),
-                   ("cost-relocate", "a source key", dict(RELOC, source="specs"), CMD, "takes no input key source"),
+                   ("cost-relocate", "a source key", dict(RELOC, source="specs"), CMD, "takes no input key but files"),
                    ("cost-relocate", "a command §7 gives no row", RELOC, "/vuln", "gives a row"))
             for call, what, data, command, word in bad:
                 got = tc(r, env, cwd, data, command=command, call=call)
@@ -17911,6 +18071,7 @@ def selftest(groups=None):
         case("tc_defer_none", defer_none)
         case("tc_defer_unreadable", defer_unreadable)
         case("tc_replay_matched", replay_matched)
+        case("tc_ceded_forms", replay_ceded_forms)
         case("tc_replay_skip", replay_skip)
         case("tc_replay_unmatched", replay_unmatched)
         case("tc_replay_no_folder", replay_no_folder)
@@ -18080,6 +18241,14 @@ def selftest(groups=None):
                   and accounted(probe, got),
                   "tr_redact: the lines the one rule removes are each listed, none lost silently (%r, %r)"
                   % (got, body(r, FILE)))
+            pin = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1\n- PR https://github.com/o/r/pull/5\n"
+                   "- **Next step:** /ready A-1\npin lodash@4.17.21 before merging\n")
+            got = rp(r, env, dict(KEYED, body=pin))
+            check(got["_rc"] == 0 and got.get("written") is True and {4, 5, 6} <= set(got.get("redacted_lines") or [])
+                  and b"Next step" not in body(r, FILE) and body(r, FILE).startswith(b"# Resume")
+                  and accounted(pin, got),
+                  "tr_redact: a name@version specifier after a URL line takes the lines between with it, the Next step "
+                  "line among them, every one listed, the pointer still written (%r, %r)" % (got, body(r, FILE)))
             two = "- a https://u:one@h.invalid/a.git and https://x:two@h.invalid/b.git end\n- keep\n"
             got = rp(r, env, dict(KEYED, body=two))
             check(got["_rc"] == 0 and b"one@" not in body(r, FILE) and b"two@" not in body(r, FILE)
@@ -18241,7 +18410,7 @@ def selftest(groups=None):
                    ("a body holding a NUL", dict(KEYED, body="a\x00b\n"), "body"),
                    ("a body holding a lone surrogate", dict(KEYED, body="a\ud800b\n"), "body"),
                    ("a body over the cap", dict(KEYED, body="a" * 65537), "at most 65536"),
-                   ("an unknown key", dict(KEYED, body=BODY, why="x"), "why"),
+                   ("an unknown key", dict(KEYED, body=BODY, why="x"), "takes no input key but body"),
                    ("a folder outside the specs tree", dict(KEYED, folder="../elsewhere", body=BODY), "folder"),
                    ("a folder with no level", dict(KEYED, level=None, body=BODY), "level"))
             for what, data, word in bad:

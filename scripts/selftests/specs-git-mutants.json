@@ -1478,5 +1478,85 @@
     "old": "    printed = _pre(run) + list(printed) if printed else list(run.get(\"tail_pre\") or [])",
     "new": "    printed = _pre(run) + list(printed) if printed else []",
     "fails": "te_silent:"
+  },
+  {
+    "id": "tl_seam_final_link",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(target):  # the file's own place",
+    "new": "    if False:  # the file's own place",
+    "fails": "tl_seam_final_link:"
+  },
+  {
+    "id": "tf_link_read",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return None, \"a link, not a file: %s\" % target",
+    "new": "        pass",
+    "fails": "tf_link: a file read through a link"
+  },
+  {
+    "id": "tl_no_echo_key",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                                                                             _got(k)))",
+    "new": "                                                                             k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_entry_key",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "(n, \", \".join(keys), _got(k)))",
+    "new": "(n, \", \".join(keys), k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_keys",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "(what, \", \".join(required + optional), _got(k)))",
+    "new": "(what, \", \".join(required + optional), k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_rel",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"file %d of files names the same file as file %d\" % (n, kept.index(rel) + 1))",
+    "new": "\"file %d of files names %s again\" % (n, rel))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tc_transcript_age",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return now - os.stat(path).st_mtime <= CWD_FALLBACK_AGE",
+    "new": "        return True",
+    "fails": "tc_transcript_age: a transcript last modified 25 hours ago"
+  },
+  {
+    "id": "tc_ceded_naive",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if at.utcoffset() is None:",
+    "new": "        if False:",
+    "fails": "tc_ceded_forms: an instant with no UTC offset"
+  },
+  {
+    "id": "tc_ceded_offset",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "at.astimezone(datetime.timezone.utc).strftime(host.state.STAMP)",
+    "new": "at.strftime(host.state.STAMP)",
+    "fails": "tc_ceded_forms: a record ceded another offset"
+  },
+  {
+    "id": "tf_author_global",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        r = sb.git(os.sep, \"config\", \"--global\", name, check=False)",
+    "new": "        return None",
+    "fails": "tf_author_global:"
   }
 ]

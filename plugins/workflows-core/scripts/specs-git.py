@@ -5888,11 +5888,14 @@ def land_cli(a):
 
 
 def _git_config(root, name):
-    """git -C <root> config <name>'s value, or None where it is unset, empty, or git fails there, or where <root> is
-    no directory: git -C "" would read the working directory's repository instead."""
+    """git -C <root> config <name>'s value, which git resolves through the repository's configuration and then the
+    user's global one, or None where it is unset, empty, or git fails there. Where <root> is no directory -- no
+    specs repository: SPECS_PATH is unset or names none -- the global configuration alone, git config --global, since
+    git -C "" would read the working directory's repository instead."""
     if not root or not os.path.isdir(root):
-        return None
-    r = sb.git(root, "config", name, check=False)
+        r = sb.git(os.sep, "config", "--global", name, check=False)
+    else:
+        r = sb.git(root, "config", name, check=False)
     return (sb.text(r) or None) if r.returncode == 0 else None
 
 

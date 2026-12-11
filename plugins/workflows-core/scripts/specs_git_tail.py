@@ -20,7 +20,7 @@ outcome, done or failed, last. A call records nothing where no session id is set
 checks and the attempt, nothing raises: a failure is the error member returns.
 
 Every write into the specs repository goes through _write_entry, which refuses a path whose real path is not under
-the repository's, or that has a directory below the repository's top that is a link, and every other file this module
+the repository's, or that has a link below the repository's top, a directory of it or its own last component, and every other file this module
 writes under ~/.claude/ -- the cost checkpoint and the deferred-cost file -- through _write_local; both write through
 _apply, which nothing else calls. The run's state
 record is written through the state module (host.state), and tail skip-cost's checkpoint by session-cost.py
@@ -38,6 +38,7 @@ skip-cost also run session-cost.py, as a subprocess. Python standard library onl
 specs-git.py for the tail subcommand and for end --profile.
 """
 
+import datetime
 import difflib
 import json
 import math
@@ -46,6 +47,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 MEMBERS = ("maintenance", "feedback", "followups", "cost", "resume", "commit")
 
@@ -161,6 +163,7 @@ ENTRY_COMMAND_RE = re.compile(r"/[a-z][a-z0-9-]*(?: \([a-z0-9][a-z0-9 -]*\))?") 
 SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # a transcript's session id, which a path and a field take
 ARGS_OPEN, ARGS_CLOSE = "<command-args>", "</command-args>"  # an envelope's arguments, after its name
 MEASURE_TIMEOUT = 120  # seconds session-cost.py may run
+CWD_FALLBACK_AGE = 24 * 3600  # seconds: the cwd fallback reads a transcript modified within this long (_project_dirs)
 COST_TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens")
 # cost-emission §6.1's <reason> for each note it gives words to; unpriced-inference-geo:<value> takes cost.why-geo.
 WHY = {"unpriced-model": "cost.why-model", "unpriced-speed:fast": "cost.why-fast",
@@ -273,7 +276,8 @@ def _validate(host, call, specs, data, command=None):
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
     for k in sorted(data):
         if k not in keys:
-            raise _usage(host, "tail %s takes no input key %s" % (call, k))
+            raise _usage(host, "tail %s takes no input key but %s, got %s" % (call, ", ".join(keys) or "none",
+                                                                             _got(k)))
     for k in keys:
         if keys[k] and k not in data:
             raise _usage(host, "tail %s's input lacks %s" % (call, k))
@@ -396,7 +400,7 @@ def _feedback_input(host, data):
             raise _usage(host, "entry %d of entries is an object, got %s" % (n, _got(item)))
         for k in sorted(item):
             if k not in keys:
-                raise _usage(host, "entry %d takes no key %s" % (n, k))
+                raise _usage(host, "entry %d takes no key but %s, got %s" % (n, ", ".join(keys), _got(k)))
         for k in keys:
             if k not in item and not (k == "impact" and entry == "emit-block"):
                 raise _usage(host, "entry %d lacks %s" % (n, k))
@@ -651,7 +655,7 @@ def _relocate_input(host, specs, data, command):
             raise _usage(host, "file %d of files is a pending file, dev-workflows-cost/pending-*.md under SPECS_PATH, "
                                "got %s" % (n, _got(f)))
         if rel in kept:
-            raise _usage(host, "file %d of files names %s again" % (n, rel))
+            raise _usage(host, "file %d of files names the same file as file %d" % (n, kept.index(rel) + 1))
         kept.append(rel)
     return dict(_flags(host, data), key=key, folder=folder, level=level, files=kept)
 
@@ -663,7 +667,7 @@ def _keys(host, obj, what, required, optional):
         raise _usage(host, "%s is an object, got %s" % (what, _got(obj)))
     for k in sorted(obj):
         if k not in required and k not in optional:
-            raise _usage(host, "%s takes no key %s" % (what, k))
+            raise _usage(host, "%s takes no key but %s, got %s" % (what, ", ".join(required + optional), _got(k)))
     for k in required:
         if k not in obj:
             raise _usage(host, "%s lacks %s" % (what, k))
@@ -807,6 +811,7 @@ def _feedback(ctx, data):
         if entry == "emit-auto":
             ctx["print"].append(host.lines.fill("fb.no-signal", {}))
         return out
+    # the specs repository's user.email, the global one where there is no such repository (host.git_config), else unknown
     author = host.git_config(ctx["specs"], "user.email")
     author = author if author and "\n" not in author and "\r" not in author else "unknown"
     stem = "%s-%s-" % (key or "NOKEY", origin if command == "n/a" else command[1:])
@@ -879,10 +884,17 @@ def _ladder(ctx, data, key, prd, day):
 def _read(ctx, path):
     """The text of <path>, resolved as the seam resolves it (_target), its bytes as UTF-8 with a surrogate-escaped
     byte for any other and its line ends kept: (text, None); (None, None) where no file stands there; (None, why)
-    where it lies outside SPECS_PATH or cannot be read, which the ladder takes as a failed write."""
+    where it lies outside SPECS_PATH, has a link below SPECS_PATH -- a directory of it or its own last component,
+    which would read another file's text as this one's -- or cannot be read, which the ladder takes as a failed
+    write."""
     target, why = _target(ctx, path)
     if why is not None:
         return None, why
+    via = _linked_dir(ctx["specs"], target)
+    if via is not None:
+        return None, "a link in the path, not a directory: %s" % via
+    if os.path.islink(target):
+        return None, "a link, not a file: %s" % target
     try:
         with open(target, encoding="utf-8", errors="surrogateescape", newline="") as fh:
             return fh.read(), None
@@ -1112,8 +1124,9 @@ def _edit(text, items, withdrawals):
 def _redacted(host, body):
     """(<body> redacted, the 1-based numbers of the lines of <body> that the redaction changed or removed):
     redact_text over the whole body, the family's one redaction rule, fail-closed -- which strips from a "://" through
-    the last "@" before the next run holding another "://", across line breaks, so it can remove the lines between a
-    URL and a later "@" -- and then a line diff (difflib, autojunk off) of the body's lines against the redacted
+    the last "@" before the next run holding another "://", across line breaks, so a later "@" after a URL line -- an
+    email address, a name@version package specifier, an scp-like git@host: remote -- removes every line between, a
+    "Next step" line among them -- and then a line diff (difflib, autojunk off) of the body's lines against the redacted
     text's, which lists every original line not carried through unchanged: a line the rule changed or removed
     outright, and, for an insertion, the original line at its position, so that nothing is lost silently and the list
     is never empty where the body changed. PD14, as amended."""
@@ -1173,7 +1186,7 @@ def _cost(ctx, data):
     (resolve_transcript); where none holds the invocation, it prints cost.no-transcript, measures nothing, advances no
     checkpoint and leaves the §13.1 deferred file (§1). Else it reads that file (_read_deferred) -- one that is not
     §13.1's record list is left as it stands, deferred_unreadable, and claims nothing -- and session-cost.py measures
-    (_measure) with one --claim per record, oldest first by ceded_at; a failure there is the error, nothing written.
+    (_measure) with one --claim per record, oldest first by ceded_at (_record reads it as a UTC instant); a failure there is the error, nothing written.
     Once measured, this run's entry, the remainder's, is built with labels and render_cost_entry, and so is one entry
     per claim that matched and whose record has no skip (_replay), §6.1's warning printed for each where it holds
     (_lower_bound); a skip record's segment is carved out of the remainder and discarded (§13.1). The entries are
@@ -1281,8 +1294,10 @@ def _read_deferred(host, path):
 
 def _record(host, obj):
     """One cost-emission §13.1 record, <obj>: (its fields, None), each field the replay reads checked by its shape,
-    else (None, why). command, one of DEFERRING; ceded_at, a UTC instant as STAMP writes it (state.STARTED_RE), which
-    the entry takes for its date and id; plugin_version (VERSION_RE); key and epic, each a key of addressing §1's
+    else (None, why). command, one of DEFERRING; ceded_at, an ISO 8601 instant that carries a UTC offset (_instant),
+    returned as the UTC instant in the form STAMP writes, which §13.1's example shows and the entry takes for its date
+    and id, so a record written by hand or by another tool reads as the same instant (the file is never rewritten
+    from what this returns: cost-defer writes the records it holds as they stood); plugin_version (VERSION_RE); key and epic, each a key of addressing §1's
     grammar or null; target_command (_target_command's shape); folder, a path or null, and level, one of LEVELS or
     null; and skip, a boolean. Every one but command, ceded_at and plugin_version may be absent: null where absent, and
     skip false, as §13.1 says of skip -- so a record written by hand to §13.1's example, which holds no folder and no
@@ -1294,8 +1309,9 @@ def _record(host, obj):
                                     "level")}
     rec["skip"] = obj.get("skip", False)
     key_ok = (lambda v: v is None or (isinstance(v, str) and host.key_re.fullmatch(v)))
+    rec["ceded_at"] = _instant(host, rec["ceded_at"])
     for k, ok in (("command", rec["command"] in DEFERRING),
-                  ("ceded_at", isinstance(rec["ceded_at"], str) and host.state.STARTED_RE.fullmatch(rec["ceded_at"])),
+                  ("ceded_at", rec["ceded_at"] is not None),
                   ("plugin_version", isinstance(rec["plugin_version"], str)
                    and VERSION_RE.fullmatch(rec["plugin_version"])),
                   ("key", key_ok(rec["key"])), ("epic", key_ok(rec["epic"])),
@@ -1309,6 +1325,22 @@ def _record(host, obj):
         if not ok:
             return None, "holds no %s of §13.1's shape" % k
     return rec, None
+
+
+def _instant(host, text):
+    """<text>, an ISO 8601 instant that carries a UTC offset -- fractions of a second, Z, +00:00 and any other offset
+    as datetime.fromisoformat reads them -- as that instant in UTC, in the form STAMP writes (state.STARTED_RE), whole
+    seconds; None where <text> is no such string: a time with no offset, which names no instant, among them."""
+    if not isinstance(text, str):
+        return None
+    try:
+        at = datetime.datetime.fromisoformat(text[:-1] + "+00:00" if text[-1:] in ("Z", "z") else text)
+        if at.utcoffset() is None:
+            return None
+        stamp = at.astimezone(datetime.timezone.utc).strftime(host.state.STAMP)
+    except (ValueError, OverflowError):
+        return None
+    return stamp if host.state.STARTED_RE.fullmatch(stamp) else None
 
 
 def _pair(names, result):
@@ -1356,8 +1388,8 @@ def cwd_slug(cwd):
 def resolve_transcript(cwd, home, invocation, host):
     """cost-emission §1's session artifacts of this run of <invocation> ({skill, args}) in the absolute <cwd>, under
     <home>: {main, session_id, sid8, subagents}, or None where no transcript holds the invocation. The project
-    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there holding a transcript a
-    record of which names <cwd> as its cwd (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
+    directory is <home>/.claude/projects/<cwd_slug(cwd)>/ where it stands, else each there holding a transcript,
+    modified within the last CWD_FALLBACK_AGE seconds, a record of which names <cwd> as its cwd (_project_dirs). Among the *.jsonl directly in it, each named by a session id (SESSION_RE), main is the one
     whose newest record invoking this run (_invokes) is the newest by its timestamp -- not the newest file, nor the
     one written last -- the first in name order on a tie; session_id is its name less .jsonl, sid8 that id's first 8
     characters, and subagents <project>/<session_id>/subagents/. session-cost.py, loaded through host.session_cost,
@@ -1391,13 +1423,26 @@ def _listing(folder):
 
 def _project_dirs(projects, cwd):
     """cost-emission §1's fallback where no directory takes the cwd's slug: each directory under <projects>, in name
-    order, holding a *.jsonl one of whose records' cwd field is <cwd>, or an absolute path to the same directory
-    (_names_cwd). A record's cwd follows the session's cd, while its project directory stays its start's, so any
-    record's counts, not only the first's; the invocation still decides among the files (resolve_transcript)."""
+    order, holding a *.jsonl, modified within the last CWD_FALLBACK_AGE seconds (_recent), one of whose records' cwd
+    field is <cwd>, or an absolute path to the same directory (_names_cwd). The bound keeps the scan off every other
+    project's old transcripts: the run's own is being written while it runs, so its modification time is always
+    recent. A record's cwd follows the session's cd, while its project directory stays its start's, so any record's
+    counts, not only the first's; the invocation still decides among the files (resolve_transcript)."""
     same = {}  # each cwd value read, whether it names <cwd>
+    now = time.time()
     return [folder for folder in (os.path.join(projects, n) for n in _listing(projects))
-            if os.path.isdir(folder) and any(_names_cwd(os.path.join(folder, n), cwd, same)
+            if os.path.isdir(folder) and any(_recent(os.path.join(folder, n), now)
+                                             and _names_cwd(os.path.join(folder, n), cwd, same)
                                              for n in _listing(folder) if n.endswith(".jsonl"))]
+
+
+def _recent(path, now):
+    """Whether <path> was modified at most CWD_FALLBACK_AGE seconds before <now>, a modification time in the future
+    counting as recent; False where it cannot be read."""
+    try:
+        return now - os.stat(path).st_mtime <= CWD_FALLBACK_AGE
+    except OSError:
+        return False
 
 
 def _names_cwd(path, cwd, same):
@@ -2191,9 +2236,9 @@ def _write_entry(ctx, path, entry_id, text, mode):
     that holds no entries.
     MIDRUN-LATEWRITE's record of which run wrote which entry belongs here; TAIL-G1 records nothing per entry. Refused,
     nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
-    on it followed, is not under SPECS_PATH's, where a directory of it below SPECS_PATH is a link (_linked_dir), or,
-    by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path absolute and normalised where SPECS_PATH is
-    set."""
+    on it followed, is not under SPECS_PATH's, where a directory of it below SPECS_PATH is a link (_linked_dir), where
+    <path>'s own last component is a link -- in every mode, a dangling link too: a link, not a file -- or, by _apply,
+    where UTF-8 cannot write <text>. {ok, path, error}, path absolute and normalised where SPECS_PATH is set."""
     if mode not in MODES:
         raise ValueError("_write_entry: mode %r" % (mode,))
     target, why = _target(ctx, path)
@@ -2204,6 +2249,8 @@ def _write_entry(ctx, path, entry_id, text, mode):
     link = _linked_dir(ctx["specs"], target)
     if link is not None:
         return {"ok": False, "path": target, "error": "a link in the path, not a directory: %s" % link}
+    if os.path.islink(target):  # the file's own place: a write there lands in the file the link names, or nowhere
+        return {"ok": False, "path": target, "error": "a link, not a file: %s" % target}
     return _apply(target, text, mode)
 
 
