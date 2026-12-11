@@ -765,6 +765,8 @@ The version, in its class, is what reaches the page's `title` and `description`,
 **Risks.**
 
 - **A surface for `Unreleased`.** Whether `/docs-audit` mints one is not grounded (*assumption*: it may, since the heading is a `#` heading). Its title, `Unreleased`, matches no entry, since `release-drafts` sets that heading aside, so the unit is not actionable. *Amended 2026-12-11 (Task 3.4's review, M6): `/docs-write` refuses the title itself, with `DOCS_WRITE_RELEASE_VERSION`, before any call (F6-D2's dated line), so the unit is not actionable by that line, never by `DOCS_WRITE_RELEASE_SOURCE`'s.*
+
+  *Amended 2026-12-11 by Task 3.7's fix round 1 (the controller's ruling on its review's out-of-scope point): closed. `/docs-audit` Phase 2.5 step 4 sets `# Unreleased` aside, in any ASCII case, so no `release` entry, and so no surface, is made for it; `docs-auditor` step 5 and its handoff mint none for an entry that carries it anyway, and name it in `notes`. A drafts file holding `# Unreleased` and `# 1.2.0` gives one surface, `1.2.0`.*
 - **A draft whose link breaks the build** ends the unit; the remedy is at the source.
 - **One Opus dispatch per release page with a placement target**, for the release brief.
 

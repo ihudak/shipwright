@@ -7987,9 +7987,9 @@ def case_marker_phrase_pinned(tmp):
     of its own, the marker program that removes it at its Phase 6 and tests for it at its Phase 10, and
     backlog-lines.py's release-page, by EC_MARKER_PHRASE itself. The phrase stands in that section directly before the
     marker, once, and in each of the three programs that hold its words -- release-page holds none, reading
-    EC_MARKER_PHRASE itself -- so a reword of either side
-    turns the build red, not a run after its review; docs-write.md and docs-capture.md, which writes no page, hold no
-    program of their own that searches by it."""
+    EC_MARKER_PHRASE itself -- so a reword of either side turns the build red rather than ending every unit at its
+    commit step, or a release unit's, which no review reads, at its page's write; docs-write.md and docs-capture.md,
+    which writes no page, hold no program of their own that searches by it."""
     with open(os.path.join(HERE, os.pardir, "references", "docs-audit", "evidence-contract.md"), encoding="utf-8") as fh:
         ec = fh.read()
     sec = ec[ec.index("\n## 3. "):ec.index("\n## 4. ")]

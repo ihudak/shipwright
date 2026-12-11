@@ -52,7 +52,7 @@ docs/
   whats-new/
     index.md                           #   release-notes hub
     v<MAJOR>/
-      index.md                         #   the major release
+      index.md                         #   the major's hub, linking its version pages
       maintenance.md                   #   per-build fixes in that major
     deprecations.md                    #   end-of-life and end-of-support
   support.md

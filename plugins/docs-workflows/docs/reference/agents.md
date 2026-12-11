@@ -35,6 +35,8 @@ Produce content from a structured handoff. Neither runs git.
 | `doc-writer` | per routing | Read, Glob, Grep, Write, Edit, Bash, Skill | Writes docs from a handoff — for `/document` the `doc-planner` checklist, write strategies and screenshots; for `/docs-write` a unit's evidence, markers and placement; for `/docs-verify` the answers. | `/document`, `/docs-write`, `/docs-verify` |
 | `release-notes-writer` | per routing | Read, Glob, Grep, Skill | Renders a release-notes draft — exactly one Summary, shaped by its resolved destination; emits no work-item ID, PR link, or internal-note wrapper. Does not write files. | `/release-notes` |
 
+For a release version's *What's new* page, which a program writes, `/docs-write` hands `doc-writer` the page's placement alone, to add its entry to each file that gains one, and dispatches no `doc-reviewer`.
+
 ## The documentation audit
 
 The agents `/docs-audit` dispatches, turning a product's own code into a documentation backlog and then gating it. `docs-auditor` and `ia-planner` are a pipeline rather than independent helpers: `ia-planner`'s input is `docs-auditor`'s output, verbatim, so their two handoff contracts agree field for field and a field added to one is added to the other in the same edit. `docs-audit-reviewer` reviews what the command assembled out of both, and it is the one review gate in this plugin whose subject is a data file rather than prose or configuration. <!-- No sentence in this section states a count, deliberately: check-docs.sh check 9 reads the first `<number> agents` phrase in this file as its count sentence, so a second one here would shadow the one in the introduction above the moment either moved. -->

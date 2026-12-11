@@ -61,7 +61,7 @@ flowchart TD
 | 0 — Resolve | Strip flags; resolve the repository and report the rung; run the specs-repo preflight; read the profile and the source repositories; settle what kind of run this is against any backlog already there. |
 | 1 — Model routing | Classify SIGNIFICANT and record the routing block. The review model is pinned to the Opus chain regardless (unless `--enforce-model` pins another). |
 | 2 — Scan | Dispatch one `code-scanner` per repository in a single response, capped at 4 concurrent, asking about all seven surface kinds; one narrow second round for a theme the first could not settle. |
-| 2.5 — The specs-tree read | Enumerate the `decision` and `release` surfaces, which come from no code repository: the ARDs under the specifications tree, and the release-notes drafts grouped by version. |
+| 2.5 — The specs-tree read | Enumerate the `decision` and `release` surfaces, which come from no code repository: the ARDs under the specifications tree, and the release-notes drafts by version, `Unreleased` set aside. |
 | 3 — Enumerate surfaces | `docs-auditor` turns those answers into the `surfaces[]` table, with `volatility` measured from commit density at the scanned ref. |
 | 4 — Type and prioritise | `ia-planner` crosses each surface with the page types it actually earns, ranks the units on four signals with a written reason, and proposes tutorial candidates. |
 | 4.5 — Tutorial mint | On a refresh, a candidate you marked `picked: true` becomes a unit — once, with its id recorded on the candidate so no later run mints it again. |
