@@ -645,6 +645,8 @@ Each draft file is read at the commit `<default-ref>` names, by BR §8's read, n
 
 *Amended 2026-12-11 by the controller's ruling on Task 3.1's review, carried to Task 3.4: a version some file on `<default-ref>` holds, under which every draft is superseded or none is filed — its three sections each counting 0 in `release-drafts --title`'s print — is nothing to draft from too, so the unit is not actionable, as where no file holds the version: `--next` and `--batch` pass it over and a `<unit-id>` run stops, the reason and `DOCS_WRITE_RELEASE_SOURCE` naming each file holding the version as holding it with no draft under it. And, by Task 3.4's own finding, a `release` unit whose evidence gives no artifact entry has nothing to draft from either, named so, before any call: `release-drafts` takes one `--path` at least, and its exit 2 would stop the run with `DOCS_WRITE_RELEASE_READ`, which names a read that could not run.*
 
+*Amended 2026-12-11 by the controller's ruling on Task 3.4's review, I2: for a `release` unit, BR §5 step 3's admission of `$SPECS_PATH` also holds it to `abs-path`, since `release-drafts` takes its `--specs` in that class alone and a relative value passes `git rev-parse --is-inside-work-tree`; a value outside it refuses the unit with `DOCS_WRITE_ARTIFACT`'s alternative `$SPECS_PATH is not an absolute path: set it to the specs checkout's absolute path`, a refusal like the environment's other alternatives, so `--next` and `--batch` pass it over.*
+
 **F6-D2. The version is the surface's title, resolved against the drafts' headings.** A surface carries no version field, and a version heading is free text the operator typed (RN:346). So:
 
 - **A class.** `VERSION` is `^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$`, ASCII: `1.24.0`, `v2`, `2026.12`, `2.0.0-rc.1`. A heading outside it is never a version here; it is counted, and never printed.
@@ -655,6 +657,8 @@ Each draft file is read at the commit `<default-ref>` names, by BR §8's read, n
 - **`# Unreleased` is never a version.** Its drafts are never on the page.
 
 The version, in its class, is what reaches the page's `title` and `description`, `doc-location-finder`'s summary and the report.
+
+*Amended 2026-12-11 by the controller's ruling on Task 3.4's review, M6: a title of `Unreleased`, in any ASCII case, is in `VERSION` yet never a version, so `/docs-write` refuses it at the title's test with `DOCS_WRITE_RELEASE_VERSION`, before any call. Taken to `release-drafts --title`, it would print `title_index` `null`, and `DOCS_WRITE_RELEASE_SOURCE` would say each file holds no `Unreleased` heading where one does.*
 
 **F6-D3. The page's shape is RNT's, and its body is the drafts' bytes.** The page's body holds, under the version, the three sections in RNT §1's order — `## Breaking changes`, `## Feature updates`, `## Fixes` — each only where some draft is filed under it. Each section holds every draft filed under that section and version, in evidence-file order and then file order, each draft's bytes as RNT §3 shaped them: a titled draft's `**Category:**` line, its `### <feature title>` and its prose; a fix's sentence. Left out: each scope comment, which records provenance and "is not part of the draft" (RN:757), in its multi-line form and in the legacy one-line form (RNT:113-118); each superseded note — from its `<!-- superseded by` line, which RN:761 puts directly above the note's own scope comment, up to the scope comment after its own, or the next `##` or `#` heading; and the file's title line. A legacy draft with no scope line (RNT:115-118) is kept as the section's text holds it. Where one key's scope comment appears twice under the version, both drafts stay, and the report names the key, so the person can settle it at the source.
 
@@ -678,6 +682,8 @@ The version, in its class, is what reaches the page's `title` and `description`,
 *Amended 2026-12-10 by the controller's ruling on batch 3's pre-flight: BL:68-71 re-anchored to BL:85-88 and BL:4124 to BL:6003. And, by its ruling R-E1 on ARGV-LOCALE (the pre-flight's 9.8), carried to this verb by the amendment's own finding: `release-page` reads its `--path` as UTF-8 (F6-D5 step 5), but the paths it is given are the ones `release-drafts` printed, so this verb reads its `--path` the same way, or a non-ASCII folder would reach the page mis-decoded by `release-drafts`' print whatever `release-page` does.*
 
 *Amended 2026-12-10 by the controller's ruling on Task 3.1's review: `release-drafts`' exit 3 reason words are, for `outline`, `before-version`, `version-text`, `section`, `level`, `fence` and `comment`, and, for `file`, `too-large`, `too-large-total`, `not-regular`, `not-utf8` and `control` — `too-large-total` where the drafts files' sizes, summed from `cat-file -s` before any blob is read, pass 16 MiB, and `control` where a file holds a C0 control character other than TAB, LF and CR, DEL, or a C1 control.*
+
+*Amended 2026-12-11 by the controller's ruling on Task 3.4's review, M1 and M5: `DOCS_WRITE_RELEASE_READ`'s alternatives are now `the backlog-lines.py release-drafts call exited <n>` and `backlog-lines.py release-drafts printed no JSON object this run reads`, as the plan's* Exact copy *gives them. "Printed no JSON object" misstated an exit 3 or 0 whose print is one JSON object of another form, and the run takes that alternative too where no exit printed at all, as where the Bash tool's timeout ended the call; and `release-drafts` exits 0, 2 or 3 alone, so an exit it never gives — 1, 126 or 127 among them — is the shell's, which could not open the print's file for the redirect or could not run `python3`, so the alternative names the call, not the program.*
 
 **F6-D5. The release path, phase by phase.** Where a phase is not named, it runs as for any unit.
 
@@ -752,7 +758,7 @@ The version, in its class, is what reaches the page's `title` and `description`,
 
 **Risks.**
 
-- **A surface for `Unreleased`.** Whether `/docs-audit` mints one is not grounded (*assumption*: it may, since the heading is a `#` heading). Its title, `Unreleased`, matches no entry, since `release-drafts` sets that heading aside, so the unit is not actionable.
+- **A surface for `Unreleased`.** Whether `/docs-audit` mints one is not grounded (*assumption*: it may, since the heading is a `#` heading). Its title, `Unreleased`, matches no entry, since `release-drafts` sets that heading aside, so the unit is not actionable. *Amended 2026-12-11 (Task 3.4's review, M6): `/docs-write` refuses the title itself, with `DOCS_WRITE_RELEASE_VERSION`, before any call (F6-D2's dated line), so the unit is not actionable by that line, never by `DOCS_WRITE_RELEASE_SOURCE`'s.*
 - **A draft whose link breaks the build** ends the unit; the remedy is at the source.
 - **One Opus dispatch per release page with a placement target**, for the release brief.
 
