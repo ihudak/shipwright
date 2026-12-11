@@ -1262,5 +1262,53 @@
     "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
     "new": "        if False:  # §5 step 3 tolerates it only where the file is not the list",
     "fails": "tc_skip_unreadable: a deferred record list that cannot be deleted"
+  },
+  {
+    "id": "tr_redact",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    text = host.redact_text(data[\"body\"])",
+    "new": "    text = data[\"body\"]",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_newline",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    wrote = _write_entry(ctx, rel, None, text if text.endswith(\"\\n\") else text + \"\\n\", \"replace\")",
+    "new": "    wrote = _write_entry(ctx, rel, None, text, \"replace\")",
+    "fails": "tr_write:"
+  },
+  {
+    "id": "tr_link",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(out[\"path\"]):",
+    "new": "    if False:",
+    "fails": "tr_link:"
+  },
+  {
+    "id": "tr_epic_parent",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    where = prd_dir(ctx[\"specs\"], data[\"folder\"], data[\"level\"])",
+    "new": "    where = prd_dir(ctx[\"specs\"], data[\"folder\"], \"prd\")",
+    "fails": "tr_write:"
+  },
+  {
+    "id": "tr_notice_unset",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if ctx[\"reason\"] in (\"unset\", \"unwritable\"):",
+    "new": "        if False:",
+    "fails": "tr_unwritable:"
+  },
+  {
+    "id": "tr_isdir",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if where is None or not os.path.isdir(where):",
+    "new": "    if where is None:",
+    "fails": "tr_no_folder:"
   }
 ]

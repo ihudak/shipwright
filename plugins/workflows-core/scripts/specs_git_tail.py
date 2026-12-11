@@ -71,8 +71,9 @@ CALLS = {
     "resume": "resume",
 }
 
-# The calls member() runs; any other call of CALLS is a usage error naming it, once its input passes.
-BUILT = frozenset({"maintenance", "feedback", "followups", "cost", "skip-cost", "cost-defer", "cost-relocate"})
+# The calls member() runs; a call of CALLS that this does not hold is a usage error naming it, once its input passes.
+BUILT = frozenset({"maintenance", "feedback", "followups", "cost", "skip-cost", "cost-defer", "cost-relocate",
+                   "resume"})
 
 # The input keys every call but maintenance, skip-cost and cost-relocate takes, each required (True) or optional
 # (False).
@@ -86,6 +87,7 @@ OWN = {"maintenance": {"agent": False},
        "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False},
        "cost": {"invocation": True, "entry_command": False, "phase": True, "role": True, "target_command": False,
                 "run_role": False, "report_only": False, "docs_repo_slug": False, "repo_slug": False},
+       "resume": {"body": True},
        "skip-cost": {"invocation": True},
        "cost-defer": {"invocation": True, "plugin": True, "target_command": True, "epic": False, "skip": False},
        "cost-relocate": {"files": True, "folder": True, "level": True, "key": True, "misrooted": False,
@@ -261,8 +263,8 @@ def _validate(host, call, specs, data, command=None):
     version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted, a boolean, false where absent;
     misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
     defect-reporter; skip-cost takes invocation alone (_skip_input); cost-relocate takes keys of its own alone
-    (_relocate_input); feedback, followups, cost and cost-defer take their own keys too (_feedback_input,
-    _followups_input, _cost_input, _defer_input)."""
+    (_relocate_input); feedback, followups, cost, cost-defer and resume take their own keys too (_feedback_input,
+    _followups_input, _cost_input, _defer_input, _resume_input)."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
@@ -283,6 +285,8 @@ def _validate(host, call, specs, data, command=None):
         out.update(_followups_input(host, specs, out))
     if call == "cost":
         out.update(_cost_input(host, out, command))
+    if call == "resume":
+        out.update(_resume_input(host, out))
     if call == "skip-cost":
         out.update(_skip_input(host, out, command))
     if call == "cost-defer":
@@ -475,6 +479,15 @@ def _followups_input(host, specs, data):
         edits.append({"line": _one_line(host, w["line"], what + "'s line"), "suffix": suffix, "folder": folder,
                       "level": level})
     return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
+
+
+def _resume_input(host, data):
+    """tail resume's own key of <data> checked (_validate): body, the pointer's whole text as the run composed it by
+    session-hygiene §1, a string holding text, in UTF-8, with no NUL; returned as it stands, its line ends kept."""
+    body = data["body"]
+    if not (isinstance(body, str) and body.strip() and _utf8(body) and "\x00" not in body):
+        raise _usage(host, "body is a string holding text, in UTF-8, with no NUL, got %r" % (body,))
+    return {"body": body}
 
 
 def _cost_input(host, data, command):
@@ -1068,6 +1081,39 @@ def _edit(text, items, withdrawals):
             gap = "" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n"
             text += (gap + "## " + note["heading"] + "\n\n" + note["body"] + "\n").replace("\n", eol)
     return text, placed, skipped, ticked, missing
+
+
+def _resume(ctx, data):
+    """tail resume: session-hygiene §1's *Location* for the resume pointer, the body the run composed. Report-only, it
+    writes nothing, and prints rp.no-specs where SPECS_PATH is unset or not writable (the reasons unset and
+    unwritable) and nothing under misrooted, whose notice the environment check printed or the run already holds. Else,
+    where the PRD directory (prd_dir) is a directory there, the body -- run through redact_text (PD14), a final newline
+    added where it has none -- is written through _write_entry to <PRD-dir>/dev-workflows/resume.md, in place of the
+    pointer that stands (replace), so the file is overwritten and never appended to; where the run resolved no folder, or
+    the folder is not a directory there, nothing is written and nothing printed. A resume.md that is a link is refused,
+    and any write that fails prints rp.no-specs too. Returns path (the pointer's file, null where none was tried),
+    written, paths and error (null, or why the write failed)."""
+    host = ctx["host"]
+    out = {"path": None, "written": False, "paths": [], "error": None}
+    if ctx["report_only"]:
+        if ctx["reason"] in ("unset", "unwritable"):
+            ctx["print"].append(host.lines.fill("rp.no-specs", {}))
+        return out
+    where = prd_dir(ctx["specs"], data["folder"], data["level"])
+    if where is None or not os.path.isdir(where):
+        return out
+    rel = os.path.relpath(os.path.join(where, "dev-workflows", "resume.md"), os.path.realpath(ctx["specs"]))
+    out["path"] = _target(ctx, rel)[0]
+    if os.path.islink(out["path"]):
+        out["error"] = "a link, not a file: %s" % out["path"]
+        return out
+    text = host.redact_text(data["body"])
+    wrote = _write_entry(ctx, rel, None, text if text.endswith("\n") else text + "\n", "replace")
+    if not wrote["ok"]:
+        ctx["print"].append(host.lines.fill("rp.no-specs", {}))
+        out["error"] = wrote["error"]
+        return out
+    return dict(out, written=True, paths=[wrote["path"]])
 
 
 def _cost(ctx, data):
@@ -2030,7 +2076,8 @@ def _pending_entries(text, name):
 
 
 _RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups, "cost": _cost,
-        "skip-cost": _skip_cost, "cost-defer": _cost_defer, "cost-relocate": _cost_relocate}
+        "skip-cost": _skip_cost, "cost-defer": _cost_defer, "cost-relocate": _cost_relocate,
+        "resume": _resume}
 
 
 def _apply(target, text, mode):

@@ -458,6 +458,9 @@ TAIL_T = {
     # run-flags §5 step 3's line where the deferred file cannot be read or is not cost-emission §13.1's record list,
     # printed by tail skip-cost once.
     "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
+    # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
+    # tail resume where SPECS_PATH is unset or not writable, or its write fails.
+    "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",

@@ -14494,6 +14494,21 @@ def selftest(groups=None):
                       % (call, got))
             check("maintenance" in tail.BUILT and set(tail.BUILT) <= set(tail.CALLS),
                   "tl_not_built: maintenance is built, and every built call is a call (%r)" % (sorted(tail.BUILT),))
+            # Every call is built now, so the loop above runs none: the branch is exercised in process, resume taken out
+            # of BUILT for the one call.
+            host, kept, raised = _tail_host(), tail.BUILT, None
+            try:
+                tail.BUILT = frozenset(kept - {"resume"})
+                with in_env(env):
+                    try:
+                        tail.member(host, "resume", r.path, CMD, None, dict(COMMON, body="x\n"))
+                    except Exception as e:
+                        raised = e
+            finally:
+                tail.BUILT = kept
+            check(isinstance(raised, host.not_run) and str(raised) == "usage: tail resume is not built yet",
+                  "tl_not_built: a call BUILT does not hold is a usage error naming it, before anything is written (%r)"
+                  % (raised,))
 
         def records_attempt():
             r, env = tworld("tl-attempt")
@@ -17779,6 +17794,262 @@ def selftest(groups=None):
         case("tc_relocate", relocate)
         case("tc_input_calls", input_calls)
 
+    def scenarios_tail_resume(tmp):
+        """TAIL-G1's tail resume (specs_git_tail._resume): session-hygiene §1's *Location*, the pointer written whole to
+        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, its body
+        run through redact_text (PD14) and given a final newline where it has none; nothing written, nothing printed,
+        where the run resolved no folder or the folder is not a directory there; the could-not-persist line where
+        SPECS_PATH is unset or not writable, or the write fails; report-only under misrooted, which prints nothing; a
+        link refused; the member recorded; a call with no session; the input; the pin (PD8); and the path one
+        specs-repo-git §2.1 stages. Each case builds its own world under tmp, session s-tr."""
+        state, lines = _flow()
+        CMD = "/tr-x"
+        SESSION = "s-tr"
+        PRD_DIR = "specifications/PRD-A-1-x"
+        EPIC_1 = PRD_DIR + "/EPIC-A-1-01-y"
+        FILE = PRD_DIR + "/dev-workflows/resume.md"
+        KEYED = {"key": "A-1", "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "1.0.0"}
+        KEYLESS = dict(KEYED, key=None, folder=None, level=None)
+        BODY = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1 — command complete (2026-12-11T10:00:00+00:00)\n"
+                "- **Next step:** /ready A-1\n")
+        NOTICE = "⚠ could not persist a resume pointer — set $SPECS_PATH"
+        FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "written"}
+        ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def rworld(name):
+            """world, with the PRD folder PRD-A-1-x and its Epic EPIC-A-1-01-y committed and pushed, under session s-tr."""
+            r, env = world(tmp, name)
+            r.write(PRD_DIR + "/prd.md", "---\nkind: prd\nkey: A-1\n---\n")
+            r.write(EPIC_1 + "/epic.md", "---\nkind: epic\nkey: A-1-01\n---\n")
+            r.commit_all("A-1 Add the PRD and its Epic")
+            r.git("push", "-q", "origin", "main")
+            return r, dict(env, CLAUDE_CODE_SESSION_ID=SESSION)
+
+        def rp(r, env, data, *args, specs=None, cwd=None):
+            """`tail resume` on <r>, its input <data> as JSON on stdin."""
+            return cli("--specs", r.path if specs is None else specs, "tail", "resume", "--command", CMD, *args,
+                       "--input", "-", env=env, stdin=json.dumps(data).encode(), cwd=cwd)
+
+        def start_(r, env):
+            got = cli("--specs", r.path, "start", "--command", CMD, env=env)
+            if got["_rc"] != 0 or not got.get("started"):
+                raise AssertionError("start did not run: %r" % got)
+            return got["started"]
+
+        def body(r, rel):
+            try:
+                with open(os.path.join(r.path, rel), "rb") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def at(r, rel):
+            return os.path.join(r.path, rel)
+
+        def usage_line(got):
+            return one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+
+        def bounded(r, rel, label):
+            st = status(r.path)
+            check(rel in st["artifact"] and rel not in st["other"],
+                  "tr_bounded: %s's file is a path specs-repo-git §2.1 stages (%r, %r)" % (label, rel, st))
+
+        def write():
+            r, env = rworld("tr-write")
+            started = start_(r, env)
+            r.write(FILE, "# Resume — old\n\n- **Next step:** old\n- carried over\n")
+            os.chmod(at(r, FILE), 0o640)
+            got = rp(r, env, dict(KEYED, body=BODY), "--started", started)
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("member") == "resume"
+                  and body(r, FILE) == BODY.encode() and got.get("path") == at(r, FILE) and got.get("written") is True
+                  and got.get("paths") == [at(r, FILE)] and got.get("print") == [] and fields_of(got) == FIELDS
+                  and got.get("recorded") is True
+                  and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "done",
+                  "tr_write: an existing pointer is replaced whole by the new body, the member recorded (%r, %r)"
+                  % (got, body(r, FILE)))
+            check(os.stat(at(r, FILE)).st_mode & 0o7777 == 0o640 and os.listdir(os.path.dirname(at(r, FILE))) == ["resume.md"],
+                  "tr_write: the file keeps its mode and no temporary file is left (%r)"
+                  % (os.listdir(os.path.dirname(at(r, FILE))),))
+            bounded(r, FILE, "a PRD's pointer")
+            got = rp(r, env, dict(KEYED, body="no newline"))
+            check(got["_rc"] == 0 and body(r, FILE) == b"no newline\n",
+                  "tr_write: a final newline is added where the body has none (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="crlf\r\nline\r\n"))
+            check(got["_rc"] == 0 and body(r, FILE) == b"crlf\r\nline\r\n",
+                  "tr_write: a body that ends in a newline is written as it stands, its line ends kept (%r, %r)"
+                  % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, folder=EPIC_1, level="epic", body=BODY))
+            check(got["_rc"] == 0 and got.get("path") == at(r, FILE) and body(r, FILE) == BODY.encode()
+                  and not os.path.exists(at(r, EPIC_1 + "/dev-workflows")),
+                  "tr_write: an Epic folder's pointer is written in the parent PRD's dev-workflows/ (%r)" % (got,))
+            bounded(r, FILE, "an Epic's pointer")
+
+        def fields_of(got):
+            return {k for k in got if not k.startswith("_")}
+
+        def redact():
+            r, env = rworld("tr-redact")
+            url = "https://u:tok@example.invalid/r.git"
+            text = "# Resume\n\n- **Next step:** clone %s then /ready\n" % url
+            got = rp(r, env, dict(KEYED, body=text))
+            want = redact_text(text)
+            check(got["_rc"] == 0 and body(r, FILE) == want.encode() and b"tok" not in body(r, FILE)
+                  and want != text and "example.invalid/r.git" in want,
+                  "tr_redact: the file holds redact_text's form of the body, and no token (%r, %r)"
+                  % (got, body(r, FILE)))
+            bounded(r, FILE, "a redacted pointer")
+
+        def no_folder():
+            r, env = rworld("tr-no-folder")
+            got = rp(r, env, dict(KEYLESS, body=BODY))
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("print") == [] and got.get("path") is None
+                  and got.get("written") is False and got.get("paths") == [] and got.get("report_only") is False
+                  and r.git("status", "--porcelain") == "" and not os.path.exists(at(r, FILE)),
+                  "tr_no_folder: folder null: nothing written, nothing printed (%r)" % (got,))
+            gone = PRD_DIR + "-gone"
+            got = rp(r, env, dict(KEYED, folder=gone, body=BODY))
+            check(got["_rc"] == 0 and got.get("print") == [] and got.get("path") is None and got.get("written") is False
+                  and got.get("error") is None and not os.path.exists(at(r, gone)),
+                  "tr_no_folder: a folder that is no directory there is skipped, never made, nothing printed (%r)"
+                  % (got,))
+            r.write(PRD_DIR + "/dev-workflows", "a file, not a directory\n")
+            got = rp(r, env, dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and got.get("written") is False and got.get("error")
+                  and body(r, PRD_DIR + "/dev-workflows") == b"a file, not a directory\n",
+                  "tr_no_folder: a dev-workflows that is a file fails the write, never replaced (%r)" % (got,))
+
+        def unwritable():
+            r, env = rworld("tr-unwritable")
+            cwd = os.path.join(tmp, "tr-unwritable-cwd")
+            os.makedirs(cwd)
+            got = rp(r, env, dict(KEYLESS, body=BODY), specs="", cwd=cwd)
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "unset"
+                  and got.get("print") == [NOTICE] and got["print"] == [lines.fill("rp.no-specs", {})]
+                  and got.get("written") is False and got.get("path") is None and os.listdir(cwd) == [],
+                  "tr_unwritable: SPECS_PATH unset: the could not persist line, nothing written (%r)" % (got,))
+            if not ROOT:  # no mode bit refuses root a write
+                os.chmod(at(r, PRD_DIR), 0o555)
+                try:
+                    os.chmod(r.path, 0o555)
+                    got = rp(r, env, dict(KEYED, body=BODY))
+                finally:
+                    os.chmod(r.path, 0o755)
+                    os.chmod(at(r, PRD_DIR), 0o755)
+                check(got["_rc"] == 0 and got.get("reason") == "unwritable" and got.get("print") == [NOTICE]
+                      and not os.path.exists(at(r, FILE)),
+                      "tr_unwritable: SPECS_PATH not writable: the could not persist line (%r)" % (got,))
+                os.makedirs(at(r, PRD_DIR + "/dev-workflows"))
+                os.chmod(at(r, PRD_DIR + "/dev-workflows"), 0o555)
+                try:
+                    got = rp(r, env, dict(KEYED, body=BODY))
+                finally:
+                    os.chmod(at(r, PRD_DIR + "/dev-workflows"), 0o755)
+                check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE]
+                      and got.get("path") == at(r, FILE) and not os.path.exists(at(r, FILE)),
+                      "tr_unwritable: a write that fails prints the line and sets the error (%r)" % (got,))
+            else:
+                os.makedirs(at(r, FILE))  # a directory where the pointer belongs
+                got = rp(r, env, dict(KEYED, body=BODY))
+                check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE],
+                      "tr_unwritable: a write that fails prints the line and sets the error (%r)" % (got,))
+
+        def misrooted():
+            r, env = rworld("tr-misrooted")
+            started = start_(r, env)
+            r.write(FILE, "# Resume — old\n")
+            got = rp(r, env, dict(KEYED, misrooted=True, body=BODY), "--started", started)
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "misrooted"
+                  and got.get("print") == [] and got.get("written") is False and got.get("path") is None
+                  and got.get("paths") == [] and body(r, FILE) == "# Resume — old\n".encode() and got.get("recorded") is True
+                  and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "done",
+                  "tr_misrooted: a misrooted call writes nothing and prints nothing, the member recorded (%r)" % (got,))
+            got = rp(r, env, dict(KEYLESS, misrooted=True, body=BODY))
+            check(got["_rc"] == 0 and got.get("print") == [] and got.get("written") is False,
+                  "tr_misrooted: misrooted with no folder prints nothing either (%r)" % (got,))
+
+        def link():
+            r, env = rworld("tr-link")
+            outside = os.path.join(tmp, "tr-link-outside.md")
+            with open(outside, "w", encoding="utf-8") as fh:
+                fh.write("outside\n")
+            os.makedirs(at(r, PRD_DIR + "/dev-workflows"))
+            os.symlink(outside, at(r, FILE))
+            got = rp(r, env, dict(KEYED, body=BODY))
+            with open(outside, encoding="utf-8") as fh:
+                kept = fh.read()
+            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and kept == "outside\n"
+                  and os.path.islink(at(r, FILE)) and got.get("print") == [],
+                  "tr_link: a resume.md that is a link out of SPECS_PATH is refused, nothing written there (%r)" % (got,))
+            os.unlink(at(r, FILE))
+            r.write(PRD_DIR + "/shared.md", "shared\n")
+            os.symlink("../shared.md", at(r, FILE))
+            got = rp(r, env, dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and os.path.islink(at(r, FILE))
+                  and body(r, PRD_DIR + "/shared.md") == b"shared\n",
+                  "tr_link: a resume.md that is a link inside SPECS_PATH is refused too, no link becomes a file (%r)"
+                  % (got,))
+
+        def records():
+            r, env = rworld("tr-records")
+            started = start_(r, env)
+            os.makedirs(at(r, FILE))  # a directory where the pointer belongs: the write fails
+            got = rp(r, env, dict(KEYED, body=BODY), "--started", started)
+            rec = record(env, CMD) or {}
+            check(got["_rc"] == 0 and got.get("error")
+                  and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "failed",
+                  "tr_records: a failed write counts as made and is recorded failed (%r, %r)" % (got, rec.get("tail")))
+            env.pop("CLAUDE_CODE_SESSION_ID")
+            os.rmdir(at(r, FILE))
+            got = rp(r, env, dict(KEYED, body=BODY), "--started", "2026-12-10T10:00:00Z")
+            check(got["_rc"] == 0 and got.get("recorded") is False and got.get("error") is None
+                  and body(r, FILE) == BODY.encode(),
+                  "tr_records: no session id writes the pointer and records nothing (%r)" % (got,))
+            bounded(r, FILE, "a call with no session")
+
+        def input_():
+            r, env = rworld("tr-input")
+            before = r.git("status", "--porcelain")
+            bad = (("no body", dict(KEYED), "lacks body"),
+                   ("a body that is not a string", dict(KEYED, body=["a"]), "body"),
+                   ("a blank body", dict(KEYED, body=" \n\t\n"), "body"),
+                   ("a body holding a NUL", dict(KEYED, body="a\x00b\n"), "body"),
+                   ("a body holding a lone surrogate", dict(KEYED, body="a\ud800b\n"), "body"),
+                   ("an unknown key", dict(KEYED, body=BODY, why="x"), "why"),
+                   ("a folder outside the specs tree", dict(KEYED, folder="../elsewhere", body=BODY), "folder"),
+                   ("a folder with no level", dict(KEYED, level=None, body=BODY), "level"))
+            for what, data, word in bad:
+                got = rp(r, env, data)
+                check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before
+                      and not os.path.exists(at(r, FILE)),
+                      "tr_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
+
+        def pins():
+            texts = {}
+            for name in sorted(set(lines.TAIL_SOURCES.values())):
+                with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
+                    texts[name] = fh.read()
+            check(lines.tail_pins(texts) == [] and lines.TAIL_T.get("rp.no-specs") == NOTICE
+                  and lines.tail_source_of("rp.no-specs") == "session-hygiene.md",
+                  "tr_pins: rp.no-specs is session-hygiene §1's line (%r)" % (lines.tail_pins(texts),))
+
+        case("tr_write", write)
+        case("tr_redact", redact)
+        case("tr_no_folder", no_folder)
+        case("tr_unwritable", unwritable)
+        case("tr_misrooted", misrooted)
+        case("tr_link", link)
+        case("tr_records", records)
+        case("tr_input", input_)
+        case("tr_pins", pins)
+
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set
         file both name; and the session variable, never written with a $ where checks 5 and 9 would read it as one."""
@@ -18180,7 +18451,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, skill, selftest")
+               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, tail_resume, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -18262,7 +18533,7 @@ def selftest(groups=None):
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
-              ("skill", scenarios_skill),
+              ("tail_resume", scenarios_tail_resume), ("skill", scenarios_skill),
               ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):
