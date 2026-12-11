@@ -1312,7 +1312,7 @@
     "fails": "tr_no_folder:"
   },
   {
-    "id": "tr_cap",
+    "id": "tr_input_cap",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
     "old": "    if len(body) > RESUME_CAP:",
@@ -1358,6 +1358,30 @@
     "old": "    link = _linked_dir(ctx[\"specs\"], target)",
     "new": "    link = None",
     "fails": "tl_seam_linked:"
+  },
+  {
+    "id": "tl_no_echo_call",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"tail takes one of: %s, got %s\" % (\", \".join(CALLS), _got(call))",
+    "new": "\"tail takes one of: %s, got %s\" % (\", \".join(CALLS), call)",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_command",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"--command is /<name>, got %s\" % _got(command)",
+    "new": "\"--command is /<name>, got %s\" % command",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_started",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"--started takes the started stamp start returned, got %s\" % _got(started)",
+    "new": "\"--started takes the started stamp start returned, got %s\" % started",
+    "fails": "tl_no_echo:"
   },
   {
     "id": "tl_no_echo_folder",

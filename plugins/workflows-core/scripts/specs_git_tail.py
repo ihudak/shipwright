@@ -189,11 +189,11 @@ def member(host, call, specs, command, started, data):
     Exit 2 only before the first write: a usage error, or a record the attempt could not be saved in."""
     state = host.state
     if call not in CALLS:
-        raise _usage(host, "tail takes one of: %s, got %s" % (", ".join(CALLS), call))
+        raise _usage(host, "tail takes one of: %s, got %s" % (", ".join(CALLS), _got(call)))
     if not isinstance(command, str) or not state.COMMAND_RE.fullmatch(command):
-        raise _usage(host, "--command is /<name>, got %s" % command)
+        raise _usage(host, "--command is /<name>, got %s" % _got(command))
     if started is not None and not state.STARTED_RE.fullmatch(started):
-        raise _usage(host, "--started takes the started stamp start returned, got %s" % started)
+        raise _usage(host, "--started takes the started stamp start returned, got %s" % _got(started))
     data = _validate(host, call, specs, data, command)
     if call not in BUILT:
         raise _usage(host, "tail %s is not built yet" % call)
@@ -581,7 +581,7 @@ def _emitter(host, call, command):
     a test calls _validate alone, is not checked."""
     if command is not None and (command not in COST_LABELS or command in DEFERRING):
         raise _usage(host, "tail %s takes a --command cost-emission §7 gives a row, other than the two that defer "
-                           "(§13), got %s" % (call, command))
+                           "(§13), got %s" % (call, _got(command)))
 
 
 def _skip_input(host, data, command):
@@ -600,7 +600,7 @@ def _defer_input(host, data, command):
     where absent; and skip, a boolean, false where absent."""
     if command is not None and command not in DEFERRING:
         raise _usage(host, "tail cost-defer takes a --command cost-emission §13 lets defer, %s, got %s"
-                     % (" or ".join(DEFERRING), command))
+                     % (" or ".join(DEFERRING), _got(command)))
     invocation = _invocation(host, data)
     plugin = data["plugin"]
     if command is not None:

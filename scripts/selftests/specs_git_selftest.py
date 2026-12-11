@@ -14790,6 +14790,22 @@ def selftest(groups=None):
             check(leaked == [] and silent == [],
                   "tl_no_echo: no usage error echoes a free-text field, each member's among them, and each case is "
                   "refused (%r, %r)" % (leaked, silent))
+            # member()'s own three usage errors, ahead of any validation of the input: a call word, --command and
+            # --started each holding a credential, each refused, none echoed, each naming the property that failed.
+            word_leaks = []
+            for what, args, names in (
+                    ("a call word", (secret, CMD, None), "tail takes one of"),
+                    ("a --command", ("resume", secret, None), "--command is"),
+                    ("a --started", ("resume", CMD, secret), "--started takes")):
+                try:
+                    tail.member(host, args[0], r.path, args[1], args[2], {})
+                    word_leaks.append((what, "not refused"))
+                except host.not_run as e:
+                    if "SECRETTOK" in str(e) or "example.invalid" in str(e) or names not in str(e):
+                        word_leaks.append((what, str(e)))
+            check(word_leaks == [],
+                  "tl_no_echo: member()'s usage errors on a call word, a --command and a --started name the property "
+                  "and never echo the value (%r)" % (word_leaks,))
 
         def seam_linked():
             r, env = tworld("tl-linked")
