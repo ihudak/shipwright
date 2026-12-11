@@ -35,7 +35,7 @@ Produce content from a structured handoff. Neither runs git.
 | `doc-writer` | per routing | Read, Glob, Grep, Write, Edit, Bash, Skill | Writes docs from a handoff — for `/document` the `doc-planner` checklist, write strategies and screenshots; for `/docs-write` a unit's evidence, markers and placement; for `/docs-verify` the answers. | `/document`, `/docs-write`, `/docs-verify` |
 | `release-notes-writer` | per routing | Read, Glob, Grep, Skill | Renders a release-notes draft — exactly one Summary, shaped by its resolved destination; emits no work-item ID, PR link, or internal-note wrapper. Does not write files. | `/release-notes` |
 
-For a release version's *What's new* page, which a program writes, `/docs-write` hands `doc-writer` the page's placement alone, to add its entry to each file that gains one, and dispatches no `doc-reviewer`.
+For a release version's *What's new* page, which a program writes, `/docs-write` dispatches `doc-writer` only where a file gains the page's entry, handing it the placement alone to add that entry, and dispatches no `doc-reviewer`.
 
 ## The documentation audit
 
