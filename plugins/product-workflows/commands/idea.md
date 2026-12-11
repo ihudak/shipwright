@@ -49,7 +49,7 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    comes first:** if it is unset, stop naming it (`choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]`,
    `workflows-core:escalation-rules` *Required path environment variable unset*; *Cancel* ends the run) — resolution and Phase 4's
    write both need it, and an empty one would aim `idea.md` at `/specifications/` under the filesystem root.
-   **Then run the specs-repo preflight below**, its run key set the one key this step read (`workflows-core:specs-repo-git` §3.2), before the folder is resolved or anything in it is read. (A key typed as a folder's whole name is the one exception: `read-key` has read that folder's carrier already, and `workflows-core:addressing` §1 says what keeps it safe.) The preflight goes first because a
+   **Then run the specs-repo preflight below**, its run key set the one key this step read (`workflows-core:specs-repo-git` §3.2), before the folder is resolved or anything in it is read. (A key typed as a folder's whole name, and an `@<path>` address, are the two exceptions: step 1 has read that folder's carrier already, and the `absent` stop this step's resolution states (below) is what keeps each safe, as `workflows-core:addressing` §1 says of a whole name.) The preflight goes first because a
    stale plugin branch it switches away from would otherwise hide the `brd-link.md`, `prd.md` or
    coverage ledger the test below reads, and the run would refuse the folder with the wrong remedy,
    or take a folder as an idea-route one that is not.
