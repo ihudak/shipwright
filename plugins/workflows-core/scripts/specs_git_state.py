@@ -50,8 +50,12 @@ record over that one, removes it. call_returned is false from the first write of
 no --started -- calls whose run learns the stamp only from their JSON -- until that call returns its JSON, an error's
 included; a named call or a re-run, whose run holds a stamp already, never writes it false. So a record such a call
 left where the harness stopped it keeps it false -- until a later start parks it and an end restores it (unpark),
-which marks it true. A record an earlier
-version wrote lacks these seven fields: load gives each its default (call_returned true: returned). held_changed holds
+which marks it true. tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
+member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
+failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
+as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
+parked, started_before, call_returned and tail: load gives each its default (call_returned true: returned; tail {}: no
+member called). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
 the flush reports for each it commits (§3.4); a record that lacks it reads as holding none. held_attempted holds the
 held entries (each held commit's id) the held stage has tried in this start and reported held again or stuck, which a
@@ -126,6 +130,7 @@ FIELDS = {
     "held_attempted": [],  # the held entries this start's held stage has tried and reported, kept on a resume
     "budget": None,  # a start call's --budget where it was not the default; never part of args
     "end_commit": None,
+    "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
 }
 
 
@@ -198,7 +203,8 @@ def _read(target):
         if isinstance(old, dict) and old.get("branch") and rec.get("stay") is None:
             rec["stay"] = {"branch": old["branch"], "kind": "merged", "reason": old.get("reason"), "merged": True,
                            "command": None}
-    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned"):  # earlier
+    # fields a record an earlier version wrote can lack, each taking its default
+    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 
