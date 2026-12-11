@@ -132,6 +132,7 @@ The first items here were found by the 2026-10-15 review or its re-review (line 
   **Owner:** GIT-G1 Part 3 — the maintainer handed it to that track on 2026-11-12, since its warnings belong in `phase-handoff` and `specs-repo-git`.
 
 - **TAIL-G1 — the end-of-run sequence, shared: session maintenance, feedback, follow-ups, the cost entry and the resume pointer.** Every command repeats its own wrapper around these members, as it did around the git steps GIT-G1 shares (`docs/superpowers/specs/2026-11-08-git-g1-shared-specs-git-design.md` §2). The next track after GIT-G1, reusing its skill: a command assigns each stop a tail profile, and the skill runs that profile's members in order with the inputs only the command has — its report, its follow-up items, its cost labels. Decided with the maintainer on 2026-11-08 to keep it out of GIT-G1, not to keep the duplicates. It follows GIT-G1 Part 3 (the maintainer, 2026-11-13), and takes MIDRUN-LATEWRITE (*From GIT-G1 Part 2a*, below) with it: a script that makes the tail's writes can record which run made each.
+  - **Batch 1, the script core, released as `workflows-core` 1.110.0:** `specs-git.py tail <call>` and `end --profile`, over the census `docs/superpowers/specs/2026-12-09-tail-g1-census.md`. No command calls either yet, so every command still carries its own wrapper; batch 2 moves the commands onto them.
 
 ## From lean context D — any machine
 

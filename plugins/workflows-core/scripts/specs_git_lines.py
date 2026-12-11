@@ -7,6 +7,11 @@ its source, so a reference's wording and the script's cannot drift apart; fill()
 and left_behind() renders addressing §3's left-behind line, whose repeated clause no single template holds. Python
 standard library only; loaded by specs-git.py only for the subcommands that need it.
 
+Each template in TAIL_T is, in the same way, the exact text of one line a tail call prints (specs_git_tail.py), of
+the reference its id's prefix names in TAIL_SOURCES -- save cost.lower-bound, the three lines of that reference's
+fenced block, which the call prints as three; tail_pins() finds each one there, and fill() takes an id TAIL_T holds
+where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
+
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
 
@@ -255,6 +260,8 @@ T = {
     "app.declined": "; the deliverable at <path> remains uncommitted, as you asked",
     # Before the line, once for each --declined-from file end could not read; the end goes on without its paths.
     "end.declined-unreadable": "Specs repo: the declined paths in <file> could not be read (<reason>), so the line below does not name them",
+    # Before the line, once for each member of the stop's tail profile the run made no call for (end --profile, §6), in the profile's order.
+    "end.tail-missing": "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.",
     # §6, after a landing: in this order after the row its commit on <default> takes -- app.landed, app.landed.unlisted
     # where the run's start could not list the uncommitted paths, app.start-dirty-kept where the guard left paths out,
     # the register clause, app.held.stuck where a path was held alone -- then app.declined.
@@ -410,6 +417,60 @@ ROWS = (
 BLOCKS = ("g0", "g1", "g2")
 SOURCE_NAMES = {"srg": "specs-repo-git.md", "addressing": "addressing.md", "hygiene": "session-hygiene.md"}
 
+# The lines a tail call prints (specs_git_tail.py), each the exact text of one line of the reference its id's prefix
+# names in TAIL_SOURCES -- cost.lower-bound, of three -- its <…> placeholders and […] segments as that source writes
+# them; tail_pins() finds each one there. A call prints only these and T's env.changed; every other outcome is a field
+# of its JSON.
+TAIL_T = {
+    # feedback-emission §5 and §6 emit-auto: tail feedback's line for an emit-auto call with no entry to write.
+    "fb.no-signal": "no plugin-facing signal — nothing persisted",
+    # feedback-emission §2 tier 2's notice, printed where tail feedback wrote the unfiled file.
+    "fb.unfiled": "unfiled — move under the PRD dir if it belongs to one.",
+    # followup-emission §2's report-only notice where no folder resolved, printed by tail followups with the number of
+    # its items that have none. Its source writes that count as a bare N, which fill_count() renders.
+    "fu.no-folder": "⚠ No resolved folder — N follow-up(s) kept in this report only.",
+    # followup-emission §2's report-only notice under specs_git: misrooted, whether or not a folder resolved, printed by
+    # tail followups with the number of its items; its N rendered by fill_count(), as fu.no-folder's is.
+    "fu.misrooted": "⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N "
+                    "follow-up(s) kept in this report only.",
+    # followup-emission §5's report of a match, printed by tail followups once for each item it skipped as the repeat
+    # of an open line.
+    "fu.skip": "SKIP — already exists",
+    # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
+    # rendering joined by "; ", as §8 joins them.
+    "fu.written": "<N> follow-up(s) written to <file>",
+    # cost-emission §1's line where no transcript holds the run's invocation, printed by tail cost with the cwd's slug.
+    "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds this run's "
+                          "invocation",
+    # cost-emission §6.1's warning, its three lines as the fenced block writes them; tail cost prints each as a line.
+    "cost.lower-bound": "⚠ Cost estimate is a lower bound — <model-id> is unpriced (<reason>) and\n"
+                        "accounts for the most tokens in this run; its cost is recorded as null and\n"
+                        "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it.",
+    # §6.1's <reason>, the row's note in words, for each note it gives words to: pieces of cost.lower-bound, each put
+    # in its <reason>.
+    "cost.why-model": "absent from cost-prices.yaml",
+    "cost.why-fast": "no fast-mode rates for this model in cost-prices.yaml",
+    "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
+    "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml",
+    # run-flags §5 step 1's line where no transcript holds the run's invocation, printed by tail skip-cost.
+    "flags.no-transcript": "cost checkpoint not advanced — no transcript holds this run's invocation",
+    # run-flags §5 step 3's line, printed by tail skip-cost once for each deferred record it drops, with the record's
+    # command.
+    "flags.dropped": "cost attribution for <command> dropped (--skip-costs)",
+    # run-flags §5 step 3's line where the deferred file cannot be read or is not cost-emission §13.1's record list,
+    # printed by tail skip-cost once.
+    "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
+    # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
+    # tail resume where SPECS_PATH is unset or not writable, or its write fails.
+    "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
+}
+
+TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
+                "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
+
+# A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
+_BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
+
 
 def source_of(tid):
     """Which reference holds template <tid>: addressing §3 for root.*, session-hygiene §7 for env.*, else SRG."""
@@ -418,6 +479,15 @@ def source_of(tid):
     if tid.startswith("env."):
         return "hygiene"
     return "srg"
+
+
+def tail_source_of(tid):
+    """The file name of the reference that holds TAIL_T template <tid>, by its id's prefix (TAIL_SOURCES); None where
+    no prefix there begins it."""
+    for prefix, name in TAIL_SOURCES.items():
+        if tid.startswith(prefix):
+            return name
+    return None
 
 
 def count_files(n):
@@ -611,10 +681,10 @@ def _spans(text):
 
 
 def placeholder(tid, start):
-    """The placeholder of T[tid] that is <start>, or the one placeholder it begins — any key fill() takes for that
-    template, an alternation's whole text and the placeholders inside its alternatives included. ValueError where
-    none, or more than one, matches."""
-    spans = _spans(T[tid])
+    """The placeholder of T[tid] -- or of TAIL_T[tid] where T holds no <tid> -- that is <start>, or the one placeholder
+    it begins — any key fill() takes for that template, an alternation's whole text and the placeholders inside its
+    alternatives included. ValueError where none, or more than one, matches."""
+    spans = _spans(T[tid] if tid in T else TAIL_T[tid])
     if start in spans:
         return start
     found = sorted({s for s in spans if s.startswith(start)})
@@ -676,9 +746,9 @@ def _render(t, values, used, root):
 
 
 def fill(template_or_id, values):
-    """Render a template (or the template T names by that id) with <values>, keyed by placeholder as the template
-    writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or ", …"
-    straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
+    """Render a template (or the one T, else TAIL_T, names by that id) with <values>, keyed by placeholder as the
+    template writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or
+    ", …" straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
     not opening "[SEC#", kept without its brackets where every placeholder in it has a value that is not None and
     dropped whole otherwise; then every placeholder replaced by its value — a list value, with no list marker after
     it, one item per occurrence in order; an alternation (one holding " | " at its own level) by the alternative an
@@ -688,16 +758,32 @@ def fill(template_or_id, values):
     already escaped (artifacts, shown_list), or ShellWords, the shell words a command line pastes (shell_path,
     shell_paths, pathspecs). A placeholder left with no value,
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
-    placeholder reaches a user. A template holding a repeated clause ("; …") is never filled whole: left_behind()
-    renders addressing §3's."""
-    t = T.get(template_or_id, template_or_id)
+    placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
+    template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
+    t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
+    if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
+        raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
     if "; …" in t:
-        raise ValueError("fill: %s repeats a clause; render its pieces" % (template_or_id if template_or_id in T else "the template"))
+        raise ValueError("fill: %s repeats a clause; render its pieces" % (
+            template_or_id if template_or_id in T or template_or_id in TAIL_T else "the template"))
     if "(<N> files)" in t:
         if values.get("<N>") is None:
             raise ValueError("fill: no value for <N>")
         t = t.replace("(<N> files)", count_files(values["<N>"]))
     return _render(t, values, {}, t)
+
+
+def fill_count(tid, n):
+    """TAIL_T template <tid> with its count -- the one capital N standing alone that its source writes where another
+    line would write <N> -- given as the int <n>. ValueError where <n> is no int, or where the template holds no such
+    N, more than one, or a placeholder fill() would need: none of those is a line this renders."""
+    t = TAIL_T[tid]
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise ValueError("fill_count: %s's count is an int, not %r" % (tid, n))
+    found = _BARE_N.findall(t)
+    if len(found) != 1 or _placeholders(t):
+        raise ValueError("fill_count: %s holds %d bare N and %d placeholders" % (tid, len(found), len(_placeholders(t))))
+    return _BARE_N.sub(str(n), t)
 
 
 # addressing §3's left-behind line names where each item belongs by an alternation its source leaves unbracketed:
@@ -778,4 +864,22 @@ def pins(srg, addressing, hygiene):
         src = source_of(tid)
         if _collapse(text) not in sources[src]:
             failures.append("%s: not found in %s" % (tid, SOURCE_NAMES[src]))
+    return failures
+
+
+def tail_pins(texts):
+    """One failure per TAIL_T template its source does not hold, each compared whitespace-collapsed on both sides, as
+    pins() compares T's: <texts> maps each reference's file name (TAIL_SOURCES) to its text, a file it lacks holding
+    no text. A template whose id no prefix of TAIL_SOURCES begins fails too, and so does one whose id T also holds,
+    since fill() takes T's."""
+    failures = []
+    sources = {name: _collapse(text) for name, text in texts.items()}
+    for tid, text in TAIL_T.items():
+        name = tail_source_of(tid)
+        if tid in T:
+            failures.append("%s: T holds this id too, and fill() takes T's" % tid)
+        elif name is None:
+            failures.append("%s: no prefix of TAIL_SOURCES begins this id" % tid)
+        elif _collapse(text) not in sources.get(name, ""):
+            failures.append("%s: not found in %s" % (tid, name))
     return failures

@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.109.21] — 2026-12-11
+## [1.110.1] — 2026-12-11
 
 DOC-D-G1's to-fix batch, batch 3, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: `phase-handoff`'s two statements of which readers of `release-notes.md` do not read your working copy, and the family map, now name `/docs-workflows:docs-write`, which `docs-workflows` 1.53.0 makes a reader of a release unit's drafts on the specs default branch.
 
@@ -17,6 +17,18 @@ DOC-D-G1's to-fix batch, batch 3, its share in this plugin (`docs/superpowers/sp
 - **`docs/family-map.md`**: the diagram gains an edge from `/docs-workflows:release-notes`' `release-notes.md` to `/docs-workflows:docs-write`, labelled `release-notes.md, a release unit's drafts`, beside its edge to `/docs-workflows:docs-audit`.
 
 Released with `docs-workflows` 1.53.0, whose `/release-notes` decline line names the same reader and whose `/docs-write` makes the read these sites describe; neither relies on the other's newer text — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.110.0] — 2026-12-11
+
+TAIL-G1 batch 1, the script core of the end-of-run sequence (`docs/superpowers/to-fix.md`, TAIL-G1). **What changes for you.** Almost nothing a run does yet. `specs-git.py` gains the `tail` calls and `end --profile`, and no command calls either until batch 2, so every command ends a run as it did under 1.109.20, save one line: a feedback entry's `author`, which was `unknown` where `$SPECS_PATH` is unset, is now `git config --global user.email` when that is set (`feedback-emission` §3 and `/feedback` say so). This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+
+### Added
+
+- **`specs_git_tail.py` and `specs-git.py tail <call>`**, the tail's members as script calls, each taking one JSON object (`--input -` or `--input <file>`) and printing one JSON object: `maintenance`, `feedback`, `followups`, `cost`, `skip-cost`, `cost-defer`, `cost-relocate` and `resume`. The run still decides what is written, which feedback entries, which follow-ups, the cost labels and the pointer's body, and passes it in; the script resolves no folder and guesses none of it. A member reports its own failure and the run goes on. Every write stays on a path `commit-artifacts` already stages: a path whose own file or any directory above it is a link is refused, and so is a read through one. The pointer is redacted whole, with every line it changes or drops named in `redacted_lines`: a later `@` after a URL line, whether an email address, a `name@version` package specifier or a `git@host:` remote, drops the lines between. A usage error names the set an input key was held to, never the key. The cost call's search of other project directories reads only transcripts modified in the last 24 hours, and it reads a deferred cost record's `ceded_at` as any instant with a UTC offset that `datetime.fromisoformat` reads. The price table `tail cost` passes to `session-cost.py` is `cost-emission` §4's: the first readable file of `$DEV_WORKFLOWS_COST_PRICES` and the bundled `references/cost-prices.yaml`.
+- **The run record's `tail` field**, one entry per member the run has called, written before the call's own work, so a call that then fails still counts as made. Where no session id is set, or no `--started` is given or it names no record, a call records nothing, and runs and writes all the same.
+- **`end --profile <full|no-resume|refusal|none>`**, which prints, before the `Specs repo:` line, a `NOTE:` line for each member the profile runs, that the script runs for the command, and that the run made no call for. The script runs no member for any command until batch 2 fills its `SCRIPTED` table, so in this release it prints none. `specs-repo-git` §6 states the line and its gating, and §7's state-record list names the `tail` field.
+- **The census, `docs/superpowers/specs/2026-12-09-tail-g1-census.md`**: one row per command and route, and the profile set the script's `PROFILES` table defines.
+- **`scripts/selftests/specs_git_selftest.py`**: the groups `tail`, `tail_feedback`, `tail_followups`, `tail_cost`, `tail_resume` and `tail_end`, with registered mutants for each.
 
 ## [1.109.20] — 2026-12-10
 

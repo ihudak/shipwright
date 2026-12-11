@@ -60,7 +60,7 @@ supplies the free-text escape):
   Confirm.
 - **`impact`** — `blocker | friction | polish`.
 - **`author`** — `git config user.email` run in the specs repo (best-effort;
-  `unknown` if unset).
+  where `$SPECS_PATH` is unset or names no directory, `git config --global user.email`; `unknown` if unset).
 - **`plugin_version`** — read from
   `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
 
