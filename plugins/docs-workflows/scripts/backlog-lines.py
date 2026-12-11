@@ -685,8 +685,9 @@ its block -- the lines after it up to the next at column 0 that is neither blank
 at the column of its first key. Nothing of a page but those two answers is kept, printed or written. Then it makes
 each directory missing on --page's path, one segment at a time, by mkdir relative to its parent's descriptor, mode
 0777 less the umask, and opens it without following a link -- a link or anything but a directory there by then, as
-another writer could put, refuses place, and so does a directory there that is not empty once opened, which is not
-the one it made, but another writer's put in its place -- and creates the page exclusively, mode 0666 less the umask,
+another writer could put, refuses place, and so does a directory there that is not empty once opened -- another
+writer's put in its place, or the one it made with another writer's entry already in it -- and creates the page
+exclusively, mode 0666 less the umask,
 relative to its directory's descriptor and through no link, an entry there by then refusing exists. A refusal after
 a directory was made removes, deepest first, each directory this call made, only where its parent's descriptor
 still finds there, by device and inode, the one it opened as made, and only where it is empty -- a test that narrows
@@ -810,7 +811,8 @@ sized it, a --version-index past versions, an entry --out names when it is made,
 it made removed where --out still names it, as its paragraph says --, release-page's own -- the file --body names
 outside its class, the working backlog out of shape, the unit's type, audience or visibility absent or outside its
 class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
-write failing, or a directory it made left after a refusal or a failure, each as its paragraph says -- or an internal
+write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another
+writer's entry, each as its paragraph says -- or an internal
 error; stdout is empty and stderr
 holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a
 <why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not written, since
@@ -1261,8 +1263,9 @@ WHY_RP_UNIT = ("the unit's type, audience or visibility is absent, given as a bl
                "its class")
 WHY_RP_DIR = "a directory on --page's path could not be read or made; each one this run made is removed"
 WHY_RP_WRITE = "the page could not be written in full; what stands at --page is not to be read"
-WHY_RP_LEFT = ("a directory this run made on --page's path could not be removed once the page was refused or not "
-               "written: what stands on that path is not to be read")
+WHY_RP_LEFT = ("a directory this run made on --page's path was not removed once the page was refused or not "
+               "written -- it could not be, or another writer's entry stands in its place: what stands on that path "
+               "is not to be read")
 
 _IO = {"git": 0, "reads": 0, "writes": 0}  # what a run did, for --selftest's "nothing read or written"
 
@@ -6810,7 +6813,7 @@ def _rp_write(top, fds, segs, root, version, unit, commit, paths, review_by, tod
             except OSError:
                 raise _Swapped()
             if made and made[-1][0] == level:
-                if os.listdir(fds[-1]):  # not the directory just made: another writer's, swapped in
+                if os.listdir(fds[-1]):  # another writer's, swapped in, or the one just made with their entry in it
                     raise _Swapped()
                 st = os.fstat(fds[-1])
                 made[-1][1] = (st.st_dev, st.st_ino)
@@ -7980,7 +7983,8 @@ def case_marker_phrase_pinned(tmp):
     and at its Phase 9, and /docs-verify at its Phase 0 and its Phases 1 and 4 -- and in docs-verify.md's one program
     of its own, the marker program that removes it at its Phase 6 and tests for it at its Phase 10, and
     backlog-lines.py's release-page, by EC_MARKER_PHRASE itself. The phrase stands in that section directly before the
-    marker, once, and in each of the three programs, so a reword of either side
+    marker, once, and in each of the three programs that hold its words -- release-page holds none, reading
+    EC_MARKER_PHRASE itself -- so a reword of either side
     turns the build red, not a run after its review; docs-write.md and docs-capture.md, which writes no page, hold no
     program of their own that searches by it."""
     with open(os.path.join(HERE, os.pardir, "references", "docs-audit", "evidence-contract.md"), encoding="utf-8") as fh:
