@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.20] — 2026-12-10
+
+B77, a price-lookup rung that named no file. **What changes for you.** No script ever read a `cost-prices.yaml` dropped into a repository, and the text that listed it as a middle tier named no path, so whether an agent found one was its own guess. From 1.109.20 none does: the price table is the first readable file of `$DEV_WORKFLOWS_COST_PRICES` and the bundled `references/cost-prices.yaml`. To keep a repository's table, set `$DEV_WORKFLOWS_COST_PRICES` to its path. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+
+### Fixed
+
+- **`cost-emission` §4, `run-flags` §2's unpriced-id check, `cost-prices.yaml`'s own comment and the environment and references pages listed "a repo-local `cost-prices.yaml`" as a second rung** between the override and the bundled table, naming no repository and no path. No script reads one: `session-cost.py` takes a single `--prices` file, and no command, agent or reference named a path to resolve for it (`git log -S` shows the rung first in the price table's own comment, `d5c3dfd4c`, then in `cost-emission.md`, `33568ad16`; no script ever implemented it). The lookup is now two places, and the environment page's "three tiers" is "two tiers", its unset and unreadable cases falling to the bundled table, and §4 and §2 now share one test, the first that is a readable file.
+
 ## [1.109.19] — 2026-12-10
 
 B76, two defects found while surveying how the family's runs end (TAIL-G1, `docs/superpowers/to-fix.md`). **What changes for you.** `/workflows-core:diagnose-session` given a session id your session store does not hold, or a `.jsonl` transcript path that names no file, now stops before it asks you anything, naming the ways on — the transcript's path, the id of a session this machine holds, or no session token to diagnose the current one. The id had no stated outcome and could go on to diagnose the current session in its place; the path did diagnose the current session, taking a mistyped path for no session token at all. The stop still writes the run's session-cost entry, unless `--skip-costs`, and ends with the terminal commit. Where an `/idea` or `/frames` run's cost entry lands does not change: `cost-emission` §9 and `/frames` now say what §8's ladder already did.

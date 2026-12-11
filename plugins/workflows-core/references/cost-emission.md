@@ -235,9 +235,9 @@ every rate explicitly for that reason; the transcript's `ephemeral_5m` / `epheme
 pricing be exact, and a message without the split prices
 `cache_creation_input_tokens` at the 5m rate.
 
-**Resolution order (first found wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
-a repo-local `cost-prices.yaml` -> the shipped
-`${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`. The shipped rates are the
+**Resolution order (the first that is a readable file wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
+the shipped `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`; there is no
+other place, and a `cost-prices.yaml` dropped into a repository is read by nothing. The shipped rates are the
 standard first-party Claude API prices (from Anthropic's pricing page) for every
 model the routing policy can reach — the Opus chain and the Sonnet chain —
 **plus the models no chain names but a session's own model or an `--enforce-model` (or `$WORKFLOWS_ENFORCE_MODEL`) value can be — Opus 4.5, Mythos, Fable and Haiku**; a maintainer refreshes them when
