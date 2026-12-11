@@ -119,6 +119,8 @@ the file's one boundary treated it then, and is dated by the file's last write b
 first reached it: the latest commit to the file whose version carries none, or, where the file
 carries no scope line yet, its own last-written date, as before.
 
+**`/docs-workflows:docs-write` reads this outline and both comment openings too**, through `backlog-lines.py release-drafts`, which reads the file at the specs repository's default branch for a `release` unit's *What's new* page: the three levels above, the title line and `# Unreleased` set aside, and a scope comment's opening, `<!-- release-note scope:`, in either form, and a superseded note's marker, `<!-- superseded by`, by which it leaves each scope comment and each superseded note off the page — so a change to the outline, or to either opening, is a change to that script too, whose `--selftest` reads them from this section.
+
 
 The Change Type selects the **section** of that one file:
 

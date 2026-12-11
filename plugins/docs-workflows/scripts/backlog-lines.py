@@ -6096,7 +6096,8 @@ def _release_path(s):
     """The release form of backlog-run.md section 3's artifact-path class (F6-D1): specifications, one folder or
     more, then release-notes.md, each folder in workflows-core:addressing section 2's class of a folder's name --
     opening with a letter, a digit or _, holding letters, digits, combining marks and . _ @ + - alone, and no .. --
-    tested as that section's class program tests artifact-path, release-notes.md in ard.md's place."""
+    tested as that section's class program tests artifact-path, release-notes.md in ard.md's place: its
+    release-artifact-path, which --selftest holds equal to this."""
     s = s.split("/")
     return len(s) >= 3 and s[0] == "specifications" and s[-1] == "release-notes.md" and all(
         f and ".." not in f and (f[0] == "_" or f[0].isalnum()) and all(
@@ -15946,7 +15947,10 @@ def case_release_drafts_argv_utf8(tmp):
     Cyrillic, its --path the surrogate-escaped text os.fsdecode gives under an ASCII codec, is read at the commit and
     printed as its UTF-8 text, as an absent one in Greek is; a --path whose bytes are not strict UTF-8 is exit 2,
     nothing on stdout. Each argument outside its class, a flag missing or given twice, or --flag=value, is exit 2,
-    nothing read, run or written; --specs no work tree's top level and --commit no commit there are exit 2 too."""
+    nothing read, run or written; --specs no work tree's top level and --commit no commit there are exit 2 too.
+    And --path's class, _release_path, is backlog-run.md section 3's release-artifact-path: that class program's
+    branch, read from the reference itself, is its artifact-path branch with release-notes.md in ard.md's place, and
+    the program, run from the reference's bytes, holds each value to the class as _release_path does."""
     rel, gone = "specifications/Привет/release-notes.md", "specifications/Ελλάδα/release-notes.md"
     top = os.path.join(tmp, "specs")
     os.makedirs(os.path.join(os.fsencode(top), b"specifications", "Привет".encode("utf-8")))
@@ -16008,6 +16012,28 @@ def case_release_drafts_argv_utf8(tmp):
         _refused(code, stdout, err, why)
         _eq(_IO["writes"], 0, "nothing written")
     _eq(os.listdir(d), [], "nothing created")
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
+    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    _true(program.isascii(), "the class program is ASCII")
+    ard = program.split('elif k == "artifact-path":\n', 1)[1].split('\nelif k == "release-artifact-path":\n', 1)
+    _eq(len(ard), 2, "release-artifact-path's branch directly after artifact-path's")
+    _eq(ard[1].split("\nelse:\n", 1)[0], ard[0].replace('s[-1] == "ard.md"', 's[-1] == "release-notes.md"'),
+        "release-artifact-path is artifact-path's test, release-notes.md in ard.md's place")
+    _true(_release_path(RD_A) and _release_path(rel), "_release_path admits a drafts file")
+    for value in (RD_A, rel, "specifications/a/b/release-notes.md", "specifications/_x/release-notes.md",
+                  "specifications/e\u0301/release-notes.md", "specifications/\u0301e/release-notes.md",
+                  "specifications/PRD-1/ard.md", "specifications/release-notes.md",
+                  "specifications/x/../release-notes.md", "specifications/../x/release-notes.md",
+                  "specifications/a..b/release-notes.md", "specifications/a b/release-notes.md",
+                  "specifications/.x/release-notes.md", "specifications//release-notes.md",
+                  "specifications/a\u202eb/release-notes.md", "specifications/a\x01b/release-notes.md",
+                  "./" + RD_A, RD_A + "/", "specs/PRD-1/release-notes.md", "specifications/PRD-1/Release-notes.md",
+                  "specifications/PRD-1/release-notes.md.bak"):
+        ran = subprocess.run([sys.executable, "-I", "-c", program, "release-artifact-path", value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        _eq(ran.returncode, 0 if _release_path(value) else 1, "the class program's release form on %r" % value)
 
 
 # ---- release-page ----

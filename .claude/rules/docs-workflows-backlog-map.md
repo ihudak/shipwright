@@ -8,7 +8,7 @@ paths:
 
 # docs-workflows — the docs backlog's workflow map
 
-Loaded with `.claude/rules/docs-workflows.md` and `.claude/rules/docs-workflows-backlog.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows-backlog.md` to keep that file under 20,000 characters; the backlog's invariants are there. `/docs-capture`'s map line and its two agents' caller lines are in `.claude/rules/docs-workflows-backlog-map-2.md`.
+Loaded with `.claude/rules/docs-workflows.md` and `.claude/rules/docs-workflows-backlog.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows-backlog.md` to keep that file under 20,000 characters; the backlog's invariants are there, save `/docs-capture`'s, which `.claude/rules/docs-workflows-backlog-map-2.md` holds with `/docs-capture`'s map line and its two agents' caller lines.
 
 ## Workflow map
 

@@ -760,7 +760,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md`,
 
 ### docs-backlog-specs
 
-**A backlog run reads one kind of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page — one reason a `release` unit is refused (`/docs-write`'s Phase 1 unit test 4): reading its `release-notes.md` would add a third reader to the two that `workflows-core:phase-handoff`'s row for that file names as not reading the working copy.
+**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a `release` unit's `release-notes.md`, is read at the specs default branch by `backlog-lines.py release-drafts` alone, never into the orchestrator, and `workflows-core:phase-handoff`'s row for that file names `/docs-write` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).
 
 ### docs-backlog-verify
 

@@ -11,7 +11,12 @@ pipeline (`doc-planner` plans, `doc-writer` writes, `doc-reviewer` checks) **onl
 under the example-docs profile** — a generic docs repo is unaffected by the
 `## Fields` below — and, where a repository's pages carry these fields, by
 `/docs-write`'s `doc-writer` and `doc-reviewer` to the page it drafts
-(`docs-iteration/unit-brief.md`). The one exception is the last section, *Reserved keys for the
+(`docs-iteration/unit-brief.md`) — save a release version's *What's new* page,
+whose frontmatter a program of `/docs-write`'s writes, setting `published` and
+`meta.content-type` each only where a page beside it, or in the nearest
+directory above, carries that field, and to which no `doc-writer` or
+`doc-reviewer` applies these fields.
+The one exception is the last section, *Reserved keys for the
 docs-workflow family*, which binds **any** docs repo the family writes into.
 
 ## Fields
@@ -43,7 +48,7 @@ Diátaxis content model extended with product-specific types. One of:
 | `best-practices` | Best-practices guide |
 | `app` | An app's documentation |
 | `extension` | An extension's documentation |
-| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note; listed for completeness only |
+| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note, and `/docs-write` sets this value on a release version's *What's new* page where a page beside it, or in the nearest directory above, carries a `meta:` block holding `content-type:` |
 
 - **`overview` is deprecated — never set it on new content.**
 - A missing or invalid `content-type` on a **new** page is a **BLOCKER** at review.
