@@ -14,8 +14,9 @@ under the example-docs profile** — a generic docs repo is unaffected by the
 (`docs-iteration/unit-brief.md`) — save a release version's *What's new* page,
 whose frontmatter a program of `/docs-write`'s writes, setting `published` and
 `meta.content-type` each only where a page of its directory — or, where git
-tracks none there, of the nearest directory above that holds one — carries that
-field, and to which no `doc-writer` or `doc-reviewer` applies these fields.
+tracks none there, of the nearest directory above it, within its content root,
+that holds one — carries that field, and to which no `doc-writer` or
+`doc-reviewer` applies these fields.
 The one exception to that profile scope is the last section, *Reserved keys for
 the docs-workflow family*, which binds **any** docs repo the family writes into.
 
@@ -48,7 +49,7 @@ Diátaxis content model extended with product-specific types. One of:
 | `best-practices` | Best-practices guide |
 | `app` | An app's documentation |
 | `extension` | An extension's documentation |
-| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note, and `/docs-write` sets this value on a release version's *What's new* page where a page of its directory — or, where git tracks none there, of the nearest directory above that holds one — carries a `meta:` block holding `content-type:` |
+| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note, and `/docs-write` sets this value on a release version's *What's new* page where a page of its directory — or, where git tracks none there, of the nearest directory above it, within its content root, that holds one — carries a `meta:` block holding `content-type:` |
 
 - **`overview` is deprecated — never set it on new content.**
 - A missing or invalid `content-type` on a **new** page is a **BLOCKER** at review.

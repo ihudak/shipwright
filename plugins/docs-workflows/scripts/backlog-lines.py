@@ -894,6 +894,7 @@ Python standard library only.
 
 import argparse
 import array
+import ast
 import bisect
 import contextlib
 import datetime
@@ -6097,8 +6098,9 @@ def _release_path(s):
     specifications, one folder or more, then release-notes.md, each folder in workflows-core:addressing section 2's
     class of a folder's name -- opening with a letter, a digit or _, holding letters, digits, combining marks and
     . _ @ + - alone, and no .. -- tested as that section's class program tests artifact-path, release-notes.md in
-    ard.md's place. The return expression is that program's ok = for release-artifact-path, which --selftest holds
-    equal to it, character for character, whitespace aside and unicodedata written u."""
+    ard.md's place. Its body after this docstring is that program's release-artifact-path branch after the branch's
+    import unicodedata as u, which --selftest holds equal to it by ast: unicodedata written u, the first split's
+    receiver v, and the return an assignment to ok."""
     s = s.split("/")
     return len(s) >= 3 and s[0] == "specifications" and s[-1] == "release-notes.md" and all(
         f and ".." not in f and (f[0] == "_" or f[0].isalnum()) and all(
@@ -15950,10 +15952,11 @@ def case_release_drafts_argv_utf8(tmp):
     nothing on stdout. Each argument outside its class, a flag missing or given twice, or --flag=value, is exit 2,
     nothing read, run or written; --specs no work tree's top level and --commit no commit there are exit 2 too.
     And --path's class, _release_path, is backlog-run.md section 3's release-artifact-path: that class program's
-    branch, read from the reference itself, is its artifact-path branch with release-notes.md in ard.md's place; its
-    ok = expression is _release_path's return expression, read from this file, whitespace aside and unicodedata
-    written u; and the program, run from the reference's bytes, holds each value to the class as _release_path does,
-    a value for each part of the rule among them."""
+    branch, parsed by ast from the reference itself, directly follows its artifact-path branch and is that branch with
+    release-notes.md in ard.md's place; its body after its import unicodedata as u is _release_path's body after its
+    docstring, parsed by ast from this file -- unicodedata written u, the first split's receiver v and the return an
+    assignment to ok -- so whitespace alone never differs; and the program, run from the reference's bytes, holds
+    each value to the class as _release_path does, a value for each part of the rule among them."""
     rel, gone = "specifications/Привет/release-notes.md", "specifications/Ελλάδα/release-notes.md"
     top = os.path.join(tmp, "specs")
     os.makedirs(os.path.join(os.fsencode(top), b"specifications", "Привет".encode("utf-8")))
@@ -16020,17 +16023,58 @@ def case_release_drafts_argv_utf8(tmp):
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
     program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
-    ard = program.split('elif k == "artifact-path":\n', 1)[1].split('\nelif k == "release-artifact-path":\n', 1)
-    _eq(len(ard), 2, "release-artifact-path's branch directly after artifact-path's")
-    _eq(ard[1].split("\nelse:\n", 1)[0], ard[0].replace('s[-1] == "ard.md"', 's[-1] == "release-notes.md"'),
+    chains = [n for n in ast.parse(program).body if isinstance(n, ast.If)]
+    _eq(len(chains), 1, "the class program holds one if chain")
+    order, branch, node = [], {}, chains[0]
+    while node is not None:
+        test = node.test
+        if (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "k"
+                and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                and isinstance(test.comparators[0], ast.Constant)):
+            order.append(test.comparators[0].value)
+            branch[test.comparators[0].value] = node.body
+        node = node.orelse[0] if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If) else None
+    _true("artifact-path" in order and order[order.index("artifact-path") + 1:][:1] == ["release-artifact-path"],
+          "release-artifact-path's branch directly after artifact-path's")
+    imp = ast.dump(ast.parse("import unicodedata as u").body[0])
+    rel_body, ard_body = branch["release-artifact-path"], branch["artifact-path"]
+    _eq((ast.dump(rel_body[0]), ast.dump(ard_body[0])), (imp, imp), "each branch opens with import unicodedata as u")
+
+    class Swap(ast.NodeTransformer):  # artifact-path's test, release-notes.md in ard.md's place
+        swapped = 0
+
+        def visit_Constant(self, n):
+            if n.value != "ard.md":
+                return n
+            self.swapped += 1
+            return ast.Constant(value="release-notes.md", kind=None)
+    swap = Swap()
+    swapped = [ast.dump(swap.visit(n)) for n in ard_body[1:]]
+    _eq(swap.swapped, 1, "artifact-path's branch names ard.md once")
+    _eq(swapped, [ast.dump(n) for n in rel_body[1:]],
         "release-artifact-path is artifact-path's test, release-notes.md in ard.md's place")
-    br_ok = "".join(ard[1].split("\nelse:\n", 1)[0].split("\n    ok = ", 1)[1].split())
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
-        me = fh.read()
-    fn = me[me.index("\ndef _release_path(s):\n"):]
-    fn = fn[:fn.index("\n\n\ndef ")]
-    bl_ok = "".join(fn.split("\n    return ", 1)[1].split()).replace("unicodedata.", "u.")
-    _eq(bl_ok, br_ok, "_release_path's return is release-artifact-path's ok =, character for character")
+        fns = [n for n in ast.parse(fh.read()).body if isinstance(n, ast.FunctionDef) and n.name == "_release_path"]
+    _eq(len(fns), 1, "one _release_path")
+    doc = fns[0].body[0]
+    _true(isinstance(doc, ast.Expr) and isinstance(doc.value, ast.Constant) and isinstance(doc.value.value, str),
+          "_release_path opens with its docstring")
+    body = fns[0].body[1:]
+    first = next((c for st in body for c in ast.walk(st)
+                  if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "split"), None)
+    _true(first is not None and isinstance(first.func.value, ast.Name) and first.func.value.id == "s",
+          "_release_path's first split is of s")
+    first.func.value = ast.Name(id="v", ctx=ast.Load())
+
+    class Norm(ast.NodeTransformer):  # unicodedata written u, and the return an assignment to ok
+        def visit_Name(self, n):
+            return ast.Name(id="u", ctx=n.ctx) if n.id == "unicodedata" else n
+
+        def visit_Return(self, n):
+            return ast.Assign(targets=[ast.Name(id="ok", ctx=ast.Store())], value=self.visit(n.value),
+                              type_comment=None)
+    _eq([ast.dump(Norm().visit(n)) for n in body], [ast.dump(n) for n in rel_body[1:]],
+        "_release_path's body is release-artifact-path's branch after its import, by ast")
     _true(_release_path(RD_A) and _release_path(rel), "_release_path admits a drafts file")
     for value in (RD_A, rel, "specifications/a/b/release-notes.md", "specifications/_x/release-notes.md",
                   "specifications/a@b+c/release-notes.md", "specifications/~/release-notes.md",
@@ -16045,7 +16089,8 @@ def case_release_drafts_argv_utf8(tmp):
                   "specifications/.x/release-notes.md", "specifications//release-notes.md",
                   "specifications/a\u202eb/release-notes.md", "specifications/a\x01b/release-notes.md",
                   "./" + RD_A, RD_A + "/", "specs/PRD-1/release-notes.md", "specifications/PRD-1/Release-notes.md",
-                  "specifications/PRD-1/release-notes.md.bak"):
+                  "specifications/PRD-1/release-notes.md.bak", RD_A + "\n", " " + RD_A,
+                  "specifications/a\\b/release-notes.md", "specifications/PRD-1/\uff52elease-notes.md"):
         ran = subprocess.run([sys.executable, "-I", "-c", program, "release-artifact-path", value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if _release_path(value) else 1, "the class program's release form on %r" % value)
