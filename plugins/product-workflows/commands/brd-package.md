@@ -313,7 +313,7 @@ cannot review, and they will not tell you that — they will review it anyway, b
      phase's to state, and cited, never restated here — and where the test finds nothing it takes
      the no-new-round path, which never stages a round record already on disk — where nothing
      changed and its lineage re-stamp of the register changes no byte, it reaches its handoff phase
-     with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens the pull request a reused branch already on `origin`, holding the deliverable unmerged, never had, and either carries only commits already made, never the files on disk — while where it finds something the round it opens is handed
+     with nothing staged, reports `nothing to commit` and opens no pull request — save where the handoff re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, and either carries only commits already made, never the files on disk — while where it finds something the round it opens is handed
      off with its own record and not the earlier ones. Either way `handoff-to-main` stages only the
      paths *that* run declared, and the round records already
      on disk are not among them. What is needed is the register already written, landed. Which of
