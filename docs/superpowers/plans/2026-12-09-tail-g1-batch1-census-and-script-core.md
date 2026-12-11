@@ -52,7 +52,7 @@ Reading any of them is allowed. The census reads them, and Task 6's pins read `s
   - A task line goes after the last line before the file's first line opening `## `, or at the end where it has none.
   - A note goes at the end, as its own `## <heading>` section.
   - An exact repeat of an **open** line (`- [ ] <same text>`) is skipped. That repeat is a match under every rule of `followup-emission` §5. Every other §5 match is the run's.
-- **PD14 — The pointer's redaction**: `redact_text` over each line of the body on its own, line ends kept, which is the URL-userinfo rule (amended in Task 11's review: over the whole body its fail-closed rule deleted the lines after a URL; a line ending inside a URL's authority, with no `/` and no `@` after its last `://`, is redacted together with the next, so a userinfo a line break splits is stripped too; the output's `redacted_lines` numbers the lines changed). The rest of `session-hygiene` §1's *Redact before writing* stays the run's.
+- **PD14 — The pointer's redaction**: `redact_text` over the whole body, which is the URL-userinfo rule, fail-closed across line breaks; then a line diff names every line it changed or removed in the output's `redacted_lines` (amended in Task 11's review: the rule can remove the lines between a URL and a later `@`, so the loss is reported, never silent). The rest of `session-hygiene` §1's *Redact before writing* stays the run's.
 - **PD15 — Tests.**
   - The groups are `tail`, `tail_feedback`, `tail_followups`, `tail_cost`, `tail_resume` and `tail_end`, in that order, between `midrun` and `skill`.
   - The labels are `tl_`, `tf_`, `tu_`, `tc_`, `tr_` and `te_` (`t_` is taken, 362 uses).
@@ -621,7 +621,7 @@ Each census task commits its section alone: `docs: TAIL-G1 census — <plugin>`.
 
 **Rules** (`session-hygiene` §1's *Location*):
 - report-only (misrooted) → not written;
-- the PRD dir exists → `<PRD-dir>/dev-workflows/resume.md`, `replace` mode, its body run through `host.redact_text` line by line, a line ending inside a URL's authority with the next (PD14, amended), a final newline added where missing;
+- the PRD dir exists → `<PRD-dir>/dev-workflows/resume.md`, `replace` mode, its body run through `host.redact_text` whole, then a line diff naming each line changed or removed in `redacted_lines` (PD14, amended), a final newline added where missing;
 - no PRD dir → skipped, nothing printed;
 - `$SPECS_PATH` unset or not writable → `⚠ could not persist a resume pointer — set $SPECS_PATH` (`rp.` template).
 

@@ -1267,8 +1267,8 @@
     "id": "tr_redact",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        text = host.redact_text(unit)",
-    "new": "        text = unit",
+    "old": "    after = host.redact_text(body)",
+    "new": "    after = body",
     "fails": "tr_redact:"
   },
   {
@@ -1310,14 +1310,6 @@
     "old": "    if where is None or not os.path.isdir(where):",
     "new": "    if where is None:",
     "fails": "tr_no_folder:"
-  },
-  {
-    "id": "tr_redact_whole",
-    "group": "tail_resume",
-    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    lines, out, changed, i = body.split(\"\\n\"), [], [], 0",
-    "new": "    lines, out, changed, i = [body], [], [], 0",
-    "fails": "tr_redact:"
   },
   {
     "id": "tr_cap",
@@ -1368,14 +1360,6 @@
     "fails": "tl_seam_linked:"
   },
   {
-    "id": "tr_redact_unit",
-    "group": "tail_resume",
-    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        while j + 1 < len(lines) and UNTERMINATED_RE.search(lines[j]):",
-    "new": "        while False:",
-    "fails": "tr_redact:"
-  },
-  {
     "id": "tl_no_echo_folder",
     "group": "tail",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
@@ -1390,5 +1374,29 @@
     "old": "\"folder %s\" % (what, _got(folder)))",
     "new": "\"folder %s\" % (what, folder))",
     "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tr_redact_per_line",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    after = host.redact_text(body)",
+    "new": "    after = \"\\n\".join(host.redact_text(l) for l in body.split(\"\\n\"))",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_diff_removed",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            changed.extend(range(i1 + 1, i2 + 1) if i2 > i1 else [min(i1 + 1, len(before_lines))])",
+    "new": "            changed.extend(range(i1 + 1, i1 + 1 + (j2 - j1)) if i2 > i1 else [min(i1 + 1, len(before_lines))])",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_cap_over",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
+    "new": "RESUME_CAP = 70000  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
+    "fails": "tr_cap:"
   }
 ]

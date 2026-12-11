@@ -38,6 +38,7 @@ skip-cost also run session-cost.py, as a subprocess. Python standard library onl
 specs-git.py only for the tail subcommand.
 """
 
+import difflib
 import json
 import math
 import os
@@ -484,7 +485,7 @@ def _followups_input(host, specs, data):
     return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
 
 
-RESUME_CAP = 65536  # redact_text's own cap: a longer text is read only up to it, so a longer body is refused
+RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused
 
 
 def _got(value):
@@ -1108,43 +1109,35 @@ def _edit(text, items, withdrawals):
     return text, placed, skipped, ticked, missing
 
 
-UNTERMINATED_RE = re.compile(r"://[^/@\s]*\r?$")  # a line that ends inside a URL's authority
-
-
 def _redacted(host, body):
-    """(<body> redacted, the 1-based numbers of the lines the redaction changed): redact_text applied to each line on
-    its own, the line's "\n" kept where it has one, so that its fail-closed rule, which strips through the last "@"
-    before the next run holding a "://", reaches no further than the end of the line it is in and never deletes the
-    lines after a URL. A line that ends inside a URL's authority (UNTERMINATED_RE: its text after its last "://"
-    holds no "/" and no "@") may have its userinfo continue on the next line, which per-line redaction would leave
-    whole, so the line and the next are redacted as one text, and again for as long as the unit's last line ends so;
-    every line of a unit the redaction changed is listed. PD14, as amended."""
-    lines, out, changed, i = body.split("\n"), [], [], 0
-    while i < len(lines):
-        j = i
-        while j + 1 < len(lines) and UNTERMINATED_RE.search(lines[j]):
-            j += 1
-        unit = "\n".join(lines[i:j + 1])
-        text = host.redact_text(unit)
-        out.append(text)
-        if text != unit:
-            changed.extend(range(i + 1, j + 2))
-        i = j + 1
-    return "\n".join(out), changed
+    """(<body> redacted, the 1-based numbers of the lines of <body> that the redaction changed or removed):
+    redact_text over the whole body, the family's one redaction rule, fail-closed -- which strips from a "://" through
+    the last "@" before the next run holding another "://", across line breaks, so it can remove the lines between a
+    URL and a later "@" -- and then a line diff (difflib, autojunk off) of the body's lines against the redacted
+    text's, which lists every original line not carried through unchanged: a line the rule changed or removed
+    outright, and, for an insertion, the original line at its position, so that nothing is lost silently and the list
+    is never empty where the body changed. PD14, as amended."""
+    after = host.redact_text(body)
+    before_lines, after_lines = body.split("\n"), after.split("\n")
+    changed = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, before_lines, after_lines, autojunk=False).get_opcodes():
+        if tag != "equal":
+            changed.extend(range(i1 + 1, i2 + 1) if i2 > i1 else [min(i1 + 1, len(before_lines))])
+    return after, changed
 
 
 def _resume(ctx, data):
     """tail resume: session-hygiene §1's *Location* for the resume pointer, the body the run composed. Report-only, it
     writes nothing, and prints rp.no-specs where SPECS_PATH is unset or not writable (the reasons unset and
     unwritable) and nothing under misrooted, whose notice the environment check printed or the run already holds. Else,
-    where the PRD directory (prd_dir) is a directory there, the body -- redact_text applied to each line on its own
-    (_redacted), a final line end added where it has none, "\r\n" where the body's first line end is one -- is
+    where the PRD directory (prd_dir) is a directory there, the body -- redact_text over the whole body (_redacted),
+    a final line end added where it has none, "\r\n" where the body's first line end is one -- is
     written through _write_entry to <PRD-dir>/dev-workflows/resume.md, in place of the pointer that stands (replace),
     so the file is overwritten and never appended to; where the run resolved no folder, or the folder is not a
     directory there, nothing is written and nothing printed. A write the seam refuses, a link at resume.md or in its
     path among them, and any write that fails, prints rp.no-specs and sets error. Returns path (the pointer's file,
     null where none was tried), written, paths, error (null, or why the write failed) and redacted_lines (the numbers
-    of the lines the redaction changed, [] where none; never their text)."""
+    of the lines of the body the redaction changed or removed, [] where none; never their text)."""
     host = ctx["host"]
     out = {"path": None, "written": False, "paths": [], "error": None, "redacted_lines": []}
     if ctx["report_only"]:

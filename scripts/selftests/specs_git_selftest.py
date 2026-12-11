@@ -17894,9 +17894,9 @@ def selftest(groups=None):
 
     def scenarios_tail_resume(tmp):
         """TAIL-G1's tail resume (specs_git_tail._resume): session-hygiene §1's *Location*, the pointer written whole to
-        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, each line
-        of its body redacted on its own (PD14, amended; a URL broken at its authority redacted with the next line),
-        redacted_lines listed, a final line end where none ends it; nothing written, nothing printed, where the run
+        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, its body
+        run through redact_text whole (PD14, as amended), then a line diff names every line it changed or removed in
+        redacted_lines, a final line end where none ends it; nothing written, nothing printed, where the run
         resolved no folder or the folder is not a directory there; the could-not-persist line where SPECS_PATH is unset
         or not writable, or the write fails; report-only under misrooted, which prints nothing; a
         link refused; the member recorded; a call with no session; the input; the pin (PD8); and the path one
@@ -18002,61 +18002,78 @@ def selftest(groups=None):
 
         def redact():
             r, env = rworld("tr-redact")
+
+            def written_lines(rel):
+                return (body(r, rel) or b"").decode("utf-8").split("\n")
+
+            def accounted(orig, got):
+                """Every line of <orig> that redacted_lines does not list stands in the file, in order: nothing is lost
+                silently; and the list is empty only where the file is the body."""
+                after, pos, listed = written_lines(FILE), 0, set(got.get("redacted_lines") or [])
+                for n, line in enumerate(orig.split("\n"), 1):
+                    if n in listed:
+                        continue
+                    while pos < len(after) and after[pos] != line:
+                        pos += 1
+                    if pos == len(after):
+                        return False
+                    pos += 1
+                return bool(listed) == (body(r, FILE) != orig.encode())
+
             url = "https://u:tok@example.invalid/r.git"
             text = "# Resume\n\n- **Next step:** clone %s then /ready\n" % url
             got = rp(r, env, dict(KEYED, body=text))
-            want = redact_text("- **Next step:** clone %s then /ready" % url)
-            check(got["_rc"] == 0 and body(r, FILE) == ("# Resume\n\n%s\n" % want).encode()
-                  and b"tok" not in body(r, FILE) and "example.invalid/r.git" in want and got.get("redacted_lines") == [3],
-                  "tr_redact: the file holds redact_text's form of the line, no token, the line listed (%r, %r)"
+            check(got["_rc"] == 0 and body(r, FILE) == redact_text(text).encode()
+                  and b"tok" not in body(r, FILE) and got.get("redacted_lines") == [3] and accounted(text, got),
+                  "tr_redact: the file holds redact_text's form of the whole body, no token, the line listed (%r, %r)"
                   % (got, body(r, FILE)))
             bounded(r, FILE, "a redacted pointer")
+            plain = "a\n- plain line\n- PR https://h.invalid/o/r/pull/7 waits\n"
+            got = rp(r, env, dict(KEYED, body=plain))
+            check(got["_rc"] == 0 and body(r, FILE) == plain.encode() and got.get("redacted_lines") == [],
+                  "tr_redact: a body that holds no userinfo is written as it stands, nothing listed (%r, %r)"
+                  % (got, body(r, FILE)))
+            mail = "a\nPR https://h.invalid/o/r/pull/7\n- middle\nmail me@example.invalid\n- keep\n"
+            got = rp(r, env, dict(KEYED, body=mail))
+            check(got["_rc"] == 0 and got.get("written") is True and 3 in (got.get("redacted_lines") or [])
+                  and 4 in got["redacted_lines"] and b"- middle" not in body(r, FILE) and body(r, FILE).startswith(b"a\n")
+                  and body(r, FILE).endswith(b"\n- keep\n") and accounted(mail, got),
+                  "tr_redact: a URL line and, two lines on, an email's @ lose what lies between, every lost line listed, "
+                  "the pointer still written (%r, %r)" % (got, body(r, FILE)))
             probe = ("# Resume — A-1 (dev)\n\n- **Carry-forward decisions:** PR https://github.com/o/r/pull/7 waits\n"
                      "- **Next step:** /ready A-1\n- **Suggested session name:** A-1-x-dev\n- repo: git@github.com:o/r.git\n")
             got = rp(r, env, dict(KEYED, body=probe))
-            keep = probe.split("- repo:")[0].encode()
-            check(got["_rc"] == 0 and body(r, FILE).startswith(keep) and got.get("redacted_lines") == [6]
-                  and body(r, FILE).endswith(b"\n"),
-                  "tr_redact: a URL with no userinfo deletes no later line, and the one line holding an scp-like login "
-                  "loses only its own text, listed (%r, %r)" % (got, body(r, FILE)))
-            got = rp(r, env, dict(KEYED, body=probe.split("- repo:")[0]))
-            check(got["_rc"] == 0 and body(r, FILE) == keep and got.get("redacted_lines") == [],
-                  "tr_redact: a URL with no userinfo changes nothing (%r, %r)" % (got, body(r, FILE)))
-            line = "- carry: PR https://h.invalid/o/r/pull/7 by @alice"
-            got = rp(r, env, dict(KEYED, body="a\n%s\n- Next step: /ready\n" % line))
-            check(got["_rc"] == 0 and got.get("redacted_lines") == [2] and got.get("written") is True
-                  and body(r, FILE).startswith(b"a\n") and body(r, FILE).endswith(b"\n- Next step: /ready\n"),
-                  "tr_redact: the loss a line's own redaction makes stays on that line and is listed (%r, %r)"
+            check(got["_rc"] == 0 and got.get("written") is True and {4, 5} <= set(got.get("redacted_lines") or [])
+                  and accounted(probe, got),
+                  "tr_redact: the lines the one rule removes are each listed, none lost silently (%r, %r)"
                   % (got, body(r, FILE)))
-            two = "- a https://u:one@h.invalid/a.git and https://x:two@h.invalid/b.git end"
-            got = rp(r, env, dict(KEYED, body="%s\n- keep\n" % two))
-            check(got["_rc"] == 0 and b"one" not in body(r, FILE).replace(b"h.invalid/a", b"")
-                  and b"two@" not in body(r, FILE) and b"one@" not in body(r, FILE)
-                  and body(r, FILE).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1],
+            two = "- a https://u:one@h.invalid/a.git and https://x:two@h.invalid/b.git end\n- keep\n"
+            got = rp(r, env, dict(KEYED, body=two))
+            check(got["_rc"] == 0 and b"one@" not in body(r, FILE) and b"two@" not in body(r, FILE)
+                  and body(r, FILE).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1] and accounted(two, got),
                   "tr_redact: several URLs on one line are each stripped (%r, %r)" % (got, body(r, FILE)))
-            got = rp(r, env, dict(KEYED, body="a\n- see https://u:to\nk@h.invalid/r.git end\n- keep\n"))
-            check(got["_rc"] == 0 and b"u:to" not in body(r, FILE) and b"k@" not in body(r, FILE)
-                  and body(r, FILE).endswith(b"\n- keep\n") and body(r, FILE).startswith(b"a\n")
-                  and got.get("redacted_lines") == [2, 3],
-                  "tr_redact: a credential a line break splits is stripped, both lines listed (%r, %r)"
-                  % (got, body(r, FILE)))
-            got = rp(r, env, dict(KEYED, body="a\r\n- see https://u:to\r\nk@h.invalid/r.git end\r\n- keep\r\n"))
-            check(got["_rc"] == 0 and b"u:to" not in body(r, FILE) and b"k@" not in body(r, FILE)
-                  and body(r, FILE).endswith(b"\r\n- keep\r\n") and got.get("redacted_lines") == [2, 3],
-                  "tr_redact: the same with CRLF line ends (%r, %r)" % (got, body(r, FILE)))
-            got = rp(r, env, dict(KEYED, body="a\nsee https://u:a\nthen https://v:b\nc@h.invalid/r.git\n- keep\n"))
-            check(got["_rc"] == 0 and b"@" not in body(r, FILE) and got.get("redacted_lines") == [2, 3, 4]
-                  and body(r, FILE).endswith(b"- keep\n"),
-                  "tr_redact: a unit extends while its last line ends inside an authority, each line listed (%r, %r)"
-                  % (got, body(r, FILE)))
-            bare = "a\nsee https://h.invalid\nnext line\n- keep\n"
-            got = rp(r, env, dict(KEYED, body=bare))
-            check(got["_rc"] == 0 and body(r, FILE) == bare.encode() and got.get("redacted_lines") == [],
-                  "tr_redact: a bare-host URL ending a line, the next holding no @, changes nothing (%r, %r)"
-                  % (got, body(r, FILE)))
-            got = rp(r, env, dict(KEYED, body="x\r\n- a %s\r\n- keep\r\n" % url))
+            splits = (
+                ("a credential a line break splits", "a\n- see https://u:to\nk@h.invalid/r.git end\n- keep\n",
+                 (b"u:to", b"k@"), [2, 3]),
+                ("the same with CRLF line ends", "a\r\n- see https://u:to\r\nk@h.invalid/r.git end\r\n- keep\r\n",
+                 (b"u:to", b"k@"), [2, 3]),
+                ("a userinfo holding a raw /", "a\nsee https://u:a/b\nc@h.invalid/r.git end\n- keep\n",
+                 (b"u:a", b"c@"), None),
+                ("a credential split across a middle line with no ://",
+                 "a\nsee https://u:to\nmiddle line\nk@h.invalid/r.git\n- keep\n", (b"u:to", b"k@"), None),
+                ("a credential split over chained URL lines", "a\nsee https://u:a\nthen https://v:b\nc@h.invalid/r.git\n"
+                 "- keep\n", (b"v:b", b"c@"), None))
+            for what, text, gone, lines_ in splits:
+                got = rp(r, env, dict(KEYED, body=text))
+                check(got["_rc"] == 0 and got.get("written") is True and not any(g in body(r, FILE) for g in gone)
+                      and body(r, FILE).startswith(b"a" + (b"\r\n" if "\r" in text else b"\n"))
+                      and (got.get("redacted_lines") == lines_ if lines_ else bool(got.get("redacted_lines")))
+                      and accounted(text, got),
+                      "tr_redact: %s is stripped, every lost line listed (%r, %r)" % (what, got, body(r, FILE)))
+            crlf = "x\r\n- a %s\r\n- keep\r\n" % url
+            got = rp(r, env, dict(KEYED, body=crlf))
             check(got["_rc"] == 0 and body(r, FILE).count(b"\r\n") == 3 and b"tok" not in body(r, FILE)
-                  and got.get("redacted_lines") == [2],
+                  and got.get("redacted_lines") == [2] and accounted(crlf, got),
                   "tr_redact: CRLF line ends are kept through the redaction (%r, %r)" % (got, body(r, FILE)))
 
         def no_folder():
@@ -18206,6 +18223,13 @@ def selftest(groups=None):
                 check(usage_line(got) and "SECRETTOK" not in got["_err"] and "example.invalid" not in got["_err"],
                       "tr_input: a malformed body holding %s is refused without echoing it (%r)" % (what, got))
 
+        def cap():
+            tail = _load_module("specs_git_tail")
+            full = "x" * tail.RESUME_CAP
+            check(tail.RESUME_CAP <= 65536 and redact_text(full) == full,
+                  "tr_cap: RESUME_CAP is at most redact_text's own cap, so redact_text never truncates a body (%r)"
+                  % (tail.RESUME_CAP,))
+
         def pins():
             texts = {}
             for name in sorted(set(lines.TAIL_SOURCES.values())):
@@ -18223,6 +18247,7 @@ def selftest(groups=None):
         case("tr_link", link)
         case("tr_records", records)
         case("tr_input", input_)
+        case("tr_cap", cap)
         case("tr_pins", pins)
 
     def scenarios_skill(tmp):
