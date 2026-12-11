@@ -1267,8 +1267,8 @@
     "id": "tr_redact",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        text = host.redact_text(line)",
-    "new": "        text = line",
+    "old": "        text = host.redact_text(unit)",
+    "new": "        text = unit",
     "fails": "tr_redact:"
   },
   {
@@ -1315,8 +1315,8 @@
     "id": "tr_redact_whole",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    for n, line in enumerate(body.split(\"\\n\"), 1):",
-    "new": "    for n, line in enumerate([body], 1):",
+    "old": "    lines, out, changed, i = body.split(\"\\n\"), [], [], 0",
+    "new": "    lines, out, changed, i = [body], [], [], 0",
     "fails": "tr_redact:"
   },
   {
@@ -1366,5 +1366,29 @@
     "old": "    link = _linked_dir(ctx[\"specs\"], target)",
     "new": "    link = None",
     "fails": "tl_seam_linked:"
+  },
+  {
+    "id": "tr_redact_unit",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        while j + 1 < len(lines) and UNTERMINATED_RE.search(lines[j]):",
+    "new": "        while False:",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tl_no_echo_folder",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            raise _usage(host, \"%s %s %s\" % (name, _got(folder), why))",
+    "new": "            raise _usage(host, \"%s %s %s\" % (name, folder, why))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_unit_folder",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"folder %s\" % (what, _got(folder)))",
+    "new": "\"folder %s\" % (what, folder))",
+    "fails": "tl_no_echo:"
   }
 ]

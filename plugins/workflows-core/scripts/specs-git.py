@@ -111,7 +111,7 @@ it can be -- a record list it cannot delete being the error; it writes nothing i
 cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
 each file deleted once its entries stand there; it records no member. tail resume is session-hygiene §1's Location for
 the resume pointer, its input the pointer's whole text, which the run composed: it is written, each line redacted by
-redact_text on its own, with a final line end where it has none, over the pointer standing in
+redact_text on its own (a line ending inside a URL's authority with the next), with a final line end where it has none, over the pointer standing in
 <PRD-dir>/dev-workflows/resume.md -- the parent PRD's directory for an Epic -- through the tail module's _write_entry,
 and the numbers of the lines the redaction changed are returned; where the run resolved no folder, or the folder is not
 a directory there, it writes and prints nothing, and where SPECS_PATH is unset or not writable, or the write fails or

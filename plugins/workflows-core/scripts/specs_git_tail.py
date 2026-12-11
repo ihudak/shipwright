@@ -339,12 +339,12 @@ def _placed(host, specs, folder, level, name, level_name, required=False):
         raise _usage(host, "%s is required where %s is set" % (level_name, name))
     if folder is not None:
         if not specs:
-            raise _usage(host, "%s %s names no folder under SPECS_PATH, which is unset" % (name, folder))
+            raise _usage(host, "%s %s names no folder under SPECS_PATH, which is unset" % (name, _got(folder)))
         if "\x00" in folder:
             raise _usage(host, "%s is a path, with no NUL, got %s" % (name, _got(folder)))
         folder, why = _contained(specs, folder, level)
         if why is not None:
-            raise _usage(host, "%s %s %s" % (name, folder, why))
+            raise _usage(host, "%s %s %s" % (name, _got(folder), why))
     return folder, level
 
 
@@ -462,7 +462,7 @@ def _followups_input(host, specs, data):
                                 what + "'s level")
         if folder is not None and unit_folder is not None:
             raise _usage(host, "unit_folder is never set beside an item's folder (followup-emission §8), and %s names "
-                               "folder %s" % (what, folder))
+                               "folder %s" % (what, _got(folder)))
         kept.append({"line": _one_line(host, item["line"], what + "'s line"), "note": note, "folder": folder,
                      "level": level, "key": key})
     withdrawals = data.get("withdrawals", [])
@@ -1108,17 +1108,28 @@ def _edit(text, items, withdrawals):
     return text, placed, skipped, ticked, missing
 
 
+UNTERMINATED_RE = re.compile(r"://[^/@\s]*\r?$")  # a line that ends inside a URL's authority
+
+
 def _redacted(host, body):
     """(<body> redacted, the 1-based numbers of the lines the redaction changed): redact_text applied to each line on
     its own, the line's "\n" kept where it has one, so that its fail-closed rule, which strips through the last "@"
     before the next run holding a "://", reaches no further than the end of the line it is in and never deletes the
-    lines after a URL. PD14, as amended."""
-    out, changed = [], []
-    for n, line in enumerate(body.split("\n"), 1):
-        text = host.redact_text(line)
+    lines after a URL. A line that ends inside a URL's authority (UNTERMINATED_RE: its text after its last "://"
+    holds no "/" and no "@") may have its userinfo continue on the next line, which per-line redaction would leave
+    whole, so the line and the next are redacted as one text, and again for as long as the unit's last line ends so;
+    every line of a unit the redaction changed is listed. PD14, as amended."""
+    lines, out, changed, i = body.split("\n"), [], [], 0
+    while i < len(lines):
+        j = i
+        while j + 1 < len(lines) and UNTERMINATED_RE.search(lines[j]):
+            j += 1
+        unit = "\n".join(lines[i:j + 1])
+        text = host.redact_text(unit)
         out.append(text)
-        if text != line:
-            changed.append(n)
+        if text != unit:
+            changed.extend(range(i + 1, j + 2))
+        i = j + 1
     return "\n".join(out), changed
 
 

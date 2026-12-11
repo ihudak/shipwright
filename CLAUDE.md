@@ -109,7 +109,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
-| `workflows-core-read-only.md`, `-handoff.md`, `-tail.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities; the end-of-run tail |
+| `workflows-core-read-only.md`, `-handoff.md`, `-tail.md`, `-tail-calls.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities; the end-of-run tail and its calls |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |

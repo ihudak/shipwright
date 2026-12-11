@@ -14770,6 +14770,12 @@ def selftest(groups=None):
                 ("cost-relocate files", "cost-relocate", {"files": [secret], "folder": "specifications/PRD-ACME-1-x",
                                                           "level": "prd", "key": None}),
                 ("maintenance agent", "maintenance", {"agent": secret}),
+                ("a folder outside the tree", "resume", dict(COMMON, folder="../" + secret, level="prd", body="x\n")),
+                ("a folder with a NUL", "resume", dict(COMMON, folder=secret + "\x00", level="prd", body="x\n")),
+                ("a folder that is no string", "resume", dict(COMMON, folder=[secret], level="prd", body="x\n")),
+                ("followups unit_folder beside a folder", "followups", dict(
+                    COMMON, unit_folder="specifications/PRD-ACME-1-x", unit_level="prd",
+                    items=[{"line": "a", "folder": "specifications/PRD-ACME-1-x/" + secret, "level": "epic"}])),
                 ("resume body", "resume", dict(COMMON, body=bad)),
             )
             leaked, silent = [], []
@@ -17888,10 +17894,11 @@ def selftest(groups=None):
 
     def scenarios_tail_resume(tmp):
         """TAIL-G1's tail resume (specs_git_tail._resume): session-hygiene §1's *Location*, the pointer written whole to
-        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, its body
-        run through redact_text (PD14) and given a final newline where it has none; nothing written, nothing printed,
-        where the run resolved no folder or the folder is not a directory there; the could-not-persist line where
-        SPECS_PATH is unset or not writable, or the write fails; report-only under misrooted, which prints nothing; a
+        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, each line
+        of its body redacted on its own (PD14, amended; a URL broken at its authority redacted with the next line),
+        redacted_lines listed, a final line end where none ends it; nothing written, nothing printed, where the run
+        resolved no folder or the folder is not a directory there; the could-not-persist line where SPECS_PATH is unset
+        or not writable, or the write fails; report-only under misrooted, which prints nothing; a
         link refused; the member recorded; a call with no session; the input; the pin (PD8); and the path one
         specs-repo-git §2.1 stages. Each case builds its own world under tmp, session s-tr."""
         state, lines = _flow()
@@ -18027,6 +18034,26 @@ def selftest(groups=None):
                   and b"two@" not in body(r, FILE) and b"one@" not in body(r, FILE)
                   and body(r, FILE).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1],
                   "tr_redact: several URLs on one line are each stripped (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="a\n- see https://u:to\nk@h.invalid/r.git end\n- keep\n"))
+            check(got["_rc"] == 0 and b"u:to" not in body(r, FILE) and b"k@" not in body(r, FILE)
+                  and body(r, FILE).endswith(b"\n- keep\n") and body(r, FILE).startswith(b"a\n")
+                  and got.get("redacted_lines") == [2, 3],
+                  "tr_redact: a credential a line break splits is stripped, both lines listed (%r, %r)"
+                  % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="a\r\n- see https://u:to\r\nk@h.invalid/r.git end\r\n- keep\r\n"))
+            check(got["_rc"] == 0 and b"u:to" not in body(r, FILE) and b"k@" not in body(r, FILE)
+                  and body(r, FILE).endswith(b"\r\n- keep\r\n") and got.get("redacted_lines") == [2, 3],
+                  "tr_redact: the same with CRLF line ends (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="a\nsee https://u:a\nthen https://v:b\nc@h.invalid/r.git\n- keep\n"))
+            check(got["_rc"] == 0 and b"@" not in body(r, FILE) and got.get("redacted_lines") == [2, 3, 4]
+                  and body(r, FILE).endswith(b"- keep\n"),
+                  "tr_redact: a unit extends while its last line ends inside an authority, each line listed (%r, %r)"
+                  % (got, body(r, FILE)))
+            bare = "a\nsee https://h.invalid\nnext line\n- keep\n"
+            got = rp(r, env, dict(KEYED, body=bare))
+            check(got["_rc"] == 0 and body(r, FILE) == bare.encode() and got.get("redacted_lines") == [],
+                  "tr_redact: a bare-host URL ending a line, the next holding no @, changes nothing (%r, %r)"
+                  % (got, body(r, FILE)))
             got = rp(r, env, dict(KEYED, body="x\r\n- a %s\r\n- keep\r\n" % url))
             check(got["_rc"] == 0 and body(r, FILE).count(b"\r\n") == 3 and b"tok" not in body(r, FILE)
                   and got.get("redacted_lines") == [2],
