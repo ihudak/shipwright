@@ -96,11 +96,11 @@ Until that pull request merges, your specs checkout shows those files as modifie
 
 - **`$DEV_WORKFLOWS_COST_PRICES`** — optional override path for the token-price table session-cost reporting prices against; this plugin ships its own default table, so setting it is never required.
 
-**Resolution.** First-found-wins, three tiers: `$DEV_WORKFLOWS_COST_PRICES` (a path) → a repo-local `cost-prices.yaml` → the bundled `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`. Whichever file resolves must carry a top-level `models:` map keyed by model id — a file missing that wrapper, override or default, prices every model as `cost_usd: null` rather than raising an error.
+**Resolution.** First-found-wins, two tiers: `$DEV_WORKFLOWS_COST_PRICES` (a path) → the bundled `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`. Whichever file resolves must carry a top-level `models:` map keyed by model id — a file missing that wrapper, override or default, prices every model as `cost_usd: null` rather than raising an error.
 
-**When unset.** Resolution falls straight through to the repo-local file, then the bundled default. Of the variables the family itself defines, this is the one most users never touch.
+**When unset.** Resolution falls straight through to the bundled default; a `cost-prices.yaml` dropped into a repository is read by nothing. Of the variables the family itself defines, this is the one most users never touch.
 
-**When it points somewhere unreadable.** Treated the same as "not set at this tier" — resolution continues down the same chain rather than failing the run.
+**When it points somewhere unreadable.** Treated the same as "not set at this tier" — resolution continues to the bundled table rather than failing the run.
 
 **Its name keeps the `DEV_WORKFLOWS_` prefix deliberately**: renaming it would silently ignore every setting already exported on a working machine. See [Session cost](session-cost.md) for what the table prices.
 
