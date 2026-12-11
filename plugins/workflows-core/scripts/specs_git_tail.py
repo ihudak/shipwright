@@ -22,10 +22,11 @@ Every write into the specs repository goes through _write_entry, which refuses a
 the repository's, and every other file this module writes under ~/.claude/ -- the cost checkpoint and the
 deferred-cost file -- through _write_local; both write through _apply, which nothing else calls. The run's state
 record is written through the state module (host.state), and tail skip-cost's checkpoint by session-cost.py
---advance-only itself, as run-flags §5 step 2 runs it. The run keeps what only it knows -- the maintenance report, which feedback entries to
-write, which follow-ups to offer and the user's answer to the preview, the pointer's body, the cost labels -- and
-passes it in its input; this module guesses none of it. Where the run passes cost-emission §7's inferred marker in
-place of the labels, tail cost applies that section's inference, which its §11 gives the emitter (labels).
+--advance-only itself, as run-flags §5 step 2 runs it. The run keeps what only it knows -- the maintenance report,
+which feedback entries to write, which follow-ups to offer and the user's answer to the preview, the pointer's body,
+the cost labels -- and passes it in its input; this module guesses none of it. Where the run passes cost-emission
+§7's inferred marker in place of the labels, tail cost applies that section's inference, which its §11 gives the
+emitter (labels).
 
 It imports nothing from specs-git.py, which hands member() a host (specs-git.py's _tail_host): its state and lines
 modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run, key_re,
@@ -1829,11 +1830,15 @@ def _skip_cost(ctx, data):
     says, skips steps 2 and 3: no checkpoint, and the deferred file left. Else session-cost.py advances the checkpoint
     and nothing else (_advance) -- a failure there is the error -- and every record of the §13.1 deferred file is
     dropped, flags.dropped printed once for each, then the file deleted; a file that is not §13.1's record list
-    (_read_deferred) prints flags.unreadable once and is deleted all the same. Nothing is written into SPECS_PATH,
-    report-only or not (§5 step 4). A deferred file that cannot be deleted is the error. Returns checkpoint (written or
-    not-advanced), dropped (each record's command), deferred_unreadable, and paths, always []."""
+    (_read_deferred) prints flags.unreadable once and is deleted where it can be. Nothing is written into SPECS_PATH,
+    report-only or not (§5 step 4). A deferred file that stands after the call is deferred_kept; where it held the
+    record list that is the error too ("then delete the file"), and where it did not, it is not ("delete the file if
+    it can be deleted, and continue"): a link to a file outside ~/.claude/, which _write_local refuses, or a
+    directory. Returns checkpoint (written or not-advanced), dropped (each record's command), deferred_unreadable,
+    deferred_kept, and paths, always []."""
     host = ctx["host"]
-    out = {"checkpoint": "not-advanced", "dropped": [], "deferred_unreadable": False, "paths": []}
+    out = {"checkpoint": "not-advanced", "dropped": [], "deferred_unreadable": False, "deferred_kept": False,
+           "paths": []}
     cwd, home = os.getcwd(), os.path.expanduser("~")
     found = resolve_transcript(cwd, home, data["invocation"], host)
     if found is None:
@@ -1855,7 +1860,8 @@ def _skip_cost(ctx, data):
         out["dropped"].append(obj["command"])
     if held is not None or unreadable is not None:
         gone = _write_local(deferred, "", "delete")
-        if not gone["ok"]:
+        out["deferred_kept"] = not gone["ok"]
+        if not gone["ok"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list
             errors.append("the deferred cost file was not deleted: %s" % gone["error"])
     if errors:
         out["error"] = "; ".join(errors)
@@ -1912,10 +1918,11 @@ def _cost_relocate(ctx, data):
     one cost file in one write, created where none stands with §6's frontmatter, its prd the PRD directory's key
     (_prd_key) -- and each file is then deleted, through _write_entry: moved, never copied. An entry whose id the cost
     file holds already is not appended again, so a retry after a delete that failed moves nothing twice. A file that
-    is a link or cannot be read, that holds no entry or no session, or whose cost file cannot be read or written, is
-    kept, as one that could not be deleted is; report-only, every file is kept and nothing written. It records no
-    member. Returns relocated ({file, path, entries, skipped} of each file moved and deleted: path its cost file,
-    entries the number appended, skipped the ids already there), kept ({file, error} of each file left in place),
+    does not stand, that is a link or cannot be read, that holds no entry or no session, or whose cost file cannot be
+    read or written, is kept, as one that could not be deleted is, and the others relocate all the same; report-only,
+    every file is kept and nothing written. It records no member. Returns relocated ({file, path, entries, skipped} of
+    each file moved and deleted: path its cost file, entries the number appended, skipped the ids already there), kept
+    ({file, error} of each file not relocated: left in place, or not there),
     paths (each cost file written and each pending file deleted) and error (the kept files' errors, joined by "; ",
     else null)."""
     host = ctx["host"]
@@ -1930,6 +1937,8 @@ def _cost_relocate(ctx, data):
         groups = {}  # (cost file, session) -> [(file, rel, entries)]
         for f, rel in files:
             text, why = (None, "a link, not a file: %s" % f) if os.path.islink(f) else _read(ctx, rel)
+            if why is None and text is None:  # moved by an earlier call, or never there
+                why = "no file there: %s" % f
             session, entries = (None, None) if why is not None else _pending_entries(text, f)
             if why is None and session is None:
                 why = entries  # _pending_entries' why
@@ -2114,8 +2123,9 @@ def _target(ctx, path):
 def _write_local(path, text, mode):
     """The writer of every file this module writes under ~/.claude/ -- the cost checkpoint and the deferred-cost file,
     outside every repository; the run's state record is the state module's to write, and tail skip-cost's checkpoint
-    session-cost.py --advance-only's: <path>, absolute, written by <mode>, as _apply takes it. Refused, nothing written, where its real path is not under ~/.claude/'s, or, by _apply, where UTF-8
-    cannot write <text>. {ok, path, error}."""
+    session-cost.py --advance-only's: <path>, absolute, written by <mode>, as _apply takes it. Refused, nothing
+    written, where its real path is not under ~/.claude/'s -- a delete included, so a link there to a file outside is
+    never removed -- or, by _apply, where UTF-8 cannot write <text>. {ok, path, error}."""
     if mode not in MODES:
         raise ValueError("_write_local: mode %r" % (mode,))
     root = os.path.realpath(os.path.join(os.path.expanduser("~"), ".claude"))

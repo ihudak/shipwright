@@ -16149,7 +16149,7 @@ def selftest(groups=None):
         DEFER_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path",
                         "record"}
         SKIP_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "checkpoint",
-                       "dropped", "deferred_unreadable"}
+                       "dropped", "deferred_unreadable", "deferred_kept"}
         RELOC_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "relocated",
                         "kept"}
 
@@ -17177,6 +17177,15 @@ def selftest(groups=None):
                   and held[0] == one and held[0]["ceded_at"] <= held[1]["ceded_at"],
                   "tc_defer_append: a second cost-defer appends its record after the first, each with folder and level "
                   "(%r)" % (held,))
+            third = tc(r, env, cwd, dict(DEFER, key="A-1-01", folder=EPIC_DIR, level="epic"), call="cost-defer",
+                       command=GRILL)
+            held3 = json.loads(raw_file(path) or b"null")
+            last = held3[2] if isinstance(held3, list) and len(held3) == 3 and isinstance(held3[2], dict) else {}
+            check(third["_rc"] == 0 and third.get("error") is None and last.get("epic") == "A-1-01"
+                  and last == record(r, key="A-1-01", epic="A-1-01", level="epic", ceded_at=last.get("ceded_at"),
+                                     folder=os.path.join(os.path.realpath(r.path), EPIC_DIR)),
+                  "tc_defer_append: a cost-defer at level epic that omits epic records the key as its epic, as a "
+                  "self-measured entry is keyed (%r)" % (held3,))
             with in_env({"HOME": env["HOME"]}):
                 rec = state.load(SESSION, GRILL, at=state.find(SESSION, GRILL, started)[0]) or {}
             check((rec.get("tail") or {}).get("cost", {}).get("outcome") == "done"
@@ -17361,6 +17370,16 @@ def selftest(groups=None):
                   == [("pending", at(r3, rel), replayed_entry(prd="n/a"))],
                   "tc_replay_no_folder: a record whose folder is not under specifications/ goes to pending too, its level "
                   "dropped with it, so prd n/a (%r)" % (got,))
+            r4, env4, cwd4 = grill_world("tc-replay-gone")
+            gone = os.path.join(os.path.realpath(r4.path), "specifications", "PRD-A-9-gone")
+            put_deferred(env4["HOME"], [record(r4, folder=gone)])
+            got = tc(r4, env4, cwd4, KEYED)
+            check(got["_rc"] == 0 and got.get("error") is None
+                  and got.get("replayed") == [{"command": GRILL, "ceded_at": CEDED, "entry": replayed_entry(),
+                                               "path": at(r4, rel), "tier": "pending"}]
+                  and not os.path.exists(gone),
+                  "tc_replay_no_folder: a record whose folder does not stand any more goes to pending, and no directory "
+                  "is made for it (%r)" % (got,))
 
         def replay_order():
             r, env, cwd = grill_world("tc-replay-order", between=[
@@ -17464,6 +17483,47 @@ def selftest(groups=None):
                   == ["deferred cost records unreadable — dropped (--skip-costs)"]
                   and got.get("deferred_unreadable") is True and got.get("dropped") == [] and not os.path.exists(path),
                   "tc_skip_unreadable: the one unreadable line, then the file gone (%r)" % (got,))
+            check(got.get("deferred_kept") is False,
+                  "tc_skip_unreadable: a deferred file deleted is not kept (%r)" % (got,))
+            r2, env2, cwd2 = grill_world("tc-skip-link")
+            started = start_(r2, env2)
+            target = os.path.join(tmp, "tc-skip-link-target.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump([record(r2)], fh)
+            link = deferred_at(env2["HOME"])
+            os.makedirs(os.path.dirname(link), exist_ok=True)
+            os.symlink(target, link)
+            got = tc(r2, env2, cwd2, {"invocation": INV}, "--started", started, call="skip-cost")
+            with in_env({"HOME": env2["HOME"]}):
+                rec = state.load(SESSION, CMD, at=state.find(SESSION, CMD, started)[0]) or {}
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("checkpoint") == "written"
+                  and got.get("print") == [lines.fill("flags.unreadable", {})] and got.get("deferred_unreadable") is True
+                  and got.get("deferred_kept") is True and os.path.islink(link)
+                  and json.loads(raw_file(target)) == [record(r2)]
+                  and (rec.get("tail") or {}).get("cost", {}).get("outcome") == "done",
+                  "tc_skip_unreadable: a deferred file that is a link to a file outside ~/.claude/ is not the record "
+                  "list and cannot be deleted: kept, no error, the member done, its target untouched (run-flags §5 "
+                  "step 3) (%r, %r)" % (got, rec.get("tail")))
+            r3, env3, cwd3 = grill_world("tc-skip-dir")
+            folder = deferred_at(env3["HOME"])
+            os.makedirs(folder)
+            got = tc(r3, env3, cwd3, {"invocation": INV}, call="skip-cost")
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("deferred_unreadable") is True
+                  and got.get("deferred_kept") is True and os.path.isdir(folder),
+                  "tc_skip_unreadable: a deferred file that is a directory: kept, no error (%r)" % (got,))
+            if not ROOT:
+                r5, env5, cwd5 = grill_world("tc-skip-stuck")
+                path5 = put_deferred(env5["HOME"], [record(r5)])
+                os.chmod(os.path.dirname(path5), 0o555)
+                try:
+                    got = tc(r5, env5, cwd5, {"invocation": INV}, call="skip-cost")
+                finally:
+                    os.chmod(os.path.dirname(path5), 0o755)
+                check(got["_rc"] == 0 and "the deferred cost file was not deleted" in (got.get("error") or "")
+                      and got.get("deferred_kept") is True and got.get("dropped") == [GRILL]
+                      and json.loads(raw_file(path5) or b"null") == [record(r5)],
+                      "tc_skip_unreadable: a deferred record list that cannot be deleted is kept, and that is the error "
+                      "(run-flags §5 step 3: then delete the file) (%r)" % (got,))
 
         def skip_no_transcript():
             r, env, cwd = cworld("tc-skip-none", records=[typed(FIRST, args="A-1-02")])
@@ -17554,6 +17614,19 @@ def selftest(groups=None):
                   and [x.get("file") for x in got.get("relocated", [])] == [at(r2, two)]
                   and os.path.exists(at(r2, ONE)) and not os.path.exists(at(r2, two)),
                   "tc_relocate: a target that cannot be written keeps its pending file; another relocates (%r)" % (got,))
+            r6, env6, cwd6 = cworld("tc-relocate-missing")
+            stock(r6)
+            absent = "dev-workflows-cost/pending-2026-01-04-eeeeeeee.md"
+            got = rl(r6, env6, cwd6, {"files": [absent, ONE]})
+            check(got["_rc"] == 0
+                  and got.get("kept") == [{"file": at(r6, absent), "error": "no file there: %s" % at(r6, absent)}]
+                  and got.get("relocated") == [{"file": at(r6, ONE), "path": at(r6, TIER1), "entries": 2,
+                                                "skipped": []}]
+                  and got.get("error") == "no file there: %s" % at(r6, absent)
+                  and body(r6, TIER1) == (front("A-1") + "\n" + e1 + "\n" + e2).encode()
+                  and not os.path.exists(at(r6, ONE)) and not os.path.exists(at(r6, absent)),
+                  "tc_relocate: a chosen pending file that does not stand is kept with its reason, and another "
+                  "relocates (%r)" % (got,))
             r3, env3, cwd3 = cworld("tc-relocate-misrooted")
             stock(r3)
             before = r3.git("status", "--porcelain")

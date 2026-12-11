@@ -106,7 +106,8 @@ module's _write_local, then deletes the deferred file; a deferred file that is n
 stands, and claims nothing. tail cost-defer writes that record, for one of the two commands that defer, appending it
 to the deferred file through _write_local and never writing over a file that is not the record list. tail skip-cost is
 run-flags' skip-cost: session-cost.py --advance-only advances the checkpoint, writing it itself, and the deferred
-records are dropped, one line printed for each, the file deleted; it writes nothing into the specs repository. tail
+records are dropped, one line printed for each (one for a file that is not the record list), and the file deleted where
+it can be -- a record list it cannot delete being the error; it writes nothing into the specs repository. tail
 cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
 each file deleted once its entries stand there; it records no member.
 

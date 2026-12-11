@@ -1214,5 +1214,53 @@
     "old": "        if j < len(rows) and rows[j][\"command\"] == name:",
     "new": "        if j < len(rows):",
     "fails": "tc_replay_unmatched: an unmatched record before a matched one"
+  },
+  {
+    "id": "tc_relocate_missing",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if why is None and text is None:  # moved by an earlier call, or never there",
+    "new": "            if False:  # moved by an earlier call, or never there",
+    "fails": "tc_relocate: a chosen pending file that does not stand"
+  },
+  {
+    "id": "tc_replay_prd_stands",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    return {\"tiers\": _cost_tiers(ctx, rec[\"command\"], data, prd, sid8, rec[\"ceded_at\"][:10]), \"prd_key\": fields[\"prd\"],",
+    "new": "    return {\"tiers\": _cost_tiers(ctx, rec[\"command\"], data, prd_dir(specs, folder, level), sid8, rec[\"ceded_at\"][:10]), \"prd_key\": fields[\"prd\"],",
+    "fails": "tc_replay_no_folder: a record whose folder does not stand any more"
+  },
+  {
+    "id": "tc_defer_epic_derived",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"epic\": epic, \"skip\": skip}",
+    "new": "\"epic\": data.get(\"epic\"), \"skip\": skip}",
+    "fails": "tc_defer_append: a cost-defer at level epic that omits epic"
+  },
+  {
+    "id": "tc_skip_kept_tolerated",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
+    "new": "        if not gone[\"ok\"]:  # §5 step 3 tolerates it only where the file is not the list",
+    "fails": "tc_skip_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_kept_field",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        out[\"deferred_kept\"] = not gone[\"ok\"]",
+    "new": "        out[\"deferred_kept\"] = False",
+    "fails": "tc_skip_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_list_error",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
+    "new": "        if False:  # §5 step 3 tolerates it only where the file is not the list",
+    "fails": "tc_skip_unreadable: a deferred record list that cannot be deleted"
   }
 ]
