@@ -260,6 +260,8 @@ T = {
     "app.declined": "; the deliverable at <path> remains uncommitted, as you asked",
     # Before the line, once for each --declined-from file end could not read; the end goes on without its paths.
     "end.declined-unreadable": "Specs repo: the declined paths in <file> could not be read (<reason>), so the line below does not name them",
+    # Before the line, once for each member of the stop's tail profile the run made no call for (end --profile, §6), in the profile's order.
+    "end.tail-missing": "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.",
     # §6, after a landing: in this order after the row its commit on <default> takes -- app.landed, app.landed.unlisted
     # where the run's start could not list the uncommitted paths, app.start-dirty-kept where the guard left paths out,
     # the register clause, app.held.stuck where a path was held alone -- then app.declined.

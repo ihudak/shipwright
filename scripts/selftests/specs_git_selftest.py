@@ -3941,7 +3941,8 @@ def selftest(groups=None):
                "it recorded; see the notice below")
         BLOCKED = "Specs repo: NOT COMMITTED — see the notice below"
         NOTHING = "Specs repo: no session artifacts to commit"
-        FIELDS = {"print", "line", "row", "sha7", "files", "branch", "pushed", "next", "record", "error"}
+        FIELDS = {"print", "line", "row", "sha7", "files", "branch", "pushed", "next", "record", "error",
+                  "tail_missing"}
 
         def files(n):
             return "1 file" if n == 1 else "%d files" % n
@@ -18659,6 +18660,146 @@ def selftest(groups=None):
         check(sorted(found) == ["x/hooks/a.sh", "x/skills/s/SKILL.md"],
               "k_no_dollar_session: both written forms found, the plain name and a scripts/ file not (%r)" % found)
 
+    def scenarios_tail_end(tmp):
+        """TAIL-G1's end --profile (specs-repo-git §6): the members the stop's profile runs, that SCRIPTED lists for the
+        command and that the run's record holds no call for, each named by one line before the Specs repo: line, in
+        the profile's order, never fatal; a failed call counts as made; nothing checked without --profile, with
+        --no-preflight, --resume, --superseded or no --started, or where the record is not a script's start; an unknown
+        profile a usage error that names the accepted set and never the value, before any write; the template pinned.
+        Each case builds its own world under tmp, session te-<case>."""
+        state, lines = _flow()
+        tail = _load_module("specs_git_tail")
+        CMD = "/te-x"
+        NOTE = "NOTE: tail member %s did not run — the %s tail runs it, and this run made no call for it."
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def scripted(members):
+            """SCRIPTED['/te-x'] patched to <members> for the call, restored in a finally."""
+            class Patch:
+                def __enter__(self):
+                    self.held = tail.SCRIPTED.get(CMD)
+                    tail.SCRIPTED[CMD] = frozenset(members)
+
+                def __exit__(self, *a):
+                    if self.held is None:
+                        tail.SCRIPTED.pop(CMD, None)
+                    else:
+                        tail.SCRIPTED[CMD] = self.held
+            return Patch()
+
+        def started_world(name, tail_record):
+            """A world whose start ran, its record's tail holding <tail_record> (member -> outcome); the started stamp."""
+            r, env = world(tmp, "te-" + name)
+            got = cli("--specs", r.path, "start", "--command", CMD, env=env)
+            if got["_rc"] != 0 or not got.get("started"):
+                raise AssertionError("start did not run: %r" % got)
+            with in_env(env):
+                rec = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+                rec["tail"] = {m: {"at": "2026-12-11T10:00:00Z", "outcome": o, "call": m} for m, o in tail_record.items()}
+                state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
+            return r, env, got["started"]
+
+        def run_end_(env, r, **kw):
+            with in_env(env):
+                return end(r.path, CMD, **kw)
+
+        def notes(got):
+            return [p for p in got["print"] if p.startswith("NOTE: tail member")]
+
+        def names_missing():
+            r, env, st = started_world("names", {"maintenance": "done", "cost": "done"})
+            with scripted({"maintenance", "feedback", "cost"}):
+                got = run_end_(env, r, started=st, profile="full")
+            printed = got.get("print") or []
+            spec = [i for i, p in enumerate(printed) if p.startswith("Specs repo:")]
+            note = printed.index(NOTE % ("feedback", "full")) if NOTE % ("feedback", "full") in printed else None
+            check(got.get("tail_missing") == ["feedback"] and note is not None and spec and note < spec[0]
+                  and notes(got) == [NOTE % ("feedback", "full")],
+                  "te_names_missing: the member the run made no call for is named before the Specs repo: line (%r)" % got)
+
+        def attempt_counts():
+            r, env, st = started_world("attempt", {"maintenance": "done", "feedback": "failed", "cost": "done"})
+            with scripted({"maintenance", "feedback", "cost"}):
+                got = run_end_(env, r, started=st, profile="full")
+            check(got.get("tail_missing") == [] and notes(got) == [],
+                  "te_attempt_counts: a call that failed counts as made (%r)" % got)
+
+        def unscripted():
+            r, env, st = started_world("unscripted", {"maintenance": "done"})
+            with scripted({"maintenance", "cost"}):
+                got = run_end_(env, r, started=st, profile="full")
+            check(got.get("tail_missing") == ["cost"] and not any("feedback" in n for n in notes(got)),
+                  "te_unscripted: a member SCRIPTED does not list for the command is never named (%r)" % got)
+
+        def quiet():
+            with scripted({"maintenance", "feedback", "cost"}):
+                r, env, st = started_world("quiet-a", {})
+                a = run_end_(env, r, started=st)  # no profile
+                r, env, st = started_world("quiet-b", {})
+                b = run_end_(env, r, started=st, profile="full", no_preflight=True)
+                r, env, st = started_world("quiet-c", {})
+                c = run_end_(env, r, profile="full")  # no --started
+                r, env, st = started_world("quiet-d", {})
+                d = run_end_(env, r, started=st, profile="full", resume=True)
+                r, env, st = started_world("quiet-e", {})
+                e = run_end_(env, r, started=st, profile="full", superseded=True)
+                r, env, st = started_world("quiet-f", {})
+                with in_env(env):  # a record no start of the script made
+                    rec = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+                    rec["started_by_script"] = False
+                    state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
+                f = run_end_(env, r, started=st, profile="full")
+            for label, got in (("no profile", a), ("no-preflight", b), ("no started", c), ("resume", d),
+                               ("superseded", e), ("a record the script's start did not make", f)):
+                check(got.get("tail_missing") == [] and notes(got) == [],
+                      "te_quiet: nothing is checked with %s (%r)" % (label, got))
+
+        def order():
+            r, env, st = started_world("order", {"maintenance": "done"})
+            with scripted({"maintenance", "feedback", "followups", "cost"}):
+                got = run_end_(env, r, started=st, profile="full")
+            check(got.get("tail_missing") == ["feedback", "followups", "cost"]
+                  and notes(got) == [NOTE % (m, "full") for m in ("feedback", "followups", "cost")],
+                  "te_order: the lines come in the profile's order (%r)" % got)
+            r, env, st = started_world("order-r", {})
+            with scripted({"maintenance", "cost", "resume"}):
+                got = run_end_(env, r, started=st, profile="no-resume")
+            check(got.get("tail_missing") == ["maintenance", "cost"]
+                  and notes(got) == [NOTE % (m, "no-resume") for m in ("maintenance", "cost")],
+                  "te_order: a member the profile does not run is never named (%r)" % got)
+
+        def unknown_profile():
+            r, env, st = started_world("unknown", {})
+            with in_env(env):
+                before = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+            got = cli("--specs", r.path, "end", "--command", CMD, "--started", st, "--profile", "bogus", env=env)
+            with in_env(env):
+                after = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+            check(got["_rc"] == 2 and one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
+                  and "full, no-resume, refusal, none" in got["_err"] and "bogus" not in got["_err"]
+                  and "str of length 5" in got["_err"] and before == after,
+                  "te_unknown_profile: a profile the census does not fix is a usage error naming the accepted set, never "
+                  "the value, the record unchanged (%r)" % got)
+
+        def pinned():
+            want = "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it."
+            check(lines.T.get("end.tail-missing") == want,
+                  "te_pinned: end.tail-missing is a template of T, the line as specs-repo-git §6 holds it (l_pins_all finds "
+                  "it there) (%r)" % lines.T.get("end.tail-missing"))
+
+        case("te_names_missing", names_missing)
+        case("te_attempt_counts", attempt_counts)
+        case("te_unscripted", unscripted)
+        case("te_quiet", quiet)
+        case("te_order", order)
+        case("te_unknown_profile", unknown_profile)
+        case("te_pinned", pinned)
+
     def scenarios_selftest(tmp):
         """The selftest's own command line: one group alone, the partial line, the refusals, and the file's absence."""
         if os.environ.get("SPECS_GIT_SELFTEST_NESTED") == "1":
@@ -18667,7 +18808,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, tail_resume, skill, selftest")
+               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, tail_resume, tail_end, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -18749,7 +18890,7 @@ def selftest(groups=None):
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
-              ("tail_resume", scenarios_tail_resume), ("skill", scenarios_skill),
+              ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
               ("selftest", scenarios_selftest))
     names = [name for name, _ in GROUPS]
     if groups is not None and any(g not in names for g in groups):

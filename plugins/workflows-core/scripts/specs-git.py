@@ -24,7 +24,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" end --command /<name> [--commit-key <K>] [--register-rebuild <path>] [--no-preflight]
                [--misrooted-stdin] [--session-branch-created <sha7>] [--declined <p>]... [--declined-from <file>]...
                [--resume] [--started <stamp>]
-               [--superseded]
+               [--superseded] [--profile full|no-resume|refusal|none]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -2309,7 +2309,8 @@ def _record_at(state, session, command, started):
 
 
 def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=False, misrooted_notice=None,
-        session_branch_created=None, declined=(), resume=False, started=None, superseded=False, declined_unread=()):
+        session_branch_created=None, declined=(), resume=False, started=None, superseded=False, declined_unread=(),
+        profile=None):
     """specs-repo-git §4's commit-artifacts for the run of this session and <command>, steps 1-7, on <specs>
     (SPECS_PATH as set, "" meaning unset). <misrooted_notice>: the lines of a notice that set misrooted outside the
     script (--misrooted-stdin), [] for none. <declined>: paths a declined call could not record. <started>: the run's
@@ -2322,7 +2323,13 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     among them) returns error set and the end.stopped line, and the record stays for --resume: a later start replaces
     it, --no-preflight ignores it, and prune removes it after 7 days. <superseded> (--superseded): the run's state
     belongs to another session, which holds this repository's tree -- the end writes nothing in it, removes the run's
-    record (restoring one its start parked, by reads alone) and prints the superseded row (specs-repo-git §4 step 1)."""
+    record (restoring one its start parked, by reads alone) and prints the superseded row (specs-repo-git §4 step 1).
+    <profile> (--profile): the stop's tail profile, a key of specs_git_tail.PROFILES (an unknown one is a usage error,
+    before any write; the module is loaded here alone). Where it is given with <started>, on a record a start of this
+    script made, and without <no_preflight>, <resume> or <superseded>, end prints before its outcome line one
+    end.tail-missing line for each member specs_git_tail.missing names -- a member the profile runs, that SCRIPTED
+    lists for <command> and that the record's tail holds no call for -- in the profile's order (specs-repo-git §6),
+    never fatal; the result's tail_missing lists them, [] where nothing was checked."""
     state, lines = _flow()
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
@@ -2330,9 +2337,13 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
         raise NotRun("usage: --commit-key %s does not match addressing §1's key grammar" % commit_key)
     if session_branch_created is not None and not SHA_RE.fullmatch(session_branch_created):
         raise NotRun("usage: --session-branch-created takes a commit's short sha, got %s" % session_branch_created)
+    if profile is not None:  # the tail module is loaded here alone, so a copy without it runs every primitive
+        tail = _load_module("specs_git_tail")
+        if profile not in tail.PROFILES:  # never the value: a usage line is printed unredacted (tail._got)
+            raise NotRun("usage: --profile takes one of %s, got %s" % (", ".join(tail.PROFILES), tail._got(profile)))
     session = state.session_id()
     run = {"state": state, "lines": lines, "specs": specs, "session": session, "command": command, "record": None,
-           "wrote": False, "pre": [], "commit": None, "started": started,
+           "wrote": False, "pre": [], "commit": None, "started": started, "profile": profile, "tail_missing": [],
            "record_path": _record_at(state, session, command, started)}
     # a --declined-from file that cannot be read is named, fill escaping its path, and the end goes on
     for f, why in declined_unread:
@@ -2340,10 +2351,10 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     if superseded:  # §4 step 1: the tree is another session's now -- nothing written in it, the record removed
         run["record"] = "missing" if state.load(session, command, at=run["record_path"]) is None else "found"
         line = lines.T["row.superseded"]
-        return _stop(run, "superseded", [line], line)
+        return dict(_stop(run, "superseded", [line], line), tail_missing=[])
     try:
-        return _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created,
-                    list(declined), resume)
+        return dict(_end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created,
+                         list(declined), resume), tail_missing=run["tail_missing"])
     except Exception as e:
         if not run["wrote"]:
             raise
@@ -2360,7 +2371,7 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
         block = (run.get("view") or {}).get("guard_block")  # §6: a G1 or G2 block follows the outcome line, this one too
         return _end_result(print=list(run["pre"]) + [line] + ([block] if block else []), line=line,
                            sha7=commit.get("sha7"), files=commit.get("files"), branch=commit.get("branch"),
-                           record=run["record"], error=error)
+                           record=run["record"], error=error, tail_missing=run["tail_missing"])
 
 
 def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created, declined, resume):
@@ -2374,6 +2385,11 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     if apart:
         stamp = time.strftime(state.STAMP, time.gmtime())
         run["record_path"], run["started"] = state.stamped(session, command, stamp), stamp
+    if (run["profile"] is not None and run["started"] and not no_preflight and not resume and rec is not None
+            and rec.get("started_by_script")):  # the stop's tail profile (§6): the members the run made no call for
+        for member in _load_module("specs_git_tail").missing(rec, command, run["profile"]):
+            run["tail_missing"].append(member)
+            run["pre"].append(lines.fill("end.tail-missing", {"<member>": member, "<profile>": run["profile"]}))
     if resume and not apart and rec is not None and rec.get("end_commit") and state.saved_within(rec):
         pending = rec["end_commit"]
         landing = pending.get("landing")
@@ -5975,6 +5991,7 @@ def main():
     p.add_argument("--declined-from", action="append", default=[])
     p.add_argument("--resume", action="store_true")
     p.add_argument("--started")
+    p.add_argument("--profile")
     p = sub.add_parser("start")
     p.add_argument("--command", required=True)
     p.add_argument("--key", action="append", default=[])
@@ -6053,7 +6070,7 @@ def main():
             declined_paths = _declared(a.declined, a.declined_from, unread)
             print(json.dumps(end(a.specs, a.command, a.commit_key, a.register_rebuild, a.no_preflight, notice,
                                  a.session_branch_created, declined_paths, a.resume, a.started,
-                                 a.superseded, unread), indent=2,
+                                 a.superseded, unread, a.profile), indent=2,
                              ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's

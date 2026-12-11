@@ -1422,5 +1422,29 @@
     "old": "RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
     "new": "RESUME_CAP = 70000  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
     "fails": "tr_cap:"
+  },
+  {
+    "id": "te_made_no_call",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "if m != \"commit\" and m in scripted and m not in tail]",
+    "new": "if m != \"commit\" and m in scripted and m in tail]",
+    "fails": "te_names_missing:"
+  },
+  {
+    "id": "te_profile_unknown",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if profile not in tail.PROFILES:",
+    "new": "        if False:",
+    "fails": "te_unknown_profile:"
+  },
+  {
+    "id": "te_needs_started",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if (run[\"profile\"] is not None and run[\"started\"] and not no_preflight",
+    "new": "    if (run[\"profile\"] is not None and not no_preflight",
+    "fails": "te_quiet:"
   }
 ]
