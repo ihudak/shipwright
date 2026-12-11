@@ -7,12 +7,13 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [3.99.4] — 2026-12-11
 
-B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Wording only: what `/brd-split`, `/brd-interview`, `/brd-package`, `/prd-ground` and `/epics` say about two things `workflows-core` 1.110.1's phase handoff now does. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Wording only: what `/brd-split`, `/brd-interview`, `/brd-package`, `/prd-ground` and `/epics`, and fourteen command pages, say about things `workflows-core` 1.110.1's phase handoff and branch check now do. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
 
 ### Fixed
 
-- **A handoff with nothing to commit can now open a pull request.** `/brd-split` (its no-op, its reconcile path and its merge-clause note, and its page in two places), `/brd-interview` (its no-new-round handoff and its merge-clause note), `/brd-package` and `/prd-ground` said such a handoff opens none save where it re-publishes a reused branch; each now names too the pull request the handoff opens for a reused branch already on `origin`, holding the deliverable unmerged, that never had one (`workflows-core:phase-handoff` §2.6, *A reused branch with no pull request*), and `/brd-package` and `/prd-ground` that it, like a re-publish, carries only commits already made, never the files on disk.
+- **A handoff with nothing to commit can now open a pull request.** `/brd-split` (its no-op, its reconcile path and its merge-clause note, and its page in two places), `/brd-interview` (its no-new-round handoff and its merge-clause note), `/brd-package` and `/prd-ground` said such a handoff opens none save where it re-publishes a reused branch; each now names too the pull request the handoff opens for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push (`workflows-core:phase-handoff` §2.6, *A reused branch with no pull request*), and `/brd-package` and `/prd-ground` that it, like a re-publish, carries only commits already made, never the files on disk.
 - **`/epics` Phase 2.6's note on an untracked copy** said `require-on-main`'s row A line tells you to remove or commit it; from `workflows-core` 1.110.1 that line offers removal only where the copy's bytes are the default branch's own, and says to commit it otherwise.
+- **The open-branch question's *Stop*, on fourteen command pages** — `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/epics`, `/prd-ground`, `/prd-proposal`, `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package`, `/brd-reconcile` and `/brd-proposal` — waited until the branch's pull request is merged; each now adds that it is opened first where it has none.
 
 ## [3.99.3] — 2026-12-10
 
