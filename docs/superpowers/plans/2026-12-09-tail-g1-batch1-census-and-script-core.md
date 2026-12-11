@@ -507,7 +507,7 @@ Each census task commits its section alone: `docs: TAIL-G1 census — <plugin>`.
 - **No transcript** → print the `cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds this run's invocation` line. Write nothing, advance no checkpoint, and return `measured` false.
 - **Measure.** Run `python3 <host.here>/session-cost.py` with:
   - `--transcript`, `--subagents-dir`;
-  - `--prices <host.here>/../references/cost-prices.yaml`;
+  - `--prices`, `cost-emission` §4's table: the first readable file of `$DEV_WORKFLOWS_COST_PRICES` and `<host.here>/../references/cost-prices.yaml`;
   - `--checkpoint ~/.claude/dev-workflows/cost-state/<session_id>.json`;
   - `--snapshot ~/.claude/dev-workflows/cost-snapshots/<session_id>.json`;
   - `--now-ts <UTC now>`.

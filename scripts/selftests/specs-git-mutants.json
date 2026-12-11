@@ -1152,6 +1152,14 @@
     "fails": "tc_replay_skip:"
   },
   {
+    "id": "tc_prices_readable",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if given and os.path.isfile(given) and os.access(given, os.R_OK):",
+    "new": "    if given and os.path.isfile(given):",
+    "fails": "tc_prices: where it names a file that is not readable"
+  },
+  {
     "id": "tc_defer_unreadable",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",

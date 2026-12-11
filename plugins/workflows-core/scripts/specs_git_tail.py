@@ -1541,11 +1541,10 @@ def _session_cost(host, args):
 
 
 def _prices(host):
-    """cost-emission §4's price table: $DEV_WORKFLOWS_COST_PRICES where it names a file, else the shipped one,
-    references/cost-prices.yaml beside host.here's directory. §4's middle rung, a repo-local cost-prices.yaml, names
-    no repository, so none is looked for."""
+    """cost-emission §4's price table, the first that is a readable file: $DEV_WORKFLOWS_COST_PRICES, else the shipped
+    one, references/cost-prices.yaml beside host.here's directory."""
     given = os.environ.get("DEV_WORKFLOWS_COST_PRICES")
-    if given and os.path.isfile(given):
+    if given and os.path.isfile(given) and os.access(given, os.R_OK):
         return given
     return os.path.normpath(os.path.join(host.here, "..", "references", "cost-prices.yaml"))
 

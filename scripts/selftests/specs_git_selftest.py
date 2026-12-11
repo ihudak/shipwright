@@ -17197,6 +17197,21 @@ def selftest(groups=None):
             check(got["_rc"] == 0 and got.get("print") == warning("claude-zeta-9", lines.fill("cost.why-model", {}))
                   and "note: unpriced-model}" in (got.get("entry") or ""),
                   "tc_prices: where it names no file, the shipped table (%r)" % (got,))
+            if os.geteuid() != 0:  # root reads any file, so there is no unreadable one to test
+                locked = os.path.join(tmp, "tc-prices-locked.yaml")
+                with open(locked, "w", encoding="utf-8") as fh:
+                    fh.write("models:\n  claude-sonnet-5-5:\n    input: 1\n    output: 10\n    cache_read: 0.1\n"
+                             "    cache_write_5m: 1.25\n    cache_write_1h: 2\ndefault: null\n")
+                os.chmod(locked, 0)
+                priced = [typed(FIRST), spend("2026-01-01T10:00:05Z", model="claude-sonnet-5-5", out=50000)]
+                try:
+                    r3, env3, cwd3 = cworld("tc-prices-locked", records=priced)
+                    got = tc(r3, dict(env3, DEV_WORKFLOWS_COST_PRICES=locked), cwd3, KEYED)
+                finally:
+                    os.chmod(locked, 0o600)
+                check(got["_rc"] == 0 and got.get("print") == [] and "unpriced-model" not in (got.get("entry") or "")
+                      and "model: claude-sonnet-5-5, cost_usd: " in (got.get("entry") or ""),
+                      "tc_prices: where it names a file that is not readable, the shipped table prices (%r)" % (got,))
 
         def input_():
             r, env, cwd = cworld("tc-input")
