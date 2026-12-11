@@ -1124,7 +1124,7 @@ SINGLE_FLAGS = ("--repo", "--base", "--status", "--page-path", "--own-moves", "-
                 "--internal", "--specs", "--title", "--version-index", "--version", "--review-by", "--today",
                 "--body", "--sha256", "--order", "--major")  # each taken once: a second refuses the run
 # backlog-run.md section 3's X: the characters its relative-path and absolute-path classes, and export's names, refuse.
-X_RE = re.compile(r"[\x00-\x1f\x7f-\x9f  ‪-‮⁦-⁩]")
+X_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 # The reasons, one word each, the paragraph's: --selftest holds this tuple to it.
 REASONS = ("block-scalar", "anchor", "alias", "tag", "tab", "control", "encoding", "unclosed-quote",
@@ -3849,8 +3849,8 @@ def _walk_report(w):
 # ---- the walkthroughs: the escape ----
 
 # Unicode's Bidi_Control characters.
-BIDI_CONTROLS = frozenset("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")
-NO_LINE = frozenset("\n\r\x85  ")  # what no string a walk verb writes may hold
+BIDI_CONTROLS = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+NO_LINE = frozenset("\n\r\x85\u2028\u2029")  # what no string a walk verb writes may hold
 
 
 def _dq(text):
@@ -9410,7 +9410,7 @@ def case_export_name_out_of_class(tmp):
     committer built by hand, holding a directory .GIT, which git itself refuses to add: skipped name. A name above
     4,096 bytes is outside the class; one under it whose path under --out reaches the file system's PATH_MAX, which no
     reader could open by its absolute path: skipped name."""
-    names = ("new\nline.txt", "tab\there.txt", "bidi‮txt.md")
+    names = ("new\nline.txt", "tab\there.txt", "bidi\u202etxt.md")
     top, oid = _src(tmp, dict({"ok.txt": b"ok\n"}, **{n: b"x\n" for n in names}))
     d, out, man = _xdir(tmp)
     obj, stdout = _export_ok(top, oid, out, man, "--whole")
@@ -9623,7 +9623,7 @@ def case_export_bad_args(tmp):
         return ["export"] + [t for k, v in flags.items() if v is not None for t in (k, v)] + extra
     for args, why in ((argv(["--whole"], commit="HEAD"), WHY_COMMIT), (argv(["--whole"], commit=oid[:39]), WHY_COMMIT),
                       (argv(["--path", "../x"]), WHY_PATH), (argv(["--path", "/x"]), WHY_PATH),
-                      (argv(["--path", "a\tb"]), WHY_PATH), (argv(["--path", "a‮b"]), WHY_PATH),
+                      (argv(["--path", "a\tb"]), WHY_PATH), (argv(["--path", "a\u202eb"]), WHY_PATH),
                       (argv(["--path", "a" * 4097]), WHY_PATH), (argv(["--path", "x\udcff"]), WHY_PATH),
                       (argv(["--whole"], repo="rel"), WHY_REPO_ABS), (argv(["--whole"], out="rel"), WHY_OUT),
                       (argv(["--whole"], repo=top + "\x01"), WHY_REPO_ABS), (argv(["--whole"], out=out + "\t"), WHY_OUT),
@@ -15982,7 +15982,7 @@ def case_release_drafts_argv_utf8(tmp):
                       (base + ["--path", "specifications/a b/release-notes.md"], WHY_RELEASE_PATH),
                       (base + ["--path", "specifications/.x/release-notes.md"], WHY_RELEASE_PATH),
                       (base + ["--path", "specifications//release-notes.md"], WHY_RELEASE_PATH),
-                      (base + ["--path", "specifications/a‮b/release-notes.md"], WHY_RELEASE_PATH),
+                      (base + ["--path", "specifications/a\u202eb/release-notes.md"], WHY_RELEASE_PATH),
                       (base + ["--path", "./" + RD_A], WHY_RELEASE_PATH),
                       (base + ["--path", RD_A + "/"], WHY_RELEASE_PATH),
                       (["release-drafts", "--specs", "rel", "--commit", oid] + p, WHY_SPECS),
@@ -16195,7 +16195,7 @@ def case_release_page_conventions(tmp):
                                  "  content-type: x\n---\n\npublished: 2026-01-01\n"),
              "docs/m/index.md": "---\nmeta:\n  # its type\n\n  content-type: how-to\ntitle: M\n---\n",
              "docs/m2/index.md": "---\npublished: 2026-01-01\nmeta:\n  other:\n    content-type: x\n---\n",
-             "docs/crlf/index.md": RP_BOTH.replace("\n", "\r\n"), "docs/bom/index.md": "﻿" + RP_BOTH,
+             "docs/crlf/index.md": RP_BOTH.replace("\n", "\r\n"), "docs/bom/index.md": "\ufeff" + RP_BOTH,
              "docs/l256/index.md": head + "".join("k%03d: v\n" % k for k in range(251)) + "---\n",
              "docs/l257/index.md": head + "".join("k%03d: v\n" % k for k in range(252)) + "---\n",
              "docs/big/index.md": head + "long: " + "x" * PAGE_CONV_BYTES + "\n---\n",
@@ -16330,7 +16330,7 @@ def case_release_page_hash_refused(tmp):
     real = _ec_text()
     for name, text in (("none.md", real.replace(EC_MARKER_PHRASE + "`", EC_MARKER_PHRASE + "the marker `")),
                        ("bidi.md", real.replace(EC_MARKER_PHRASE + "`[NEEDS CLARIFICATION: ",
-                                                EC_MARKER_PHRASE + "`[NEEDS CLARIFICATION: ‮")),
+                                                EC_MARKER_PHRASE + "`[NEEDS CLARIFICATION: \u202e")),
                        ("absent.md", None)):
         if text is not None:
             _nav_put(fx, name, text)
@@ -16529,7 +16529,7 @@ def case_release_page_argv_utf8(tmp):
                       (swap("--page", "other/1.0.md"), WHY_NAV_PAGE), (swap("--version", "1.0é"), WHY_RP_VERSION),
                       (swap("--version", "Release 1.0"), WHY_RP_VERSION), (swap("--commit", "HEAD"), WHY_COMMIT),
                       (swap("--path", "specifications/PRD-1/ard.md"), WHY_RELEASE_PATH),
-                      (swap("--path", "specifications/a‮b/release-notes.md"), WHY_RELEASE_PATH),
+                      (swap("--path", "specifications/a\u202eb/release-notes.md"), WHY_RELEASE_PATH),
                       (swap("--review-by", "2027-02-30"), WHY_RP_DATE), (swap("--today", "20261210"), WHY_RP_DATE),
                       (swap("--body", "release-body.md"), WHY_RP_BODY_PATH),
                       (swap("--sha256", "A" * 64), WHY_RP_SHA256), (swap("--sha256", body[1][:-1]), WHY_RP_SHA256),
