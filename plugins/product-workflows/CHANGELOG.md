@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.4] — 2026-12-11
+
+B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Wording only: what `/brd-split`, `/brd-interview`, `/brd-package`, `/prd-ground` and `/epics` say about two things `workflows-core` 1.110.1's phase handoff now does. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+
+### Fixed
+
+- **A handoff with nothing to commit can now open a pull request.** `/brd-split` (its no-op, its reconcile path and its merge-clause note, and its page in two places), `/brd-interview` (its no-new-round handoff and its merge-clause note), `/brd-package` and `/prd-ground` said such a handoff opens none save where it re-publishes a reused branch; each now names too the pull request the handoff opens for a reused branch already on `origin`, holding the deliverable unmerged, that never had one (`workflows-core:phase-handoff` §2.6, *A reused branch with no pull request*), and `/brd-package` and `/prd-ground` that it, like a re-publish, carries only commits already made, never the files on disk.
+- **`/epics` Phase 2.6's note on an untracked copy** said `require-on-main`'s row A line tells you to remove or commit it; from `workflows-core` 1.110.1 that line offers removal only where the copy's bytes are the default branch's own, and says to commit it otherwise.
+
 ## [3.99.3] — 2026-12-10
 
 B76, its share in this plugin. **What changes for you.** Nothing a run does: `/idea`'s Phase 6 now says what `workflows-core`'s `cost-emission` §8 already did with the cost entry of a run that wrote `idea.md` while carrying `specs_git: misrooted` — a `$SPECS_PATH` below its repository's top level, say — which is reported in the run's output, never filed on the keyed tier.
