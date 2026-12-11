@@ -175,6 +175,8 @@ m=$(command mktemp -d -p '<the session scratchpad>') && git -C '<worktree>' arch
   - 283 after batch 3 (Task 3.1 adds 15, to 275; Task 3.2 adds 8, to 283), each task's last case the controller's ruling R-E1's (batch 3's head note);
   - 305 after batch 4 (Task 4.2 adds 11, to 294; Task 4.4 adds 11, to 305); 294 where F8-D3's stop fires.
 
+  (Amended 2026-12-11, batch 3's final fix wave, on its final review's M2: batch 3 lands **284**, not 283, the fix adding one case, `release_drafts_html_comment`, beside `release_drafts_outline_refused`. Every later expected count moves with it: batch 4 to 306 (Task 4.2 to 295, Task 4.4 to 306), or 295 where F8-D3's stop fires — the two tasks' *Run:* lines and the re-anchoring note's *Counts and versions* among them.)
+
   A task that lands more or fewer cases than its list names says why in its report, and every later expected count moves with it.
 
 **Notes:**

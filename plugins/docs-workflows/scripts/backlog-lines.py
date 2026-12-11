@@ -596,25 +596,28 @@ or more backticks, with no backtick after them, or three or more tildes, and clo
 and at least as many of its character, with nothing after them but spaces and tabs. In a section, outside a fence, a
 scope comment opens on a line opening, past at most three spaces, with `<!-- release-note scope:`, and a marker opens on
 one opening so with `<!-- superseded by`; each is a comment, running to the line holding -->, its first in the one-line
-form. No line inside a fence is a heading, a scope comment or a marker, and none inside a comment opens a fence or
-another comment. Line 1, where it opens `# Release notes — `, is the file's title, set aside. Each other level-1 heading
-opens a part of the file, which runs to the next: a version heading's where the line opens `# ` at column 0 and the rest
-of it, its trailing spaces and tabs stripped, is in the version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where
-that rest is Unreleased, in any ASCII case, whose part is set aside, counted nowhere --; and otherwise a heading outside
-the class, counted in outside_class and never printed, a `# Release notes — ` line past line 1 among them. A ## heading
-in a part opens a section, which runs to the next heading of level 1 or 2: `## ` at column 0 and one of Breaking
-changes, Feature updates and Fixes, its trailing spaces and tabs stripped. A file out of the outline is refused at its
-first line so, with one reason: before-version, a line other than a blank one, which holds spaces and tabs alone, before
-the first part; section, a level-2 heading that is not one of the three; version-text, a line other than a blank one in
-a part before its first section; level, a heading of level 4 to 6 in a section; fence, a fenced block left open at the
-file's end, at its opening line; and comment, a scope comment or a marker whose lines reach a heading, or the file's
-end, before one holding -->, at its opening line. Every part is held to the outline, Unreleased's and one outside the
-class too. A version's drafts are, under each of its version headings, each section's lines less those that are no
-draft's (F6-D3): each scope comment; and each superseded note, from its marker's first line up to the line before the
-next scope comment or marker, or the section's end -- save that a scope comment it reaches from the marker's last line
-across blank lines alone is the note's own, left out with it, the note then running on past it to the next; a scope
-comment it reaches across a line that is not blank is no note's own: the note ends there, and that scope comment's draft
-stands. Each scope comment left opens a draft, which runs to the next scope comment or marker, or the section's end, and
+form. Any other line there opening so with <!-- opens an HTML comment of another kind: text where the line holds -->,
+and refused where it holds none, whatever line closes it. No line inside a fence is a heading, a scope comment or a
+marker, and none inside a comment opens a fence or another comment. Line 1, where it opens `# Release notes — `, is the
+file's title, set aside. Each other level-1 heading opens a part of the file, which runs to the next: a version
+heading's where the line opens `# ` at column 0 and the rest of it, its trailing spaces and tabs stripped, is in the
+version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where that rest is Unreleased, in any ASCII case, whose part
+is set aside, counted nowhere --; and otherwise a heading outside the class, counted in outside_class and never printed,
+a `# Release notes — ` line past line 1 among them. A ## heading in a part opens a section, which runs to the next
+heading of level 1 or 2: `## ` at column 0 and one of Breaking changes, Feature updates and Fixes, its trailing spaces
+and tabs stripped. A file out of the outline is refused at its first line so, with one reason: before-version, a line
+other than a blank one, which holds spaces and tabs alone, before the first part; section, a level-2 heading that is not
+one of the three; version-text, a line other than a blank one in a part before its first section; level, a heading of
+level 4 to 6 in a section; fence, a fenced block left open at the file's end, at its opening line; and comment, a scope
+comment or a marker whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an
+HTML comment of another kind whose first line holds no -->, at that line, since a # line inside it would be read as a
+heading. Every part is held to the outline, Unreleased's and one outside the class too. A version's drafts are, under
+each of its version headings, each section's lines less those that are no draft's (F6-D3): each scope comment; and each
+superseded note, from its marker's first line up to the line before the next scope comment or marker, or the section's
+end -- save that a scope comment it reaches from the marker's last line across blank lines alone is the note's own, left
+out with it, the note then running on past it to the next; a scope comment it reaches across a line that is not blank is
+no note's own: the note ends there, and that scope comment's draft stands. Each scope comment left opens a draft, which
+runs to the next scope comment or marker, or the section's end, and
 the text before a section's first is a draft too, the legacy drafts that carry no scope line, as the section holds them;
 each draft loses its leading and trailing blank lines, and one of blank lines alone is none. A draft's key is the first
 word after `<!-- release-note scope:` on its scope comment's first line, up to any -->. Without --title or
@@ -1022,6 +1025,7 @@ RN_SCOPE = "<!-- release-note scope:"  # what a scope comment's first line opens
 RN_SUPERSEDED = "<!-- superseded by"  # what a superseded note's marker line opens with
 RN_SCOPE_RE = re.compile(" {0,3}" + re.escape(RN_SCOPE))  # a scope comment's first line, past at most three spaces
 RN_SUPERSEDED_RE = re.compile(" {0,3}" + re.escape(RN_SUPERSEDED))  # a marker line, past at most three spaces
+RN_COMMENT_RE = re.compile(" {0,3}<!--")  # any HTML comment's first line, past at most three spaces
 # A drafts file's control characters, refused (control): C0 but TAB, LF and CR, DEL, and C1 -- U+0080 to U+009F, which
 # UTF-8 writes as \xc2 and one of \x80 to \x9f. The line and paragraph separators and the bidirectional controls are a
 # page's content, not the file's shape, and are left as the drafts hold them.
@@ -6155,7 +6159,9 @@ def _rd_tag(n, text, state):
     past it. "comment" for a scope comment's or a marker's line after its first, to the one holding -->; "text"
     inside a fence, where no line is a heading, a comment or a marker, and for a fence's own lines; "scope" for a
     scope comment's first line and "superseded" for a marker's, each opening past at most three spaces, either one
-    opening a comment where no --> follows its opening on that line; "text" for every other."""
+    opening a comment where no --> follows its opening on that line; "open" for any other line opening, past at most
+    three spaces, with <!-- and holding no -->, an HTML comment run past its line, which _rd_outline refuses, opening
+    nothing; "text" for every other, a line holding a whole HTML comment among them."""
     if state[1] is not None:
         if "-->" in text:
             state[1] = None
@@ -6175,6 +6181,8 @@ def _rd_tag(n, text, state):
             if "-->" not in text[m.end():]:
                 state[1] = n
             return tag
+    if RN_COMMENT_RE.match(text) and "-->" not in text:
+        return "open"
     return "text"
 
 
@@ -6228,7 +6236,8 @@ def _rd_outline(data):
             if not _rd_blank(text):
                 raise _Outline(n, "before-version" if not in_part else "version-text")
             continue
-        _rd_tag(n, text, state)
+        if _rd_tag(n, text, state) == "open":  # a # line in the comment it opens would be read as a heading
+            raise _Outline(n, "comment")
     if state[1] is not None:
         raise _Outline(state[1], "comment")
     if state[0] is not None:
@@ -6269,7 +6278,8 @@ def _rd_drafts(data, start, end):
     scope comment's note standing. Each scope comment left opens a draft, its key the comment's, which runs to the
     next scope comment or marker, or the section's end, and the text before the first is a draft too, holding the
     legacy drafts that carry no scope line: each the span from its first line that is not blank to its last, its last
-    line given a \\n where it has none, and a draft of blank lines alone none. No comment's line is in any."""
+    line given a \\n where it has none, and a draft of blank lines alone none. No line of a scope comment or a marker
+    is in any; a line holding a whole HTML comment of any other kind is text like any other."""
     state = [None, None]
     live, key, first, last = True, None, None, None  # the draft open: its key, its first and last filled lines' span
     own = done = False  # in a superseded note: whether a scope comment may still be its own, and whether one was
@@ -15761,6 +15771,32 @@ def case_release_drafts_outline_refused(tmp):
                                                     "reason": "before-version"})
 
 
+def case_release_drafts_html_comment(tmp):
+    """Batch 3's final review, M2: in a section, outside a fence, a line opening, past at most three spaces, with <!--
+    that is neither a scope comment's nor a marker's first line and holds no --> is exit 3, outline, comment, at that
+    line, for the listing, --title and the body call alike, nothing written, whatever line closes the comment it opens
+    -- so no # line inside it is read as a version heading and no text it hides reaches a page: the review's fixture
+    h9, its comment holding # 2.0, ## Fixes and text; an indented one closed on a later line; and one in Unreleased's
+    part. A line holding --> -- a whole comment at column 0, indented or after text, or <!-->, which CommonMark closes
+    on its line too -- is draft text, on the page byte for byte, as is a <!-- line inside a fence."""
+    h9 = "# 1.0\n\n## Fixes\n\nSetext\n======\n\n<!--\n# 2.0\n\n## Fixes\n\nhidden\n-->\n"
+    for i, (data, line) in enumerate((
+            (h9, 8),
+            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed a.\n\n   <!-- a note\nrunning on -->\n", 9),
+            (RD_TITLE + "\n# Unreleased\n\n## Fixes\n\n<!-- a note\n", 7))):
+        specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs-comment%d" % i)
+        _drafts_refused(tmp, specs, oid, [RD_A],
+                        {"refused": "outline", "path": RD_A, "line": line, "reason": "comment"})
+    draft = ("Fixed a. <!-- after text -->\n\n<!-- note -->\n\n   <!-- an indented note -->\n\n<!-->\n\n"
+             "```html\n<!-- in a fence\n# 9.9\n```\n\nFixed b.\n")
+    specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-1") + draft},
+                              name="specs-comment-kept")
+    _eq(_drafts_ok(specs, oid, RD_A)["versions"], [{"heading": "1.0", "files": [RD_A]}], "no heading in a fence")
+    got, body = _drafts_body(tmp, specs, oid, RD_A)
+    _eq((body, got["sections"]), (b"## Fixes\n\n" + draft.encode("utf-8"), dict(RD_NONE, Fixes=1)),
+        "a whole comment on its line kept, byte for byte")
+
+
 def case_release_drafts_file_refused(tmp):
     """F6-D4, R13: a file over 1 MiB, sized by cat-file -s and never read, one not UTF-8, a symbolic link's blob, a
     tree and a submodule's entry each give exit 3, file, nothing written; a file of exactly 1 MiB is read. A file
@@ -16745,9 +16781,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_listing, case_release_drafts_title_index, case_release_drafts_unreleased_set_aside,
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
-         case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_file_refused,
-         case_release_drafts_absent, case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned,
-         case_release_drafts_argv_utf8,
+         case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
+         case_release_drafts_file_refused, case_release_drafts_absent, case_release_drafts_out_exclusive,
+         case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
          case_release_page_yaml_quoting, case_release_page_argv_utf8)
