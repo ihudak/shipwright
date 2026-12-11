@@ -67,8 +67,9 @@ Set/validate the core frontmatter fields per the guidelines reference:
   **Never `overview`** (deprecated); `release-notes` pages are
   not authored here: `/release-notes` drafts the note, and `/docs-write`
   sets `release-notes` on a release version's *What's new* page where a
-  page beside it, or in the nearest directory above, carries a `meta:`
-  block holding `content-type:`.
+  page of its directory — or, where git tracks none there, of the nearest
+  directory above that holds one — carries a `meta:` block holding
+  `content-type:`.
 - `meta.i18n-priority` — optional number (lower = higher priority).
 - `meta.generation` — `latest` / `classic` array (advisory; a `latest`-only page
   that surfaces in Self-hosted breaks the build — use both when unsure).

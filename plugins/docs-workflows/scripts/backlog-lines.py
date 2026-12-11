@@ -743,7 +743,7 @@ in the absolute-path class, the file it names held as nav-added's paragraph says
 absolute-path class, a directory, held to being a git work tree's top level, and --commit in the object-id class,
 naming a commit there (`git cat-file -e <oid>^{commit}`); each --path is read as UTF-8 whatever the locale's codec,
 os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where that holds a surrogate -- bytes that are
-not strict UTF-8 -- and held to the release form of backlog-run.md section 3's artifact-path class -- specifications,
+not strict UTF-8 -- and held to backlog-run.md section 3's release-artifact-path class -- specifications,
 one folder or more, each opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ +
 - alone and no .., then release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so;
 --title is in the version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title,
@@ -752,7 +752,7 @@ being a git work tree's top level; each argument it writes into the page -- --ve
 --review-by and --today -- is read as UTF-8 whatever the locale's codec, as release-drafts' --path is, before any
 class test, and one that holds a surrogate refuses the run, exit 3, encoding, nothing read or run; then --id is in the
 unit-id class, --root and --page are held as nav-test's are, --version is in the version class, --commit in the
-object-id class, each --path in the release form of the artifact-path class, --review-by and --today in
+object-id class, each --path in the release-artifact-path class, --review-by and --today in
 ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in ^[0-9a-f]{64}$, and
 --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id rather than
 refusing it. --own-moves, --records, --whole, --record, --internal and --order take no value; export takes --whole, a
@@ -1245,7 +1245,7 @@ WHY_SPECS_DIR = "--specs is not a directory"
 WHY_SPECS_GIT = "git could not be run in --specs"
 WHY_SPECS_TOP = "--specs is not the top level of a git work tree"
 WHY_SPECS_COMMIT = "--commit names no commit in --specs"
-WHY_RELEASE_PATH = ("--path is not UTF-8, or is outside the release form of the artifact-path class "
+WHY_RELEASE_PATH = ("--path is not UTF-8, or is outside the release-artifact-path class "
                     "(specifications, its folders, then release-notes.md)")
 WHY_TITLE = "--title is outside the version class"
 WHY_VERSION_INDEX = "--version-index is not a whole number from 1"
@@ -6093,11 +6093,12 @@ class _Outline(Exception):
 
 
 def _release_path(s):
-    """The release form of backlog-run.md section 3's artifact-path class (F6-D1): specifications, one folder or
-    more, then release-notes.md, each folder in workflows-core:addressing section 2's class of a folder's name --
-    opening with a letter, a digit or _, holding letters, digits, combining marks and . _ @ + - alone, and no .. --
-    tested as that section's class program tests artifact-path, release-notes.md in ard.md's place: its
-    release-artifact-path, which --selftest holds equal to this."""
+    """backlog-run.md section 3's release-artifact-path class, the release form of its artifact-path (F6-D1):
+    specifications, one folder or more, then release-notes.md, each folder in workflows-core:addressing section 2's
+    class of a folder's name -- opening with a letter, a digit or _, holding letters, digits, combining marks and
+    . _ @ + - alone, and no .. -- tested as that section's class program tests artifact-path, release-notes.md in
+    ard.md's place. The return expression is that program's ok = for release-artifact-path, which --selftest holds
+    equal to it, character for character, whitespace aside and unicodedata written u."""
     s = s.split("/")
     return len(s) >= 3 and s[0] == "specifications" and s[-1] == "release-notes.md" and all(
         f and ".." not in f and (f[0] == "_" or f[0].isalnum()) and all(
@@ -15949,8 +15950,10 @@ def case_release_drafts_argv_utf8(tmp):
     nothing on stdout. Each argument outside its class, a flag missing or given twice, or --flag=value, is exit 2,
     nothing read, run or written; --specs no work tree's top level and --commit no commit there are exit 2 too.
     And --path's class, _release_path, is backlog-run.md section 3's release-artifact-path: that class program's
-    branch, read from the reference itself, is its artifact-path branch with release-notes.md in ard.md's place, and
-    the program, run from the reference's bytes, holds each value to the class as _release_path does."""
+    branch, read from the reference itself, is its artifact-path branch with release-notes.md in ard.md's place; its
+    ok = expression is _release_path's return expression, read from this file, whitespace aside and unicodedata
+    written u; and the program, run from the reference's bytes, holds each value to the class as _release_path does,
+    a value for each part of the rule among them."""
     rel, gone = "specifications/Привет/release-notes.md", "specifications/Ελλάδα/release-notes.md"
     top = os.path.join(tmp, "specs")
     os.makedirs(os.path.join(os.fsencode(top), b"specifications", "Привет".encode("utf-8")))
@@ -16021,8 +16024,20 @@ def case_release_drafts_argv_utf8(tmp):
     _eq(len(ard), 2, "release-artifact-path's branch directly after artifact-path's")
     _eq(ard[1].split("\nelse:\n", 1)[0], ard[0].replace('s[-1] == "ard.md"', 's[-1] == "release-notes.md"'),
         "release-artifact-path is artifact-path's test, release-notes.md in ard.md's place")
+    br_ok = "".join(ard[1].split("\nelse:\n", 1)[0].split("\n    ok = ", 1)[1].split())
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        me = fh.read()
+    fn = me[me.index("\ndef _release_path(s):\n"):]
+    fn = fn[:fn.index("\n\n\ndef ")]
+    bl_ok = "".join(fn.split("\n    return ", 1)[1].split()).replace("unicodedata.", "u.")
+    _eq(bl_ok, br_ok, "_release_path's return is release-artifact-path's ok =, character for character")
     _true(_release_path(RD_A) and _release_path(rel), "_release_path admits a drafts file")
     for value in (RD_A, rel, "specifications/a/b/release-notes.md", "specifications/_x/release-notes.md",
+                  "specifications/a@b+c/release-notes.md", "specifications/~/release-notes.md",
+                  "specifications/a~b/release-notes.md",
+                  "specifications/1x/release-notes.md", "specifications/\u0915\u0903/release-notes.md",
+                  "specifications/a\u20dd/release-notes.md", "specifications/\u00b2x/release-notes.md",
+                  "specifications/\u05d0x/release-notes.md",
                   "specifications/e\u0301/release-notes.md", "specifications/\u0301e/release-notes.md",
                   "specifications/PRD-1/ard.md", "specifications/release-notes.md",
                   "specifications/x/../release-notes.md", "specifications/../x/release-notes.md",
