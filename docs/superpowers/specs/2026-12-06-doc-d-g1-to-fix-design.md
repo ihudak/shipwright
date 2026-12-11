@@ -1162,7 +1162,7 @@ Each batch takes the family's review routine: a review per task, a final review,
 
 *Amended 2026-12-10 by the controller's ruling R-B5 on batch 3's pre-flight: the batch 3 two-plugin bullet said "a producer's prose is incomplete", which misplaces the gap — beside an older `workflows-core`, `/release-notes`' own line, the producer's, names `/docs-write`, and it is `phase-handoff`'s register and class table that do not.*
 
-*Amended 2026-12-11 by Task 3.8, as batch 3 landed: the two-machine bullet's hand-edit remedy is the remedy for a title outside `VERSION` alone — a title in the class naming no heading reads as nothing to draft from, whose line names none — and an older `/docs-audit` can also mint a surface for `# Unreleased`, whose unit a newer `/docs-write` refuses by its title, and which a newer `--refresh` drops again, marking its unit `[surface-removed]`; the landed bullet says both.*
+*Amended 2026-12-11 by Task 3.8, as batch 3 landed: the two-machine bullet's hand-edit remedy is the remedy for a title outside `VERSION` alone — a title in the class naming no heading reads as nothing to draft from, whose line names none — and an older `/docs-audit` can also mint a surface for `# Unreleased`, whose unit a newer `/docs-write` refuses, by its title or as naming no draft heading, and which a newer `--refresh` drops again, marking its unit `[surface-removed]`; the landed bullet says both.*
 
 ## The to-fix, feature-gaps and to-test updates
 
