@@ -185,8 +185,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   default branch in, where this run builds on that branch — its own `brd/` branch, or an earlier
   phase's open branch it stacks on — or switch to the default branch, where it does not. Where the
   `brd/` branch the review's handoff would reuse is open and has changed something under that
-  folder, it asks first whether to switch to that branch and continue there, or stop until its pull
-  request is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
+  folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
   run (*Gates*, below).
 - **A review the reader could read.** Where `customer-review-reader` returns no decisions, no

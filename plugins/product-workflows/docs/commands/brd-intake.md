@@ -115,8 +115,7 @@ ON when `$DOCS_PATH` resolves, advisory, never a gate), `workflows-core:question
   merge the default branch in, where this run builds on that branch — its own `brd/` branch, or an
   earlier phase's open branch it stacks on — or switch to the default branch, where it does not.
   Where the `brd/` branch this run's handoff would reuse is open and has changed something under
-  that folder, it asks first whether to switch to that branch and continue there, or stop until its
-  pull request is merged, or closed and the branch deleted. A folder this run creates has nothing
+  that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A folder this run creates has nothing
   to compare.
 - **`$DOCS_PATH`** (optional, default `/workspace/docs`) — documentation grounding, resolved once
   in Phase 1 and consumed with grill-rank ranking over Phase 4's defect walk. Missing, unreadable,

@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.19] — 2026-12-11
+
+B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Nothing `/implement` decides itself: its resume of a stopped run whose specs-repository handoff pushed its branch and died before opening the pull request no longer has you told, beside a *Nothing to commit* line, that the branch's pull request may not be open — `workflows-core` 1.110.1's handoff, which the resumed Phase 4.5 runs, opens that pull request, or finds it open. And the `/design`, `/ready` and `/conformance` pages now say that the *Stop* answer to an open branch of theirs means opening its pull request first where it has none. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+
+### Fixed
+
+- **`/implement`'s `## Resuming a stopped run`, its `Phase 4.5` row**, said a handoff whose push landed and whose pull request was not opened is the one its re-entry does not finish, and had the run name the branch beside the outcome line. It now says `workflows-core:phase-handoff` §2.6's *A reused branch with no pull request* finds that branch's pull request and opens one where none was opened for that push, and that the outcome line is the one that handoff prints.
+- **The `/design`, `/ready` and `/conformance` pages** said the open-branch question's *Stop* waits until the branch's pull request is merged; they now add that it is opened first where it has none.
+
 ## [4.72.18] — 2026-12-11
 
 TAIL-G1 batch 1's final review, released with `workflows-core` 1.110.0. **What changes for you.** Nothing a command does: one sentence of a docs page.

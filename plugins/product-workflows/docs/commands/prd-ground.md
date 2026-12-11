@@ -194,8 +194,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   this run builds on that branch — its own branch (`brd/` on the BRD route, `prd/` on the idea
   route), or an earlier phase's open branch it stacks on — or switch to the default branch, where
   it does not. Where the branch this run's handoff would reuse is open and has changed something
-  under that folder, it asks first whether to switch to that branch and continue there, or stop
-  until its pull request is merged, or closed and the branch deleted.
+  under that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **`$REPOS_PATH`** — required, on either route, unless `--repos-path` names it; resolved as one
   directory or a colon-separated list. No resolvable entry stops the run naming `REPOS_PATH`.
 - **`$DOCS_PATH`** (optional, default `/workspace/docs`) — documentation grounding, resolved once
