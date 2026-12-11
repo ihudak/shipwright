@@ -35,7 +35,7 @@ modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, toda
 git_config, folder_kinds and session_cost, which loads session-cost.py as a module for the cost calls to read its
 envelope markers and timestamp parser, and tail cost-defer its command-namespace manifest; tail cost and tail
 skip-cost also run session-cost.py, as a subprocess. Python standard library only; loaded by
-specs-git.py only for the tail subcommand.
+specs-git.py for the tail subcommand and for end --profile.
 """
 
 import difflib

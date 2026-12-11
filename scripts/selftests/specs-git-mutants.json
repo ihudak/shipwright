@@ -1424,7 +1424,7 @@
     "fails": "tr_cap:"
   },
   {
-    "id": "te_made_no_call",
+    "id": "te_names_missing",
     "group": "tail_end",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
     "old": "if m != \"commit\" and m in scripted and m not in tail]",
@@ -1446,5 +1446,29 @@
     "old": "    if (run[\"profile\"] is not None and run[\"started\"] and not no_preflight",
     "new": "    if (run[\"profile\"] is not None and not no_preflight",
     "fails": "te_quiet:"
+  },
+  {
+    "id": "te_commit_member",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "if m != \"commit\" and m in scripted",
+    "new": "if m in scripted",
+    "fails": "te_commit:"
+  },
+  {
+    "id": "te_record_none",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "and not no_preflight and rec is not None",
+    "new": "and not no_preflight",
+    "fails": "te_quiet:"
+  },
+  {
+    "id": "te_silent_prints",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    printed = _pre(run) + list(printed) if printed else list(run.get(\"tail_pre\") or [])",
+    "new": "    printed = _pre(run) + list(printed) if printed else []",
+    "fails": "te_silent:"
   }
 ]

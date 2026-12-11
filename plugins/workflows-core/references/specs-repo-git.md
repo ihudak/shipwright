@@ -834,7 +834,7 @@ is resolved, and `/docs-workflows:document` for a direct-mode stop before its wr
      what was already there sits where this run found it.
    - Carries neither, and fails on path / repo / permission grounds →
      **silent no-op**, matching the emission ladders' silent-skip discipline.
-     Nothing committed, nothing reported, run unaffected.
+     Nothing committed, nothing reported about the specs repository (§6's tail-member lines name none, and still print), run unaffected.
 
    **A branch the preflight stayed on — the landing.** Where the gate passes on a branch outside session-branch mode (§8), the run may hold a **stay**: the plugin branch (§2.2) the preflight ended on without leaving it, though it would have left it — in the record its start made (§7), or, where the run follows this text by hand, in its conversation (§3.3). A stay records the branch; its kind — `mid-run`, one kept while another run of the session was open there (§3.5), whatever else stayed it; else `merged`, one `branch-merged HEAD` (§3.5) read merged (B2); else `unkeyed`, a branch no key of the run names (§3.5's B4); its `merged` flag, the branch's merged answer whatever the kind; and why it stayed — §3.3 G1 fired, `status` could not run (§2.1), git refused the switch of §3.4's merged-branch leave or of §3.5's B2 or B4, the preflight stopped early before that switch (§1 rule 5), or another run of the session was open on the branch (§3.5). Each preflight derives its own: a re-run's (§3.5) starts with none from the start before it, so the reason is one that preflight met — its early stop asking afresh — and a branch it would no longer leave, or that HEAD has left, holds none.
 
@@ -1225,7 +1225,8 @@ is resolved, and `/docs-workflows:document` for a direct-mode stop before its wr
    (the exception at the head of §4), to that hand-off — the run prints only
    what the command's own steps after the report tell it to print: its
    maintenance, feedback, follow-up and cost lines, any question one of those
-   steps asks, a context-hygiene line a step places there, and this outcome
+   steps asks, a context-hygiene line a step places there, any line the end
+   prints before its outcome line (§6's tail-member lines among them), and this outcome
    line with its §5 block and §6's appends, followed by any line the command
    names to follow it. Never a summary, recap or restatement of the report,
    and never one of the report's own lines again, its `Code repo:` or
@@ -1397,7 +1398,7 @@ follow the report.
 `Specs preflight:` and session-branch forms printed after the table, where `<N>` is 1 the line reads
 `(1 file)`, never `(1 files)` — the *here* row and §3.2's `Specs preflight: committed <sha7> (<N> files) on <default>: …` line among them.
 
-**A member the stop's tail profile runs, and the run never called.** Where `end` is given the stop's profile (`--profile`), it prints, before the `Specs repo:` line, one line for each member that profile runs, that the script runs for this command, and that the run made no call for: `NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.` It is never fatal. A call that failed still counts as made, and an end run by hand prints none.
+**A member the stop's tail profile runs, and the run never called.** Where `end` is given the stop's profile (`--profile`), it prints, before the `Specs repo:` line, one line for each member that profile runs, that the script runs for this command, and that the run made no call for: `NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.` It is never fatal. Save on an end with `--no-preflight` or `--superseded`, or without the `--started` of a start the script made, which checks no profile and says nothing about it, an end prints these lines on every outcome that prints a line, the silent no-op's among them, which then prints these lines alone, an end with `--resume` included. A call that failed still counts as made, and an end run by hand prints none.
 
 | Case | Line |
 |---|---|
@@ -1431,7 +1432,7 @@ follow the report.
 | Mid-run — a run typed mid-run whose own change could not be committed apart from the open run's, or that has no start, or no snapshot, to tell it apart (§3.5) | the *mid-run* row, given after this table |
 | There — the landing found the run's change already on `<default>` (§4 step 1) | the *there* row, given after this table |
 | Here — a run typed mid-run that holds no stay, its change committed on HEAD's branch, the overwritten files uncommitted at its start apart, unpushed while that run stands (§4 step 1's here form) | the *here* row, given after this table |
-| Gate failed on environment, on a run carrying neither flag | *(no line at all — silent no-op)* |
+| Gate failed on environment, on a run carrying neither flag | *(no `Specs repo:` line — silent no-op; §6's tail-member lines still print)* |
 
 **The landing's rows** (§4 step 1). In the *held* and *held, stuck* rows, and in the landing's append below, `<which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>` is the alternative the stay's kind selects — `unkeyed`, `merged` or `mid-run`, in that order — `<command>` being the open run's, and `<branch>` the branch the preflight stayed on; the mid-run alternative speaks of the run's start, so it holds where the open run has ended since. `<sha7>` is the held commit's first seven characters, and `<specs-git.py's path>` `scripts/specs-git.py`'s own resolved path.
 

@@ -9099,7 +9099,8 @@ def selftest(groups=None):
         state, lines = _flow()
         FEED = "specifications/PRD-ACME-1-x/dev-workflows/feedback/"
         REG = "security/web/register.json"
-        END_FIELDS = {"print", "line", "row", "sha7", "files", "branch", "pushed", "next", "record", "error"}
+        END_FIELDS = {"print", "line", "row", "sha7", "files", "branch", "pushed", "next", "record", "error",
+                      "tail_missing"}
         TIMED = ("session-branch.py did not finish within 420 s, so %s may already stand on the replay (git -C \"%s\" log "
                  "-1 %s shows it); the next run whose preflight gets past its guards retries the push where it stands on "
                  "%s or %s is a plugin branch")
@@ -18663,8 +18664,10 @@ def selftest(groups=None):
     def scenarios_tail_end(tmp):
         """TAIL-G1's end --profile (specs-repo-git §6): the members the stop's profile runs, that SCRIPTED lists for the
         command and that the run's record holds no call for, each named by one line before the Specs repo: line, in
-        the profile's order, never fatal; a failed call counts as made; nothing checked without --profile, with
-        --no-preflight, --resume, --superseded or no --started, or where the record is not a script's start; an unknown
+        the profile's order, never fatal, and printed on the silent no-op, the misrooted row and the error path too; a
+        failed call counts as made; --resume checks as a first call does; nothing checked without --profile, with
+        --no-preflight, --superseded or no --started, or where no record or one no start of the script made stands; the
+        command's own commit member never named; an unknown
         profile a usage error that names the accepted set and never the value, before any write; the template pinned.
         Each case builds its own world under tmp, session te-<case>."""
         state, lines = _flow()
@@ -18704,9 +18707,11 @@ def selftest(groups=None):
                 state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
             return r, env, got["started"]
 
-        def run_end_(env, r, **kw):
+        g = globals()
+
+        def run_end_(env, r, specs=None, **kw):
             with in_env(env):
-                return end(r.path, CMD, **kw)
+                return end(r.path if specs is None else specs, CMD, **kw)
 
         def notes(got):
             return [p for p in got["print"] if p.startswith("NOTE: tail member")]
@@ -18745,7 +18750,10 @@ def selftest(groups=None):
                 r, env, st = started_world("quiet-c", {})
                 c = run_end_(env, r, profile="full")  # no --started
                 r, env, st = started_world("quiet-d", {})
-                d = run_end_(env, r, started=st, profile="full", resume=True)
+                try:
+                    d = run_end_(env, r, started="2026-01-01T00:00:00Z", profile="full")  # names no record
+                except Exception as e:  # a crash is this check's failure, not the case's
+                    d = {"crashed": type(e).__name__}
                 r, env, st = started_world("quiet-e", {})
                 e = run_end_(env, r, started=st, profile="full", superseded=True)
                 r, env, st = started_world("quiet-f", {})
@@ -18754,7 +18762,7 @@ def selftest(groups=None):
                     rec["started_by_script"] = False
                     state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
                 f = run_end_(env, r, started=st, profile="full")
-            for label, got in (("no profile", a), ("no-preflight", b), ("no started", c), ("resume", d),
+            for label, got in (("no profile", a), ("no-preflight", b), ("no started", c), ("a --started that names no record", d),
                                ("superseded", e), ("a record the script's start did not make", f)):
                 check(got.get("tail_missing") == [] and notes(got) == [],
                       "te_quiet: nothing is checked with %s (%r)" % (label, got))
@@ -18786,6 +18794,63 @@ def selftest(groups=None):
                   "te_unknown_profile: a profile the census does not fix is a usage error naming the accepted set, never "
                   "the value, the record unchanged (%r)" % got)
 
+        def resumed():
+            r, env, st = started_world("resume", {"maintenance": "done"})
+            with scripted({"maintenance", "feedback"}):
+                got = run_end_(env, r, started=st, profile="full", resume=True)
+            check(got.get("tail_missing") == ["feedback"] and notes(got) == [NOTE % ("feedback", "full")],
+                  "te_resume: an end with --resume names the members the run made no call for (%r)" % got)
+
+        def commit_member():
+            r, env, st = started_world("commit", {"maintenance": "done"})
+            with scripted({"maintenance", "commit"}):
+                got = run_end_(env, r, started=st, profile="full")
+            check(got.get("tail_missing") == [] and notes(got) == [],
+                  "te_commit: the commit member is never named, though SCRIPTED lists it (%r)" % got)
+
+        def silent():
+            r, env, st = started_world("silent", {"maintenance": "done"})
+            with in_env(env):  # a record that holds no environment line to compare, so SPECS_PATH unset is the gate's
+                rec = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+                rec["env_line"] = None
+                state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
+            with scripted({"maintenance", "feedback"}):
+                got = run_end_(env, r, started=st, profile="full", specs="")  # SPECS_PATH unset: the silent no-op
+            check(got.get("row") == "silent" and got.get("tail_missing") == ["feedback"]
+                  and got.get("print") == [NOTE % ("feedback", "full")],
+                  "te_silent: the silent no-op prints the tail-member lines and no Specs repo: line (%r)" % got)
+
+        def misrooted():
+            r, env, st = started_world("misrooted", {"maintenance": "done"})
+            with in_env(env):
+                rec = state.load(env["CLAUDE_CODE_SESSION_ID"], CMD)
+                rec["specs_git"], rec["misrooted_notice"] = "misrooted", ["Environment changed: te"]
+                state.save(env["CLAUDE_CODE_SESSION_ID"], CMD, rec)
+            with scripted({"maintenance", "feedback"}):
+                got = run_end_(env, r, started=st, profile="full")
+            printed = got.get("print") or []
+            check(got.get("row") == "misrooted" and printed[:1] == [NOTE % ("feedback", "full")]
+                  and len(printed) == 3 and got.get("tail_missing") == ["feedback"],
+                  "te_misrooted: the lines come before the misrooted row (%r)" % got)
+
+        def error_path():
+            r, env, st = started_world("error", {"maintenance": "done"})
+            r.write(RESUME, "r\n")
+
+            def boom(*args, **kw):
+                raise RuntimeError("boom")
+            real = g["push_check"]
+            g["push_check"] = boom
+            try:
+                with scripted({"maintenance", "feedback"}):
+                    got = run_end_(env, r, started=st, profile="full")
+            finally:
+                g["push_check"] = real
+            printed = got.get("print") or []
+            check(got.get("error") == "RuntimeError: boom" and printed[:1] == [NOTE % ("feedback", "full")]
+                  and printed[-1].startswith("Specs repo: NOT FINISHED") and got.get("tail_missing") == ["feedback"],
+                  "te_error_path: the lines come before the NOT FINISHED line (%r)" % got)
+
         def pinned():
             want = "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it."
             check(lines.T.get("end.tail-missing") == want,
@@ -18798,6 +18863,11 @@ def selftest(groups=None):
         case("te_quiet", quiet)
         case("te_order", order)
         case("te_unknown_profile", unknown_profile)
+        case("te_resume", resumed)
+        case("te_commit", commit_member)
+        case("te_silent", silent)
+        case("te_misrooted", misrooted)
+        case("te_error_path", error_path)
         case("te_pinned", pinned)
 
     def scenarios_selftest(tmp):
