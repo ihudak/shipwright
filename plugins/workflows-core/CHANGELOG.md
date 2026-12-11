@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.109.21] — 2026-12-11
+
+DOC-D-G1's to-fix batch, batch 3, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: `phase-handoff`'s two statements of which readers of `release-notes.md` do not read your working copy, and the family map, now name `/docs-workflows:docs-write`, which `docs-workflows` 1.53.0 makes a reader of a release unit's drafts on the specs default branch.
+
+### Fixed
+
+- **`references/phase-handoff.md` §4.0, the register's row for `release-notes.md`** — one of the two GIT-G1 edits the maintainer approved by name on 2026-12-06 (the other is `docs-workflows`' `/release-notes` decline line). Beside `/docs-workflows:docs-audit`, which reads the drafts at the specs repository's `HEAD`, and `/dev-workflows:ready`, which reads a PRD folder's file from `<default-ref>`, the row names `/docs-workflows:docs-write`, which reads the drafts a `release` unit's evidence names from `<default-ref>` alone, so a declined draft is missing from the *What's new* page it drafts, and a version none of whose drafts is there yet has nothing it can draft from: the three readers, where it said two, for which "what reads it reads your working copy" does not hold. "None gates on it" stands: no command runs `require-on-main` on the file or reads the state of its handoff. Where every draft of a version was declined, `/docs-workflows:docs-write <unit-id>` stops on that unit, for the content the decline left absent — a refusal of what it finds at the default branch, which the advisory class's own row sets apart from whether the artifact reached it.
+- **The same section's class table, its *advisory* row** — a truth edit under DOC-D-G1's standing approval, named in the pull request. `release-notes.md`, which `/docs-workflows:docs-audit` reads at `HEAD`, and `/dev-workflows:ready` and now `/docs-workflows:docs-write` on the default branch, is still one of the two cases that print a line above the array; the sentence after it, which names `grounding/baselines.md`'s reader a third such reader, stands.
+- **`reference-parts/phase-handoff/handoff-to-main.md`**, generated from the reference, carries the class table's changed row.
+- **`docs/family-map.md`**: the diagram gains an edge from `/docs-workflows:release-notes`' `release-notes.md` to `/docs-workflows:docs-write`, labelled `release-notes.md, a release unit's drafts`, beside its edge to `/docs-workflows:docs-audit`.
+
+Released with `docs-workflows` 1.53.0, whose `/release-notes` decline line names the same reader and whose `/docs-write` makes the read these sites describe; neither relies on the other's newer text — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.109.20] — 2026-12-10
 
 B77, a price-lookup rung that named no file. **What changes for you.** No script ever read a `cost-prices.yaml` dropped into a repository, and the text that listed it as a middle tier named no path, so whether an agent found one was its own guess. From 1.109.20 none does: the price table is the first readable file of `$DEV_WORKFLOWS_COST_PRICES` and the bundled `references/cost-prices.yaml`. To keep a repository's table, set `$DEV_WORKFLOWS_COST_PRICES` to its path. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
