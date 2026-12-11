@@ -1138,6 +1138,8 @@ The exclusivity probe (refinement 3) runs over "only", "never", "no command", "b
 
 *Amended 2026-12-10 by the controller's ruling on the batch 3 amendment's re-review, its out-of-scope sites: batch 3's rows take DW:573, DW:610, and the `/docs-write` page's and the route page's lines it now owns.*
 
+*Amended 2026-12-11 by the controller's ruling on merging `main` after #268 (TAIL-G1 batch 1, `workflows-core` 1.110.0), which moved the same 1.109.10 bullet into a new `.claude/rules/plugin-updates-coupling-history-11.md`: `main`'s rotation is kept, and batch 3's move into `-history-10.md` is dropped. With batch 3's two bullets the coupling file, `main`'s 19,312, would be 20,642, so its next oldest bullet, `workflows-core` 1.109.11's, moves to `-history-11.md`, the newest history file with room: the coupling file 17,839, `-history-11.md` 5,705. Batch 3's `workflows-core` release is 1.110.1 (the plan's Task 3.8, its second note).*
+
 ## Release shape
 
 **Four batches, each released on its own.** Each is a minor of `docs-workflows`. Batches 1 and 3 are also patches of `workflows-core`, for prose alone. No other plugin changes. Version numbers are taken at each landing, since other work merges meanwhile.
