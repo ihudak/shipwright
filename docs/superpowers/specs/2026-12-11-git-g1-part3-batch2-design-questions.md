@@ -35,7 +35,7 @@ On `77c8145fc`, in the batch's worktree:
 - **B. Do not widen; withhold the repair on the run's own branch.** Where the record shows the same G1 state, row C makes no repair offer and stops as row C′ does, naming the files: commit them on the branch, then re-run, which B3 then keeps and row B passes. *Cost:* every such re-run stops once and asks the operator to commit by hand; nothing is read that the branch has not committed.
 - **C. Leave it.** *Cost:* the switch away from the run's own branch stays reachable, as ROWB-G1 describes.
 
-**Recommendation: A.** The branch is the run's own by the same test B3 makes; the uncommitted work on it is what a re-run continues, and B′ still guards against the default branch moving. The reported line keeps a hand edit visible rather than silent. B is the safer gate and the worse workflow. **Whose call: the maintainer's** — it widens row B for all sixteen consumers.
+**Recommendation: A.** The branch is the run's own by the same test B3 makes; the uncommitted work on it is what a re-run continues, and B′ still guards against the default branch moving. The reported line keeps a hand edit visible rather than silent. B is the safer gate and the worse workflow. **Whose call: the maintainer's** — it widens row B for all sixteen consumers. **Answered: A — the maintainer, 2026-12-11.**
 
 ### M2 — RESOLVE-BEFORE-FETCH: where does the not-found stop test the refs, and may it fetch?
 
@@ -45,7 +45,7 @@ A command that resolves its address before its preflight reads a folder that exi
 - **B. Preflight first.** Move the four commands that resolve before their preflight (`/epics`, `/create-ard`, `/specify`, `/update-prd`) to resolve after it. *Cost:* covers only a default branch that the preflight can pull (clean, on `<default>`); an unmerged plugin branch still reads as never produced.
 - **C. In `addressing`'s `resolve-address`.** Its `absent` outcome carries the ref search for every caller, creating commands included, so `/create-prd` would also see a PRD on an open `prd/` branch before creating a second. *Cost:* every one of `resolve-address`'s callers changes at once, and a creating command's `absent` needs a new decision (create anyway, or stop) that no one has made.
 
-**Recommendation: A**, scoped by the census. It is the fix the entry names, it covers both cases, and it touches only the stops. C's widening is worth its own question once A's line has been seen live; the plan files it in `to-fix.md` rather than build it. **Whose call: the maintainer's** — the stops' text and a new fetch before a stop change what a user sees.
+**Recommendation: A**, scoped by the census. It is the fix the entry names, it covers both cases, and it touches only the stops. C's widening is worth its own question once A's line has been seen live; the plan files it in `to-fix.md` rather than build it. **Whose call: the maintainer's** — the stops' text and a new fetch before a stop change what a user sees. **Answered: A — the maintainer, 2026-12-11.**
 
 ### M3 — What tail does the start's *still in progress* stop take?
 
@@ -54,7 +54,7 @@ Under the design's P4, a pipeline command typed while another run of the session
 - **A. The refusal tail every command already names.** The cost entry is written, and the end commits nothing under the open run. This matches the family's reading of "writes nothing" — the run's own work, the cost entry being bookkeeping written all the same (`/brd-package`'s *Ending early* says so in those words). *Cost:* a cost line and a `Specs repo:` line after the stop; one entry the open run's end commits.
 - **B. No tail.** SRG §4 and the skill name this stop among the stops that take none. *Cost:* until TAIL-G1's slimming reaches each command, the *Ending early* paragraphs of the 33 commands that ask say "every stop … takes the refusal tail" while the skill says this one takes none: two live instructions that disagree.
 
-**Recommendation: A.** It contradicts nothing, it is what TAIL-G1's census already maps such a stop to, and the design's "writes nothing" holds in the family's sense. **Whose call: the maintainer's** — it changes what the user sees after the stop.
+**Recommendation: A.** It contradicts nothing, it is what TAIL-G1's census already maps such a stop to, and the design's "writes nothing" holds in the family's sense. **Whose call: the maintainer's** — it changes what the user sees after the stop. **Answered: A — the maintainer, 2026-12-11.**
 
 ### M4 — Rule gap (ii): what line does an answered handoff print when a stop comes before it runs? (batch 2b)
 
@@ -64,7 +64,7 @@ Under the design's P4, a pipeline command typed while another run of the session
 - **B. The command's stops print it.** *Cost:* `/brd-package`'s *Ending early* is edited, which TAIL-G1's batch 2 also rewrites.
 - **C. No line.** *Cost:* the gap stays open; the operator who answered *Branch + commit + push* learns from the absence of a pull request alone.
 
-**Recommendation: A.** One rule, in the script, reaching every carried answer, and it stays out of the tail paragraphs TAIL-G1 owns. **Whose call: the maintainer's** — a new outcome line.
+**Recommendation: A.** One rule, in the script, reaching every carried answer, and it stays out of the tail paragraphs TAIL-G1 owns. **Whose call: the maintainer's** — a new outcome line. **Answered: A — the maintainer, 2026-12-11.**
 
 ### M5 — Rule gap (i): does PH §4.1 gain a *Not offered* row? (batch 2b)
 
@@ -73,7 +73,7 @@ PH §4.1 says a handoff never offered prints no line; `/frames` prints `Phase ha
 - **A. Add the row.** `Phase handoff: not offered — <reason>`, printed only where a producer's own text names a reason at its consent step; the prepare call takes that reason and returns the line. A run that stops before its handoff phase still prints none. *Cost:* one row; `/frames` keeps its line.
 - **B. Retire `/frames`' line.** *Cost:* an operator re-running `/frames` over an unchanged set sees no word on the handoff.
 
-**Recommendation: A.** The line tells the operator something true that the absence of a line does not. **Whose call: the maintainer's** — it decides what a user sees.
+**Recommendation: A.** The line tells the operator something true that the absence of a line does not. **Whose call: the maintainer's** — it decides what a user sees. **Answered: A — the maintainer, 2026-12-11.**
 
 ### M6 — Does the batch wait for the DOC-D-G1 session's word before routing `docs-workflows`' calls?
 
@@ -83,7 +83,7 @@ The loader's routing (the design's L1) switches `/document`'s and `/release-note
 - **B. Release regardless.** *Cost:* that session's verification may meet behaviour it did not plan against.
 - **C. Exempt `docs-workflows`.** Not possible by routing: the loader routes by request, not by caller.
 
-**Recommendation: A.** It is TAIL-G1's own precedent. **Whose call: the maintainer's**, with the DOC-D-G1 session (*Requests to other sessions*).
+**Recommendation: A.** It is TAIL-G1's own precedent. **Whose call: the maintainer's**, with the DOC-D-G1 session (*Requests to other sessions*). **Answered: A — the maintainer, 2026-12-11.**
 
 ### M7 — D15's fifth bullet: does the handoff force-add a declared path an ignore rule hides? (batch 2b)
 
@@ -92,7 +92,7 @@ PH §2.3's stage leaves a git-ignored declared path unstaged and names it unacco
 - **A. Stage it with `git add -f`, and say so.** A declared path is the run's own deliverable (§1 rule 2 bounds the stage to declared paths), so the stage adds it with `-f` and the outcome line names the ignore rule (`git check-ignore -v`'s source and pattern). *Cost:* a file the operator meant to keep out of git reaches the pull request, where the line names it.
 - **B. Leave it unstaged and name the rule.** The unaccounted line names the ignore rule and the `git add -f` to run. *Cost:* the handoff still misses the deliverable; the operator must act.
 
-**Recommendation: A.** The path was declared as the deliverable; an ignore rule matching it is the accident, not the intent. **Whose call: the maintainer's** — it changes what a handoff commits.
+**Recommendation: A.** The path was declared as the deliverable; an ignore rule matching it is the accident, not the intent. **Whose call: the maintainer's** — it changes what a handoff commits. **Answered: A — the maintainer, 2026-12-11.**
 
 ## The planner's questions, with the rulings the plans take
 
@@ -145,4 +145,4 @@ PH §2.3's stage leaves a git-ignored declared path unstaged and names it unacco
 - **DOC-D-G1 (owns `plugins/docs-workflows/**`).** (1) Word on routing `/document`'s and `/release-notes`' `branch-check` (2a) and `/release-notes`' handoff (2b) to the script at runtime (M6). (2) Where 2a's census (P10) finds a not-found stop in `document.md` or `release-notes.md` reached before a fetch: the stop calls the skill's `locate` before it prints and names its line's action in place of the authoring run, in the form 2a's Task 9 gives `/epics`' `EPICS_NOT_FOUND`. (3) Where the claim sweep finds, on a `plugins/docs-workflows/docs/` page, a statement that a run typed mid-run hands off, or that a gate reads `phase-handoff`'s entry file: the rewrite the sweep records for the same statement in the other plugins' pages. Until each lands, the batch's census and sweep list the site as open, with its file and line, and the batch's record says so.
 - **The `brd-intake.md` owner.** Where the census or the sweep finds a site in `plugins/product-workflows/commands/brd-intake.md`: the same change, as a request. Until it lands, listed as open.
 - **The `session-hygiene.md` owner.** None expected: the scripted handoff's environment check compares the record's `Environment:` line as `end` does (Part 2a's D4), which needs no change to `session-hygiene` §7. Where the sweep finds §7 saying that `handoff-to-main` runs `env-check` by hand on every run, the request is to add "or, where the script runs the handoff, the script's own comparison", and the batch says so in its record until it lands.
-- **TAIL-G1 (the lead).** The seams of P19, agreed before either batch 2 starts.
+- **TAIL-G1 (the lead).** The seams of P19, agreed before either batch 2 starts. **Agreed by TAIL-G1's lead, 2026-12-11:** Part 3's code in `specs_git_handoff.py`, TAIL-G1's in `specs_git_tail.py`, and each batch's own sections in every shared file, as P19 lists; Part 3 batch 2 builds first, and TAIL-G1's batch 2 plan is written against it.
