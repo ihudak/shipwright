@@ -11,16 +11,18 @@ this module runs.
 
 member() is the one entry point. It refuses, as a usage error and before anything is written, a call it cannot run:
 an unknown call or command, a stamp that is no started stamp, or an input that is not what the call takes
-(_validate). Where the call records a member and the record its --started names stands (state.find), it records the
-attempt there before the environment check and any other write, so a call that then fails still counts as made; runs
+(_validate), its message naming the property that failed and never echoing a value (_got). Where the call records a
+member and the record its --started names stands (state.find), it records the attempt there before the
+environment check and any other write, so a call that then fails still counts as made; runs
 the environment check (_environment), which can make the call report-only; runs the call; and records the member's
 outcome, done or failed, last. A call records nothing where no session id is set, where no --started is given --
 <command>.json can be another run's -- or where the stamp names no record, and runs all the same. Past its usage
 checks and the attempt, nothing raises: a failure is the error member returns.
 
 Every write into the specs repository goes through _write_entry, which refuses a path whose real path is not under
-the repository's, and every other file this module writes under ~/.claude/ -- the cost checkpoint and the
-deferred-cost file -- through _write_local; both write through _apply, which nothing else calls. The run's state
+the repository's, or that has a directory below the repository's top that is a link, and every other file this module
+writes under ~/.claude/ -- the cost checkpoint and the deferred-cost file -- through _write_local; both write through
+_apply, which nothing else calls. The run's state
 record is written through the state module (host.state), and tail skip-cost's checkpoint by session-cost.py
 --advance-only itself, as run-flags §5 step 2 runs it. The run keeps what only it knows -- the maintenance report,
 which feedback entries to write, which follow-ups to offer and the user's answer to the preview, the pointer's body,
@@ -276,7 +278,7 @@ def _validate(host, call, specs, data, command=None):
             raise _usage(host, "tail %s's input lacks %s" % (call, k))
     out = dict(data)
     if call == "maintenance" and out.get("agent") not in (None,) + AGENTS:
-        raise _usage(host, "agent is one of %s, got %r" % (", ".join(AGENTS), out["agent"]))
+        raise _usage(host, "agent is one of %s, got %s" % (", ".join(AGENTS), _got(out["agent"])))
     if call in TAKES_COMMON:
         out.update(_common(host, specs, out))
     if call == "feedback":
@@ -300,13 +302,13 @@ def _common(host, specs, data):
     """COMMON's keys of <data> checked, with their defaults and folder's real path (_validate)."""
     key = data["key"]
     if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
-        raise _usage(host, "key is a key of addressing §1's grammar, or null, got %r" % (key,))
+        raise _usage(host, "key is a key of addressing §1's grammar, or null, got %s" % (_got(key),))
     folder, level = _placed(host, specs, data.get("folder"), data.get("level"), "folder", "level")
     if data["source"] not in SOURCES:
-        raise _usage(host, "source is one of %s, got %r" % (", ".join(SOURCES), data["source"]))
+        raise _usage(host, "source is one of %s, got %s" % (", ".join(SOURCES), _got(data["source"])))
     if not (isinstance(data["plugin_version"], str) and VERSION_RE.fullmatch(data["plugin_version"])):
-        raise _usage(host, "plugin_version is a version, of letters, digits, '.', '+', '_' and '-', got %r"
-                     % (data["plugin_version"],))
+        raise _usage(host, "plugin_version is a version, of letters, digits, '.', '+', '_' and '-', got %s"
+                     % (_got(data["plugin_version"]),))
     return dict(_flags(host, data), folder=folder, level=level)
 
 
@@ -315,7 +317,7 @@ def _flags(host, data):
     checked (_validate)."""
     misrooted = data.get("misrooted", False)
     if not isinstance(misrooted, bool):
-        raise _usage(host, "misrooted is true or false, got %r" % (misrooted,))
+        raise _usage(host, "misrooted is true or false, got %s" % (_got(misrooted),))
     notice = data.get("misrooted_notice", [])
     if not isinstance(notice, list) or not all(isinstance(n, str) for n in notice):
         raise _usage(host, "misrooted_notice is a list of lines")
@@ -330,16 +332,16 @@ def _placed(host, specs, folder, level, name, level_name, required=False):
     if folder is None and required:
         raise _usage(host, "%s is a path, got None" % name)
     if folder is not None and not (isinstance(folder, str) and folder):
-        raise _usage(host, "%s is a path, or null, got %r" % (name, folder))
+        raise _usage(host, "%s is a path, or null, got %s" % (name, _got(folder)))
     if level is not None and level not in LEVELS:
-        raise _usage(host, "%s is one of %s, or null, got %r" % (level_name, ", ".join(LEVELS), level))
+        raise _usage(host, "%s is one of %s, or null, got %s" % (level_name, ", ".join(LEVELS), _got(level)))
     if folder is not None and level is None:
         raise _usage(host, "%s is required where %s is set" % (level_name, name))
     if folder is not None:
         if not specs:
             raise _usage(host, "%s %s names no folder under SPECS_PATH, which is unset" % (name, folder))
         if "\x00" in folder:
-            raise _usage(host, "%s is a path, with no NUL, got %r" % (name, folder))
+            raise _usage(host, "%s is a path, with no NUL, got %s" % (name, _got(folder)))
         folder, why = _contained(specs, folder, level)
         if why is not None:
             raise _usage(host, "%s %s %s" % (name, folder, why))
@@ -373,16 +375,16 @@ def _feedback_input(host, data):
     redacts."""
     entry = data["entry"]
     if entry not in ORIGINS:
-        raise _usage(host, "entry is one of %s, got %r" % (", ".join(ORIGINS), entry))
+        raise _usage(host, "entry is one of %s, got %s" % (", ".join(ORIGINS), _got(entry)))
     named = entry in ("emit-manual", "emit-prompt")  # whose command may be n/a (feedback-emission §6)
     command = data.get("command")
     if command is not None and not (isinstance(command, str) and (host.state.COMMAND_RE.fullmatch(command)
                                                                   or (named and command == "n/a"))):
-        raise _usage(host, "command is /<name>%s, got %r" % (", or n/a" if named else "", command))
+        raise _usage(host, "command is /<name>%s, got %s" % (", or n/a" if named else "", _got(command)))
     slugs = _slugs(host, data)
     items = data["entries"]
     if not isinstance(items, list):
-        raise _usage(host, "entries is a list, got %r" % (items,))
+        raise _usage(host, "entries is a list, got %s" % (_got(items),))
     if entry == "emit-block" and len(items) != 1:
         raise _usage(host, "emit-block takes one entry, got %d" % len(items))
     prose = ("friction", "suggested_improvement") + (("user_prompt", "resolution") if entry == "emit-prompt" else ())
@@ -390,7 +392,7 @@ def _feedback_input(host, data):
     entries = []
     for n, item in enumerate(items, 1):
         if not isinstance(item, dict):
-            raise _usage(host, "entry %d of entries is an object, got %r" % (n, item))
+            raise _usage(host, "entry %d of entries is an object, got %s" % (n, _got(item)))
         for k in sorted(item):
             if k not in keys:
                 raise _usage(host, "entry %d takes no key %s" % (n, k))
@@ -398,15 +400,15 @@ def _feedback_input(host, data):
             if k not in item and not (k == "impact" and entry == "emit-block"):
                 raise _usage(host, "entry %d lacks %s" % (n, k))
         if not (isinstance(item["category"], str) and SLUG_RE.fullmatch(item["category"])):
-            raise _usage(host, "entry %d's category is kebab-case, got %r" % (n, item["category"]))
+            raise _usage(host, "entry %d's category is kebab-case, got %s" % (n, _got(item["category"])))
         if "impact" in item and item["impact"] not in IMPACTS:
-            raise _usage(host, "entry %d's impact is one of %s, got %r" % (n, ", ".join(IMPACTS), item["impact"]))
+            raise _usage(host, "entry %d's impact is one of %s, got %s" % (n, ", ".join(IMPACTS), _got(item["impact"])))
         if not (isinstance(item["slug"], str) and SLUG_RE.fullmatch(item["slug"])):
-            raise _usage(host, "entry %d's slug is kebab-case, got %r" % (n, item["slug"]))
+            raise _usage(host, "entry %d's slug is kebab-case, got %s" % (n, _got(item["slug"])))
         for k in prose:
             if not (isinstance(item[k], str) and item[k].strip() and _utf8(item[k]) and "\x00" not in item[k]):
-                raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, with no NUL, got %r"
-                             % (n, k, item[k]))
+                raise _usage(host, "entry %d's %s is a string holding text, in UTF-8, with no NUL, got %s"
+                             % (n, k, _got(item[k])))
         entries.append(dict(item, **{k: item[k].replace("\r\n", "\n").strip() for k in prose}))
     return dict(slugs, command=command, entries=entries)
 
@@ -418,7 +420,7 @@ def _slugs(host, data):
         v = data.get(k)
         if v is not None and not (isinstance(v, str) and SEGMENT_RE.fullmatch(v) and v.strip(".")):
             raise _usage(host, "%s is one path segment of letters, digits, '.', '_' and '-', not dots alone, or null, "
-                               "got %r" % (k, v))
+                               "got %s" % (k, _got(v)))
     return {"docs_repo_slug": data.get("docs_repo_slug"), "repo_slug": data.get("repo_slug")}
 
 
@@ -437,7 +439,7 @@ def _followups_input(host, specs, data):
     them; nothing here rewords one."""
     items = data["items"]
     if not isinstance(items, list):
-        raise _usage(host, "items is a list, got %r" % (items,))
+        raise _usage(host, "items is a list, got %s" % (_got(items),))
     unit_folder, unit_level = _placed(host, specs, data.get("unit_folder"), data.get("unit_level"), "unit_folder",
                                       "unit_level")
     kept = []
@@ -449,12 +451,13 @@ def _followups_input(host, specs, data):
             _keys(host, note, what + "'s note", ("heading", "body"), ())
             body = note["body"]
             if not (isinstance(body, str) and body.strip() and _utf8(body) and "\x00" not in body):
-                raise _usage(host, "%s's note body is a string holding text, in UTF-8, with no NUL, got %r" % (what, body))
+                raise _usage(host, "%s's note body is a string holding text, in UTF-8, with no NUL, got %s"
+                             % (what, _got(body)))
             note = {"heading": _one_line(host, note["heading"], what + "'s note heading"),
                     "body": body.replace("\r\n", "\n").replace("\r", "\n").strip()}
         key = item.get("key")
         if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
-            raise _usage(host, "%s's key is a key of addressing §1's grammar, or null, got %r" % (what, key))
+            raise _usage(host, "%s's key is a key of addressing §1's grammar, or null, got %s" % (what, _got(key)))
         folder, level = _placed(host, specs, item.get("folder"), item.get("level"), what + "'s folder",
                                 what + "'s level")
         if folder is not None and unit_folder is not None:
@@ -464,7 +467,7 @@ def _followups_input(host, specs, data):
                      "level": level, "key": key})
     withdrawals = data.get("withdrawals", [])
     if not isinstance(withdrawals, list):
-        raise _usage(host, "withdrawals is a list, got %r" % (withdrawals,))
+        raise _usage(host, "withdrawals is a list, got %s" % (_got(withdrawals),))
     edits = []
     for n, w in enumerate(withdrawals, 1):
         what = "withdrawal %d" % n
@@ -473,7 +476,7 @@ def _followups_input(host, specs, data):
         form = SUFFIX_RE.fullmatch(suffix)
         if form is None or not host.key_re.fullmatch(form.group(1)):
             raise _usage(host, "%s's suffix is followup-emission §5's withdrawn: <KEY>/[DD#n], with (requirement "
-                               "withdrawn) or (orphaned) after it or not, got %r" % (what, suffix))
+                               "withdrawn) or (orphaned) after it or not, got %s" % (what, _got(suffix)))
         folder, level = _placed(host, specs, w["folder"], w["level"], what + "'s folder", what + "'s level",
                                 required=True)
         edits.append({"line": _one_line(host, w["line"], what + "'s line"), "suffix": suffix, "folder": folder,
@@ -481,12 +484,32 @@ def _followups_input(host, specs, data):
     return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
 
 
+RESUME_CAP = 65536  # redact_text's own cap: a longer text is read only up to it, so a longer body is refused
+
+
+def _got(value):
+    """What a usage error says of a value it refuses: its type, and its length where it has one, never the value, since
+    a field the run composed can hold a credential that main() would print unredacted on the usage line."""
+    n = len(value) if isinstance(value, (str, bytes, list, tuple, dict)) else None
+    return type(value).__name__ + (" of length %d" % n if n is not None else "")
+
+
 def _resume_input(host, data):
     """tail resume's own key of <data> checked (_validate): body, the pointer's whole text as the run composed it by
-    session-hygiene §1, a string holding text, in UTF-8, with no NUL; returned as it stands, its line ends kept."""
+    session-hygiene §1: a string holding text, in UTF-8, with no NUL, of at most RESUME_CAP characters, which §1 keeps
+    "intentionally tiny" and which redact_text would otherwise cut; returned as it stands, its line ends kept. A usage
+    error names the property that failed and never the text (_got)."""
     body = data["body"]
-    if not (isinstance(body, str) and body.strip() and _utf8(body) and "\x00" not in body):
-        raise _usage(host, "body is a string holding text, in UTF-8, with no NUL, got %r" % (body,))
+    if not isinstance(body, str):
+        raise _usage(host, "body is a string, got %s" % _got(body))
+    if not body.strip():
+        raise _usage(host, "body holds text, got %s" % _got(body))
+    if not _utf8(body):
+        raise _usage(host, "body is in UTF-8, got %s" % _got(body))
+    if "\x00" in body:
+        raise _usage(host, "body holds no NUL, got %s" % _got(body))
+    if len(body) > RESUME_CAP:
+        raise _usage(host, "body is at most %d characters, got %s" % (RESUME_CAP, _got(body)))
     return {"body": body}
 
 
@@ -503,12 +526,13 @@ def _cost_input(host, data, command):
     invocation = _invocation(host, data)
     phase, role = data["phase"], data["role"]
     if (phase == INFERRED) != (role == INFERRED):
-        raise _usage(host, "phase and role are both inferred or neither, got %r and %r" % (phase, role))
+        raise _usage(host, "phase and role are both inferred or neither, got %s and %s" % (_got(phase), _got(role)))
     if phase != INFERRED:
         if not (isinstance(phase, str) and SLUG_RE.fullmatch(phase)):
-            raise _usage(host, "phase is a cost-emission §7 label, kebab-case, or inferred, got %r" % (phase,))
+            raise _usage(host, "phase is a cost-emission §7 label, kebab-case, or inferred, got %s" % (_got(phase),))
         if not (isinstance(role, str) and (SLUG_RE.fullmatch(role) or role == "n/a")):
-            raise _usage(host, "role is a cost-emission §7 label, kebab-case or n/a, or inferred, got %r" % (role,))
+            raise _usage(host, "role is a cost-emission §7 label, kebab-case or n/a, or inferred, got %s"
+                         % (_got(role),))
     _emitter(host, "cost", command)
     if command is not None and phase == INFERRED and COST_LABELS[command] is not None:
         raise _usage(host, "phase and role are inferred only for a command cost-emission §7 infers them for, and %s's "
@@ -516,15 +540,15 @@ def _cost_input(host, data, command):
     entry_command = data.get("entry_command")
     if entry_command is not None and not (isinstance(entry_command, str) and ENTRY_COMMAND_RE.fullmatch(entry_command)
                                           and (command is None or entry_command.split(" ")[0] == command)):
-        raise _usage(host, "entry_command is the --command, with a mode in parentheses after it or not, got %r"
-                     % (entry_command,))
+        raise _usage(host, "entry_command is the --command, with a mode in parentheses after it or not, got %s"
+                     % (_got(entry_command),))
     target = _target_command(host, data.get("target_command"))
     run_role = data.get("run_role")
     if run_role is not None and not isinstance(run_role, str):
-        raise _usage(host, "run_role is a string, or null, got %r" % (run_role,))
+        raise _usage(host, "run_role is a string, or null, got %s" % (_got(run_role),))
     report_only = data.get("report_only", False)
     if not isinstance(report_only, bool):
-        raise _usage(host, "report_only is true or false, got %r" % (report_only,))
+        raise _usage(host, "report_only is true or false, got %s" % (_got(report_only),))
     return dict(_slugs(host, data), invocation=invocation, entry_command=entry_command, target_command=target,
                 run_role=run_role, report_only=report_only)
 
@@ -535,10 +559,10 @@ def _invocation(host, data):
     invocation = data["invocation"]
     _keys(host, invocation, "invocation", ("skill", "args"), ())
     if not (isinstance(invocation["skill"], str) and SKILL_RE.fullmatch(invocation["skill"])):
-        raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %r"
-                     % (invocation["skill"],))
+        raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %s"
+                     % (_got(invocation["skill"]),))
     if not isinstance(invocation["args"], str):
-        raise _usage(host, "invocation's args is a string, got %r" % (invocation["args"],))
+        raise _usage(host, "invocation's args is a string, got %s" % (_got(invocation["args"]),))
     return dict(invocation)
 
 
@@ -546,7 +570,7 @@ def _target_command(host, target):
     """<target>, a target_command, checked: a cost-emission §7 row name, /<name>, or n/a, or null."""
     if target is not None and not (isinstance(target, str) and (host.state.COMMAND_RE.fullmatch(target)
                                                                 or target == "n/a")):
-        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got %r" % (target,))
+        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got %s" % (_got(target),))
     return target
 
 
@@ -582,20 +606,20 @@ def _defer_input(host, data, command):
         sc = host.session_cost()
         shipped = sc.load_namespace_map(sc.DEFAULT_NAMESPACE_MAP) or {}
         if not (isinstance(plugin, str) and command[1:] in shipped.get(plugin, ())):
-            raise _usage(host, "plugin is the plugin command-namespaces.json names as shipping %s, got %r"
-                         % (command, plugin))
+            raise _usage(host, "plugin is the plugin command-namespaces.json names as shipping %s, got %s"
+                         % (command, _got(plugin)))
     elif not (isinstance(plugin, str) and SLUG_RE.fullmatch(plugin)):
-        raise _usage(host, "plugin is a plugin's name, got %r" % (plugin,))
+        raise _usage(host, "plugin is a plugin's name, got %s" % (_got(plugin),))
     if data["target_command"] is None:
         raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got None")
     target = _target_command(host, data["target_command"])
     epic = data["key"] if data["level"] == "epic" else None
     if "epic" in data and data["epic"] != epic:
         raise _usage(host, "epic is the key where the folder is at level epic, and null otherwise (cost-emission "
-                           "§13.1), so %r here, got %r" % (epic, data["epic"]))
+                           "§13.1), so %s here, got %s" % (_got(epic), _got(data["epic"])))
     skip = data.get("skip", False)
     if not isinstance(skip, bool):
-        raise _usage(host, "skip is true or false, got %r" % (skip,))
+        raise _usage(host, "skip is true or false, got %s" % (_got(skip),))
     return {"invocation": invocation, "plugin": plugin, "target_command": target, "epic": epic, "skip": skip}
 
 
@@ -609,22 +633,22 @@ def _relocate_input(host, specs, data, command):
     _emitter(host, "cost-relocate", command)
     key = data["key"]
     if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
-        raise _usage(host, "key is a key of addressing §1's grammar, or null, got %r" % (key,))
+        raise _usage(host, "key is a key of addressing §1's grammar, or null, got %s" % (_got(key),))
     folder, level = _placed(host, specs, data["folder"], data["level"], "folder", "level", required=True)
     files = data["files"]
     if not isinstance(files, list):
-        raise _usage(host, "files is a list, got %r" % (files,))
+        raise _usage(host, "files is a list, got %s" % (_got(files),))
     root = os.path.realpath(specs)
     kept = []
     for n, f in enumerate(files, 1):
         if not (isinstance(f, str) and f and "\x00" not in f):
-            raise _usage(host, "file %d of files is a path, got %r" % (n, f))
+            raise _usage(host, "file %d of files is a path, got %s" % (n, _got(f)))
         given = os.path.abspath(os.path.join(specs, f))
         name = os.path.basename(given)
         rel = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(given)), name), root)
         if os.path.dirname(rel) != "dev-workflows-cost" or not (name.startswith("pending-") and name.endswith(".md")):
             raise _usage(host, "file %d of files is a pending file, dev-workflows-cost/pending-*.md under SPECS_PATH, "
-                               "got %r" % (n, f))
+                               "got %s" % (n, _got(f)))
         if rel in kept:
             raise _usage(host, "file %d of files names %s again" % (n, rel))
         kept.append(rel)
@@ -635,7 +659,7 @@ def _keys(host, obj, what, required, optional):
     """<obj>, named <what> in a usage error, checked to be an object holding every key of <required> and no key outside
     <required> and <optional>."""
     if not isinstance(obj, dict):
-        raise _usage(host, "%s is an object, got %r" % (what, obj))
+        raise _usage(host, "%s is an object, got %s" % (what, _got(obj)))
     for k in sorted(obj):
         if k not in required and k not in optional:
             raise _usage(host, "%s takes no key %s" % (what, k))
@@ -649,7 +673,8 @@ def _one_line(host, text, what):
     with no control character but tab in it -- no line feed or carriage return, so that it cannot open a line of its
     own in the file, and no NUL, which makes git take the file for binary and its union merge refuse it."""
     if not (isinstance(text, str) and text.strip() and _utf8(text) and not any(c < " " and c != "\t" for c in text)):
-        raise _usage(host, "%s is one line of text, in UTF-8, with no control character but tab, got %r" % (what, text))
+        raise _usage(host, "%s is one line of text, in UTF-8, with no control character but tab, got %s"
+                     % (what, _got(text)))
     return text.strip()
 
 
@@ -1083,18 +1108,34 @@ def _edit(text, items, withdrawals):
     return text, placed, skipped, ticked, missing
 
 
+def _redacted(host, body):
+    """(<body> redacted, the 1-based numbers of the lines the redaction changed): redact_text applied to each line on
+    its own, the line's "\n" kept where it has one, so that its fail-closed rule, which strips through the last "@"
+    before the next run holding a "://", reaches no further than the end of the line it is in and never deletes the
+    lines after a URL. PD14, as amended."""
+    out, changed = [], []
+    for n, line in enumerate(body.split("\n"), 1):
+        text = host.redact_text(line)
+        out.append(text)
+        if text != line:
+            changed.append(n)
+    return "\n".join(out), changed
+
+
 def _resume(ctx, data):
     """tail resume: session-hygiene §1's *Location* for the resume pointer, the body the run composed. Report-only, it
     writes nothing, and prints rp.no-specs where SPECS_PATH is unset or not writable (the reasons unset and
     unwritable) and nothing under misrooted, whose notice the environment check printed or the run already holds. Else,
-    where the PRD directory (prd_dir) is a directory there, the body -- run through redact_text (PD14), a final newline
-    added where it has none -- is written through _write_entry to <PRD-dir>/dev-workflows/resume.md, in place of the
-    pointer that stands (replace), so the file is overwritten and never appended to; where the run resolved no folder, or
-    the folder is not a directory there, nothing is written and nothing printed. A resume.md that is a link is refused,
-    and any write that fails prints rp.no-specs too. Returns path (the pointer's file, null where none was tried),
-    written, paths and error (null, or why the write failed)."""
+    where the PRD directory (prd_dir) is a directory there, the body -- redact_text applied to each line on its own
+    (_redacted), a final line end added where it has none, "\r\n" where the body's first line end is one -- is
+    written through _write_entry to <PRD-dir>/dev-workflows/resume.md, in place of the pointer that stands (replace),
+    so the file is overwritten and never appended to; where the run resolved no folder, or the folder is not a
+    directory there, nothing is written and nothing printed. A write the seam refuses, a link at resume.md or in its
+    path among them, and any write that fails, prints rp.no-specs and sets error. Returns path (the pointer's file,
+    null where none was tried), written, paths, error (null, or why the write failed) and redacted_lines (the numbers
+    of the lines the redaction changed, [] where none; never their text)."""
     host = ctx["host"]
-    out = {"path": None, "written": False, "paths": [], "error": None}
+    out = {"path": None, "written": False, "paths": [], "error": None, "redacted_lines": []}
     if ctx["report_only"]:
         if ctx["reason"] in ("unset", "unwritable"):
             ctx["print"].append(host.lines.fill("rp.no-specs", {}))
@@ -1105,15 +1146,21 @@ def _resume(ctx, data):
     rel = os.path.relpath(os.path.join(where, "dev-workflows", "resume.md"), os.path.realpath(ctx["specs"]))
     out["path"] = _target(ctx, rel)[0]
     if os.path.islink(out["path"]):
-        out["error"] = "a link, not a file: %s" % out["path"]
-        return out
-    text = host.redact_text(data["body"])
-    wrote = _write_entry(ctx, rel, None, text if text.endswith("\n") else text + "\n", "replace")
+        return _unwritten(ctx, out, "a link, not a file: %s" % out["path"])
+    text, out["redacted_lines"] = _redacted(host, data["body"])
+    first = data["body"].find("\n")
+    if not text.endswith("\n"):
+        text += "\r\n" if first > 0 and data["body"][first - 1] == "\r" else "\n"
+    wrote = _write_entry(ctx, rel, None, text, "replace")
     if not wrote["ok"]:
-        ctx["print"].append(host.lines.fill("rp.no-specs", {}))
-        out["error"] = wrote["error"]
-        return out
+        return _unwritten(ctx, out, wrote["error"])
     return dict(out, written=True, paths=[wrote["path"]])
+
+
+def _unwritten(ctx, out, error):
+    """<out>, tail resume's result, with <error> and rp.no-specs printed: the pointer was not written."""
+    ctx["print"].append(ctx["host"].lines.fill("rp.no-specs", {}))
+    return dict(out, error=error)
 
 
 def _cost(ctx, data):
@@ -2141,8 +2188,9 @@ def _write_entry(ctx, path, entry_id, text, mode):
     that holds no entries.
     MIDRUN-LATEWRITE's record of which run wrote which entry belongs here; TAIL-G1 records nothing per entry. Refused,
     nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
-    on it followed, is not under SPECS_PATH's, or, by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path
-    absolute and normalised where SPECS_PATH is set."""
+    on it followed, is not under SPECS_PATH's, where a directory of it below SPECS_PATH is a link (_linked_dir), or,
+    by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path absolute and normalised where SPECS_PATH is
+    set."""
     if mode not in MODES:
         raise ValueError("_write_entry: mode %r" % (mode,))
     target, why = _target(ctx, path)
@@ -2150,6 +2198,9 @@ def _write_entry(ctx, path, entry_id, text, mode):
         return {"ok": False, "path": target, "error": "report-only (%s)" % ctx["reason"]}
     if why is not None:
         return {"ok": False, "path": target, "error": why}
+    link = _linked_dir(ctx["specs"], target)
+    if link is not None:
+        return {"ok": False, "path": target, "error": "a link in the path, not a directory: %s" % link}
     return _apply(target, text, mode)
 
 
@@ -2165,6 +2216,23 @@ def _target(ctx, path):
     if not os.path.realpath(target).startswith(root + os.sep):
         return target, "not under %s" % root
     return target, None
+
+
+def _linked_dir(specs, target):
+    """The first directory above <target> and below SPECS_PATH that is a link, else None -- the real path check of
+    _target follows every link, so a link to another place inside SPECS_PATH passes it, and a write through it would
+    land in that place's file. The walk starts at SPECS_PATH itself, as it was given or as it resolves, whichever is
+    <target>'s lexical prefix, and SPECS_PATH being a link itself is no matter."""
+    parent = os.path.dirname(target)
+    for base in (os.path.abspath(specs), os.path.realpath(specs)):
+        if parent == base or parent.startswith(base + os.sep):
+            walk = base
+            for part in [p for p in os.path.relpath(parent, base).split(os.sep) if p != "."]:
+                walk = os.path.join(walk, part)
+                if os.path.islink(walk):
+                    return walk
+            return None
+    return None
 
 
 def _write_local(path, text, mode):

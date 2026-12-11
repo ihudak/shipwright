@@ -14494,21 +14494,30 @@ def selftest(groups=None):
                       % (call, got))
             check("maintenance" in tail.BUILT and set(tail.BUILT) <= set(tail.CALLS),
                   "tl_not_built: maintenance is built, and every built call is a call (%r)" % (sorted(tail.BUILT),))
-            # Every call is built now, so the loop above runs none: the branch is exercised in process, resume taken out
-            # of BUILT for the one call.
+            # Every call is built now, so the loop above runs none (todo is empty, and says so); the branch is run in
+            # process instead, resume taken out of BUILT for the one call, on a started run and a keyed folder, so that a
+            # guard moved below the attempt's save, or below the write, would show: the record must hold no resume
+            # attempt and no file may stand.
+            check(todo == [], "tl_not_built: every call of CALLS is built, so the loop runs none (%r)" % (todo,))
+            started = start_(r, env)
+            prd = "specifications/PRD-ACME-1-x"
             host, kept, raised = _tail_host(), tail.BUILT, None
             try:
                 tail.BUILT = frozenset(kept - {"resume"})
                 with in_env(env):
                     try:
-                        tail.member(host, "resume", r.path, CMD, None, dict(COMMON, body="x\n"))
+                        tail.member(host, "resume", r.path, CMD, started,
+                                    dict(COMMON, key="ACME-1", folder=prd, level="prd", body="x\n"))
                     except Exception as e:
                         raised = e
             finally:
                 tail.BUILT = kept
-            check(isinstance(raised, host.not_run) and str(raised) == "usage: tail resume is not built yet",
-                  "tl_not_built: a call BUILT does not hold is a usage error naming it, before anything is written (%r)"
-                  % (raised,))
+            rec = record(env, CMD) or {}
+            check(isinstance(raised, host.not_run) and str(raised) == "usage: tail resume is not built yet"
+                  and "resume" not in (rec.get("tail") or {})
+                  and not os.path.exists(os.path.join(r.path, prd, "dev-workflows")),
+                  "tl_not_built: a call BUILT does not hold is a usage error naming it, before the attempt is recorded "
+                  "and before anything is written (%r, %r)" % (raised, rec.get("tail")))
 
         def records_attempt():
             r, env = tworld("tl-attempt")
@@ -14727,6 +14736,87 @@ def selftest(groups=None):
             check(good.get("folder") == os.path.join(os.path.realpath(r.path), "specifications", "PRD-ACME-1-x")
                   and good.get("misrooted") is False and good.get("misrooted_notice") == [],
                   "tl_contained: a folder under specifications/ passes, as its real path (%r)" % good)
+
+        def no_echo():
+            r, env = tworld("tl-echo")
+            tail, host = module(), _tail_host()
+            secret = "https://u:SECRETTOK@example.invalid/r.git"
+            bad = secret + "\x00"  # holds a NUL, which every free-text field refuses
+            good_entry = {"category": "other", "impact": "friction", "slug": "s", "friction": "f",
+                          "suggested_improvement": "i"}
+            cases = (
+                ("feedback friction", "feedback", dict(COMMON, entry="emit-auto", entries=[dict(good_entry, friction=bad)])),
+                ("feedback entries", "feedback", dict(COMMON, entry="emit-auto", entries=secret)),
+                ("feedback entry", "feedback", dict(COMMON, entry="emit-auto", entries=[secret])),
+                ("feedback category", "feedback", dict(COMMON, entry="emit-auto", entries=[dict(good_entry, category=secret)])),
+                ("feedback entry point", "feedback", dict(COMMON, entry=secret, entries=[])),
+                ("followups line", "followups", dict(COMMON, items=[{"line": "a\n" + secret}])),
+                ("followups note body", "followups", dict(COMMON, items=[{"line": "a", "note": {"heading": "h", "body": bad}}])),
+                ("followups items", "followups", dict(COMMON, items=secret)),
+                ("followups suffix", "followups", dict(COMMON, items=[], withdrawals=[
+                    {"line": "a", "suffix": secret, "folder": "specifications/PRD-ACME-1-x", "level": "prd"}])),
+                ("cost args", "cost", dict(COMMON, invocation={"skill": "implement", "args": [secret]}, phase="inferred",
+                                          role="inferred")),
+                ("cost skill", "cost", dict(COMMON, invocation={"skill": secret, "args": ""}, phase="inferred",
+                                           role="inferred")),
+                ("cost run_role", "cost", dict(COMMON, invocation={"skill": "implement", "args": ""}, phase="inferred",
+                                              role="inferred", run_role=[secret])),
+                ("cost phase", "cost", dict(COMMON, invocation={"skill": "implement", "args": ""}, phase=secret,
+                                           role="x")),
+                ("cost entry_command", "cost", dict(COMMON, invocation={"skill": "implement", "args": ""},
+                                                   phase="inferred", role="inferred", entry_command=secret)),
+                ("cost-defer plugin", "cost-defer", dict(COMMON, invocation={"skill": "prompt-grill-me", "args": ""},
+                                                        plugin=secret, target_command="/implement")),
+                ("cost-relocate files", "cost-relocate", {"files": [secret], "folder": "specifications/PRD-ACME-1-x",
+                                                          "level": "prd", "key": None}),
+                ("maintenance agent", "maintenance", {"agent": secret}),
+                ("resume body", "resume", dict(COMMON, body=bad)),
+            )
+            leaked, silent = [], []
+            for what, call, data in cases:
+                command = {"cost": "/implement", "cost-defer": "/prompt-grill-me"}.get(call, CMD)
+                try:
+                    tail._validate(host, call, r.path, data, command)
+                    silent.append(what)
+                except host.not_run as e:
+                    if "SECRETTOK" in str(e) or "example.invalid" in str(e):
+                        leaked.append((what, str(e)))
+            check(leaked == [] and silent == [],
+                  "tl_no_echo: no usage error echoes a free-text field, each member's among them, and each case is "
+                  "refused (%r, %r)" % (leaked, silent))
+
+        def seam_linked():
+            r, env = tworld("tl-linked")
+            tail, host = module(), _tail_host()
+            ctx = tail._context(host, r.path, CMD, None)
+            a, b = "specifications/PRD-L-1-a", "specifications/PRD-L-2-b"
+            r.write(a + "/dev-workflows/resume.md", "a's\n")
+            r.write(b + "/note.md", "b's\n")
+            os.symlink(os.path.join(r.path, a, "dev-workflows"), os.path.join(r.path, b, "dev-workflows"))
+            os.makedirs(os.path.join(r.path, a, "x", "y"))
+            os.symlink("x", os.path.join(r.path, a, "z"))
+            refused = {"a link to another place inside SPECS_PATH":
+                       tail._write_entry(ctx, b + "/dev-workflows/resume.md", None, "b wrote\n", "replace"),
+                       "a link below a link":
+                       tail._write_entry(ctx, a + "/z/y/f.md", None, "z wrote\n", "create"),
+                       "a delete through a link":
+                       tail._write_entry(ctx, b + "/dev-workflows/resume.md", None, "", "delete"),
+                       "an absolute path through a link":
+                       tail._write_entry(ctx, os.path.join(r.path, b, "dev-workflows", "resume.md"), None, "q\n",
+                                         "replace")}
+            check(all(w.get("ok") is False and "link" in (w.get("error") or "") for w in refused.values())
+                  and open(os.path.join(r.path, a, "dev-workflows", "resume.md"), encoding="utf-8").read() == "a's\n"
+                  and not os.path.exists(os.path.join(r.path, a, "x", "y", "f.md")),
+                  "tl_seam_linked: a directory below SPECS_PATH that is a link is refused, nothing written at its "
+                  "target (%r)" % (refused,))
+            outer = os.path.join(tmp, "tl-linked-specs")
+            os.symlink(r.path, outer)
+            ctx2 = tail._context(host, outer, CMD, None)
+            ok = tail._write_entry(ctx2, b + "/fresh.md", None, "f\n", "create")
+            ok2 = tail._write_entry(ctx2, os.path.join(r.path, b, "fresh2.md"), None, "f\n", "create")
+            check(ok.get("ok") is True and ok2.get("ok") is True and os.path.exists(os.path.join(r.path, b, "fresh.md"))
+                  and os.path.exists(os.path.join(r.path, b, "fresh2.md")),
+                  "tl_seam_linked: a SPECS_PATH that is itself a link writes, by either path to it (%r, %r)" % (ok, ok2))
 
         def seam_modes():
             r = new_repo(tmp, "tl-seam")
@@ -14960,6 +15050,8 @@ def selftest(groups=None):
         case("tl_input_misrooted", input_misrooted)
         case("tl_report_only_reasons", report_only_reasons)
         case("tl_contained", contained)
+        case("tl_seam_linked", seam_linked)
+        case("tl_no_echo", no_echo)
         case("tl_seam_modes", seam_modes)
         case("tl_seam_only", seam_only)
         case("tl_profiles", profiles)
@@ -15462,7 +15554,7 @@ def selftest(groups=None):
             # Each bad input, and a word its usage line must hold, so the line is about what the case breaks.
             bad = (("no entry", dict(KEYED, entries=[ENTRY]), "lacks entry"),
                    ("no entries", dict(KEYED, entry="emit-auto"), "lacks entries"),
-                   ("an unknown entry point", dict(KEYED, entry="emit-later", entries=[ENTRY]), "emit-later"),
+                   ("an unknown entry point", dict(KEYED, entry="emit-later", entries=[ENTRY]), "entry is one of"),
                    ("entries that are not a list", dict(KEYED, entry="emit-auto", entries=ENTRY), "entries is a list"),
                    ("an entry that is not an object", dict(KEYED, entry="emit-auto", entries=["x"]), "entry 1 "),
                    ("an unknown entry key", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, why="x")]), "why"),
@@ -15491,9 +15583,9 @@ def selftest(groups=None):
                                                               entries=[dict(ENTRY, category="Misc\nid: X")]),
                     "category"),
                    ("an unknown impact", dict(KEYED, entry="emit-auto", entries=[dict(ENTRY, impact="minor")]),
-                    "'minor'"),
+                    "impact is one of"),
                    ("a command that is not /<name>", dict(KEYED, entry="emit-auto", command="design",
-                                                          entries=[ENTRY]), "'design'"),
+                                                          entries=[ENTRY]), "command is /<name>"),
                    ("a repo_slug holding /", dict(KEYLESS, entry="emit-auto", repo_slug="a/b", entries=[ENTRY]),
                     "repo_slug"),
                    ("a plugin_version holding a line break", dict(KEYED, entry="emit-auto", plugin_version="1.0\nid: X",
@@ -17813,7 +17905,8 @@ def selftest(groups=None):
         BODY = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1 — command complete (2026-12-11T10:00:00+00:00)\n"
                 "- **Next step:** /ready A-1\n")
         NOTICE = "⚠ could not persist a resume pointer — set $SPECS_PATH"
-        FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "written"}
+        FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "written",
+                  "redacted_lines"}
         ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
 
         def case(name, fn):
@@ -17885,6 +17978,12 @@ def selftest(groups=None):
             check(got["_rc"] == 0 and body(r, FILE) == b"crlf\r\nline\r\n",
                   "tr_write: a body that ends in a newline is written as it stands, its line ends kept (%r, %r)"
                   % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="crlf\r\nline"))
+            check(got["_rc"] == 0 and body(r, FILE) == b"crlf\r\nline\r\n",
+                  "tr_write: a CRLF body with no final line end gets a CRLF one (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="lf\nline\r"))
+            check(got["_rc"] == 0 and body(r, FILE) == b"lf\nline\r\n",
+                  "tr_write: an LF body's final line end is LF (%r, %r)" % (got, body(r, FILE)))
             got = rp(r, env, dict(KEYED, folder=EPIC_1, level="epic", body=BODY))
             check(got["_rc"] == 0 and got.get("path") == at(r, FILE) and body(r, FILE) == BODY.encode()
                   and not os.path.exists(at(r, EPIC_1 + "/dev-workflows")),
@@ -17899,12 +17998,39 @@ def selftest(groups=None):
             url = "https://u:tok@example.invalid/r.git"
             text = "# Resume\n\n- **Next step:** clone %s then /ready\n" % url
             got = rp(r, env, dict(KEYED, body=text))
-            want = redact_text(text)
-            check(got["_rc"] == 0 and body(r, FILE) == want.encode() and b"tok" not in body(r, FILE)
-                  and want != text and "example.invalid/r.git" in want,
-                  "tr_redact: the file holds redact_text's form of the body, and no token (%r, %r)"
+            want = redact_text("- **Next step:** clone %s then /ready" % url)
+            check(got["_rc"] == 0 and body(r, FILE) == ("# Resume\n\n%s\n" % want).encode()
+                  and b"tok" not in body(r, FILE) and "example.invalid/r.git" in want and got.get("redacted_lines") == [3],
+                  "tr_redact: the file holds redact_text's form of the line, no token, the line listed (%r, %r)"
                   % (got, body(r, FILE)))
             bounded(r, FILE, "a redacted pointer")
+            probe = ("# Resume — A-1 (dev)\n\n- **Carry-forward decisions:** PR https://github.com/o/r/pull/7 waits\n"
+                     "- **Next step:** /ready A-1\n- **Suggested session name:** A-1-x-dev\n- repo: git@github.com:o/r.git\n")
+            got = rp(r, env, dict(KEYED, body=probe))
+            keep = probe.split("- repo:")[0].encode()
+            check(got["_rc"] == 0 and body(r, FILE).startswith(keep) and got.get("redacted_lines") == [6]
+                  and body(r, FILE).endswith(b"\n"),
+                  "tr_redact: a URL with no userinfo deletes no later line, and the one line holding an scp-like login "
+                  "loses only its own text, listed (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body=probe.split("- repo:")[0]))
+            check(got["_rc"] == 0 and body(r, FILE) == keep and got.get("redacted_lines") == [],
+                  "tr_redact: a URL with no userinfo changes nothing (%r, %r)" % (got, body(r, FILE)))
+            line = "- carry: PR https://h.invalid/o/r/pull/7 by @alice"
+            got = rp(r, env, dict(KEYED, body="a\n%s\n- Next step: /ready\n" % line))
+            check(got["_rc"] == 0 and got.get("redacted_lines") == [2] and got.get("written") is True
+                  and body(r, FILE).startswith(b"a\n") and body(r, FILE).endswith(b"\n- Next step: /ready\n"),
+                  "tr_redact: the loss a line's own redaction makes stays on that line and is listed (%r, %r)"
+                  % (got, body(r, FILE)))
+            two = "- a https://u:one@h.invalid/a.git and https://x:two@h.invalid/b.git end"
+            got = rp(r, env, dict(KEYED, body="%s\n- keep\n" % two))
+            check(got["_rc"] == 0 and b"one" not in body(r, FILE).replace(b"h.invalid/a", b"")
+                  and b"two@" not in body(r, FILE) and b"one@" not in body(r, FILE)
+                  and body(r, FILE).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1],
+                  "tr_redact: several URLs on one line are each stripped (%r, %r)" % (got, body(r, FILE)))
+            got = rp(r, env, dict(KEYED, body="x\r\n- a %s\r\n- keep\r\n" % url))
+            check(got["_rc"] == 0 and body(r, FILE).count(b"\r\n") == 3 and b"tok" not in body(r, FILE)
+                  and got.get("redacted_lines") == [2],
+                  "tr_redact: CRLF line ends are kept through the redaction (%r, %r)" % (got, body(r, FILE)))
 
         def no_folder():
             r, env = rworld("tr-no-folder")
@@ -17919,12 +18045,6 @@ def selftest(groups=None):
                   and got.get("error") is None and not os.path.exists(at(r, gone)),
                   "tr_no_folder: a folder that is no directory there is skipped, never made, nothing printed (%r)"
                   % (got,))
-            r.write(PRD_DIR + "/dev-workflows", "a file, not a directory\n")
-            got = rp(r, env, dict(KEYED, body=BODY))
-            check(got["_rc"] == 0 and got.get("written") is False and got.get("error")
-                  and body(r, PRD_DIR + "/dev-workflows") == b"a file, not a directory\n",
-                  "tr_no_folder: a dev-workflows that is a file fails the write, never replaced (%r)" % (got,))
-
         def unwritable():
             r, env = rworld("tr-unwritable")
             cwd = os.path.join(tmp, "tr-unwritable-cwd")
@@ -17934,6 +18054,15 @@ def selftest(groups=None):
                   and got.get("print") == [NOTICE] and got["print"] == [lines.fill("rp.no-specs", {})]
                   and got.get("written") is False and got.get("path") is None and os.listdir(cwd) == [],
                   "tr_unwritable: SPECS_PATH unset: the could not persist line, nothing written (%r)" % (got,))
+            os.makedirs(at(r, PRD_DIR + "/dev-workflows-a"))
+            r.write(PRD_DIR + "/dev-workflows", "a file, not a directory\n")
+            got = rp(r, env, dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE]
+                  and body(r, PRD_DIR + "/dev-workflows") == b"a file, not a directory\n",
+                  "tr_unwritable: a dev-workflows that is a file fails the write, never replaced, the line printed (%r)"
+                  % (got,))
+            os.unlink(at(r, PRD_DIR + "/dev-workflows"))
+            os.rmdir(at(r, PRD_DIR + "/dev-workflows-a"))
             if not ROOT:  # no mode bit refuses root a write
                 os.chmod(at(r, PRD_DIR), 0o555)
                 try:
@@ -17986,15 +18115,27 @@ def selftest(groups=None):
             with open(outside, encoding="utf-8") as fh:
                 kept = fh.read()
             check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and kept == "outside\n"
-                  and os.path.islink(at(r, FILE)) and got.get("print") == [],
-                  "tr_link: a resume.md that is a link out of SPECS_PATH is refused, nothing written there (%r)" % (got,))
+                  and os.path.islink(at(r, FILE)) and got.get("print") == [NOTICE],
+                  "tr_link: a resume.md that is a link out of SPECS_PATH is refused, nothing written there, the line "
+                  "printed (%r)" % (got,))
             os.unlink(at(r, FILE))
             r.write(PRD_DIR + "/shared.md", "shared\n")
             os.symlink("../shared.md", at(r, FILE))
             got = rp(r, env, dict(KEYED, body=BODY))
             check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and os.path.islink(at(r, FILE))
-                  and body(r, PRD_DIR + "/shared.md") == b"shared\n",
+                  and body(r, PRD_DIR + "/shared.md") == b"shared\n" and got.get("print") == [NOTICE],
                   "tr_link: a resume.md that is a link inside SPECS_PATH is refused too, no link becomes a file (%r)"
+                  % (got,))
+            other = "specifications/PRD-A-2-y"
+            r.write(other + "/dev-workflows/resume.md", "other's pointer\n")
+            os.unlink(at(r, FILE))
+            os.rmdir(os.path.dirname(at(r, FILE)))
+            os.symlink(at(r, other + "/dev-workflows"), at(r, PRD_DIR + "/dev-workflows"))
+            got = rp(r, env, dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and got.get("print") == [NOTICE]
+                  and body(r, other + "/dev-workflows/resume.md") == b"other's pointer\n"
+                  and os.listdir(at(r, other + "/dev-workflows")) == ["resume.md"],
+                  "tr_link: a dev-workflows that is a link to another PRD's is refused, that pointer untouched (%r)"
                   % (got,))
 
         def records():
@@ -18022,6 +18163,7 @@ def selftest(groups=None):
                    ("a blank body", dict(KEYED, body=" \n\t\n"), "body"),
                    ("a body holding a NUL", dict(KEYED, body="a\x00b\n"), "body"),
                    ("a body holding a lone surrogate", dict(KEYED, body="a\ud800b\n"), "body"),
+                   ("a body over the cap", dict(KEYED, body="a" * 65537), "at most 65536"),
                    ("an unknown key", dict(KEYED, body=BODY, why="x"), "why"),
                    ("a folder outside the specs tree", dict(KEYED, folder="../elsewhere", body=BODY), "folder"),
                    ("a folder with no level", dict(KEYED, level=None, body=BODY), "level"))
@@ -18030,6 +18172,12 @@ def selftest(groups=None):
                 check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before
                       and not os.path.exists(at(r, FILE)),
                       "tr_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
+            secret = "clone https://u:SECRETTOK@example.invalid/r.git"
+            for what, body_ in (("a NUL", secret + "\x00\n"), ("a lone surrogate", secret + "\ud800\n"),
+                                ("a list", [secret]), ("a body over the cap", secret + "a" * 70000)):
+                got = rp(r, env, dict(KEYED, body=body_))
+                check(usage_line(got) and "SECRETTOK" not in got["_err"] and "example.invalid" not in got["_err"],
+                      "tr_input: a malformed body holding %s is refused without echoing it (%r)" % (what, got))
 
         def pins():
             texts = {}
