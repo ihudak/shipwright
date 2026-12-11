@@ -1294,7 +1294,7 @@ def _read_deferred(host, path):
 
 def _record(host, obj):
     """One cost-emission §13.1 record, <obj>: (its fields, None), each field the replay reads checked by its shape,
-    else (None, why). command, one of DEFERRING; ceded_at, an ISO 8601 instant that carries a UTC offset (_instant),
+    else (None, why). command, one of DEFERRING; ceded_at, an instant with a UTC offset as datetime.fromisoformat reads it (_instant),
     returned as the UTC instant in the form STAMP writes, which §13.1's example shows and the entry takes for its date
     and id, so a record written by hand or by another tool reads as the same instant (the file is never rewritten
     from what this returns: cost-defer writes the records it holds as they stood); plugin_version (VERSION_RE); key and epic, each a key of addressing §1's
@@ -1328,8 +1328,8 @@ def _record(host, obj):
 
 
 def _instant(host, text):
-    """<text>, an ISO 8601 instant that carries a UTC offset -- fractions of a second, Z, +00:00 and any other offset
-    as datetime.fromisoformat reads them -- as that instant in UTC, in the form STAMP writes (state.STARTED_RE), whole
+    """<text>, an instant that carries a UTC offset as datetime.fromisoformat reads it, Z taken as +00:00 -- fractions
+    of a second, Z, +00:00 and any other offset among them -- as that instant in UTC, in the form STAMP writes (state.STARTED_RE), whole
     seconds; None where <text> is no such string: a time with no offset, which names no instant, among them."""
     if not isinstance(text, str):
         return None

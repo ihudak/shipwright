@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.18] — 2026-12-11
+
+TAIL-G1 batch 1's final review, released with `workflows-core` 1.110.0. **What changes for you.** Nothing a command does: one sentence of a docs page.
+
+### Changed
+
+- **`docs/reference/session-feedback.md`**: the `author` sentence now names `git config --global user.email` as the source where there is no specs repository, as `workflows-core` 1.110.0's `feedback-emission` §3 does; it said only the specs repo's `git config user.email`, else `unknown`.
+
 ## [4.72.17] — 2026-12-10
 
 B74, a self-test runner that missed `SystemExit` (`scripts/run-folder.py`, a byte-identical copy of `workflows-core`'s). **What changes for you.** Nothing a command does. `run-folder.py --selftest` now reports a case that drives `main` into an argparse error as that case failing, where it aborted the whole run with exit 2, printing no case's line (`run-folder.py` holds every `PASS` and `FAIL` line and prints them at the end, so the earlier cases' lines were lost too) and running none after it.
