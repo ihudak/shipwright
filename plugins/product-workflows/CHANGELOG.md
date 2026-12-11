@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.4] — 2026-12-11
+
+One of the six bugs TAIL-G1's census found, fixed under DOC-D-G1 batch 3. **What changes for you.** Nothing a run does: `/brd-intake` stops on a key you typed as a folder's whole name, or behind a prefix other than `BRD-`, where it names no folder, exactly as before; its text now states that stop once.
+
+### Fixed
+
+- **`commands/brd-intake.md` Phase 0**: step 1 and step 7 each stated the stop on a whole folder name, or a key behind a prefix other than `BRD-`, that resolution finds `absent`, and neither said which step takes it. Step 7, where the address is resolved, takes it and states it; step 1 now cites it as step 7's `absent` stop.
+
+Needs nothing from the other plugins' releases.
+
 ## [3.99.3] — 2026-12-10
 
 B76, its share in this plugin. **What changes for you.** Nothing a run does: `/idea`'s Phase 6 now says what `workflows-core`'s `cost-emission` §8 already did with the cost entry of a run that wrote `idea.md` while carrying `specs_git: misrooted` — a `$SPECS_PATH` below its repository's top level, say — which is reported in the run's output, never filed on the keyed tier.

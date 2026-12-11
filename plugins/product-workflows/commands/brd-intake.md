@@ -34,9 +34,9 @@ Usage: `/brd-intake <BRD-KEY> @<brd-file> [--budget <N>] [--sort-existing <dir>]
 
    Parse the first token that is neither a flag, nor a flag's value, nor the `@<brd-file>` argument — `--budget`, `--sort-existing` and `--docs` each consume the token after them (step 4), and a value skipped as "non-flag" would be read as the key; a token opening with `@` is step 2's source wherever it stands, save an `@<path>` address (below), so an operator who types the path first is not told the key is missing; read it with `read-key`
    (`workflows-core:addressing` §1 — a key for shape only, a whole folder name against the tree's folder names, neither against a tracker), which also takes
-   the key behind a typed folder prefix (`BRD-<KEY>`) or a folder's whole name, and carries the bare key from then on — where
-   resolution returns `absent`, a whole name, or a prefix other than `BRD-`, stops as that entry point says, since this
-   run creates a `BRD-` folder. On `needs-tree` (`$SPECS_PATH` unset), take step 5's `$SPECS_PATH`
+   the key behind a typed folder prefix (`BRD-<KEY>`) or a folder's whole name, and carries the bare key from then on — a whole name, or a key behind
+   a prefix other than `BRD-`, that resolution then finds `absent` takes step 7's `absent` stop, since this run creates a
+   `BRD-` folder. On `needs-tree` (`$SPECS_PATH` unset), take step 5's `$SPECS_PATH`
    stop now — answered with a path, return here and read the token again before steps 2–4. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. If absent — with no `@<path>` address (below) either — or invalid, **stop gracefully**:
    `BRD_INTAKE_NEEDS_KEY: /brd-intake needs a BRD key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-001) — pick a short stable identifier for this business requirements document, then re-run '/product-workflows:brd-intake <KEY> @<brd-file>'.`
    Beneath it, print the lines `key-summary` returns (`Skill(skill: "workflows-core:reference", args: "addressing key-summary")`, §1), so the operator picking a key sees the keys this specs tree already holds; it proposes none.
