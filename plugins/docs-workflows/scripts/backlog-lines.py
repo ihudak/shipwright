@@ -7951,7 +7951,6 @@ def case_edit_undo_failed(tmp):
     _true(" ".join(WHY_UNDO.split()[:8]) not in sec, "nor of its first eight words")
     _true("restore" in WHY_UNDO and "restore" not in WHY_RACED and "restore" not in WHY_UNDO_BLOCKED,
           "only WHY_UNDO says to restore")
-    import ast
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
         src = fh.read()
     code = src[:src.index("# ==== selftest ====")]
@@ -10619,7 +10618,6 @@ def case_constants_assigned_once(tmp):
     """Every module-level constant -- each WHY_ text, each class, each REASONS tuple, any name in capitals -- is
     assigned once in the whole script, its self-test included, so no later assignment replaces an earlier one's
     value unseen, as a second WHY_BLOB once replaced export's line with walk-stamp's."""
-    import ast
     import collections
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
         tree = ast.parse(fh.read())
@@ -15955,8 +15953,13 @@ def case_release_drafts_argv_utf8(tmp):
     branch, parsed by ast from the reference itself, directly follows its artifact-path branch and is that branch with
     release-notes.md in ard.md's place; its body after its import unicodedata as u is _release_path's body after its
     docstring, parsed by ast from this file -- unicodedata written u, the first split's receiver v and the return an
-    assignment to ok -- so whitespace alone never differs; and the program, run from the reference's bytes, holds
-    each value to the class as _release_path does, a value for each part of the rule among them."""
+    assignment to ok -- so whitespace alone never differs. What could hide outside or behind that comparison is
+    refused: the program holds import re, sys, C and X of constants, and k, v before its one if chain, and
+    sys.exit(0 if ok else 1) alone after it; each test of the chain is k == a string, tested once; each of the two
+    branches assigns ok once, as its last statement; _release_path is the one module-level binding of its name, the
+    def parsed here, undecorated and taking s alone, its body naming no u, v or ok and holding one return, last; and
+    the module binds unicodedata by import unicodedata alone. And the program, run from the reference's bytes,
+    holds each value to the class as _release_path does, a value for each part of the rule among them."""
     rel, gone = "specifications/Привет/release-notes.md", "specifications/Ελλάδα/release-notes.md"
     top = os.path.join(tmp, "specs")
     os.makedirs(os.path.join(os.fsencode(top), b"specifications", "Привет".encode("utf-8")))
@@ -16023,22 +16026,44 @@ def case_release_drafts_argv_utf8(tmp):
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
     program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
-    chains = [n for n in ast.parse(program).body if isinstance(n, ast.If)]
+    mod = ast.parse(program).body
+    chains = [n for n in mod if isinstance(n, ast.If)]
     _eq(len(chains), 1, "the class program holds one if chain")
+    at = mod.index(chains[0])
+    head = [ast.dump(n) for n in ast.parse("import re, sys\nk, v = sys.argv[1], sys.argv[2]").body]
+    _eq((len(mod[:at]), ast.dump(mod[0]), ast.dump(mod[at - 1])), (4, head[0], head[1]),
+        "before the chain: import re, sys, C, X, and k, v = sys.argv[1], sys.argv[2]")
+    for n, name, kind in ((mod[1], "C", ast.Dict), (mod[2], "X", ast.Constant)):
+        target = [ast.dump(ast.Name(id=name, ctx=ast.Store()))]
+        inner = [x for x in ast.walk(n.value) if isinstance(x, ast.expr) and x is not n.value] if isinstance(
+            n, ast.Assign) else [None]
+        _true(isinstance(n, ast.Assign) and [ast.dump(x) for x in n.targets] == target and isinstance(n.value, kind)
+              and all(isinstance(x, ast.Constant) for x in inner), "%s is assigned constants alone" % name)
+    _eq([ast.dump(n) for n in mod[at + 1:]], [ast.dump(n) for n in ast.parse("sys.exit(0 if ok else 1)").body],
+        "the chain is followed by sys.exit(0 if ok else 1) alone")
     order, branch, node = [], {}, chains[0]
     while node is not None:
         test = node.test
-        if (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "k"
-                and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
-                and isinstance(test.comparators[0], ast.Constant)):
-            order.append(test.comparators[0].value)
-            branch[test.comparators[0].value] = node.body
+        _true(isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "k"
+              and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq) and len(test.comparators) == 1
+              and isinstance(test.comparators[0], ast.Constant) and isinstance(test.comparators[0].value, str),
+              "each test of the chain is k == a string: %s" % ast.dump(test))
+        key = test.comparators[0].value
+        _true(key not in branch, "the chain tests k == %r once" % key)
+        order.append(key)
+        branch[key] = node.body
         node = node.orelse[0] if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If) else None
     _true("artifact-path" in order and order[order.index("artifact-path") + 1:][:1] == ["release-artifact-path"],
           "release-artifact-path's branch directly after artifact-path's")
     imp = ast.dump(ast.parse("import unicodedata as u").body[0])
     rel_body, ard_body = branch["release-artifact-path"], branch["artifact-path"]
     _eq((ast.dump(rel_body[0]), ast.dump(ard_body[0])), (imp, imp), "each branch opens with import unicodedata as u")
+    ok_target = [ast.dump(ast.Name(id="ok", ctx=ast.Store()))]
+    for key, b in (("release-artifact-path", rel_body), ("artifact-path", ard_body)):
+        stores = [n for st in b for n in ast.walk(st) if isinstance(n, ast.Name) and n.id == "ok"
+                  and isinstance(n.ctx, ast.Store)]
+        _true(len(stores) == 1 and isinstance(b[-1], ast.Assign) and [ast.dump(t) for t in b[-1].targets] == ok_target,
+              "%s's branch assigns ok once, as its last statement" % key)
 
     class Swap(ast.NodeTransformer):  # artifact-path's test, release-notes.md in ard.md's place
         swapped = 0
@@ -16054,12 +16079,31 @@ def case_release_drafts_argv_utf8(tmp):
     _eq(swapped, [ast.dump(n) for n in rel_body[1:]],
         "release-artifact-path is artifact-path's test, release-notes.md in ard.md's place")
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
-        fns = [n for n in ast.parse(fh.read()).body if isinstance(n, ast.FunctionDef) and n.name == "_release_path"]
-    _eq(len(fns), 1, "one _release_path")
+        tree = ast.parse(fh.read()).body
+
+    def binds(n):  # the names a module-level statement binds
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return {n.name}
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            return {(a.asname or a.name).split(".")[0] for a in n.names}
+        return {x.id for x in ast.walk(n) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+    fns = [n for n in tree if "_release_path" in binds(n)]
+    _true(len(fns) == 1 and isinstance(fns[0], ast.FunctionDef),
+          "one module-level statement binds _release_path, its def")
+    _true(not fns[0].decorator_list, "_release_path has no decorator")
+    _eq((_release_path.__code__.co_name, _release_path.__code__.co_firstlineno), ("_release_path", fns[0].lineno),
+        "the name _release_path is bound at run time to the def parsed here")
+    _eq(ast.dump(fns[0].args), ast.dump(ast.parse("def f(s): pass").body[0].args), "_release_path takes s alone")
+    _eq([ast.dump(n) for n in tree if "unicodedata" in binds(n)], [ast.dump(ast.parse("import unicodedata").body[0])],
+        "the module binds unicodedata by import unicodedata alone")
     doc = fns[0].body[0]
     _true(isinstance(doc, ast.Expr) and isinstance(doc.value, ast.Constant) and isinstance(doc.value.value, str),
           "_release_path opens with its docstring")
     body = fns[0].body[1:]
+    _true(not {n.id for st in body for n in ast.walk(st) if isinstance(n, ast.Name)} & {"u", "v", "ok"},
+          "_release_path's body names no u, v or ok, the names the comparison writes")
+    returns = [n for st in body for n in ast.walk(st) if isinstance(n, ast.Return)]
+    _true(len(returns) == 1 and body[-1] is returns[0], "_release_path holds one return, its last statement")
     first = next((c for st in body for c in ast.walk(st)
                   if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr == "split"), None)
     _true(first is not None and isinstance(first.func.value, ast.Name) and first.func.value.id == "s",
