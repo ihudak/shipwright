@@ -652,17 +652,20 @@ its SHA-256 is not --sha256. It reads the page-level marker out of the evidence-
 section 10.1's program reads it, by the phrase "this page-level marker, character for character: ", and refuses
 marker where that file cannot be read as UTF-8 text, gives no marker in those words, or gives one holding a character
 the relative-path class refuses. It reads the working backlog as edit does, exit 2 where it is unreadable or out of
-shape, and refuses unit where no entry, or two, hold --id; and version where --version is not, whole, the title of the
-surface the entry's surface: names, each value as YAML reads its one-line scalar -- the entry naming none (null, ~ or
-empty), no surface or two of that id, a title absent, given twice or not a one-line scalar, or surfaces: a top-level
-key twice, each refusing it. A surface is read only as an item of the block sequence directly under the top-level
-surfaces:, opening with "- " and a key, its keys those at that key's column, so one written as a flow mapping has no
-title here. The entry's type and audience, each in --status's class, and its visibility, public or internal, are what
-the page carries; one absent, given as a block or a flow collection, or outside its class is exit 2. Then it refuses
-place: for a unit whose visibility is internal, a --page not under <root>/internal/ (internal/ where --root is .); a
-directory on --page's path below --repo that is a symbolic link or anything but a directory -- each tested by lstat,
-opened relative to its parent's descriptor without following a link, and held to that lstat's device and inode --;
-and a --root, or a directory on it, that does not exist, so that the deepest directory on the path that exists lies
+shape, and refuses unit where no entry, or two, hold --id, or where the entry names no one release surface: the one
+surface whose id is the text of its surface: and whose kind is release -- the entry naming none (null, ~ or empty),
+no surface or two of that id, surfaces: a top-level key twice, or the surface's kind absent, given twice or not
+release, each refusing it. Each value is compared as its text as a one-line scalar -- a plain one's own, a quoted
+one's with its quotes and escapes read. A surface is read only as an item of the block sequence directly under the
+top-level surfaces:, opening with "- " and a key, its keys those at that key's column, so one written as a flow
+mapping has no kind or title here. The entry's type and audience, each in --status's class, and its visibility,
+public or internal, are what the page carries; one absent, given as a block or a flow collection, or outside its class
+is exit 2. It refuses version where --version is not, whole, the title of that release surface -- the title absent,
+given twice or not a one-line scalar among the causes. Then it refuses place: for a unit whose visibility is internal, a
+--page not under <root>/internal/ (internal/ where --root is .); a directory on --page's path below --repo that is a
+symbolic link or anything but a directory, or that is swapped for another between its test and its open -- each tested
+by lstat, opened relative to its parent's descriptor without following a link, and held to that lstat's device and inode
+--; and a --root, or a directory on it, that does not exist, so that the deepest directory on the path that exists lies
 inside <top>/<root>. Under --order --major <digits> it refuses order where the page's directory, relative to --root,
 is not exactly whats-new/v<digits>, or <digits> is not --version's major, its leading ASCII digits after one optional
 v -- which an internal unit's page, under <root>/internal/, never passes. It refuses exists where the page's directory
@@ -671,9 +674,10 @@ anything is made or written. Then the convention read: it lists the pages git tr
 core.fsmonitor=false ls-files -z -- ':(literal)<root>'`, each path ending .md, and takes the page's directory, or,
 where the listing holds no such page directly in it, the nearest directory above it within --root that holds one --
 none at all giving neither answer, and a directory the listing names that does not exist neither -- and reads at
-most 200 of its pages, in the listing's order, each through that directory's descriptor above, opened without
-following a link and never waited on, a link, a FIFO or any other file but a regular one skipped, at most 64 KiB of
-it, the line that cap cuts read as none. A page counts only where its first line is ---, a byte order mark before it
+most 200 of its pages, in the listing's order, each through that directory's descriptor above: a regular file by
+lstat, opened only then, without following a link and never waited on, and held to that lstat's device and inode,
+a link, a FIFO, a device or any other file but a regular one skipped and never opened; at most 64 KiB of each, the
+line that cap cuts read as none. A page counts only where its first line is ---, a byte order mark before it
 allowed, and a line of --- or ... closes its frontmatter within its first 256 lines, spaces, tabs and a CR after
 either allowed: published where a line before the close is published: at column 0, followed by a space, a tab or the
 line's end; and meta where one is meta: at column 0 with nothing after its colon but spaces, tabs and a comment, and
@@ -681,16 +685,19 @@ its block -- the lines after it up to the next at column 0 that is neither blank
 at the column of its first key. Nothing of a page but those two answers is kept, printed or written. Then it makes
 each directory missing on --page's path, one segment at a time, by mkdir relative to its parent's descriptor, mode
 0777 less the umask, and opens it without following a link -- a link or anything but a directory there by then, as
-another writer could put, refuses place -- and creates the page exclusively, mode 0666 less the umask, relative to
-its directory's descriptor and through no link, an entry there by then refusing exists. A refusal after a directory
-was made removes, deepest first, each directory this call made, only where its parent's descriptor still finds
-there, by device and inode, the one it made, and only where it is empty -- a test that narrows the window in which
-another writer's directory, renamed over it, could be removed, to the moment between the test and the removal, and
-does not close it -- and is exit 3 only where every one was removed: where another writer's entry in it, or a link
-swapped for it, keeps one, the call exits 2, what stands on the path left as it stands. A mkdir that fails is exit 2,
-each directory made before it removed so. A write after the create that fails is exit 2, the page removed where its
-name still names the file it made, by the device and inode its descriptor gave, as release-drafts removes its body,
-and left where that descriptor gave none, each directory it made then removed so. The page is, each line ending \n:
+another writer could put, refuses place, and so does a directory there that is not empty once opened, which is not
+the one it made, but another writer's put in its place -- and creates the page exclusively, mode 0666 less the umask,
+relative to its directory's descriptor and through no link, an entry there by then refusing exists. A refusal after
+a directory was made removes, deepest first, each directory this call made, only where its parent's descriptor
+still finds there, by device and inode, the one it opened as made, and only where it is empty -- a test that narrows
+the window in which another writer's directory, renamed over it, could be removed, to the moment between the test
+and the removal, and does not close it; nor does it close the window between the mkdir and the open, in which an
+empty directory another writer puts at the name is opened, held and removed as this call's -- and is exit 3 only
+where every one was removed: where another writer's entry in it, or a link or a directory swapped for it, keeps one, the
+call exits 2, what stands on the path left as it stands. A mkdir that fails is exit 2, each directory made before it
+removed so. A write after the create that fails is exit 2, the page removed where its name still names the file it made,
+by the device and inode its descriptor gave, as release-drafts removes its body, and left where that descriptor gave
+none, each directory it made then removed so. The page is, each line ending \n:
 ---; title: "<version>"; description: "What changed in <version>."; type:, audience: and visibility:, the unit's;
 evidence:, then, for each --path in --path's order, one given twice written once, `  - { kind: artifact, path:
 <path>, ref: <commit> }`; review_by: <--review-by>; published: <--today>, where the convention read found published;
@@ -762,27 +769,26 @@ branch class, a worktree's path in the absolute-path class, a status moved presu
 version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and object-id classes,
 a step number, a capture's image in the image-path class, nav-test's sibling, a page git tracks, in the relative-path
 class, release-drafts' --path in its release form, version heading in the version class, key in the key grammar,
-major's digits and body's SHA-256, and release-page's --page and each directory it made, in the page-path class, its
-page's SHA-256, its convention read's two booleans and its order's number. A value that fails is counted, never
-printed, not even in an error; an observed text or a note is never printed, nor a record's role, environment,
-precondition, target or expect, nor a --roles or --covers file's text, nor a capture's shows, nor an image that is a
-URL, nor any text of align's lists, of a navigation file or of its copy, nor a draft's text, which release-drafts
-writes to its --out and release-page into its page alone, nor anything of a page the convention read reads. Outside
---selftest it opens no file but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under
-.dev-workflows/records/, the JSON files a walk verb or align names and those export makes, the navigation file
-nav-test and nav-added read below --repo, the copy nav-added's --copy names, the body release-drafts makes, and, for
-release-page, the body its --body names, this plugin's evidence-contract reference, and the pages git tracks in the
-one directory its convention read takes, and writes nothing but the backlog, that walkthrough or that record --
-walk-new making walkthroughs, or under --record records, where it is absent -- and, for export, the files under --out
-and the file --manifest names, for release-drafts, the file its --out names, and, for release-page, the page --page
-names and each directory it makes on its path; it runs git as an argument list, never a shell, with a 30-second
-timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300 seconds, and moved's
-calls after its listing under its 240-second budget, its --records read's of the other worktrees and the refs under a
-20-second one besides (above) -- in its own environment less every
-variable whose name starts with GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and,
-for a call moved --records makes in another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real
-path, and for its status there GIT_CONFIG_COUNT and its keys, which set no filter program to run. Git's stderr is
-never printed.
+major's digits and body's SHA-256, and release-page's --page, in the page-path class, each directory it made, a
+leading part of that --page, its page's SHA-256, its convention read's two booleans and its order's number. A value
+that fails is counted, never printed, not even in an error; an observed text or a note is never printed, nor a
+record's role, environment, precondition, target or expect, nor a --roles or --covers file's text, nor a capture's
+shows, nor an image that is a URL, nor any text of align's lists, of a navigation file or of its copy, nor a draft's
+text, which release-drafts writes to its --out and release-page into its page alone, nor anything of a page the
+convention read reads. Outside --selftest it opens no file but the backlog, a walkthrough under
+.dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON files a walk verb or align names and
+those export makes, the navigation file nav-test and nav-added read below --repo, the copy nav-added's --copy names, the
+body release-drafts makes, and, for release-page, the body its --body names, this plugin's evidence-contract reference,
+and the pages git tracks in the one directory its convention read takes, and writes nothing but the backlog, that
+walkthrough or that record -- walk-new making walkthroughs, or under --record records, where it is absent -- and, for
+export, the files under --out and the file --manifest names, for release-drafts, the file its --out names, and, for
+release-page, the page --page names and each directory it makes on its path; it runs git as an argument list, never a
+shell, with a 30-second timeout per call, or less where a budget has less left -- export's one cat-file --batch, 300
+seconds, and moved's calls after its listing under its 240-second budget, its --records read's of the other worktrees
+and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
+GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and, for a call moved --records makes in
+another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path, and for its status there
+GIT_CONFIG_COUNT and its keys, which set no filter program to run. Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
@@ -877,9 +883,9 @@ release-page exiting 3, its print one JSON object holding refused as one of its 
 no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0,
 an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256,
 published, meta, order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends
-the unit, and whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4). On
-exit 0 the caller holds the printed sha256, which its page test compares with the page's own, and names each of
-created_dirs in its report.
+the unit, whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4), and a
+directory it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test compares
+with the page's own, and names each of created_dirs in its report.
 
 Python standard library only.
 """
@@ -1251,7 +1257,8 @@ WHY_RP_BODY_PATH = "--body is outside the absolute-path class"
 WHY_RP_SHA256 = "--sha256 is not a SHA-256 in lowercase hexadecimal"
 WHY_RP_MAJOR = "--major is not 1 to 20 ASCII digits"
 WHY_RP_BODY = "the --body file is outside its class: no regular file, a symbolic link, or above 32 MiB"
-WHY_RP_UNIT = "the unit's type, audience or visibility is absent, given twice, or outside its class"
+WHY_RP_UNIT = ("the unit's type, audience or visibility is absent, given as a block or a flow collection, or outside "
+               "its class")
 WHY_RP_DIR = "a directory on --page's path could not be read or made; each one this run made is removed"
 WHY_RP_WRITE = "the page could not be written in full; what stands at --page is not to be read"
 WHY_RP_LEFT = ("a directory this run made on --page's path could not be removed once the page was refused or not "
@@ -6465,7 +6472,8 @@ def cmd_release_drafts(specs, commit, paths, title=None, index=None, out=None):
 # ---- release-page ----
 
 class _Swapped(Exception):
-    """A directory release-page made, or found made after its own test, is a link or no directory once opened."""
+    """A directory release-page made, or found made after its own test, is a link or no directory once opened, or,
+    one it made, is not empty once opened."""
 
 
 def _close_all(fds):
@@ -6475,21 +6483,23 @@ def _close_all(fds):
 
 
 def _rp_text(item):
-    """The text YAML reads a backlog key's one-line scalar as (_yaml_text), for release-page; None where the key is
-    absent, given twice, holds a block under it, or holds a flow collection, or a double-quoted escape YAML does not
-    define."""
+    """A backlog key's value's text as a one-line scalar, for release-page: a plain one's own, a quoted one's with its
+    quotes and escapes read (_yaml_text); None where the key is absent, given twice, holds a block under it, or holds a
+    flow collection, or a double-quoted escape YAML does not define."""
     if item is None or item.had_child or item.value.kind not in ("plain", "squote", "dquote"):
         return None
     return _yaml_text(item.value.kind, item.value.text)
 
 
 def _rp_unit(top, uid, version):
-    """(type, audience, visibility) of the one entry of the working backlog that --id names, each as YAML reads it and
-    held to its class -- type and audience the status class, visibility public or internal -- else NotRun(WHY_RP_UNIT);
-    or a refusal word: unit where no entry, or two, hold --id; version where --version is not, whole, the title of the
-    one surface whose id is the text of the entry's surface: -- the entry naming none (null, ~ or empty), no surface
-    or two of that id, a title absent, given twice or not a one-line scalar, or surfaces: a top-level key twice
-    among the causes. A backlog out of shape is NotRun(WHY_WORKING_SHAPE)."""
+    """(type, audience, visibility) of the one entry of the working backlog that --id names, each value's text as a
+    one-line scalar (_rp_text) held to its class -- type and audience --status's class, visibility public or internal
+    -- else NotRun(WHY_RP_UNIT); or a refusal word. unit where no entry, or two, hold --id, or where the entry names
+    no one release surface: the one surface whose id is the text of its surface: and whose kind is release -- the
+    entry naming none (null, ~ or empty), no surface or two of that id, surfaces: a top-level key twice, or its kind
+    absent, given twice or not release, among the causes. version where --version is not, whole, the text of that
+    release surface's title -- absent, given twice or not a one-line scalar among the causes. A backlog out of shape
+    is NotRun(WHY_WORKING_SHAPE)."""
     data, _ = _read_backlog(top)
     try:
         shape = read_shape(data)
@@ -6499,14 +6509,16 @@ def _rp_unit(top, uid, version):
     if len(hits) != 1:
         return "unit"
     keys = hits[0].keys
+    sid = _rp_text(keys.get("surface"))
+    rows = [] if sid in (None, "") or sid in NULL_WORDS or shape.surfaces is None else [
+        s for s in shape.surfaces if _rp_text(s.keys.get("id")) == sid]
+    if len(rows) != 1 or _rp_text(rows[0].keys.get("kind")) != "release":
+        return "unit"
     got = tuple(_rp_text(keys.get(k)) for k in ("type", "audience", "visibility"))
     if not (got[0] is not None and _status(got[0]) and got[1] is not None and _status(got[1])
             and got[2] in ("public", "internal")):
         raise NotRun(WHY_RP_UNIT)
-    sid = _rp_text(keys.get("surface"))
-    rows = [] if sid in (None, "") or sid in NULL_WORDS or shape.surfaces is None else [
-        s for s in shape.surfaces if _rp_text(s.keys.get("id")) == sid]
-    if len(rows) != 1 or _rp_text(rows[0].keys.get("title")) != version:
+    if _rp_text(rows[0].keys.get("title")) != version:
         return "version"
     return got
 
@@ -6526,18 +6538,24 @@ def _rp_marker():
     return m.group(1) if m and X_RE.search(m.group(1)) is None else None
 
 
+def _lstat_at(name, dfd):
+    """os.lstat of `name` in the open directory `dfd`: release-page's lstat of each directory on the page's path and
+    of each page its convention read reads, which --selftest wraps."""
+    return os.stat(name, dir_fd=dfd, follow_symlinks=False)
+
+
 def _rp_levels(top, segs):
     """Descriptors of <top>, then of each directory on `segs` -- the page's directories below <top>, outermost first
     -- that exists, up to the first that does not: each a directory by lstat, opened relative to its parent's
     descriptor without following a link, and the one that lstat saw, by device and inode, once open. None (place),
-    every descriptor closed, where one is a link or anything but a directory, or is swapped for one before it is
-    opened; NotRun(WHY_RP_DIR) where one cannot be read."""
+    every descriptor closed, where one is a link or anything but a directory, or is swapped for one, or for another
+    directory, between the lstat and the open; NotRun(WHY_RP_DIR) where one cannot be read."""
     fds = []
     try:
         fds.append(os.open(top, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)))
         for seg in segs:
             try:
-                st = os.stat(seg, dir_fd=fds[-1], follow_symlinks=False)
+                st = _lstat_at(seg, fds[-1])
             except FileNotFoundError:
                 break
             try:
@@ -6568,10 +6586,13 @@ def _make_page_dir(name, dfd):
 
 def _rp_unmake(fds, segs, made):
     """Remove the directories this call made -- `made`, outermost first, each [its level, its device and inode, or
-    None where it was not opened as made] -- deepest first, each only where its parent's descriptor still finds there,
-    by device and inode, the directory this call made, and only where it is empty, rmdir refusing one that is not: a
-    test that narrows the window in which another writer's directory, renamed over it, could be removed, to the
-    moment between the test and the removal, and does not close it. Whether every one was removed."""
+    None where it was not opened as made: a link, anything but a directory, or a directory that is not empty found at
+    its name once made] -- deepest first, each only where its parent's descriptor still finds there, by device and
+    inode, the directory it opened as made, and only where it is empty, rmdir refusing one that is not: a test that
+    narrows the window in which another writer's directory, renamed over it, could be removed, to the moment between
+    the test and the removal, and does not close it. Nor does it close the window between the mkdir and the open, in
+    which an empty directory another writer put at the name is opened, held and removed as this call's. Whether every
+    one was removed."""
     gone = True
     for level, devino in reversed(made):
         removed = False
@@ -6585,22 +6606,33 @@ def _rp_unmake(fds, segs, made):
     return gone
 
 
+def _rp_open_page(name, dfd):
+    """A descriptor of the page `name` in the open directory `dfd`, read-only, opened without following a link and
+    never waited on: the convention read's one open, which --selftest wraps."""
+    return os.open(name, os.O_RDONLY | _NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=dfd)
+
+
 def _rp_conv_page(dfd, name):
-    """(published, meta) for one tracked page, `name` in the open directory `dfd`: opened without following a link
-    and never waited on, a link and anything but a regular file skipped, as a page that cannot be read is --
-    (False, False); read to PAGE_CONV_BYTES, the line the cap cuts read as none, and taken only where its first line
-    opens its frontmatter, a byte order mark before it allowed, and a closing line follows within its first
-    PAGE_CONV_LINES lines. published where a line before the close is published: at column 0; meta where one is
-    meta: at column 0 with no value but a comment, and its block -- the lines after it up to the next that is at
-    column 0 and neither blank nor a comment -- holds content-type: at the column of its first key. Nothing of the
-    page but those two answers is kept."""
+    """(published, meta) for one tracked page, `name` in the open directory `dfd`: a regular file by lstat, opened
+    only then, without following a link and never waited on, and the one that lstat saw, by device and inode, once
+    open -- a link, a FIFO, a device or anything else but a regular file never opened, and every page skipped so, or
+    that cannot be read, giving (False, False); read to PAGE_CONV_BYTES, the line the cap cuts read as none, and taken
+    only where its first line opens its frontmatter, a byte order mark before it allowed, and a closing line follows
+    within its first PAGE_CONV_LINES lines. published where a line before the close is published: at column 0; meta
+    where one is meta: at column 0 with no value but a comment, and its block -- the lines after it up to the next
+    that is at column 0 and neither blank nor a comment -- holds content-type: at the column of its first key.
+    Nothing of the page but those two answers is kept."""
     try:
-        fd = os.open(name, os.O_RDONLY | _NOFOLLOW | getattr(os, "O_NONBLOCK", 0), dir_fd=dfd)
+        st = _lstat_at(name, dfd)
+        fd = _rp_open_page(name, dfd) if stat.S_ISREG(st.st_mode) else None
     except OSError:
+        return False, False
+    if fd is None:
         return False, False
     chunks, left = [], PAGE_CONV_BYTES
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode) or (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
             return False, False
         while left > 0:
             b = os.read(fd, left)
@@ -6778,6 +6810,8 @@ def _rp_write(top, fds, segs, root, version, unit, commit, paths, review_by, tod
             except OSError:
                 raise _Swapped()
             if made and made[-1][0] == level:
+                if os.listdir(fds[-1]):  # not the directory just made: another writer's, swapped in
+                    raise _Swapped()
                 st = os.fstat(fds[-1])
                 made[-1][1] = (st.st_dev, st.st_ino)
         _create_at(fds[-1], segs[-1], data, 0o666, WHY_RP_WRITE)
@@ -7944,8 +7978,9 @@ def case_marker_phrase_pinned(tmp):
     """The backlog runs read the page-level marker out of evidence-contract section 3 by one phrase, in
     backlog-run.md's two programs -- section 10.1's read and section 10.2's test, which /docs-write runs at its Phase 0
     and at its Phase 9, and /docs-verify at its Phase 0 and its Phases 1 and 4 -- and in docs-verify.md's one program
-    of its own, the marker program that removes it at its Phase 6 and tests for it at its Phase 10. The phrase stands
-    in that section directly before the marker, once, and in each of the three programs, so a reword of either side
+    of its own, the marker program that removes it at its Phase 6 and tests for it at its Phase 10, and
+    backlog-lines.py's release-page, by EC_MARKER_PHRASE itself. The phrase stands in that section directly before the
+    marker, once, and in each of the three programs, so a reword of either side
     turns the build red, not a run after its review; docs-write.md and docs-capture.md, which writes no page, hold no
     program of their own that searches by it."""
     with open(os.path.join(HERE, os.pardir, "references", "docs-audit", "evidence-contract.md"), encoding="utf-8") as fh:
@@ -16118,10 +16153,11 @@ def case_release_page_conventions(tmp):
     """R12, F6-D5 step 5: published: <--today> and a meta: block holding content-type: release-notes are each
     written only where a tracked Markdown page of the page's directory -- or, where it holds none, of the nearest
     directory above it within --root -- carries a top-level published: line, or a top-level meta: block holding
-    content-type:, each read on its own. Each page is read through a descriptor opened without following a link and
-    never waited on -- a link and a FIFO skipped -- at most 200 of them, in the listing's order, each only to its
-    frontmatter's close within its first 256 lines and 64 KiB, a CRLF and a byte order mark read as an LF file's;
-    nothing of a page but those two keys' presence reaches the page written."""
+    content-type:, each read on its own. Each page is a regular file by lstat before it is opened -- a link, a FIFO
+    and a directory never opened (Task 3.2's review, M5) -- then opened without following a link and never waited
+    on, and held to that lstat's device and inode, a page replaced between the two not read; at most 200 of them, in
+    the listing's order, each only to its frontmatter's close within its first 256 lines and 64 KiB, a CRLF and a
+    byte order mark read as an LF file's; nothing of a page but those two keys' presence reaches the page written."""
     head = "---\npublished: 2026-01-01\nmeta:\n  content-type: reference\n"
     pages = {"docs/index.md": RP_BOTH, "docs/a/index.md": RP_BOTH, "docs/b/index.md": RP_NONE,
              "docs/c/notes.txt": "not a page\n", "docs/l/index.txt": "x\n", "docs/f/a.md": RP_BOTH,
@@ -16133,7 +16169,7 @@ def case_release_page_conventions(tmp):
              "docs/l256/index.md": head + "".join("k%03d: v\n" % k for k in range(251)) + "---\n",
              "docs/l257/index.md": head + "".join("k%03d: v\n" % k for k in range(252)) + "---\n",
              "docs/big/index.md": head + "long: " + "x" * PAGE_CONV_BYTES + "\n---\n",
-             "docs/unclosed/index.md": head + "title: U\n"}
+             "docs/unclosed/index.md": head + "title: U\n", "docs/dd/a.md": RP_BOTH, "docs/sw/index.md": RP_NONE}
     pages.update({"docs/many/p%03d.md" % k: RP_BOTH if k == 200 else RP_NONE for k in range(201)})
     pages.update({"docs/many2/p%03d.md" % k: RP_BOTH if k == 199 else RP_NONE for k in range(200)})
     top = _rp_repo(tmp, [("U-1", '"1.0"', "public")], pages)
@@ -16160,6 +16196,28 @@ def case_release_page_conventions(tmp):
         data = _bytes_of(os.path.join(top, page))
         _eq(data, _rp_page(_rp_front("1.0", published=want[0], meta=want[1])), page + ", byte for byte")
         _true(all(w not in data for w in (b"2026-01-01", b"reference", b"how-to")), page + ": no page's value copied")
+    dd = os.path.join(top, "docs", "dd", "a.md")
+    os.unlink(dd)
+    os.mkdir(dd)  # tracked as a page, a directory on disk
+    real_open, opened = _rp_open_page, []
+
+    def counting(name, dfd):
+        opened.append(name)
+        return real_open(name, dfd)
+    for page in ("docs/l/q.md", "docs/f/q.md", "docs/dd/q.md"):
+        obj = _with("_rp_open_page", counting, lambda: _rp_ok(top, "U-1", page, "1.0", body))
+        _eq(((obj["published"], obj["meta"]), opened), ((False, False), []), page + ": lstat first, nothing opened")
+    _nav_put(top, "docs/sw/both.tmp", RP_BOTH)
+    real_lstat, swapped = _lstat_at, []
+
+    def replaced(name, dfd):  # the page is replaced by another file between its lstat and its open (M5)
+        st = real_lstat(name, dfd)
+        if name == b"index.md" and not swapped:
+            swapped.append(name)
+            os.rename(os.path.join(top, "docs", "sw", "both.tmp"), os.path.join(top, "docs", "sw", "index.md"))
+        return st
+    obj = _with("_lstat_at", replaced, lambda: _rp_ok(top, "U-1", "docs/sw/p.md", "1.0", body))
+    _eq(((obj["published"], obj["meta"]), swapped), ((False, False), [b"index.md"]), "a page swapped is not read")
 
 
 def case_release_page_order(tmp):
@@ -16226,10 +16284,11 @@ def case_release_page_internal_and_marker(tmp):
 def case_release_page_hash_refused(tmp):
     """R12: a body file whose sha256 is not --sha256 refuses hash; an evidence-contract reference giving no
     page-level marker by its phrase -- none after it, one holding a bidirectional control, or no file -- refuses
-    marker; an --id no entry, or two entries, hold refuses unit; and a --version that is not, whole, the title of the
-    surface the unit names -- the unit naming none, two surfaces of that id, a title given twice or a second
-    surfaces: -- refuses version: each exit 3, no page and no directory written. A --body that is no regular file is
-    exit 2."""
+    marker; an --id no entry, or two entries, hold, or one whose entry names no one release surface -- the unit naming
+    none, two surfaces of that id, a second surfaces:, a surface of kind task, or one whose kind is absent or given
+    twice -- refuses unit (Task 3.2's review, I1); and a --version that is not, whole, the title of that release
+    surface -- another title, or one given twice -- refuses version: each exit 3, no page and no directory written. A
+    --body that is no regular file is exit 2."""
     top = _rp_repo(tmp, [("U-1", '"1.0"', "public")], {"docs/whats-new/v1/index.md": RP_NONE})
     body, page = _rp_body(tmp), "docs/whats-new/v9/1.0.md"
     _rp_refused(top, "hash", "U-1", page, "1.0", (body[0], hashlib.sha256(b"other").hexdigest()))
@@ -16248,13 +16307,18 @@ def case_release_page_hash_refused(tmp):
         _with("EC_PATH", os.path.join(fx, name), lambda: _rp_refused(top, "marker", "U-1", page, "1.0", body))
     data = _rp_units(("U-1", '"1.0"', "public"))
     for word, text in (("unit", _rp_units(("U-1", '"1.0"', "public"), ("U-1", '"1.0"', "public"))),
-                       ("version", data.replace("    surface: S-U-1\n", "    surface: null\n")),
-                       ("version", _rp_units(("U-1", '"1.0"', "public"), ("U-2", '"1.0"', "public")).replace(
+                       ("unit", data.replace("    surface: S-U-1\n", "    surface: null\n")),
+                       ("unit", _rp_units(("U-1", '"1.0"', "public"), ("U-2", '"1.0"', "public")).replace(
                            "S-U-2", "S-U-1")),
+                       ("unit", data.replace("threshold: 2\n", "surfaces: []\nthreshold: 2\n")),
+                       ("unit", data.replace("    kind: release\n", "    kind: task\n")),
+                       ("unit", data.replace("    kind: release\n", "")),
+                       ("unit", data.replace("    kind: release\n", "    kind: release\n    kind: release\n")),
+                       ("unit", data.replace("    kind: release\n", "    kind: 'release '\n")),
                        ("version", data.replace('    title: "1.0"\n    roles', '    title: "1.0"\n    title: "1.0"\n'
                                                                               '    roles', 1)),
-                       ("version", data.replace("threshold: 2\n", "surfaces: []\nthreshold: 2\n")),
                        ("version", data.replace('    title: "1.0"\n    roles', '    title: "1.0.0"\n    roles', 1))):
+        _true(text != data, "the variant differs from the backlog: %r" % word)
         _put(top, text)
         _rp_refused(top, word, "U-1", page, "1.0", body)
     _put(top, data)
@@ -16270,11 +16334,12 @@ def case_release_page_hash_refused(tmp):
 def case_release_page_exclusive(tmp):
     """R12: an entry at --page -- a file, or a link naming nothing -- refuses exists, the entry as it was; a page
     path through a symbolic-link directory, under a --root that is a link or absent, or through a file refuses
-    place, and so does an internal unit's page outside <root>/internal/ (R28): each nothing written. A missing
-    directory is made one segment at a time and printed in created_dirs. After a directory is made, each refusal
-    removes what this call made, deepest first and only where it is empty and still its own: an entry another writer
-    put there, or a made directory another writer swapped for a link, is left, and the call exits 2, never 3; a
-    write or a mkdir that fails is exit 2, what it made removed."""
+    place, and so does an internal unit's page outside <root>/internal/ (R28), and a directory on the path swapped for
+    another between its lstat and its open (Task 3.2's review, M2): each nothing written. A missing directory is made
+    one segment at a time and printed in created_dirs. After a directory is made, each refusal removes what this call
+    made, deepest first and only where it is empty and still its own: an entry another writer put there, or a made
+    directory another writer swapped for a link, or for a directory of theirs that is not empty (M1), is left, nothing
+    written into it, and the call exits 2, never 3; a write or a mkdir that fails is exit 2, what it made removed."""
     top = _rp_repo(tmp, [("U-1", '"1.0"', "public"), ("U-I", '"1.0"', "internal")],
                    {"docs/whats-new/v1/index.md": RP_NONE, "docs/whats-new/v1/1.0.md": "theirs\n",
                     "docs/guides/a.md": RP_NONE, "docs/internal/index.md": RP_NONE})
@@ -16345,6 +16410,30 @@ def case_release_page_exclusive(tmp):
     _refused(code, out, err, WHY_RP_LEFT)
     _eq((sorted(os.listdir(os.path.join(wn, "v1"))), os.path.islink(os.path.join(wn, "v9", "a"))), (v1, True),
         "nothing written through the link, which is left")
+    theirs_dir = os.path.join(top, "docs", "theirs")
+    _nav_put(theirs_dir, "keep.txt", "theirs\n")
+
+    def filled(name, dfd):  # another writer swaps the directory just made for a real one holding a file (M1)
+        real_mkdir(name, dfd)
+        if name == "e1":
+            os.rmdir(name, dir_fd=dfd)
+            os.rename(theirs_dir, os.path.join(wn, "e1"))
+    code, out, err = _with("_make_page_dir", filled, lambda: _rp(top, "U-1", "docs/whats-new/e1/1.0.md", "1.0", body))
+    _refused(code, out, err, WHY_RP_LEFT)
+    _eq(sorted(os.listdir(os.path.join(wn, "e1"))), ["keep.txt"], "nothing written into their directory, left as is")
+    sw, real_lstat, swaps = os.path.join(top, "docs", "sw"), _lstat_at, []
+    os.mkdir(sw)
+
+    def moved(name, dfd):  # a directory on the path swapped for another between its lstat and its open (M2)
+        st = real_lstat(name, dfd)
+        if name == "sw" and not swaps:
+            swaps.append(name)
+            os.rename(sw, sw + "-old")
+            os.mkdir(sw)
+        return st
+    code, out, err = _with("_lstat_at", moved, lambda: _rp(top, "U-1", "docs/sw/1.0.md", "1.0", body))
+    _eq((code, err, _obj(out) if code == 3 else out), (3, "", {"refused": "place"}), "swapped between lstat and open")
+    _eq((swaps, os.listdir(sw), os.listdir(sw + "-old")), (["sw"], [], []), "nothing written in either")
 
 
 def case_release_page_yaml_quoting(tmp):

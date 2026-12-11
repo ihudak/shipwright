@@ -504,7 +504,7 @@ GIT_TERMINAL_PROMPT=0 python3 '<plugin root>/scripts/bounded.py' 60 git -c gc.au
   - `exists`: `something now stands at <page path>, which named no file at the consent`;
   - `hash`: `the body file is not the one release-drafts wrote, by its hash`;
   - `marker`: `this plugin's evidence-contract reference gives no page-level marker in the words the program reads — the plugin's files are out of step; update the plugin`;
-  - `unit`: `<id> is not one entry of the backlog the program read`;
+  - `unit`: `<id> is not one entry of the backlog the program read, or the surface it names is not one release surface there` (amended 2026-12-11, Task 3.2's review, I1: the program refuses `unit` unless the entry names exactly one surface whose `kind` is `release`, and only then holds `--version` to that surface's title);
   - `version`: `the version is not, whole, <id>'s surface title as the backlog holds it`;
   - `place`: `<page path> lies through a symbolic link, or outside its content root, on the path the program would make`;
   - `order`: `an order was asked for a page whose directory is not <content root>/whats-new/v<major>`;
