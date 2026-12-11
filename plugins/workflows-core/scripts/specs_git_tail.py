@@ -5,8 +5,9 @@ entry, the resume pointer, and the commit, which is specs-git.py's end. A tail p
 kind of stop runs, in that order; the census, docs/superpowers/specs/2026-12-09-tail-g1-census.md, fixes the set, and
 this table is its one definition. SCRIPTED names, for each command, the members it runs through this script, and
 missing() the members a stop's profile required that its run made no call for. CALLS maps each call to the member it
-records, save that two calls made mid-run record none: tail feedback for emit-block (PD4), and tail followups given
-withdrawals and no item; BUILT holds the calls this module runs.
+records, save that three calls record none: tail cost-relocate, which moves entries already written, and two made
+mid-run, tail feedback for emit-block (PD4) and tail followups given withdrawals and no item; BUILT holds the calls
+this module runs.
 
 member() is the one entry point. It refuses, as a usage error and before anything is written, a call it cannot run:
 an unknown call or command, a stamp that is no started stamp, or an input that is not what the call takes
@@ -18,17 +19,19 @@ outcome, done or failed, last. A call records nothing where no session id is set
 checks and the attempt, nothing raises: a failure is the error member returns.
 
 Every write into the specs repository goes through _write_entry, which refuses a path whose real path is not under
-the repository's, and every other file under ~/.claude/ -- the cost checkpoint and the deferred-cost file -- through
-_write_local; both write through _apply, which nothing else calls. The run's state record is written through the
-state module (host.state). The run keeps what only it knows -- the maintenance report, which feedback entries to
+the repository's, and every other file this module writes under ~/.claude/ -- the cost checkpoint and the
+deferred-cost file -- through _write_local; both write through _apply, which nothing else calls. The run's state
+record is written through the state module (host.state), and tail skip-cost's checkpoint by session-cost.py
+--advance-only itself, as run-flags §5 step 2 runs it. The run keeps what only it knows -- the maintenance report, which feedback entries to
 write, which follow-ups to offer and the user's answer to the preview, the pointer's body, the cost labels -- and
 passes it in its input; this module guesses none of it. Where the run passes cost-emission §7's inferred marker in
 place of the labels, tail cost applies that section's inference, which its §11 gives the emitter (labels).
 
 It imports nothing from specs-git.py, which hands member() a host (specs-git.py's _tail_host): its state and lines
 modules, env_line, gate, carrier, redact_text, redact_env_line, env_values, today, stamp, here, not_run, key_re,
-git_config, folder_kinds and session_cost, which loads session-cost.py as a module for tail cost to read its
-envelope markers; tail cost also runs session-cost.py, as a subprocess. Python standard library only; loaded by
+git_config, folder_kinds and session_cost, which loads session-cost.py as a module for the cost calls to read its
+envelope markers and timestamp parser, and tail cost-defer its command-namespace manifest; tail cost and tail
+skip-cost also run session-cost.py, as a subprocess. Python standard library only; loaded by
 specs-git.py only for the tail subcommand.
 """
 
@@ -53,8 +56,9 @@ PROFILES = {
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
 SCRIPTED = {}
 
-# Call -> the member it records; None for a call that records none. tail feedback for emit-block records none either
-# (PD4), and nor does tail followups given withdrawals and no item, which member() reads off its input (_member_of).
+# Call -> the member it records; None for a call that records none, tail cost-relocate. tail feedback for emit-block
+# records none either (PD4), and nor does tail followups given withdrawals and no item, which member() reads off its
+# input (_member_of).
 CALLS = {
     "maintenance": "maintenance",
     "feedback": "feedback",
@@ -67,18 +71,24 @@ CALLS = {
 }
 
 # The calls member() runs; any other call of CALLS is a usage error naming it, once its input passes.
-BUILT = frozenset({"maintenance", "feedback", "followups", "cost"})
+BUILT = frozenset({"maintenance", "feedback", "followups", "cost", "skip-cost", "cost-defer", "cost-relocate"})
 
-# The input keys every call but maintenance and skip-cost takes, each required (True) or optional (False).
+# The input keys every call but maintenance, skip-cost and cost-relocate takes, each required (True) or optional
+# (False).
 COMMON = {"key": True, "folder": True, "level": False, "source": True, "plugin_version": True, "misrooted": False,
           "misrooted_notice": False}
-TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost"))
-# Each call's own input keys beyond the common ones, required (True) or optional (False).
+TAKES_COMMON = frozenset(c for c in CALLS if c not in ("maintenance", "skip-cost", "cost-relocate"))
+# Each call's own input keys beyond the common ones, required (True) or optional (False). cost-relocate's are all its
+# own: it moves entries written already, so it takes no source and no plugin_version.
 OWN = {"maintenance": {"agent": False},
        "feedback": {"entry": True, "entries": True, "command": False, "docs_repo_slug": False, "repo_slug": False},
        "followups": {"items": True, "unit_folder": False, "unit_level": False, "withdrawals": False},
        "cost": {"invocation": True, "entry_command": False, "phase": True, "role": True, "target_command": False,
-                "run_role": False, "report_only": False, "docs_repo_slug": False, "repo_slug": False}}
+                "run_role": False, "report_only": False, "docs_repo_slug": False, "repo_slug": False},
+       "skip-cost": {"invocation": True},
+       "cost-defer": {"invocation": True, "plugin": True, "target_command": True, "epic": False, "skip": False},
+       "cost-relocate": {"files": True, "folder": True, "level": True, "key": True, "misrooted": False,
+                         "misrooted_notice": False}}
 AGENTS = ("impl-maintenance", "defect-reporter")
 LEVELS = ("brd", "prd", "epic")
 SOURCES = ("specs", "directory", "none")
@@ -137,6 +147,9 @@ SCAN_ROLES = ("dev", "sec")
 NO_PHASE = ("plugin-feedback", "n/a")
 # The rows whose labels §7 inherits from target_command: the four feedback commands and /diagnose-session.
 INHERITING = ("/prompt", "/feedback", "/prompt-brainstorm", "/prompt-grill-me", "/diagnose-session")
+# cost-emission §13's two commands that cede the session: each writes a §13.1 record (tail cost-defer) and calls no
+# emit-cost, so neither runs tail cost, skip-cost or cost-relocate.
+DEFERRING = ("/prompt-brainstorm", "/prompt-grill-me")
 SKILL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*")  # a command's name as the Skill tool and an envelope give it
 ENTRY_COMMAND_RE = re.compile(r"/[a-z][a-z0-9-]*(?: \([a-z0-9][a-z0-9 -]*\))?")  # /document (keyed mode)
 SESSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")  # a transcript's session id, which a path and a field take
@@ -147,6 +160,7 @@ COST_TOKENS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_writ
 WHY = {"unpriced-model": "cost.why-model", "unpriced-speed:fast": "cost.why-fast",
        "unpriced-long-context": "cost.why-long"}
 GEO_NOTE = "unpriced-inference-geo:"
+TIER_ORDER = ("prd", "documentation", "security", "pending")  # cost-emission §8's files, in its ladder's order
 COST_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z — ")  # §6's entry header
 FIELD_RE = re.compile(r"([a-z_]+):[ \t]*(.*?)[ \t]*")  # a top-level key: value line of an entry's yaml block
 # A plain YAML scalar an entry writes as it stands: a letter or <, then letters, digits and ._:/@+<>-, never ending in
@@ -245,8 +259,9 @@ def _validate(host, call, specs, data, command=None):
     level, brd, prd, epic or null, required where folder is set; source, specs, directory or none; plugin_version, a
     version of letters, digits, '.', '+', '_' and '-' (VERSION_RE); misrooted, a boolean, false where absent;
     misrooted_notice, a list of lines, [] where absent. maintenance takes agent alone, impl-maintenance or
-    defect-reporter; feedback, followups and cost take their own keys too (_feedback_input, _followups_input,
-    _cost_input)."""
+    defect-reporter; skip-cost takes invocation alone (_skip_input); cost-relocate takes keys of its own alone
+    (_relocate_input); feedback, followups, cost and cost-defer take their own keys too (_feedback_input,
+    _followups_input, _cost_input, _defer_input)."""
     if not isinstance(data, dict):
         raise _usage(host, "tail's input is one JSON object")
     keys = dict(OWN.get(call, {}), **(COMMON if call in TAKES_COMMON else {}))
@@ -267,6 +282,12 @@ def _validate(host, call, specs, data, command=None):
         out.update(_followups_input(host, specs, out))
     if call == "cost":
         out.update(_cost_input(host, out, command))
+    if call == "skip-cost":
+        out.update(_skip_input(host, out, command))
+    if call == "cost-defer":
+        out.update(_defer_input(host, out, command))
+    if call == "cost-relocate":
+        out.update(_relocate_input(host, specs, out, command))
     return out
 
 
@@ -281,13 +302,19 @@ def _common(host, specs, data):
     if not (isinstance(data["plugin_version"], str) and VERSION_RE.fullmatch(data["plugin_version"])):
         raise _usage(host, "plugin_version is a version, of letters, digits, '.', '+', '_' and '-', got %r"
                      % (data["plugin_version"],))
+    return dict(_flags(host, data), folder=folder, level=level)
+
+
+def _flags(host, data):
+    """<data>'s misrooted, a boolean, false where absent, and misrooted_notice, a list of lines, [] where absent,
+    checked (_validate)."""
     misrooted = data.get("misrooted", False)
     if not isinstance(misrooted, bool):
         raise _usage(host, "misrooted is true or false, got %r" % (misrooted,))
     notice = data.get("misrooted_notice", [])
     if not isinstance(notice, list) or not all(isinstance(n, str) for n in notice):
         raise _usage(host, "misrooted_notice is a list of lines")
-    return {"folder": folder, "level": level, "misrooted": misrooted, "misrooted_notice": list(notice)}
+    return {"misrooted": misrooted, "misrooted_notice": list(notice)}
 
 
 def _placed(host, specs, folder, level, name, level_name, required=False):
@@ -306,13 +333,25 @@ def _placed(host, specs, folder, level, name, level_name, required=False):
     if folder is not None:
         if not specs:
             raise _usage(host, "%s %s names no folder under SPECS_PATH, which is unset" % (name, folder))
-        under = os.path.join(os.path.realpath(specs), "specifications") + os.sep
-        folder = os.path.realpath(os.path.join(specs, folder))
-        if not folder.startswith(under):
-            raise _usage(host, "%s %s is not under %s" % (name, folder, under))
-        if level == "epic" and not os.path.dirname(folder).startswith(under):  # no PRD folder above it (prd_dir)
-            raise _usage(host, "%s %s is at level epic with no folder above it under %s" % (name, folder, under))
+        if "\x00" in folder:
+            raise _usage(host, "%s is a path, with no NUL, got %r" % (name, folder))
+        folder, why = _contained(specs, folder, level)
+        if why is not None:
+            raise _usage(host, "%s %s %s" % (name, folder, why))
     return folder, level
+
+
+def _contained(specs, folder, level):
+    """(<folder>'s real path, None) where it lies under realpath(<specs>)/specifications/ (PD6), and at level epic
+    below a folder there, the PRD directory prd_dir gives; else (that path, why). <folder> is absolute or relative to
+    <specs>."""
+    under = os.path.join(os.path.realpath(specs), "specifications") + os.sep
+    real = os.path.realpath(os.path.join(specs, folder))
+    if not real.startswith(under):
+        return real, "is not under %s" % under
+    if level == "epic" and not os.path.dirname(real).startswith(under):  # no PRD folder above it (prd_dir)
+        return real, "is at level epic with no folder above it under %s" % under
+    return real, None
 
 
 def _feedback_input(host, data):
@@ -445,14 +484,9 @@ def _cost_input(host, data, command):
     --command with a mode in parentheses after it or not, null (the --command) where absent; target_command, a row
     name, /<name>, or n/a, and run_role, a string, each null where absent and only read by labels; report_only, a
     boolean, false where absent; docs_repo_slug and repo_slug (_slugs). The --command, where given, must be a row of
-    §7's table (COST_LABELS), and inferred is taken only by a row §7 infers for."""
-    invocation = data["invocation"]
-    _keys(host, invocation, "invocation", ("skill", "args"), ())
-    if not (isinstance(invocation["skill"], str) and SKILL_RE.fullmatch(invocation["skill"])):
-        raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %r"
-                     % (invocation["skill"],))
-    if not isinstance(invocation["args"], str):
-        raise _usage(host, "invocation's args is a string, got %r" % (invocation["args"],))
+    §7's table (COST_LABELS) and not one of the two that defer (_emitter), and inferred is taken only by a row §7
+    infers for."""
+    invocation = _invocation(host, data)
     phase, role = data["phase"], data["role"]
     if (phase == INFERRED) != (role == INFERRED):
         raise _usage(host, "phase and role are both inferred or neither, got %r and %r" % (phase, role))
@@ -461,8 +495,7 @@ def _cost_input(host, data, command):
             raise _usage(host, "phase is a cost-emission §7 label, kebab-case, or inferred, got %r" % (phase,))
         if not (isinstance(role, str) and (SLUG_RE.fullmatch(role) or role == "n/a")):
             raise _usage(host, "role is a cost-emission §7 label, kebab-case or n/a, or inferred, got %r" % (role,))
-    if command is not None and command not in COST_LABELS:
-        raise _usage(host, "tail cost takes a --command cost-emission §7 gives a row, got %s" % command)
+    _emitter(host, "cost", command)
     if command is not None and phase == INFERRED and COST_LABELS[command] is not None:
         raise _usage(host, "phase and role are inferred only for a command cost-emission §7 infers them for, and %s's "
                            "are %s and %s" % ((command,) + COST_LABELS[command]))
@@ -471,18 +504,117 @@ def _cost_input(host, data, command):
                                           and (command is None or entry_command.split(" ")[0] == command)):
         raise _usage(host, "entry_command is the --command, with a mode in parentheses after it or not, got %r"
                      % (entry_command,))
-    target = data.get("target_command")
-    if target is not None and not (isinstance(target, str) and (host.state.COMMAND_RE.fullmatch(target)
-                                                                or target == "n/a")):
-        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got %r" % (target,))
+    target = _target_command(host, data.get("target_command"))
     run_role = data.get("run_role")
     if run_role is not None and not isinstance(run_role, str):
         raise _usage(host, "run_role is a string, or null, got %r" % (run_role,))
     report_only = data.get("report_only", False)
     if not isinstance(report_only, bool):
         raise _usage(host, "report_only is true or false, got %r" % (report_only,))
-    return dict(_slugs(host, data), invocation=dict(invocation), entry_command=entry_command, target_command=target,
+    return dict(_slugs(host, data), invocation=invocation, entry_command=entry_command, target_command=target,
                 run_role=run_role, report_only=report_only)
+
+
+def _invocation(host, data):
+    """<data>'s invocation, checked and returned as a copy: an object holding skill, the command's name as an envelope
+    and the Skill tool give it (SKILL_RE, no slash), and args, a string, both only compared (resolve_transcript)."""
+    invocation = data["invocation"]
+    _keys(host, invocation, "invocation", ("skill", "args"), ())
+    if not (isinstance(invocation["skill"], str) and SKILL_RE.fullmatch(invocation["skill"])):
+        raise _usage(host, "invocation's skill is a command's name, of letters, digits, '.', '_', ':' and '-', got %r"
+                     % (invocation["skill"],))
+    if not isinstance(invocation["args"], str):
+        raise _usage(host, "invocation's args is a string, got %r" % (invocation["args"],))
+    return dict(invocation)
+
+
+def _target_command(host, target):
+    """<target>, a target_command, checked: a cost-emission §7 row name, /<name>, or n/a, or null."""
+    if target is not None and not (isinstance(target, str) and (host.state.COMMAND_RE.fullmatch(target)
+                                                                or target == "n/a")):
+        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got %r" % (target,))
+    return target
+
+
+def _emitter(host, call, command):
+    """<command>, the --command of tail <call>, checked to be a command that runs emit-cost: a row of cost-emission
+    §7's table (COST_LABELS), and not one of the two that defer (DEFERRING), which call no emit-cost (§11). None, where
+    a test calls _validate alone, is not checked."""
+    if command is not None and (command not in COST_LABELS or command in DEFERRING):
+        raise _usage(host, "tail %s takes a --command cost-emission §7 gives a row, other than the two that defer "
+                           "(§13), got %s" % (call, command))
+
+
+def _skip_input(host, data, command):
+    """tail skip-cost's input checked (_validate): invocation alone (_invocation), as run-flags §5 takes none but the
+    run's own; its --command runs emit-cost (_emitter)."""
+    _emitter(host, "skip-cost", command)
+    return {"invocation": _invocation(host, data)}
+
+
+def _defer_input(host, data, command):
+    """tail cost-defer's own keys of <data> checked (_validate) for a run of <command>, with their defaults. The
+    --command is one of the two commands cost-emission §13 lets defer (DEFERRING). invocation (_invocation); plugin,
+    the plugin that ships the --command, which session-cost.py's command-namespaces.json, the §2 manifest, must name as
+    shipping it; target_command (_target_command), required, since §11 calls its omission a caller error; epic, the
+    key where the folder is at level epic and null otherwise, as a self-measured entry is keyed (§13.1), that value
+    where absent; and skip, a boolean, false where absent."""
+    if command is not None and command not in DEFERRING:
+        raise _usage(host, "tail cost-defer takes a --command cost-emission §13 lets defer, %s, got %s"
+                     % (" or ".join(DEFERRING), command))
+    invocation = _invocation(host, data)
+    plugin = data["plugin"]
+    if command is not None:
+        sc = host.session_cost()
+        shipped = sc.load_namespace_map(sc.DEFAULT_NAMESPACE_MAP) or {}
+        if not (isinstance(plugin, str) and command[1:] in shipped.get(plugin, ())):
+            raise _usage(host, "plugin is the plugin command-namespaces.json names as shipping %s, got %r"
+                         % (command, plugin))
+    elif not (isinstance(plugin, str) and SLUG_RE.fullmatch(plugin)):
+        raise _usage(host, "plugin is a plugin's name, got %r" % (plugin,))
+    if data["target_command"] is None:
+        raise _usage(host, "target_command is a cost-emission §7 row name, /<name>, or n/a, got None")
+    target = _target_command(host, data["target_command"])
+    epic = data["key"] if data["level"] == "epic" else None
+    if "epic" in data and data["epic"] != epic:
+        raise _usage(host, "epic is the key where the folder is at level epic, and null otherwise (cost-emission "
+                           "§13.1), so %r here, got %r" % (epic, data["epic"]))
+    skip = data.get("skip", False)
+    if not isinstance(skip, bool):
+        raise _usage(host, "skip is true or false, got %r" % (skip,))
+    return {"invocation": invocation, "plugin": plugin, "target_command": target, "epic": epic, "skip": skip}
+
+
+def _relocate_input(host, specs, data, command):
+    """tail cost-relocate's keys of <data> checked (_validate) for a run of <command>, which runs emit-cost
+    (_emitter): key, addressing §1's grammar or null; folder and level, the PRD directory's folder as _placed checks
+    them, folder required; misrooted and misrooted_notice (_flags); and files, a list of the pending files the user
+    chose at cost-emission §9's offer, each absolute or relative to <specs> and named as dev-workflows-cost/
+    pending-*.md directly under realpath(<specs>), its last part unresolved, so that a link there is the call's to
+    refuse; each kept as that path relative to realpath(<specs>), and none named twice."""
+    _emitter(host, "cost-relocate", command)
+    key = data["key"]
+    if key is not None and not (isinstance(key, str) and host.key_re.fullmatch(key)):
+        raise _usage(host, "key is a key of addressing §1's grammar, or null, got %r" % (key,))
+    folder, level = _placed(host, specs, data["folder"], data["level"], "folder", "level", required=True)
+    files = data["files"]
+    if not isinstance(files, list):
+        raise _usage(host, "files is a list, got %r" % (files,))
+    root = os.path.realpath(specs)
+    kept = []
+    for n, f in enumerate(files, 1):
+        if not (isinstance(f, str) and f and "\x00" not in f):
+            raise _usage(host, "file %d of files is a path, got %r" % (n, f))
+        given = os.path.abspath(os.path.join(specs, f))
+        name = os.path.basename(given)
+        rel = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(given)), name), root)
+        if os.path.dirname(rel) != "dev-workflows-cost" or not (name.startswith("pending-") and name.endswith(".md")):
+            raise _usage(host, "file %d of files is a pending file, dev-workflows-cost/pending-*.md under SPECS_PATH, "
+                               "got %r" % (n, f))
+        if rel in kept:
+            raise _usage(host, "file %d of files names %s again" % (n, rel))
+        kept.append(rel)
+    return dict(_flags(host, data), key=key, folder=folder, level=level, files=kept)
 
 
 def _keys(host, obj, what, required, optional):
@@ -938,50 +1070,184 @@ def _edit(text, items, withdrawals):
 
 
 def _cost(ctx, data):
-    """tail cost, part I: cost-emission §11's steps for a run with no §13.1 deferred record. The input's report_only
-    makes the call report-only, its reason superseded, where the reason is not misrooted already (§8). The transcript
-    is resolved in the working directory (resolve_transcript); where none holds the invocation, it prints
-    cost.no-transcript, measures nothing and advances no checkpoint (§1). Else session-cost.py measures (_measure) --
-    a failure there is the error, nothing written -- and, once measured, the entry is built with labels and
-    render_cost_entry, §6.1's warning printed where it holds (_lower_bound), and the entry placed on the ladder
-    (_cost_tiers, _put_cost); on tier 1, the pending files are listed (_pending_files). Last, and in every tier, even
-    where a step after the measurement raised, the checkpoint is written (_checkpoint); one that cannot be is the
-    error. Returns path (the file holding the entry, else null), tier (prd, documentation, security, pending or
-    report-only; null where nothing was measured), entry (its text, the report a report-only run prints; null where
-    nothing was measured), measured, checkpoint (written or not-advanced), pending (on tier 1, each pending file
-    _pending_files lists; else []), failed ({path, error} of each file whose read or write failed) and paths."""
+    """tail cost: cost-emission §11's steps. The input's report_only makes the call report-only, its reason superseded,
+    where the reason is not misrooted already (§8). The transcript is resolved in the working directory
+    (resolve_transcript); where none holds the invocation, it prints cost.no-transcript, measures nothing, advances no
+    checkpoint and leaves the §13.1 deferred file (§1). Else it reads that file (_read_deferred) -- one that is not
+    §13.1's record list is left as it stands, deferred_unreadable, and claims nothing -- and session-cost.py measures
+    (_measure) with one --claim per record, oldest first by ceded_at; a failure there is the error, nothing written.
+    Once measured, this run's entry, the remainder's, is built with labels and render_cost_entry, and so is one entry
+    per claim that matched and whose record has no skip (_replay), §6.1's warning printed for each where it holds
+    (_lower_bound); a skip record's segment is carved out of the remainder and discarded (§13.1). The entries are
+    placed on the ladder together (_cost_tiers, _put_costs), each file written once; where this run's entry landed in
+    tier 1, the pending files are listed (_pending_files). Last, and in every tier, even where a step after the
+    measurement raised, the checkpoint is written (_checkpoint), then the deferred file deleted (§11 step 7): its
+    claims can match no later window. One that cannot be written or deleted is the error. Returns path (the file
+    holding this run's entry, else null), tier (prd, documentation, security, pending or report-only; null where
+    nothing was measured), entry (its text, the report a report-only run prints; null where nothing was measured),
+    measured, checkpoint (written or not-advanced), pending (on tier 1, each pending file _pending_files lists; else
+    []), replayed ({command, ceded_at, entry, path, tier} of each entry a claim built, in claim order), unmatched (the
+    commands of the claims that matched no boundary, which §13.4 reports), deferred_unreadable, failed ({path, error}
+    of each file whose read or write failed) and paths. session-cost.py omits cost_statusline_usd from a window any
+    claim matched (§13.4)."""
     host = ctx["host"]
     if data["report_only"] and ctx["reason"] != "misrooted":
         ctx["report_only"], ctx["reason"] = True, "superseded"
     out = {"report_only": ctx["report_only"], "reason": ctx["reason"], "path": None, "tier": None, "entry": None,
-           "measured": False, "checkpoint": "not-advanced", "pending": [], "failed": [], "paths": []}
+           "measured": False, "checkpoint": "not-advanced", "pending": [], "replayed": [], "unmatched": [],
+           "deferred_unreadable": False, "failed": [], "paths": []}
     cwd, home = os.getcwd(), os.path.expanduser("~")
     found = resolve_transcript(cwd, home, data["invocation"], host)
     if found is None:
         ctx["print"].append(host.lines.fill("cost.no-transcript", {"<cwd-slug>": cwd_slug(cwd)}))
         return out
+    deferred = _deferred_path(home, found["session_id"])
+    held, unreadable = _read_deferred(host, deferred)
+    out["deferred_unreadable"] = unreadable is not None
+    records = sorted((_record(host, obj)[0] for obj in held or []), key=lambda rec: rec["ceded_at"])
     now = host.stamp()
-    result, why = _measure(host, found, home, now)
+    result, why = _measure(host, found, home, now, [rec["command"] for rec in records])
     if why is not None:
         return dict(out, error=why)
     out["measured"] = True
+    errors = []
     try:
+        claims = _pair([rec["command"] for rec in records], result)
+        out["unmatched"] = list(result.get("unmatched_claims") or [])
         prd = prd_dir(ctx["specs"], data["folder"], data["level"])
         prd = prd if prd is not None and os.path.isdir(prd) else None
         pair = labels(ctx["command"], data["phase"], data["role"], data, ctx["specs"], host)
         fields = _cost_fields(host, data, result, pair, now, prd, data["entry_command"] or ctx["command"])
         out["entry"] = render_cost_entry(fields, result["models"])
         ctx["print"].extend(_lower_bound(host, result["models"]))
-        out.update(_put_cost(ctx, _cost_tiers(ctx, ctx["command"], data, prd, found["sid8"], now[:10]), fields["prd"],
-                             fields["id"], out["entry"], found["sid8"]))
+        placements = [{"tiers": _cost_tiers(ctx, ctx["command"], data, prd, found["sid8"], now[:10]),
+                       "prd_key": fields["prd"], "eid": fields["id"], "text": out["entry"]}]
+        replayed = []
+        for rec, claim in zip(records, claims):
+            if claim is None or rec["skip"]:  # unmatched, or carved out and discarded (§13.1's skip)
+                continue
+            placement = _replay(ctx, rec, claim, found["sid8"])
+            ctx["print"].extend(_lower_bound(host, claim["models"]))
+            placements.append(placement)
+            replayed.append({"command": rec["command"], "ceded_at": rec["ceded_at"], "entry": placement["text"]})
+        placed, out["failed"], out["paths"] = _put_costs(ctx, placements, found["sid8"])
+        out.update(placed[0])
+        out["replayed"] = [dict(r, **p) for r, p in zip(replayed, placed[1:])]
         if out["tier"] == "prd":
             out["pending"] = _pending_files(ctx, found["sid8"])
-    finally:  # §3: the checkpoint advances in every tier once measured
+    finally:  # §3: the checkpoint advances in every tier once measured; §11 step 7: then the deferred file goes
         wrote = _checkpoint(home, found["session_id"], result["new_checkpoint"])
         out["checkpoint"] = "written" if wrote["ok"] else "not-advanced"
         if not wrote["ok"]:
-            out["error"] = "the cost checkpoint was not written: %s" % wrote["error"]
+            errors.append("the cost checkpoint was not written: %s" % wrote["error"])
+        if held is not None:
+            gone = _write_local(deferred, "", "delete")
+            if not gone["ok"]:
+                errors.append("the deferred cost file was not deleted: %s" % gone["error"])
+        if errors:
+            out["error"] = "; ".join(errors)
     return out
+
+
+def _deferred_path(home, session_id):
+    """cost-emission §13.1's deferred file of session <session_id>, under <home>."""
+    return os.path.join(home, ".claude", "dev-workflows", "cost-state", "deferred-%s.json" % session_id)
+
+
+def _read_deferred(host, path):
+    """cost-emission §13.1's deferred file at <path>: (its records, as JSON holds them, None) where it is §13.1's
+    record list -- a JSON array in UTF-8, each element a record _record takes; (None, None) where no file stands there;
+    else (None, why): a link, a file that cannot be read, or not such a list. A file that is not the list is never
+    written over (§13.1: "never overwrite an existing one")."""
+    if os.path.islink(path):
+        return None, "a link, not a file: %s" % path
+    try:
+        with open(path, "rb") as fh:
+            raw = fh.read()
+    except FileNotFoundError:
+        return None, None
+    except OSError as e:
+        return None, "%s: %s" % (e.strerror or type(e).__name__, path)
+    try:
+        held = json.loads(raw.decode("utf-8"))
+    except ValueError:  # UnicodeDecodeError among them
+        return None, "not JSON in UTF-8: %s" % path
+    if not isinstance(held, list):
+        return None, "not a JSON array: %s" % path
+    for n, obj in enumerate(held, 1):
+        why = _record(host, obj)[1]
+        if why is not None:
+            return None, "record %d %s: %s" % (n, why, path)
+    return held, None
+
+
+def _record(host, obj):
+    """One cost-emission §13.1 record, <obj>: (its fields, None), each field the replay reads checked by its shape,
+    else (None, why). command, one of DEFERRING; ceded_at, a UTC instant as STAMP writes it (state.STARTED_RE), which
+    the entry takes for its date and id; plugin_version (VERSION_RE); key and epic, each a key of addressing §1's
+    grammar or null; target_command (_target_command's shape); folder, a path or null, and level, one of LEVELS or
+    null; and skip, a boolean. Every one but command, ceded_at and plugin_version may be absent: null where absent, and
+    skip false, as §13.1 says of skip -- so a record written by hand to §13.1's example, which holds no folder and no
+    level, is one. Any other field (plugin, phase, role, source) is carried and never read: §7 resolves the labels from
+    target_command, and the ladder reads SPECS_PATH, never source (PD7)."""
+    if not isinstance(obj, dict):
+        return None, "is not an object"
+    rec = {k: obj.get(k) for k in ("command", "ceded_at", "plugin_version", "key", "epic", "target_command", "folder",
+                                    "level")}
+    rec["skip"] = obj.get("skip", False)
+    key_ok = (lambda v: v is None or (isinstance(v, str) and host.key_re.fullmatch(v)))
+    for k, ok in (("command", rec["command"] in DEFERRING),
+                  ("ceded_at", isinstance(rec["ceded_at"], str) and host.state.STARTED_RE.fullmatch(rec["ceded_at"])),
+                  ("plugin_version", isinstance(rec["plugin_version"], str)
+                   and VERSION_RE.fullmatch(rec["plugin_version"])),
+                  ("key", key_ok(rec["key"])), ("epic", key_ok(rec["epic"])),
+                  ("target_command", rec["target_command"] is None or rec["target_command"] == "n/a"
+                   or (isinstance(rec["target_command"], str)
+                       and host.state.COMMAND_RE.fullmatch(rec["target_command"]))),
+                  ("folder", rec["folder"] is None or (isinstance(rec["folder"], str) and rec["folder"]
+                                                       and "\x00" not in rec["folder"])),
+                  ("level", rec["level"] is None or rec["level"] in LEVELS),
+                  ("skip", isinstance(rec["skip"], bool))):
+        if not ok:
+            return None, "holds no %s of §13.1's shape" % k
+    return rec, None
+
+
+def _pair(names, result):
+    """Each of <names>, the commands claimed in order, paired with its row of <result>'s claims, None where it matched
+    no boundary. session-cost.py matches by name, scanning forward from the last match (match_claims), so its rows
+    keep the claims' order, and a name it left unmatched leaves every later claim of that name unmatched too: the
+    first row whose command is the name is that claim's. [] where no name was claimed."""
+    rows, out, j = result.get("claims") or [], [], 0
+    for name in names:
+        if j < len(rows) and rows[j]["command"] == name:
+            out.append(rows[j])
+            j += 1
+        else:
+            out.append(None)
+    return out
+
+
+def _replay(ctx, rec, claim, sid8):
+    """The placement of the entry §13.3 builds for <rec>, a §13.1 record whose claim matched, from <claim>, its
+    segment: {tiers, prd_key, eid, text}. The record's own fields build it, never this run's: its command and
+    plugin_version; its labels resolved from its target_command through §7 (labels); its date and id from ceded_at;
+    its key, epic, folder and level, the folder taken where it lies under specifications/ (_contained) -- else, and
+    where the record holds none, the entry has no folder and no level, and goes to tier 2's pending (PD6) -- and its
+    target through the ladder from those (_cost_tiers)."""
+    host, specs = ctx["host"], ctx["specs"]
+    folder, level = rec["folder"], rec["level"]
+    usable = specs and folder is not None and level is not None and _contained(specs, folder, level)[1] is None
+    folder, level = (_contained(specs, folder, level)[0], level) if usable else (None, None)
+    data = {"key": rec["key"], "folder": folder, "level": level, "plugin_version": rec["plugin_version"],
+            "target_command": rec["target_command"], "run_role": None, "docs_repo_slug": None, "repo_slug": None}
+    prd = prd_dir(specs, folder, level)
+    prd = prd if prd is not None and os.path.isdir(prd) else None
+    pair = labels(rec["command"], INFERRED, INFERRED, data, specs, host)
+    fields = dict(_cost_fields(host, data, dict(claim, cost_statusline_usd=None), pair, rec["ceded_at"], prd,
+                               rec["command"]), epic=rec["epic"])
+    return {"tiers": _cost_tiers(ctx, rec["command"], data, prd, sid8, rec["ceded_at"][:10]), "prd_key": fields["prd"],
+            "eid": fields["id"], "text": render_cost_entry(fields, claim["models"])}
 
 
 def cwd_slug(cwd):
@@ -1134,18 +1400,35 @@ def _invokes(obj, invocation, sc):
     return False
 
 
-def _measure(host, found, home, now):
-    """session-cost.py (cost-emission §2), host.here's, run by the interpreter running this, as a subprocess with no
-    stdin, on <found>'s transcript and subagents directory, with the price table (_prices), this session's checkpoint
-    and status-line snapshot under <home>/.claude/dev-workflows/, and <now> as --now-ts, within MEASURE_TIMEOUT
-    seconds: (its JSON, None), or (None, why) where it could not run, did not finish, exited non-zero, or printed no
-    JSON of the shape tail cost reads (_measured)."""
+def _measure(host, found, home, now, claims=()):
+    """session-cost.py (cost-emission §2), run by _session_cost on <found>'s transcript and subagents directory, with
+    the price table (_prices), this session's checkpoint and status-line snapshot under <home>/.claude/dev-workflows/,
+    <now> as --now-ts, and one --claim per command of <claims>, in order (§13.3): (its JSON, None), or (None, why)
+    where it could not run, did not finish, exited non-zero, or printed no JSON of the shape tail cost reads
+    (_measured)."""
     sid = found["session_id"]
     local = os.path.join(home, ".claude", "dev-workflows")
-    argv = [sys.executable, os.path.join(host.here, "session-cost.py"), "--transcript", found["main"],
-            "--subagents-dir", found["subagents"], "--prices", _prices(host),
+    args = ["--transcript", found["main"], "--subagents-dir", found["subagents"], "--prices", _prices(host),
             "--checkpoint", os.path.join(local, "cost-state", sid + ".json"),
             "--snapshot", os.path.join(local, "cost-snapshots", sid + ".json"), "--now-ts", now]
+    for name in claims:
+        args += ["--claim", name]
+    stdout, why = _session_cost(host, args)
+    if why is not None:
+        return None, why
+    try:
+        result = json.loads(stdout.decode("utf-8"))
+    except ValueError:
+        return None, "session-cost.py printed no JSON object"
+    why = _measured(result, list(claims))
+    return (None, "session-cost.py's output " + why) if why else (result, None)
+
+
+def _session_cost(host, args):
+    """session-cost.py, host.here's, run by the interpreter running this, as a subprocess with no stdin, with <args>,
+    within MEASURE_TIMEOUT seconds: (its stdout, None), or (None, why) where it could not run, did not finish or exited
+    non-zero, why naming the first line it wrote on stderr."""
+    argv = [sys.executable, os.path.join(host.here, "session-cost.py")] + list(args)
     try:
         r = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            timeout=MEASURE_TIMEOUT)
@@ -1156,12 +1439,7 @@ def _measure(host, found, home, now):
     if r.returncode != 0:
         said = r.stderr.decode("utf-8", "replace").strip().splitlines()
         return None, "session-cost.py exited %d%s" % (r.returncode, ": " + " ".join(said[0].split()) if said else "")
-    try:
-        result = json.loads(r.stdout.decode("utf-8"))
-    except ValueError:
-        return None, "session-cost.py printed no JSON object"
-    why = _measured(result)
-    return (None, "session-cost.py's output " + why) if why else (result, None)
+    return r.stdout, None
 
 
 def _prices(host):
@@ -1183,24 +1461,18 @@ def _finite(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def _measured(result):
-    """Why <result> is not session-cost.py's §2 JSON as tail cost reads it, else None: models, a list of objects each
-    holding model (a string), cost_usd (a finite number, or null with a note, as §6 says a null row carries), the four
-    token counts (finite numbers), and, where present, note (a string) and modifiers (a list of strings);
-    cost_computed_usd, duration_s and compactions, finite numbers; cost_statusline_usd, a finite number or null; and
-    new_checkpoint, an object."""
+def _measured(result, claims=()):
+    """Why <result> is not session-cost.py's §2 JSON as tail cost reads it, else None: models (_rows_why);
+    cost_computed_usd, duration_s and compactions, finite numbers; cost_statusline_usd, a finite number or null;
+    new_checkpoint, an object; and, where <claims>, the commands claimed in order, are not empty, claims, a list of
+    objects each holding command (a string), models, cost_computed_usd, duration_s and compactions as above, and
+    unmatched_claims, a list of strings, the two accounting for <claims> as _pair pairs them: each row paired, and the
+    commands left unpaired unmatched_claims, in order."""
     if not isinstance(result, dict):
         return "is not an object"
-    models = result.get("models")
-    if not isinstance(models, list):
-        return "lacks models, a list"
-    for n, m in enumerate(models, 1):
-        if not (isinstance(m, dict) and isinstance(m.get("model"), str) and all(_finite(m.get(k)) for k in COST_TOKENS)
-                and (m.get("note") is None or isinstance(m["note"], str))
-                and (_finite(m.get("cost_usd")) or (m.get("cost_usd") is None and isinstance(m.get("note"), str)))
-                and (m.get("modifiers") is None or (isinstance(m["modifiers"], list)
-                                                    and all(isinstance(x, str) for x in m["modifiers"])))):
-            return "holds models row %d, not a model's row whose null cost carries its note" % n
+    why = _rows_why(result.get("models"), "models")
+    if why is not None:
+        return why
     for k in ("cost_computed_usd", "duration_s", "compactions"):
         if not _finite(result.get(k)):
             return "lacks %s, a finite number" % k
@@ -1208,6 +1480,39 @@ def _measured(result):
         return "holds a cost_statusline_usd that is neither a finite number nor null"
     if not isinstance(result.get("new_checkpoint"), dict):
         return "lacks new_checkpoint, an object"
+    if not claims:
+        return None
+    rows, lost = result.get("claims"), result.get("unmatched_claims")
+    if not isinstance(rows, list) or not isinstance(lost, list) or not all(isinstance(x, str) for x in lost):
+        return "lacks claims and unmatched_claims, two lists"
+    for n, row in enumerate(rows, 1):
+        if not (isinstance(row, dict) and isinstance(row.get("command"), str)):
+            return "holds claims row %d, not a claim's row" % n
+        why = _rows_why(row.get("models"), "claims row %d's models" % n)
+        if why is not None:
+            return why
+        for k in ("cost_computed_usd", "duration_s", "compactions"):
+            if not _finite(row.get(k)):
+                return "holds claims row %d, lacking %s, a finite number" % (n, k)
+    paired = _pair(claims, result)
+    if sum(c is not None for c in paired) != len(rows) or [n for n, c in zip(claims, paired) if c is None] != lost:
+        return "holds claims and unmatched_claims that do not account for the claims passed"
+    return None
+
+
+def _rows_why(models, what):
+    """Why <models>, named <what>, is not session-cost.py's list of model rows, else None: a list of objects each
+    holding model (a string), cost_usd (a finite number, or null with a note, as §6 says a null row carries), the four
+    token counts (finite numbers), and, where present, note (a string) and modifiers (a list of strings)."""
+    if not isinstance(models, list):
+        return "lacks %s, a list" % what
+    for n, m in enumerate(models, 1):
+        if not (isinstance(m, dict) and isinstance(m.get("model"), str) and all(_finite(m.get(k)) for k in COST_TOKENS)
+                and (m.get("note") is None or isinstance(m["note"], str))
+                and (_finite(m.get("cost_usd")) or (m.get("cost_usd") is None and isinstance(m.get("note"), str)))
+                and (m.get("modifiers") is None or (isinstance(m["modifiers"], list)
+                                                    and all(isinstance(x, str) for x in m["modifiers"])))):
+            return "holds %s row %d, not a model's row whose null cost carries its note" % (what, n)
     return None
 
 
@@ -1279,13 +1584,19 @@ def _cost_fields(host, data, result, pair, now, prd, command):
     data's plugin_version; and <result>'s duration_s, cost_computed_usd, cost_statusline_usd and compactions. Nothing
     is read off the --command, so a replay passes its record's own command."""
     key, level = data["key"], data["level"]
-    carried = host.carrier(prd) if prd is not None else None
-    prd_key = carried[1] if carried else key if level in ("brd", "prd") else None
+    prd_key = _prd_key(host, prd, key, level)
     return {"id": "%s-%s-%s" % (key or prd_key or "NOKEY", command.split(" ")[0][1:], now), "date": now,
             "command": command, "phase": pair[0], "role": pair[1], "prd": prd_key or "n/a",
             "epic": key if level == "epic" else None, "plugin_version": data["plugin_version"],
             "duration_s": result["duration_s"], "cost_computed_usd": result["cost_computed_usd"],
             "cost_statusline_usd": result["cost_statusline_usd"], "compactions": result["compactions"]}
+
+
+def _prd_key(host, prd, key, level):
+    """The PRD key of an entry, or of a cost file's frontmatter: the key the carrier of <prd>, the standing PRD dir,
+    holds (host.carrier), else <key> where its folder is at <level> brd or prd, else None."""
+    carried = host.carrier(prd) if prd is not None else None
+    return carried[1] if carried else key if level in ("brd", "prd") else None
 
 
 def render_cost_entry(fields, models):
@@ -1376,36 +1687,62 @@ def _cost_tiers(ctx, row, data, prd, sid8, day):
     return tiers
 
 
-def _put_cost(ctx, tiers, prd_key, eid, text, sid8):
-    """The entry <text>, its id <eid>, appended to the first file of <tiers> (_cost_tiers) that takes it, through
-    _write_entry, in the file's own line ends and one blank line after what it holds -- the file created, §6's
-    frontmatter first, where none stands or it is empty: type dev-workflows-cost, prd (<prd_key> in tier 1, n/a in
-    every other), and session <sid8>. A file that is a link, or that cannot be read or written, gives way to the next;
-    past the last, and on a report-only call, the entry is in the report alone. Returns path, tier, failed ({path,
-    error} of each file that failed) and paths."""
-    failed = []
-    out = {"path": None, "tier": "report-only", "failed": failed, "paths": []}
+def _put_costs(ctx, placements, sid8):
+    """The entries of <placements>, each {tiers (_cost_tiers), prd_key, eid, text}, in order, each appended to the
+    first file of its tiers that takes it, through _write_entry -- every entry bound for one file in one write, in the
+    file's own line ends (_cost_body), the file created where none stands. It goes tier by tier, in §8's order
+    (TIER_ORDER): each round writes the files of its tier that entries are bound for next, and an entry whose file
+    fails falls to its next file, of a later tier, which a later round takes; a file is of one tier, so none is written
+    twice. A file that is a link, or that cannot be read or written, gives way, for every entry bound for it, to each
+    one's next file; past the last, and on a report-only call, an entry is in the report alone. Returns
+    ([{path, tier} of each placement: path null and tier report-only where none took it], failed ({path, error} of
+    each file that failed), paths (each file written))."""
+    placed = [{"path": None, "tier": "report-only"} for _ in placements]
+    failed, paths = [], []
     if ctx["report_only"]:
-        return out
-    for tier, rel in tiers:
-        path = _target(ctx, rel)[0]
-        cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, rel)
-        if why is not None:
+        return placed, failed, paths
+    gone, left = set(), list(range(len(placements)))
+    for level in TIER_ORDER:  # an entry's tiers run in this order, so each waits for the round of its next file
+        groups = {}  # (tier, rel) -> the placements bound for it, in order
+        for i in left:
+            bound = next(((tier, rel) for tier, rel in placements[i]["tiers"] if rel not in gone), None)
+            if bound is not None and bound[0] == level:
+                groups.setdefault(bound, []).append(i)
+        for (tier, rel), idx in groups.items():
+            path = _target(ctx, rel)[0]
+            cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, rel)
+            if why is None:
+                ids = tuple(placements[i]["eid"] for i in idx)
+                body = _cost_body(cur, [placements[i]["text"] for i in idx],
+                                  placements[idx[0]]["prd_key"] if tier == "prd" else None, sid8)
+                wrote = _write_entry(ctx, rel, ids[0] if len(ids) == 1 else ids, body,
+                                     "create" if cur is None else "append")
+                if wrote["ok"]:
+                    for i in idx:
+                        placed[i] = {"path": wrote["path"], "tier": tier}
+                        left.remove(i)
+                    paths.append(wrote["path"])
+                    continue
+                path, why = wrote["path"], wrote["error"]
             failed.append({"path": path, "error": why})
-            continue
-        norm = (cur or "").replace("\r\n", "\n")
-        if not norm:  # no file, or an empty one: §6's frontmatter first
-            body = "---\ntype: dev-workflows-cost\nprd: %s\nsession: %s\n---\n\n%s" % (
-                prd_key if tier == "prd" else "n/a", sid8, text)
-        else:  # one blank line between what the file holds and the entry
-            body = ("" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n") + text
-        if cur and "\r\n" in cur:  # appended in the file's own line ends
-            body = body.replace("\n", "\r\n")
-        wrote = _write_entry(ctx, rel, eid, body, "create" if cur is None else "append")
-        if wrote["ok"]:
-            return dict(out, path=wrote["path"], tier=tier, paths=[wrote["path"]])
-        failed.append({"path": wrote["path"], "error": wrote["error"]})
-    return out
+            gone.add(rel)
+    return placed, failed, paths
+
+
+def _cost_body(cur, texts, prd_key, sid8):
+    """What is appended to a cost file whose text is <cur> (None: no file there): the entries <texts>, one blank line
+    between each and one between what the file holds and the first -- §6's frontmatter first where the file holds
+    nothing: type dev-workflows-cost, prd (<prd_key>, n/a where it is None) and session <sid8> -- in the file's own
+    line ends, CRLF where it holds one."""
+    norm = (cur or "").replace("\r\n", "\n")
+    entries = "\n".join(texts)
+    if not norm:  # no file, or an empty one: §6's frontmatter first
+        body = "---\ntype: dev-workflows-cost\nprd: %s\nsession: %s\n---\n\n%s" % (prd_key or "n/a", sid8, entries)
+    else:  # one blank line between what the file holds and the entries
+        body = ("" if norm.endswith("\n\n") else "\n" if norm.endswith("\n") else "\n\n") + entries
+    if cur and "\r\n" in cur:  # appended in the file's own line ends
+        body = body.replace("\n", "\r\n")
+    return body
 
 
 def _pending_files(ctx, sid8):
@@ -1486,7 +1823,205 @@ def _checkpoint(home, session_id, new):
                         json.dumps(new), "replace")
 
 
-_RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups, "cost": _cost}
+def _skip_cost(ctx, data):
+    """tail skip-cost: run-flags §5's entry point, under --skip-costs. The transcript is resolved in the working
+    directory (resolve_transcript); where none holds the invocation it prints flags.no-transcript and, as §5 step 1
+    says, skips steps 2 and 3: no checkpoint, and the deferred file left. Else session-cost.py advances the checkpoint
+    and nothing else (_advance) -- a failure there is the error -- and every record of the §13.1 deferred file is
+    dropped, flags.dropped printed once for each, then the file deleted; a file that is not §13.1's record list
+    (_read_deferred) prints flags.unreadable once and is deleted all the same. Nothing is written into SPECS_PATH,
+    report-only or not (§5 step 4). A deferred file that cannot be deleted is the error. Returns checkpoint (written or
+    not-advanced), dropped (each record's command), deferred_unreadable, and paths, always []."""
+    host = ctx["host"]
+    out = {"checkpoint": "not-advanced", "dropped": [], "deferred_unreadable": False, "paths": []}
+    cwd, home = os.getcwd(), os.path.expanduser("~")
+    found = resolve_transcript(cwd, home, data["invocation"], host)
+    if found is None:
+        ctx["print"].append(host.lines.fill("flags.no-transcript", {}))
+        return out
+    errors = []
+    why = _advance(host, found, home, host.stamp())
+    if why is None:
+        out["checkpoint"] = "written"
+    else:
+        errors.append(why)
+    deferred = _deferred_path(home, found["session_id"])
+    held, unreadable = _read_deferred(host, deferred)
+    if unreadable is not None:
+        ctx["print"].append(host.lines.fill("flags.unreadable", {}))
+        out["deferred_unreadable"] = True
+    for obj in held or []:
+        ctx["print"].append(host.lines.fill("flags.dropped", {"<command>": obj["command"]}))
+        out["dropped"].append(obj["command"])
+    if held is not None or unreadable is not None:
+        gone = _write_local(deferred, "", "delete")
+        if not gone["ok"]:
+            errors.append("the deferred cost file was not deleted: %s" % gone["error"])
+    if errors:
+        out["error"] = "; ".join(errors)
+    return out
+
+
+def _advance(host, found, home, now):
+    """run-flags §5 step 2: session-cost.py --advance-only on <found>'s transcript and subagents directory, with this
+    session's checkpoint and status-line snapshot under <home>/.claude/dev-workflows/ and <now> as --now-ts, which
+    writes the checkpoint itself and prices nothing. None, else why it failed (_session_cost)."""
+    sid = found["session_id"]
+    local = os.path.join(home, ".claude", "dev-workflows")
+    return _session_cost(host, ["--transcript", found["main"], "--subagents-dir", found["subagents"],
+                                "--checkpoint", os.path.join(local, "cost-state", sid + ".json"),
+                                "--snapshot", os.path.join(local, "cost-snapshots", sid + ".json"),
+                                "--now-ts", now, "--advance-only"])[1]
+
+
+def _cost_defer(ctx, data):
+    """tail cost-defer: cost-emission §13.1's record of a run that cedes the session, written by the ceding run before
+    its terminal commit-artifacts. The transcript is resolved in the working directory (resolve_transcript), since its
+    session id names the deferred file; where none holds the invocation, nothing is written and that is the error. The
+    record -- command (the --command), plugin, phase and role (both inferred), target_command, key, epic, folder (its
+    real path) and level, source, plugin_version, ceded_at (UTC now) and skip -- is appended to the file's list
+    through _write_local, the file created with a list of the one record where none stands. A file that is not §13.1's
+    record list (_read_deferred) is never written: it is left as it stands, and that is the error. The file lies
+    outside the repository, so report-only writes it all the same. Returns path (the deferred file, null where no
+    transcript named it) and record (null likewise)."""
+    host = ctx["host"]
+    cwd, home = os.getcwd(), os.path.expanduser("~")
+    found = resolve_transcript(cwd, home, data["invocation"], host)
+    if found is None:
+        return {"path": None, "record": None,
+                "error": "no transcript under ~/.claude/projects/%s/ holds this run's invocation, so no session id "
+                         "names its deferred file; no record written" % cwd_slug(cwd)}
+    path = _deferred_path(home, found["session_id"])
+    record = {"command": ctx["command"], "plugin": data["plugin"], "phase": INFERRED, "role": INFERRED,
+              "target_command": data["target_command"], "key": data["key"], "epic": data["epic"],
+              "folder": data["folder"], "level": data["level"], "source": data["source"],
+              "plugin_version": data["plugin_version"], "ceded_at": host.stamp(), "skip": data["skip"]}
+    out = {"path": path, "record": record}
+    held, why = _read_deferred(host, path)
+    if why is not None:  # never overwritten (cost-emission §13.1)
+        return dict(out, error="the deferred cost file is not cost-emission §13.1's record list, and is left as it "
+                               "stands: %s" % why)
+    wrote = _write_local(path, json.dumps((held or []) + [record], indent=2) + "\n", "replace")
+    return out if wrote["ok"] else dict(out, error=wrote["error"])
+
+
+def _cost_relocate(ctx, data):
+    """tail cost-relocate: cost-emission §9's relocation of the pending files the user chose, into the PRD directory
+    of the folder the run resolved (prd_dir). Each file's entries (_pending_entries) are appended to
+    <PRD-dir>/dev-workflows/cost/<its session>.md, its session the one its frontmatter names -- the files bound for
+    one cost file in one write, created where none stands with §6's frontmatter, its prd the PRD directory's key
+    (_prd_key) -- and each file is then deleted, through _write_entry: moved, never copied. An entry whose id the cost
+    file holds already is not appended again, so a retry after a delete that failed moves nothing twice. A file that
+    is a link or cannot be read, that holds no entry or no session, or whose cost file cannot be read or written, is
+    kept, as one that could not be deleted is; report-only, every file is kept and nothing written. It records no
+    member. Returns relocated ({file, path, entries, skipped} of each file moved and deleted: path its cost file,
+    entries the number appended, skipped the ids already there), kept ({file, error} of each file left in place),
+    paths (each cost file written and each pending file deleted) and error (the kept files' errors, joined by "; ",
+    else null)."""
+    host = ctx["host"]
+    out = {"relocated": [], "kept": [], "paths": []}
+    files = [(_target(ctx, rel)[0], rel) for rel in data["files"]]
+    prd = prd_dir(ctx["specs"], data["folder"], data["level"])
+    if ctx["report_only"] or not os.path.isdir(prd):
+        why = "report-only (%s)" % ctx["reason"] if ctx["report_only"] else "no PRD directory there: %s" % prd
+        out["kept"] = [{"file": f, "error": why} for f, _ in files]
+    else:
+        root, prd_key = os.path.realpath(ctx["specs"]), _prd_key(host, prd, data["key"], data["level"])
+        groups = {}  # (cost file, session) -> [(file, rel, entries)]
+        for f, rel in files:
+            text, why = (None, "a link, not a file: %s" % f) if os.path.islink(f) else _read(ctx, rel)
+            session, entries = (None, None) if why is not None else _pending_entries(text, f)
+            if why is None and session is None:
+                why = entries  # _pending_entries' why
+            if why is not None:
+                out["kept"].append({"file": f, "error": why})
+                continue
+            target = os.path.relpath(os.path.join(prd, "dev-workflows", "cost", session + ".md"), root)
+            groups.setdefault((target, session), []).append((f, rel, entries))
+        for (target, session), members in groups.items():
+            _relocate_group(ctx, out, target, session, prd_key, members)
+    if out["kept"]:
+        out["error"] = "; ".join(k["error"] for k in out["kept"])
+    return out
+
+
+def _relocate_group(ctx, out, target, session, prd_key, members):
+    """The pending files <members> ([(file, rel, entries)]), every one bound for cost file <target> of <session>,
+    relocated as _cost_relocate says, into <out>."""
+    path = _target(ctx, target)[0]
+    cur, why = (None, "a link, not a file: %s" % path) if os.path.islink(path) else _read(ctx, target)
+    moved = []  # (file, rel, its ids, appended, skipped)
+    if why is None:
+        held = {e.get("id") for e in _cost_entries(cur or "")}
+        new, ids = [], []
+        for f, rel, entries in members:
+            mine, skipped, n = tuple(eid for _, eid in entries), [], 0
+            for text, eid in entries:
+                if eid is not None and eid in held:  # appended already, by a move whose delete failed
+                    skipped.append(eid)
+                    continue
+                if eid is not None:
+                    held.add(eid)
+                new.append(text)
+                ids.append(eid)
+                n += 1
+            moved.append((f, rel, mine, n, skipped))
+        if new:
+            wrote = _write_entry(ctx, target, tuple(ids), _cost_body(cur, new, prd_key, session),
+                                 "create" if cur is None else "append")
+            if wrote["ok"]:
+                out["paths"].append(wrote["path"])
+            else:
+                path, why = wrote["path"], wrote["error"]
+    if why is not None:
+        out["kept"].extend({"file": f, "error": "its cost file %s failed: %s" % (path, why)} for f, _, _ in members)
+        return
+    for f, rel, mine, n, skipped in moved:
+        gone = _write_entry(ctx, rel, mine, "", "delete")
+        if gone["ok"]:
+            out["relocated"].append({"file": f, "path": path, "entries": n, "skipped": skipped})
+            out["paths"].append(gone["path"])
+        else:
+            out["kept"].append({"file": f, "error": "its entries are in %s, and it could not be deleted: %s"
+                                                    % (path, gone["error"])})
+
+
+def _pending_entries(text, name):
+    """(session, [(entry, its id)]) of pending file <name>'s <text>: session, the one its frontmatter names, a session
+    id's shape (SESSION_RE); and each entry, from its header (COST_HEAD_RE) to the next, its blank lines after it
+    dropped, its line ends made LF, with the id its yaml block holds (_cost_entries), else None. (None, why) where the
+    file opens with no frontmatter naming a session, holds text other than blank lines between its frontmatter and its
+    first entry, or holds no entry: nothing of it is moved, so nothing is lost when it is deleted."""
+    session = _front_field(text, "session")
+    if session is None or not SESSION_RE.fullmatch(session):
+        return None, "names no session in its frontmatter: %s" % name
+    rows = text.replace("\r\n", "\n").split("\n")
+    close = next((i for i, row in enumerate(rows) if i > 0 and row == "---"), None)
+    if close is None:
+        return None, "holds a frontmatter that never closes: %s" % name
+    entries, cur = [], None
+    for row in rows[close + 1:]:
+        if COST_HEAD_RE.match(row):
+            cur = [row]
+            entries.append(cur)
+        elif cur is not None:
+            cur.append(row)
+        elif row.strip():
+            return None, "holds text before its first entry: %s" % name
+    if not entries:
+        return None, "holds no cost entry: %s" % name
+    out = []
+    for e in entries:
+        while e and not e[-1].strip():
+            e.pop()
+        chunk = "\n".join(e) + "\n"
+        found = _cost_entries(chunk)
+        out.append((chunk, found[0].get("id") if found else None))
+    return session, out
+
+
+_RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _followups, "cost": _cost,
+        "skip-cost": _skip_cost, "cost-defer": _cost_defer, "cost-relocate": _cost_relocate}
 
 
 def _apply(target, text, mode):
@@ -1545,7 +2080,9 @@ def _write_entry(ctx, path, entry_id, text, mode):
     """The seam (TAIL-G1 §6.7): every write into the specs repository. <path>, absolute or relative to ctx's specs,
     is written by <mode>, as _apply takes it; <entry_id> names the entry written, a tuple of ids where it writes
     several entries -- tail followups' are the lines it placed or ticked, as the file now holds them, even where it
-    replaces the file whole to put them in -- and None for a whole file that holds no entries.
+    replaces the file whole to put them in; tail cost's, the ids of the entries it appends to one file; tail
+    cost-relocate's, the ids it appends, and on a delete the ids the pending file held -- and None for a whole file
+    that holds no entries.
     MIDRUN-LATEWRITE's record of which run wrote which entry belongs here; TAIL-G1 records nothing per entry. Refused,
     nothing written, where the call is report-only, where SPECS_PATH is unset, where <path>'s real path, every symlink
     on it followed, is not under SPECS_PATH's, or, by _apply, where UTF-8 cannot write <text>. {ok, path, error}, path
@@ -1575,9 +2112,9 @@ def _target(ctx, path):
 
 
 def _write_local(path, text, mode):
-    """The writer of every file under ~/.claude/ but the run's state record, which the state module writes -- the cost
-    checkpoint and the deferred-cost file, outside every repository: <path>, absolute, written by <mode>, as _apply
-    takes it. Refused, nothing written, where its real path is not under ~/.claude/'s, or, by _apply, where UTF-8
+    """The writer of every file this module writes under ~/.claude/ -- the cost checkpoint and the deferred-cost file,
+    outside every repository; the run's state record is the state module's to write, and tail skip-cost's checkpoint
+    session-cost.py --advance-only's: <path>, absolute, written by <mode>, as _apply takes it. Refused, nothing written, where its real path is not under ~/.claude/'s, or, by _apply, where UTF-8
     cannot write <text>. {ok, path, error}."""
     if mode not in MODES:
         raise ValueError("_write_local: mode %r" % (mode,))

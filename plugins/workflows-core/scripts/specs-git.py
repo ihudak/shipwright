@@ -36,6 +36,9 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --specs "<value>" tail followups --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --specs "<value>" tail cost --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail skip-cost --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost-defer --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost-relocate --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --selftest [--group <name>]...
 
 redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
@@ -91,13 +94,21 @@ in the item's own folder, else unit_folder, else folder, after the last line tha
 "## " line, or after the file's last such line where it has none, and the item's note at the end, as a section of its
 own, skipping an item whose "- [ ] " line the file already holds open; ticks each withdrawal's open line in place; and
 writes each file once, a file it cannot read or write failing alone. Given withdrawals and no item, it records no
-member. tail cost is cost-emission's emit-cost for a run with no deferred record, its --command a row of that
-reference's §7 table: it resolves this run's transcript in the working directory by that reference's §1, printing one
-line and measuring nothing where none holds the run's invocation; else it runs session-cost.py on it, a run of it that
-fails being the error, with nothing written; and, once measured, builds the entry from the labels the run passes or
-that reference's §7 inference, walks that reference's §8 ladder, a file that is a link or that it cannot read or
-write giving way to the next, and writes the cost checkpoint under ~/.claude/ in every tier, through the tail
-module's _write_local.
+member. tail cost is cost-emission's emit-cost, its --command a row of that reference's §7 table other than the two
+commands that defer: it resolves this run's transcript in the working directory by that reference's §1, printing one
+line and measuring nothing where none holds the run's invocation; else it reads that reference's §13.1 deferred file
+and runs session-cost.py on the transcript with one --claim per record, a run of it that fails being the error, with
+nothing written; and, once measured, builds this run's entry from the labels the run passes or that reference's §7
+inference, and one entry per claim that matched and whose record carries no skip from that record's own fields,
+walks that reference's §8 ladder with them, a file that is a link or that it cannot read or write giving way to the
+next and each file written once, and writes the cost checkpoint under ~/.claude/ in every tier, through the tail
+module's _write_local, then deletes the deferred file; a deferred file that is not §13.1's record list is left as it
+stands, and claims nothing. tail cost-defer writes that record, for one of the two commands that defer, appending it
+to the deferred file through _write_local and never writing over a file that is not the record list. tail skip-cost is
+run-flags' skip-cost: session-cost.py --advance-only advances the checkpoint, writing it itself, and the deferred
+records are dropped, one line printed for each, the file deleted; it writes nothing into the specs repository. tail
+cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
+each file deleted once its entries stand there; it records no member.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
@@ -5860,7 +5871,8 @@ def _tail_host():
     redact_env_line (_redact_env_line) and env_values (_values), the form two Environment: lines compare in and the
     values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
     here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
-    folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module)."""
+    folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module), whose
+    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
                                  redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,

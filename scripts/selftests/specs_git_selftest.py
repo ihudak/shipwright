@@ -16133,8 +16133,25 @@ def selftest(groups=None):
         OPUS = ("  - {model: claude-opus-5, cost_usd: 1.0, input_tokens: 0, output_tokens: 40000, cache_read_tokens: 0, "
                 "cache_write_tokens: 0}")
         FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "tier",
-                  "entry", "measured", "checkpoint", "pending", "failed"}
+                  "entry", "measured", "checkpoint", "pending", "failed", "replayed", "unmatched", "deferred_unreadable"}
         ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
+        # cost-emission §13: a /prompt-grill-me run typed at G0 that ceded the session, its record's ceded_at CEDED, and
+        # tail cost-defer's input for it, on target /specify at A-1's PRD folder.
+        GRILL = "/prompt-grill-me"
+        INV_G = {"skill": "workflows-core:prompt-grill-me", "args": "the plan misses a case"}
+        G0 = "2026-01-01T09:00:00Z"
+        CEDED = "2026-01-01T09:00:30Z"
+        SEEDED = "2026-01-01T08:00:00Z"  # a seeded checkpoint's last_ts (seed_window)
+        DEFER = {"invocation": INV_G, "plugin": "workflows-core", "target_command": "/specify", "key": "A-1",
+                 "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "0.9.0"}
+        ONE = "dev-workflows-cost/pending-2026-01-01-aaaaaaaa.md"
+        RELOC = {"files": [], "folder": PRD_DIR, "level": "prd", "key": "A-1"}
+        DEFER_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path",
+                        "record"}
+        SKIP_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "checkpoint",
+                       "dropped", "deferred_unreadable"}
+        RELOC_FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "relocated",
+                        "kept"}
 
         def case(name, fn):
             try:
@@ -16217,9 +16234,9 @@ def selftest(groups=None):
                        else records)
             return r, env, cwd
 
-        def tc(r, env, cwd, data, *args, command=CMD, specs=None):
-            """`tail cost` on <r>, run in <cwd>, its input <data> as JSON on stdin."""
-            return cli("--specs", r.path if specs is None else specs, "tail", "cost", "--command", command, *args,
+        def tc(r, env, cwd, data, *args, command=CMD, specs=None, call="cost"):
+            """`tail <call>`, cost where none is named, on <r>, run in <cwd>, its input <data> as JSON on stdin."""
+            return cli("--specs", r.path if specs is None else specs, "tail", call, "--command", command, *args,
                        "--input", "-", env=env, stdin=json.dumps(data).encode(), cwd=cwd)
 
         def start_(r, env, command=CMD):
@@ -16267,15 +16284,71 @@ def selftest(groups=None):
             return calendar.timegm(time.strptime(b, state.STAMP)) - calendar.timegm(time.strptime(a, state.STAMP))
 
         def expect(date, command=CMD, phase="planning", role="dev", prd="A-1", epic=None, head="A-1", cost="1.0",
-                   rows=(OPUS,), first=FIRST, extra=""):
+                   rows=(OPUS,), first=FIRST, extra="", version="1.0.0", duration=None):
             """cost-emission §6's entry as its example lays it out, built here and never by render_cost_entry: its
-            id <head>-<the command's first word, slash dropped>-<date>, and its duration the seconds from <first>, the
-            window's start, to <date>, the instant --now-ts was given."""
+            id <head>-<the command's first word, slash dropped>-<date>, and its duration <duration>, else the seconds
+            from <first>, the window's start, to <date>, the instant --now-ts was given."""
             return ("## %s — %s — %s\n\n```yaml\nid: %s-%s-%s\ndate: %s\ncommand: %s\nphase: %s\nrole: %s\nprd: %s\n%s"
-                    "plugin_version: 1.0.0\nduration_s: %d\ncost_computed_usd: %s\n%s%s\n```\n"
+                    "plugin_version: %s\nduration_s: %d\ncost_computed_usd: %s\n%s%s\n```\n"
                     % (date, command, phase, head, command.split(" ")[0][1:], date, date, command, phase, role, prd,
-                       "epic: %s\n" % epic if epic else "", seconds(first, date), cost, extra,
+                       "epic: %s\n" % epic if epic else "", version,
+                       seconds(first, date) if duration is None else duration, cost, extra,
                        "models:\n" + "\n".join(rows) if rows else "models: []"))
+
+        def opus(cost, out):
+            """One claude-opus-5 row of an entry's models: <out> output tokens, priced <cost>."""
+            return ("  - {model: claude-opus-5, cost_usd: %s, input_tokens: 0, output_tokens: %d, cache_read_tokens: 0, "
+                    "cache_write_tokens: 0}" % (cost, out))
+
+        def grill_world(name, between=()):
+            """cworld whose transcript holds a typed /prompt-grill-me at G0 and 20000 output tokens ($0.5) after it,
+            the records <between>, then this run's typed /design at FIRST and its 40000 ($1.0)."""
+            return cworld(name, records=[typed(G0, inv=INV_G), spend("2026-01-01T09:00:05Z", out=20000)]
+                          + list(between) + [typed(FIRST), spend("2026-01-01T10:00:05Z")])
+
+        def deferred_at(home, sid=SID_A):
+            return os.path.join(home, ".claude", "dev-workflows", "cost-state", "deferred-%s.json" % sid)
+
+        def put_deferred(home, records):
+            """SID_A's §13.1 deferred file under <home>: <records> as JSON, or bytes as they stand. Its path."""
+            path = deferred_at(home)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(records if isinstance(records, bytes) else json.dumps(records).encode())
+            return path
+
+        def raw_file(path):
+            try:
+                with open(path, "rb") as fh:
+                    return fh.read()
+            except OSError:
+                return None
+
+        def record(r, **extra):
+            """§13.1's record of a /prompt-grill-me run on target /specify at A-1's PRD folder, as cost-defer writes
+            it, ceded at CEDED and at version 0.9.0; <extra> overrides a field."""
+            return dict({"command": GRILL, "plugin": "workflows-core", "phase": "inferred", "role": "inferred",
+                         "target_command": "/specify", "key": "A-1", "epic": None,
+                         "folder": os.path.join(os.path.realpath(r.path), PRD_DIR), "level": "prd", "source": "specs",
+                         "plugin_version": "0.9.0", "ceded_at": CEDED, "skip": False}, **extra)
+
+        def seed_window(home):
+            """A checkpoint whose last_ts is SEEDED and a status-line snapshot, so that an unsplit window reports
+            cost_statusline_usd 3.25 (cost-emission §5)."""
+            claude = os.path.join(home, ".claude", "dev-workflows")
+            os.makedirs(os.path.join(claude, "cost-state"), exist_ok=True)
+            os.makedirs(os.path.join(claude, "cost-snapshots"), exist_ok=True)
+            with open(os.path.join(claude, "cost-state", SID_A + ".json"), "w", encoding="utf-8") as fh:
+                json.dump({"line_offset": 0, "last_ts": SEEDED, "last_snapshot_cost": 2.0}, fh)
+            with open(os.path.join(claude, "cost-snapshots", SID_A + ".json"), "w", encoding="utf-8") as fh:
+                json.dump({"ts": "2026-01-01T10:00:07Z", "cost_usd": 5.25}, fh)
+
+        def replayed_entry(date=CEDED, phase="specification", role="pe", prd="A-1", head="A-1", epic=None, cost="0.5",
+                           out=20000, duration=3600):
+            """The entry a replay builds for record(): its command /prompt-grill-me, dated its ceded_at, at the
+            record's version, its duration and models its segment's."""
+            return expect(date, command=GRILL, phase=phase, role=role, prd=prd, epic=epic, head=head, cost=cost,
+                          rows=(opus(cost, out),), version="0.9.0", duration=duration)
 
         def bounded(r, rel, label):
             st = status(r.path)
@@ -17068,6 +17141,526 @@ def selftest(groups=None):
                 "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
                 "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml"},
                   "tc_pins: the cost. templates are cost-emission's lines (%r, %r)" % (lines.tail_pins(texts), cost))
+            flags = {k: v for k, v in lines.TAIL_T.items() if k.startswith("flags.")}
+            check(flags == {
+                "flags.no-transcript": "cost checkpoint not advanced — no transcript holds this run's invocation",
+                "flags.dropped": "cost attribution for <command> dropped (--skip-costs)",
+                "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)"},
+                  "tc_pins: the flags. templates are run-flags §5's lines (%r)" % (flags,))
+
+        def defer_append():
+            r, env, cwd = grill_world("tc-defer")
+            started = start_(r, env, command=GRILL)
+            before = r.git("status", "--porcelain")
+            path = deferred_at(env["HOME"])
+            first, b1, a1 = stamped(lambda: tc(r, env, cwd, DEFER, "--started", started, call="cost-defer",
+                                               command=GRILL))
+            second = tc(r, env, cwd, dict(DEFER, key="A-1-01", folder=EPIC_DIR, level="epic", epic="A-1-01",
+                                          target_command="n/a", skip=True), call="cost-defer", command=GRILL)
+            try:
+                with open(path, encoding="utf-8") as fh:
+                    held = json.load(fh)
+            except (OSError, ValueError):
+                held = None
+            one = held[0] if isinstance(held, list) and held and isinstance(held[0], dict) else {}
+            check(first["_rc"] == 0 and first.get("error") is None and first.get("path") == path
+                  and first.get("paths") == [] and first.get("print") == [] and first.get("member") == "cost"
+                  and first.get("recorded") is True and fields_of(first) == DEFER_FIELDS
+                  and b1 <= (one.get("ceded_at") or "") <= a1 and first.get("record") == one
+                  and one == record(r, ceded_at=one.get("ceded_at")),
+                  "tc_defer_append: cost-defer writes §13.1's record, folder and level among its fields, ceded_at UTC "
+                  "now (%r, %r)" % (first, held))
+            check(second["_rc"] == 0 and second.get("error") is None and isinstance(held, list) and len(held) == 2
+                  and held[1] == record(r, key="A-1-01", epic="A-1-01", level="epic", target_command="n/a", skip=True,
+                                        folder=os.path.join(os.path.realpath(r.path), EPIC_DIR),
+                                        ceded_at=held[1].get("ceded_at"))
+                  and held[0] == one and held[0]["ceded_at"] <= held[1]["ceded_at"],
+                  "tc_defer_append: a second cost-defer appends its record after the first, each with folder and level "
+                  "(%r)" % (held,))
+            with in_env({"HOME": env["HOME"]}):
+                rec = state.load(SESSION, GRILL, at=state.find(SESSION, GRILL, started)[0]) or {}
+            check((rec.get("tail") or {}).get("cost", {}).get("outcome") == "done"
+                  and r.git("status", "--porcelain") == before,
+                  "tc_defer_append: the member cost is recorded, nothing written in the repository (%r)"
+                  % (rec.get("tail"),))
+
+        def defer_report_only():
+            r, env, cwd = grill_world("tc-defer-report-only")
+            got = tc(r, env, cwd, dict(DEFER, misrooted=True), call="cost-defer", command=GRILL)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("report_only") is True
+                  and json.loads(raw_file(deferred_at(env["HOME"])) or b"null") == [got.get("record")],
+                  "tc_defer_report_only: misrooted, the record is written all the same: the deferred file lies outside "
+                  "the repository (%r)" % (got,))
+
+        def defer_none():
+            r, env, cwd = cworld("tc-defer-none")  # the transcript holds no /prompt-grill-me
+            got = tc(r, env, cwd, DEFER, call="cost-defer", command=GRILL)
+            check(got["_rc"] == 0 and "no transcript" in (got.get("error") or "") and got.get("path") is None
+                  and not os.path.exists(deferred_at(env["HOME"])),
+                  "tc_defer_none: no transcript holds the invocation: error set, no deferred file (%r)" % (got,))
+
+        def defer_unreadable():
+            r, env, cwd = grill_world("tc-defer-bad")
+            path = deferred_at(env["HOME"])
+            for what, raw in (("an object", b'{"x": 1}'), ("an empty object", b"{}"), ("no JSON", b"[{"),
+                              ("not UTF-8", b'["\xff"]'),
+                              ("a list holding a string", b'["/prompt-grill-me"]'),
+                              ("a record of a command that does not defer",
+                               json.dumps([record(r, command="/design")]).encode()),
+                              ("a record with no ceded_at",
+                               json.dumps([{k: v for k, v in record(r).items() if k != "ceded_at"}]).encode()),
+                              ("a record whose skip is a string", json.dumps([record(r, skip="no")]).encode()),
+                              ("a record whose plugin_version holds a line break",
+                               json.dumps([record(r, plugin_version="1.0\nid: X")]).encode()),
+                              ("a record whose key is outside the grammar", json.dumps([record(r, key="a-1")]).encode()),
+                              ("a record whose epic is outside the grammar", json.dumps([record(r, epic=7)]).encode()),
+                              ("a record whose target_command is mode-qualified",
+                               json.dumps([record(r, target_command="/document (keyed mode)")]).encode()),
+                              ("a record whose folder is empty", json.dumps([record(r, folder="")]).encode()),
+                              ("a record whose level is unknown", json.dumps([record(r, level="spec")]).encode())):
+                put_deferred(env["HOME"], raw)
+                got = tc(r, env, cwd, DEFER, call="cost-defer", command=GRILL)
+                check(got["_rc"] == 0 and "13.1" in (got.get("error") or "") and raw_file(path) == raw,
+                      "tc_defer_unreadable: %s: cost-defer returns error, the file byte-identical (%r)" % (what, got))
+            put_deferred(env["HOME"], b'{"x": 1}')
+            got = tc(r, env, cwd, KEYED)
+            d = date_of(got)
+            check(got["_rc"] == 0 and got.get("measured") is True and got.get("tier") == "prd"
+                  and got.get("deferred_unreadable") is True and got.get("replayed") == [] and got.get("unmatched") == []
+                  and d is not None and got.get("entry") == expect(d, first=G0, cost="1.5", rows=(opus("1.5", 60000),))
+                  and raw_file(path) == b'{"x": 1}',
+                  "tc_defer_unreadable: tail cost measures the whole window, deferred_unreadable true, the file still "
+                  "there (%r)" % (got,))
+            target = os.path.join(tmp, "tc-defer-link-target.json")
+            with open(target, "w", encoding="utf-8") as fh:
+                json.dump([record(r)], fh)
+            os.remove(path)
+            os.symlink(target, path)
+            got = tc(r, env, cwd, DEFER, call="cost-defer", command=GRILL)
+            again = tc(r, env, cwd, KEYED)
+            check(got["_rc"] == 0 and got.get("error") and os.path.islink(path)
+                  and json.loads(raw_file(target)) == [record(r)] and again.get("deferred_unreadable") is True
+                  and again.get("replayed") == [] and os.path.islink(path),
+                  "tc_defer_unreadable: a deferred file that is a link is never written through, and tail cost leaves "
+                  "it (%r, %r)" % (got, again))
+
+        def replay_matched():
+            r, env, cwd = grill_world("tc-replay")
+            seed_window(env["HOME"])
+            path = put_deferred(env["HOME"], [record(r)])
+            got = tc(r, env, cwd, KEYED)
+            d = date_of(got)
+            e_run = expect(d, first=SEEDED) if d else None
+            e_rep = replayed_entry()
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("tier") == "prd" and got.get("entry") == e_run
+                  and got.get("replayed") == [{"command": GRILL, "ceded_at": CEDED, "entry": e_rep,
+                                               "path": at(r, TIER1), "tier": "prd"}]
+                  and got.get("unmatched") == [] and got.get("deferred_unreadable") is False
+                  and "cost_statusline_usd" not in (got.get("entry") or "x") and got.get("paths") == [at(r, TIER1)]
+                  and got.get("checkpoint") == "written"
+                  and body(r, TIER1) == (front("A-1") + "\n" + (e_run or "") + "\n" + e_rep).encode()
+                  and not os.path.exists(path),
+                  "tc_replay_matched: a deferred /prompt-grill-me record on target /specify: two entries, the replayed "
+                  "one specification/pe, dated ceded_at, at the record's version; no cost_statusline_usd; the deferred "
+                  "file gone (%r, %r)" % (got, body(r, TIER1)))
+            tail, host = module(), _tail_host()
+            r2, env2, cwd2 = grill_world("tc-replay-one-write")
+            put_deferred(env2["HOME"], [record(r2)])
+            calls, keep, here = [], tail._write_entry, os.getcwd()
+
+            def counting(ctx, rel, entry_id, text, mode):
+                calls.append((rel, entry_id, mode))
+                return keep(ctx, rel, entry_id, text, mode)
+
+            try:
+                tail._write_entry = counting
+                os.chdir(cwd2)
+                with in_env({"HOME": env2["HOME"], "DEV_WORKFLOWS_COST_PRICES": ""}):
+                    out = tail.member(host, "cost", r2.path, CMD, None, dict(KEYED))
+            finally:
+                tail._write_entry = keep
+                os.chdir(here)
+            ids = tuple(re.findall(r"\nid: (\S+)\n", (out.get("entry") or "") + "".join(
+                x.get("entry", "") for x in out.get("replayed", []))))
+            check(out.get("tier") == "prd" and len(calls) == 1 and calls[0][0] == TIER1 and calls[0][1] == ids
+                  and len(ids) == 2,
+                  "tc_replay_matched: this run's entry and the replayed one land in one file in one write, naming both "
+                  "ids (%r, %r)" % (calls, out))
+
+        def replay_skip():
+            r, env, cwd = grill_world("tc-replay-skip")
+            path = put_deferred(env["HOME"], [record(r, skip=True)])
+            got = tc(r, env, cwd, KEYED)
+            r2, env2, cwd2 = grill_world("tc-replay-unsplit")
+            whole = tc(r2, env2, cwd2, KEYED)
+            d, d2 = date_of(got), date_of(whole)
+            e_run = expect(d, first=G0) if d else None
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("replayed") == [] and got.get("unmatched") == []
+                  and got.get("entry") == e_run and d2 is not None
+                  and whole.get("entry") == expect(d2, first=G0, cost="1.5", rows=(opus("1.5", 60000),))
+                  and body(r, TIER1) == (front("A-1") + "\n" + (e_run or "")).encode() and not os.path.exists(path),
+                  "tc_replay_skip: a skip record writes no entry, and its segment is carved out of this run's remainder "
+                  "(1.0, below the unsplit 1.5); the deferred file gone (%r, %r)" % (got, whole))
+
+        def replay_unmatched():
+            r, env, cwd = grill_world("tc-replay-unmatched")
+            seed_window(env["HOME"])
+            path = put_deferred(env["HOME"], [record(r, command="/prompt-brainstorm")])
+            got = tc(r, env, cwd, KEYED)
+            d = date_of(got)
+            e_run = expect(d, first=SEEDED, cost="1.5", rows=(opus("1.5", 60000),),
+                           extra="cost_statusline_usd: 3.25\n") if d else None
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("unmatched") == ["/prompt-brainstorm"]
+                  and got.get("replayed") == [] and got.get("entry") == e_run
+                  and body(r, TIER1) == (front("A-1") + "\n" + (e_run or "")).encode() and not os.path.exists(path),
+                  "tc_replay_unmatched: a record whose command never ran is named in unmatched, writes no entry, its "
+                  "window unsplit and its statusline kept; the deferred file deleted (%r)" % (got,))
+            r2, env2, cwd2 = grill_world("tc-replay-mixed")
+            put_deferred(env2["HOME"], [record(r2, command="/prompt-brainstorm", ceded_at="2026-01-01T09:00:10Z"),
+                                        record(r2)])
+            got = tc(r2, env2, cwd2, KEYED)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("unmatched") == ["/prompt-brainstorm"]
+                  and [x.get("entry") for x in got.get("replayed", [])] == [replayed_entry()],
+                  "tc_replay_unmatched: an unmatched record before a matched one: the matched one is replayed from its "
+                  "own segment (%r)" % (got,))
+            r3, env3, cwd3 = grill_world("tc-replay-empty")
+            path3 = put_deferred(env3["HOME"], [])
+            got = tc(r3, env3, cwd3, KEYED)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("deferred_unreadable") is False
+                  and got.get("replayed") == [] and got.get("unmatched") == [] and not os.path.exists(path3),
+                  "tc_replay_unmatched: a deferred file holding no record claims nothing and is deleted (%r)" % (got,))
+
+        def replay_no_folder():
+            r, env, cwd = grill_world("tc-replay-no-folder")
+            by_hand = {k: v for k, v in record(r).items() if k not in ("folder", "level")}  # §13.1's example's shape
+            put_deferred(env["HOME"], [by_hand])
+            got = tc(r, env, cwd, KEYED)
+            rel = "dev-workflows-cost/pending-2026-01-01-aaaaaaaa.md"
+            e_rep = replayed_entry(prd="n/a")
+            check(got["_rc"] == 0 and got.get("tier") == "prd"
+                  and got.get("replayed") == [{"command": GRILL, "ceded_at": CEDED, "entry": e_rep, "path": at(r, rel),
+                                               "tier": "pending"}]
+                  and body(r, rel) == (front("n/a") + "\n" + e_rep).encode()
+                  and got.get("paths") == [at(r, TIER1), at(r, rel)]
+                  and [p.get("file") for p in got.get("pending", [])] == [at(r, rel)]
+                  and (got.get("pending") or [{}])[0].get("preselected") is True,
+                  "tc_replay_no_folder: a record without folder goes to the pending file, prd n/a, and is listed "
+                  "preselected (%r, %r)" % (got, body(r, rel)))
+            bounded(r, rel, "a replayed entry's pending file")
+            r2, env2, cwd2 = grill_world("tc-replay-epic-by-hand")
+            put_deferred(env2["HOME"], [dict(by_hand, key="A-1-01", epic="A-1-01")])
+            got = tc(r2, env2, cwd2, KEYED)
+            e_rep = replayed_entry(prd="n/a", head="A-1-01", epic="A-1-01")
+            check(got["_rc"] == 0 and [x.get("entry") for x in got.get("replayed", [])] == [e_rep]
+                  and body(r2, rel) == (front("n/a") + "\n" + e_rep).encode(),
+                  "tc_replay_no_folder: the record's own epic is the entry's, and its key the id's head (%r)" % (got,))
+            r3, env3, cwd3 = grill_world("tc-replay-outside")
+            put_deferred(env3["HOME"], [record(r3, folder=os.path.realpath(tmp))])
+            got = tc(r3, env3, cwd3, KEYED)
+            check(got["_rc"] == 0 and [(x.get("tier"), x.get("path"), x.get("entry")) for x in got.get("replayed", [])]
+                  == [("pending", at(r3, rel), replayed_entry(prd="n/a"))],
+                  "tc_replay_no_folder: a record whose folder is not under specifications/ goes to pending too, its level "
+                  "dropped with it, so prd n/a (%r)" % (got,))
+
+        def replay_order():
+            r, env, cwd = grill_world("tc-replay-order", between=[
+                typed("2026-01-01T09:30:00Z", inv=dict(INV_G, args="and another")),
+                spend("2026-01-01T09:30:05Z", out=10000)])
+            late = record(r, ceded_at="2026-01-01T09:40:00Z")
+            early = record(r, ceded_at="2026-01-01T09:10:00Z", target_command="/design")
+            put_deferred(env["HOME"], [late, early])
+            got = tc(r, env, cwd, KEYED)
+            want = [replayed_entry(date="2026-01-01T09:10:00Z", phase="planning", role="dev", duration=1800),
+                    replayed_entry(date="2026-01-01T09:40:00Z", cost="0.25", out=10000, duration=1800)]
+            check(got["_rc"] == 0 and got.get("unmatched") == []
+                  and [x.get("entry") for x in got.get("replayed", [])] == want
+                  and (body(r, TIER1) or b"").endswith(("\n" + want[0] + "\n" + want[1]).encode()),
+                  "tc_replay_order: the claims go oldest first by ceded_at, whatever the file's order: each record "
+                  "takes its own segment (%r)" % (got,))
+
+        def replay_lower_bound():
+            r, env, cwd = cworld("tc-replay-lower-bound", records=[
+                typed(G0, inv=INV_G), spend("2026-01-01T09:00:05Z", model="claude-zeta-9", out=20000),
+                typed(FIRST), spend("2026-01-01T10:00:05Z")])
+            put_deferred(env["HOME"], [record(r)])
+            got = tc(r, env, cwd, KEYED)
+            entry = (got.get("replayed") or [{}])[0].get("entry") or ""
+            check(got["_rc"] == 0 and got.get("print") == warning("claude-zeta-9", lines.fill("cost.why-model", {}))
+                  and "note: unpriced-model}" in entry and "cost_computed_usd: 0.0" in entry,
+                  "tc_replay_lower_bound: §6.1's warning is evaluated per built entry, a replayed one included (%r)"
+                  % (got,))
+
+        def replay_report_only():
+            r, env, cwd = grill_world("tc-replay-report-only")
+            path = put_deferred(env["HOME"], [record(r)])
+            before = r.git("status", "--porcelain")
+            got = tc(r, env, cwd, dict(KEYED, misrooted=True))
+            check(got["_rc"] == 0 and got.get("tier") == "report-only"
+                  and got.get("replayed") == [{"command": GRILL, "ceded_at": CEDED, "entry": replayed_entry(),
+                                               "path": None, "tier": "report-only"}]
+                  and r.git("status", "--porcelain") == before and got.get("checkpoint") == "written"
+                  and not os.path.exists(path),
+                  "tc_replay_report_only: misrooted, the replayed entry is in the report alone, the checkpoint written "
+                  "and the deferred file deleted (%r)" % (got,))
+
+        def measure_claims():
+            tail, host = module(), _tail_host()
+            home, cwd = place("tc-measure-claims")
+            transcript(home, cwd, SID_A, [typed(FIRST), spend("2026-01-01T10:00:05Z")])
+            where = found(home, cwd, SID_A)
+            fake = os.path.join(tmp, "tc-measure-claims-scripts")
+            os.makedirs(fake)
+            row = {"model": "m", "cost_usd": 0.5, "input_tokens": 0, "output_tokens": 1, "cache_read_tokens": 0,
+                   "cache_write_tokens": 0}
+            base = {"models": [row], "cost_computed_usd": 0.5, "cost_statusline_usd": None, "duration_s": 0,
+                    "compactions": 0, "new_checkpoint": {"line_offset": 1}}
+            claim = {"command": GRILL, "models": [row], "cost_computed_usd": 0.5, "duration_s": 1, "compactions": 0}
+            for what, extra, word in (
+                    ("no claims list", {}, "lacks claims"),
+                    ("a claim row whose model row carries no note for its null cost",
+                     {"claims": [dict(claim, models=[dict(row, cost_usd=None)])], "unmatched_claims": []},
+                     "claims row 1's models"),
+                    ("a claim row with no duration", {"claims": [{k: v for k, v in claim.items() if k != "duration_s"}],
+                                                      "unmatched_claims": []}, "duration_s"),
+                    ("rows that do not account for the claims", {"claims": [], "unmatched_claims": []},
+                     "do not account")):
+                with open(os.path.join(fake, "session-cost.py"), "w", encoding="utf-8") as fh:
+                    fh.write("import json\nprint(json.dumps(%r))\n" % (dict(base, **extra),))
+                result, why = tail._measure(types.SimpleNamespace(**dict(vars(host), here=fake)), where, home,
+                                            "2026-12-10T10:00:00Z", [GRILL])
+                check(result is None and isinstance(why, str) and word in why,
+                      "tc_measure_claims: session-cost.py giving %s for a claim passed is an error naming it (%r)"
+                      % (what, why))
+
+        def skip_cost():
+            r, env, cwd = grill_world("tc-skip")
+            started = start_(r, env)
+            path = put_deferred(env["HOME"], [record(r), record(r, command="/prompt-brainstorm")])
+            before = r.git("status", "--porcelain")
+            got, b, a = stamped(lambda: tc(r, env, cwd, {"invocation": INV}, "--started", started, call="skip-cost"))
+            ck = checkpoint(env["HOME"]) or {}
+            dropped = [lines.fill("flags.dropped", {"<command>": c}) for c in (GRILL, "/prompt-brainstorm")]
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("checkpoint") == "written"
+                  and ck.get("line_offset") == 4 and b <= (ck.get("last_ts") or "") <= a
+                  and got.get("print") == dropped == ["cost attribution for /prompt-grill-me dropped (--skip-costs)",
+                                                      "cost attribution for /prompt-brainstorm dropped (--skip-costs)"]
+                  and got.get("dropped") == [GRILL, "/prompt-brainstorm"] and got.get("deferred_unreadable") is False
+                  and not os.path.exists(path) and r.git("status", "--porcelain") == before
+                  and got.get("paths") == [] and got.get("member") == "cost" and fields_of(got) == SKIP_FIELDS,
+                  "tc_skip_cost: the checkpoint advanced, the drop line once per record, the deferred file deleted, "
+                  "nothing written in the repository (%r)" % (got,))
+            with in_env({"HOME": env["HOME"]}):
+                rec = state.load(SESSION, CMD, at=state.find(SESSION, CMD, started)[0]) or {}
+            check((rec.get("tail") or {}).get("cost", {}).get("call") == "skip-cost"
+                  and rec["tail"]["cost"].get("outcome") == "done",
+                  "tc_skip_cost: rec[tail][cost] is set, by skip-cost (%r)" % (rec.get("tail"),))
+
+        def skip_unreadable():
+            r, env, cwd = grill_world("tc-skip-bad")
+            path = put_deferred(env["HOME"], b'{"x": 1}')
+            got = tc(r, env, cwd, {"invocation": INV}, call="skip-cost")
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("checkpoint") == "written"
+                  and got.get("print") == [lines.fill("flags.unreadable", {})]
+                  == ["deferred cost records unreadable — dropped (--skip-costs)"]
+                  and got.get("deferred_unreadable") is True and got.get("dropped") == [] and not os.path.exists(path),
+                  "tc_skip_unreadable: the one unreadable line, then the file gone (%r)" % (got,))
+
+        def skip_no_transcript():
+            r, env, cwd = cworld("tc-skip-none", records=[typed(FIRST, args="A-1-02")])
+            path = put_deferred(env["HOME"], [record(r)])
+            got = tc(r, env, cwd, {"invocation": INV}, call="skip-cost")
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("checkpoint") == "not-advanced"
+                  and got.get("print") == [lines.fill("flags.no-transcript", {})]
+                  == ["cost checkpoint not advanced — no transcript holds this run's invocation"]
+                  and checkpoint(env["HOME"]) is None and json.loads(raw_file(path) or b"null") == [record(r)],
+                  "tc_skip_no_transcript: the not advanced line, no checkpoint, and run-flags §5 step 1's skip of step "
+                  "3 leaves the deferred file (%r)" % (got,))
+
+        def skip_fails():
+            tail, host = module(), _tail_host()
+            r, env, cwd = grill_world("tc-skip-fails")
+            path = put_deferred(env["HOME"], [record(r)])
+            fake = os.path.join(tmp, "tc-skip-fails-scripts")
+            os.makedirs(fake)
+            with open(os.path.join(fake, "session-cost.py"), "w", encoding="utf-8") as fh:
+                fh.write("import sys\nsys.stderr.write('boom\\n')\nsys.exit(3)\n")
+            here = os.getcwd()
+            try:
+                os.chdir(cwd)
+                with in_env({"HOME": env["HOME"]}):
+                    out = tail.member(types.SimpleNamespace(**dict(vars(host), here=fake)), "skip-cost", r.path, CMD,
+                                      None, {"invocation": INV})
+            finally:
+                os.chdir(here)
+            check((out.get("error") or "").startswith("session-cost.py exited 3: boom")
+                  and out.get("checkpoint") == "not-advanced" and out.get("dropped") == [GRILL]
+                  and out.get("print") == [lines.fill("flags.dropped", {"<command>": GRILL})]
+                  and not os.path.exists(path),
+                  "tc_skip_fails: a session-cost.py that fails is the error, and the deferred records are dropped all "
+                  "the same (%r)" % (out,))
+
+        def relocate():
+            def entry_(date, command, cost):
+                return ("## %s — %s — planning\n\n```yaml\nid: NOKEY-%s-%s\ndate: %s\ncommand: %s\nphase: planning\n"
+                        "role: dev\nprd: n/a\nplugin_version: 1.0.0\nduration_s: 1\ncost_computed_usd: %s\nmodels: []\n"
+                        "```\n" % (date, command, command[1:], date, date, command, cost))
+
+            def rl(r, env, cwd, data, *args):
+                return tc(r, env, cwd, dict(RELOC, **data), *args, call="cost-relocate")
+
+            two = "dev-workflows-cost/pending-2026-01-02-cccccccc.md"
+            three = "dev-workflows-cost/pending-2026-01-03-dddddddd.md"
+            target_c = PRD_DIR + "/dev-workflows/cost/cccccccc.md"
+            e1, e2 = entry_("2026-01-01T09:00:00Z", "/design", "0.5"), entry_("2026-01-01T09:30:00Z", "/implement", "0.25")
+            e3, e4 = entry_("2026-01-02T09:00:00Z", "/specify", "0.1"), entry_("2026-01-03T09:00:00Z", "/idea", "2")
+            held = entry_("2025-12-31T09:00:00Z", "/ready", "1")
+
+            def stock(r):
+                r.write(ONE, front("n/a") + "\n" + e1 + "\n" + e2 + "\n")
+                r.write(two, (front("n/a", "cccccccc") + "\n" + e3).replace("\n", "\r\n"))
+                r.write(three, front("n/a", "dddddddd") + "\n" + e4)
+                r.commit_all("Add the pending files")
+
+            r, env, cwd = cworld("tc-relocate")
+            r.write(TIER1, front("A-1") + "\n" + held)
+            stock(r)
+            started = start_(r, env)
+            third = body(r, three)
+            got = rl(r, env, cwd, {"files": [at(r, ONE), two]}, "--started", started)
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("kept") == []
+                  and got.get("relocated") == [{"file": at(r, ONE), "path": at(r, TIER1), "entries": 2, "skipped": []},
+                                               {"file": at(r, two), "path": at(r, target_c), "entries": 1,
+                                                "skipped": []}]
+                  and body(r, TIER1) == (front("A-1") + "\n" + held + "\n" + e1 + "\n" + e2).encode()
+                  and body(r, target_c) == (front("A-1", "cccccccc") + "\n" + e3).encode()
+                  and not os.path.exists(at(r, ONE)) and not os.path.exists(at(r, two)) and body(r, three) == third
+                  and got.get("member") is None and got.get("recorded") is False and fields_of(got) == RELOC_FIELDS
+                  and sorted(got.get("paths", [])) == sorted([at(r, TIER1), at(r, target_c), at(r, ONE), at(r, two)]),
+                  "tc_relocate: each chosen pending file's entries are appended to <PRD-dir>/dev-workflows/cost/"
+                  "<its sid8>.md and the file deleted; an unchosen one untouched (%r, %r)" % (got, body(r, TIER1)))
+            with in_env({"HOME": env["HOME"]}):
+                rec = state.load(SESSION, CMD, at=state.find(SESSION, CMD, started)[0]) or {}
+            st = status(r.path)
+            check("cost" not in (rec.get("tail") or {})
+                  and all(p in st["artifact"] for p in (TIER1, target_c, ONE, two)) and st["other"] == [],
+                  "tc_relocate: it records no member, and each path it wrote or deleted is one specs-repo-git §2.1 "
+                  "stages (%r, %r)" % (rec.get("tail"), st))
+            r2, env2, cwd2 = cworld("tc-relocate-blocked")
+            stock(r2)
+            os.makedirs(at(r2, TIER1))  # a directory where the target belongs
+            got = rl(r2, env2, cwd2, {"files": [ONE, two]})
+            check(got["_rc"] == 0 and [k.get("file") for k in got.get("kept", [])] == [at(r2, ONE)]
+                  and at(r2, TIER1) in (got["kept"][0].get("error") or "") and got.get("error")
+                  and [x.get("file") for x in got.get("relocated", [])] == [at(r2, two)]
+                  and os.path.exists(at(r2, ONE)) and not os.path.exists(at(r2, two)),
+                  "tc_relocate: a target that cannot be written keeps its pending file; another relocates (%r)" % (got,))
+            r3, env3, cwd3 = cworld("tc-relocate-misrooted")
+            stock(r3)
+            before = r3.git("status", "--porcelain")
+            got = rl(r3, env3, cwd3, {"files": [ONE], "misrooted": True})
+            check(got["_rc"] == 0 and got.get("relocated") == []
+                  and got.get("kept") == [{"file": at(r3, ONE), "error": "report-only (misrooted)"}]
+                  and r3.git("status", "--porcelain") == before,
+                  "tc_relocate: report-only, every chosen file is kept, nothing written (%r)" % (got,))
+            got = rl(r3, env3, cwd3, {"files": [ONE], "folder": "specifications/PRD-A-9-z"})
+            check(got["_rc"] == 0 and got.get("relocated") == [] and len(got.get("kept", [])) == 1
+                  and "no PRD directory" in got["kept"][0].get("error", "") and r3.git("status", "--porcelain") == before,
+                  "tc_relocate: a folder that does not stand keeps every file (%r)" % (got,))
+            r5, env5, cwd5 = cworld("tc-relocate-refused")
+            bad = {"dev-workflows-cost/pending-2026-01-05-eeeeeeee.md": "---\ntype: dev-workflows-cost\nprd: n/a\n---\n\n"
+                                                                       + e1,
+                   "dev-workflows-cost/pending-2026-01-06-ffffffff.md": front("n/a", "ffffffff") + "\nstray words\n\n"
+                                                                       + e1,
+                   "dev-workflows-cost/pending-2026-01-07-gggggggg.md": front("n/a", "gggggggg") + "\n",
+                   "dev-workflows-cost/pending-2026-01-08-hhhhhhhh.md": "---\nsession: hhhhhhhh\n\n" + e1,
+                   "dev-workflows-cost/pending-2026-01-10-iiiiiiii.md": front("n/a", "../iiiiiiii") + "\n" + e1}
+            for rel, text in bad.items():
+                r5.write(rel, text)
+            stock(r5)
+            link = "dev-workflows-cost/pending-2026-01-09-aaaaaaaa.md"
+            os.symlink(os.path.basename(ONE), at(r5, link))
+            prd_before = body(r5, PRD_DIR + "/prd.md")
+            os.makedirs(at(r5, PRD_DIR + "/dev-workflows/cost"))
+            os.symlink("../../prd.md", at(r5, target_c))
+            before = {rel: body(r5, rel) for rel in list(bad) + [two]}
+            got = rl(r5, env5, cwd5, {"files": list(bad) + [link, two]})
+            kept = {k.get("file"): k.get("error") or "" for k in got.get("kept", [])}
+            check(got["_rc"] == 0 and got.get("relocated") == [] and got.get("paths") == []
+                  and sorted(kept) == sorted(at(r5, rel) for rel in list(bad) + [link, two])
+                  and "names no session" in kept.get(at(r5, list(bad)[0]), "")
+                  and "text before its first entry" in kept.get(at(r5, list(bad)[1]), "")
+                  and "no cost entry" in kept.get(at(r5, list(bad)[2]), "")
+                  and "never closes" in kept.get(at(r5, list(bad)[3]), "")
+                  and "names no session" in kept.get(at(r5, list(bad)[4]), "")
+                  and "a link" in kept.get(at(r5, link), "") and "a link" in kept.get(at(r5, two), "")
+                  and {rel: body(r5, rel) for rel in before} == before and os.path.islink(at(r5, link))
+                  and body(r5, PRD_DIR + "/prd.md") == prd_before,
+                  "tc_relocate: a pending file with no session, text before its first entry, no entry, a frontmatter "
+                  "that never closes or a session that is no session id, one that is a link, and one whose cost file "
+                  "is a link, are each kept as they stand (%r)" % (got,))
+            if not ROOT:
+                r4, env4, cwd4 = cworld("tc-relocate-retry")
+                stock(r4)
+                os.chmod(at(r4, "dev-workflows-cost"), 0o555)
+                try:
+                    got = rl(r4, env4, cwd4, {"files": [ONE]})
+                finally:
+                    os.chmod(at(r4, "dev-workflows-cost"), 0o755)
+                once = body(r4, TIER1)
+                again = rl(r4, env4, cwd4, {"files": [ONE]})
+                ids = ["NOKEY-design-2026-01-01T09:00:00Z", "NOKEY-implement-2026-01-01T09:30:00Z"]
+                check(got["_rc"] == 0 and got.get("relocated") == [] and len(got.get("kept", [])) == 1
+                      and once == (front("A-1") + "\n" + e1 + "\n" + e2).encode()
+                      and again.get("relocated") == [{"file": at(r4, ONE), "path": at(r4, TIER1), "entries": 0,
+                                                      "skipped": ids}]
+                      and body(r4, TIER1) == once and not os.path.exists(at(r4, ONE)),
+                      "tc_relocate: a pending file that could not be deleted is kept, and a retry appends none of its "
+                      "entries again (%r, %r)" % (got, again))
+
+        def input_calls():
+            r, env, cwd = grill_world("tc-input-calls")
+            before = r.git("status", "--porcelain")
+
+            def without(data, key):
+                return {k: v for k, v in data.items() if k != key}
+
+            bad = (("cost-defer", "a --command that does not defer", DEFER, CMD, "lets defer"),
+                   ("cost-defer", "a plugin that does not ship the command", dict(DEFER, plugin="dev-workflows"), GRILL,
+                    "plugin "),
+                   ("cost-defer", "no plugin", without(DEFER, "plugin"), GRILL, "lacks plugin"),
+                   ("cost-defer", "no target_command", without(DEFER, "target_command"), GRILL, "lacks target_command"),
+                   ("cost-defer", "a target_command mode-qualified", dict(DEFER, target_command="/document (keyed mode)"),
+                    GRILL, "target_command is"),
+                   ("cost-defer", "an epic at level prd", dict(DEFER, epic="A-1"), GRILL, "epic "),
+                   ("cost-defer", "an epic other than the key at level epic",
+                    dict(DEFER, key="A-1-01", folder=EPIC_DIR, level="epic", epic="A-1-02"), GRILL, "epic "),
+                   ("cost-defer", "skip as a string", dict(DEFER, skip="yes"), GRILL, "skip "),
+                   ("cost-defer", "no invocation", without(DEFER, "invocation"), GRILL, "lacks invocation"),
+                   ("skip-cost", "a common key", {"invocation": INV, "key": None}, CMD, "takes no input key key"),
+                   ("skip-cost", "no invocation", {}, CMD, "lacks invocation"),
+                   ("skip-cost", "a command that defers", {"invocation": INV_G}, GRILL, "gives a row"),
+                   ("cost", "a command that defers", dict(KEYED, phase="inferred", role="inferred", invocation=INV_G),
+                    GRILL, "gives a row"),
+                   ("cost-relocate", "a file that is no pending file", dict(RELOC, files=[TIER1]), CMD, "pending file"),
+                   ("cost-relocate", "a file outside dev-workflows-cost",
+                    dict(RELOC, files=["specifications/pending-2026-01-01-aaaaaaaa.md"]), CMD, "pending file"),
+                   ("cost-relocate", "a file named twice", dict(RELOC, files=[ONE, "./" + ONE]), CMD, "again"),
+                   ("cost-relocate", "a file not named pending-*.md", dict(RELOC, files=["dev-workflows-cost/notes.md"]),
+                    CMD, "pending file"),
+                   ("cost-relocate", "files not a list", dict(RELOC, files=ONE), CMD, "files is a list"),
+                   ("cost-relocate", "a file holding a NUL", dict(RELOC, files=["dev-workflows-cost/pending-\x00.md"]),
+                    CMD, "is a path"),
+                   ("cost-relocate", "no folder", dict(RELOC, folder=None), CMD, "folder is a path"),
+                   ("cost-relocate", "a folder holding a NUL", dict(RELOC, folder="specifications/\x00"), CMD,
+                    "with no NUL"),
+                   ("cost-relocate", "a source key", dict(RELOC, source="specs"), CMD, "takes no input key source"),
+                   ("cost-relocate", "a command §7 gives no row", RELOC, "/vuln", "gives a row"))
+            for call, what, data, command, word in bad:
+                got = tc(r, env, cwd, data, command=command, call=call)
+                check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before
+                      and checkpoint(env["HOME"]) is None and not os.path.exists(deferred_at(env["HOME"])),
+                      "tc_input_calls: tail %s with %s is a usage error naming it, nothing written (%r)"
+                      % (call, what, got))
 
         case("tc_transcript_typed", transcript_typed)
         case("tc_transcript_skill", transcript_skill)
@@ -17094,6 +17687,24 @@ def selftest(groups=None):
         case("tc_input", input_)
         case("tc_pins", pins)
         case("tc_ladder_row", ladder_row)
+        case("tc_defer_append", defer_append)
+        case("tc_defer_report_only", defer_report_only)
+        case("tc_defer_none", defer_none)
+        case("tc_defer_unreadable", defer_unreadable)
+        case("tc_replay_matched", replay_matched)
+        case("tc_replay_skip", replay_skip)
+        case("tc_replay_unmatched", replay_unmatched)
+        case("tc_replay_no_folder", replay_no_folder)
+        case("tc_replay_order", replay_order)
+        case("tc_replay_lower_bound", replay_lower_bound)
+        case("tc_replay_report_only", replay_report_only)
+        case("tc_measure_claims", measure_claims)
+        case("tc_skip_cost", skip_cost)
+        case("tc_skip_unreadable", skip_unreadable)
+        case("tc_skip_no_transcript", skip_no_transcript)
+        case("tc_skip_fails", skip_fails)
+        case("tc_relocate", relocate)
+        case("tc_input_calls", input_calls)
 
     def scenarios_skill(tmp):
         """The specs-git skill's text, held to the CLI it drives, to the loader that routes to it and to the run-key-set

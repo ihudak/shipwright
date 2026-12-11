@@ -450,6 +450,14 @@ TAIL_T = {
     "cost.why-fast": "no fast-mode rates for this model in cost-prices.yaml",
     "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
     "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml",
+    # run-flags §5 step 1's line where no transcript holds the run's invocation, printed by tail skip-cost.
+    "flags.no-transcript": "cost checkpoint not advanced — no transcript holds this run's invocation",
+    # run-flags §5 step 3's line, printed by tail skip-cost once for each deferred record it drops, with the record's
+    # command.
+    "flags.dropped": "cost attribution for <command> dropped (--skip-costs)",
+    # run-flags §5 step 3's line where the deferred file cannot be read or is not cost-emission §13.1's record list,
+    # printed by tail skip-cost once.
+    "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",

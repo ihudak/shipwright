@@ -1099,8 +1099,8 @@
     "id": "tc_link_refused",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        cur, why = (None, \"a link, not a file: %s\" % path) if os.path.islink(path) else _read(ctx, rel)",
-    "new": "        cur, why = _read(ctx, rel)",
+    "old": "            cur, why = (None, \"a link, not a file: %s\" % path) if os.path.islink(path) else _read(ctx, rel)",
+    "new": "            cur, why = _read(ctx, rel)",
     "fails": "tc_write_fails: a cost file that is a link is refused"
   },
   {
@@ -1108,7 +1108,7 @@
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
     "old": "            failed.append({\"path\": path, \"error\": why})",
-    "new": "            return dict(out, failed=[{\"path\": path, \"error\": why}])",
+    "new": "            return placed, failed + [{\"path\": path, \"error\": why}], paths",
     "fails": "tc_write_fails: a tier-1 write that fails drops to pending"
   },
   {
@@ -1142,5 +1142,77 @@
     "old": "    elif row == \"/scan\" and data[\"key\"] is None:",
     "new": "    elif ctx[\"command\"] == \"/scan\" and data[\"key\"] is None:",
     "fails": "tc_ladder_row: the ladder takes the row"
+  },
+  {
+    "id": "tc_replay_skip",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if claim is None or rec[\"skip\"]:  # unmatched, or carved out and discarded (§13.1's skip)",
+    "new": "            if claim is None:  # unmatched, or carved out and discarded (§13.1's skip)",
+    "fails": "tc_replay_skip:"
+  },
+  {
+    "id": "tc_defer_unreadable",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if why is not None:  # never overwritten (cost-emission §13.1)",
+    "new": "    if False:  # never overwritten (cost-emission §13.1)",
+    "fails": "tc_defer_unreadable:"
+  },
+  {
+    "id": "tc_replay_order",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    records = sorted((_record(host, obj)[0] for obj in held or []), key=lambda rec: rec[\"ceded_at\"])",
+    "new": "    records = [_record(host, obj)[0] for obj in held or []]",
+    "fails": "tc_replay_order:"
+  },
+  {
+    "id": "tc_replay_deleted",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if held is not None:",
+    "new": "        if False:",
+    "fails": "tc_replay_matched: a deferred /prompt-grill-me record on target /specify"
+  },
+  {
+    "id": "tc_replay_folder_contained",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    usable = specs and folder is not None and level is not None and _contained(specs, folder, level)[1] is None",
+    "new": "    usable = specs and folder is not None and level is not None",
+    "fails": "tc_replay_no_folder: a record whose folder is not under specifications/"
+  },
+  {
+    "id": "tc_deferred_link",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(path):",
+    "new": "    if False:",
+    "fails": "tc_defer_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_drop",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    for obj in held or []:",
+    "new": "    for obj in (held or [])[:1]:",
+    "fails": "tc_skip_cost: the checkpoint advanced, the drop line once per record"
+  },
+  {
+    "id": "tc_relocate_dedupe",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                if eid is not None and eid in held:  # appended already, by a move whose delete failed",
+    "new": "                if False:  # appended already, by a move whose delete failed",
+    "fails": "tc_relocate: a pending file that could not be deleted is kept, and a retry"
+  },
+  {
+    "id": "tc_pair_by_name",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if j < len(rows) and rows[j][\"command\"] == name:",
+    "new": "        if j < len(rows):",
+    "fails": "tc_replay_unmatched: an unmatched record before a matched one"
   }
 ]
