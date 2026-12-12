@@ -819,6 +819,8 @@ No option is recommended. *Yes* asks in plain text for the name it has now: one 
 
 A walk that ends without its move retargets nothing: its record commit keeps the `renamed` result, and the next run that takes the answers retargets in its verify commit. The question that takes them shows each `renamed` name beside its observed text, since taking it retargets the step and the page's instruction (DV:552). Under `--prepare`, a person recording by hand writes `renamed: "<the name now>"` in the same result line; EC §5's *Recording results by hand* says so.
 
+*Amended 2026-12-12 by the controller's ruling on Task 4.3's review, its Concern 1: a retarget also rewrites the retargeted step's own `expect` values equal, whole, to the old name. That step is answered `differs` by construction, since `renamed` stands on `differs` alone, so this decision's own reason — that step saw the renamed control too — holds for it; left as designed, a retargeted `navigate` step whose `expect` is `{kind: url, path: <the old route>}` could never be confirmed again. "Nothing else changes", above, reads with this exception. BL, its self-test and EC §4 take it after Task 4.3's first fix round, which changed the plan and DV.*
+
 **F7-D3. A step whose control is gone, on the walker's answer (MD7).** At a `blocked` answer on such a step, after the reason, the walk asks once:
 
 ```
