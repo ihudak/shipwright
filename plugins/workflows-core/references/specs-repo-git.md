@@ -717,7 +717,7 @@ G1 does not — see the note in its row; on a branch the run would have left, th
 
 ## 4. `commit-artifacts` — terminal step
 
-**Run by `scripts/specs-git.py`.** A run reaches this entry point through `Skill(skill: "workflows-core:specs-git", args: "end")` — the loader routes `args: "specs-repo-git commit-artifacts"` there — which runs `specs-git.py end` and prints what it returns. What follows in §4 is the rule that script follows and is tested against, and the fallback the skill names where the script cannot start; it is never a procedure to run by hand beside the script. Step 6's replay is the script's too: `end` returns it as its `next`, `specs-git.py replay`, which the skill runs in a Bash call of its own; the `session-branch.py replay` call step 6 names is run by hand only in that fallback, and `phase-handoff.md`'s pushes never replay (its §1 rule 4). Parts of it — `phase-handoff.md`'s applications above all — are applied by other steps too, and those steps still read this text: `phase-handoff.md`'s three entry points apply step 4's commit-and-restore form, step 5's push target and `push-scope`, §4.1 and the refusal tail below, and name step 6's replay as the exception their own pushes do not take; the documentation commands run step 4's form against their own repositories; and the references the grep above lists cite it besides.
+**Run by `scripts/specs-git.py`.** A run reaches this entry point through `Skill(skill: "workflows-core:specs-git", args: "end")` — the loader routes `args: "specs-repo-git commit-artifacts"` there — which runs `specs-git.py end` and prints what it returns. What follows in §4 is the rule that script follows and is tested against, and the fallback the skill names where the script cannot start; it is never a procedure to run by hand beside the script. Step 6's replay is the script's too: `end` returns it as its `next`, `specs-git.py replay`, which the skill runs in a Bash call of its own; the `session-branch.py replay` call step 6 names is run by hand only in that fallback, and `phase-handoff.md`'s pushes never replay (its §1 rule 4). Parts of it — `phase-handoff.md`'s applications above all — are applied by other steps too, and those steps still read this text: `phase-handoff.md`'s three entry points apply step 4's commit-and-restore form, step 5's push target and `push-scope`, §4.1 and the refusal tail below, and name step 6's replay as the exception their own pushes do not take; the documentation commands run step 4's form against their own repositories, as `docs-workflows:finish-and-handoff` §7 states it for a docs repository — a change to one changes the other in the same commit; and the references the grep above lists cite it besides.
 
 Runs as the **last action of the run**, after `resume.md` is written (where the
 command writes one) and before or as the run's last printed output (§6).
@@ -935,9 +935,11 @@ is resolved, and `/docs-workflows:document` for a direct-mode stop before its wr
    matches nothing fails the whole `restore`, which then restores nothing.
 
    Nothing in this commit-and-restore form is particular to the specs
-   repository: `phase-handoff.md` §2.4 and the `docs-workflows` commands that
-   commit into a docs repository run it against their own, with their own
-   paths and message.
+   repository: `phase-handoff.md` §2.4 runs it against its own, and the
+   `docs-workflows` commands that commit into a docs repository run it as
+   `docs-workflows:finish-and-handoff` §7 states it whole, with their own
+   paths and message, reading no part of this reference for it — so a change
+   to the form here changes that section in the same commit.
 
    **In session-branch mode** (§8), §8.2's `commit` replaces this step's
    commit and its index restore, with the same message; its `committed` and
