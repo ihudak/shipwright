@@ -395,6 +395,7 @@ Fixed per-command labels, with nine inferred exceptions:
 | `/epics` | epic-refinement | pe |
 | `/design` | planning | dev |
 | `/implement` | implementation | dev |
+| `/fix` | implementation | dev |
 | `/ready` | readiness | dev |
 | `/document` | documenting | dev |
 | `/release-notes` | **inferred** | **inferred** |

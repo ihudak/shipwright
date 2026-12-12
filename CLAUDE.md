@@ -82,7 +82,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `gates-branch-check.md` | as `gates.md` | the reference-parts script's branch-check gate |
 | `gates-check-docs-late.md` | as `gates.md` | `check-docs.sh`'s checks 22 to 29 |
 | `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_*.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
-| `dev-workflows.md` | `dev-workflows/**` | invariants, map, callers, three authorities |
+| `dev-workflows.md`, `-authorities.md` | `dev-workflows/**` | invariants, map, callers; three authorities |
 | `dev-workflows-implement.md` | `dev-workflows/**` | `/implement` invariants |
 | `dev-workflows-conformance.md` | as `dev-workflows.md` | `/conformance`, mitigations, threats, record readers, `/ready` rung, `/implement` spec gate |
 | `dev-workflows-tests.md` | `dev-workflows/`: `commands/implement.md`, `agents/test-*.md`, `docs/commands/implement.md`, `references/handoff/test-*.md`, `docs/reference/test-suite-detection.md`, `references/code-handoff.md` | test-writing requirement |
@@ -176,8 +176,8 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `workflows-core:document-lineage` — the lineage record, the moved rule, the kind table, `record` and `upstream-check` → `workflows-core.md`
 - `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the `prep` output contract → `workflows-core-read-only.md`
 - `workflows-core:docs-grounding` — `$DOCS_PATH` grounding: the resolution gate, `resolve-docs-grounding`, grill-rank / writer-attach → `docs-grounding.md`
-- `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows.md`
-- `dev-workflows:code-handoff` — the code repo's `finish-code-branch`: commit, consent-gated push and pull request; a fixer's per-unit revert (§6) → `dev-workflows.md`
+- `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows-authorities.md`
+- `dev-workflows:code-handoff` — the code repo's `finish-code-branch`: commit, consent-gated push and pull request; a unit's revert (§6) → `dev-workflows-authorities.md`
 - `docs-workflows:release-note-types` — the release-note section map, per-section draft shape and prose rules, the deprecation note → `release-notes.md`
 - `docs-workflows:gate-ledger` — verification-gate accounting: the six outcomes and the commands' gate registries → `docs-workflows-gates.md`
 - `docs-workflows:repo-verification-gates` — a docs repo's own pre-PR checklist as `repo_verification_gates` → `docs-workflows-gates.md`

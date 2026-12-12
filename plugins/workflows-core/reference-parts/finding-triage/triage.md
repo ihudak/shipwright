@@ -149,7 +149,8 @@ A partly emptied set is not this case: where at least one finding survived that 
 
 This section governs the first review. On a re-review, § On re-review settles the verdict instead —
 there, no survivor is handed to a fixer, save one the user applies at `escalation-rules`' offer to
-apply what a review leaves open, and its own prompt carries no re-review arm. The prompt
+apply what a review leaves open, or one a capped review loop hands its fixer, and its own prompt
+carries no re-review arm. The prompt
 above, in either form, is the **first settle prompt**, since it settles the first review; it and
 § On re-review's are this reference's **settle prompts**.
 
@@ -182,7 +183,7 @@ The orchestrator's run report carries one triage line per review pass, and the l
 - how many findings were reviewed, and how many **survived**, are **unverified** and were
   **dismissed** — the three always sum to the findings reviewed, and a finding in none of them is a
   triage failure; on a re-review, also how many were **carried**;
-- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open;
+- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open, or one a capped review loop hands its fixer (§ On re-review);
 - **every dismissal with its reason** — a triage that reports only survivors is indistinguishable from
   a reviewer that found less;
 - every unverified finding with its grade if true and what would settle it;

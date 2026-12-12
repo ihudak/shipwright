@@ -1,13 +1,21 @@
 # Bug-diagnosis discipline (embedded — shared reference)
 
-Feedback-loop-first discipline for **bug-shaped** SIGNIFICANT / HIGH-RISK tasks. Cited by
-`/implement` (Phase 2B) and followed by `risk-planner` when the caller sets `task_shape: bug`, and by
-`code-writer`, `/implement`'s coding subagent, where its request carries `scratch_checkout: HEAD`.
+Feedback-loop-first discipline for **bug-shaped** SIGNIFICANT / HIGH-RISK tasks, and for each bug
+`/fix` must locate. Cited by `/implement` (Phase 2B) and followed by `risk-planner` when the caller
+sets `task_shape: bug`, and by `code-writer`, the coding subagent, where its request carries
+`scratch_checkout: HEAD`. Cited by `/fix`, whose orchestrator follows steps 1–3 itself, before its
+first edit, for each item whose cause it must locate (its Phase 1b), and runs the checks after the
+review gate (its Phase 7).
 Adapted from mattpocock `diagnosing-bugs`; aligns with `superpowers:verification-before-completion`.
 
 **Who runs the repro.** Step 1's completion criterion requires *executing* a command, so it binds
-whoever holds `Bash`: the `/implement` orchestrator; `risk-planner`, which carries `Bash` for this
-purpose alone; and `code-writer`, on a plan step that runs the repro. `risk-planner`'s execution is
+whoever holds `Bash`: the `/implement` orchestrator; the `/fix` orchestrator, for each item its
+Phase 1b locates; `risk-planner`, which carries `Bash` for this purpose alone; and `code-writer`, on
+a plan step that runs the repro. **The `/fix` orchestrator's diagnosis runs are bounded too**:
+before its first edit it runs the repro on the working tree, varying only the repro's arguments and
+input there, and changes nothing in the working tree, the index, `HEAD` or branch state; it places
+and reads every probe, and trims any fixture or script, only in the scratch checkout of `HEAD`
+(below). `risk-planner`'s execution is
 bounded — run the repro and read-only commands, making no file but the scratch checkout the section
 below names where it says the repro runs in one, and never mutate the working tree, the index,
 `HEAD`, or branch state; the caller owns every write. **`code-writer` carries out a plan's diagnosis
@@ -44,15 +52,20 @@ the evidence more convenient.
 
 `/implement` runs this discipline on SIGNIFICANT / HIGH-RISK work, where nothing of the change runs
 before the Opus code review returns a non-BLOCK verdict, or a settle prompt's **Proceed** settles it
-as one (its Phase 3B step 8). **One rule places every run below**, `/implement`'s first edit of the
-change — a scan's patch applied included, a probe's tagged line not — dividing it:
+as one (its Phase 3B step 8). `/fix` runs it for each item whose cause it must locate, under the
+same gate: nothing of its change, its regression tests included, runs before its Opus review
+(its Phase 6) is done. **One rule places every run below**, the run's first edit of the change —
+`/implement`'s, or `/fix`'s first regression test — a scan's patch applied included, a probe's
+tagged line not — dividing it:
 
 - **Before the first edit**, where no change exists yet to review, the repro runs on the working
   tree: `risk-planner`'s step 1 repro, on any dispatch but a re-plan's, and its minimisation by its
-  arguments and input. A plan's diagnosis steps do not: `code-writer` carries them out in the
-  scratch checkout of `HEAD` (below) on every dispatch, its first included, so a probe step 3
+  arguments and input; and the `/fix` orchestrator's repro for each item its Phase 1b locates, and
+  its minimisation the same way. A plan's diagnosis steps do not: `code-writer` carries them out in
+  the scratch checkout of `HEAD` (below) on every dispatch, its first included, so a probe step 3
   places is placed and read there too, and the cleanup gate strips any tagged line that reached the
-  working tree all the same.
+  working tree all the same. Nor do the `/fix` orchestrator's probes: it places and reads each in
+  the scratch checkout of `HEAD`, so none reaches the working tree.
 - **From the first edit until a non-BLOCK review, nothing runs against the working tree**, which
   holds the change: no check — a lint, a build, a type-check or a test — and no repro or probe,
   save one: the type-check of the test sources `test-writer` wrote, before the review (`/implement`
@@ -73,18 +86,20 @@ change — a scan's patch applied included, a probe's tagged line not — dividi
   the scratch checkout, before the first edit as after it: trimming it in the working tree would be
   an edit no cleanup gate strips.
 - **After the gate, never before it**, and the orchestrator's own (`/implement` Phase 3B step 8, and
-  its Phase 3.5 step 3 for the red-capability check's second path, below), never `code-writer`'s:
-  step 5's re-run of the repro, against the working tree; then the **red-capability check** — the
-  reviewed regression test from step 4, run in a scratch checkout of `HEAD`, the pre-change tree,
-  with that test file copied in at its own path, must fail there on its assertion of this bug's
-  symptom, not on a symbol only the change adds. Two paths reach it, both on bug work
-  (`task_shape: bug`) alone: Phase 3B step 8 on SIGNIFICANT / HIGH-RISK work, and, at every class, a
-  plan step `code-writer` left to the caller that runs a test the run created or changed and expects
-  it to fail — the repro written as a new test, a test-first step — which `/implement` Phase 3.5
-  step 3 runs as this check, the step's own command from its own directory, after the review gate at
-  MODERATE and above and, at SIMPLE, which has none, in Phase 3.5 all the same; the failure the step
-  expects is the assertion it must fail on, and its outcome is this check's on either path. The
-  **green check** is the caller's verify run (`/implement` Phase 3.5), in which the same test must
+  its Phase 3.5 step 3 for the red-capability check's second path, below; `/fix` Phase 7), never
+  `code-writer`'s: step 5's re-run of the repro, against the working tree; then the
+  **red-capability check** — the reviewed regression test from step 4, run in a scratch checkout of
+  `HEAD`, the pre-change tree, with that test file copied in at its own path, must fail there on its
+  assertion of this bug's symptom, not on a symbol only the change adds. On `/implement` two paths
+  reach it, both on bug work (`task_shape: bug`) alone: Phase 3B step 8 on SIGNIFICANT / HIGH-RISK
+  work, and, at every class, a plan step `code-writer` left to the caller that runs a test the run
+  created or changed and expects it to fail — the repro written as a new test, a test-first step —
+  which `/implement` Phase 3.5 step 3 runs as this check, the step's own command from its own
+  directory, after the review gate at MODERATE and above and, at SIMPLE, which has none, in Phase
+  3.5 all the same; the failure the step expects is the assertion it must fail on, and its outcome
+  is this check's on either path. On `/fix` one path reaches it: its Phase 7 runs it on each item's
+  regression test, after the repro's re-run for each item its Phase 1b located. The **green check**
+  is the caller's verify run (`/implement` Phase 3.5, `/fix` Phase 7), in which the same test must
   pass. Where the red check passes instead, the test does not show it catches this bug, and the
   caller's report says so. Where it fails on anything but that assertion — a missing test bootstrap,
   a submodule's content, a helper only the change adds — the red check is **inconclusive**: the
@@ -130,6 +145,8 @@ from the working tree inside the same call
    `git bisect reset`; never something `risk-planner` or `code-writer` runs, and never in the scratch
    checkout, which holds no history. Where the tree
    is not clean or the run already has edits, the plan omits the bisection and says why among its risks.
+   `/fix`, which has no plan and never moves `HEAD` to diagnose, runs no bisection: a cause only a
+   bisection would find is one it cannot pin down (its Phase 1b).
 
    **Completion criterion — one command, already run.** Step 1 is not finished until you can name
    **one** command — a test invocation, a script path, a `curl` — that you have **already run at least
@@ -170,8 +187,9 @@ from the working tree inside the same call
    logs at the boundaries that tell two hypotheses apart; never log everything and grep. Tag every
    temporary probe `[DEBUG-xxxx]` (a short unique token per probe). Every `[DEBUG-xxxx]`
    probe MUST be removed before the change is finalized (`code-writer` places and reads it in the
-   scratch checkout, above, on every dispatch, and the `/implement` Phase 3B cleanup gate strips any
-   that reached the working tree before the review diff is captured). **A probe never writes a secret's value**: one that checks
+   scratch checkout, above, on every dispatch, as the `/fix` orchestrator places and reads its own,
+   and the `/implement` Phase 3B cleanup gate strips any that reached the working tree before the
+   review diff is captured). **A probe never writes a secret's value**: one that checks
    a credential, token, key or connection string records only whether it is set and whether it is empty —
    `SET`, `EMPTY` or `UNSET`, and its length where that tells hypotheses apart — never the value and
    never a line that echoes it, as `env | grep` does — because what a probe writes
