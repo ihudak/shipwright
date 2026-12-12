@@ -325,6 +325,14 @@ jobs:
         # outside the plugin.
         run: bash scripts/selftests/statusline_selftest.sh
 
+      - name: Self-test the status line refresh hook
+        # statusline-refresh.sh also writes the identity record the status line's first line reads.
+        # Its failure modes are silent: a record never written, a hand-edited copy marked as current,
+        # a value carrying an escape into the terminal, and a hook that needs jq. Each case runs the
+        # hook under env -i with a HOME of its own and a PATH of symlinks to the tools it uses, jq
+        # not among them. The tests live outside the plugin.
+        run: bash scripts/selftests/statusline_refresh_selftest.sh
+
       - name: Every plugin's copied scripts are the same
         # A command, agent or reference calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name> -- the copy in
         # the calling file's own plugin, for each of bounded.py, tree-snapshot.py and run-folder.py. A
