@@ -749,7 +749,9 @@ is each member's own rather than a new condition here:
   command's *Ending early* sends a stop through it — as the docs setup
   commands do for their stops past their earliest ones — and `emit-block`
   fires at the halt rather than here and excludes an environment or operator
-  halt by its own predicate — which every Phase 0 refusal is.
+  halt by its own predicate — as a Phase 0 refusal ordinarily is; where a command's
+  capture-at-block rule names a Phase 0 stop that is a plugin gap, or the halt is on a
+  tool the ai-containers image lacks, `emit-block` fires at that halt all the same.
 
 - **Follow-ups are a no-op.** No signal qualifies, so that phase resolves no
   target, writes nothing and ends silently (`followup-emission.md` §6).
