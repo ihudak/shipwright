@@ -26,34 +26,58 @@ PIPE="$(dim)$(rgb 80 80 80)|$(reset)"
 type -P jq >/dev/null 2>&1 || jq() { return 127; }
 
 # ── JSON fields ──────────────────────────────────────────────────────────────
-cwd=$(echo "$input"            | jq -r '.workspace.current_dir // .cwd // ""')
-project_dir=$(echo "$input"    | jq -r '.workspace.project_dir // ""')
-added_dirs=$(echo "$input"     | jq -r '(.workspace.added_dirs // []) | join(" 📂 ")')
-git_branch=$(echo "$input"     | jq -r '.workspace.git_worktree // ""')
-model=$(echo "$input"          | jq -r '.model.display_name // ""')
-used_pct=$(echo "$input"       | jq -r '.context_window.used_percentage // ""')
-remaining_pct=$(echo "$input"  | jq -r '.context_window.remaining_percentage // ""')
-total_in_tok=$(echo "$input"   | jq -r '.context_window.total_input_tokens // ""')
-total_out_tok=$(echo "$input"  | jq -r '.context_window.total_output_tokens // ""')
-ctx_win_size=$(echo "$input"   | jq -r '.context_window.context_window_size // ""')
-session_id=$(echo "$input"     | jq -r '.session_id // ""')
-session_name=$(echo "$input"   | jq -r 'if (.session_name | type) == "string" and (.session_name | length) > 0 then .session_name else "" end')
-version=$(echo "$input"        | jq -r '.version // ""')
-transcript=$(echo "$input"     | jq -r '.transcript_path // ""')
-effort=$(echo "$input"         | jq -r '.effort.level // ""')
-thinking=$(echo "$input"       | jq -r '.thinking.enabled // ""')
-agent_name=$(echo "$input"     | jq -r '.agent.name // ""')
-
-five_pct=$(echo "$input"       | jq -r '.rate_limits.five_hour.used_percentage  // ""')
-five_reset=$(echo "$input"     | jq -r '.rate_limits.five_hour.resets_at        // ""')
-week_pct=$(echo "$input"       | jq -r '.rate_limits.seven_day.used_percentage  // ""')
-week_reset=$(echo "$input"     | jq -r '.rate_limits.seven_day.resets_at        // ""')
-# Claude apps gateway spend limit: the percentage arrives with every response,
-# the dollar figures and period separately and later, so each is optional
-spend_pct=$(echo "$input"      | jq -r '.rate_limits.spend_limit.used_percentage // ""')
-spend_reset=$(echo "$input"    | jq -r '.rate_limits.spend_limit.resets_at       // ""')
-spend_usd=$(echo "$input"      | jq -r '.rate_limits.spend_limit | if .used_usd != null and .limit_usd != null then "$\(.used_usd * 100 | round / 100) / $\(.limit_usd * 100 | round / 100)" else "" end' 2>/dev/null)
-spend_period=$(echo "$input"   | jq -r '.rate_limits.spend_limit.period          // ""')
+# One jq process reads every field: a process per field cost about 3 ms each. Each
+# expression is the one it has always been, run under its own `try`, so a field that
+# fails (a string where an object was expected) is empty and no other field notices.
+# A value is printed as `jq -r` prints it (a string as it is, a number or boolean as its
+# text), loses its trailing line feeds as a command substitution took them, and loses
+# U+001F, the separator the fields are joined on, so no value can shift the fields. Every
+# field ends in the separator, so the last one's trailing line feeds are kept by
+# nothing the substitution strips. With no jq, or on input that is no JSON, the output
+# is empty and every field is empty. The fields are split by parameter expansion: a
+# here-string writes a temporary file on bash before 5.1.
+_json_fields=$(printf '%s' "$input" | jq -r '
+  def f(e): ([try (e) catch empty] | first // "")
+    | (if type == "string" then . else tostring end)
+    | gsub("\u001f"; "") | sub("\n+\\z"; "");
+  [ f(.workspace.current_dir // .cwd // ""),
+    f(.workspace.project_dir // ""),
+    f((.workspace.added_dirs // []) | join(" 📂 ")),
+    f(.workspace.git_worktree // ""),
+    f(.model.display_name // ""),
+    f(.context_window.used_percentage // ""),
+    f(.context_window.remaining_percentage // ""),
+    f(.context_window.total_input_tokens // ""),
+    f(.context_window.total_output_tokens // ""),
+    f(.context_window.context_window_size // ""),
+    f(.session_id // ""),
+    f(if (.session_name | type) == "string" and (.session_name | length) > 0 then .session_name else "" end),
+    f(.version // ""),
+    f(.transcript_path // ""),
+    f(.effort.level // ""),
+    f(.thinking.enabled // ""),
+    f(.agent.name // ""),
+    f(.rate_limits.five_hour.used_percentage  // ""),
+    f(.rate_limits.five_hour.resets_at        // ""),
+    f(.rate_limits.seven_day.used_percentage  // ""),
+    f(.rate_limits.seven_day.resets_at        // ""),
+    # Claude apps gateway spend limit: the percentage arrives with every response,
+    # the dollar figures and period separately and later, so each is optional
+    f(.rate_limits.spend_limit.used_percentage // ""),
+    f(.rate_limits.spend_limit.resets_at       // ""),
+    f(.rate_limits.spend_limit | if .used_usd != null and .limit_usd != null then "$\(.used_usd * 100 | round / 100) / $\(.limit_usd * 100 | round / 100)" else "" end),
+    f(.rate_limits.spend_limit.period          // ""),
+    f(.cost.total_cost_usd // .cost.session_cost_usd // .session.cost_usd // .costUSD // empty)
+  ] | map(. + "\u001f") | join("")')
+_us=$'\037'
+for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct total_in_tok \
+           total_out_tok ctx_win_size session_id session_name version transcript effort \
+           thinking agent_name five_pct five_reset week_pct week_reset spend_pct \
+           spend_reset spend_usd spend_period cost_direct; do
+  printf -v "$_jf" '%s' "${_json_fields%%"$_us"*}"
+  _json_fields="${_json_fields#*"$_us"}"
+done
+unset _json_fields _us _jf
 
 # ── repo name ────────────────────────────────────────────────────────────────
 repo_name=""
@@ -92,13 +116,8 @@ lines_added=""
 lines_removed=""
 session_start_ts=""
 
-# 1. Try reading cost directly from the JSON input (several candidate field names)
-cost_direct=$(echo "$input" | jq -r '
-  .cost.total_cost_usd //
-  .cost.session_cost_usd //
-  .session.cost_usd //
-  .costUSD //
-  empty' 2>/dev/null)
+# 1. Try reading cost directly from the JSON input (several candidate field names, read
+#    with the other fields above as cost_direct)
 if [ -n "$cost_direct" ] && [ "$cost_direct" != "null" ]; then
   session_cost=$(printf "%.4f" "$cost_direct")
 fi

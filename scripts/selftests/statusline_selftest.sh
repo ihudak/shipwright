@@ -374,6 +374,32 @@ idr none
 unset DEV_CONTAINER_MODE AI_MACHINE_NAME
 check "ct: the developer's own container variables never reach a case" 'has "🖥 testbox \(host\)"'
 
+# The status-line input is parsed by ONE jq process, not one per field (25 processes cost
+# about 80 ms a render). A logging jq goes first on the PATH; it records one line per call,
+# "file" where an argument is a regular file (the transcript, the account profile, a cache:
+# calls that read a file, none of which this fixture has) and "stdin" otherwise, then execs
+# the real jq. The input is parsed by the "stdin" calls, so exactly one must be logged.
+real_jq=$(command -v jq)
+mkdir -p "$work/logbin"
+cat > "$work/logbin/jq" <<EOS
+#!/bin/sh
+k=stdin; for a in "\$@"; do [ -f "\$a" ] && k=file; done
+echo "\$k" >> "$work/jq-calls"
+exec "$real_jq" "\$@"
+EOS
+chmod +x "$work/logbin/jq"
+FULLIN=$(jq -cn --argjson e "$reset_epoch" '{session_id: "s", session_name: "n", version: "1", model: {display_name: "Opus"},
+  workspace: {current_dir: "/nonexistent", project_dir: "/nonexistent", added_dirs: ["/a b"]},
+  context_window: {used_percentage: 4, total_input_tokens: 9}, effort: {level: "high"}, thinking: {enabled: true},
+  cost: {total_cost_usd: 1.5}, rate_limits: {five_hour: {used_percentage: 9, resets_at: $e},
+  spend_limit: {used_percentage: 3, used_usd: 1, limit_usd: 9, period: "monthly"}}}')
+rm -f "$work/jq-calls"
+h=$(mktemp -d "$work/home.XXXXXX")
+OUT=$(printf '%s' "$FULLIN" | env -u CLAUDE_CONFIG_DIR PATH="$work/logbin:$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr" \
+      | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h"
+check "the status-line input is parsed by one jq process" '[ "$(grep -c "^stdin$" "$work/jq-calls")" = 1 ] && ! grep -q "^file$" "$work/jq-calls"'
+check "and every field is still read from it"             'has "Opus" && has "high" && has "[$]1 / [$]9 monthly"'
+
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
 echo "statusline selftest: $pass passed, $fail failed"
