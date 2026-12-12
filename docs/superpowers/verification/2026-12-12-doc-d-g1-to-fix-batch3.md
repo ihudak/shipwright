@@ -343,13 +343,13 @@ Batch 3 had no measurement task, so this section replaces batch 2's "Task 2.1's 
   - a template holding placeholders: :501;
   - a span inside a dated *Amended* note, which states history: :483, :508, :515, :524, :528, :542, :594, :599, :616, :624, :629, :713, :761.
 - **Two lines differ from the tree**, each ruled: :715, the machine bullet, and :772, RELEASE-PAGE-STALE's wording (section 5).
-- This agrees with the close's own table (`W/task-3.9-report.md`, section 4: "verbatim or ruled").
+- This agrees with the close's own table (`W/task-3.9-report.md`, section 4, whose verdicts read "verbatim" or "ruled departure"; the ledger, :560, sums them up as "verbatim or ruled").
 
 ## 8. The reviews, and what became of each finding
 
 Statements. Each verdict, finding and disposition is the review file's and the ledger's (`W/progress.md`, the line named); none was re-derived here, and each fix commit is on the branch (V3). **Who reviewed:** by the maintainer's routing of 2026-12-07, Fable made the design-and-plan review of the amendment and the whole-branch final; every task review, re-review, the merge review and the final's scoped re-reviews were Opus. The batch's pre-flight was an Opus read-only pass (:438).
 
-**The amendment** (`bd9c826c4`, :442): Fable review `aad0ae6071c02918a`, Ready to execute — With fixes, 0 Critical (:445): **I1** the `release-drafts` stop line (`DOCS_WRITE_RELEASE_READ`, a failed `mkdir` included); **I2** no program made the title's version test; **I3** nothing permitted a release unit's move; **I4**, **I5**, **M1–M13** and Nits. All fixed in `25c6e8a9c` (:447). Opus re-review `af1613aaa0aa94b51`: all addressed; concern 3 a contradiction, the design wrong; **N1–N6** (:450). Fixed in `940c4e786`, with the out-of-scope sites taken into Tasks 3.5 and 3.7 (:452).
+**The amendment** (`bd9c826c4`, :442): Fable review `aad0ae6071c02918a`, Ready to execute — With fixes, 0 Critical (:445): **I1** the `release-drafts` stop line (`DOCS_WRITE_RELEASE_READ`, a failed `mkdir` included); **I2** no program made the title's version test; **I3** nothing permitted a release unit's move; **I4**, **I5**, **M1–M13** and Nits. All fixed in `25c6e8a9c` (:447). Opus re-review `af1613aaa0aa94b51`: all addressed; concern 3 a contradiction, the design wrong; **N1–N6** (:450). Fixed in `940c4e786`, whose ledger line counts N1–N10 (:452), with the out-of-scope sites taken into Tasks 3.5 and 3.7 (:452).
 
 **Task 3.1** (`3193f8161`): review `afb7683fd038126bf`, Needs fixes (:458): **I1** a marker over a note with no scope line took the next live note's scope comment, dropping a live note from a page; **M1–M7**. Fixed in `3dd34f757` (:460), with the controller's plan fix `fe653585d` (:461). Re-review 1 `ab5d403575c38d3d1`: **N1** a multi-line marker published the superseded note, **N2–N5** (:463); fixed in `367f9bec0` (:465). Re-review 2: **N6** `keys_twice`' body order unpinned, **N7** a docstring (:467); fixed by the controller in `32c48a8d3` (:468).
 
@@ -382,7 +382,7 @@ Statements. Each verdict, finding and disposition is the review file's and the l
 - Round 2 (:614): **N-G**, **N-H** (the class wording), the out-of-scope column-0 rule ruled a batch-3 defect, **N-I** (:615). Part 4, `f276c0fe1` (:616); its concern 1 by the controller, `b3b42b2de` (:617).
 - Round 3 (:618): **N-J**, **N-K** and an out-of-scope lead on AUD step 4, all fixed by the controller in `4f08cfc73` (:619–:620).
 
-**Every finding listed is fixed in the commit named, accepted by the ruling named or as a residual (section 10), or logged as a lead (section 11).** The final review's I1 is the PR text's, outside the tree; `W/pr-body-b3.md` was rewritten after it (:622), and section 11 names what it still cites by stale line numbers.
+**Every finding listed is fixed in the commit named, accepted by the ruling named or as a residual (section 10), or logged as a lead (section 11).** The final review's I1 is the PR text's, outside the tree; `W/pr-body-b3.md` was rewritten after it (:622), and section 11 names the stale line numbers it cited, which the controller corrected before the pull request opened.
 
 ## 9. The full CI list
 
@@ -464,11 +464,13 @@ Named here and out of this batch's scope; none is a finding against this batch's
 - **`code-scanner`'s fetch, `set-head` and pull** (`agents/code-scanner.md`:64, :65, :74) still carry none of BR §4's no-prompt settings, and its `git status --porcelain` at :71 has no `--no-optional-locks` (:76 has it); batch 3 does not touch the file.
 - **#270's python3-cannot-run start stop** belongs to the peer's batch B79, which edits the `docs-workflows` sites once this batch is on `main` and releases the next free patch (`W/progress.md`:608, :611).
 - **BR §3's page-path class admitting dot segments**, family-wide (`W/progress.md`:475).
-- **The PR text's GIT-G1 section** cites PH:478, PH:441, PH:621 and `handoff-to-main.md`:233, which are `9170806c1`'s line numbers. At HEAD those lines are PH:488, :451, :632 and `handoff-to-main.md`:243, after #270's ten lines; RN:794, which it also cites, is right. It is outside the tree.
+- **The PR text's GIT-G1 section** cites PH:478, PH:441, PH:621 and `handoff-to-main.md`:233, which are `9170806c1`'s line numbers. At HEAD those lines are PH:488, :451, :632 and `handoff-to-main.md`:243, after #270's ten lines; RN:794, which it also cites, is right. It is outside the tree; the controller corrected the four before the pull request opened.
 
 ## After this record was written
 
 The full CI list ran again on the commit that adds this record — the 40 `run:` steps, mermaid on a `git archive HEAD` copy, and `ASSERT_PUBLISHED=1 ./scripts/check-docs.sh --root .` — by the same `chain.sh`. Its result is not written here, since writing it would change the file the gates read; it is reported with the commit.
+
+The controller then made two wording corrections in sections 7 and 8, which the record's author named and could not amend: section 7's quote is the ledger's summary of the close's verdicts, and section 8 gives the amendment's fix commit's own count of findings. It also noted in sections 8 and 11 that the PR text's four stale line numbers were corrected. No figure changed.
 
 ## What was not verified
 
