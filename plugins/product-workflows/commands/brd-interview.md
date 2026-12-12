@@ -4341,7 +4341,7 @@ phase with nothing staged where the register was already on file, its re-stamp c
 *Resolve inputs and gate the grounded BRD* completed no re-disposition, `code-defect-log.md`
 carries no change an earlier run left uncommitted and this phase's first step wrote no resolution,
 so it reports the `nothing
-to commit` line rather than opening a pull request (save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch); otherwise it hands off what it wrote —
+to commit` line rather than opening a pull request (save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push); otherwise it hands off what it wrote —
 `decisions.md` where it wrote the register's header line, any file its torn-write removal changed,
 `code-defect-log.md` where step 9 completed a re-disposition in it or an earlier run left one
 uncommitted, `decisions.md` where the path's re-stamp changed it, and the parent's defect log where this phase's first step wrote into it. **The nothing-askable first run is not
@@ -4624,7 +4624,7 @@ until whoever owns the next round runs it.
 `<merge-clause>` in these lists is the placeholder that `workflows-core:next-phase-offer`'s *resolution table*, loaded at the top of this phase, resolves from
 this run's own `Phase handoff:` outcome line; it is never written as an unconditional "once the pull
 request above is merged", because the no-new-round path reaches the handoff with nothing to commit
-wherever the register was already on file, and then opens no pull request, save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch. **The lists that name
+wherever the register was already on file, and then opens no pull request, save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push. **The lists that name
 `/product-workflows:prd-ground <BRD-KEY>` — `rounds-unsettled`'s, and `nothing-to-review`'s prose and each of its arrays that carries the re-ground option — carry no clause on that option, nor does the prose naming it where the ledger cannot be read, and that asymmetry is deliberate:** that command gates on `coverage-ledger.md`
 (`commands/prd-ground.md` Phase 0 step 6), which this run never writes, so no handoff of this run's
 can hold it up and there is no wait to state. **The `defects-unasked` re-open, and the reopened-record list's round, carry none

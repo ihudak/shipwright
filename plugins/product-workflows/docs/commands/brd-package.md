@@ -110,8 +110,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   on that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or
   switch to the default branch, where it does not. Where the `brd/` branch this run's handoff would
   reuse is open and has changed something under that folder, it asks first whether to switch to
-  that branch and continue there, or stop until its pull request is merged, or closed and the
-  branch deleted.
+  that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **No torn write in the folder.** An item stamped with a round whose `interview/round-<N>.md` does
   not exist or does not name it — what a [`/brd-interview`](brd-interview.md) run left when it
   stopped before writing that record — counts for nothing, and the bundle
