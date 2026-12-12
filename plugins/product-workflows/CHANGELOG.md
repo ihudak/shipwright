@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.6] — 2026-12-12
+
+B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail, and no later step claims to meet a missing `python3`. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages say so now, and no page tells you a run without `python3` stops later with a named stop.
+
+### Fixed
+
+- **Every command's *Ending early*.** `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/epics`, `/harvest-decisions`, `/promote-decisions`, `/prd-proposal`, `/brd-proposal`, `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package` and `/brd-reconcile` each say a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail, takes none. `/prd-ground`'s three lists of exceptions name it. `/epics`' invariant excepts it from "`commit-artifacts` as the run's last action".
+- **A missing `python3` no later step can meet.** "A missing `python3` included", "no `python3`" and "where `python3` did not run" are gone from later scripts' failure lists in `/prd-proposal`, `/brd-proposal`, `/brd-split`, `/brd-reconcile` and `/prd-ground`, and from `references/proposal-format.md`. Where such a clause carried an instruction, it now names what can still happen, 128 or more where a signal killed `python3`.
+- **`/brd-split`'s row script.** An exit 1, a traceback in the plugin's own script, now has an outcome wherever the script runs: `emit-block`, then the `BRD_SPLIT_ROWS_SCRIPT` stop. Phase 0 step 9 keeps its own rule for exit 2 and meets every other exit as *The row script* says.
+- **Pages.**
+  - The *What it needs* entries of `/prd-proposal`, `/brd-proposal`, `/brd-reconcile`, `/brd-package` and `/prd-ground` now say a run without `python3` stops at its start, having written nothing, where they named a later stop.
+  - The stop paragraphs, the *Session cost* page and the *Resume and checkpoints* page name the start stop.
+  - Fourteen See-also bullets said "the bookkeeping every run emits". They now say what a finished run, a stopped one, a taken-over one and that start each write.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.5] — 2026-12-12
 
 One of the six bugs TAIL-G1's census found, fixed under DOC-D-G1 batch 3, with the same doubled text in `/create-prd` and `/idea`, and, in all three, a contradiction beside it about an `@<path>` address. **What changes for you.** `/brd-intake`, `/create-prd` and `/idea` each create the folder their address names where none exists. Given an `@<path>` address naming a folder that stood in your specs checkout when the run began, but that the specs-repo preflight then switched off the checkout — the folder was on the branch you stood on and not on the one the preflight moved to — each now stops before anything is written, naming the address, the branch it was read on and the branch the run now stands on. Phase 0 already said so where it read the address, but the step that resolves it read the folder as not there yet, a new one to create, so a run could have made a second folder for the same key. A key you typed as a folder's whole name, or behind a prefix of another kind, where it names no folder, stops exactly as before; each command's text now states that stop once, in the step that takes it.

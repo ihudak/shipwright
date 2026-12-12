@@ -93,7 +93,7 @@ if not ok: sys.exit(2)
 print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d | f>' '<the scratchpad directory, or nothing>'
 ```
 
-**`python3` is required.** A test or a listing of this file or of its command's body that does not answer in the form it gives — `python3` missing, exit 127, among the causes — is no answer, never read as outside a class or as nothing found: it stops the run with the command's `<RUN>_BACKLOG_UNREADABLE`, its reason naming `python3` and the test, since the backlog's own reader needs it too.
+**`python3` is required.** A test or a listing of this file or of its command's body that does not answer in the form it gives — a `python3` a signal killed mid-run among the causes — is no answer, never read as outside a class or as nothing found: it stops the run with the command's `<RUN>_BACKLOG_UNREADABLE`, its reason naming `python3` and the test, since the backlog's own reader needs it too.
 
 ## 4. The base
 

@@ -227,8 +227,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   clean by `/prd-ground`; the repo→SHA table is read from that run's `baselines.md`, and the three
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
 - **`python3`** — for one bundled script, standard library only: `scripts/bundle-scan.py`, which runs
-  the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it none of the three checks runs, and the run stops
-  rather than read no output as a clean scan.
+  the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
+  nothing, before any of the three checks.
 
 ## What it produces
 
@@ -607,7 +607,7 @@ mark on it.
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
   it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`.
 
-A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it does not do
 
@@ -674,5 +674,4 @@ Phase 10 first prints the delivery note in full and, right after it, the deliver
 - [Agents](../reference/agents.md) — `brd-package-reviewer`'s and `impl-maintenance`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

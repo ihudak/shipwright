@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.110.3] — 2026-12-12
+
+B79: the start `python3` cannot run, which B78 made stop a run with no tail, is named wherever this plugin says which runs take the tail. **What changes for you.** Nothing a run does: the `specs-git` skill already stops such a run at its start, writing nothing. What this plugin's references and pages say now agrees with it, and with what a run another session took over does.
+
+### Fixed
+
+- **`references/specs-repo-git.md` §4.** Its two bullets that counted the stops taking no tail ("both named below", "those two kinds of stop") now point at "a stop named below as taking no tail", so the start `python3` cannot run, which 1.110.1 added below, is among them. The closing paragraph also names a run whose run folder another session took over: from the call that says so, it writes nothing more, no cost entry and no commit. The feedback bullet no longer says every Phase 0 refusal is an environment or operator halt; where a command's capture-at-block rule names a Phase 0 plugin-gap stop, `emit-block` fires there all the same.
+- **`references/cost-emission.md`.** Its two lists of when cost does not run named only `PRD_GROUND_TYPED_ONLY`. They now point at the stops §4 names as taking no tail: that one, the one stop where no run started at all; a start `python3` cannot run; the run-folder takeover; and the docs commands' stops before a target, which they had left out.
+- **A missing `python3` that no later step can meet.** `phase-handoff`'s exit lists named 127, "no `python3`", for a script the run calls after its start; they now name what can still happen, 128 or more where a signal killed `python3`. `run-folder` §2's example of an unnamed exit is the same. The reference's entry files are regenerated.
+- **`phase-handoff`'s row B′ remedy and merge rule** said `resume.md` is a file "every run rewrites"; it is one a run rewrites whole, which is why either side of it is right.
+- **Pages.** The *Session cost* page says a stop at the run's start where `python3` cannot run the specs-repository script writes nothing, neither the entry nor the commit. The `/frames` page names that stop among its hard stops.
+
+Released with `dev-workflows` 4.72.20, `product-workflows` 3.99.6, `security-workflows` 0.13.16 and `docs-workflows` 1.53.1, whose commands point at this release's §4 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.110.2] — 2026-12-12
 
 DOC-D-G1's to-fix batch, batch 3, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: `phase-handoff`'s two statements of which readers of `release-notes.md` do not read your working copy, and the family map, now name `/docs-workflows:docs-write`, which `docs-workflows` 1.53.0 makes a reader of a release unit's drafts on the specs default branch.

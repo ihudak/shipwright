@@ -646,7 +646,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   row, in which case it is the sibling re-cut. A **bare** re-run builds no candidate set at all,
   so with no child standing empty or out of step it reports the ledger line and stops.
 
-A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## Example
 
@@ -743,5 +743,4 @@ Phase 7's offer depends on the mode. An offer marked *after the merge* says what
   which this command's Phase 0 gate depends on.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

@@ -4,7 +4,7 @@
 
 ## `SPECS_PATH`
 
-- **`SPECS_PATH`** is the shared, team-visible specs repository: the findings register lives in it, a run addressed by a key resolves its unit's folder in it, and every run commits its session bookkeeping there. Every run needs it, and it has no built-in default.
+- **`SPECS_PATH`** is the shared, team-visible specs repository: the findings register lives in it, a run addressed by a key resolves its unit's folder in it, and it is where a run commits its session bookkeeping. Every run needs it, and it has no built-in default.
 
 **Resolution.** Read from the shell environment, and tested at the start of every run, after the arguments are parsed and before anything is resolved, because the register lives under it on every run. Every git call against it is `git -C "$SPECS_PATH"`, never a `cd`, so the code repository the session stands in is untouched.
 
