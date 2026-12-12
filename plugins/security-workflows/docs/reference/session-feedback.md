@@ -34,7 +34,7 @@ A run that records an accepted risk can also raise one line for the product arch
 
 ## The resume pointer
 
-A key run writes `resume.md` under the PRD folder's `dev-workflows/` — for an Epic, the PRD folder above it — after the cost entry and before the terminal commit, which carries it. It is a "last known position", overwritten on every run: what ran last, the artifact, the next step from the report, and a *Carry-forward decisions* line. The scan is not among the commands that suggest a `/rename`, so the pointer carries no suggested session name. A run on a repository path has no PRD folder and writes no pointer, and neither does a run that ended early or found its environment misplaced.
+A key run writes `resume.md` under the PRD folder's `dev-workflows/` — for an Epic, the PRD folder above it — after the cost entry and before the terminal commit, which carries it. It is a "last known position", overwritten by each run that writes it: what ran last, the artifact, the next step from the report, and a *Carry-forward decisions* line. The scan is not among the commands that suggest a `/rename`, so the pointer carries no suggested session name. A run on a repository path has no PRD folder and writes no pointer, and neither does a run that ended early or found its environment misplaced.
 
 **One pointer serves the whole PRD folder**, written by each run that writes one, of every Epic and role under it. Before writing, the run reads the pointer it replaces and carries each item that is not settled yet, by a check that fetches and writes nothing.
 
