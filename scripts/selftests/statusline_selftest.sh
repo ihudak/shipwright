@@ -356,8 +356,8 @@ idr none AI_MACHINE_NAME=$'box\xc2\x9b31m\xc3\xa9'
 check "ct: a C1 control in a variable never reaches the terminal, and an é survives" 'noc1 && has "🖥 box31m${EACUTE} \(host\)"'
 
 # jq absent: a PATH holding only symlinks to the tools the script runs, jq left out. The four
-# lines below the identity line read every field with jq, so the script's own calls print
-# "jq: command not found" there; only the first line is checked, and stderr only for any other line.
+# lines below the identity line read every field with jq; the script stands a silent jq in
+# for the missing one, so they drop out and nothing reaches stderr.
 mkdir -p "$work/nojq"
 for tool in bash cat basename dirname git grep awk sed seq date mkdir head tail cut tr wc stat touch mv rm uname; do
   p=$(command -v "$tool" 2>/dev/null); case "$p" in /*) ln -s "$p" "$work/nojq/$tool" ;; esac
@@ -366,7 +366,9 @@ s_nojq() { s_current "$1"; p_full "$1"; }
 render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq"
 check "ct: without jq the edition and machine still draw"     'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\) \| 🖥 testbox \(host\)$"'
 check "ct: without jq no account is drawn"                    '! has "👤"'
-check "ct: without jq stderr holds nothing but jq not found"  '[ ! -e "$work/nojq/jq" ] && ! printf "%s\n" "$ERR" | grep -v "jq: command not found" | grep -q .'
+check "ct: without jq nothing reaches stderr"                 '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ]'
+render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq" ANTHROPIC_API_KEY=x
+check "ct: without jq a route variable still draws the account" 'has "👤 API key$" && [ -z "$ERR" ]'
 export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
 idr none
 unset DEV_CONTAINER_MODE AI_MACHINE_NAME

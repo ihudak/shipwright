@@ -11,10 +11,10 @@ B80: the *Resume and checkpoints* page's contract no longer says every PRD-scope
 
 ### Fixed
 
-- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.1's `session-hygiene` §1 heading and §5 rule 2 use.
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.2's `session-hygiene` §1 heading and §5 rule 2 use.
 - **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
 
-Released with `workflows-core` 1.111.1 — see `.claude/rules/plugin-updates-coupling.md`.
+Released with `workflows-core` 1.111.2 — see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [4.72.20] — 2026-12-12
 

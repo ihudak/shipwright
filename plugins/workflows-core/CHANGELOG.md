@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.111.1] — 2026-12-12
+## [1.111.2] — 2026-12-12
 
 B80: `session-hygiene` no longer says every run writes the resume pointer. **What changes for you.** A run that stops before its tail, as one does at a start `python3` cannot run, no longer finds `session-hygiene` saying it writes a resume pointer. Nothing a run does changes: such a run already wrote none, and neither does a stop that takes the refusal tail.
 
@@ -14,6 +14,18 @@ B80: `session-hygiene` no longer says every run writes the resume pointer. **Wha
 - **`references/session-hygiene.md`.** Four sentences said every run writes the pointer, which is false of a run that stops, save one that ends on an answer taking the whole emitter tail — of a stop that takes no tail, the start `python3` cannot run, which 1.110.1 added, among them, and of one that takes the refusal tail, which writes no `resume.md` either. §1's heading now calls the checkpoint unconditional for PRD-scoped runs "that take the whole emitter tail", the five steps §5 rule 2 names: feedback, follow-ups, cost, `resume.md` and `commit-artifacts`. The line introducing §1's template says `resume.md` is overwritten "by each run that writes it", where it said "each run". *Read the pointer you overwrite first* says the pointer is written "by each run that writes one", where it said "by every run". §5 rule 2 says the flush happens "before a run that writes one ends", and that prepare is unconditional "(PRD-scoped, on a run that takes the whole emitter tail)". The generated `reference-parts/session-hygiene/` files are regenerated to match.
 
 Released with `dev-workflows` 4.72.21 and `product-workflows` 3.99.7 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.111.1] — 2026-12-12
+
+The status line stays quiet where `jq` is missing. **What changes for you.** Nothing you can see: without `jq` the status line still draws only its identity line, and it no longer writes two dozen `jq: command not found` lines to its error output on every render. The status line's script is refreshed at the next session start.
+
+### Fixed
+
+- **No `jq: command not found` on every render.** Without `jq` on the `PATH`, the status line's script stands a silent stand-in for it, so the four lines below the identity line drop out without a word; before, each of their two dozen `jq` calls wrote an error line on every render. A route variable still draws the account. The selftest's no-`jq` case now requires an empty stderr.
+
+The 1.111.0 entry below now names the AI-Containers launcher that passes the container fields: v0.11.0+295 or later.
+
+Released alone: the change is inside the status line's script — see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.111.0] — 2026-12-12
 
@@ -27,7 +39,7 @@ The status line draws an identity line above its four: which edition and version
 - **`/workflows-core:statusline` runs the hook once** in Phase 3, so an install writes the record without waiting for the next session start.
 - Selftests: `scripts/selftests/statusline_selftest.sh` covers the identity line, and the new `scripts/selftests/statusline_refresh_selftest.sh` the hook's record; CI runs both.
 
-The container's name, engine version and machine fields need an AI-Containers launcher that passes them; that launcher change is built and not yet released. Without one, an AI-Container still draws its mode and limits.
+The container's name, engine version and machine fields need an AI-Containers launcher that passes them, as every launcher from v0.11.0+295 on does. Without one, an AI-Container still draws its mode and limits.
 
 Released alone: nothing else in the family reads the record or the `edition` file — see `.claude/rules/plugin-updates-coupling.md`.
 
