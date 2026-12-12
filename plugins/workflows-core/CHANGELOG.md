@@ -16,7 +16,7 @@ DOC-D-G1's to-fix batch, batch 3, its share in this plugin (`docs/superpowers/sp
 - **`reference-parts/phase-handoff/handoff-to-main.md`**, generated from the reference, carries the class table's changed row.
 - **`docs/family-map.md`**: the diagram gains an edge from `/docs-workflows:release-notes`' `release-notes.md` to `/docs-workflows:docs-write`, labelled `release-notes.md, a release unit's drafts`, beside its edge to `/docs-workflows:docs-audit`.
 
-Released with `docs-workflows` 1.53.0, whose `/release-notes` decline line names the same reader and whose `/docs-write` makes the read these sites describe; neither relies on the other's newer text — see `.claude/rules/plugin-updates-coupling.md`.
+Released with `docs-workflows` 1.53.0, whose `/release-notes` decline line names the same reader and whose `/docs-write` makes the read these sites describe; neither relies on the other's newer text for these sites, though 1.53.0's `/release-notes` page relies on 1.110.1's: it says `branch-check`'s *Stop* option has a pull request opened first where the branch has none — see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.110.1] — 2026-12-11
 

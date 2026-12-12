@@ -1142,6 +1142,8 @@ The exclusivity probe (refinement 3) runs over "only", "never", "no command", "b
 
 *Amended 2026-12-11 by the controller's ruling on merging `main` after #268 (TAIL-G1 batch 1, `workflows-core` 1.110.0), which moved the same 1.109.10 bullet into a new `.claude/rules/plugin-updates-coupling-history-11.md`: `main`'s rotation is kept, and batch 3's move into `-history-10.md` is dropped. With batch 3's two bullets the coupling file, `main`'s 19,312, would be 20,642, so its next oldest `workflows-core` bullet, 1.109.11's, moves to `-history-11.md`, the newest history file with room: the coupling file 17,839, `-history-11.md` 5,705. Batch 3's `workflows-core` release is 1.110.1 (the plan's Task 3.8, its second note).*
 
+*Amended 2026-12-12 by the controller's ruling on merging `main` after #270 (B78, `workflows-core` 1.110.1, `dev-workflows` 4.72.19, `product-workflows` 3.99.4), which made the same 1.109.11 move: `main`'s rotation is kept again. With batch 3's two bullets, the two-plugin one now naming B78's `/release-notes` page wording, which rides `docs-workflows` 1.53.0, the coupling file, `main`'s 18,654, would be 20,184, so its next oldest `workflows-core` bullet, 1.109.12's, moves to `-history-11.md`: the coupling file 18,817, `-history-11.md` 7,831. Batch 3's `workflows-core` release is 1.110.2 and its `product-workflows` release 3.99.5 (the plan's Task 3.8, its third note).*
+
 ## Release shape
 
 **Four batches, each released on its own.** Each is a minor of `docs-workflows`. Batches 1 and 3 are also patches of `workflows-core`, for prose alone. No other plugin changes. Version numbers are taken at each landing, since other work merges meanwhile.
