@@ -15,8 +15,8 @@ block dated later — by instant where both carry one, else by date — than the
 record, or than a release-preparation draft, as work implemented since, and by `workflows-core:session-hygiene` §1's resume pointer, which settles an item asking for `/dev-workflows:implement` by a block later than the item's waiting datetime — by the block's instant where it has one, else by its day and then by `git blame`; and, for the
 branch that carries a unit's work and whether it has merged, by the consumers of §5's `unit-branch`,
 which §5 names. §3's commit
-convention is a separate thing with a wider writer set — all three of the commands that change code
-— and §3 says how each of them writes it.
+convention is a separate thing with a wider writer set — every command that changes code — and §3
+says how each of them writes it.
 
 ## 1. The block
 
@@ -160,10 +160,11 @@ appears, and the difference matters:
 | Command | What it does with the code | What it does about the convention |
 |---|---|---|
 | `/implement` | branches, then commits and pushes through `dev-workflows:code-handoff`'s `finish-code-branch` (Phase 4.6) | **writes the subject itself** |
+| `/fix` | branches, then commits and pushes through `dev-workflows:code-handoff`'s `finish-code-branch` (Phase 8) | **writes the subject itself**: `[<key>]` on a keyed run, and on a keyless run — a description or an `@<file>` — no suffix, as on `/implement`'s direct run (`dev-workflows:code-handoff` §2.3, *A run with no key*); its `Work-Item:` trailers come from the unit's folder's `workitem_key` and from its `--ticket` (below) |
 | `/upgrade` | branches, commits each component in step 6.5, pushes once in step 7.5 | **writes the subject itself**, with no key: it takes no address, so its run is keyless (`/upgrade` Phase 0) |
 | `/vuln` | `vuln-fixer` branches and applies the fix; the orchestrator commits and pushes in Step 3.9, using its own template | **writes the subject itself**, from the template in `/vuln`'s Git Workflow |
 
-**All three write the subject — `/upgrade` with no key to put in it — and the history is worth keeping** because it explains why the convention is
+**Each of them writes the subject — `/upgrade` with no key to put in it — and the history is worth keeping** because it explains why the convention is
 also *documented* rather than merely emitted. Until `code-handoff.md` existed, `/implement` and
 `/upgrade` left the working tree dirty and could only ask the operator to name the key — strictly
 weaker than doing it, and a command that does not commit cannot write a commit subject. That is no
@@ -180,6 +181,10 @@ plugin at all — which is what `docs/reference/commit-convention.md` is for.
   §1 puts `/implement`'s block in, so a commit is found by the same key as the record beside it.
 - **A `Work-Item: <workitem_key>` trailer**, when that unit's folder carries one
   (`references/prd-format.md`). Never invented; the trailer is simply absent when the field is.
+  `/fix` also writes a `Work-Item: <ID>` trailer for the `<ID>` its `--ticket` names, on a keyed
+  run and a keyless one alike, unless the folder's `workitem_key` is that same id — an id the user
+  typed, held to its pattern, never one the run derives (`dev-workflows:code-handoff` §2.11's
+  `ticket`).
 - **The branch carries the key too** — `<prefix>/<key>-<slug>`, per `references/branch-naming.md`,
   the same unit's key. That is a recovery path for a **person** reading the log or the branch list,
   never for §4's scan: a key inside a branch name is followed by `-` and the slug, and §4 matches a

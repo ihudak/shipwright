@@ -1,6 +1,6 @@
 ---
 name: review-fixer
-description: Applies targeted code fixes for BLOCKER and MAJOR findings from a code-review agent report, and MINOR ones where the caller asks for them, as /implement does. Returns a structured fix report; the caller re-runs the review, save after a User-applied pass that follows its last review, which no review follows. Model tier assigned by the caller — its `fixes_model` per the model-routing policy (no fixed pin).
+description: Applies targeted code fixes for BLOCKER and MAJOR findings from a code-review agent report, and MINOR ones where the caller asks for them, as /implement does. Returns a structured fix report; the caller re-runs the review, save after a User-applied pass that follows its last review, which no review follows, or a pass a caller's capped review loop makes that no review follows. Model tier assigned by the caller — its `fixes_model` per the model-routing policy (no fixed pin).
 tools: ["Read", "Glob", "Grep", "Write", "Edit", "Skill"]
 ---
 
@@ -13,7 +13,8 @@ applies targeted fixes for BLOCKER and MAJOR findings, and MINOR ones where the
 caller's **Severities to fix** names them — `/implement` does; `/vuln` and
 `/upgrade` keep the default. The caller is responsible
 for re-running the code-review after this agent returns — save after a
-**User-applied** pass that follows its last review, which no review follows.
+**User-applied** pass that follows its last review, which no review follows,
+or a pass a caller's capped review loop makes that no review follows.
 
 Do NOT invoke for PASS verdicts, save for findings a **User-applied** line
 names (Inputs), whatever the verdict of the review that left them open.
