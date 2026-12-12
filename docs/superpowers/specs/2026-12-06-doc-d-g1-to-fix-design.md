@@ -821,6 +821,8 @@ A walk that ends without its move retargets nothing: its record commit keeps the
 
 *Amended 2026-12-12 by the controller's ruling on Task 4.3's review, its Concern 1: a retarget also rewrites the retargeted step's own `expect` values equal, whole, to the old name. That step is answered `differs` by construction, since `renamed` stands on `differs` alone, so this decision's own reason — that step saw the renamed control too — holds for it; left as designed, a retargeted `navigate` step whose `expect` is `{kind: url, path: <the old route>}` could never be confirmed again. "Nothing else changes", above, reads with this exception. BL, its self-test and EC §4 take it after Task 4.3's first fix round, which changed the plan and DV.*
 
+*Amended 2026-12-12 again, by the controller's ruling R-a on Task 4.3's re-review: a retarget also rewrites a scalar `expect` whose text is, whole, the old name — the step's own and each other `differs` step's alike — since it is a value too, and the first amendment's reason, that the step could never be confirmed again, applies to a `navigate` step whose own `expect` is the scalar old route. Every statement of the rule names its limits in one form: each value equal, whole, to the old name — a scalar `expect`, or a mapping's values, `kind` aside, in a one-level flow mapping of scalars or a block mapping of scalars. This decision's text and the amendment above read so.*
+
 **F7-D3. A step whose control is gone, on the walker's answer (MD7).** At a `blocked` answer on such a step, after the reason, the walk asks once:
 
 ```
@@ -837,6 +839,8 @@ The move test counts a `gone` step as answered, not as blocked, only where all f
 - **every other step's `expect` that names the gone target** is a reach expectation — `{kind: "visible", label: "<the gone label>"}` and nothing more, the form WC's Method steps 3 and 4 give the step before an instruction (WC:62, :68). Any other `expect` naming it states a claim about the gone control, so the step stays blocked, and the report names both steps.
 
 **In the apply**, `doc-writer` removes the gone step's instruction — the claim whose only covering step, in the coverage map, is the gone step, and which names the gone control or route. The words that said what followed that instruction now follow the instruction before it, and they are **held to the observation**: the apply brief gives them the step before's `differs` observed text, and `doc-writer` applies it to them as it applies a `differs` (UB §3.4) — words the observed text contradicts rewritten to it, the rest kept as walked. So every word the page keeps there was observed in this walk, and `verified` asserts nothing unobserved. UB §2.1 gains the field, §3.4 the rule, and §4.6 has the reviewer check it.
+
+*Amended 2026-12-12 by the controller's rulings R-b and R-c on Task 4.3's re-review. R-b: the capture condition also keeps a gone step blocked where it is the last step and a capture's `after_step` is null, empty or absent, since DV's walk places such a capture after the last step, and so after the gone step, and the condition's own reason, an image of a screen the product no longer has, applies; `gone_kept`'s `why` is then `capture`, and no word is added. R-c: a capture whose `after_step` is neither a step number nor null, empty or absent is taken to name every step, so it keeps every gone step blocked, as `capture`, and every site that states it uses that phrase.*
 
 **F7-D4. The removal.** `walk-remove --repo '<top>' --id '<wid>' --n '<n>'`, a new verb, removes the step. In the same write, each other step's reach `expect` naming the gone label is set to the gone step's own `expect`, so the step before reaches what the page still says follows. No step is renumbered: step numbers need only increase (EC:114). As for any `differs` answer today, no step's `expect` is rewritten to the observed text: the page holds the observation, and the walkthrough may lag it. A `verified` unit is not walked by `/docs-verify` again — DV takes `drafted` units alone (DV:158, :198) — until DOC-D-G2's drift track moves it back; an `expect` set this way is observed then, at that walk.
 
@@ -875,9 +879,11 @@ BL stays the walkthrough's one writer (BKR:15). BL's caller rule, "no copy of a 
 - The rename ended by *Stop* and taken by the next run: the retarget lands in that run's verify commit.
 - A `navigate` step whose route moved: retargeted.
 - The retargeted step's own `expect` holding the old name, whole — a `navigate` step's `{kind: url, path: <the old route>}` among them: retargeted too, whatever the step before was answered; a `kind` holding it, kept (F7-D2, amended).
+- A scalar `expect` that is, whole, the old name — a `navigate` step's own `expect` the scalar old route, and another `differs` step's: retargeted; one holding the old name inside a longer text, kept (F7-D2, amended again).
 - A gone confirmation dialog, the step before answered `differs` with what it showed: the page loses that instruction, and the words of what followed are held to that observed text, now after the instruction before; the walkthrough loses that step, and the step before it reaches what followed; no number changes.
 - A gone step whose step before was answered `confirmed`: the gone step stays blocked. A gone first step: blocked.
 - A gone step with a capture after it: the move test fails for it.
+- A gone last step, the step before answered `differs`, with a capture whose `after_step` is null, empty or absent: kept blocked, `gone_kept`'s `why` `capture`; and a capture whose `after_step` is neither a step number nor null, empty or absent keeps every gone step blocked, as `capture` (F7-D3, amended).
 - A refused verify commit after `walk-retarget`: the walkthrough restored, and the record commit holds the original.
 - `walk-remove` exiting 3 after `walk-retarget` exited 0: restored to the walkthrough before both.
 - A record carrying `renamed`: refused by `walk-check --record`.
