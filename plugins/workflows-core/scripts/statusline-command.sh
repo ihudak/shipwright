@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code status line — multi-line, truecolor RGB gradient
+# Identity line (drawn first): edition and version, machine, container, account
+# Below it, four lines:
 # Line 1: session-name  version  agent  cwd  project_dir  added_dirs
 # Line 2: repo/dir  git-branch  context-bar  emoji%  tokens  cost  velocity  model
 # Line 3: effort  thinking  duration  context sizes
@@ -305,6 +307,112 @@ rate_bar_segment() {
 
   printf '%s' "$(dim)$(rgb 140 140 140)${label}$(reset) ${bar} ${pct_color}${pct_int}%$(reset)${detail}${reset_in}"
 }
+
+# ══ IDENTITY LINE — edition and version, machine, container, account ═════════
+# Every value drawn here is untrusted (a record can be hand-edited, a profile is
+# whatever is on disk) and is cleaned first: the output goes through `printf '%b'`,
+# so a backslash in a value would become an escape. No network, no new git call.
+# WORKFLOWS_STATUSLINE_TEST_ROOT (empty by default, for the selftest only) is
+# prefixed to the container-detection paths.
+_id_clean() { printf '%s' "$1" | LC_ALL=C tr -d '[:cntrl:]\\'; }
+
+# _id_older <a> <b>: 0 when both are dotted numbers and a is older than b
+_id_older() {
+  local re='^[0-9]+(\.[0-9]+)*$' i x y n
+  local -a pa pb
+  [[ $1 =~ $re ]] && [[ $2 =~ $re ]] || return 1
+  IFS=. read -r -a pa <<< "$1"
+  IFS=. read -r -a pb <<< "$2"
+  n=${#pa[@]}; [ "${#pb[@]}" -gt "$n" ] && n=${#pb[@]}
+  for (( i = 0; i < n; i++ )); do
+    x=${pa[i]:-0}; y=${pb[i]:-0}
+    [ $((10#$x)) -lt $((10#$y)) ] && return 0
+    [ $((10#$x)) -gt $((10#$y)) ] && return 1
+  done
+  return 1
+}
+
+# the record the refresh hook writes: read line by line, never sourced
+_id_edition="" _id_pv="" _id_pd="" _id_ie="" _id_iv="" _id_id=""
+_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
+if [ -r "$_id_rec" ]; then
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    case "$_id_k" in
+      edition)           _id_edition=$(_id_clean "$_id_v") ;;
+      plugin_version)    _id_pv=$(_id_clean "$_id_v") ;;
+      plugin_date)       _id_pd=$(_id_clean "$_id_v") ;;
+      installed_edition) _id_ie=$(_id_clean "$_id_v") ;;
+      installed_version) _id_iv=$(_id_clean "$_id_v") ;;
+      installed_date)    _id_id=$(_id_clean "$_id_v") ;;
+    esac
+  done < "$_id_rec" 2>/dev/null
+fi
+
+_id_edition_seg=""
+if [ -n "$_id_edition" ]; then
+  _id_edition_seg="⚓ $(rgb 100 180 255)${_id_edition}$(reset)"
+  [ -n "$_id_iv" ] && _id_edition_seg="${_id_edition_seg} ${_id_iv}"
+  _id_behind=0
+  if [ -z "$_id_iv" ] && [ -n "$_id_pv" ]; then
+    _id_behind=1
+  elif [ "$_id_ie" = "$_id_edition" ] && _id_older "$_id_iv" "$_id_pv"; then
+    _id_behind=1
+  fi
+  if [ "$_id_behind" = 1 ]; then
+    _id_edition_seg="${_id_edition_seg} $(rgb 220 200 0)⚠ ${_id_pv} available$(reset)"
+  elif [ -n "$_id_id" ]; then
+    _id_edition_seg="${_id_edition_seg} $(dim)$(rgb 140 140 140)(${_id_id})$(reset)"
+  fi
+fi
+
+_id_machine_seg=""
+_id_container_seg=""
+
+# account: a route variable overrides the profile, providers first
+_id_set() { [ -n "$1" ] && [ "$1" != "0" ] && [ "$1" != "false" ]; }
+_id_account_seg=""
+_id_route=""
+if   _id_set "${CLAUDE_CODE_USE_BEDROCK:-}"; then _id_route="Bedrock"
+elif _id_set "${CLAUDE_CODE_USE_VERTEX:-}";  then _id_route="Vertex"
+elif _id_set "${CLAUDE_CODE_USE_FOUNDRY:-}"; then _id_route="Foundry"
+elif [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]; then _id_route="API key"
+fi
+if [ -n "$_id_route" ]; then
+  _id_account_seg="👤 $(rgb 180 140 255)${_id_route}$(reset)"
+else
+  _id_prof="$HOME/.claude.json"
+  [ -n "${CLAUDE_CONFIG_DIR:-}" ] && _id_prof="$CLAUDE_CONFIG_DIR/.claude.json"
+  if [ -f "$_id_prof" ] && command -v jq >/dev/null 2>&1; then
+    _id_acct=$(jq -r '.oauthAccount | if type == "object"
+      then [(.displayName // ""), (.planDisplayName // ""), (.organizationType // "")] | map(tostring) | join("\u001f")
+      else empty end' "$_id_prof" 2>/dev/null)
+    IFS="$(printf '\037')" read -r _id_name _id_plan _id_org <<< "$_id_acct"
+    if [ -z "$_id_plan" ]; then
+      case "$_id_org" in
+        claude_pro)        _id_plan="Pro" ;;
+        claude_max)        _id_plan="Max" ;;
+        claude_team)       _id_plan="Team" ;;
+        claude_enterprise) _id_plan="Enterprise" ;;
+        *)                 _id_plan="$_id_org" ;;
+      esac
+    fi
+    _id_name=$(_id_clean "$_id_name"); _id_plan=$(_id_clean "$_id_plan")
+    if [ -n "$_id_name" ] && [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset) · ${_id_plan}"
+    elif [ -n "$_id_name" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset)"
+    elif [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 ${_id_plan}"
+    fi
+  fi
+fi
+
+id_line=""
+for _id_seg in "$_id_edition_seg" "$_id_machine_seg" "$_id_container_seg" "$_id_account_seg"; do
+  [ -z "$_id_seg" ] && continue
+  [ -n "$id_line" ] && id_line="${id_line} ${PIPE} "
+  id_line="${id_line}${_id_seg}"
+done
 
 # ══ LINE 1 — session identity + paths ════════════════════════════════════════
 line1=""
@@ -613,15 +721,9 @@ EOF
 fi
 
 # ══ output ════════════════════════════════════════════════════════════════════
-output=""
-[ -n "$line1" ] && output="${line1}"
-if [ -n "$line2" ]; then
-  [ -n "$output" ] && output="${output}\n${line2}" || output="${line2}"
-fi
-if [ -n "$line3" ]; then
-  [ -n "$output" ] && output="${output}\n${line3}" || output="${line3}"
-fi
-if [ -n "$line4" ]; then
-  [ -n "$output" ] && output="${output}\n${line4}" || output="${line4}"
-fi
+output="${id_line}"
+for _l in "$line1" "$line2" "$line3" "$line4"; do
+  [ -z "$_l" ] && continue
+  [ -n "$output" ] && output="${output}\n${_l}" || output="${_l}"
+done
 printf '%b' "${output}"

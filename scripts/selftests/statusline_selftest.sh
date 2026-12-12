@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Self-test of the status line's plan usage (workflows-core's statusline-command.sh),
-# the opt-in WORKFLOWS_STATUSLINE_PLAN_USAGE=1 line drawn from a cached reply of the
-# account's usage endpoint.
+# Self-test of the status line (workflows-core's statusline-command.sh): the opt-in
+# WORKFLOWS_STATUSLINE_PLAN_USAGE=1 line drawn from a cached reply of the account's usage
+# endpoint, and the identity line drawn first (edition and version, account), from the record
+# the refresh hook writes and the Claude config file. The identity cases run under render_id,
+# which unsets every identity and route variable so the developer's own never reach a case.
 #
 # Each case renders the shipped script with a HOME of its own that holds only the cache
 # and a fresh fetch stamp. The stamp is what keeps the script from fetching: it fetches at
@@ -150,6 +152,117 @@ check "a malformed budget leaves the other bars drawn"     'has "7d-fable" && ha
 
 render "$work/account.json" "$PLAIN" 4000
 check "a cache over an hour old is not drawn"              '! has "7d"'
+
+# ── the identity line ────────────────────────────────────────────────────────
+ID_VARS="AI_CONTAINER_NAME AI_CONTAINER_VERSION AI_MACHINE_NAME DEV_CONTAINER_MODE ANTHROPIC_API_KEY
+  ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+  CLAUDE_CONFIG_DIR WORKFLOWS_STATUSLINE_PLAN_USAGE WORKFLOWS_STATUSLINE_TEST_ROOT"
+mkdir -p "$work/idbin"; printf '#!/bin/sh\necho testbox.lan\n' > "$work/idbin/hostname"; chmod +x "$work/idbin/hostname"
+# render_id <setup|none> [VAR=value ...]: RAW = the FIRST line as drawn, OUT = it without colour
+# codes, ERR = stderr. <setup> is called with the case's HOME and fixture root.
+render_id() {
+  local setup="$1" h r u="" v; shift
+  h=$(mktemp -d "$work/idhome.XXXXXX"); r=$(mktemp -d "$work/idroot.XXXXXX")
+  [ "$setup" = none ] || "$setup" "$h" "$r"
+  for v in $ID_VARS; do u="$u -u $v"; done
+  RAW=$(printf '%s' "$PLAIN" | env $u PATH="$work/idbin:$work/bin:$PATH" HOME="$h" \
+        WORKFLOWS_STATUSLINE_TEST_ROOT="$r" "$@" bash "$SCRIPT" 2>"$h/stderr" | head -n 1)
+  OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h" "$r"
+}
+# idr: render_id, then the stderr check every identity case carries
+idr() { render_id "$@"; check "id: nothing on stderr ($1)" '[ -z "$ERR" ]'; }
+side() { local h="$1"; shift; mkdir -p "$h/.claude/dev-workflows"; printf '%s\n' "$@" > "$h/.claude/dev-workflows/statusline-identity"; }
+prof() { printf '%s' "$2" > "$1/.claude.json"; }
+# rec <home> <edition> <plugin_version> <plugin_date> <installed_edition> <installed_version> <installed_date>
+rec() { side "$1" "edition=$2" "plugin_version=$3" "plugin_date=$4" "installed_edition=$5" "installed_version=$6" "installed_date=$7"; }
+s_current()      { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.111.0 2026-12-12; }
+s_behind()       { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.105.0 2026-11-20; }
+s_fieldwise()    { rec "$1" Shipwright 1.10.0 2026-12-12 Shipwright 1.9.0 2026-11-20; }
+s_ahead()        { rec "$1" Shipwright 1.9.0 2026-12-12 Shipwright 1.10.0 2026-11-20; }
+s_zero()         { rec "$1" Shipwright 1.10.0 2026-12-12 Shipwright 1.08.0 2026-11-20; }
+s_noinstalled()  { side "$1" edition=Shipwright plugin_version=1.111.0 plugin_date=2026-12-12; }
+s_otheredition() { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright-ACME 1.42.0 2026-12-01; }
+s_fork()         { rec "$1" Shipwright-ACME 1.42.0 2026-12-01 Shipwright-ACME 1.42.0 2026-12-01; }
+s_unreleased()   { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.111.0 unreleased; }
+s_junk() {
+  side "$1" garbage "=x" "evil=\$(touch $work/pwned)" $'edition=Ship\033X\007wright' \
+    $'plugin_version=1.111.0\r' 'installed_version=1.0\033' installed_date=x
+}
+p_full()     { prof "$1" '{"oauthAccount":{"displayName":"Ada","planDisplayName":"Ultra","organizationType":"claude_max","emailAddress":"ada@example.com"}}'; }
+p_orgonly()  { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_max"}}'; }
+p_ent()      { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_enterprise"}}'; }
+p_odd()      { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_foo"}}'; }
+p_nameonly() { prof "$1" '{"oauthAccount":{"displayName":"Ada"}}'; }
+p_notjson()  { prof "$1" '{oops'; }
+p_string()   { prof "$1" '{"oauthAccount":"x"}'; }
+mkdir -p "$work/cfgdir"
+printf '%s' '{"oauthAccount":{"displayName":"Bea"}}' > "$work/cfgdir/.claude.json"
+
+idr s_current
+check "id: a current copy draws edition, version and date"  'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\)"'
+check "id: a current copy draws no behind marker"           '! has "available"'
+idr s_behind
+check "id: a copy behind draws its version and the newer one" 'has "^⚓ Shipwright 1\.105\.0 ⚠ 1\.111\.0 available"'
+check "id: a copy behind draws no date"                     '! has "2026-11-20"'
+check "id: the behind marker is yellow"                     'printf "%s" "$RAW" | grep -q "${esc}\[38;2;220;200;0m⚠"'
+idr s_fieldwise
+check "id: versions compare field by field"                 'has "1\.9\.0 ⚠ 1\.10\.0 available"'
+idr s_ahead
+check "id: a copy newer than the plugin draws no marker"    '! has "available"'
+idr s_zero
+check "id: a field with a leading zero compares in base 10" 'has "1\.08\.0 ⚠ 1\.10\.0 available"'
+idr s_noinstalled
+check "id: no installed_version draws the marker after the edition" 'has "^⚓ Shipwright ⚠ 1\.111\.0 available"'
+idr s_otheredition
+check "id: another edition's copy draws no marker"          '! has "available"'
+idr s_fork
+check "id: a fork draws its own label"                      'has "^⚓ Shipwright-ACME 1\.42\.0 \(2026-12-01\)"'
+idr s_unreleased
+check "id: a working-tree install draws (unreleased)"       'has "1\.111\.0 \(unreleased\)"'
+idr none
+check "id: no record draws no edition"                      '! has "⚓"'
+check "id: nothing at all draws no identity line"           '[ -z "$OUT" ] || ! has "⚓|👤"'
+idr s_junk
+check "id: a junk record runs nothing"                      '[ ! -e "$work/pwned" ]'
+check "id: no control character reaches the terminal"       '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]"'
+check "id: a backslash is removed from a drawn value"       '! has "\\\\"'
+check "id: a hand-edited edition is cleaned and drawn"      'has "^⚓ ShipXwright"'
+
+idr p_full
+check "id: the account draws name and plan"                 'has "👤 Ada · Ultra$"'
+check "id: the email is never drawn"                        '! has "example\.com"'
+idr p_orgonly
+check "id: claude_max maps to Max"                          'has "👤 Ada · Max$"'
+idr p_ent
+check "id: claude_enterprise maps to Enterprise"            'has "👤 Ada · Enterprise$"'
+idr p_odd
+check "id: an unknown organizationType is drawn as given"   'has "👤 Ada · claude_foo$"'
+idr p_nameonly
+check "id: a name with no plan draws no separator"          'has "👤 Ada$"'
+idr none
+check "id: no profile draws no account"                     '! has "👤"'
+idr p_notjson
+check "id: a profile that is not JSON draws no account"     '! has "👤"'
+idr p_string
+check "id: an oauthAccount that is a string draws no account" '! has "👤"'
+idr p_full CLAUDE_CONFIG_DIR="$work/cfgdir"
+check "id: CLAUDE_CONFIG_DIR's .claude.json is the one read" 'has "👤 Bea" && ! has "Ada"'
+idr p_full ANTHROPIC_API_KEY=sk-ant-selftest
+check "id: an API key overrides the profile"                'has "👤 API key$" && ! has "Ada|selftest"'
+idr p_full ANTHROPIC_AUTH_TOKEN=tok-selftest
+check "id: an auth token overrides the profile"             'has "👤 API key$" && ! has "Ada|selftest"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=1
+check "id: Bedrock overrides the profile"                   'has "👤 Bedrock$"'
+idr p_full CLAUDE_CODE_USE_VERTEX=1
+check "id: Vertex overrides the profile"                    'has "👤 Vertex$"'
+idr p_full CLAUDE_CODE_USE_FOUNDRY=1
+check "id: Foundry overrides the profile"                   'has "👤 Foundry$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=1 ANTHROPIC_API_KEY=sk-ant-selftest
+check "id: a provider wins over a key"                      'has "👤 Bedrock$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=0
+check "id: a provider variable set to 0 is unset"           'has "👤 Ada · Ultra$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=false
+check "id: a provider variable set to false is unset"       'has "👤 Ada · Ultra$"'
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
