@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.111.1] — 2026-12-12
+
+The status line stays quiet where `jq` is missing. **What changes for you.** Nothing you can see: without `jq` the status line still draws only its identity line, and it no longer writes two dozen `jq: command not found` lines to its error output on every render. The status line's script is refreshed at the next session start.
+
+### Fixed
+
+- **No `jq: command not found` on every render.** Without `jq` on the `PATH`, the status line's script stands a silent stand-in for it, so the four lines below the identity line drop out without a word; before, each of their two dozen `jq` calls wrote an error line on every render. A route variable still draws the account. The selftest's no-`jq` case now requires an empty stderr.
+
+The 1.111.0 entry below now names the AI-Containers launcher that passes the container fields: v0.11.0+295 or later.
+
+Released alone: the change is inside the status line's script — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.111.0] — 2026-12-12
 
 The status line draws an identity line above its four: which edition and version, which machine, which container and which account. **What changes for you.** After `claude plugin update` of `workflows-core` and a restart, the status line gains a first line; the other four are unchanged. Its edition and version appear from the first session start after the update, since that is when the record they come from is first written.
@@ -17,7 +29,7 @@ The status line draws an identity line above its four: which edition and version
 - **`/workflows-core:statusline` runs the hook once** in Phase 3, so an install writes the record without waiting for the next session start.
 - Selftests: `scripts/selftests/statusline_selftest.sh` covers the identity line, and the new `scripts/selftests/statusline_refresh_selftest.sh` the hook's record; CI runs both.
 
-The container's name, engine version and machine fields need an AI-Containers launcher that passes them; that launcher change is built and not yet released. Without one, an AI-Container still draws its mode and limits.
+The container's name, engine version and machine fields need an AI-Containers launcher that passes them, as every launcher from v0.11.0+295 on does. Without one, an AI-Container still draws its mode and limits.
 
 Released alone: nothing else in the family reads the record or the `edition` file — see `.claude/rules/plugin-updates-coupling.md`.
 
