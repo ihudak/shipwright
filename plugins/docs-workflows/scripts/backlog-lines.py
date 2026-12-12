@@ -311,17 +311,17 @@ capture holds image, neither key is printed. Last, the object holds four keys a 
 record's (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget and
 walk-remove read too and never derive again: "renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...],
 "gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each step whose
-target names a control or a route -- a mapping holding label once, a flow mapping on target's line or a block mapping of
-scalars under it, or a navigate step's scalar -- that name's text as YAML reads a string, more than whitespace and not
-in the digest class; renamed each of those whose result is differs holding renamed, and gone each whose result is
-blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of first (it is the first
-step), before (the step before it is not answered differs), capture (a capture's after_step names it, or is anything but
-a step number, absent, empty or a plain null) and expect (another step's expect names its target in more than a bare
-reach expectation: its values' texts, kind aside, each normalised as a target's value is (--record, below), hold the
-name normalised, and it is not kind and label alone, kind's text visible and label's the name, whole; or it cannot be
-read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file order, and null
-otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a
-file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
+target names a control or a route -- a mapping holding label once, a one-level flow mapping of scalars on target's line
+or a block mapping of scalars under it, or a navigate step's scalar -- that name's text as YAML reads a string, more
+than whitespace and not in the digest class; renamed each of those whose result is differs holding renamed, and gone
+each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of
+first (it is the first step), before (the step before it is not answered differs), capture (a capture's after_step names
+it, or is anything but a step number, absent, empty or a plain null) and expect (another step's expect names its target
+in more than a bare reach expectation: its values' texts, kind aside, each normalised as a target's value is (--record,
+below), hold the name normalised, and it is not kind and label alone, kind's text visible and label's the name, whole;
+or it cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
+order, and null otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for
+too-large and for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result: with the lines under it, and writes the stamp directly after the walkthrough: block's last line that is
@@ -340,8 +340,8 @@ else after the step's last line that is neither blank nor a comment. <e> is the 
 U+2066 to U+2069) written \uXXXX, U+FFFE and U+FFFF too, so the line stays in shape and reads as it shows. It prints
 {"n": <n>, "line": <n>}, the step and the line it wrote; its read-back decodes the value it wrote and requires the
 answer's text. An answer holding renamed or gone is refused, exit 3, result, nothing written, where the step is not
-among walk-check's retargetable: a step whose target names neither a control by a label nor a route, a target in the
-digest class among them.
+among walk-check's retargetable: a step whose target is in none of the forms walk-check names there, or whose name is
+whitespace alone or in the digest class.
 
 walk-new creates the walkthrough from --from, a JSON object the caller wrote, at most 1 MiB, holding unit, in
 --walkthrough's class since it is written plain, role and environment, preconditions, a list, and steps, 1 to 200
@@ -4093,10 +4093,10 @@ def _after_step(value):
 
 class _ExpectIndex:
     """F7-D3's fourth test over every step at once: each step's expect read once, by _expect_texts, and the texts of
-    the readable ones joined into one text searched at C speed, so the test's cost grows with the walkthrough and not
-    with its gone steps times its steps. first(name, k) is the index of the first step in file order, the k-th aside,
-    whose expect names the target `name`: one that cannot be read, or one whose texts hold the name normalised and
-    that is not a bare reach expectation naming it, whole; None where no step's does."""
+    the readable ones joined into one text searched at C speed -- one C-speed scan of the joined text per distinct
+    gone name, and no Python pass over the steps per gone step. first(name, k) is the index of the first step in file
+    order, the k-th aside, whose expect names the target `name`: one that cannot be read, or one whose texts hold the
+    name normalised and that is not a bare reach expectation naming it, whole; None where no step's does."""
 
     def __init__(self, steps):
         self.unread, self.starts, self.ends, self.reach, self.at, texts, pos = [], [], [], [], [], [], 0
@@ -5391,8 +5391,6 @@ def cmd_walk_retarget(top, wid, n):
             continue
         if o.result.outcome == "confirmed":  # its walker saw the old name there: kept, and named for the person
             conflicts.append(o.n)
-            continue
-        if all(lines[line - 1][x:y] == token for line, x, y in found):  # no span's text would change
             continue
         retargeted.append(o.n)  # differs: its walker saw the renamed control too
         want[o.n] = [(k, new if k != "kind" and t == old else t) for k, t in _expect_map(o)]
@@ -11303,10 +11301,12 @@ def case_walk_many_keys_read_in_time(tmp):
     """The reader's cost grows with the file, never with the square of a mapping's keys: 20,000 distinct keys in a
     block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within
     10 seconds -- a bound loose enough for a loaded machine, where a quadratic key test takes minutes -- and the null
-    words still one key at the end of such a mapping. walk-check's test of a step's removal grows with the file too,
-    never with its gone steps times its steps: a walkthrough of nearly 1 MiB, every other step gone, each named by a
-    label of its own that no step's expect holds, is read and tested within the same 10 seconds, every gone step
-    removable."""
+    words still one key at the end of such a mapping. walk-check's test of a step's removal makes one C-speed scan of
+    the joined expect text per distinct gone name, and no Python pass over the steps per gone step: on a walkthrough
+    of nearly 1 MiB, every other step gone, each named by a label of its own that no step's expect holds, _step_moves
+    alone, the fastest of three runs, is faster than the reader's parse of the same text, timed just before it -- the
+    machine's speed cancelling out, where the quadratic scan takes several times the parse -- and the whole is read
+    and tested within the same 10 seconds, every gone step removable."""
     head = "walkthrough:\n  id: W-001\n  unit: U-001\n"
     block = "".join("  k%d: v\n" % k for k in range(20000))
     flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(20000)) + " }\n"
@@ -11334,12 +11334,23 @@ def case_walk_many_keys_read_in_time(tmp):
             break
         parts.append(step)
         size += len(step)
+    text = "".join(parts)
     started = time.monotonic()
-    got = _wshape(tmp, "".join(parts), "gone")
+    got = _wshape(tmp, text, "gone")
     took = time.monotonic() - started
     _true(took < 10, "gone: read and tested in %.1f seconds, within 10" % took)
     _eq((got["shape"], got["retargetable"], got["gone"], got["gone_kept"]),
         ("ok", list(range(1, k)), list(range(2, k, 2)), []), "gone: every gone step removable")
+    started = time.monotonic()
+    w = WALK_PLACE.read(text.encode("utf-8"))
+    parse = time.monotonic() - started
+    runs = []
+    for _ in range(3):  # back to back with the parse, so the machine's speed cancels out
+        started = time.monotonic()
+        _step_moves(w)
+        runs.append(time.monotonic() - started)
+    _true(min(runs) < parse, "gone: _step_moves in %.2f seconds, %.2f times the parse's %.2f, within 1"
+          % (min(runs), min(runs) / parse, parse))
 
 
 def case_walk_shape_paragraph_pinned(tmp):
@@ -12503,7 +12514,8 @@ def case_walk_restore_blob_guard(tmp):
     copy's is --was, and prints the copy's blob; another blob at the file is exit 3, blob, a copy whose blob is not
     --was -- or no regular file, absent, or above 1 MiB -- copy, each before anything is opened to write, nothing
     written and no file left beside it; a walkthrough above 1 MiB is blob with no git run; and a walkthrough another
-    writer changes between its hash and the rename is blob too, that writer's bytes standing and no file left."""
+    writer changes after it is read and before the rename is blob too, that writer's bytes standing and no file
+    left."""
     now = _step2_last(_ec_example(), "    result: { outcome: confirmed }\n")
     copied = _ec_example()
     copy = os.path.join(tmp, "copy")
@@ -12559,10 +12571,10 @@ def case_walk_restore_blob_guard(tmp):
 
 
 def case_walk_check_renamed_gone(tmp):
-    """walk-check prints, after today's keys, renamed, gone, retargetable -- each step whose target is a label
-    mapping or a navigate string, never a digest -- and gone_kept, one entry per gone step kept blocked: first, before
-    (the step before confirmed, or unanswered), capture, and expect with its by; a removable gone step stands in none,
-    and a gone step on a target of neither form is in no list."""
+    """walk-check prints, after today's keys, renamed, gone, retargetable -- each step whose target is a one-level
+    mapping of scalars holding label once or a navigate string, never a digest -- and gone_kept, one entry per gone
+    step kept blocked: first, before (the step before confirmed, or unanswered), capture, and expect with its by; a
+    removable gone step stands in none, and a gone step on a target of neither form is in no list."""
     digest = "\"sha256:" + "0" * 64 + "\""
     data = (F7_HEAD
             + _step(1, "click", "{ label: \"Start\" }", None, "{ outcome: blocked, note: \"n\", gone: true }")
