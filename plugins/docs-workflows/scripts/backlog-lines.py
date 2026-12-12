@@ -609,15 +609,18 @@ and 3 to 5 run to the line holding </pre>, </script>, </style> or </textarea>, i
 ?>, > or ]]>, their first where it holds it, or to the file's end; types 6 and 7 to the line before the next blank one,
 or the file's end. No line inside a fence is a heading, a scope comment or a marker; none inside a comment opens a
 fence, another comment or a block; and none inside a block opens a fence or another block. Line 1, where it opens `#
-Release notes — `, is the file's title, set aside. Each other level-1 heading opens a part of the file, which runs to
-the next: a version heading's where the line opens `# ` at column 0 and the rest of it, its trailing spaces and tabs
-stripped, is in the version class,
-^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where that rest is Unreleased, in any ASCII case, whose part is set aside,
-counted nowhere --; and otherwise a heading outside the class, counted in outside_class and never printed, a `# Release
-notes — ` line past line 1 among them. A ## heading in a part opens a section, which runs to the next heading of level 1
-or 2: `## ` at column 0 and one of Breaking changes, Feature updates and Fixes, its trailing spaces and tabs stripped. A
-file out of the outline is refused at its first line so, with one reason: before-version, a line other than a blank one,
-which holds spaces and tabs alone, before the first part; section, a level-2 heading that is not one of the three;
+Release notes — `, is the file's title, set aside. A heading's text is its content as CommonMark 0.31.2 reads an ATX
+heading's: the rest of its line after its #s and the space or tab after them, its leading and trailing spaces and tabs
+stripped, and then a closing run of #s, where a space or a tab precedes it or it is the whole text, stripped with the
+spaces and tabs before it -- so # 2.0, a 2.0 heading indented up to three spaces, one with a tab after its # and # 2.0 #
+all have the text 2.0, and #2.0 is no heading. Each level-1 heading but the file's title opens a part of the file,
+which runs to the next: a version heading's where its text is in the version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$
+-- save where that text is Unreleased, in any ASCII case, whose part is set aside, counted nowhere --; and otherwise a
+heading outside the class, counted in outside_class and never printed, a `# Release notes — ` line past line 1 among
+them. A ## heading in a part opens a section, which runs to the next heading of level 1 or 2, where its text is one of
+Breaking changes, Feature updates and Fixes. A file out of the outline is refused at its first line so, with one
+reason: before-version, a line other than a blank one, which holds spaces and tabs alone, before the first part;
+section, a level-2 heading whose text is not one of the three;
 version-text, a line other than a blank one in a part before its first section; level, a heading of level 4 to 6 in a
 section; fence, a fenced block left open at the file's end, at its opening line; comment, a scope comment or a marker
 whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an HTML comment of
@@ -6190,6 +6193,18 @@ def _rd_blank(text):
     return text.strip(" \t") == ""
 
 
+def _rd_heading_text(text, heading):
+    """A heading line's text, as CommonMark 0.31.2 reads an ATX heading's content: the rest of the line after
+    `heading`, RN_HEADING_RE's match -- past at most three spaces, its #s and the space or tab after them --, its
+    leading and trailing spaces and tabs stripped, and then a closing run of #s, where a space or a tab precedes it or
+    it is the whole text, stripped with the spaces and tabs before it."""
+    text = text[heading.end():].strip(" \t")
+    bare = text.rstrip("#")
+    if bare != text and (bare == "" or bare[-1] in " \t"):
+        text = bare.rstrip(" \t")
+    return text
+
+
 def _rd_lines(data, start=0, end=None):
     """Each line of data[start:end], split after its \\n, as (its first byte's offset, the offset after its last,
     its text): one line at a time, so no file's lines are held at once."""
@@ -6308,11 +6323,11 @@ def _rd_outline(data):
             if level == 1:
                 if n == 1 and text.startswith(RN_TITLE):
                     continue  # the file's title, set aside: no part opens
-                v = text[2:].rstrip(" \t") if text.startswith("# ") else None
+                v = _rd_heading_text(text, heading)
                 in_part, version = True, None
-                if v is not None and v.isascii() and v.lower() == RN_UNRELEASED:
+                if v.isascii() and v.lower() == RN_UNRELEASED:
                     continue  # Unreleased's part: held to the outline, counted nowhere
-                if v is not None and VERSION_RE.fullmatch(v):
+                if VERSION_RE.fullmatch(v):
                     version = v
                     parts.setdefault(v, ())
                 else:
@@ -6321,7 +6336,7 @@ def _rd_outline(data):
             if not in_part:
                 raise _Outline(n, "before-version")
             if level == 2:
-                name = text[3:].rstrip(" \t") if text.startswith("## ") else None
+                name = _rd_heading_text(text, heading)
                 if name not in RN_SECTIONS:
                     raise _Outline(n, "section")
                 sec = (RN_SECTIONS.index(name), stop)
@@ -15674,22 +15689,37 @@ def case_release_drafts_unreleased_set_aside(tmp):
 
 
 def case_release_drafts_heading_class(tmp):
-    """RF3, R14: a version heading is # and a space at column 0, its text, trailing spaces and tabs stripped, in
-    VERSION: # v1.24.0 and # 1.24.0 followed by a space and a tab are in; # 1.24.0 — 2026-12-01, a closing #, a tab
-    after the #, two spaces after it, an indented # and a 65-character text are counted, never printed. BL's VERSION
-    pattern equals backlog-run.md section 3's VERSION bullet and its class program's version entry, each read from
-    the reference itself, and that program, run from the reference's bytes, holds a value to the class as BL does."""
+    """RF3, R14, and batch 3's final re-check, N-I: a version heading is a level-1 heading whose text, as CommonMark
+    0.31.2 reads an ATX heading's content, is in VERSION: # v1.24.0 and # 1.24.0 followed by a space and a tab are in,
+    and so are a closing # run after a space, a tab after the #, two spaces after it and a heading indented up to
+    three spaces, each read and its drafts in its body; # 1.24.0 — 2026-12-01, # 4.4# and a 65-character text are
+    counted, never printed, and # unreleased ##, Unreleased once its closing run is stripped, is counted nowhere. A
+    section is a level-2 heading whose text is one of the three, indented or closed by a #
+    run, and #2.0, with no space after its #, is no heading but a draft's text. BL's VERSION pattern equals
+    backlog-run.md section 3's VERSION bullet and its class program's version entry, each read from the reference
+    itself, and that program, run from the reference's bytes, holds a value to the class as BL does."""
     long = "7" * 65
     a = (RD_TITLE + "\n# v1.24.0\n\n## Fixes\n\nFixed a.\n\n# 1.24.0 \t\n\n## Fixes\n\nFixed b.\n\n"
-         "# 1.24.0 — 2026-12-01\n\n## Fixes\n\nFixed c.\n\n# 8.8 #\n\n#\t9.9\n\n#  6.6\n\n  # 5.5\n\n# " + long + "\n")
+         "# unreleased ##\n\n## Fixes\n\nFixed u.\n\n# 1.24.0 — 2026-12-01\n\n## Fixes\n\nFixed c.\n\n# 8.8 #\n\n#\t9.9\n\n#  6.6\n\n  # 5.5\n\n# 4.4#\n\n# "
+         + long + "\n")
     specs, oid = _drafts_repo(tmp, {RD_A: a})
     code, out, err = _drafts(specs, oid, RD_A)
     _eq((code, err), (0, ""), "exit 0")
-    _eq(_obj(out), {"absent": [], "outside_class": 6,
-                    "versions": [{"heading": "v1.24.0", "files": [RD_A]}, {"heading": "1.24.0", "files": [RD_A]}]},
-        "two in the class, six counted")
-    for text in ("2026-12-01", "8.8", "9.9", "6.6", "5.5", long):
+    _eq(_obj(out), {"absent": [], "outside_class": 3,
+                    "versions": [{"heading": h, "files": [RD_A]} for h in ("v1.24.0", "1.24.0", "8.8", "9.9", "6.6",
+                                                                            "5.5")]},
+        "six in the class, three counted")
+    for text in ("2026-12-01", "4.4", long):
         _true(text not in out, "%s is never printed" % text)
+    b = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed a.\n#2.0\n\n # 2.0\n\n ## Fixes\n\nFixed b.\n\n#\t3.0\n\n"
+         "## Fixes ##\n\nFixed c.\n\n# 4.0 #\n\n##\tFeature updates  ###  \n\nFixed d.\n")
+    specs, oid = _drafts_repo(tmp, {RD_B: b}, name="specs-heading-text")
+    _eq(_drafts_ok(specs, oid, RD_B)["versions"],
+        [{"heading": h, "files": [RD_B]} for h in ("1.0", "2.0", "3.0", "4.0")],
+        "an indented heading, a tab after the # and a closing # run each a version, #2.0 none")
+    for k, want in enumerate((b"## Fixes\n\nFixed a.\n#2.0\n", b"## Fixes\n\nFixed b.\n", b"## Fixes\n\nFixed c.\n",
+                              b"## Feature updates\n\nFixed d.\n"), 1):
+        _eq(_drafts_body(tmp, specs, oid, RD_B, index=k)[1], want, "version %d's body, its section read" % k)
     _eq(VERSION_RE.pattern, "[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", "BL's VERSION, F6-D2's")
     _true(VERSION_RE.flags & re.ASCII, "BL's VERSION is ASCII")
     with open(BR_PATH, encoding="utf-8") as fh:
@@ -15933,7 +15963,7 @@ def case_release_drafts_html_block(tmp):
             ("   </Details>\n### A title\n", 7),
             ("<custom-tag>\n# 2.0\n## Fixes\nhidden\n</custom-tag>\n", 7),
             ("</pre>\n### A title\n", 7),
-            ("<pre/>\n### Kept\n", 7),
+            ("<pre/>\n### Refused\n", 7),
             ("<script/>\n# 2.0\n\n## Fixes\n\nx\n", 7),
             ("```\ncode\n```\n<custom-tag data-x='1'/>\n### A title\n", 10),
             ("<pre>\n" + RD_SUPERSEDED + "old\n</pre>\n\n" + _scope_line("PRD-1") + "new\n", 7),
