@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.20] — 2026-12-12
+
+B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages no longer say that such a run still writes its cost entry and commits.
+
+### Fixed
+
+- **`/design`, `/implement`, `/ready`, `/conformance`.** Each *Ending early* paragraph says a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. `/ready`'s and `/conformance`'s "One stop takes no tail at all" now reads "Of the stops taken once the folder is open, one takes no tail at all".
+- **Invariants.** Each "`commit-artifacts` as the run's last action" invariant, in those four and in `/upgrade` and `/vuln`, excepts that stop and any other that takes no tail (*Ending early*). `/ready`'s "the `emit-cost` phase ALWAYS runs" does the same.
+- **`references/code-handoff.md`.** The secret scan's exit row "Exit 2, or no `python3`" now names what can still happen, 128 or more where a signal killed `python3`.
+- **Pages.** The command pages of `/design`, `/implement`, `/ready`, `/upgrade` and `/vuln`, and the *Session cost* and *Resume and checkpoints* pages, say a stop at the run's start where `python3` cannot run the specs-repository script writes nothing. The See-also bullets say a finished run emits the bookkeeping and a stopped one writes the cost entry alone; on `/design` and `/ready`, which keep a run folder, one another session took over writes nothing more. The resume page says the pointer is written by a run that finishes, not by every run.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.19] — 2026-12-11
 
 B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Nothing `/implement` decides itself: its resume of a stopped run whose specs-repository handoff pushed its branch and died before opening the pull request no longer has you told, beside a *Nothing to commit* line, that the branch's pull request may not be open — `workflows-core` 1.110.1's handoff, which the resumed Phase 4.5 runs, opens that pull request, or finds it open. And the `/design`, `/ready` and `/conformance` pages now say that the *Stop* answer to an open branch of theirs means opening its pull request first where it has none. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.

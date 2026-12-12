@@ -5,6 +5,34 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.53.1] — 2026-12-12
+
+B79: the start `python3` cannot run is added, by class, to each list of stops that take no tail, with 1.53.0's sentences kept as they are. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages now say so beside the stops they already exempt.
+
+### Fixed
+
+- **Each command's no-tail list.** These now name a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail:
+  - `/docs-audit`'s exceptions;
+  - `/docs-brand`'s "only standalone stops that run no tail", by a save clause;
+  - beyond the ends `/docs-write`, `/docs-verify` and `/docs-capture` decline;
+  - `/docs-init`'s exceptions;
+  - `/document`'s *Ending early*;
+  - `/release-notes`' route.
+- **Each cost sentence** adds it to its unless or save list: `/docs-audit` Phase 9, `/docs-brand`, `/docs-init`, the three backlog runs, and `/document` Mode B Phase 7, whose "those two stops" becomes "those stops".
+- **Each invariant** that keeps `commit-artifacts` as the last action excepts it.
+- **A missing `python3` no later step can meet.**
+  - The backlog read's "`python3` missing among them" is gone in `/docs-write`, `/docs-verify` and `/docs-capture`; that read comes after step 5's preflight.
+  - So is `toolchain-preflight`'s "`python3` missing among the causes".
+  - `backlog-run`'s example now names a `python3` a signal killed mid-run.
+  - *Getting started* says a run without `python3` stops at its start.
+- **Pages.**
+  - The stop paragraphs of `/docs-audit`, the three backlog runs and `/document` name the start stop.
+  - So does the *Session cost* page.
+  - `/release-notes`' See-also bullet says a finished run emits the bookkeeping, a stopped one writes the cost entry alone, and that start writes nothing.
+  - The *Resume and checkpoints* page says the pointer is overwritten, and written, by each run that writes one.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.53.0] — 2026-12-12
 
 DOC-D-G1's to-fix batch, batch 3 of four: WHATSNEW-WRITE, an entry of `docs/superpowers/to-fix.md`. **What changes for you.** `/docs-workflows:docs-write` now drafts **a release version's *What's new* page** — the unit `/docs-workflows:docs-audit` mints for each version your `/docs-workflows:release-notes` drafts are filed under — where 1.52.0 refused it with `DOCS_WRITE_RELEASE_UNIT`, now gone, and left the page to be pasted by hand. A run that names the unit takes it, and so do `--next` and `--batch`. **The page is drafted from the drafts the specs default branch holds** (the design's MD4), read at one commit the run holds: a drafts file only your specs working tree holds, or one with no heading of the version there, is named at the consent, and its drafts are left out of the page. **A program writes the page**, never an agent: its frontmatter from the unit, the commit it read and the pages beside it, then the page-level marker, then the drafts' bytes, unchanged, under `## Breaking changes`, `## Feature updates` and `## Fixes`, with no scope comment and no draft a later one superseded. **A public version's page goes in its major version's section, `whats-new/v<major>/`, where the repository has one** (MD5): in a repository `/docs-workflows:docs-init` scaffolded, the regenerated navigation lists it there, a newer version before an older one; elsewhere `doc-writer` adds its entry to each placement target, and writes nothing else. **No Opus review reads it, and no fixer touches it** (MD6), since a fix would change a draft's words: a style violation is put to you, and a build that fails on the page ends the unit. **A version with nothing on the default branch to draft from is not actionable**: `--next` and `--batch` pass it over, and a run that names it stops with `DOCS_WRITE_RELEASE_SOURCE` — so a `<unit-id>` run stops where every draft of the version was declined at `/release-notes`' handoff and none has reached the default branch since, for the content the decline left absent (the design's ruling on N6). `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` refuse a release unit first, before any other test: you verify its page by hand. `/docs-audit` now titles a release surface by its version heading, exactly, and makes no surface for `# Unreleased`; and `/release-notes`' decline line names `/docs-write` among the readers that do not see a declined draft. **It also carries five fixes for bugs TAIL-G1's census found** (below); the one a run shows is that a direct-mode `/document` whose `@file` cannot be read now stops before its specs-repo preflight, printing no `Environment:` line, so it no longer leaves a start open that later runs of the session on that specs branch are held under. `backlog-lines.py --selftest` holds 285 cases, 25 more than 1.52.0's 260; `key-discovery.py --selftest` holds 77, as before. Update with `workflows-core` 1.110.2, and update `docs-workflows` on every machine that runs `/docs-audit` on the same documentation repository (`.claude/rules/plugin-updates-coupling.md`). Designed in `docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md` and built by `docs/superpowers/plans/2026-12-06-doc-d-g1-to-fix.md`, batch 3 of four.
