@@ -24,6 +24,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `PE — breakdown & specification` → `pe`
 - `Dev — build, verify & deliver` → `dev`
 - `` `/dev-workflows:implement` precondition `` → `dev`
+- `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
 - `Not pipeline nodes` → `not-pipeline`
