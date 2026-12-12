@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.7] — 2026-12-12
+
+B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page's five rules now agree with its own *When it's written*, which says a run that stops writes no pointer unless it ends on an answer its command's page says takes the whole tail.
+
+### Fixed
+
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that finishes, or that ends on an answer its command's page says takes the whole tail, as the page's *When it's written* says and as `workflows-core` 1.111.1's `session-hygiene` §5 rule 2 now does.
+
+Released with `workflows-core` 1.111.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.6] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail, and no later step claims to meet a missing `python3`. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages say so now, and no page tells you a run without `python3` stops later with a named stop.
