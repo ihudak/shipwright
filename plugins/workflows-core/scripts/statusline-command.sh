@@ -365,8 +365,75 @@ if [ -n "$_id_edition" ]; then
   fi
 fi
 
+# WORKFLOWS_STATUSLINE_TEST_ROOT is a selftest seam, empty in use: a prefix for the two container
+# markers and /sys/fs/cgroup.
+_sl_root="${WORKFLOWS_STATUSLINE_TEST_ROOT:-}"
+_id_kind="host"
+if [ -n "${AI_CONTAINER_NAME:-}" ] || [ -n "${DEV_CONTAINER_MODE:-}" ]; then _id_kind="ai"
+elif [ -e "${_sl_root}/.dockerenv" ] || [ -e "${_sl_root}/run/.containerenv" ]; then _id_kind="other"
+fi
+
+# _id_line1 <file>: the first line of a readable file, else nothing
+_id_line1() { [ -r "$1" ] && { IFS= read -r _id_l1 < "$1" 2>/dev/null || true; printf '%s' "${_id_l1:-}"; }; _id_l1=""; return 0; }
+
+# _id_cpus: "1.5cpu" from cgroup v2 cpu.max, else v1 quota and period; nothing for no limit
+_id_cpus() {
+  local cg="${_sl_root}/sys/fs/cgroup" q="" p="" l
+  if [ -r "$cg/cpu.max" ]; then
+    l=$(_id_line1 "$cg/cpu.max"); q="${l%% *}"; p="${l#* }"; [ "$p" = "$l" ] && p=""
+  else
+    q=$(_id_line1 "$cg/cpu/cpu.cfs_quota_us"); p=$(_id_line1 "$cg/cpu/cpu.cfs_period_us")
+  fi
+  [[ "$q" =~ ^[0-9]+$ ]] && [[ "$p" =~ ^[0-9]+$ ]] || return 0
+  awk -v q="$q" -v p="$p" 'BEGIN { if (q > 0 && p > 0) { s = sprintf("%.1f", q / p); sub(/\.0$/, "", s); printf "%scpu", s } }' 2>/dev/null
+}
+
+# _id_mem: "8g" or "512m" from cgroup v2 memory.max, else v1 limit; nothing for no limit
+_id_mem() {
+  local cg="${_sl_root}/sys/fs/cgroup" m=""
+  if [ -r "$cg/memory.max" ]; then m=$(_id_line1 "$cg/memory.max")
+  else m=$(_id_line1 "$cg/memory/memory.limit_in_bytes"); fi
+  [[ "$m" =~ ^[0-9]+$ ]] || return 0
+  awk -v m="$m" 'BEGIN {
+    if (m <= 0 || m >= 1152921504606846976) exit
+    if (m >= 1073741824) { s = sprintf("%.1f", m / 1073741824); sub(/\.0$/, "", s); printf "%sg", s }
+    else printf "%dm", m / 1048576 }' 2>/dev/null
+}
+
+# machine: the host falls back from hostname to uname; a container knows only AI_MACHINE_NAME
+_id_mname=$(_id_clean "${AI_MACHINE_NAME:-}"); _id_mname="${_id_mname%%.*}"
+if [ -z "$_id_mname" ] && [ "$_id_kind" = host ]; then
+  _id_mname=$(hostname -s 2>/dev/null); _id_mname=$(_id_clean "${_id_mname%%.*}")
+  if [ -z "$_id_mname" ]; then _id_mname=$(uname -n 2>/dev/null); _id_mname=$(_id_clean "${_id_mname%%.*}"); fi
+fi
 _id_machine_seg=""
+if [ -n "$_id_mname" ]; then
+  _id_machine_seg="🖥 ${_id_mname}"
+  [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)"
+fi
+
+# container: name, engine version, mode, then the cgroup limits
 _id_container_seg=""
+if [ "$_id_kind" != host ]; then
+  _id_cname=$(_id_clean "${AI_CONTAINER_NAME:-}"); _id_cname="${_id_cname%-ai-container}"
+  [ -z "$_id_cname" ] && _id_cname="container"
+  _id_container_seg="📦 ${_id_cname}"
+  _id_cver=$(_id_clean "${AI_CONTAINER_VERSION:-}")
+  _id_cver_re='^(v?[0-9]+(\.[0-9]+)*)-([0-9]+)-g[0-9a-f]+$'
+  if [[ "$_id_cver" =~ $_id_cver_re ]]; then _id_cver="${BASH_REMATCH[1]}+${BASH_REMATCH[3]}"; fi
+  [ "$_id_cver" = "unknown" ] && _id_cver=""
+  [ -n "$_id_cver" ] && _id_container_seg="${_id_container_seg} ${_id_cver}"
+  _id_cmode=$(_id_clean "${DEV_CONTAINER_MODE:-}")
+  case "$_id_cmode" in
+    "")         ;;
+    restricted) _id_container_seg="${_id_container_seg} $(rgb 0 200 80)🔒restricted$(reset)" ;;
+    discovery)  _id_container_seg="${_id_container_seg} $(rgb 220 200 0)🔍discovery$(reset)" ;;
+    open)       _id_container_seg="${_id_container_seg} $(rgb 220 40 20)🌐open$(reset)" ;;
+    *)          _id_container_seg="${_id_container_seg} $(dim)$(rgb 140 140 140)${_id_cmode}$(reset)" ;;
+  esac
+  _id_cpu=$(_id_cpus); [ -n "$_id_cpu" ] && _id_container_seg="${_id_container_seg} ${_id_cpu}"
+  _id_memv=$(_id_mem); [ -n "$_id_memv" ] && _id_container_seg="${_id_container_seg} ${_id_memv}"
+fi
 
 # account: a route variable overrides the profile, providers first
 _id_set() { [ -n "$1" ] && [ "$1" != "0" ] && [ "$1" != "false" ]; }

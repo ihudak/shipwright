@@ -198,6 +198,24 @@ p_string()   { prof "$1" '{"oauthAccount":"x"}'; }
 mkdir -p "$work/cfgdir"
 printf '%s' '{"oauthAccount":{"displayName":"Bea"}}' > "$work/cfgdir/.claude.json"
 
+cg2() { mkdir -p "$1/sys/fs/cgroup"; printf '%s\n' "$2" > "$1/sys/fs/cgroup/cpu.max"; printf '%s\n' "$3" > "$1/sys/fs/cgroup/memory.max"; }
+cg1() { mkdir -p "$1/sys/fs/cgroup/cpu" "$1/sys/fs/cgroup/memory"; printf '%s\n' "$2" > "$1/sys/fs/cgroup/cpu/cpu.cfs_quota_us"
+  printf '%s\n' "$3" > "$1/sys/fs/cgroup/cpu/cpu.cfs_period_us"; printf '%s\n' "$4" > "$1/sys/fs/cgroup/memory/memory.limit_in_bytes"; }
+dk() { : > "$1/.dockerenv"; }
+pm() { mkdir -p "$1/run"; : > "$1/run/.containerenv"; }
+c_v2()        { cg2 "$2" "400000 100000" 8589934592; }
+c_dk()        { dk "$2"; cg2 "$2" "150000 100000" 1610612736; }
+c_pm()        { pm "$2"; }
+c_v2nolimit() { dk "$2"; cg2 "$2" "max 100000" max; }
+c_v1()        { dk "$2"; cg1 "$2" 150000 100000 536870912; }
+c_v1nolimit() { dk "$2"; cg1 "$2" -1 100000 9223372036854771712; }
+c_garbage()   { dk "$2"; cg2 "$2" "abc 0" ""; }
+c_hostcg()    { cg2 "$2" "400000 100000" 8589934592; }
+mkdir -p "$work/nohost" "$work/nonames"
+printf '#!/bin/sh\nexit 1\n' > "$work/nohost/hostname"; printf '#!/bin/sh\necho fallbox.lan\n' > "$work/nohost/uname"
+printf '#!/bin/sh\nexit 1\n' > "$work/nonames/hostname"; cp "$work/nonames/hostname" "$work/nonames/uname"
+chmod +x "$work/nohost"/* "$work/nonames"/*
+
 idr s_current
 check "id: a current copy draws edition, version and date"  'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\)"'
 check "id: a current copy draws no behind marker"           '! has "available"'
@@ -263,6 +281,58 @@ idr p_full CLAUDE_CODE_USE_BEDROCK=0
 check "id: a provider variable set to 0 is unset"           'has "👤 Ada · Ultra$"'
 idr p_full CLAUDE_CODE_USE_BEDROCK=false
 check "id: a provider variable set to false is unset"       'has "👤 Ada · Ultra$"'
+
+AI="AI_CONTAINER_NAME=webshop-48213 AI_CONTAINER_VERSION=v0.11.0-2-g6cd7e62 AI_MACHINE_NAME=workstation"
+idr none
+check "ct: the host draws its short hostname and (host)"     'has "🖥 testbox \(host\)" && ! has "📦"'
+idr none AI_MACHINE_NAME=studio
+check "ct: AI_MACHINE_NAME names the host"                   'has "🖥 studio \(host\)"'
+idr c_v2 $AI DEV_CONTAINER_MODE=restricted
+check "ct: an AI-Container draws every field"                'has "🖥 workstation \| 📦 webshop-48213 v0\.11\.0\+2 🔒restricted 4cpu 8g"'
+check "ct: an AI-Container is never (host)"                  '! has "\(host\)"'
+check "ct: restricted is green"                              'printf "%s" "$RAW" | grep -q "38;2;0;200;80m🔒restricted"'
+idr c_v2 DEV_CONTAINER_MODE=open
+check "ct: open is red"                                      'printf "%s" "$RAW" | grep -q "38;2;220;40;20m🌐open"'
+idr c_v2 DEV_CONTAINER_MODE=discovery
+check "ct: discovery draws its mark"                         'has "🔍discovery"'
+idr c_v2 DEV_CONTAINER_MODE=weird
+check "ct: an unknown mode is drawn plain"                   'has " weird " && ! has "[🔒🔍🌐]weird"'
+idr c_v2 DEV_CONTAINER_MODE=open
+check "ct: a mode alone draws a container with no name"      'has "📦 container 🌐open 4cpu 8g" && ! has "🖥"'
+idr none AI_CONTAINER_NAME=bookstore-ai-container
+check "ct: a trailing -ai-container is stripped"             'has "📦 bookstore( |$)"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=v1.2.3
+check "ct: a version at its tag is drawn as given"           'has "📦 x v1\.2\.3"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=unknown
+check "ct: unknown drops out"                                'has "📦 x( |$)" && ! has "unknown"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=custom-build
+check "ct: any other version is drawn as given"              'has "📦 x custom-build"'
+idr c_dk
+check "ct: another container draws container and its limits" 'has "📦 container 1\.5cpu 1\.5g" && ! has "🖥|\(host\)"'
+idr c_pm AI_MACHINE_NAME=ws
+check "ct: a podman container is a container too"            'has "🖥 ws \| 📦 container"'
+idr c_v2nolimit
+check "ct: no limit draws no limit"                          'has "📦 container$"'
+idr c_v1
+check "ct: cgroup v1 limits are read"                        'has "📦 container 1\.5cpu 512m"'
+idr c_v1nolimit
+check "ct: cgroup v1 no limit draws no limit"                'has "📦 container$"'
+idr c_garbage
+check "ct: garbage limits drop out"                          'has "📦 container$"'
+idr c_hostcg
+check "ct: the host never draws limits"                      '! has "cpu|📦"'
+idr none PATH="$work/nohost:$work/bin:$PATH"
+check "ct: no hostname falls back to uname -n"               'has "🖥 fallbox \(host\)"'
+idr none PATH="$work/nonames:$work/bin:$PATH"
+check "ct: neither hostname nor uname drops the machine"     '! has "🖥"'
+idr none AI_MACHINE_NAME=$'box\033X\007'
+check "ct: a control character in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 boxX"'
+idr none 'AI_MACHINE_NAME=box\033X'
+check "ct: a backslash in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 box033X"'
+export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
+idr none
+unset DEV_CONTAINER_MODE AI_MACHINE_NAME
+check "ct: the developer's own container variables never reach a case" 'has "🖥 testbox \(host\)"'
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
