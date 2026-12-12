@@ -120,7 +120,7 @@ notes: |
   return is fresh, so the caller cannot reconcile by id.>
 ```
 
-**A `release` surface's `title` is its version heading's text, exactly** — the `version` of its `specs_inventory` entry as it stands, the text of the `#` heading its drafts are filed under, so `version: "2.4"` above gives `title: "2.4"`, never a phrase built round it such as `Release 2.4` — because `/docs-workflows:docs-write` finds that version's drafts by that title, matched whole against their headings. **No entry carries `version: "Unreleased"`**, in any ASCII case: the caller sets that heading aside, since `/docs-workflows:release-notes` files drafts under it while no version is named and `/docs-workflows:docs-write` refuses it as a title; an entry that carries it anyway mints no surface, and `notes` names it.
+**A `release` surface's `title` is its version heading's text, exactly** — the `version` of its `specs_inventory` entry as it stands, the text of the `#` heading its drafts are filed under as the caller read it, as CommonMark reads the heading, so `version: "2.4"` above gives `title: "2.4"`, never a phrase built round it such as `Release 2.4` — because `/docs-workflows:docs-write` finds that version's drafts by that title, matched whole against their headings. **No entry carries `version: "Unreleased"`**, in any ASCII case: the caller sets that heading aside, since `/docs-workflows:release-notes` files drafts under it while no version is named and `/docs-workflows:docs-write` refuses it as a title; an entry that carries it anyway mints no surface, and `notes` names it.
 
 ## Status codes
 
