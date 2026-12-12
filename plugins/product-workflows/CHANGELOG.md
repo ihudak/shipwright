@@ -14,6 +14,7 @@ B80: the *Resume and checkpoints* page's contract no longer says every PRD-scope
 - **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.1's `session-hygiene` §1 heading and §5 rule 2 use.
 - **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
 - **The same page, *The contract*'s *mode-aware* rule.** It said the mechanism degrades on a run that writes no pointer, for one of two reasons, which neither a stopped run nor a finishing run carrying `specs_git: misrooted` fits. It now names the runs by mode, a direct, doc-edit or pre-PRD run, as `dev-workflows`' page and `session-hygiene` §5 rule 4 do.
+- **`docs/commands/brd-proposal.md`, the stop paragraph.** It said the three ends you choose take "the full session bookkeeping a completed run does". It now says they take the whole emitter tail, as a completed run does, glossed by its five steps, the noun the command's own *Ending early* and the *Resume and checkpoints* page use.
 
 Released with `workflows-core` 1.111.1 — see `.claude/rules/plugin-updates-coupling.md`.
 
