@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.22] — 2026-12-12
+
+`/conformance` routes a discrepancy's code fix to `/dev-workflows:implement` and never makes it in the session, and `/ready` says when `/document` writes `pr-draft.md`. **What changes for you.** Once a `/conformance` run reports a discrepancy you settle, or later confirm in conversation, as a defect in the code, the session names `/dev-workflows:implement <KEY>` for you to type, from the repository its follow-up names, and edits no code itself, nor offers to. `/ready` reads `pr-draft.md` as it did; its text now says a `/document` run cancelled at its push question still leaves that file.
+
+### Changed
+
+- **`/conformance` never fixes code in the session.** A NEVER bullet routes a `fix-code` outcome, or a discrepancy confirmed as a code defect after the report, to `/dev-workflows:implement <KEY>` from its repository, during the run or after its report, citing `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed* through the `dev` part it loads. Its page says the same under *No code fix in the session*.
+
+### Fixed
+
+- **`/ready`'s Documentation rung**, its page and the *Release Preparation* row of `references/workflow-states.md` say `pr-draft.md` is written before `/document` asks whether to push the branch and open the pull request, so no answer there, *Cancel* included, removes it; they said a run cancelled at that prompt writes none.
+- **`references/code-handoff.md`'s routing table** says `docs-workflows:finish-and-handoff` pushes a documentation command's commit only on the user's *Push*, then opens its pull request through `gh` on GitHub and drafts it for the host's form elsewhere, where it said the pull request was drafted rather than opened.
+
+Released with `workflows-core` 1.113.0 and `docs-workflows` 1.54.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.21] — 2026-12-12
 
 B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.
