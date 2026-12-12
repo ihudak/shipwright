@@ -52,7 +52,7 @@ docs/
   whats-new/
     index.md                           #   release-notes hub
     v<MAJOR>/
-      index.md                         #   the major release
+      index.md                         #   the major's hub, linking its version pages
       maintenance.md                   #   per-build fixes in that major
     deprecations.md                    #   end-of-life and end-of-support
   support.md
@@ -70,7 +70,7 @@ docs/
 
 Four flags or conditions vary this tree. `integrations/` is written when the run has integrations to document — the source-repo set resolved in Phase 2 is what answers that, not a flag. `pricing.md` is written under `--with-pricing`. `accessibility.md` and `security.md` are written under `--with-compliance`. `--public-only` omits `mkdocs.internal.yml` and the whole `docs/internal/` tree, and drops the internal build step and gate 2 from `docs.yml` (`/docs-init` Phase 3's *The flags that vary the tree*). Everything else is unconditional: a portal missing one of the §2 sections is missing it, not customised.
 
-**"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published — and pasting them here is how the pages are filled today. **Half of that is automated now, and it is the half that finds the work rather than the half that does it.** `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version whose page nobody has pasted yet shows up as a `missing` unit in the backlog instead of being noticed by somebody remembering. Rendering the page is still by hand: `/docs-write` refuses a `release` unit and names this paste instead. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
+**"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged — under `whats-new/v<MAJOR>/`, where the placement puts it there, which the generated `nav:` then lists (§4); the per-major page is the hub that links them, each link added by hand, since no command edits that page. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
 
 ---
 
@@ -309,7 +309,7 @@ order: 80
 
 The release hub: one entry per major version, newest first, plus the deprecations page.
 
-**What belongs here:** links to the per-major pages and the deprecation schedule. Nothing that has to be edited when a release ships—the per-major pages carry that.
+**What belongs here:** links to the per-major pages and the deprecation schedule. Nothing that has to be edited when a release ships—each public version's page, under its major's page, carries that.
 
 **What does not:** release prose written from scratch. Each entry comes from the release-notes draft the pipeline already produced for that change; writing it again by hand creates a second source of truth that disagrees with the first by the following release.
 ```
@@ -326,11 +326,11 @@ visibility: public
 order: 1
 ---
 
-One major version. Sections follow `references/release-note-types.md`: breaking changes, feature updates, fixes.
+One major version's hub. Each public release version in this major has a page of its own here, drafted by `/docs-write` from that version's release-notes drafts, its sections following `references/release-note-types.md`: breaking changes, feature updates, fixes.
 
-**What belongs here:** the changes shipped in this major, in that section order, each one taken from its release-notes draft.
+**What belongs here:** links to this major's version pages, newest first, each added by hand when its page is drafted: the generated `nav:` lists every public version page under this section, and no command edits this page.
 
-**What does not:** migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
+**What does not:** the changes themselves, which each version's page carries, and migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
 ```
 
 ### 3.11 `internal/`

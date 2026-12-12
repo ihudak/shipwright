@@ -48,6 +48,7 @@ flowchart TD
     init -->|"source_repos[] in the profile"| audit
     createard -.->|ard.md| audit
     rndev -.->|release-notes.md| audit
+    rndev -.->|"release-notes.md, a release unit's drafts"| docswrite
     audit -->|.dev-workflows/docs-backlog.yml| units
     audit -->|"a unit of .dev-workflows/docs-backlog.yml"| docswrite
     audit -->|"a missing how-to or tutorial unit of .dev-workflows/docs-backlog.yml"| docscapture
