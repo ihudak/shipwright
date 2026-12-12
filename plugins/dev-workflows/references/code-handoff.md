@@ -15,7 +15,7 @@ Single source of truth for the step that turns finished work in a **code reposit
 | `workflows-core:specs-repo-git` | `$SPECS_PATH` | bookkeeping — session artifacts, cost, feedback |
 | `workflows-core:phase-handoff` | `$SPECS_PATH` | phase deliverables — idea, PRD, ARD, specification, design, readiness, BRD artifacts |
 | **this file** | the **code** repo (under `$REPOS_PATH`, or the working clone) | the code the run just wrote |
-| `docs-workflows:finish-and-handoff` | a **docs** repo (the one `/docs-workflows:document` resolved) | a keyed documentation run's edits — squashed, pushed only on opt-in, its pull request drafted rather than opened |
+| `docs-workflows:finish-and-handoff` | a **docs** repo (the one the docs command resolved) | a documentation command's commit — a keyed `/docs-workflows:document` run's squashed — pushed only on the user's *Push*, its pull request then opened through `gh` on GitHub and drafted for the host's form elsewhere |
 
 This file never writes into `$SPECS_PATH` or a docs repo, and none of the others ever writes into a code repo; the two that share `$SPECS_PATH` are separated by *which paths* they stage, not by repository (`workflows-core:specs-repo-git` §2.1's bounded bookkeeping set versus the caller's own declared deliverable paths). A single run of this file's callers may execute the first three against different targets, and the outcome lines — `Specs repo:`, `Phase handoff:`, `Code repo:` — are what keep them attributable in its output.
 

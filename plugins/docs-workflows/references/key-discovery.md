@@ -122,7 +122,7 @@ Where a scanned clone's `origin` is on github.com — an SSH host alias resolved
 
 ## 6. The documentation paths check
 
-The documentation set cannot be proved complete: an image directory a writer chose, or a navigation file of a generator §1's list does not know, is recorded nowhere until an operator names it in the profile's `documentation_paths` (§1), and a commit of `/document`'s that touches such a path is read by every later run's scan as built work for the key its message names, silently. So `/document`'s Phase 8.5 tests its own commit against the set with the script's `docs-check`, after its Step 1 commit is made and before its Step 2 offers the push, and goes on whatever it finds:
+The documentation set cannot be proved complete: an image directory a writer chose, or a navigation file of a generator §1's list does not know, is recorded nowhere until an operator names it in the profile's `documentation_paths` (§1), and a commit of `/document`'s that touches such a path is read by every later run's scan as built work for the key its message names, silently. So `/document`'s Phase 8.5 tests its own commit against the set with the script's `docs-check`, after its Step 1 commit is made and before its Step 3 asks to push, and goes on whatever it finds:
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/key-discovery.py" docs-check --docs-root <the documentation root> \
