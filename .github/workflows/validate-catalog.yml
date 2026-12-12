@@ -335,6 +335,16 @@ jobs:
         # not among them. The tests live outside the plugin.
         run: bash scripts/selftests/statusline_refresh_selftest.sh
 
+      - name: Self-test the acli drift check
+        # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
+        # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
+        # silent: a word of prose read as a command reports drift that is not there, a help that
+        # answers an unknown subcommand with its parent's help and exit 0 passes a command that is
+        # gone, and a flag found only in an example or a description passes a flag the command no
+        # longer takes. A fake acli on PATH and the fixtures are built at run time: no network, no
+        # real acli.
+        run: python3 scripts/check-acli-drift.py --selftest
+
       - name: Every plugin's copied scripts are the same
         # A command, agent or reference calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name> -- the copy in
         # the calling file's own plugin, for each of bounded.py, tree-snapshot.py and run-folder.py. A
