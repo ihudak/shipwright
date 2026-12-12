@@ -792,7 +792,7 @@ has resolved its target takes no tail** where its cost entry is filed per that t
 otherwise wait in `cost-emission.md` §9's pending file for a reconciliation that never comes
 (`cost-emission.md` §8 says why): `/docs-workflows:docs-init`, `/docs-workflows:docs-audit`
 and a standalone `/docs-workflows:docs-brand` state it for their stops before a docs repository
-is resolved, and `/docs-workflows:document` for a direct-mode stop before its write target is. **And a start `python3` cannot run takes no tail**: the `specs-git` skill's *Where python3 cannot run the script* stops the run there, every member of the tail running on that same `python3` — the cost entry's `session-cost.py`, the end's `specs-git.py` — so none of it could run.
+is resolved, and `/docs-workflows:document` for a direct-mode stop before its write target is. **And a start `python3` cannot run takes no tail**: the `specs-git` skill's *Where python3 cannot run the script* stops the run there, every member of the tail running on that same `python3` — the cost entry's `session-cost.py`, the end's `specs-git.py` — so none of it could run. **And a run whose run folder another session took over takes no tail** from the call that tells it so, in whichever phase that is: `run-folder.md` §2's exit 9, or a read's exit 2 saying the folder no longer exists, stops it at once, writing nothing more — no cost entry and no commit — since the run is the other session's now and that session runs its own tail.
 
 1. **Gate.** All of §3.1's environment conditions, **plus** the run must not
    carry `specs_git: blocked` from §3.3 G0 or `specs_git: misrooted`, whichever
