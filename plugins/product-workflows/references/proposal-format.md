@@ -704,7 +704,7 @@ whose path names no file under the folder on every system (§15.1), `land`'s wri
 `--into` — through a link already there — and, for `record` and `land`, a slice the commit or the
 working tree holds that neither `--included` nor `--excluded` names, one only the commit holds
 printed as `slices not checked out:`, as `slices` prints it, among the causes — the cause on stderr.
-A caller treats any non-zero exit as could-not-run: a missing `python3` exits otherwise.
+A caller treats any non-zero exit as could-not-run: a `python3` a signal kills mid-run exits otherwise (128 or more).
 
 ### 15.4 When the ids are taken
 

@@ -54,7 +54,7 @@ which removes nothing else, and nothing in a run folder, which a stop keeps — 
 `register_rebuild` Phase 7.6 passes, its outcome line followed by Phase 7.6's settle line wherever 7.6 says that line applies, with no `resume.md` and no
 maintenance phase. A stop taken before Phase 0 step 4's
 preflight — step 2's and step 4's `SECURITY_USAGE`, the `$SPECS_PATH` *Cancel*, step 4's address
-stops — skips the preflight too (§3 there). A stop writes no run record, unit note or follow-up, and
+stops — skips the preflight too (§3 there). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop writes no run record, unit note or follow-up, and
 says what was decided before it; a scan folder in the register that no record names, and that Phase 4
 created or copied files into, is deleted — save where the run folder is kept, since effect `p4-copy` stands for it and the session that resumes the run records it. A folder a record names is never deleted, and one Phase 4
 found in place and copied nothing into stays as it was found (Phase 4 step 2). A stop on a run that scanned, once Phase 3 step 3 has found the report directory
@@ -787,6 +787,6 @@ Emit this step's short output — each agent's result, each entry Agent 2 propos
 - NEVER ask Claude Security for a `low`-effort scan
 - A Dev is never blocked: a `dev` run's false positive or accepted risk takes effect at once, awaiting security review
 - NEVER let a maintenance agent write on its own in `$SPECS_PATH` or the code repository: Agents 1 and 3 propose, a proposal is applied only on the operator's consent (7.6) and left uncommitted, with the commands to commit it, and Agent 2 writes only under `~/.claude/memory/`
-- ALWAYS run `specs-preflight` at Phase 0, and `commit-artifacts` as the run's last action (per `workflows-core:specs-repo-git`)
+- ALWAYS run `specs-preflight` at Phase 0, and `commit-artifacts` as the run's last action — none after a start `python3` cannot run, or any other stop that takes no tail (*Ending early* and the paragraph after it) — (per `workflows-core:specs-repo-git`)
 - ALWAYS use `choices` arrays of 2–4 options, presented verbatim, and never author an "Other" option (`Skill(skill: "workflows-core:reference", args: "escalation-rules core")` §0)
 - ALWAYS end the report with a `### Next step` per `workflows-core:next-phase-offer`'s *Dev — build, verify & deliver* lane — guidance only, never auto-invoked

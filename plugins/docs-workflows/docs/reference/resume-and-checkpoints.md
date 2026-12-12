@@ -16,7 +16,7 @@ A run that found `$SPECS_PATH` misplaced, or found its environment changed since
 
 ## What it holds
 
-The pointer is a "last known position", overwritten on every run rather than appended to, and kept tiny:
+The pointer is a "last known position", overwritten by each run that writes it rather than appended to, and kept tiny:
 
 ```markdown
 # Resume — <KEY>[ / <EPIC-KEY>] (<role>)
@@ -28,7 +28,7 @@ The pointer is a "last known position", overwritten on every run rather than app
 - **Carry-forward decisions:** <0–N one-line items; 'none' if none>
 ```
 
-**Overwritten, but nothing open is dropped.** A PRD folder holds one pointer, written by every run of every Epic and every role under it, so before it writes, the run reads the pointer it is replacing. Each item that pointer carried, and each open item of its *Next step* that this run's *Next step* does not name, goes into the new *Carry-forward decisions* line unless it is settled — by this run, or by a check of what the item waits on that fetches and writes nothing: a merge, a push, a ticked follow-up or a later record of the command it asks for, among others. An item the check cannot settle is carried, never dropped. An item asking for a command keeps the `(waiting since <ISO datetime>)` it was first written with. Anything secret or personal that could land in that line is redacted before writing: a pointer records what to do next, never a sensitive value.
+**Overwritten, but nothing open is dropped.** A PRD folder holds one pointer, written by each run that writes one, of every Epic and every role under it, so before it writes, the run reads the pointer it is replacing. Each item that pointer carried, and each open item of its *Next step* that this run's *Next step* does not name, goes into the new *Carry-forward decisions* line unless it is settled — by this run, or by a check of what the item waits on that fetches and writes nothing: a merge, a push, a ticked follow-up or a later record of the command it asks for, among others. An item the check cannot settle is carried, never dropped. An item asking for a command keeps the `(waiting since <ISO datetime>)` it was first written with. Anything secret or personal that could land in that line is redacted before writing: a pointer records what to do next, never a sensitive value.
 
 In a fresh session, read the pointer to see what ran last, what it produced and what to run next, instead of scrolling back through a compacted or cleared transcript.
 

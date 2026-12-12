@@ -198,7 +198,7 @@ A session can end in the middle of a run — a crash, a container restart, usage
 - `/product-workflows:specify` — the upstream command, shipped in the companion `product-workflows` plugin, whose merged `specification.md` `/design` requires before it will start.
 - [`/implement`](implement.md) — the downstream command that will not start against this design until its pull request is merged.
 - [Model routing](../reference/model-routing.md) — the classification, the Opus fallback chain, and why `/design`'s tiered gate stops rather than degrades.
-- [Session cost](../reference/session-cost.md) and [Session feedback](../reference/session-feedback.md) — the terminal Phase 8–9 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone.
+- [Session cost](../reference/session-cost.md) and [Session feedback](../reference/session-feedback.md) — the terminal Phase 8–9 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one another session took over, nothing more, or one stopped at its start where `python3` cannot run the specs-repository script, nothing.
 - [`design-format.md`](../../references/design-format.md) — the canonical structure `design.md` is authored against, including the `## Seams` section's contested-interface signals and the formats of the optional `## Pieces` and `## Threat review` sections.
 - The `ard-resolution` reference (shipped in `workflows-core`, listed on its References page) — how the optional ARD is resolved and inherited.
 - The `document-lineage` reference (shipped in `workflows-core`, listed on its References page) — the lineage record `design.md` carries, and the upstream check run on the specification and the ARDs.

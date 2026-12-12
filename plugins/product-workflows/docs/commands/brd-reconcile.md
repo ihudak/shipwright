@@ -271,7 +271,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   as your working tree holds them, as are the dated package files it banners, a banner being written
   into the working copy. On a specs tree that is no git repository the folder's own files are read,
   with no line.
-- **`python3`, to put a withdrawal back and to check the ledger.** A run that [puts back a withdrawal no answer still stands on](#it-puts-back-a-withdrawal-no-answer-still-stands-on) restores its ledger row through the plugin's own `scripts/split-rows.py`; where `python3` is missing or the script refuses, nothing more is written for that requirement and it is named for you. Every run also reads the ledger through that script, once its own moves have landed, to [name a superseded row whose answer no longer stands](#it-names-a-superseded-row-whose-answer-no-longer-stands); where it cannot, the run says those checks were not made.
+- **`python3`, to put a withdrawal back and to check the ledger.** A run that [puts back a withdrawal no answer still stands on](#it-puts-back-a-withdrawal-no-answer-still-stands-on) restores its ledger row through the plugin's own `scripts/split-rows.py`; where the script refuses, nothing more is written for that requirement and it is named for you. Every run also reads the ledger through that script, once its own moves have landed, to [name a superseded row whose answer no longer stands](#it-names-a-superseded-row-whose-answer-no-longer-stands); where it cannot, the run says those checks were not made. Without `python3` the run stops at its start, having written nothing.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
 - **No repository, and no `$REPOS_PATH`.** Every finding this run reads was pinned and independently
   re-derived by `/prd-ground`.
@@ -779,7 +779,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   dependent that pass could only record — otherwise merging that dependent's pull request, which is
   exactly what unblocks the sweep, would never let it land.
 
-A run that stops — on a refusal under *What it needs*, a gate above, or a *Cancel* or an abort that ends the run — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. That commit holds only the session's own bookkeeping: what the run wrote after the returned review's handoff stays in the folder uncommitted. Cancelling either handoff is not a stop: the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — on a refusal under *What it needs*, a gate above, or a *Cancel* or an abort that ends the run — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. That commit holds only the session's own bookkeeping: what the run wrote after the returned review's handoff stays in the folder uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling either handoff is not a stop: the run goes on. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## The two sweeps
 
@@ -1048,5 +1048,4 @@ short and every option on it names something this run genuinely left.
 - [Agents](../reference/agents.md) — `customer-review-reader`'s and `impl-maintenance`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

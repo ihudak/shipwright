@@ -181,7 +181,7 @@ That run takes the answers as *Answers already recorded* above says: it shows yo
 
 **Something not read leaves no trace.** A repository you skip, one over the export's limits, an evidence file the export left out, or a claim not found in a repository whose export left files out: the unit stays `drafted`, no token is written and nothing is committed, and the report says what was not read and why. A later run that can read it may resolve what this one could not.
 
-**Every stop once the run holds its repository's git top level still finishes the run's bookkeeping**: the report, the cost entry and any feedback, and the terminal specs-repo commit. The flag stops, a Cancel at the repository question and `DOCS_VERIFY_NOT_A_REPOSITORY` record nothing, having read and written nothing.
+**Every stop once the run holds its repository's git top level still finishes the run's bookkeeping**: the report, the cost entry and any feedback, and the terminal specs-repo commit. The flag stops, a Cancel at the repository question and `DOCS_VERIFY_NOT_A_REPOSITORY` record nothing, having read and written nothing. A stop at the run's start where `python3` cannot run the specs-repository script, which comes after it holds that top level, records nothing either.
 
 **Limits.**
 

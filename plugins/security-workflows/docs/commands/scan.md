@@ -90,7 +90,7 @@ Where git refuses the switch or a fast-forward — the branch checked out in ano
 - **For a change scan, a record and a branch.** The unit's `implementation.md` must hold a block for this repository, written by `/dev-workflows:implement`, and its branch must be in this clone or on `origin`, on a clean tree.
 - **A default branch.** Every run but `--triage` needs the repository's default ref; where none resolves, the repository is skipped (`git remote set-head origin --auto` sets one).
 - **A writable clone, for a run that scans.** Claude Security writes its report directory into the scan root, and a switch or a worktree writes too; on a read-only mount the repository is skipped.
-- **`python3` 3.9 or newer**, for every run but `--triage`, and **the `Workflow` tool**, for a run that scans: Claude Security runs its scan as a dynamic workflow, which the *Dynamic workflows* row in `/config` turns on.
+- **`python3`, on every run**: the run's start and end, `register.py` and the cost entry run on it, and a run whose start it cannot run stops there, having written nothing. The family's own scripts want 3.11 or newer ([Getting started](../getting-started.md)); every run but `--triage` also checks for 3.9, the floor Claude Security needs, and stops below it. And **the `Workflow` tool**, for a run that scans: Claude Security runs its scan as a dynamic workflow, which the *Dynamic workflows* row in `/config` turns on.
 - **Claude Security**, installed with this plugin as a declared dependency.
 
 ## Which model the scan runs on

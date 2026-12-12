@@ -749,12 +749,14 @@ is each member's own rather than a new condition here:
   command's *Ending early* sends a stop through it — as the docs setup
   commands do for their stops past their earliest ones — and `emit-block`
   fires at the halt rather than here and excludes an environment or operator
-  halt by its own predicate — which every Phase 0 refusal is.
+  halt by its own predicate — as a Phase 0 refusal ordinarily is; where a command's
+  capture-at-block rule names a Phase 0 stop that is a plugin gap, or the halt is on a
+  tool the ai-containers image lacks, `emit-block` fires at that halt all the same.
 
 - **Follow-ups are a no-op.** No signal qualifies, so that phase resolves no
   target, writes nothing and ends silently (`followup-emission.md` §6).
 
-- **The cost entry is written, unless `--skip-costs`, in which case `workflows-core:run-flags` `skip-cost` advances the checkpoint and writes nothing, or unless the run carries `specs_git: misrooted` (§3.1), in which case `cost-emission.md` §8 reports it in the run's output and writes nothing, or unless no transcript holds the run's own invocation, in which case `cost-emission.md` §1 says so in one line and measures nothing** — and on the one stop that is no run at all, and on a refusal a command states takes no tail, both named below, none of this tail runs. `cost-emission.md` §11 settles it already —
+- **The cost entry is written, unless `--skip-costs`, in which case `workflows-core:run-flags` `skip-cost` advances the checkpoint and writes nothing, or unless the run carries `specs_git: misrooted` (§3.1), in which case `cost-emission.md` §8 reports it in the run's output and writes nothing, or unless no transcript holds the run's own invocation, in which case `cost-emission.md` §1 says so in one line and measures nothing** — and on a stop named below as taking no tail, none of this tail runs. `cost-emission.md` §11 settles it already —
   *Cost runs unless the user skipped it* — and it is the member that makes this tail matter on a
   refusal: the run spent the session's tokens whether or not it wrote a file,
   and a keyless one has a home too: that file's §9 pending file, save where its §8 tier 2 files it per docs or code repository, or reports it only. A refusal
@@ -768,7 +770,7 @@ is each member's own rather than a new condition here:
   so writing one here would replace a live pointer to a real position with a
   run that did nothing, and what it replaced cannot be recovered.
 
-- **This step runs**, save on those two kinds of stop, for the cost entry above (under `--skip-costs` there is none, and the gates below settle the step exactly as they would for any run with nothing new to stage). Where the refusal was `specs-root-check`'s stop, the run carries `specs_git: misrooted`, and step 1's gate skips the step with the stop repeated. Where the refusal came before
+- **This step runs**, save on a stop named below as taking no tail, for the cost entry above (under `--skip-costs` there is none, and the gates below settle the step exactly as they would for any run with nothing new to stage). Where the refusal was `specs-root-check`'s stop, the run carries `specs_git: misrooted`, and step 1's gate skips the step with the stop repeated. Where the refusal came before
   `$SPECS_PATH` was resolved, with `$SPECS_PATH` unset, step 1's gate no-ops it silently; on a refusal before the preflight with `$SPECS_PATH` misplaced, step 1's placement tests skip it with §3.1's notice; on a detached HEAD, or one on a branch outside §3.2's safe class, with something to stage, step 1 refuses it with G0's notice; on a plugin branch the preflight stayed on and would have left, it takes §4 step 1's landing onto `<default>`; and with no start, where another run of the session is open on HEAD's branch, it commits nothing (§3.5). Where that
   entry is the only new path and a commit is made at all, step 4, or the landing in its place, commits it alone; where nothing is dirty,
   step 3's `nothing to commit` line stands.
@@ -792,7 +794,7 @@ has resolved its target takes no tail** where its cost entry is filed per that t
 otherwise wait in `cost-emission.md` §9's pending file for a reconciliation that never comes
 (`cost-emission.md` §8 says why): `/docs-workflows:docs-init`, `/docs-workflows:docs-audit`
 and a standalone `/docs-workflows:docs-brand` state it for their stops before a docs repository
-is resolved, and `/docs-workflows:document` for a direct-mode stop before its write target is. **And a start `python3` cannot run takes no tail**: the `specs-git` skill's *Where python3 cannot run the script* stops the run there, every member of the tail running on that same `python3` — the cost entry's `session-cost.py`, the end's `specs-git.py` — so none of it could run.
+is resolved, and `/docs-workflows:document` for a direct-mode stop before its write target is. **And a start `python3` cannot run takes no tail**: the `specs-git` skill's *Where python3 cannot run the script* stops the run there, every member of the tail running on that same `python3` — the cost entry's `session-cost.py`, the end's `specs-git.py` — so none of it could run. **And a run whose run folder another session took over takes no tail** from the call that tells it so, in whichever phase that is: `run-folder.md` §2's exit 9, or a read's exit 2 saying the folder no longer exists, stops it at once, writing nothing more — no cost entry and no commit — since the run is the other session's now and that session runs its own tail.
 
 1. **Gate.** All of §3.1's environment conditions, **plus** the run must not
    carry `specs_git: blocked` from §3.3 G0 or `specs_git: misrooted`, whichever

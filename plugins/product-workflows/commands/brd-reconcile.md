@@ -61,7 +61,7 @@ are never re-adjudicated here. A finding is not evidence until independently re-
 different agent (`workflows-core:grounding-format` §8), and this command
 re-derives nothing — a finding it wrote would be an unverified opinion wearing a `[CG#n]`.
 
-**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md` and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
+**Ending early.** Every stop this run takes — each `BRD_RECONCILE_*` stop, from Phase 0's (step 7a's lineage stops `BRD_RECONCILE_LINEAGE_FAILED` and `BRD_RECONCILE_UPSTREAM_STALE` among them) and contract mode's (*Contract mode*: its gate's and its walk's, `BRD_RECONCILE_CONTRACT_NONE` among them) to Phase 10's `BRD_RECONCILE_DEPENDENT_NAME` and `BRD_RECONCILE_UNSWEPT`, a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of a `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every run-ending answer — Phase 0's *None of these — stop* and its *Cancel*s at steps 6a, 6b and 6c, an aborted Phase 4 walk, and an aborted contract-mode walk — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 15's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md` and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_RECONCILE_READER_CONTRACT`'s, which Phase 15's capture-at-block rule names. Where a stop or answer writes nothing, that means the run's own work: the cost entry is bookkeeping and is written all the same. What a later stop leaves written stays uncommitted, save the review Phase 2's handoff already committed — the contract-answer record, in contract mode: the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. The *Cancel* of either handoff consent choice — Phase 2's, on the returned review, and Phase 13's — is not one of these: it declines that handoff, and the run goes on.
 
 ---
 
@@ -661,7 +661,7 @@ EOF
    exited with git's error status, never `diff --quiet`'s 1, which only says the file differs, or
    git printed what it does not take, a hash that is not hexadecimal among it),
    `status: invalid`, exits non-zero, or ends on no `status:` line: `M` or `<M>^1` not resolving in
-   a shallow clone, say, or no `python3` — say the list could not be made, and why, and ask the same
+   a shallow clone, say — say the list could not be made, and why, and ask the same
    array; never take what the program printed before it stopped for the whole list. The reconciliation record and the final report repeat the list, with each file's state, or
    that it was empty or could not be made, and its limits.
 6c. **Settle the parent's defect log before any answer is confirmed.** The *Resolve the defects the
@@ -3149,7 +3149,7 @@ that withdrew it — and on every run while a defect it cites is owed, by the sa
 **The script's exits, each failing closed**, for the guard's `rows` call and for the restore below:
 `0` → go on; `3`, from the restore → the row changed since the guard read it; `2` → the ledger is
 missing, unreadable or refused by the cell rule, or the write failed and left the file as it was;
-`127`, no `python3`, or any other exit → a failure too. A guard that fails, or a script call that
+any other exit → a failure too. A guard that fails, or a script call that
 fails, writes nothing more for that requirement.
 
 **One safety rule:** a defect the row reads `rejected: [DEF#n]` for is never written `open` unless this
@@ -3405,7 +3405,7 @@ second line for a requirement whose cell an adopted Supersession line records.
 every run, in either mode, and write nothing to the ledger. All three read it as it then stands,
 through one call that prints every row,
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<BRD-dir>" --ledger-only`. Its
-exits fail closed: `0` → go on; `2`, the ledger missing, unreadable or refused, `127`, no `python3`,
+exits fail closed: `0` → go on; `2`, the ledger missing, unreadable or refused,
 or any other exit → none of the three is made, and *what still needs a human* and the Final report
 say so, with the exit and the script's stderr line, on every run while it fails.
 
@@ -4011,7 +4011,7 @@ this sweep, and in the reconciliation record's *what still needs a human*, as a 
 not read, for a person to read for the positions this run changed.
 
 **The listing walked the root whole only where the program exits 0 and its last line is
-`status: done`.** Any other outcome — no output, a non-zero exit, as where no `python3` runs or a
+`status: done`.** Any other outcome — no output, a non-zero exit, as where a
 traceback cuts it short, or a last line that is not `status: done` — is a listing that did not
 finish: the searches read the `file` and `captured` lines it did print, and the parent's folder is
 named, in the Final report and in *what still needs a human*, as a tree this sweep could not walk

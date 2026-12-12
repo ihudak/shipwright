@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.16] — 2026-12-12
+
+B79: the start `python3` cannot run is excepted where `/security-workflows:scan` says every stop takes the tail. **What changes for you.** Nothing a run does. The command and its pages now say that a run whose start `python3` cannot run stops there, having written nothing. The page also says every run needs `python3`; only the 3.9 check skips `--triage`.
+
+### Fixed
+
+- **`commands/scan.md`.** *Ending early* says a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail, takes none. The invariant "`commit-artifacts` as the run's last action" excepts it, with the run-folder takeover the next paragraph names.
+- **`docs/commands/scan.md`.** The `python3` entry under *What it needs* said "3.9 or newer, for every run but `--triage`". It now says:
+  - every run needs `python3`, for its start and end, `register.py` and the cost entry;
+  - a run whose start it cannot run stops there;
+  - the family's scripts want 3.11;
+  - only the 3.9 check, the floor Claude Security needs, skips `--triage`.
+- **Reference pages.**
+  - The *Session cost* page names the start stop.
+  - The *Environment* page no longer says every run commits its bookkeeping.
+  - The workflow page no longer says every run's cost step advances the checkpoint.
+  - The *Session feedback* page says the resume pointer is written and overwritten by each run that writes one.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.15] — 2026-12-10
 
 B74, a self-test runner that missed `SystemExit` (`register.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a command does. A `register.py --selftest` case that ends in an argparse exit (`register.py`'s own usage error exits 2) is now reported as that case failing, where it aborted the run with exit 2, no summary line and every later case unrun.

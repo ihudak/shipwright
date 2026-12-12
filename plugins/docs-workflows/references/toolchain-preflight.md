@@ -223,7 +223,7 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
     directory, so that a directory present under `repo_root` reads outside it: the class test
     and the containment test `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` gives,
     as `/docs-workflows:docs-write`'s and `/docs-workflows:docs-verify`'s Phase 0 hold them. A value outside its class — or one whose
-    test gave no answer, `python3` missing among the causes — is never written into a command: the
+    test gave no answer — is never written into a command: the
     tool reads `missing` as a **refused value**, and its `toolchain` row and the report name the field
     it came from in its place — `commands.build`, say — never the value; §5's prompt says why. `repo_root`, and a tool a
     caller states rather than §2 derives, go single-quoted the same way.

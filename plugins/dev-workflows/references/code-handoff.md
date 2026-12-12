@@ -90,7 +90,7 @@ Three carve-outs:
       choices: ["Stop — leave it uncommitted so I can remove it (Recommended)", "Not a secret — commit it"]
 
   *Stop* is a commit that did not land — §3.1's `<who>` is `the secret scan, at your request`, and its `<reason>` the hits' paths and lines — so §2.3's rejected-commit rules, §2.12's for a split and the caller's own for a loop all hold for it as for a hook's rejection. On the `add -A` path, first unstage everything this call staged — `git -C "<repo>" restore --staged -- :/` (`git -C "<repo>" rm --cached -r -q -- :/` on a branch with no commit yet), safe because the precondition made everything in the index this run's own — so the staged copy that still holds the secret is not what a plain `git commit` takes once the user has edited the file, and no half of a rename is left staged without the other; the work stays in the working tree. *Not a secret* goes on to §2.3, and §3.1's line carries the *Possible secrets committed* append. Ask on every call that finds a hit — each unit's hits are new ones — never caching the answer as §2.4 caches its choice.
-- **Exit 2, or no `python3`** — the scan did not run. §2.3 goes ahead (§1 rule 4), and §3.1's line carries the *Secret scan not run* append.
+- **Exit 2, or 128 or more where a signal killed `python3`** — the scan did not run. §2.3 goes ahead (§1 rule 4), and §3.1's line carries the *Secret scan not run* append.
 
 A hit's value is never written anywhere — not into the commit message, the pull-request body, the run's report or a specs-repository artifact. The masked preview is the most any of them carries.
 
