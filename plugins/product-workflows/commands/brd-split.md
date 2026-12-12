@@ -559,7 +559,7 @@ four-resolution one.
    nothing, writes nothing; each exit is read. An exit 2 from either — its ledger missing, its ledger
    or inventory holding rows the script cannot split, or its `claims:` list in a form the script does
    not read whole — marks the match **unreconcilable** below, named with the line the script printed in
-   place of a file it is missing or cannot read. **Then test each match against this BRD's ledger — the reconciliation
+   place of a file it is missing or cannot read; every other exit is met as *The row script* says. **Then test each match against this BRD's ledger — the reconciliation
    test.** Read three sets of `[BR#n]` ids, each off a structured field and never out of prose: the
    child's `brd-link.md` `claims:`, read id by id as `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
    §2.1 fixes; the `id` of every row of its `brd/brd-inventory.md`; and the `id` of every row of this
@@ -688,9 +688,9 @@ never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routin
 - `reconcile` — a standing child's three files brought into step with this BRD's ledger: Phase 4 Step 3;
 - `check` — this BRD's ledger verified against every child, writing nothing: after Phase 4.5.
 
-**What each exit means, wherever the script runs.** **Exit 0**: it ran — read the whole line of JSON it printed, and where the tool shows only a preview, read the file it saved the output to. **Exit 3** refused the run's own input. Where its line names a malformed input — not JSON, a value that is not a disposition, a key or an id mistyped, an argument missing or unknown — rebuild the input from what the run holds and run the script once more. Where it names a row that does not read the disposition the run expected, the file is not what the run read: never run it again with another `--expect`; stop, as below, naming the row and what it reads. **Exit 2** — a file missing, unreadable or not in the layout its owner fixes, a seed over a slice that already has its files, a write that failed — a second exit 3, and the shell's exit where a signal killed `python3` (128 or more), stop the run:
+**What each exit means, wherever the script runs.** **Exit 0**: it ran — read the whole line of JSON it printed, and where the tool shows only a preview, read the file it saved the output to. **Exit 3** refused the run's own input. Where its line names a malformed input — not JSON, a value that is not a disposition, a key or an id mistyped, an argument missing or unknown — rebuild the input from what the run holds and run the script once more. Where it names a row that does not read the disposition the run expected, the file is not what the run read: never run it again with another `--expect`; stop, as below, naming the row and what it reads. **Exit 2** — a file missing, unreadable or not in the layout its owner fixes, a seed over a slice that already has its files, a write that failed — a second exit 3, and any other exit — 1, where a traceback cut the script short, or 128 or more, where a signal killed `python3` — stop the run, save where a step reads an exit itself, as Phase 0 step 9 reads exit 2. On exit 1, a defect of the plugin's own script, `emit-block` fires first (Phase 8's capture-at-block invariant):
 
-`BRD_SPLIT_ROWS_SCRIPT: <the phase and step> stopped — the row script <exited <n>, printing: <its line> | was killed: <the shell's line>>. Every write this run already took stays written, uncommitted, and nothing was handed off. <Where a file was refused: bring what the line names back to the layout its owner fixes (references/brd-format.md §2.3, references/coverage-ledger-format.md §2) by hand. Where a row did not read what this run expected: compare it with what this run showed — the file changed under the run, or the run misread it.> Then re-run '/product-workflows:brd-split <BRD-KEY>' with the same arguments: it reads the ledger and every child as they now stand.`
+`BRD_SPLIT_ROWS_SCRIPT: <the phase and step> stopped — the row script <exited <n>, printing: <its line> | was killed: <the shell's line>>. Every write this run already took stays written, uncommitted, and nothing was handed off. <Where it exited 1: the row script itself failed, a defect this run has recorded for the plugin's maintainers. Where a file was refused: bring what the line names back to the layout its owner fixes (references/brd-format.md §2.3, references/coverage-ledger-format.md §2) by hand. Where a row did not read what this run expected: compare it with what this run showed — the file changed under the run, or the run misread it.> Then re-run '/product-workflows:brd-split <BRD-KEY>' with the same arguments: it reads the ledger and every child as they now stand.`
 
 It is a `BRD_SPLIT_*` stop, so it takes *Ending early*'s refusal tail.
 
@@ -1974,11 +1974,14 @@ no-op path step 10 decides exactly as on any other, in either run mode, and on t
 
 **Capture-at-block invariant.** If an EARLIER phase halts on a plugin / skill / command / reference
 gap, `emit-block` (`workflows-core:feedback-emission`) fires at that halt before escalating. **One
-of this command's stops qualifies, and the test is a rule rather than this list.**
+of this command's stops qualifies, one more by its cause, and the test is a rule rather than this list.**
 `BRD_SPLIT_MALFORMED_FINDING` is a record-integrity gap of the plugin's own making — the keys it
 finds in practice are `grounding-verifier`'s return fields, which reach a finding block only through
 a plugin command transcribing a return into the record — so it fires `emit-block`, exactly as
-`/product-workflows:brd-interview`'s `BRD_INTERVIEW_MALFORMED_FINDING` does. Every other stop
+`/product-workflows:brd-interview`'s `BRD_INTERVIEW_MALFORMED_FINDING` does. **`BRD_SPLIT_ROWS_SCRIPT`
+qualifies only by its cause**: on the row script's exit 1, a traceback in the plugin's own script, it
+is a plugin defect and fires `emit-block`; on any other exit it reports the tree, the environment or
+the run's own input, as the stops below do. Every other stop
 reports the state of the operator's own argument, the tree or the environment, never a capability,
 reference or command path this plugin lacks, so it is classified by that test, never by a list, and
 a stop added later is classified by the same test. Among them: a missing or malformed key
