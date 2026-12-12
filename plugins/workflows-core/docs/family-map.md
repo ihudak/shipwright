@@ -167,6 +167,7 @@ flowchart TD
     docsbrand -.->|"action: preview the branded site"| docsserve
     createard -.->|"ard.md"| docsaudit
     rnfinal -.->|"release-notes.md"| docsaudit
+    rnfinal -.->|"release-notes.md, a release unit's drafts"| docswrite
     docsaudit -->|".dev-workflows/docs-backlog.yml"| manualdocs
     docsaudit -->|"a unit of .dev-workflows/docs-backlog.yml"| docswrite
     docsaudit -->|"a missing how-to or tutorial unit of .dev-workflows/docs-backlog.yml"| docscapture

@@ -216,7 +216,7 @@ Where the run made a commit by §6.3, its report prints a pull-request draft, fo
 - **a title** in §6.3's subject form, `<summary>` being `<verb> <unit-id> (<type>, <audience>)` for one unit and `<verb> <n> units (<unit-id>, …)` for more, `<verb>` the verb of the run's commits — `draft` for a `/docs-workflows:docs-write` run, for a `/docs-workflows:docs-verify` run the verb of the one commit it made: `verify`, `record` or `prepare`, and for a `/docs-workflows:docs-capture` run the verb of the one commit it made: `capture` or `record`;
 - **the units moved**, each with its page's path;
 - **the placement targets edited**, and each navigation config regenerated, per unit;
-- **the review verdicts and triage lines** — each unit's verdict, and each finding the triage kept, marked unverified or dismissed, with its reason;
+- **the review verdicts and triage lines** — each unit's verdict, or, for a release page, that no review ran (`/docs-workflows:docs-write` Phase 8), and each finding the triage kept, marked unverified or dismissed, with its reason;
 - **the build results**, per build, per unit;
 - **the markers left**, per page: each claim marked `[NEEDS CLARIFICATION: <why>]`, with its why, and the page-level marker, which every drafted page carries until it is verified;
 - **the deferred items** — a finding deferred, a style violation left;

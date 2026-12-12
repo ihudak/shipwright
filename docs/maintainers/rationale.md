@@ -752,7 +752,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md`,
 
 ### docs-backlog-shapes
 
-**The line shapes and `backlog-lines.py` change in one commit.** The `--selftest` reads the out-of-shape reasons, the schema, the walkthrough example and stamp, a capture's keys and image classes, the captured and record examples, the record's form reasons and the result line from the references themselves, so a reason added to one side and not the other turns the build red. It pins the page-level marker's phrase and the visibility marker in each program that matches them, so a reword of either side turns the build red rather than ending every unit after its review. `export` lives in `backlog-lines.py` so that the same step runs its cases: `.github/workflows/validate-catalog.yml`'s *Self-test the backlog line reader* step, which runs the `--selftest`, runs them too, where a script of its own would need a CI step of its own.
+**The line shapes and `backlog-lines.py` change in one commit.** The `--selftest` reads the out-of-shape reasons, the schema, the walkthrough example and stamp, a capture's keys and image classes, the captured and record examples, the record's form reasons and the result line from the references themselves, so a reason added to one side and not the other turns the build red. It pins the page-level marker's phrase and the visibility marker in each program that matches them, so a reword of either side turns the build red rather than ending every unit at its commit step, or a release unit, which no review reads, at its page's write. `export` lives in `backlog-lines.py` so that the same step runs its cases: `.github/workflows/validate-catalog.yml`'s *Self-test the backlog line reader* step, which runs the `--selftest`, runs them too, where a script of its own would need a CI step of its own.
 
 ### docs-backlog-move
 
@@ -760,7 +760,7 @@ The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md`,
 
 ### docs-backlog-specs
 
-**A backlog run reads one kind of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page — one reason a `release` unit is refused (`/docs-write`'s Phase 1 unit test 4): reading its `release-notes.md` would add a third reader to the two that `workflows-core:phase-handoff`'s row for that file names as not reading the working copy.
+**A backlog run reads two kinds of specs document.** So no scan reads, switches or pulls the specs checkout, and no other specs document reaches a page. The second kind, a `release` unit's `release-notes.md`, is read at the specs default branch by `backlog-lines.py release-drafts` alone, never into the orchestrator, and `workflows-core:phase-handoff`'s row for that file names `/docs-write` among the readers that do not read the working copy (the DOC-D-G1 to-fix design, F6-D1).
 
 ### docs-backlog-verify
 
