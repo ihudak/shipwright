@@ -23,19 +23,52 @@ Takes no arguments. None of the three run flags apply to this command ([`environ
 
 ## What it produces
 
-Installs the vendored script to a stable per-user path (`~/.claude/dev-workflows/statusline-command.sh`, `chmod +x`'d) and merges a `statusLine` block into `~/.claude/settings.json`, preserving every other key. **It is idempotent and backs up anything it would overwrite** — an existing `statusLine` block, or an existing installed script — suffixing `-2`, `-3`, … rather than clobbering a prior backup. Installing it also enables — given `jq`, as *What it needs* says — the per-session **cost snapshot** behind the [status-line cross-check](../reference/session-cost.md#status-line-cross-check), the `cost_statusline_usd` figure a cost entry carries beside the computed one. **This is the only settings change the command makes**, and it never commits anything; every write stays under `~/.claude/` — though enabling the cost snapshot does change what every cost-emitting command's Session cost line reports.
+Installs the vendored script to a stable per-user path (`~/.claude/dev-workflows/statusline-command.sh`, `chmod +x`'d) and merges a `statusLine` block into `~/.claude/settings.json`, preserving every other key. **It is idempotent and backs up anything it would overwrite** — an existing `statusLine` block, or an existing installed script — suffixing `-2`, `-3`, … rather than clobbering a prior backup. It also writes the status line's identity record, `~/.claude/dev-workflows/statusline-identity`, by running the plugin's refresh hook once (see *Updates*). Installing it also enables — given `jq`, as *What it needs* says — the per-session **cost snapshot** behind the [status-line cross-check](../reference/session-cost.md#status-line-cross-check), the `cost_statusline_usd` figure a cost entry carries beside the computed one. **This is the only settings change the command makes**, and it never commits anything; every write stays under `~/.claude/` — though enabling the cost snapshot does change what every cost-emitting command's Session cost line reports.
 
 ## Updates
 
 The installed script is a copy, so a plugin update does not change it by itself. The plugin's [`statusline-refresh` hook](../reference/hooks.md) closes that gap: at every session start it compares the installed copy with the script the installed plugin version ships, and where they differ it puts the new one in place, keeping the old one as `statusline-command.sh.prev`. So after a `claude plugin update` of `workflows-core` and a restart, the new status line arrives with nothing to re-run.
 
+The hook also writes the identity record at each session start, whether or not it replaced the script, once `/workflows-core:statusline` has installed one, for the identity line's edition and version. A status line installed before 1.111.0 shows no edition until the first session start after the update, since that is when the record is first written.
+
 **It replaces only a copy it can prove is unedited.** The install records the installed script's SHA-256 in `~/.claude/dev-workflows/statusline-command.sh.sha256`, and the hook replaces the script only while it still matches that record, then records the new one. A copy you edit by hand stops matching, and from then on the hook leaves it alone; run `/workflows-core:statusline` again to go back to the shipped script and to updates.
 
-**An install made before 1.89.0 has no record**, so the hook leaves it alone too, unless it already equals the shipped script, in which case the hook records it and updates follow from then on. Run `/workflows-core:statusline` once to start following updates. Without `shasum` or `sha256sum` the hook does nothing, and the status line stays at the version last installed.
+**An install made before 1.89.0 has no record**, so the hook leaves it alone too, unless it already equals the shipped script, in which case the hook records it and updates follow from then on. Run `/workflows-core:statusline` once to start following updates. Without `shasum` or `sha256sum` the hook replaces nothing, and the status line stays at the version last installed.
+
+## Identity line
+
+The identity line is drawn above the other four. It is for telling sessions apart at a glance: the original from a fork, and the host from a container. Each segment drops out, with its separator, when its source is absent.
+
+```
+⚓ Shipwright 1.111.0 (2026-12-12) | 🖥 workstation | 📦 webshop-48213 v0.11.0+2 🔒restricted 4cpu 8g | 👤 Ada · Ultra
+⚓ Shipwright-ACME 1.42.0 (2026-12-01) | 🖥 workstation | 📦 webshop-50122 v0.11.0+2 🌐open 4cpu 8g | 👤 Ada · Enterprise
+⚓ Shipwright 1.111.0 (2026-12-12) | 🖥 workstation (host) | 👤 Ada · Ultra
+⚓ Shipwright 1.105.0 ⚠ 1.111.0 available | 🖥 workstation (host) | 👤 Ada · Ultra
+```
+
+The first line is an AI-Container running the original, the second a second container of the same project running a fork, the third a session on the host, and the fourth a host whose installed status line is behind the plugin.
+
+| Segment | Shows | From | Drops out when |
+|---|---|---|---|
+| Edition and version | The edition label, the installed script's version and, dimmed, its release date. | The identity record the refresh hook writes. | There is no record, or it holds no edition. |
+| Behind marker | `⚠` and the plugin version, in place of the date, where the installed script is older than the plugin or the record holds no installed version. | The record's installed and plugin versions. | The versions match, or the record's installed edition is not the plugin's. |
+| Machine | The machine name; `(host)` follows it on the host. | A machine name set by you, else `hostname -s`, else `uname -n`, each cut at its first dot. | In a container with no machine name set. |
+| Container | The container name, the engine version, the mode, then any CPU and memory limit. | The AI-Containers launcher's variables and the container's cgroup limits. | You are on the host. |
+| Account | Your display name and plan, or the route Claude Code is configured to use. | The route variables, else the profile in the Claude config file, read with `jq`. | There is no profile, no `jq`, or no readable account. |
+
+How the fields are read:
+
+- `AI_MACHINE_NAME` is set on the host, in the shell or in the AI-Containers launcher's machine-local `sandbox.local.env`, and is read on the host too. In a container it is the only source of the machine name.
+- `AI_CONTAINER_NAME`, `AI_CONTAINER_VERSION` and `DEV_CONTAINER_MODE` are set by the AI-Containers launcher; a container with either of the first or last set counts as an AI-Container, and another container is recognised by Docker's or Podman's marker file. The trailing `-ai-container` of the name is dropped, and an engine version such as `v0.11.0-2-g1a2b3c4` is drawn `v0.11.0+2`. The mode is drawn `🔒restricted` in green, `🔍discovery` in yellow and `🌐open` in red, and any other value plain.
+- The container fields need a launcher that passes the name, version and machine name. Without one, an AI-Container still draws its mode and limits.
+- The route variables are `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`. They override the profile in that order, so a cloud provider wins over a key, and draw `Bedrock`, `Vertex`, `Foundry` or `API key`. A `CLAUDE_CODE_USE_*` variable counts as set when it is non-empty and neither `0` nor `false`.
+- `CLAUDE_CONFIG_DIR` selects which `.claude.json` the profile is read from, else the one in your home directory. The account shows the display name, never the email, and the plan from the profile's plan name, else from its organization type (`Pro`, `Max`, `Team`, `Enterprise`).
+- **The limit:** an `apiKeyHelper` setting and a gateway's base URL are not detected. There, the plan shown is the last claude.ai login's.
+- **Editions:** the label comes from the plugin's `edition` file, `Shipwright` where the file is missing. A fork sets its own, and the repository's contributing guide says how. One home draws one status line, the one from whichever edition last ran `/workflows-core:statusline`, and the behind marker never compares two editions.
 
 ## Usage limits
 
-The status line's fourth line shows your usage limits, as far as Claude Code or your account tells it:
+The status line's last line shows your usage limits, as far as Claude Code or your account tells it:
 
 - **`5h` and `7d`**: your rolling five-hour and weekly windows. Claude Code hands them to the status line itself, only for claude.ai Pro, Max and Ultra subscribers, and only after the session's first response.
 - **`spend`**: your spend against a limit a Claude apps gateway sets for you — the percentage, and the dollar amounts and period once Claude Code has them. You set nothing: it appears only where your Claude Code is routed through such a gateway, which Claude Code reports by itself.

@@ -114,7 +114,7 @@ That gives 20,000 characters at 200K and 100,000 at 1M; a session pays only for 
 
 ### 5. Run `/workflows-core:statusline` first
 
-After installing, run `/workflows-core:statusline` once. The command ships in `workflows-core`, so install that plugin too (step 2 above lists it). It installs the family's multi-line status line (session identity, git, context, cost, tokens, rate limits) into `~/.claude/settings.json` and, given `jq`, writes the cost snapshot behind session-cost reporting's status-line cross-check. It is idempotent and backs up anything it would overwrite, and it changes no workflow-command behavior.
+After installing, run `/workflows-core:statusline` once. The command ships in `workflows-core`, so install that plugin too (step 2 above lists it). It installs the family's multi-line status line (edition, machine, container, account, session identity, git, context, cost, tokens, rate limits) into `~/.claude/settings.json` and, given `jq`, writes the cost snapshot behind session-cost reporting's status-line cross-check. It is idempotent and backs up anything it would overwrite, and it changes no workflow-command behavior.
 
 ```
 /workflows-core:statusline

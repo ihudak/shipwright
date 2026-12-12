@@ -1,6 +1,6 @@
 ---
 name: statusline
-description: Install the plugin family's multi-line status line (session identity, git, context bar, cost, tokens, rate limits) into your Claude Code settings. Vendors the script to a stable per-user path, backs up anything it would overwrite, and — given jq — writes the cost snapshot behind session cost reporting's status-line cross-check.
+description: Install the plugin family's multi-line status line (edition, machine, container and account; session identity, git, context bar, cost, tokens, rate limits) into your Claude Code settings. Vendors the script to a stable per-user path, backs up anything it would overwrite, and — given jq — writes the cost snapshot behind session cost reporting's status-line cross-check.
 allowed-tools: Read Write Edit Bash Skill
 disable-model-invocation: true
 ---
@@ -61,6 +61,8 @@ Then record its fingerprint: write the SHA-256 of the installed script
 plugin update, only while it still matches this fingerprint — so a copy the user
 later edits by hand is never overwritten. Where neither tool is present, skip the
 record and say in Phase 5 that the status line will not follow plugin updates.
+
+Then write the status line's identity record by running the plugin's `statusline-refresh` hook once: `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" bash "${CLAUDE_PLUGIN_ROOT}/hooks/statusline-refresh.sh"`. It prints nothing and always exits 0. It writes `~/.claude/dev-workflows/statusline-identity`, from which the status line's first line reads the edition and version. Where it writes nothing, the next session start writes it.
 
 ## Phase 4 — Merge the settings block (confirm first)
 
