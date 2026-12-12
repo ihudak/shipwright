@@ -299,31 +299,33 @@ is not two spaces, a key, ": " and a value with nothing after it, a blank line a
 under it not page, blob and at, each once, in that order), page (page no plain scalar in the page-path class, or one
 above 4,096 bytes), blob (blob no plain scalar in the object-id class) and at (at no double-quoted value in the
 stamp-time class, ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$); slots each captures entry whose slot is in
-the unit-id class, in file order, its after_step where that is a step number and otherwise null; slots_outside_class the
-number of the others, an entry with no slot among them. Where any capture holds image, the entry of each capture that
-holds one gains "image_kind": "path"|"url"|"none", after "image": <path> where that is path -- path where the image, its
-scalar as YAML reads it, is in the image-path class, ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)$, with
-no empty, . or .. segment, at most 4,096 bytes; url, never printed, where it is a URL by shape, one line opening
-https://, at most 2,048 characters, holding no whitespace, no lone surrogate and no character backlog-run.md section 3's
-class test's X names; and none otherwise, an empty value among them -- and the object gains "images_outside_class": <n>
-after slots_outside_class, the captures whose image is none, one whose slot is outside its class among them. Where no
-capture holds image, neither key is printed. Last, the object holds four keys a walkthrough's shape gives, never a
-record's (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget and
-walk-remove read too and never derive again: "renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...],
-"gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each step whose
-target names a control or a route -- a mapping holding label once, a one-level flow mapping of scalars on target's line
-or a block mapping of scalars under it, or a navigate step's scalar -- that name's text as YAML reads a string, more
-than whitespace and not in the digest class; renamed each of those whose result is differs holding renamed, and gone
-each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of
-first (it is the first step), before (the step before it is not answered differs), capture (a capture's after_step names
-it, or is neither a step number nor null, empty or absent, which walk-check takes to name every step; or, where it is
-the last step, a capture's after_step is null, empty or absent, or names no step of the walkthrough, which places that
-capture after it) and expect (another step's expect names its target in more than a bare reach expectation: its values'
-texts, kind aside, each normalised as a target's value is (--record, below), hold the name normalised, and it is not
-kind and label alone, kind's text visible and label's the name, whole; or it cannot be read as a scalar or a mapping of
-scalars), and by that other step's number for expect, the first in file order, and null otherwise. Or it prints
-{"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no
-walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
+the unit-id class, in file order, its after_step where that, its text as YAML reads it, is a step number -- read as
+gone_kept's capture test, below, reads it -- and otherwise null; slots_outside_class the number of the others, an entry
+with no slot among them. Where any capture holds image, the entry of each capture that holds one gains "image_kind":
+"path"|"url"|"none", after "image": <path> where that is path -- path where the image, its scalar as YAML reads it, is
+in the image-path class, ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jpeg|gif|webp|svg)$, with no empty, . or .. segment, at
+most 4,096 bytes; url, never printed, where it is a URL by shape, one line opening https://, at most 2,048 characters,
+holding no whitespace, no lone surrogate and no character backlog-run.md section 3's class test's X names; and none
+otherwise, an empty value among them -- and the object gains "images_outside_class": <n> after slots_outside_class, the
+captures whose image is none, one whose slot is outside its class among them. Where no capture holds image, neither key
+is printed. Last, the object holds four keys a walkthrough's shape gives, never a record's (--record, below), from the
+one test of a step's retarget and removal, which walk-record, walk-retarget and walk-remove read too and never derive
+again: "renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...], "gone_kept": [{"n": <n>, "why":
+"first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each step whose target names a control or a route
+-- a mapping holding label once, a one-level flow mapping of scalars on target's line or a block mapping of scalars
+under it, or a navigate step's scalar -- that name's text as YAML reads a string, more than whitespace and not in the
+digest class; renamed each of those whose result is differs holding renamed, and gone each whose result is blocked
+holding gone: true; gone_kept each gone step that is kept, why the first that holds of first (it is the first step),
+before (the step before it is not answered differs), capture (a capture's after_step names it, or is neither a step
+number nor null, empty or absent, which walk-check takes to name every step; or, where it is the last step, a capture's
+after_step is null, empty or absent, or names no step of the walkthrough, which places that capture after it) and expect
+(another step's expect names its target in more than a bare reach expectation: its values' texts, kind aside, each
+normalised as a target's value is (--record, below), hold the name normalised, and it is not kind and label alone,
+kind's text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a value, holding
+no name and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or it
+cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
+order, and null otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for
+too-large and for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result: with the lines under it, and writes the stamp directly after the walkthrough: block's last line that is
@@ -382,26 +384,27 @@ walk-retarget retargets step --n to the name its result's renamed gives, its tex
 a mapping's label, or a navigate step's scalar -- then holds that name, written as walk-record writes a text; and in the
 step's own expect, and in that of each other step answered differs, so does each value equal, whole, to the old name,
 its text as YAML reads it -- a scalar expect, or a mapping's values, kind aside, in a one-level flow mapping of scalars
-or a block mapping of scalars -- save a plain null, Null, NULL or ~, which denotes no value and names no text, and which
-conflicts never lists -- since that walker saw the new name too, the step itself answered differs, as renamed stands on
-differs alone. A step answered confirmed whose expect holds the old name so is left as it stands and listed in
-conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands. It prints {"n": <n>,
-"lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob": <oid>}: lines each line it changed,
-expect_retargeted the steps whose expect it changed, in step order, the step's own where its expect changed, conflicts
-the steps it left, and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already
--- a second run among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and
-blob is the walkthrough's as it stands. It refuses, exit 3, nothing written, in this order: renamed (no step --n, or one
-whose result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's text outside
-walk-record's class for it, or in the digest class).
+or a block mapping of scalars -- since that walker saw the new name too, the step itself answered differs, as renamed
+stands on differs alone. A plain null, Null, NULL or ~, which denotes no value and names no text, is never such a value:
+it stands, and conflicts never lists it. A step answered confirmed whose expect holds the old name so is left as it
+stands and listed in conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands. It
+prints {"n": <n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob": <oid>}: lines each
+line it changed, expect_retargeted the steps whose expect it changed, in step order, the step's own where its expect
+changed, conflicts the steps it left, and blob the walkthrough's blob after the write. A renamed equal to the name the
+target holds already -- a second run among them -- changes nothing: lines, expect_retargeted and conflicts are empty,
+nothing is written, and blob is the walkthrough's as it stands. It refuses, exit 3, nothing written, in this order:
+renamed (no step --n, or one whose result holds no renamed), target (the step not among walk-check's retargetable) and
+name (renamed's text outside walk-record's class for it, or in the digest class).
 
 walk-remove removes step --n, its lines from its dash to its last line that is neither blank nor a comment, where
 walk-check lists it in gone and in no gone_kept entry, and renumbers nothing: each step after it keeps its number. In
 each other step whose expect is a bare reach expectation naming the removed step's target -- kind and label alone,
-kind's text visible and label's the name, whole -- it writes the removed step's own expect in place of that expect, its
-lines moved to that step's key indent; where the removed step has no expect, those expects stand. It prints {"removed":
-<n>, "expect_set": [<n>...], "blob": <oid>}: expect_set the steps whose expect it wrote, and blob as walk-retarget's. It
-refuses, exit 3, nothing written: step (no step --n), then kept (--n not in gone, or in a gone_kept entry), whose object
-holds "why" and "by" besides, that entry's, or null where --n is not in gone.
+kind's text visible and label's the name, whole, which a label that is a plain null, Null, NULL or ~ never is, since it
+names no text -- it writes the removed step's own expect in place of that expect, its lines moved to that step's key
+indent; where the removed step has no expect, those expects stand. It prints {"removed": <n>, "expect_set": [<n>...],
+"blob": <oid>}: expect_set the steps whose expect it wrote, and blob as walk-retarget's. It refuses, exit 3, nothing
+written: step (no step --n), then kept (--n not in gone, or in a gone_kept entry), whose object holds "why" and "by"
+besides, that entry's, or null where --n is not in gone.
 
 walk-restore writes the copy --from names back over the walkthrough, only where the walkthrough's blob is --blob -- the
 blob walk-retarget or walk-remove printed last -- and the copy's own blob is --was, the walkthrough's when the copy was
@@ -950,35 +953,38 @@ that cannot destroy one. No caller reads stderr's line to decide anything. A wal
 walk-stamp, walk-record, walk-new, walk-append, walk-retarget and walk-remove exiting 3 wrote nothing, and exiting
 anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's line says, since no copy
 of a walkthrough is taken and no undo is made, save the verify commit's copy, which walk-restore writes back;
-walk-restore exiting anything but 0 stops the run too. walk-check --record's form out, like its shape out, is a record
-the caller refuses and never copies, and the caller reads role_in_roles and covers only where the form is written, the
-one place they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it was, never
-replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as it was,
-its record-form a record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or
-record-step, left the record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop,
-never a skip: never read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to
-refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as
-the walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
-refused: never as written, as a role among the roles, or as covered. A capture whose entry reads image_kind none, or
-whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
-never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it. nav-test exiting
-anything but 0, or printing anything but target true, is no target, never read as one; nav-added exiting anything but 0,
-or printing anything but held true, is a refused write, the file restored from the caller's copy where
-finish-and-handoff.md section 6.4 step 4's tests let a restore through, else left as it stands and named, its copy kept,
-never read as held. release-drafts exiting 3, its print one JSON object holding refused as outline, with path, line and
-reason, or as file, with path and reason, names a drafts file /docs-write cannot draft from: at its unit test 9 the unit
-is not actionable, a run named for it stopping and --next and --batch passing it over. Any other answer -- another exit
-but 0, an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding the members
-the caller reads -- is no answer, never read as no version, no draft or a body: at unit test 9 it stops the run under
-every selector, never a pass-over. At /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so
-does a print whose files, lacking, sections or keys_twice differ from the --title print the run held; a file at --out
-after an exit but 0 is never read. release-page exiting 3, its print one JSON object holding refused as one of its eight
-words, wrote nothing, no page and no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any
-other answer -- another exit but 0, an exit 3 whose print is not such an object, or an exit 0 whose print is not one
-JSON object holding page, sha256, published, meta, order and created_dirs -- is no answer, never read as a page written
-or as nothing written: it ends the unit, whatever stands at the page's path is taken as a created path
-(finish-and-handoff.md section 6.4), and a directory it made on that path may stand. On exit 0 the caller holds the
-printed sha256, which its page test compares with the page's own, and names each of created_dirs in its report.
+walk-restore exiting anything but 0 stops the run too. A walk verb that writes and exits 0 with a stdout that is not one
+JSON object is read as exiting 2, the walkthrough's state unknown, and its write call (backlog-run.md section 12) is
+read so whatever its last line: the blob, or no-blob, printed after the verb counts for nothing then. walk-check
+--record's form out, like its shape out, is a record the caller refuses and never copies, and the caller reads
+role_in_roles and covers only where the form is written, the one place they are printed. walk-new --record exiting 3,
+exists, leaves the record that stands as it was, never replaced. walk-new exiting 3, record-absent, record-form or
+record-step, wrote nothing and left the record as it was, its record-form a record to refuse, as walk-append --record's
+is. align exiting 3, record-absent, record-form or record-step, left the record as it was, its record-form a record to
+refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment. walk-append --record
+exiting 3 wrote nothing -- record-form being a record to refuse, as walk-check --record's form out is -- and exiting
+anything else but 0 leaves the record's state unknown, as the walkthrough's is. A caller that passed --roles or --covers
+and finds no form, or its key absent, reads the record as refused: never as written, as a role among the roles, or as
+covered. A capture whose entry reads image_kind none, or whose slot is outside its class, holds no image a caller uses;
+one whose entry reads url holds a URL by shape alone, never backlog-run.md section 11's URL, and a caller holds it to
+that URL before any page references it. nav-test exiting anything but 0, or printing anything but target true, is no
+target, never read as one; nav-added exiting anything but 0, or printing anything but held true, is a refused write, the
+file restored from the caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a restore through, else
+left as it stands and named, its copy kept, never read as held. release-drafts exiting 3, its print one JSON object
+holding refused as outline, with path, line and reason, or as file, with path and reason, names a drafts file
+/docs-write cannot draft from: at its unit test 9 the unit is not actionable, a run named for it stopping and --next and
+--batch passing it over. Any other answer -- another exit but 0, an exit 3 whose print is not such an object, or an exit
+0 whose print is not one JSON object holding the members the caller reads -- is no answer, never read as no version, no
+draft or a body: at unit test 9 it stops the run under every selector, never a pass-over. At /docs-write's Phase 5 the
+body call exiting anything but 0 ends the unit, and so does a print whose files, lacking, sections or keys_twice differ
+from the --title print the run held; a file at --out after an exit but 0 is never read. release-page exiting 3, its
+print one JSON object holding refused as one of its eight words, wrote nothing, no page and no directory: at
+/docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0, an exit 3 whose
+print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256, published, meta,
+order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends the unit, whatever
+stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4), and a directory it made on
+that path may stand. On exit 0 the caller holds the printed sha256, which its page test compares with the page's own,
+and names each of created_dirs in its report.
 
 Python standard library only.
 """
@@ -3989,8 +3995,8 @@ def _walk_report(w):
         if text is None or not _unit_id(text):
             outside += 1
             continue
-        step = _scalar_text(after) if after is not None and after.kind != "empty" else None
-        entry = {"slot": text, "after_step": int(step) if step and STEP_N_RE.fullmatch(step) else None}
+        step = _after_step(after)  # R-f: the move test's one reader -- its number where it is one, else null
+        entry = {"slot": text, "after_step": step if type(step) is int else None}
         if kind == "path":  # in IMAGE_PATH, so printed; a URL never is
             entry["image"] = path
         if kind is not None:
@@ -4060,12 +4066,16 @@ def _target_name(s):
 
 
 def _expect_texts(item):
-    """(texts, reach) of a step's expect as F7-D3's fourth test reads it: texts its values' texts, kind aside, as YAML
-    reads each, normalised and joined by a line feed; reach the label's text where the expect is kind and label alone,
-    kind's text visible, else None. None where it cannot be read: neither a scalar nor a one-level mapping of scalars,
-    or a value holding an escape YAML does not define -- an expect read as naming every target."""
+    """(texts, reach) of a step's expect as F7-D3's fourth test and walk-remove read it: texts its values' texts, kind
+    aside, as YAML reads each, normalised and joined by a line feed; reach the label's text where the expect is kind
+    and label alone, kind's text visible, else None. A plain null, Null, NULL or ~, the whole expect or a value, names
+    no text, as _names_text reads it (R-g): it gives no text, and a label so gives no reach. None where it cannot be
+    read: neither a scalar nor a one-level mapping of scalars, or a value holding an escape YAML does not define -- an
+    expect read as naming every target."""
     v = item.value
     if v.kind in ("plain", "squote", "dquote"):
+        if not _names_text(v):  # a plain null word names no text (R-g)
+            return "", None
         text = _yaml_text(v.kind, v.text)
         return None if text is None else (_norm(text), None)
     if v.kind == "empty" and item.child is None:
@@ -4075,7 +4085,7 @@ def _expect_texts(item):
         return None
     texts = {}
     for k, pv, _, _, _ in items:
-        if pv.kind != "empty":
+        if pv.kind != "empty" and (pv.kind != "plain" or _names_text(pv)):  # a plain null word names none (R-g)
             text = _yaml_text(pv.kind, pv.text)
             if text is None:
                 return None
@@ -4086,10 +4096,12 @@ def _expect_texts(item):
 
 
 def _after_step(value):
-    """The step a capture's after_step names: its number, where its text as YAML reads it is a step number; None where
-    it is null, empty or absent -- a quoted empty text among the empty ones (R-e), as walk-check's slots print it --
-    a capture the walk places after the last step, as it places one whose number names no step; True where it is
-    neither a step number nor null, empty or absent -- every step, so F7-D3's capture test fails closed."""
+    """The step a capture's after_step names: its number, where its text as YAML reads it is a step number -- an
+    escaped double-quoted one among them; None where it is null, empty or absent -- a quoted empty text among the
+    empty ones (R-e), as walk-check's slots print it -- a capture the walk places after the last step, as it places
+    one whose number names no step; True where it is neither a step number nor null, empty or absent -- every step, so
+    F7-D3's capture test fails closed. walk-check's slots read after_step here too (R-f), printing its number where it
+    is one and null otherwise, so the slot the walk places by and the capture test read one value."""
     if value is None or value.kind == "empty" or (value.kind == "plain" and value.text in NULL_WORDS):
         return None
     text = _yaml_text(value.kind, value.text) if value.kind in ("plain", "squote", "dquote") else None
@@ -4152,9 +4164,9 @@ def _step_moves(w):
     is not answered differs), capture (a capture's after_step names it, or is neither a step number nor null, empty or
     absent, _after_step's True; or, for the last step, a capture's after_step is null, empty or absent, or names no
     step of the walkthrough) and expect (another step's expect names its target in more than a bare reach
-    expectation: its texts, kind aside, hold the name normalised, and it is not kind and label alone with kind visible
-    and label the name, whole; or it cannot be read) -- and by that other step's number for expect, the first in file
-    order, None otherwise."""
+    expectation: its texts, kind aside, as _expect_texts reads them, a plain null word giving none (R-g), hold the
+    name normalised, and it is not kind and label alone with kind visible and label the name, whole; or it cannot be
+    read) -- and by that other step's number for expect, the first in file order, None otherwise."""
     names = {s.n: _target_name(s) for s in w.steps}
     ret = [s.n for s in w.steps if names[s.n] is not None]
     renamed = [s.n for s in w.steps if names[s.n] is not None and s.result is not None and s.result.renamed is not None]
@@ -5485,7 +5497,7 @@ def cmd_walk_remove(top, wid, n):
         item = o.keys.get("expect")
         if o is step or item is None:
             continue
-        got = _expect_texts(item)
+        got = _expect_texts(item)  # a plain null label gives no reach, naming no text (R-g)
         if got is not None and got[1] == name:  # a bare reach expectation naming the gone target
             edits.append((item.line - 1, item.last, _key_lines(lines, own, step.col, o.col, eol)))
             expect_set.append(o.n)
@@ -12543,8 +12555,11 @@ def case_walk_remove_step(tmp):
     """walk-remove deletes a gone step no gone_kept entry names, sets the step before's bare reach expect naming it to
     the gone step's own expect -- re-indented where the two steps' keys stand at other columns, a block expect among
     them, and in a CRLF file every line it moves or keeps still CRLF -- renumbers nothing, and prints the
-    walkthrough's blob; a gone step gone_kept names is exit 3, kept, with its why and by, a step not answered gone
-    kept with both null, and no step --n step, each nothing written and no git run."""
+    walkthrough's blob; and, a plain null, Null, NULL or ~ naming no text (R-g), with a gone target "null", leaves
+    another step's {kind: visible, label: null} as it stands, no bare reach expectation, sets a quoted label: "null",
+    and keeps no gone step for a {kind: visible, text: null} or a plain Null expect; a gone step gone_kept names is
+    exit 3, kept, with its why and by, a step not answered gone kept with both null, and no step --n step, each
+    nothing written and no git run."""
     tail = "captures:\n  - { slot: \"s1\", after_step: 2, shows: \"the cart\" }\n"
     flow = (F7_HEAD
             + _step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }",
@@ -12581,6 +12596,27 @@ def case_walk_remove_step(tmp):
         if name.endswith("crlf"):
             back = _wget(top).decode("utf-8")
             _true(back.count("\n") == back.count("\r\n") > 0, name + ": every line still CRLF")
+    gone = _step(3, "click", "{ label: \"null\" }", "{ kind: \"visible\", label: \"Item details\" }",
+                 "{ outcome: blocked, note: \"n\", gone: true }")
+
+    def nulls(two, four):  # a gone target "null", step 2's expect `two` and step 4's `four`
+        return (F7_HEAD + _step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }",
+                                "{ outcome: confirmed }")
+                + _step(2, "click", "{ label: \"Open cart\" }", two, "{ outcome: differs, observed: \"o\" }")
+                + gone + _step(4, "wait", "\"\"", four) + tail)
+    label_null, own = "{ kind: \"visible\", label: null }", "{ kind: \"visible\", label: \"Item details\" }"
+    for name, two, four, after, expect_set in (
+            ("null-label", label_null, "{ kind: \"visible\", label: \"null\" }", own, [4]),
+            ("null-text", "Null", "{ kind: \"visible\", text: null }", None, [])):
+        top = os.path.join(tmp, name)
+        data = nulls(two, four)
+        want_null = nulls(two, after or four).replace(gone, "")
+        _wput(top, data)
+        _eq(_wcheck(top)["gone_kept"], [], name + ": removable, a plain null naming no text")
+        code, out, err = _wcall("walk-remove", top, "--n", "3")
+        _eq((code, err), (0, ""), name)
+        _eq(_obj(out), {"removed": 3, "expect_set": expect_set, "blob": _blob_of(want_null.encode("utf-8"))}, name)
+        _eq(_wget(top).decode("utf-8"), want_null, name + ": each plain null stands, a quoted \"null\" set")
     held = flow.replace("{ outcome: differs, observed: \"the cart shows Item details\" }", "{ outcome: confirmed }")
     for name, data, n, why, by in (("before", held, 3, "before", None), ("not-gone", flow, 2, None, None),
                                    ("unanswered", flow, 4, None, None),
@@ -12673,7 +12709,9 @@ def case_walk_check_renamed_gone(tmp):
     the step before answered differs, is kept as capture where a capture's after_step is null, empty or absent, or
     names no step of the walkthrough -- a quoted empty text, "" or '', among the empty ones -- and removable where none
     is; and a capture whose after_step is neither a step number nor null, empty or absent keeps every gone step blocked
-    that first and before leave, as capture. The slots print each after_step that is no step number as null."""
+    that first and before leave, as capture. The slots print each after_step that is no step number as null, and each
+    that is, its text as YAML reads it, as that number, as the capture test reads it (R-f) -- an escaped "\\x31\\x34"
+    printing 14 and leaving the gone last step removable."""
     digest = "\"sha256:" + "0" * 64 + "\""
     data = (F7_HEAD
             + _step(1, "click", "{ label: \"Start\" }", None, "{ outcome: blocked, note: \"n\", gone: true }")
@@ -12710,6 +12748,8 @@ def case_walk_check_renamed_gone(tmp):
                                         (None,)),
                                        ("no-step", "  - { slot: \"s9\", after_step: 99 }\n", kept + last, (99,)),
                                        ("a-step", "  - { slot: \"s9\", after_step: 14 }\n", kept, (14,)),
+                                       ("escaped-step", "  - { slot: \"s9\", after_step: \"\\x31\\x34\" }\n", kept,
+                                        (14,)),
                                        ("unreadable", "  - { slot: \"s9\", after_step: x }\n", every, (None,)),
                                        ("quoted-null", "  - { slot: \"s9\", after_step: \"null\" }\n", every,
                                         (None,))):
