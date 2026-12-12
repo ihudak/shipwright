@@ -597,27 +597,38 @@ and at least as many of its character, with nothing after them but spaces and ta
 scope comment opens on a line opening, past at most three spaces, with `<!-- release-note scope:`, and a marker opens on
 one opening so with `<!-- superseded by`; each is a comment, running to the line holding -->, its first in the one-line
 form. Any other line there opening so with <!-- opens an HTML comment of another kind: text where the line holds -->,
-and refused where it holds none, whatever line closes it. No line inside a fence is a heading, a scope comment or a
-marker, and none inside a comment opens a fence or another comment. Line 1, where it opens `# Release notes — `, is the
-file's title, set aside. Each other level-1 heading opens a part of the file, which runs to the next: a version
-heading's where the line opens `# ` at column 0 and the rest of it, its trailing spaces and tabs stripped, is in the
-version class, ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where that rest is Unreleased, in any ASCII case, whose part
-is set aside, counted nowhere --; and otherwise a heading outside the class, counted in outside_class and never printed,
-a `# Release notes — ` line past line 1 among them. A ## heading in a part opens a section, which runs to the next
-heading of level 1 or 2: `## ` at column 0 and one of Breaking changes, Feature updates and Fixes, its trailing spaces
-and tabs stripped. A file out of the outline is refused at its first line so, with one reason: before-version, a line
-other than a blank one, which holds spaces and tabs alone, before the first part; section, a level-2 heading that is not
-one of the three; version-text, a line other than a blank one in a part before its first section; level, a heading of
-level 4 to 6 in a section; fence, a fenced block left open at the file's end, at its opening line; and comment, a scope
-comment or a marker whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an
-HTML comment of another kind whose first line holds no -->, at that line, since a # line inside it would be read as a
-heading. Every part is held to the outline, Unreleased's and one outside the class too. A version's drafts are, under
-each of its version headings, each section's lines less those that are no draft's (F6-D3): each scope comment; and each
-superseded note, from its marker's first line up to the line before the next scope comment or marker, or the section's
-end -- save that a scope comment it reaches from the marker's last line across blank lines alone is the note's own, left
-out with it, the note then running on past it to the next; a scope comment it reaches across a line that is not blank is
-no note's own: the note ends there, and that scope comment's draft stands. Each scope comment left opens a draft, which
-runs to the next scope comment or marker, or the section's end, and
+and refused where it holds none, whatever line closes it. Any other line there, outside a comment too, opening, past at
+most three spaces, one of CommonMark 0.31.2's raw HTML blocks of another kind opens a block of text: type 1, <pre,
+<script, <style or <textarea, in any letter case, then a space, a tab, > or the line's end; 3, <?; 4, <! and an ASCII
+letter; 5, <![CDATA[; 6, < or </ and one of the spec's block tag names, RN_HTML_NAMES, in any letter case, then a space,
+a tab, the line's end, > or />; and 7, a whole open tag not named pre, script, style or textarea, or a whole closing
+tag, alone on the line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread
+(_rd_para). Types 1 and 3 to 5 run to the line holding </pre>, </script>, </style> or </textarea>, in any letter case,
+?>, > or ]]>, their first where it holds it, or to the file's end; types 6 and 7 to the line before the next blank one,
+or the file's end. No line inside a fence is a heading, a scope comment or a marker; none inside a comment opens a
+fence, another comment or a block; and none inside a block opens a fence or another block. Line 1, where it opens `#
+Release notes — `, is the file's title, set aside. Each other level-1 heading opens a part of the file, which runs to
+the next: a version heading's where the line opens `# ` at column 0 and the rest of it, its trailing spaces and tabs
+stripped, is in the version class,
+^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ -- save where that rest is Unreleased, in any ASCII case, whose part is set aside,
+counted nowhere --; and otherwise a heading outside the class, counted in outside_class and never printed, a `# Release
+notes — ` line past line 1 among them. A ## heading in a part opens a section, which runs to the next heading of level 1
+or 2: `## ` at column 0 and one of Breaking changes, Feature updates and Fixes, its trailing spaces and tabs stripped. A
+file out of the outline is refused at its first line so, with one reason: before-version, a line other than a blank one,
+which holds spaces and tabs alone, before the first part; section, a level-2 heading that is not one of the three;
+version-text, a line other than a blank one in a part before its first section; level, a heading of level 4 to 6 in a
+section; fence, a fenced block left open at the file's end, at its opening line; comment, a scope comment or a marker
+whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an HTML comment of
+another kind whose first line holds no -->, at that line, since a # line inside it would be read as a heading; and html,
+a raw HTML block of another kind, at its first line, that holds a heading or a scope comment's or a marker's first line,
+which CommonMark reads as the block's text, or, of type 1 or 3 to 5, is left open at the file's end, since it would run
+on into the page after it. Every part is held to the outline, Unreleased's and one outside the class too. A version's
+drafts are, under each of its version headings, each section's lines less those that are no draft's (F6-D3): each scope
+comment; and each superseded note, from its marker's first line up to the line before the next scope comment or marker,
+or the section's end -- save that a scope comment it reaches from the marker's last line across blank lines alone is the
+note's own, left out with it, the note then running on past it to the next; a scope comment it reaches across a line
+that is not blank is no note's own: the note ends there, and that scope comment's draft stands. Each scope comment left
+opens a draft, which runs to the next scope comment or marker, or the section's end, and
 the text before a section's first is a draft too, the legacy drafts that carry no scope line, as the section holds them;
 each draft loses its leading and trailing blank lines, and one of blank lines alone is none. A draft's key is the first
 word after `<!-- release-note scope:` on its scope comment's first line, up to any -->. Without --title or
@@ -1026,6 +1037,38 @@ RN_SUPERSEDED = "<!-- superseded by"  # what a superseded note's marker line ope
 RN_SCOPE_RE = re.compile(" {0,3}" + re.escape(RN_SCOPE))  # a scope comment's first line, past at most three spaces
 RN_SUPERSEDED_RE = re.compile(" {0,3}" + re.escape(RN_SUPERSEDED))  # a marker line, past at most three spaces
 RN_COMMENT_RE = re.compile(" {0,3}<!--")  # any HTML comment's first line, past at most three spaces
+# CommonMark 0.31.2's raw HTML blocks (spec section 4.6, "HTML blocks") but its type 2, a comment, which the three
+# above read. RN_HTML_NAMES is the spec's list of type 6's block tag names, copied from it. RN_HTML_STARTS holds types
+# 1 and 3 to 6, in the spec's order: each one's start condition, matched from a line's start past at most three spaces,
+# any letter case an ASCII one alone, and its end condition, searched on each of the block's lines from its first,
+# that line its last -- None for type 6, which ends at the line before a blank one. RN_HTML_TAG_RE is type 7's start,
+# matched whole: a whole open tag, its name group 1, which is none of type 1's four, or a whole closing tag, of any
+# name, alone on its line; it ends as type 6 does, and opens only where no paragraph is open (_rd_para), since type 7
+# cannot interrupt one.
+RN_HTML_NAMES = (
+    "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
+    "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
+    "frameset", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "iframe", "legend", "li", "link",
+    "main", "menu", "menuitem", "nav", "noframes", "ol", "optgroup", "option", "p", "param", "search", "section",
+    "summary", "table", "tbody", "td", "tfoot", "th", "thead", "title", "tr", "track", "ul")
+RN_HTML_RAW = ("pre", "script", "style", "textarea")  # type 1's tag names
+RN_HTML_STARTS = (
+    (re.compile(r" {0,3}<(?:%s)(?:[ \t>]|$)" % "|".join(RN_HTML_RAW), re.I | re.A),
+     re.compile(r"</(?:%s)>" % "|".join(RN_HTML_RAW), re.I | re.A)),
+    (re.compile(r" {0,3}<\?"), re.compile(r"\?>")),
+    (re.compile(r" {0,3}<![A-Za-z]"), re.compile(">")),
+    (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>")),
+    (re.compile(r" {0,3}</?(?:%s)(?:[ \t]|/?>|$)" % "|".join(RN_HTML_NAMES), re.I | re.A), None))
+RN_HTML_TAG_RE = re.compile(
+    r" {0,3}(?:<([A-Za-z][A-Za-z0-9-]*)(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*"
+    r"""(?:[ \t]*=[ \t]*(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*"))?)*[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*""")
+# What _rd_para reads, each matched whole but RN_INDENTED_RE: a thematic break; a setext underline; a line indented
+# four columns or more, four spaces or a tab past at most three; and a line of list item and block quote markers
+# alone, each list item marker followed by a space, a tab or the line's end.
+RN_BREAK_RE = re.compile(r" {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})")
+RN_SETEXT_RE = re.compile(r" {0,3}(?:=+|-+)[ \t]*")
+RN_INDENTED_RE = re.compile(r"(?: {4}| {0,3}\t)")
+RN_MARKERS_RE = re.compile(r" {0,3}(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$))+")
 # A drafts file's control characters, refused (control): C0 but TAB, LF and CR, DEL, and C1 -- U+0080 to U+009F, which
 # UTF-8 writes as \xc2 and one of \x80 to \x9f. The line and paragraph separators and the bidirectional controls are a
 # page's content, not the file's shape, and are left as the drafts hold them.
@@ -1035,7 +1078,7 @@ RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: 
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
 # Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file).
-OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment")
+OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
 # directory, in the listing's order, and of each its lines and bytes up to its frontmatter's close -- and the body.
@@ -6154,14 +6197,21 @@ def _rd_lines(data, start=0, end=None):
 
 
 def _rd_tag(n, text, state):
-    """A section's line n, outside a heading: its tag, state -- [the fence open, as (its character, its run's length,
-    its line), the comment open, a scope comment or a marker, as its first line], each None where none is -- moved
+    """A section's line n: its tag, state -- [the fence open, as (its character, its run's length, its line), the
+    comment open, a scope comment or a marker, as its first line, the HTML block open, as (its end condition or None,
+    its line), each None where none is, and whether a paragraph is open, False at a section's first line] -- moved
     past it. "comment" for a scope comment's or a marker's line after its first, to the one holding -->; "text"
     inside a fence, where no line is a heading, a comment or a marker, and for a fence's own lines; "scope" for a
     scope comment's first line and "superseded" for a marker's, each opening past at most three spaces, either one
     opening a comment where no --> follows its opening on that line; "open" for any other line opening, past at most
     three spaces, with <!-- and holding no -->, an HTML comment run past its line, which _rd_outline refuses, opening
-    nothing; "text" for every other, a line holding a whole HTML comment among them."""
+    nothing; "text" for a line holding a whole HTML comment, opening nothing, and for one opening another of
+    CommonMark's raw HTML blocks (RN_HTML_STARTS, RN_HTML_TAG_RE), which runs to the line holding its end condition,
+    its first where that one holds it, or, for types 6 and 7, to the line before the next blank one; "text" for each
+    line of that block, in which no fence opens, save "html" for a scope comment's or a marker's first line in it,
+    which _rd_outline refuses, opening nothing, and "open" as above; "text" for every other line, a heading among
+    them. No paragraph is open after a line of a fence, a comment or a block; after every other, _rd_para says."""
+    para, state[3] = state[3], False
     if state[1] is not None:
         if "-->" in text:
             state[1] = None
@@ -6170,6 +6220,14 @@ def _rd_tag(n, text, state):
         end = RN_FENCE_END_RE.fullmatch(text)
         if end and end.group(1)[0] == state[0][0] and len(end.group(1)) >= state[0][1]:
             state[0] = None
+        return "text"
+    if state[2] is not None:
+        if RN_SCOPE_RE.match(text) or RN_SUPERSEDED_RE.match(text):
+            return "html"
+        if RN_COMMENT_RE.match(text) and "-->" not in text:
+            return "open"
+        if _rd_blank(text) if state[2][0] is None else state[2][0].search(text):
+            state[2] = None
         return "text"
     opens = RN_FENCE_RE.fullmatch(text)
     if opens and not (opens.group(1)[0] == "`" and "`" in opens.group(2)):
@@ -6181,9 +6239,43 @@ def _rd_tag(n, text, state):
             if "-->" not in text[m.end():]:
                 state[1] = n
             return tag
-    if RN_COMMENT_RE.match(text) and "-->" not in text:
-        return "open"
+    if RN_COMMENT_RE.match(text):
+        return "text" if "-->" in text else "open"
+    for start, end in RN_HTML_STARTS:
+        if start.match(text):
+            if end is None or not end.search(text):
+                state[2] = (end, n)
+            return "text"
+    tag = None if para else RN_HTML_TAG_RE.fullmatch(text)
+    if tag and (tag.group(1) or "").lower() not in RN_HTML_RAW:
+        state[2] = (None, n)
+        return "text"
+    state[3] = _rd_para(text, para)
     return "text"
+
+
+def _rd_para(text, para):
+    """Whether a paragraph is open after a section's line the outline reads as text outside a fence, a comment and
+    an HTML block, opening none, `para` whether one was open before it: CommonMark 0.31.2's reading, its list items
+    and block quotes unread. No paragraph is open after a blank line, a heading or a thematic break; where one was
+    open, none after a setext underline or a line of markers alone that interrupts it -- a block quote's first, or a
+    list item's holding another marker, an ordered one starting at 1 -- and it is still open after any other line,
+    which continues it, a bullet or an ordered marker alone among them; where none was, none after a line of markers
+    alone or one indented four columns or more, indented code's; and one is open after every other line."""
+    if _rd_blank(text) or RN_HEADING_RE.match(text) or RN_BREAK_RE.fullmatch(text):
+        return False
+    markers = RN_MARKERS_RE.fullmatch(text)
+    if not para:
+        return not (markers or RN_INDENTED_RE.match(text))
+    if RN_SETEXT_RE.fullmatch(text):
+        return False
+    if markers:
+        first = text.lstrip(" ")
+        if first[0] == ">":
+            return False
+        width = 1 if first[0] in "-+*" else len(first) - len(first.lstrip("0123456789")) + 1
+        return not (first[width:].strip(" \t") and (first[0] in "-+*" or int(first[:width - 1]) == 1))
+    return True
 
 
 def _rd_outline(data):
@@ -6193,7 +6285,7 @@ def _rd_outline(data):
     last -- or () where it heads none}, the level-1 headings it counts in outside_class). Each line is read once and
     none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. _Outline
     at the first line out of the outline."""
-    parts, version, sec, outside, state, in_part = {}, None, None, 0, [None, None], False
+    parts, version, sec, outside, state, in_part = {}, None, None, 0, [None, None, None, False], False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
         heading = RN_HEADING_RE.match(text)
         if sec is not None and (state[0] is not None or state[1] is not None):
@@ -6202,6 +6294,9 @@ def _rd_outline(data):
             _rd_tag(n, text, state)
             continue
         if heading:
+            if state[2] is not None:  # a heading inside an HTML block: CommonMark reads it as the block's text
+                raise _Outline(state[2][1], "html")
+            state[3] = False
             level = len(heading.group(1))
             if level <= 2 and sec is not None:
                 _rd_span(parts, version, sec, start)
@@ -6236,12 +6331,17 @@ def _rd_outline(data):
             if not _rd_blank(text):
                 raise _Outline(n, "before-version" if not in_part else "version-text")
             continue
-        if _rd_tag(n, text, state) == "open":  # a # line in the comment it opens would be read as a heading
+        tag = _rd_tag(n, text, state)
+        if tag == "open":  # a # line in the comment it opens would be read as a heading
             raise _Outline(n, "comment")
+        if tag == "html":  # a draft's boundary inside an HTML block, which CommonMark reads as the block's text
+            raise _Outline(state[2][1], "html")
     if state[1] is not None:
         raise _Outline(state[1], "comment")
     if state[0] is not None:
         raise _Outline(state[0][2], "fence")
+    if state[2] is not None and state[2][0] is not None:  # it would run on into the page after it
+        raise _Outline(state[2][1], "html")
     if sec is not None:
         _rd_span(parts, version, sec, len(data))
     return parts, outside
@@ -6279,8 +6379,9 @@ def _rd_drafts(data, start, end):
     next scope comment or marker, or the section's end, and the text before the first is a draft too, holding the
     legacy drafts that carry no scope line: each the span from its first line that is not blank to its last, its last
     line given a \\n where it has none, and a draft of blank lines alone none. No line of a scope comment or a marker
-    is in any; a line holding a whole HTML comment of any other kind is text like any other."""
-    state = [None, None]
+    is in any; a line holding a whole HTML comment of any other kind is text like any other, as is each line of a raw
+    HTML block of another kind."""
+    state = [None, None, None, False]
     live, key, first, last = True, None, None, None  # the draft open: its key, its first and last filled lines' span
     own = done = False  # in a superseded note: whether a scope comment may still be its own, and whether one was
     for n, (lo, hi, text) in enumerate(_rd_lines(data, start, end), 1):
@@ -15739,7 +15840,9 @@ def case_release_drafts_outline_refused(tmp):
     version or under Unreleased (section); text, a ## heading or a fence before the first version heading
     (before-version); a heading below ### in a section, indented too (level); text or a ### heading under a version
     outside a section (version-text); a fence left open (fence); a scope comment or a marker not closed before the
-    next heading or the file's end (comment). The first file in --path's order so refused is named."""
+    next heading or the file's end (comment); a heading inside a raw HTML block (html). The first file in --path's
+    order so refused is named. And docs-write.md's program reading this print, unit test 9's, admits each reason of
+    OUTLINE_REASONS and FILE_REASONS and no other, so no refusal reaches it as a print it cannot read."""
     seen = set()
     for i, (data, line, reason) in enumerate((
             (RD_TITLE + "\n# 1.0\n\n## Notes\n\nText.\n", 5, "section"),
@@ -15757,7 +15860,8 @@ def case_release_drafts_outline_refused(tmp):
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- release-note scope: PRD-1 2026-12-01\nstage: dev\n", 7,
              "comment"),
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- superseded by the note under\n\n## Feature updates\n", 7,
-             "comment"))):
+             "comment"),
+            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<pre>\n# 2.0\n</pre>\n", 7, "html"))):
         specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs%d" % i)
         _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": line, "reason": reason})
         seen.add(reason)
@@ -15769,6 +15873,10 @@ def case_release_drafts_outline_refused(tmp):
                     {"refused": "outline", "path": RD_B, "line": 5, "reason": "section"})
     _drafts_refused(tmp, specs, oid, [RD_C, RD_B], {"refused": "outline", "path": RD_C, "line": 2,
                                                     "reason": "before-version"})
+    with open(DW_PATH, encoding="utf-8") as fh:
+        held = re.findall(r'r == "(outline|file)" and .*?d\.get\("reason"\) in \(([^)]*)\)', fh.read())
+    _eq(sorted((k, tuple(re.findall(r'"([^"]*)"', v))) for k, v in held),
+        [("file", FILE_REASONS), ("outline", OUTLINE_REASONS)], "docs-write.md's program admits every reason, alone")
 
 
 def case_release_drafts_html_comment(tmp):
@@ -15795,6 +15903,50 @@ def case_release_drafts_html_comment(tmp):
     got, body = _drafts_body(tmp, specs, oid, RD_A)
     _eq((body, got["sections"]), (b"## Fixes\n\n" + draft.encode("utf-8"), dict(RD_NONE, Fixes=1)),
         "a whole comment on its line kept, byte for byte")
+
+
+def case_release_drafts_html_block(tmp):
+    """Batch 3's final review, part 2: in a section, a raw HTML block of CommonMark 0.31.2 other than a comment is
+    exit 3, outline, html, at its first line, for the listing, --title and the body call alike, nothing written, where
+    a heading falls inside it -- type 1 to its </pre>, in any letter case, 3 to its ?>, 4 to its >, 5 to its ]]>,
+    across blank lines, and 6 and 7 to the line before a blank one, type 7 after a fence's closing line too -- since
+    CommonMark reads the heading as the block's text and the outline would split a version, or a section, at it;
+    where a scope comment's or a marker's first line falls inside it, since CommonMark reads that as the block's text
+    too, and the marker would leave the block's end off the page; and where a type 1, 3, 4 or 5 block is open at the
+    file's end, which would run on into the page after it, the next section's heading among it. Unreleased's part is
+    held to it too. A block holding none of those is draft text, on the page byte for byte: one across a blank line,
+    one holding # lines that are no heading, one closed on its first line, before a heading, and one a blank line
+    ends, before a version's heading. A whole tag alone after a paragraph's line opens no block, nor does a whole open
+    tag of type 1's names, <pre/>, though a closing one, </pre>, does; and no fence opens inside a block."""
+    for i, (data, line) in enumerate((
+            ("<pre>\n# 2.0\n\n## Fixes\n\nhidden\n</pre>\n", 7),
+            ("Text.\n\n<PRE class=\"x\">\n## Feature updates\n</Pre>\n", 9),
+            ("<?x\n# 2.0\n\n## Fixes\n\nhidden\n?>\n", 7),
+            ("<!DOCTYPE\n# 2.0\n\n## Fixes\n\nhidden\n>\n", 7),
+            ("<![CDATA[\n# 2.0\n\n## Fixes\n\nhidden\n]]>\n", 7),
+            ("<div>\n# 2.0\n## Fixes\nhidden\n</div>\n", 7),
+            ("   </Details>\n### A title\n", 7),
+            ("<custom-tag>\n# 2.0\n## Fixes\nhidden\n</custom-tag>\n", 7),
+            ("</pre>\n### A title\n", 7),
+            ("```\ncode\n```\n<custom-tag data-x='1'/>\n### A title\n", 10),
+            ("<pre>\n" + RD_SUPERSEDED + "old\n</pre>\n\n" + _scope_line("PRD-1") + "new\n", 7),
+            ("<div>\n" + _scope_line("PRD-1") + "Fixed a.\n", 7),
+            ("Fixed b.\n\n<script>\nopen\n", 9))):
+        specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# 1.0\n\n## Fixes\n\n" + data}, name="specs-html%d" % i)
+        _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": line, "reason": "html"})
+    specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# Unreleased\n\n## Fixes\n\n<div>\n# 2.0\n"},
+                              name="specs-html-unreleased")
+    _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": 7, "reason": "html"})
+    draft = ("<details>\n<summary>More</summary>\n\nText.\n\n</details>\n\n<pre>\n#include <stdio.h>\n#!/bin/sh\n\n"
+             "</pre>\n\n<!DOCTYPE html>\n<script>a()</script>\n### A title\n\nFixed a\n<span>\n### Next\n\n<pre/>\n"
+             "### Kept\n\n<div>\n```\n</div>\n\n<details>\n\n```sh\n# a shell comment\n```\n\n</details>\n")
+    specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-1") + draft
+                                    + "\n<div>\n\n# 2.0\n\n## Fixes\n\nb\n"}, name="specs-html-kept")
+    _eq(_drafts_ok(specs, oid, RD_A)["versions"],
+        [{"heading": "1.0", "files": [RD_A]}, {"heading": "2.0", "files": [RD_A]}], "a heading after a blank line")
+    got, body = _drafts_body(tmp, specs, oid, RD_A)
+    _eq((body, got["sections"]), (b"## Fixes\n\n" + draft.encode("utf-8") + b"\n<div>\n", dict(RD_NONE, Fixes=1)),
+        "a block holding no heading kept, byte for byte")
 
 
 def case_release_drafts_file_refused(tmp):
@@ -16782,8 +16934,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
-         case_release_drafts_file_refused, case_release_drafts_absent, case_release_drafts_out_exclusive,
-         case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
+         case_release_drafts_html_block, case_release_drafts_file_refused, case_release_drafts_absent,
+         case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
          case_release_page_yaml_quoting, case_release_page_argv_utf8)

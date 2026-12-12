@@ -199,7 +199,7 @@ A `--next` or `--batch` run passes such a unit over (below), so the adopt questi
        if not isinstance(d, dict): no()
        if e == "3":
            r = d.get("refused")
-           if r == "outline" and d.get("path") in P and num(d.get("line")) and d["line"] > 0 and d.get("reason") in ("before-version", "version-text", "section", "level", "fence", "comment"):
+           if r == "outline" and d.get("path") in P and num(d.get("line")) and d["line"] > 0 and d.get("reason") in ("before-version", "version-text", "section", "level", "fence", "comment", "html"):
                print(json.dumps({k: d[k] for k in ("refused", "path", "line", "reason")}))
                sys.exit(3)
            if r == "file" and d.get("path") in P and d.get("reason") in ("too-large", "too-large-total", "not-regular", "not-utf8", "control"):
