@@ -316,12 +316,14 @@ or a block mapping of scalars under it, or a navigate step's scalar -- that name
 than whitespace and not in the digest class; renamed each of those whose result is differs holding renamed, and gone
 each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of
 first (it is the first step), before (the step before it is not answered differs), capture (a capture's after_step names
-it, or is anything but a step number, absent, empty or a plain null) and expect (another step's expect names its target
-in more than a bare reach expectation: its values' texts, kind aside, each normalised as a target's value is (--record,
-below), hold the name normalised, and it is not kind and label alone, kind's text visible and label's the name, whole;
-or it cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
-order, and null otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for
-too-large and for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
+it, or is neither a step number nor null, empty or absent, which walk-check takes to name every step; or, where it is
+the last step, a capture's after_step is null, empty or absent, or names no step of the walkthrough, which places that
+capture after it) and expect (another step's expect names its target in more than a bare reach expectation: its values'
+texts, kind aside, each normalised as a target's value is (--record, below), hold the name normalised, and it is not
+kind and label alone, kind's text visible and label's the name, whole; or it cannot be read as a scalar or a mapping of
+scalars), and by that other step's number for expect, the first in file order, and null otherwise. Or it prints
+{"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no
+walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result: with the lines under it, and writes the stamp directly after the walkthrough: block's last line that is
@@ -378,17 +380,17 @@ prints {"appended": [<n>...]}.
 
 walk-retarget retargets step --n to the name its result's renamed gives, its text as YAML reads it: the step's target --
 a mapping's label, or a navigate step's scalar -- then holds that name, written as walk-record writes a text; and in the
-step's own expect, and in that of each other step answered differs, so does every value, kind aside, whose text as YAML
-reads it is the old name, whole -- the expect a one-level flow mapping of scalars on its line, or a block mapping of
-scalars under it -- since that walker saw the new name too, the step itself answered differs, as renamed stands on
-differs alone. A step answered confirmed whose expect holds the old name so is left as it stands and listed in
+step's own expect, and in that of each other step answered differs, so does each value equal, whole, to the old name,
+its text as YAML reads it -- a scalar expect, or a mapping's values, kind aside, in a one-level flow mapping of scalars
+or a block mapping of scalars -- since that walker saw the new name too, the step itself answered differs, as renamed
+stands on differs alone. A step answered confirmed whose expect holds the old name so is left as it stands and listed in
 conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands. It prints {"n": <n>,
 "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob": <oid>}: lines each line it changed,
-expect_retargeted the steps whose expect it changed, the step's own among them, in step order, conflicts the steps it
-left, and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already -- a second
-run among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and blob is the
-walkthrough's as it stands. It refuses, exit 3, nothing written, in this order: renamed (no step --n, or one whose
-result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's text outside
+expect_retargeted the steps whose expect it changed, in step order, the step's own where its expect changed, conflicts
+the steps it left, and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already
+-- a second run among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and
+blob is the walkthrough's as it stands. It refuses, exit 3, nothing written, in this order: renamed (no step --n, or one
+whose result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's text outside
 walk-record's class for it, or in the digest class).
 
 walk-remove removes step --n, its lines from its dash to its last line that is neither blank nor a comment, where
@@ -4084,8 +4086,9 @@ def _expect_texts(item):
 
 def _after_step(value):
     """The step a capture's after_step names: its number, where its text as YAML reads it is a step number; None where
-    it is absent, empty or a plain null; True where it is anything else -- every step, so F7-D3's capture test fails
-    closed."""
+    it is null, empty or absent, a capture the walk places after the last step, as it places one whose number names no
+    step; True where it is neither a step number nor null, empty or absent -- every step, so F7-D3's capture test
+    fails closed."""
     if value is None or value.kind == "empty" or (value.kind == "plain" and value.text in NULL_WORDS):
         return None
     text = _yaml_text(value.kind, value.text) if value.kind in ("plain", "squote", "dquote") else None
@@ -4143,18 +4146,23 @@ def _step_moves(w):
     retargetable is each step _target_name names a control or a route for; renamed each of those answered differs
     holding renamed; gone each of those answered blocked holding gone: true; and gone_kept one entry per gone step
     kept blocked, its why the first of the four that holds -- first (it is the first step), before (the step before it
-    is not answered differs), capture (a capture's after_step names it, _after_step) and expect (another step's expect
-    names its target in more than a bare reach expectation: its texts, kind aside, hold the name normalised, and it is
-    not kind and label alone with kind visible and label the name, whole; or it cannot be read) -- and by that other
-    step's number for expect, the first in file order, None otherwise."""
+    is not answered differs), capture (a capture's after_step names it, or is neither a step number nor null, empty or
+    absent, _after_step's True; or, for the last step, a capture's after_step is null, empty or absent, or names no
+    step of the walkthrough) and expect (another step's expect names its target in more than a bare reach
+    expectation: its texts, kind aside, hold the name normalised, and it is not kind and label alone with kind visible
+    and label the name, whole; or it cannot be read) -- and by that other step's number for expect, the first in file
+    order, None otherwise."""
     names = {s.n: _target_name(s) for s in w.steps}
     ret = [s.n for s in w.steps if names[s.n] is not None]
     renamed = [s.n for s in w.steps if names[s.n] is not None and s.result is not None and s.result.renamed is not None]
     gone = [s.n for s in w.steps if names[s.n] is not None and s.result is not None and s.result.gone is not None]
     gone_set = set(gone)
     afters = [_after_step(c.get("after_step")) for c in w.captures]
-    every = any(a is True for a in afters)  # an after_step that is no step number names every step
+    every = any(a is True for a in afters)  # neither a step number nor null, empty or absent: it names every step
     named = {a for a in afters if a is not True and a is not None}
+    numbers = {s.n for s in w.steps}
+    # null, empty or absent, or names no step of the walkthrough: the walk places that capture after the last step
+    after_last = any(a is None or (a is not True and a not in numbers) for a in afters)
     index, kept = None, []  # the expect test's index, made at the first gone step that reaches it
     for k, s in enumerate(w.steps):
         if s.n not in gone_set:
@@ -4165,7 +4173,7 @@ def _step_moves(w):
             why = "first"
         elif before is None or before.outcome != "differs":
             why = "before"
-        elif every or s.n in named:
+        elif every or s.n in named or (after_last and k == len(w.steps) - 1):
             why = "capture"
         else:
             index = index or _ExpectIndex(w.steps)
@@ -5352,19 +5360,28 @@ def cmd_walk_append(top, wid, from_path, record=False, answer_path=None, after=N
 
 
 def _expect_spans(o, old):
-    """[(line, start, end)] of each value of step `o`'s expect, kind aside, whose text as YAML reads it is `old`,
-    whole -- in _map_items' forms; [] where it holds none, or has no expect, or one in neither form."""
+    """[(line, start, end)] of each value of step `o`'s expect equal, whole, to `old`, its text as YAML reads it -- a
+    scalar expect on its key's line, or a mapping's values, kind aside, in _map_items' forms; [] where it holds none,
+    or has no expect, or one in none of these forms."""
     item = o.keys.get("expect")
-    items = _map_items(item) if item is not None else None
-    return [(line, a, b) for k, v, line, a, b in items or ()
+    if item is None:
+        return []
+    v = item.value
+    if v.kind in ("plain", "squote", "dquote"):  # a scalar expect is a value too (R-a)
+        return [(item.line, v.start, v.end)] if _yaml_text(v.kind, v.text) == old else []
+    return [(line, a, b) for k, v, line, a, b in _map_items(item) or ()
             if k != "kind" and v.kind in ("plain", "squote", "dquote") and _yaml_text(v.kind, v.text) == old]
 
 
 def _expect_map(o):
-    """[(key, text)] of step `o`'s expect, each value's text as YAML reads it; None where it is in no _map_items
-    form."""
+    """[(key, text)] of step `o`'s expect, each value's text as YAML reads it, a scalar expect's key None; None where
+    it is in none of _expect_spans' forms."""
     item = o.keys.get("expect")
-    items = _map_items(item) if item is not None else None
+    if item is None:
+        return None
+    if item.value.kind in ("plain", "squote", "dquote"):
+        return [(None, _yaml_text(item.value.kind, item.value.text))]
+    items = _map_items(item)
     if items is None:
         return None
     return [(k, _yaml_text(v.kind, v.text) if v.kind != "empty" else None) for k, v, _, _, _ in items]
@@ -11061,7 +11078,8 @@ def case_walk_changed_after_write(tmp):
 
 def case_walk_counts(tmp):
     """walk-check counts, never prints: a differs with no observed text or an empty one, a blocked with no note, a
-    slot outside the unit-id class or none, an after_step that is no step number; ids outside the class print null."""
+    slot outside the unit-id class or none, an after_step that is neither a step number nor null, empty or absent; ids
+    outside the class print null."""
     data = ("walkthrough:\n  id: W 001\n  unit: U-001\n"
             "steps:\n"
             "  - n: 1\n    action: wait\n    result: { outcome: differs }\n"
@@ -12376,11 +12394,15 @@ def case_walk_retarget_route(tmp):
 
 
 def case_walk_retarget_expect_rule(tmp):
-    """An expect value equal, whole, to the old name -- kind aside, in a flow or a block mapping -- becomes the new
-    name in the step's own expect, whatever the step before was answered, and in another step's where that step is
-    answered differs; answered confirmed, it is kept and the step listed in conflicts; unanswered, or holding the name
-    inside a longer value or as its kind, it is kept and not listed. A navigate step's own {kind: url, path: <the old
-    route>} takes the new route."""
+    """Each value equal, whole, to the old name -- a scalar expect, or a mapping's values, kind aside, in a one-level
+    flow mapping of scalars or a block mapping of scalars -- becomes the new name in the step's own expect, whatever
+    the step before was answered, and in another step's where that step is answered differs; in a step answered
+    confirmed it is kept and the step listed in conflicts, and in an unanswered step it is kept and the step not
+    listed. A value holding the name as its kind, or inside a longer value, is kept, and a step whose expect holds the
+    name only so is not listed. A navigate step's own {kind: url, path: <the old route>} takes the new route, and so
+    does a navigate step's own scalar expect, the old route, with another differs step's scalar expect; a confirmed
+    step's scalar expect is kept and listed in conflicts, and a differs step's scalar holding the old route inside a
+    longer text is kept and not listed."""
     rest = (_step(2, "click", "{ label: \"Add item\" }",
                   "{ kind: \"Add item\", label: \"Add item\", text: \"Add item now\" }",
                   "{ outcome: differs, observed: \"Add line\", renamed: \"Add line\" }")
@@ -12393,7 +12415,14 @@ def case_walk_retarget_expect_rule(tmp):
             + _step(7, "wait", "\"\"", "{ kind: \"Add item\", text: \"Add item\" }",
                     "{ outcome: differs, observed: \"o\" }")
             + _step(8, "navigate", "\"/orders/new\"", "{ kind: \"url\", path: \"/orders/new\" }",
-                    "{ outcome: differs, observed: \"Create order\", renamed: \"/orders/create\" }"))
+                    "{ outcome: differs, observed: \"Create order\", renamed: \"/orders/create\" }")
+            + _step(9, "navigate", "\"/cart/old\"", "\"/cart/old\"",
+                    "{ outcome: differs, observed: \"Basket\", renamed: \"/cart/new\" }")
+            + _step(10, "wait", "\"\"", "/cart/old", "{ outcome: differs, observed: \"o\" }")
+            + _step(11, "wait", "\"\"", "'/cart/old'", "{ outcome: confirmed }")
+            + _step(12, "wait", "\"\"", "\"/cart/old now\"", "{ outcome: differs, observed: \"o\" }")
+            + _step(13, "wait", "\"\"", "{ kind: \"Add item\", text: \"Add item now\" }",
+                    "{ outcome: differs, observed: \"o\" }"))
     reach = "    expect: { kind: \"visible\", label: \"Add item\" }"
     own = "    expect: { kind: \"Add item\", label: \"Add line\", text: \"Add item now\" }"
     for name, result, retargeted, conflicts in (("differs", "{ outcome: differs, observed: \"o\" }", [1, 2, 6, 7],
@@ -12427,6 +12456,16 @@ def case_walk_retarget_expect_rule(tmp):
                         "expect_retargeted": [8], "conflicts": [], "blob": _blob_of(want.encode("utf-8"))},
             name + ": the route")
         _eq(_wget(top).decode("utf-8"), want, name + ": the route's own url expect retargeted")
+        want = want.replace("    target: \"/cart/old\"\n    expect: \"/cart/old\"\n",
+                            "    target: \"/cart/new\"\n    expect: \"/cart/new\"\n")
+        want = want.replace("    expect: /cart/old\n", "    expect: \"/cart/new\"\n")
+        code, out, err = _wcall("walk-retarget", top, "--n", "9")
+        _eq((code, err), (0, ""), name + ": the scalar expects")
+        at = _line_of(want, "    target: \"/cart/new\"")
+        _eq(_obj(out), {"n": 9, "lines": [at, at + 1, _line_of(want, "  - n: 10") + 3], "expect_retargeted": [9, 10],
+                        "conflicts": [11], "blob": _blob_of(want.encode("utf-8"))}, name + ": the scalar expects")
+        _eq(_wget(top).decode("utf-8"), want, name + ": the scalar expects retargeted, the confirmed one and the "
+            "longer text kept")
 
 
 def case_walk_retarget_refused(tmp):
@@ -12594,7 +12633,10 @@ def case_walk_check_renamed_gone(tmp):
     """walk-check prints, after today's keys, renamed, gone, retargetable -- each step whose target is a one-level
     mapping of scalars holding label once or a navigate string, never a digest -- and gone_kept, one entry per gone
     step kept blocked: first, before (the step before confirmed, or unanswered), capture, and expect with its by; a
-    removable gone step stands in none, and a gone step on a target of neither form is in no list."""
+    removable gone step stands in none, and a gone step on a target of neither form is in no list. A gone last step,
+    the step before answered differs, is kept as capture where a capture's after_step is null, empty or absent, or
+    names no step of the walkthrough, and removable where none is; and a capture whose after_step is neither a step
+    number nor null, empty or absent keeps every gone step blocked that first and before leave, as capture."""
     digest = "\"sha256:" + "0" * 64 + "\""
     data = (F7_HEAD
             + _step(1, "click", "{ label: \"Start\" }", None, "{ outcome: blocked, note: \"n\", gone: true }")
@@ -12613,19 +12655,33 @@ def case_walk_check_renamed_gone(tmp):
             + _step(12, "wait", "\"\"", "{ kind: \"text\", text: \"HELP is open\" }")
             + _step(13, "select", "\"#size\"", None, "{ outcome: blocked, note: \"n\", gone: true }")
             + _step(14, "navigate", digest, None, "{ outcome: differs, observed: \"o\" }")
+            + _step(15, "click", "{ label: \"Receipt\" }", None, "{ outcome: blocked, note: \"n\", gone: true }")
             + "captures:\n  - { slot: \"s3\", after_step: 3, shows: \"the basket\" }\n")
-    top = os.path.join(tmp, "top")
-    _wput(top, data)
-    code, out, err = _wcall("walk-check", top)
-    _eq((code, err), (0, ""))
-    got = _obj(out)
-    _eq(list(got)[-4:], ["renamed", "gone", "retargetable", "gone_kept"], "after today's keys")
-    _eq({k: got[k] for k in ("renamed", "gone", "retargetable", "gone_kept")},
-        {"renamed": [2], "gone": [1, 3, 5, 7, 9, 11], "retargetable": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11],
-         "gone_kept": [{"n": 1, "why": "first", "by": None}, {"n": 3, "why": "capture", "by": None},
-                       {"n": 5, "why": "before", "by": None}, {"n": 7, "why": "before", "by": None},
-                       {"n": 9, "why": "expect", "by": 12}]})
-    _eq(_wcheck(top)["outcomes"]["blocked"], [1, 3, 5, 7, 9, 11, 13], "every blocked step")
+    kept = [{"n": 1, "why": "first", "by": None}, {"n": 3, "why": "capture", "by": None},
+            {"n": 5, "why": "before", "by": None}, {"n": 7, "why": "before", "by": None},
+            {"n": 9, "why": "expect", "by": 12}]
+    last = [{"n": 15, "why": "capture", "by": None}]
+    every = [kept[0], kept[1], kept[2], kept[3], {"n": 9, "why": "capture", "by": None},
+             {"n": 11, "why": "capture", "by": None}] + last
+    for name, capture, want in (("removable", "", kept),
+                                ("null", "  - { slot: \"s9\", after_step: null }\n", kept + last),
+                                ("tilde", "  - { slot: \"s9\", after_step: ~ }\n", kept + last),
+                                ("empty", "  - slot: \"s9\"\n    after_step:\n", kept + last),
+                                ("absent", "  - { slot: \"s9\", shows: \"the receipt\" }\n", kept + last),
+                                ("no-step", "  - { slot: \"s9\", after_step: 99 }\n", kept + last),
+                                ("a-step", "  - { slot: \"s9\", after_step: 14 }\n", kept),
+                                ("unreadable", "  - { slot: \"s9\", after_step: x }\n", every),
+                                ("quoted-null", "  - { slot: \"s9\", after_step: \"null\" }\n", every)):
+        top = os.path.join(tmp, name)
+        _wput(top, data + capture)
+        code, out, err = _wcall("walk-check", top)
+        _eq((code, err), (0, ""), name)
+        got = _obj(out)
+        _eq(list(got)[-4:], ["renamed", "gone", "retargetable", "gone_kept"], name + ": after today's keys")
+        _eq({k: got[k] for k in ("renamed", "gone", "retargetable", "gone_kept")},
+            {"renamed": [2], "gone": [1, 3, 5, 7, 9, 11, 15],
+             "retargetable": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 15], "gone_kept": want}, name)
+        _eq(_wcheck(top)["outcomes"]["blocked"], [1, 3, 5, 7, 9, 11, 13, 15], name + ": every blocked step")
 
 
 def case_walk_check_record_refuses_rename(tmp):
