@@ -326,24 +326,26 @@ normalised as a target's value is (--record, below), hold the name normalised, a
 kind's text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a value, holding
 no name and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or that
 expect cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in
-file order, and null otherwise. Last, a walkthrough's alone too, three keys of its attestation entries
-(walk-attest, below): "attestations": [<n>...], "attestation_outcomes": {"attested": [<n>...], "differs": [<n>...],
-"blocked": [<n>...], "none": [<n>...]}, "attested_no_basis": [<n>...]: attestations each entry's n, in file order;
-attestation_outcomes each entry by its result's outcome, none an entry with no result:; and attested_no_basis each
-attested entry whose basis is absent or reads as no text, as differs_no_observed reads an observed. With --claims
-<file>, in the absolute-path class, absent by lstat, in a parent that is a real directory by lstat, it also writes
-{"attestations": [{"n": <n>, "claim": <text>|null}...]} to that new file, one JSON object in ASCII, each entry's claim
-as YAML reads it -- null where it names no text: empty, a plain null, Null, NULL or ~, or a double-quoted value holding
-an escape YAML does not define -- created exclusively, mode 0600 less the umask, through no link, as release-drafts
-makes its --out; it prints the object above, which holds no claim's text, and, where the walkthrough is out of shape,
-writes no file. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and
-for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
+file order, and null otherwise. Last, a walkthrough's alone too, four keys of its attestation entries (walk-attest,
+below): "attestations": [<n>...], "attestation_outcomes": {"attested": [<n>...], "differs": [<n>...], "blocked":
+[<n>...], "none": [<n>...]}, "attested_no_basis": [<n>...], "attestation_differs_no_observed": [<n>...]: attestations
+each entry's n, in file order; attestation_outcomes each entry by its result's outcome, none an entry with no result:;
+attested_no_basis each attested entry whose basis is absent or reads as no text, as differs_no_observed reads an
+observed; and attestation_differs_no_observed each differs entry whose observed is. With --claims <file>, in the
+absolute-path class, absent by lstat, in a parent that is a real directory by lstat, it also writes {"attestations":
+[{"n": <n>, "claim": <text>|null}...]} to that new file, one JSON object in ASCII, each entry's claim as YAML reads it
+-- null where it names no text: empty, a plain null, Null, NULL or ~, or a double-quoted value holding an escape YAML
+does not define -- created exclusively, mode 0600 less the umask, through no link, as release-drafts makes its --out; it
+prints the object above, which holds no claim's text, and, where the walkthrough is out of shape, writes no file. Or it
+prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no
+walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result:, and every attestation entry's, with the lines under it, and writes the stamp directly after the walkthrough:
 block's last line that is neither blank nor a comment: stamp:, then `  page: <--page>`, `  blob: <--blob>` and `  at:
-"<--at>"`. It prints {"stamp_line": <n>, "cleared": [<n>...]}: the stamp: line in the file it wrote, and the steps whose
-result it removed.
+"<--at>"`. It prints {"stamp_line": <n>, "cleared": [<n>...], "cleared_attestations": [<n>...]}: the stamp: line in the
+file it wrote, the steps whose result it removed, and the attestation entries whose result it removed, each in file
+order.
 
 walk-record writes one step's answer. --answer names a JSON object the caller wrote, at most 64 KiB: outcome one of
 confirmed, differs and blocked; observed given with differs and note with blocked, each required there and refused
@@ -403,9 +405,9 @@ expect -- held as walk-new holds one: a record_step is walk-new's alone, and wal
 refuses captures and from_record. It writes them after the steps: block's last line that is neither blank nor a comment,
 numbered from the last step's n + 1, each dash at the steps' indent and each key at the last step's key indent.
 Onto a walkthrough of no step it writes them only where the walkthrough holds an attestation entry and a steps: key:
-under steps:, which steps: [] becomes, numbered from 1, each dash at two spaces and each key at four, as walk-new writes
-them, the block unchanged; one of no step that holds no entry, or no steps: key, it refuses, no-steps. It prints
-{"appended": [<n>...]}.
+under steps:, which steps: [] becomes, a comment after the [] kept after it, numbered from 1, each dash at two spaces
+and each key at four, as walk-new writes them, the block unchanged; one of no step that holds no entry, or no steps:
+key, it refuses, no-steps. It prints {"appended": [<n>...]}.
 
 walk-retarget retargets step --n to the name its result's renamed gives, its text as YAML reads it: the step's target --
 a mapping's label, or a navigate step's scalar -- then holds that name, written as walk-record writes a text; and in the
@@ -449,18 +451,19 @@ why, strings as walk-new takes them that are not blank, and class, a string, and
 `- n: <k>`, then claim and why written as walk-record writes a text and class plain: after the last entry's last line
 that is neither blank nor a comment, numbered from the last entry's n + 1, each dash at that entry's dash indent and
 each key at its key indent; and where the walkthrough holds no entry, numbered from 1, each dash at two spaces and each
-key at four, after an attestations: with nothing under it, under attestations: in place of attestations: [], or
-otherwise under a new attestations: after the file's last line, as its last key. It never rewrites or renumbers an
-entry that stands, and prints {"appended": [<n>...], "blob": <oid>}, the numbers it wrote and the walkthrough's blob
-after the write. It refuses, exit 3, nothing written, in this order: shape, class (an entry whose class is not
-rationale, off-screen or timing) and too-many-steps (an entry's number above 999,999,999, once appended). With --prune
-and --keep <file>, a JSON object holding keep alone, a list of step numbers, each a JSON integer, never a boolean, none
-twice, [] among them, it removes each entry whose n --keep does not name, its lines from its dash to its last line that
-is neither blank nor a comment, and renumbers nothing: each entry it keeps keeps its number, and attestations: stands,
-with nothing under it, where it removes every one. It prints {"pruned": [<n>...], "blob": <oid>}, the entries it
-removed, in file order, and blob as above; where it removes none it writes nothing, and blob is the walkthrough's as it
-stands. It refuses, exit 3, nothing written: shape, then keep (--keep naming a number no entry holds). It takes exactly
-one of --from and --keep, --prune with --keep and never without it.
+key at four, after an attestations: with nothing under it, under attestations: in place of attestations: [], a comment
+after the [] kept after it, or otherwise under a new attestations: after the file's last line, as its last key. It never
+rewrites or renumbers an entry that stands, and prints {"appended": [<n>...], "blob": <oid>}, the numbers it wrote and
+the walkthrough's blob after the write. It refuses, exit 3, nothing written, in this order: shape, class (an entry whose
+class is not rationale, off-screen or timing) and too-many-steps (an entry's number above 999,999,999, once appended).
+With --prune and --keep <file>, a JSON object holding keep alone, a list of attestation entry numbers, each in the
+step-number class, a JSON integer, never a boolean, none twice, [] among them, it removes each entry whose n --keep does
+not name, its lines from its dash to its last line that is neither blank nor a comment, and renumbers nothing: each
+entry it keeps keeps its number, and attestations: stands, with nothing under it, where it removes every one. It prints
+{"pruned": [<n>...], "blob": <oid>}, the entries it removed, in file order, and blob as above; where it removes none it
+writes nothing, and blob is the walkthrough's as it stands. It refuses, exit 3, nothing written: shape, then keep
+(--keep naming a number no entry holds). It takes exactly one of --from and --keep, --prune with --keep and never
+without it.
 
 A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> -c
 credential.interactive=false hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object
@@ -492,7 +495,7 @@ another outcome) and number (step numbers not 1 to k, k at most 200, in file ord
 alone: the action as it stands; a string target, or each value of a mapping target but its value key, made NFKC,
 case-folded, NFKC again, and each run of whitespace one space with none at either end; the bytes hashed the UTF-8 of the
 compact JSON list [action, target], keys sorted and nothing escaped to ASCII. walk-check --record prints walk-check's
-object for the record's shape, less renamed, gone, retargetable and gone_kept and the attestations' three, and where it
+object for the record's shape, less renamed, gone, retargetable and gone_kept and the attestations' four, and where it
 is in shape adds "form": {"state": "written"|"out", "line": <n>|null, "reason": "<word>"|null}; where the form is
 written, --roles <file>, a JSON list of 1 to 64 strings each at most 500 characters on one line, adds "role_in_roles":
 <bool>, whether the record's role is one of them, whole, as text; and --covers <file>, {"steps": [<a full step walk-new
@@ -1347,7 +1350,8 @@ RESULT_ONLY = (("observed", "differs"), ("note", "blocked"), ("renamed", "differ
 CAPTURE_KEYS = ("slot", "after_step", "shows", "image")
 # An attestation entry: a claim no walk step can observe, which the person walking states true and says how they know
 # (evidence-contract section 4's *The attestations*). Its keys, the three it holds besides n, and the classes a claim
-# is attested in -- the attestable three of /docs-verify's five; other-role and precondition are written as steps.
+# is attested in -- the attestable three of /docs-verify's five; other-role and precondition are never attested: a
+# claim in either takes /docs-verify's unresolved exit.
 ATT_KEYS = ("n", "claim", "class", "why", "result")
 ATT_HELD = ("claim", "class", "why")
 ATTEST_CLASSES = ("rationale", "off-screen", "timing")
@@ -4046,8 +4050,9 @@ def read_record(data):
 
 
 def _no_text(value):
-    """Whether a result's observed or note value reads as no text: absent, empty, null, ~, or a quoted scalar holding
-    whitespace alone ('' and "" among them). A double-quoted one whose escapes YAML does not define counts as none."""
+    """Whether a result's observed, note or basis value reads as no text: absent, empty, null, ~, or a quoted scalar
+    holding whitespace alone ('' and "" among them). A double-quoted one whose escapes YAML does not define counts as
+    none."""
     if value is None or value.kind == "empty":
         return True
     if value.kind == "plain":
@@ -4120,7 +4125,7 @@ def _walk_report(w):
     capture holds image, its slot's entry gains image_kind -- and image, printed, where that is path -- and the
     object images_outside_class, the captures whose image is none, one whose slot is outside its class among them;
     where none holds image, neither key is printed, so the object is what it was before the key. walk-check adds
-    _step_moves' four keys after it, then _attest_report's three, for a walkthrough and never a record."""
+    _step_moves' four keys after it, then _attest_report's four, for a walkthrough and never a record."""
     outcomes = {o: [] for o in OUTCOMES + ("none",)}
     no_observed, no_note = [], []
     for s in w.steps:
@@ -5252,18 +5257,20 @@ def _walk_write(top, wid, data, mode, lines, edits, check, place=WALK_PLACE, bef
 
 
 def _attest_report(w):
-    """walk-check's three keys of the attestation entries, after R27's four, a walkthrough's alone: their numbers in
-    file order, each by its result's outcome -- none, no result: -- and each attested one whose basis reads as no
-    text, by _no_text's rule, as differs_no_observed reads an observed text."""
+    """walk-check's four keys of the attestation entries, after R27's four, a walkthrough's alone: their numbers in
+    file order, each by its result's outcome -- none, no result: -- each attested one whose basis reads as no text,
+    by _no_text's rule, as differs_no_observed reads an observed text, and each differs one whose observed does."""
     outcomes = {o: [] for o in ATT_OUTCOMES + ("none",)}
-    no_basis = []
+    no_basis, no_observed = [], []
     for a in w.attestations:
         r = a.result
         outcomes["none" if r is None else r.outcome].append(a.n)
         if r is not None and r.outcome == "attested" and _no_text(r.basis):
             no_basis.append(a.n)
+        if r is not None and r.outcome == "differs" and _no_text(r.observed):
+            no_observed.append(a.n)
     return {"attestations": [a.n for a in w.attestations], "attestation_outcomes": outcomes,
-            "attested_no_basis": no_basis}
+            "attested_no_basis": no_basis, "attestation_differs_no_observed": no_observed}
 
 
 def _claims_write(path, w):
@@ -5292,7 +5299,7 @@ def cmd_walk_check(top, wid, record=False, roles_path=None, covers_path=None, cl
     data, _, w = _walk_load(top, wid)
     if isinstance(w, Out):  # --claims: no file written
         return 0, {"shape": "out", "line": w.line, "reason": w.reason}
-    # R27's four keys after today's, then the attestations' three: a walkthrough's alone
+    # R27's four keys after today's, then the attestations' four: a walkthrough's alone
     report = dict(_walk_report(w), **_step_moves(w), **_attest_report(w))
     if claims_path is not None:
         _claims_write(claims_path, w)
@@ -5380,6 +5387,7 @@ def cmd_walk_stamp(top, wid, page, blob, at):
                                "  at: \"" + at + "\"" + eol]))
     edits.sort(key=lambda e: (e[0], e[1]))
     cleared = [s.n for s in w.steps if s.result is not None]
+    cleared_att = [a.n for a in w.attestations if a.result is not None]
 
     def check(after):
         return (_stamp_state(after) == {"state": "ok", "page": page, "blob": blob, "reason": None}
@@ -5389,7 +5397,7 @@ def cmd_walk_stamp(top, wid, page, blob, at):
     got = _walk_write(top, wid, data, mode, lines, edits, check)
     if isinstance(got[0], int):
         return got
-    return 0, {"stamp_line": got[1].top["stamp"].line, "cleared": cleared}
+    return 0, {"stamp_line": got[1].top["stamp"].line, "cleared": cleared, "cleared_attestations": cleared_att}
 
 
 def cmd_walk_record(top, wid, n, answer_path, attestation=False):
@@ -5651,7 +5659,7 @@ def cmd_walk_append(top, wid, from_path, record=False, answer_path=None, after=N
     item = w.top["steps"]
     at_k = item.last
     if not kept and item.value.kind == "flow":  # steps: [] -- the line becomes steps:, the steps under it
-        edit = (item.line - 1, item.line, ["steps:" + eol] + new)
+        edit = (item.line - 1, item.line, [_emptied(w, item, eol)] + new)
     else:  # in form, the dropped steps run from the last kept one's end to the steps block's end
         edit = (kept[-1].last if dropped else at_k, at_k, new)
 
@@ -5665,6 +5673,15 @@ def cmd_walk_append(top, wid, from_path, record=False, answer_path=None, after=N
     if answer is not None and not check(got[1]):  # the read-back, decoded
         raise NotRun(place.why_raced)
     return 0, {"appended": numbers} if after is None else {"appended": numbers, "dropped": dropped}
+
+
+def _emptied(w, item, eol):
+    """The line a top-level key whose value is [] becomes, a block to be written under it: the key and its colon, then,
+    where the line holds a comment after the [], a space and that comment as it stands, and the file's line ending."""
+    text = w.texts[item.line - 1]
+    text = text[:-1] if text.endswith("\r") else text
+    comment = text[item.value.end:].lstrip(" ")
+    return item.key + ":" + (" " + comment if comment else "") + eol
 
 
 def _attest_spec(path):
@@ -5709,7 +5726,7 @@ def cmd_walk_attest(top, wid, from_path):
     if item is None:  # the walkthrough's last key, after its last line
         edit = (len(lines), len(lines), ["attestations:" + eol] + new)
     elif last is None and item.value.kind == "flow":  # attestations: [] -- the line becomes attestations:
-        edit = (item.line - 1, item.line, ["attestations:" + eol] + new)
+        edit = (item.line - 1, item.line, [_emptied(w, item, eol)] + new)
     else:  # after the last entry's last line that is neither blank nor a comment, or after attestations:
         edit = (item.last, item.last, new)
 
@@ -10915,14 +10932,15 @@ def _wout(tmp, data, line, reason, name="top"):
 NO_STAMP = {"state": "none", "page": None, "blob": None, "reason": None}
 EC_SLOTS = [{"slot": "img-order-form", "after_step": 2}]
 # walk-check's last lines, as main prints them, on a walkthrough holding no attestation entry: the four keys of a step's
-# retarget and removal, the last of them, then the three of the attestations (F8), which came after them.
+# retarget and removal, the last of them, then the four of the attestations (F8), which came after them.
 NO_ATTEST_TAIL = ('  "gone_kept": [],\n  "attestations": [],\n  "attestation_outcomes": {\n    "attested": [],\n'
-                  '    "differs": [],\n    "blocked": [],\n    "none": []\n  },\n  "attested_no_basis": []\n}\n')
+                  '    "differs": [],\n    "blocked": [],\n    "none": []\n  },\n  "attested_no_basis": [],\n'
+                  '  "attestation_differs_no_observed": []\n}\n')
 
 
 def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None, slots=(), outside=0,
          wid="W-001", unit="U-001", ret=(), renamed=(), gone=(), kept=(), atts=(), attested=(), adiffers=(),
-         ablocked=(), anb=()):
+         ablocked=(), anb=(), adno=()):
     answered = set(confirmed) | set(differs) | set(blocked)
     attested_set = set(attested) | set(adiffers) | set(ablocked)
     return {"shape": "ok", "id": wid, "unit": unit, "steps": list(steps),
@@ -10933,7 +10951,7 @@ def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None
             "retargetable": list(ret), "gone_kept": list(kept), "attestations": list(atts),
             "attestation_outcomes": {"attested": list(attested), "differs": list(adiffers), "blocked": list(ablocked),
                                      "none": [n for n in atts if n not in attested_set]},
-            "attested_no_basis": list(anb)}
+            "attested_no_basis": list(anb), "attestation_differs_no_observed": list(adno)}
 
 
 def _json_file(tmp, obj, name="in.json", ascii=True):
@@ -11138,12 +11156,13 @@ def case_walk_stamp_writes_and_clears(tmp):
             "before")
         code, out, err = _stamp(top)
         _eq((code, err), (0, ""), name)
-        _eq(_obj(out), {"stamp_line": 4, "cleared": [1, 2, 3]}, name)
+        _eq(_obj(out), {"stamp_line": 4, "cleared": [1, 2, 3], "cleared_attestations": []}, name)
         _eq(_wget(top), STAMP_OUT.replace("\n", eol).encode("utf-8"), name + ": every other byte")
         _eq(_wcheck(top), _wok([1, 2, 3], stamp=STAMPED_OK, ret=[1]), name + ": read back")
         before = _wstat(top)
         code, out, err = _stamp(top)
-        _eq((code, _obj(out), _IO["writes"]), (0, {"stamp_line": 4, "cleared": []}, 0), name + ": again")
+        _eq((code, _obj(out), _IO["writes"]), (0, {"stamp_line": 4, "cleared": [], "cleared_attestations": []}, 0),
+            name + ": again")
         _eq(_wstat(top), before, name + ": not rewritten")
 
 
@@ -11154,7 +11173,7 @@ def case_walk_stamp_replaces(tmp):
     top = os.path.join(tmp, "top")
     _wput(top, data)
     code, out, err = _stamp(top)
-    _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": []}))
+    _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": [], "cleared_attestations": []}))
     _eq(_wget(top).decode("utf-8"),
         "walkthrough:\n  id: W-001\n  unit: U-001\nstamp:\n  page: docs/a.md\n  blob: %s\n  at: \"%s\"\n"
         "steps:\n  - n: 1\n    action: wait\n# the end\n" % (OID_A, AT_1))
@@ -11594,8 +11613,8 @@ def case_walk_stamp_page_bounded(tmp):
     _refused(code, out, err, WHY_PAGE)
     _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "--page above the cap: nothing read, run or written")
     code, out, err = _stamp(top, page=at_cap)
-    _eq((code, err, _obj(out)), (0, "", {"stamp_line": _line_of(example, "preconditions:"), "cleared": []}),
-        "--page at the cap")
+    _eq((code, err, _obj(out)), (0, "", {"stamp_line": _line_of(example, "preconditions:"), "cleared": [],
+                                         "cleared_attestations": []}), "--page at the cap")
     _eq(_wcheck(top)["stamp"], {"state": "ok", "page": at_cap, "blob": OID_A, "reason": None}, "restamped")
 
 
@@ -12106,10 +12125,10 @@ def _rcheck(top, *args, wid="U-001"):
 
 def _rok(steps, confirmed=(), differs=(), blocked=(), form=None):
     """walk-check --record's object for U-001's record in its shape: today's, less the four keys of a step's retarget
-    and removal and the three of the attestations, and form."""
+    and removal and the four of the attestations, and form."""
     got = dict(_wok(steps, confirmed, differs, blocked, wid="U-001"), form=form or WRITTEN)
     for key in ("renamed", "gone", "retargetable", "gone_kept", "attestations", "attestation_outcomes",
-                "attested_no_basis"):
+                "attested_no_basis", "attestation_differs_no_observed"):
         del got[key]
     return got
 
@@ -12628,7 +12647,7 @@ def case_record_form_paragraph_pinned(tmp):
 def case_walk_unchanged_without_record(tmp):
     """Without --record, walk-new, walk-append and walk-check print and write what they did before the record: each
     stdout and the file's bytes equal literals taken from the script before it, walk-check's with the four keys of a
-    step's retarget and removal after them, and the three of the attestations after those, which came later."""
+    step's retarget and removal after them, and the four of the attestations after those, which came later."""
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, BACKLOG_DIR))
     code, out, err = _wcall("walk-new", top, "--from", _json_file(tmp, NEW_SPEC, "new.json"), wid="U-001")
@@ -13204,8 +13223,8 @@ def case_walk_check_renamed_gone(tmp):
         got = _obj(out)
         _eq(got["slots"], [{"slot": "s3", "after_step": 3}] + [{"slot": "s9", "after_step": a} for a in after],
             name + ": the slots")
-        _eq(list(got)[-7:-3], ["renamed", "gone", "retargetable", "gone_kept"],
-            name + ": after today's keys, the attestations' three after them")
+        _eq(list(got)[-8:-4], ["renamed", "gone", "retargetable", "gone_kept"],
+            name + ": after today's keys, the attestations' four after them")
         _eq({k: got[k] for k in ("renamed", "gone", "retargetable", "gone_kept")},
             {"renamed": [2], "gone": [1, 3, 5, 7, 9, 11, 15],
              "retargetable": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 15], "gone_kept": want}, name)
@@ -13328,12 +13347,13 @@ def case_walk_attest_append(tmp):
     """walk-attest --from appends its entries numbered after the last entry, each dash at the entries' indent and each
     key at the last entry's key indent, and, where the walkthrough holds none, numbered from 1 in walk-new's form --
     dash at two spaces, keys at four: under a new attestations: after the last line, as the walkthrough's last key;
-    after an attestations: with nothing under it; or under attestations: [], which becomes attestations:. Each claim
-    and why is written as walk-record writes a text and read back as given, ATT_TEXTS among them; every other byte is
-    kept, a CRLF file's new lines CRLF and a last line with no line ending gaining one, and it prints the numbers and
-    the walkthrough's blob after the write. It refuses, exit 3, nothing written and no git run, in this order: shape,
-    class (an entry whose class is not rationale, off-screen or timing), too-many-steps (a number past 999,999,999);
-    a --from outside its class, or a flag missing, twice or outside its class, is exit 2, nothing read."""
+    after an attestations: with nothing under it; or under attestations: [], which becomes attestations:, a trailing
+    comment kept after it. Each claim and why is written as walk-record writes a text and read back as given,
+    ATT_TEXTS among them; every other byte is kept, a CRLF file's new lines CRLF and a last line with no line ending
+    gaining one, and it prints the numbers and the walkthrough's blob after the write. It refuses, exit 3, nothing
+    written and no git run, in this order: shape, class (an entry whose class is not rationale, off-screen or timing),
+    too-many-steps (a number past 999,999,999); a --from outside its class, or a flag missing, twice or outside its
+    class, is exit 2, nothing read."""
     for name, eol in (("lf", "\n"), ("crlf", "\r\n")):
         top = os.path.join(tmp, name)
         _wput(top, _ec_example().replace("\n", eol))
@@ -13348,13 +13368,17 @@ def case_walk_attest_append(tmp):
     _eq((code, err), (0, ""), "no-eol")
     _eq(_wget(top), (ATT_HEAD + "attestations:\n" + _att_entry(1, "\"Orders are kept seven years.\"")).encode("utf-8"),
         "no-eol: the last line gains its line ending")
-    for name, block in (("flow", "attestations: []\n"), ("null", "attestations:\n")):
+    for name, block, opener in (("flow", "attestations: []\n", "attestations:\n"),
+                                ("null", "attestations:\n", "attestations:\n"),
+                                ("comment", "attestations: []   # by hand  \n", "attestations: # by hand  \n"),
+                                ("null-comment", "attestations: # by hand\n", "attestations: # by hand\n")):
         top = os.path.join(tmp, name)
         _wput(top, ATT_HEAD + block + "captures: []\n")
         code, out, err = _attest(top, tmp, STEPLESS_SPEC["attestations"])
-        want = (ATT_HEAD + "attestations:\n" + STEPLESS_ADDED + "captures: []\n").encode("utf-8")
+        want = (ATT_HEAD + opener + STEPLESS_ADDED + "captures: []\n").encode("utf-8")
         _eq((code, err, _obj(out)), (0, "", {"appended": [1, 2], "blob": _blob_of(want)}), name)
         _eq(_wget(top), want, name + ": numbered from 1, in walk-new's form")
+        _eq(_wcheck(top), _wok([1], atts=[1, 2]), name + ": in shape")
     odd = (ATT_HEAD + "attestations:\n"
            + _att_entry(1, "'one'", result="{ outcome: attested, basis: \"b\" }", dash=4, col=8)
            + _att_entry(3, "\"three\"", dash=4, col=8) + "    # by hand\ncaptures: []\n")
@@ -13607,7 +13631,8 @@ def case_walk_record_attestation_refused(tmp):
 def case_walk_stamp_clears_attestations(tmp):
     """walk-stamp clears every attestation entry's result -- in flow form, or a block with the lines under it -- as it
     clears every step's, LF or CRLF, every other line kept, the entries and their numbers among them; it prints the
-    steps it cleared, as before. On a walkthrough of no step it writes the stamp and clears the entries' results."""
+    steps it cleared in cleared, as before, and the entries it cleared in cleared_attestations, in file order, an entry
+    with no result left out. On a walkthrough of no step it writes the stamp and clears the entries' results."""
     head = ATT_HEAD.replace("    expect: { kind: \"visible\" }\n",
                             "    expect: { kind: \"visible\" }\n    result: { outcome: confirmed }\n")
     e1 = _att_entry(1, "\"one\"", result="{ outcome: attested, basis: \"b\" }")
@@ -13621,14 +13646,14 @@ def case_walk_stamp_clears_attestations(tmp):
         top = os.path.join(tmp, name)
         _wput(top, (head + "attestations:\n" + e1 + e2 + e3).replace("\n", eol))
         code, out, err = _stamp(top)
-        _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": [1]}), name)
+        _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": [1], "cleared_attestations": [1, 2]}), name)
         _eq(_wget(top), want.replace("\n", eol).encode("utf-8"), name + ": every result cleared, every entry kept")
         _eq(_wcheck(top), _wok([1], stamp=stamped, atts=[1, 2, 3]), name)
     top = os.path.join(tmp, "stepless")
     _wput(top, STEPLESS + "attestations:\n" + e1)
     code, out, err = _stamp(top)
     want = STEPLESS.replace("steps: []\n", stamp + "steps: []\n") + "attestations:\n" + _att_entry(1, "\"one\"")
-    _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": []}), "stepless")
+    _eq((code, err, _obj(out)), (0, "", {"stamp_line": 4, "cleared": [], "cleared_attestations": [1]}), "stepless")
     _eq(_wget(top), want.encode("utf-8"), "stepless: the stamp written, the entry's result cleared")
     _eq(_wcheck(top), _wok([], stamp=stamped, atts=[1]), "stepless")
 
@@ -13712,10 +13737,11 @@ def case_walk_new_no_step_refused(tmp):
 
 def case_walk_append_onto_no_step(tmp):
     """walk-append onto a walkthrough of no step that holds an attestation entry writes its steps in walk-new's form
-    -- numbered from 1, each dash at two spaces and each key at four -- under steps:, which steps: [] becomes, or
-    after a steps: with nothing under it, wherever it stands, the block unchanged and every other byte kept, a CRLF
-    file's lines CRLF; onto one whose walkthrough holds no entry -- no block, attestations: [] or attestations: with
-    nothing under it -- or with no steps: key, no-steps stands, nothing written."""
+    -- numbered from 1, each dash at two spaces and each key at four -- under steps:, which steps: [] becomes, a
+    trailing comment kept after it, or after a steps: with nothing under it, wherever it stands, the block unchanged
+    and every other byte kept, a CRLF file's lines CRLF; onto one whose walkthrough holds no entry -- no block,
+    attestations: [] or attestations: with nothing under it -- or with no steps: key, no-steps stands, nothing
+    written."""
     entry = _att_entry(1, "\"one\"", result="{ outcome: attested, basis: \"b\" }")
     add = _json_file(tmp, {"steps": NEW_SPEC["steps"][:2]}, "add.json")
     steps = (_step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }")
@@ -13728,6 +13754,8 @@ def case_walk_append_onto_no_step(tmp):
              head + "steps:\n" + steps + "attestations:\n" + entry),
             ("null", "\n", head + "steps:\nattestations:\n" + entry,
              head + "steps:\n" + steps + "attestations:\n" + entry),
+            ("comment", "\r\n", head + "steps: [ ]  # by hand\nattestations:\n" + entry,
+             head + "steps: # by hand\n" + steps + "attestations:\n" + entry),
             ("after", "\n", head + "attestations:\n" + entry + "steps: []\n",
              head + "attestations:\n" + entry + "steps:\n" + steps)):
         top = os.path.join(tmp, name)
@@ -13749,9 +13777,10 @@ def case_walk_append_onto_no_step(tmp):
 
 def case_walk_check_attestations(tmp):
     """walk-check prints, after the four keys of a step's retarget and removal, the attestation entries' numbers in
-    file order, each by its result's outcome -- none an entry with no result: -- and each attested entry whose basis
-    is absent or reads as no text, as differs_no_observed reads an observed text; a walkthrough with no block prints
-    them empty, and walk-check --record prints none of them. With --claims <file> it writes {"attestations": [{"n",
+    file order, each by its result's outcome -- none an entry with no result: -- each attested entry whose basis is
+    absent or reads as no text, as differs_no_observed reads an observed text, and each differs entry whose observed
+    is, by the same rule, a differs entry with text left out; a walkthrough with no block prints them empty, and
+    walk-check --record prints none of them. With --claims <file> it writes {"attestations": [{"n",
     "claim"}...]} to that new file -- each claim as YAML reads it, a plain null word or an empty value naming none,
     null -- created exclusively, through no link, with no permission for group or others, and prints the object it
     prints without it, holding no claim's text; out of shape, it prints that and writes no file. A --claims outside
@@ -13765,14 +13794,16 @@ def case_walk_check_attestations(tmp):
             + _att_entry(5, "7", result="\n      outcome: blocked\n      note: \"n\"")
             + _att_entry(6, "\"\"")
             + _att_entry(7, "", result="{ outcome: attested, basis: \"  \" }")
-            + _att_entry(8, "Null", result="\n      outcome: attested\n      basis:"))
+            + _att_entry(8, "Null", result="\n      outcome: attested\n      basis:")
+            + _att_entry(9, "nine", result="{ outcome: differs }")
+            + _att_entry(10, "ten", result="\n      outcome: differs\n      observed: \"  \""))
     top = os.path.join(tmp, "top")
     _wput(top, data)
     got = _wcheck(top)
-    _eq(got, _wok([1], atts=[1, 2, 3, 4, 5, 6, 7, 8], attested=[1, 2, 3, 7, 8], adiffers=[4], ablocked=[5],
-                  anb=[2, 3, 7, 8]), "the members")
-    _eq(list(got)[-4:], ["gone_kept", "attestations", "attestation_outcomes", "attested_no_basis"],
-        "after the four keys of a step's retarget and removal")
+    _eq(got, _wok([1], atts=list(range(1, 11)), attested=[1, 2, 3, 7, 8], adiffers=[4, 9, 10], ablocked=[5],
+                  anb=[2, 3, 7, 8], adno=[9, 10]), "the members")
+    _eq(list(got)[-5:], ["gone_kept", "attestations", "attestation_outcomes", "attested_no_basis",
+                         "attestation_differs_no_observed"], "after the four keys of a step's retarget and removal")
     code, plain, err = _wcall("walk-check", top)
     claims = os.path.join(tmp, "claims.json")
     code, out, err = _wcall("walk-check", top, "--claims", claims)
@@ -13782,7 +13813,8 @@ def case_walk_check_attestations(tmp):
         _eq(json.load(fh), {"attestations": [{"n": 1, "claim": "One \"claim\""}, {"n": 2, "claim": "two words"},
                                              {"n": 3, "claim": "It's three"}, {"n": 4, "claim": None},
                                              {"n": 5, "claim": "7"}, {"n": 6, "claim": ""}, {"n": 7, "claim": None},
-                                             {"n": 8, "claim": None}]}, "the claims, as YAML reads each")
+                                             {"n": 8, "claim": None}, {"n": 9, "claim": "nine"},
+                                             {"n": 10, "claim": "ten"}]}, "the claims, as YAML reads each")
     _eq(stat.S_IMODE(os.lstat(claims).st_mode) & 0o077, 0, "no permission for group or others")
     _eq(_wget(top), data.encode("utf-8"), "the walkthrough untouched")
     link = os.path.join(tmp, "link.json")
@@ -13811,8 +13843,8 @@ def case_walk_check_attestations(tmp):
     _true(not os.path.lexists(path), "out of shape: no file written")
     record = os.path.join(tmp, "record")
     _rput(record, _ec_record())
-    _true(not {"attestations", "attestation_outcomes", "attested_no_basis"} & set(_rcheck(record)),
-          "a record: none of them")
+    _true(not {"attestations", "attestation_outcomes", "attested_no_basis", "attestation_differs_no_observed"}
+          & set(_rcheck(record)), "a record: none of them")
 
 
 def _ec_attested():
@@ -13894,7 +13926,7 @@ IMAGE_LEAD = "**A capture's image.**"
 CAPTURE_KEYS_PHRASE = "its entries' keys among "
 NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight")
 # walk-check's stdout on EC section 4's first example as the script printed it before a capture could hold an image
-# (base 9bf68569d), with the four keys of a step's retarget and removal after it, and the three of the attestations
+# (base 9bf68569d), with the four keys of a step's retarget and removal after it, and the four of the attestations
 # after those, which came later: where no capture holds image, the output is this, byte for byte.
 EC_CHECK_OUT = ('{\n  "shape": "ok",\n  "id": "W-001",\n  "unit": "U-001",\n  "steps": [\n    1,\n    2\n  ],\n'
                 '  "outcomes": {\n    "confirmed": [],\n    "differs": [],\n    "blocked": [],\n    "none": [\n'
@@ -13974,9 +14006,9 @@ def case_walk_new_captures(tmp):
         "walk-check")
     _eq([list(e) for e in got["slots"]], [["slot", "after_step", "image", "image_kind"],
                                            ["slot", "after_step", "image_kind"]], "a slot's keys, in order")
-    _eq(list(got)[-9:-3], ["slots_outside_class", "images_outside_class", "renamed", "gone", "retargetable",
-                           "gone_kept"], "images_outside_class after slots_outside_class, and the four keys of a "
-        "step's retarget and removal after it, the attestations' three after those")
+    _eq(list(got)[-10:-4], ["slots_outside_class", "images_outside_class", "renamed", "gone", "retargetable",
+                            "gone_kept"], "images_outside_class after slots_outside_class, and the four keys of a "
+        "step's retarget and removal after it, the attestations' four after those")
     _true("cdn.example" not in out, "a URL is never printed")
     prefix = "https://cdn.example/"
     url, long_url, long_path = prefix + "a\"b\u200e.png", prefix + "a" * (URL_CAP - len(prefix)), "a/" * 2045 + "bc.png"
@@ -14109,7 +14141,7 @@ def case_walk_check_image_outside_class(tmp):
 def case_walk_check_no_image_unchanged(tmp):
     """Where no capture holds image, walk-check prints neither image key: on EC section 4's first example, a literal
     taken from the script before the key, byte for byte, the four keys of a step's retarget and removal after it and
-    the three of the attestations after those; on captures: [], a block capture, and one whose slot is outside its
+    the four of the attestations after those; on captures: [], a block capture, and one whose slot is outside its
     class, no image key at all."""
     top = os.path.join(tmp, "top")
     _wput(top, _ec_example())
