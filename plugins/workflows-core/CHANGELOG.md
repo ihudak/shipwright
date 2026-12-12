@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.112.1] — 2026-12-12
+
+The status line follows a plugin update without a restart. **What changes for you.** After `claude plugin update workflows-core@shipwright`, or `/reload-plugins`, the status line's next render brings in the new script and version; before, it waited for the next session start, since no hook fires on either. This needs `jq`, as the rest of the status line does.
+
+### Changed
+
+- **The status line runs the refresh hook itself after an update.** On each render, where Claude Code's plugin registry (`installed_plugins.json`) is newer than the identity record — a test of two files' dates, no fork — it looks up `workflows-core`'s install path there and, where that is not the plugin root the record names, runs that install's `statusline-refresh` hook, which replaces the script by rename (so the render in progress reads on unharmed) and rewrites the record. The registry entry is resolved against the registry's own keys: the `workflows-core@` key holding the recorded root, else the only one; within it, this project's entry, else the user-scoped one. Anything else, a registry that does not parse, or no `jq`, and nothing runs.
+- **The identity record names the plugin root.** The refresh hook writes a seventh line, `plugin_root=`, the plugin folder it ran from, kept only where it is an absolute path of `[A-Za-z0-9 ._+@/-]`, at most 400 characters. A record from before has none, so the first render after the update runs the hook once to write it.
+- The status line's selftest adds eleven cases for the check, the refresh hook's selftest two for the new line.
+
+Released alone: the change is inside the status line's script and the refresh hook — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.112.0] — 2026-12-12
 
 The status line's identity line names the OS and CPU architecture. **What changes for you.** On the host, the machine segment now reads, for example, `🖥 workstation (host) · macOS 15.4.1 arm64`, so a host name you do not recognise says what kind of machine it is; in a container, the container segment ends with the container's own OS and architecture, such as `· Debian 12 arm64`. The status line's script is refreshed at the next session start.

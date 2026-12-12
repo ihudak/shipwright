@@ -57,8 +57,9 @@ non-empty and begins with a `#!` shebang.
 Then record its fingerprint: write the SHA-256 of the installed script
 (`shasum -a 256`, or `sha256sum` where that is absent) as one line to
 `~/.claude/dev-workflows/statusline-command.sh.sha256`. The plugin's
-`statusline-refresh` hook replaces the installed script at session start, after a
-plugin update, only while it still matches this fingerprint — so a copy the user
+`statusline-refresh` hook replaces the installed script after a plugin update — at
+session start, or, where the session did not restart, when the status line itself
+runs the new version's hook at its next render — only while it still matches this fingerprint — so a copy the user
 later edits by hand is never overwritten. Where neither tool is present, skip the
 record and say in Phase 5 that the status line will not follow plugin updates.
 
@@ -89,7 +90,7 @@ place, so a failed merge never truncates `settings.json`. Preserve all other key
 
 ## Phase 5 — Report
 
-Confirm the install path, the settings change, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core` and a restart, the next session start installs the new script, until the user edits the installed copy. Where
+Confirm the install path, the settings change, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core`, the status line's next render installs the new script where `jq` is on its `PATH`, else the next session start does, until the user edits the installed copy. Where
 `jq_missing` is not set, tell the user the status line takes effect on the next
 render / new session, and that the per-session cost snapshot behind the status-line cross-check is now
 enabled — both given `jq` on the `PATH` the status line runs with, which is the

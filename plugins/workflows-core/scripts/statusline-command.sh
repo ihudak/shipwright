@@ -347,9 +347,45 @@ _id_older() {
   return 1
 }
 
+_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
+
+# ── self-refresh after a plugin update the session did not restart for ─────────
+# The refresh hook runs only at session start, and no hook fires on /reload-plugins or
+# `claude plugin update`. So where Claude Code's plugin registry is newer than the identity record
+# — a plugin was installed or updated since the hook last ran; a builtin test, no fork — the
+# registry's install path for this plugin is resolved, and where it is not the plugin root the
+# record names, that install's own refresh hook is run, which brings this script and the record up
+# to it. The key is resolved against the registry's own keys: the workflows-core@ key one of whose
+# entries is the recorded root, else the only workflows-core@ key; within it, the entry for this
+# project, else the user-scoped one. Anything else, a registry that does not parse, or no jq, and
+# nothing runs. The hook replaces this script by rename, so the run in progress reads on unharmed.
+_sr_reg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && type -P jq >/dev/null 2>&1; then
+  _sr_root=""
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    [ "$_id_k" = plugin_root ] && _id_clean _sr_root "$_id_v"
+  done 2>/dev/null < "$_id_rec"
+  _sr_new=$(jq -r --arg root "$_sr_root" --arg proj "$project_dir" '
+    [(.plugins // {}) | to_entries[] | select((.key | startswith("workflows-core@")) and (.value | type) == "array")] as $k
+    | ([$k[] | select(any(.value[]; type == "object" and .installPath == $root))]) as $m
+    | (if ($m | length) == 1 then $m[0] elif ($k | length) == 1 then $k[0] else null end) as $e
+    | if $e == null then empty else
+        ([$e.value[] | select(type == "object" and $proj != "" and .projectPath == $proj)]
+         + [$e.value[] | select(type == "object" and .scope == "user")])[0].installPath // empty
+        | strings
+      end' "$_sr_reg" 2>/dev/null)
+  _sr_new="${_sr_new%%$'\n'*}"
+  case "$_sr_new" in
+    *[!A-Za-z0-9\ ._+@/-]*) ;;
+    /*)
+      if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
+        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" </dev/null >/dev/null 2>&1
+      fi ;;
+  esac
+fi
+
 # the record the refresh hook writes: read line by line, never sourced
 _id_edition="" _id_pv="" _id_pd="" _id_ie="" _id_iv="" _id_id=""
-_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
 if [ -r "$_id_rec" ]; then
   # stderr is closed before the open, so a file that cannot be opened after the -r test says nothing
   while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
