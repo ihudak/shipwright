@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.112.0] — 2026-12-12
+
+The status line's identity line names the OS and CPU architecture. **What changes for you.** On the host, the machine segment now reads, for example, `🖥 workstation (host) · macOS 15.4.1 arm64`, so a host name you do not recognise says what kind of machine it is; in a container, the container segment ends with the container's own OS and architecture, such as `· Debian 12 arm64`. The status line's script is refreshed at the next session start.
+
+### Added
+
+- **OS and CPU architecture on the identity line.** The OS and its version are read from macOS's version file or `/etc/os-release` without a fork, else the OS alone from `uname -s`; the architecture from `uname -m`, `aarch64` drawn as `arm64` and `amd64` as `x86_64`. A value of any other shape drops out, and the part drops out where neither is known. The selftest adds five cases: a macOS host, a Debian container, the `uname -s` fallback, values of another shape, and an `os-release` value carrying control characters.
+
+Released alone: the change is inside the status line's script — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.111.2] — 2026-12-12
 
 B80: `session-hygiene` no longer says every run writes the resume pointer. **What changes for you.** A run that stops before its tail, as one does at a start `python3` cannot run, no longer finds `session-hygiene` saying it writes a resume pointer. Nothing a run does changes: such a run already wrote none, and neither does a stop that takes the refusal tail.

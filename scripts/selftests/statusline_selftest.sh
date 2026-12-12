@@ -160,6 +160,8 @@ ID_VARS="AI_CONTAINER_NAME AI_CONTAINER_VERSION AI_MACHINE_NAME DEV_CONTAINER_MO
   ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
   CLAUDE_CONFIG_DIR WORKFLOWS_STATUSLINE_PLAN_USAGE WORKFLOWS_STATUSLINE_TEST_ROOT"
 mkdir -p "$work/idbin"; printf '#!/bin/sh\necho testbox.lan\n' > "$work/idbin/hostname"; chmod +x "$work/idbin/hostname"
+# uname fails by default, so a case draws no platform unless it gives one
+printf '#!/bin/sh\nexit 1\n' > "$work/idbin/uname"; chmod +x "$work/idbin/uname"
 # render_id <setup|none> [VAR=value ...]: RAW = the FIRST line as drawn, OUT = it without colour
 # codes, ERR = stderr. <setup> is called with the case's HOME and fixture root.
 render_id() {
@@ -354,6 +356,27 @@ idr none 'AI_MACHINE_NAME=box\033X'
 check "ct: a backslash in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 box033X"'
 idr none AI_MACHINE_NAME=$'box\xc2\x9b31m\xc3\xa9'
 check "ct: a C1 control in a variable never reaches the terminal, and an é survives" 'noc1 && has "🖥 box31m${EACUTE} \(host\)"'
+
+# platform: the OS and architecture, after (host) on the host and at the container's end in one
+mkdir -p "$work/plat" "$work/platodd"
+printf '#!/bin/sh\ncase "$1" in -m) echo aarch64 ;; -s) echo Linux ;; *) exit 1 ;; esac\n' > "$work/plat/uname"
+printf '#!/bin/sh\ncase "$1" in -m) echo "x86 64;x" ;; -s) echo "Weird OS!" ;; *) exit 1 ;; esac\n' > "$work/platodd/uname"
+chmod +x "$work/plat/uname" "$work/platodd/uname"
+f_mac() { mkdir -p "$2/System/Library/CoreServices"; printf '%s\n' '<dict>' '	<key>ProductName</key>' '	<string>macOS</string>' \
+  '	<key>ProductVersion</key>' '	<string>15.4.1</string>' '</dict>' > "$2/System/Library/CoreServices/SystemVersion.plist"; }
+f_deb() { mkdir -p "$2/etc"; printf '%s\n' 'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"' 'NAME="Debian GNU/Linux"' 'VERSION_ID="12"' > "$2/etc/os-release"; }
+f_debdk() { f_deb "$@"; dk "$2"; }
+f_evil() { mkdir -p "$2/etc"; printf '%s\n' $'NAME="Ev\033[31mil"' 'VERSION_ID="1;rm"' > "$2/etc/os-release"; }
+idr f_mac PATH="$work/plat:$work/idbin:$work/bin:$PATH"
+check "pl: the host draws its macOS version and arm64 after (host)" 'has "🖥 testbox \(host\) · macOS 15\.4\.1 arm64$"'
+idr f_debdk PATH="$work/plat:$work/idbin:$work/bin:$PATH" AI_MACHINE_NAME=ws
+check "pl: a container draws its own OS at the container's end"  'has "🖥 ws \| 📦 container · Debian 12 arm64$"'
+idr none PATH="$work/plat:$work/idbin:$work/bin:$PATH"
+check "pl: without an OS file uname -s names the OS"             'has "🖥 testbox \(host\) · Linux arm64$"'
+idr none PATH="$work/platodd:$work/idbin:$work/bin:$PATH"
+check "pl: an OS or architecture of another shape drops out"     'has "🖥 testbox \(host\)$"'
+idr f_evil PATH="$work/plat:$work/idbin:$work/bin:$PATH"
+check "pl: an os-release value of another shape drops out"       '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "\(host\) · arm64$"'
 
 # jq absent: a PATH holding only symlinks to the tools the script runs, jq left out. The four
 # lines below the identity line read every field with jq; the script stands a silent jq in

@@ -40,10 +40,10 @@ The hook also writes the identity record at each session start, whether or not i
 The identity line is drawn above the other four. It is for telling sessions apart at a glance: the original from a fork, and the host from a container. Each segment drops out, with its separator, when its source is absent.
 
 ```
-⚓ Shipwright 1.111.0 (2026-12-12) | 🖥 workstation | 📦 webshop-48213 v0.11.0+2 🔒restricted 4cpu 8g | 👤 Ada · Ultra
-⚓ Shipwright-ACME 1.42.0 (2026-12-01) | 🖥 workstation | 📦 webshop-50122 v0.11.0+2 🌐open 4cpu 8g | 👤 Ada · Enterprise
-⚓ Shipwright 1.111.0 (2026-12-12) | 🖥 workstation (host) | 👤 Ada · Ultra
-⚓ Shipwright 1.105.0 ⚠ 1.111.0 available | 🖥 workstation (host) | 👤 Ada · Ultra
+⚓ Shipwright 1.112.0 (2026-12-12) | 🖥 workstation | 📦 webshop-48213 v0.11.0+2 🔒restricted 4cpu 8g · Debian 12 arm64 | 👤 Ada · Ultra
+⚓ Shipwright-ACME 1.42.0 (2026-12-01) | 🖥 workstation | 📦 webshop-50122 v0.11.0+2 🌐open 4cpu 8g · Debian 12 arm64 | 👤 Ada · Enterprise
+⚓ Shipwright 1.112.0 (2026-12-12) | 🖥 workstation (host) · macOS 15.4.1 arm64 | 👤 Ada · Ultra
+⚓ Shipwright 1.105.0 ⚠ 1.112.0 available | 🖥 workstation (host) · macOS 15.4.1 arm64 | 👤 Ada · Ultra
 ```
 
 The first line is an AI-Container running the original, the second a second container of the same project running a fork, the third a session on the host, and the fourth a host whose installed status line is behind the plugin.
@@ -52,8 +52,8 @@ The first line is an AI-Container running the original, the second a second cont
 |---|---|---|---|
 | Edition and version | The edition label, the installed script's version and, dimmed, its release date; where the installed script is another edition's, this edition's own version and date. | The identity record the refresh hook writes. | There is no record, or it holds no edition. |
 | Behind marker | `⚠` and the plugin version, in place of the date, where the installed script is older than the plugin or the record holds no installed version. | The record's installed and plugin versions. | The installed script is the same version or newer, or another edition's, or a version is not dotted numbers. |
-| Machine | The machine name; `(host)` follows it on the host. | A machine name set by you, else `hostname -s`, else `uname -n`, each cut at its first dot. | In a container with no machine name set. |
-| Container | The container name, the engine version, the mode, then any CPU and memory limit. | The AI-Containers launcher's variables and the container's cgroup limits. | You are on the host. |
+| Machine | The machine name; on the host, `(host)` follows it, then, dimmed, the host's OS with its version and its CPU architecture. | A machine name set by you, else `hostname -s`, else `uname -n`, each cut at its first dot. | In a container with no machine name set. |
+| Container | The container name, the engine version, the mode, any CPU and memory limit, then, dimmed, the container's own OS with its version and its CPU architecture. | The AI-Containers launcher's variables and the container's cgroup limits. | You are on the host. |
 | Account | Your display name and plan, or the route Claude Code is configured to use. | The route variables, else the profile in the Claude config file, read with `jq`. | No route variable is set, and there is no profile, no `jq`, or no readable account. |
 
 How the fields are read:
@@ -61,6 +61,7 @@ How the fields are read:
 - `AI_MACHINE_NAME` names the machine. Set in the AI-Containers launcher's machine-local `sandbox.local.env`, it reaches only the launcher and, through it, the container; on the host the status line sees it only where your shell exports it, and otherwise reads the host name, as the table says. In a container it is the only source of the machine name.
 - `AI_CONTAINER_NAME`, `AI_CONTAINER_VERSION` and `DEV_CONTAINER_MODE` are set by the AI-Containers launcher; a container with either of the first or last set counts as an AI-Container, and another container is recognised by Docker's or Podman's marker file. The trailing `-ai-container` of the name is dropped, and a container with an empty or absent `AI_CONTAINER_NAME` is drawn `container`. An engine version such as `v0.11.0-2-g1a2b3c4` is drawn `v0.11.0+2`, and one of `unknown` drops out. The mode is drawn `🔒restricted` in green, `🔍discovery` in yellow and `🌐open` in red, and any other value plain.
 - The container fields need a launcher that passes the name, version and machine name. Without one, an AI-Container still draws its mode and limits.
+- The OS and CPU architecture are those of wherever the session runs: the host's on the host, the container's own in a container, since a container cannot see its host's OS. The OS and its version come from macOS's version file or `/etc/os-release`, else `uname -s` names the OS alone; the architecture comes from `uname -m`, with `aarch64` drawn `arm64` and `amd64` drawn `x86_64`. A value of any other shape drops out, and the whole part drops out where neither is known.
 - The route variables are `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`. They override the profile in that order, so a cloud provider wins over a key, and draw `Bedrock`, `Vertex`, `Foundry` or `API key`. A `CLAUDE_CODE_USE_*` variable counts as set when it is non-empty and neither `0` nor `false`.
 - `CLAUDE_CONFIG_DIR` selects which `.claude.json` the profile is read from, else the one in your home directory. The account shows the display name, never the email, and the plan from the profile's plan name, else from its organization type (`Pro`, `Max`, `Team`, `Enterprise`; any other organization type is shown as given).
 - **The limit:** an `apiKeyHelper` setting and a gateway's base URL are not detected. There, the plan shown is the last claude.ai login's. And an `ANTHROPIC_API_KEY` in the environment that you declined in Claude Code still shows `👤 API key`.

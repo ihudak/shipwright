@@ -422,6 +422,46 @@ _id_mem() {
     else printf "%dm", m / 1048576 }' 2>/dev/null
 }
 
+# _id_platform: "macOS 15.4 arm64", "Ubuntu 24.04 x86_64" — the OS and CPU architecture this
+# session runs on: the host's on the host, the container's own in a container. The OS comes
+# from the macOS version file or /etc/os-release, read without a fork, else from uname -s; the
+# architecture from uname -m, aarch64 drawn as arm64 and amd64 as x86_64. A value of any other
+# shape drops out, so does the whole part where neither is known.
+_id_platform() {
+  local os="" ver="" arch="" k v plist="${_sl_root}/System/Library/CoreServices/SystemVersion.plist"
+  local osr="${_sl_root}/etc/os-release" name="" vid="" want=0
+  if [ -r "$plist" ]; then
+    os="macOS"
+    while IFS= read -r v; do
+      if [ "$want" = 1 ]; then v="${v#*<string>}"; ver="${v%%</string>*}"; break; fi
+      case "$v" in *"<key>ProductVersion</key>"*) want=1 ;; esac
+    done 2>/dev/null < "$plist"
+  elif [ -r "$osr" ]; then
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+      v="${v#\"}"; v="${v%\"}"; v="${v#\'}"; v="${v%\'}"
+      case "$k" in NAME) name="$v" ;; VERSION_ID) vid="$v" ;; esac
+    done 2>/dev/null < "$osr"
+    name="${name% GNU/Linux}"; name="${name% Linux}"
+    os="$name"; ver="$vid"
+  fi
+  if [ -z "$os" ]; then
+    v=$(uname -s 2>/dev/null)
+    case "$v" in Darwin) os="macOS" ;; *) [[ "$v" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]] && os="$v" ;; esac
+  fi
+  _id_clean os "$os"; _id_clean ver "$ver"
+  [[ "$os" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._/-]{0,31}$ ]] || os=""
+  [[ "$ver" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,15}$ ]] || ver=""
+  [ -n "$os" ] || ver=""
+  arch=$(uname -m 2>/dev/null)
+  case "$arch" in aarch64|arm64) arch="arm64" ;; amd64|x86_64) arch="x86_64" ;; esac
+  [[ "$arch" =~ ^[A-Za-z0-9_]{1,16}$ ]] || arch=""
+  v="${os}${ver:+ $ver}"; v="${v}${arch:+${v:+ }$arch}"
+  printf '%s' "$v"
+}
+_id_plat=$(_id_platform)
+_id_plat_part=""
+[ -n "$_id_plat" ] && _id_plat_part=" $(dim)$(rgb 140 140 140)· ${_id_plat}$(reset)"
+
 # machine: the host falls back from hostname to uname; a container knows only AI_MACHINE_NAME
 _id_clean _id_mname "${AI_MACHINE_NAME:-}"; _id_mname="${_id_mname%%.*}"
 if [ -z "$_id_mname" ] && [ "$_id_kind" = host ]; then
@@ -431,7 +471,7 @@ fi
 _id_machine_seg=""
 if [ -n "$_id_mname" ]; then
   _id_machine_seg="🖥 ${_id_mname}"
-  [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)"
+  [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)${_id_plat_part}"
 fi
 
 # container: name, engine version, mode, then the cgroup limits
@@ -455,6 +495,7 @@ if [ "$_id_kind" != host ]; then
   esac
   _id_cpu=$(_id_cpus); [ -n "$_id_cpu" ] && _id_container_seg="${_id_container_seg} ${_id_cpu}"
   _id_memv=$(_id_mem); [ -n "$_id_memv" ] && _id_container_seg="${_id_container_seg} ${_id_memv}"
+  _id_container_seg="${_id_container_seg}${_id_plat_part}"
 fi
 
 # account: a route variable overrides the profile, providers first
