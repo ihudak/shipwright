@@ -582,8 +582,9 @@ refuses, exit 3, file, the first whose entry is no regular file's blob -- a symb
 name, a tree's or a submodule's (not-regular) --, whose blob cat-file -s sizes above 1 MiB (too-large), whatever the
 sum, or whose size takes the sum of the files' sizes above 16 MiB (too-large-total). It then reads each blob, in
 --path's order, and refuses, exit 3, file, the first whose bytes are not strict UTF-8 (not-utf8) or hold a C0 control
-character other than TAB, LF and CR, DEL, or a C1 control, U+0080 to U+009F (control) -- U+2028, U+2029 and the
-bidirectional controls are a page's content, not the file's shape, and stay as the drafts hold them -- or, exit 3,
+character other than TAB and LF, a CR not before its \n, which ends a line for CommonMark and never for this outline,
+DEL, or a C1 control, U+0080 to U+009F (control) -- a CR before its \n, U+2028, U+2029 and the bidirectional controls
+are a page's content, not the file's shape, and stay as the drafts hold them -- or, exit 3,
 outline, the first out of release-notes' outline, the release-note-types reference's section 1, of three levels -- a
 version's # heading, a section's ## heading and a draft's ### title. It reads each file one line at a time, its lines
 split on \n alone, a CR ending one only before its \n. It holds each file's bytes and, once for each version heading the
@@ -601,9 +602,10 @@ and refused where it holds none, whatever line closes it. Any other line there, 
 most three spaces, one of CommonMark 0.31.2's raw HTML blocks of another kind opens a block of text: type 1, <pre,
 <script, <style or <textarea, in any letter case, then a space, a tab, > or the line's end; 3, <?; 4, <! and an ASCII
 letter; 5, <![CDATA[; 6, < or </ and one of the spec's block tag names, RN_HTML_NAMES, in any letter case, then a space,
-a tab, the line's end, > or />; and 7, a whole open tag not named pre, script, style or textarea, or a whole closing
-tag, alone on the line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread
-(_rd_para). Types 1 and 3 to 5 run to the line holding </pre>, </script>, </style> or </textarea>, in any letter case,
+a tab, the line's end, > or />; and 7, a whole open or closing tag, of any name -- an open tag of type 1's names
+among them, which the spec's text excludes and markdown-it-py does not, so the outline fails closed --, alone on the
+line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread (_rd_para). Types 1
+and 3 to 5 run to the line holding </pre>, </script>, </style> or </textarea>, in any letter case,
 ?>, > or ]]>, their first where it holds it, or to the file's end; types 6 and 7 to the line before the next blank one,
 or the file's end. No line inside a fence is a heading, a scope comment or a marker; none inside a comment opens a
 fence, another comment or a block; and none inside a block opens a fence or another block. Line 1, where it opens `#
@@ -1042,9 +1044,10 @@ RN_COMMENT_RE = re.compile(" {0,3}<!--")  # any HTML comment's first line, past 
 # 1 and 3 to 6, in the spec's order: each one's start condition, matched from a line's start past at most three spaces,
 # any letter case an ASCII one alone, and its end condition, searched on each of the block's lines from its first,
 # that line its last -- None for type 6, which ends at the line before a blank one. RN_HTML_TAG_RE is type 7's start,
-# matched whole: a whole open tag, its name group 1, which is none of type 1's four, or a whole closing tag, of any
-# name, alone on its line; it ends as type 6 does, and opens only where no paragraph is open (_rd_para), since type 7
-# cannot interrupt one.
+# matched whole: a whole open or closing tag, of any name, alone on its line -- the spec's text excludes an open tag of
+# type 1's four names, <pre/> say, which markdown-it-py reads as a block, so where the two disagree this reads one,
+# failing closed; it ends as type 6 does, and opens only where no paragraph is open (_rd_para), since type 7 cannot
+# interrupt one.
 RN_HTML_NAMES = (
     "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
     "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
@@ -1060,7 +1063,7 @@ RN_HTML_STARTS = (
     (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>")),
     (re.compile(r" {0,3}</?(?:%s)(?:[ \t]|/?>|$)" % "|".join(RN_HTML_NAMES), re.I | re.A), None))
 RN_HTML_TAG_RE = re.compile(
-    r" {0,3}(?:<([A-Za-z][A-Za-z0-9-]*)(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*"
+    r" {0,3}(?:<[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*"
     r"""(?:[ \t]*=[ \t]*(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*"))?)*[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*""")
 # What _rd_para reads, each matched whole but RN_INDENTED_RE: a thematic break; a setext underline; a line indented
 # four columns or more, four spaces or a tab past at most three; and a line of list item and block quote markers
@@ -1069,10 +1072,12 @@ RN_BREAK_RE = re.compile(r" {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*)
 RN_SETEXT_RE = re.compile(r" {0,3}(?:=+|-+)[ \t]*")
 RN_INDENTED_RE = re.compile(r"(?: {4}| {0,3}\t)")
 RN_MARKERS_RE = re.compile(r" {0,3}(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$))+")
-# A drafts file's control characters, refused (control): C0 but TAB, LF and CR, DEL, and C1 -- U+0080 to U+009F, which
-# UTF-8 writes as \xc2 and one of \x80 to \x9f. The line and paragraph separators and the bidirectional controls are a
-# page's content, not the file's shape, and are left as the drafts hold them.
-RN_CONTROL_RE = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\xc2[\x80-\x9f]")
+# A drafts file's control characters, refused (control): C0 but TAB and LF, a CR not before its \n -- a line ending
+# CommonMark reads and the outline, which splits lines on \n alone, does not, so a heading or a fence's line after one
+# would be read as text --, DEL, and C1 -- U+0080 to U+009F, which UTF-8 writes as \xc2 and one of \x80 to \x9f. A CR
+# before its \n, the line and paragraph separators and the bidirectional controls are a page's content, not the file's
+# shape, and are left as the drafts hold them.
+RN_CONTROL_RE = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|\r(?!\n)|\xc2[\x80-\x9f]")
 RN_HEADING_RE = re.compile(r" {0,3}(#{1,6})(?:[ \t]|$)")  # a heading's line, matched from its start: its #s
 RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: its run, then its info string
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
@@ -6246,8 +6251,7 @@ def _rd_tag(n, text, state):
             if end is None or not end.search(text):
                 state[2] = (end, n)
             return "text"
-    tag = None if para else RN_HTML_TAG_RE.fullmatch(text)
-    if tag and (tag.group(1) or "").lower() not in RN_HTML_RAW:
+    if not para and RN_HTML_TAG_RE.fullmatch(text):
         state[2] = (None, n)
         return "text"
     state[3] = _rd_para(text, para)
@@ -15909,15 +15913,16 @@ def case_release_drafts_html_block(tmp):
     """Batch 3's final review, part 2: in a section, a raw HTML block of CommonMark 0.31.2 other than a comment is
     exit 3, outline, html, at its first line, for the listing, --title and the body call alike, nothing written, where
     a heading falls inside it -- type 1 to its </pre>, in any letter case, 3 to its ?>, 4 to its >, 5 to its ]]>,
-    across blank lines, and 6 and 7 to the line before a blank one, type 7 after a fence's closing line too -- since
+    across blank lines, and 6 and 7 to the line before a blank one, type 7 after a fence's closing line too, and
+    opened by a whole open tag of type 1's names, <pre/> or <script/>, which markdown-it-py reads as a block -- since
     CommonMark reads the heading as the block's text and the outline would split a version, or a section, at it;
     where a scope comment's or a marker's first line falls inside it, since CommonMark reads that as the block's text
     too, and the marker would leave the block's end off the page; and where a type 1, 3, 4 or 5 block is open at the
     file's end, which would run on into the page after it, the next section's heading among it. Unreleased's part is
     held to it too. A block holding none of those is draft text, on the page byte for byte: one across a blank line,
     one holding # lines that are no heading, one closed on its first line, before a heading, and one a blank line
-    ends, before a version's heading. A whole tag alone after a paragraph's line opens no block, nor does a whole open
-    tag of type 1's names, <pre/>, though a closing one, </pre>, does; and no fence opens inside a block."""
+    ends, before a version's heading. A whole tag alone after a paragraph's line opens no block, and no fence opens
+    inside a block."""
     for i, (data, line) in enumerate((
             ("<pre>\n# 2.0\n\n## Fixes\n\nhidden\n</pre>\n", 7),
             ("Text.\n\n<PRE class=\"x\">\n## Feature updates\n</Pre>\n", 9),
@@ -15928,6 +15933,8 @@ def case_release_drafts_html_block(tmp):
             ("   </Details>\n### A title\n", 7),
             ("<custom-tag>\n# 2.0\n## Fixes\nhidden\n</custom-tag>\n", 7),
             ("</pre>\n### A title\n", 7),
+            ("<pre/>\n### Kept\n", 7),
+            ("<script/>\n# 2.0\n\n## Fixes\n\nx\n", 7),
             ("```\ncode\n```\n<custom-tag data-x='1'/>\n### A title\n", 10),
             ("<pre>\n" + RD_SUPERSEDED + "old\n</pre>\n\n" + _scope_line("PRD-1") + "new\n", 7),
             ("<div>\n" + _scope_line("PRD-1") + "Fixed a.\n", 7),
@@ -15938,7 +15945,7 @@ def case_release_drafts_html_block(tmp):
                               name="specs-html-unreleased")
     _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": 7, "reason": "html"})
     draft = ("<details>\n<summary>More</summary>\n\nText.\n\n</details>\n\n<pre>\n#include <stdio.h>\n#!/bin/sh\n\n"
-             "</pre>\n\n<!DOCTYPE html>\n<script>a()</script>\n### A title\n\nFixed a\n<span>\n### Next\n\n<pre/>\n"
+             "</pre>\n\n<!DOCTYPE html>\n<script>a()</script>\n### A title\n\nFixed a\n<span>\n### Next\n\n"
              "### Kept\n\n<div>\n```\n</div>\n\n<details>\n\n```sh\n# a shell comment\n```\n\n</details>\n")
     specs, oid = _drafts_repo(tmp, {RD_A: RD_TITLE + "\n# 1.0\n\n## Fixes\n\n" + _scope_line("PRD-1") + draft
                                     + "\n<div>\n\n# 2.0\n\n## Fixes\n\nb\n"}, name="specs-html-kept")
@@ -15952,8 +15959,9 @@ def case_release_drafts_html_block(tmp):
 def case_release_drafts_file_refused(tmp):
     """F6-D4, R13: a file over 1 MiB, sized by cat-file -s and never read, one not UTF-8, a symbolic link's blob, a
     tree and a submodule's entry each give exit 3, file, nothing written; a file of exactly 1 MiB is read. A file
-    holding NUL, another C0 control but TAB, LF and CR, DEL or a C1 control is control, and one holding TAB, CR,
-    U+2028 and a bidirectional control is read; one both not UTF-8 and holding NUL is not-utf8, the decode tested
+    holding NUL, another C0 control but TAB and LF, a CR not before its \\n, at the file's end too, DEL or a C1 control
+    is control, and one holding TAB, U+2028 and a bidirectional control, each of its lines ending in a CR and its \\n,
+    is read, its body byte for byte; one both not UTF-8 and holding NUL is not-utf8, the decode tested
     first. The files' sizes, summed from cat-file -s before any blob is read, above DRAFTS_TOTAL_CAP are
     too-large-total, at the first path whose size takes the sum past it -- an entry or a size refused before any
     file's bytes, so a file not UTF-8 earlier in --path's order is not the one named -- save that a file whose own
@@ -15965,8 +15973,10 @@ def case_release_drafts_file_refused(tmp):
     both = "specifications/C-both/release-notes.md"
     controls = {"specifications/C%d/release-notes.md" % i: head + b"Fixed" + c + b".\n"
                 for i, c in enumerate((b"\x00", b"\x01", b"\x0b", b"\x1b", b"\x7f", "\u0085".encode("utf-8"),
-                                       "\u009f".encode("utf-8")))}
-    fine, fine_data = "specifications/C-fine/release-notes.md", head + "Fixed\ta\rb \u2028 \u202e.\r\n".encode("utf-8")
+                                       "\u009f".encode("utf-8"), b"\r"))}
+    controls["specifications/C-cr-end/release-notes.md"] = head + b"Fixed.\r"
+    fine_draft = "Fixed\ta \u2028 \u202e.\r\n\r\nMore.\r\n".encode("utf-8")
+    fine, fine_data = "specifications/C-fine/release-notes.md", head.replace(b"\n", b"\r\n") + fine_draft
     specs, oid = _src(tmp, dict({RD_A: head + b"x" * (DRAFTS_FILE_CAP - len(head)) + b"\n",
                                  RD_B: head + b"Fixed \xff.\n", RD_C: "../PRD-1/release-notes.md",
                                  tree + "/x": b"x\n", exact: head + b"x" * (DRAFTS_FILE_CAP - len(head) - 1) + b"\n",
@@ -15988,7 +15998,8 @@ def case_release_drafts_file_refused(tmp):
         refused([path], path, reason)
     for path in controls:
         refused([path], path, "control")
-    _eq(_drafts_ok(specs, oid, fine)["versions"], [{"heading": "1.0", "files": [fine]}], "TAB, CR, U+2028 and a bidi")
+    _eq(_drafts_ok(specs, oid, fine)["versions"], [{"heading": "1.0", "files": [fine]}], "TAB, U+2028, a bidi, CRLF")
+    _eq(_drafts_body(tmp, specs, oid, fine)[1], b"## Fixes\n\n" + fine_draft, "a CRLF file's body, byte for byte")
     sizes = [len(head + b"Fixed \xff.\n"), len(head) + len(b"Fixed\x00.\n")]
     calls, real = [], _git
 
