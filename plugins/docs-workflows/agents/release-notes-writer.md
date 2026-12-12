@@ -242,7 +242,7 @@ Return YAML exactly as defined in `${CLAUDE_PLUGIN_ROOT}/references/handoff/rele
   feature-flag name, an internal component, service or team name, a person's name, or a marketing
   superlative.
 - NEVER write or modify files. This agent renders; the command writes.
-- NEVER include an identifier (e.g. `PRODUCT-1234`, `[[KEY]]`, or a browse URL)
+- NEVER include an identifier (e.g. `ACME-1234`, `[[KEY]]`, or a browse URL)
   anywhere in `category_label`, `feature_title`, `prose`, or `combined_rendered`. The draft is
   published wherever release notes are published; whoever publishes it adds any identifiers their publishing process needs.
 - NEVER include a Bitbucket/GitHub/GitLab PR URL or PR number in any output field.

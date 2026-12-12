@@ -636,19 +636,19 @@ follows these steps:
 
 **Why this is a resolution and not an extraction.** Every candidate is a key the
 run *already holds*, so nothing in the branch name can become a key — slug text
-included. `spec/PRODUCT-1234-2fa-rollout` on a run keyed `PRODUCT-1234` resolves to
-`PRODUCT-1234`, because `2fa-rollout` was never a key and so was never a candidate.
+included. `spec/ACME-1234-2fa-rollout` on a run keyed `ACME-1234` resolves to
+`ACME-1234`, because `2fa-rollout` was never a key and so was never a candidate.
 A regex over free text has no such anchor, and both plausible ones fail: the narrow
 `[A-Z][A-Z0-9_]*-[0-9]+` reads `EPIC-008` out of `ard/EPIC-008-01-<slug>` and sends
 a resumed slice run to B4 to duplicate its own branch, while the obvious widening to
-`[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `PRODUCT-1234-2` out of that same
-`spec/PRODUCT-1234-2fa-rollout` — a slug beginning with a digit captured as a key
+`[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `ACME-1234-2` out of that same
+`spec/ACME-1234-2fa-rollout` — a slug beginning with a digit captured as a key
 segment. Step 2's required separator forecloses that second failure even for a run
-that genuinely holds `PRODUCT-1234-2`: there `PRODUCT-1234-2` is followed by `f`,
-not by `-` or `_`, so it is not a candidate, and `PRODUCT-1234` still is.
+that genuinely holds `ACME-1234-2`: there `ACME-1234-2` is followed by `f`,
+not by `-` or `_`, so it is not a candidate, and `ACME-1234` still is.
 
 **A two-segment key resolves exactly as it did before.** For a run keyed
-`PRODUCT-1234`, `prd/PRODUCT-1234-<slug>` was extracted as `PRODUCT-1234` and is the
+`ACME-1234`, `prd/ACME-1234-<slug>` was extracted as `ACME-1234` and is the
 single candidate here; a branch named for some other key matched nothing then and
 has no candidate now. The rule never asks how many segments a key carries, which is
 why a three-segment slice key needs no special case — `addressing.md` §1's
