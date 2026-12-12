@@ -949,6 +949,8 @@ choices: ["True (you'll be prompted for how you know)", "Not true (you'll be pro
 
 **Rejected.** A read of the decision record, for class 1, which covers one class and only where an ARD states the page's very reason (*assumption*: rare; F8-D3 records it). A second walkthrough as another role, for class 4, which changes EC §4's one-role shape (EC:75). A whole-page attestation, today's route by hand under another name.
 
+*Amended 2026-12-12 by the controller's ruling R-l on Task 4.5's report, its concern 2: a claim no step can observe whose reason fits none of WC Method step 5's five bullets — a command run in a terminal and what it prints or does, or a file's content — takes `off-screen`, since the walk observes only what the five verbs reach on the product's screens, so anything else happens away from them. Such a claim is attested, which keeps the premise of the plan's R19, whose rate counted F8-D3's `unclassed` entries as attestable. A claim another role's walk, or in `extend` a precondition, would let a step observe still takes `other-role` or `precondition`, whatever else its reason fits, and is never attested.*
+
 **F8-D2. Where attested answers are kept, and how they persist.** In the walkthrough, under a new top-level key, `attestations:`, a block sequence. Each entry opens `- n: <number>`, numbered from 1 in the order written, and holds `claim` (the quote as first written), `class`, `why` (the composer's reason) and, once answered, `result:` — `{ outcome: attested, basis: "…" }`, `{ outcome: differs, observed: "…" }` or `{ outcome: blocked, note: "…" }`.
 
 Entries persist as steps do:
