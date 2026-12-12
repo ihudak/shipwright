@@ -5,6 +5,44 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.6] — 2026-12-12
+
+B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail, and no later step claims to meet a missing `python3`. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages say so now, and no page tells you a run without `python3` stops later with a named stop.
+
+### Fixed
+
+- **Every command's *Ending early*.** `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec`, `/epics`, `/harvest-decisions`, `/promote-decisions`, `/prd-proposal`, `/brd-proposal`, `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package` and `/brd-reconcile` each say a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail, takes none. `/prd-ground`'s three lists of exceptions name it. `/epics`' invariant excepts it from "`commit-artifacts` as the run's last action".
+- **A missing `python3` no later step can meet.** "A missing `python3` included", "no `python3`" and "where `python3` did not run" are gone from later scripts' failure lists in `/prd-proposal`, `/brd-proposal`, `/brd-split`, `/brd-reconcile` and `/prd-ground`, and from `references/proposal-format.md`. Where such a clause carried an instruction, it now names what can still happen, 128 or more where a signal killed `python3`.
+- **`/brd-split`'s row script.** An exit 1, a traceback in the plugin's own script, now has an outcome wherever the script runs: `emit-block`, then the `BRD_SPLIT_ROWS_SCRIPT` stop. Phase 0 step 9 keeps its own rule for exit 2 and meets every other exit as *The row script* says.
+- **Pages.**
+  - The *What it needs* entries of `/prd-proposal`, `/brd-proposal`, `/brd-reconcile`, `/brd-package` and `/prd-ground` now say a run without `python3` stops at its start, having written nothing, where they named a later stop.
+  - The stop paragraphs, the *Session cost* page and the *Resume and checkpoints* page name the start stop.
+  - Fourteen See-also bullets said "the bookkeeping every run emits". They now say what a finished run, a stopped one, a taken-over one and that start each write.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.5] — 2026-12-12
+
+One of the six bugs TAIL-G1's census found, fixed under DOC-D-G1 batch 3, with the same doubled text in `/create-prd` and `/idea`, and, in all three, a contradiction beside it about an `@<path>` address. **What changes for you.** `/brd-intake`, `/create-prd` and `/idea` each create the folder their address names where none exists. Given an `@<path>` address naming a folder that stood in your specs checkout when the run began, but that the specs-repo preflight then switched off the checkout — the folder was on the branch you stood on and not on the one the preflight moved to — each now stops before anything is written, naming the address, the branch it was read on and the branch the run now stands on. Phase 0 already said so where it read the address, but the step that resolves it read the folder as not there yet, a new one to create, so a run could have made a second folder for the same key. A key you typed as a folder's whole name, or behind a prefix of another kind, where it names no folder, stops exactly as before; each command's text now states that stop once, in the step that takes it.
+
+### Fixed
+
+- **`commands/brd-intake.md` Phase 0**: step 1 and step 7 each stated the stop on a whole folder name, or a key behind a prefix other than `BRD-`, that resolution finds `absent`, and neither said which step takes it. Step 7, where the address is resolved, takes it and states it; step 1 now cites it as step 7's `absent` stop. And step 1's paragraph on an `@<path>` address said that a directory the preflight has since switched away stops the run, while step 7 stopped on `absent` only for those two key forms and otherwise began a brand-new BRD: step 7 now names that address too, and step 1 cites its stop.
+- **`commands/create-prd.md` Phase 0**: the same two statements, in step 1 and step 5, and the same `@<path>` sentence against step 5's `absent`. Step 5, where the address is resolved, takes and states the stop for all three inputs, and step 1 cites it twice. Step 1's route detection, which said that what step 5 does with an address resolving to nothing is not a stop, now says it is not a stop but on the inputs that stop names.
+- **`commands/idea.md` Phase 0 step 1**: the same two statements, in the paragraph reading the key and in the one resolving the folder, and the same `@<path>` sentence. The resolving paragraph, which runs after the preflight, takes and states the stop for all three inputs; the other two cite it. Its note on what the preflight runs ahead of, which called a whole name the one input read from the folder before the preflight, now names the `@<path>` address as the second, kept safe by that same stop.
+
+Needs nothing from the other plugins' releases.
+
+## [3.99.4] — 2026-12-11
+
+B78, its share in this plugin, released with `workflows-core` 1.110.1. **What changes for you.** Wording only: what `/brd-split`, `/brd-interview`, `/brd-package`, `/prd-ground` and `/epics`, and fourteen command pages, say about things `workflows-core` 1.110.1's phase handoff and branch check now do. This release's coupling bullet is in `.claude/rules/plugin-updates-coupling.md`.
+
+### Fixed
+
+- **A handoff with nothing to commit can now open a pull request.** `/brd-split` (its no-op, its reconcile path and its merge-clause note, and its page in two places), `/brd-interview` (its no-new-round handoff and its merge-clause note), `/brd-package` and `/prd-ground` said such a handoff opens none save where it re-publishes a reused branch; each now names too the pull request the handoff opens for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push (`workflows-core:phase-handoff` §2.6, *A reused branch with no pull request*), and `/brd-package` and `/prd-ground` that it, like a re-publish, carries only commits already made, never the files on disk.
+- **`/epics` Phase 2.6's note on an untracked copy** said `require-on-main`'s row A line tells you to remove or commit it; from `workflows-core` 1.110.1 that line offers removal only where the copy's bytes are the default branch's own, and says to commit it otherwise.
+- **The open-branch question's *Stop*, on fourteen command pages** — `/idea`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/epics`, `/prd-ground`, `/prd-proposal`, `/brd-intake`, `/brd-split`, `/brd-interview`, `/brd-package`, `/brd-reconcile` and `/brd-proposal` — waited until the branch's pull request is merged; each now adds that it is opened first where it has none.
+
 ## [3.99.3] — 2026-12-10
 
 B76, its share in this plugin. **What changes for you.** Nothing a run does: `/idea`'s Phase 6 now says what `workflows-core`'s `cost-emission` §8 already did with the cost entry of a run that wrote `idea.md` while carrying `specs_git: misrooted` — a `$SPECS_PATH` below its repository's top level, say — which is reported in the run's output, never filed on the keyed tier.

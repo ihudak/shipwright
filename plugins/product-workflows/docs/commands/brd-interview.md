@@ -284,8 +284,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   default branch in, where this run builds on that branch — its own `brd/` branch, or an earlier
   phase's open branch it stacks on — or switch to the default branch, where it does not. Where the
   `brd/` branch this run's handoff would reuse is open and has changed something under that folder,
-  it asks first whether to switch to that branch and continue there, or stop until its pull request
-  is merged, or closed and the branch deleted.
+  it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **`/prd-ground`'s findings already merged to the specs repo's default branch.** `require-on-main`
   runs against `grounding/code-grounding.md` before anything else is read; an unmerged grounding pull
   request stops the run naming the branch/PR state. On a slice, findings written and never handed
@@ -887,5 +886,4 @@ Beside every list the run names each requirement defect left waiting on an open 
   resolution this command uses.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one another session took over, nothing more, or one stopped at its start where `python3` cannot run the specs-repository script, nothing.

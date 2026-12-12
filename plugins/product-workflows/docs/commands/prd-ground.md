@@ -194,8 +194,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   this run builds on that branch — its own branch (`brd/` on the BRD route, `prd/` on the idea
   route), or an earlier phase's open branch it stacks on — or switch to the default branch, where
   it does not. Where the branch this run's handoff would reuse is open and has changed something
-  under that folder, it asks first whether to switch to that branch and continue there, or stop
-  until its pull request is merged, or closed and the branch deleted.
+  under that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **`$REPOS_PATH`** — required, on either route, unless `--repos-path` names it; resolved as one
   directory or a colon-separated list. No resolvable entry stops the run naming `REPOS_PATH`.
 - **`$DOCS_PATH`** (optional, default `/workspace/docs`) — documentation grounding, resolved once
@@ -208,9 +207,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   the run's folder ([Stopping and resuming](#stopping-and-resuming)); `scripts/evidence-check.py`,
   which checks every place a finding cites before Phase 8 writes it; and, on the BRD route,
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
-  Without it Phase 1 skips every clone whose call fails, the run goes on without a folder after one
-  `NOTE:` line and cannot be resumed, the findings are written with no citation checked, and the
-  ledger's column is left as it stood, the final report saying both.
+  Without it the run stops at its start, having written nothing, before any of the four runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
   `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat`, and a line-count check on anything
   `status --porcelain` reports, **before any finding is written**. Any non-empty content diff stops
@@ -696,7 +693,7 @@ baseline finding the run writes per repository is `CONFIRMED` too, and is not on
 
 ## What it offers next
 
-Phase 10's offer depends on the route, and nothing is run for you. An offer marked *after the merge* says what has to reach the specs repo's default branch first, worded for how this run's handoff ended. A run that stops before it writes findings makes no offer beyond the stop's own remedy. A stop or *Cancel* still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no resume pointer — and with no session maintenance or feedback either, save after a stop in Phase 3, 5 or 7, which runs both. Two stops run none of this: `PRD_GROUND_TYPED_ONLY`, where the model started the command and nobody elected a run, and `PRD_GROUND_RUN_TAKEN_OVER`, where another session has taken the run over ([Stopping and resuming](#stopping-and-resuming)). A stop taken once the run's folder is open also prints, after its own message, a `Run folder kept:` line, save the two that section names. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+Phase 10's offer depends on the route, and nothing is run for you. An offer marked *after the merge* says what has to reach the specs repo's default branch first, worded for how this run's handoff ended. A run that stops before it writes findings makes no offer beyond the stop's own remedy. A stop or *Cancel* still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no resume pointer — and with no session maintenance or feedback either, save after a stop in Phase 3, 5 or 7, which runs both. These stops run none of this: `PRD_GROUND_TYPED_ONLY`, where the model started the command and nobody elected a run, `PRD_GROUND_RUN_TAKEN_OVER`, where another session has taken the run over ([Stopping and resuming](#stopping-and-resuming)), and a stop at the run's start where `python3` cannot run the specs-repository script. A stop taken once the run's folder is open also prints, after its own message, a `Run folder kept:` line, save the two that section names. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 **On the idea route:**
 
@@ -774,5 +771,4 @@ A session can end in the middle of a run — a crash, a container restart, usage
 - [Agents](../reference/agents.md) — the full contracts for `docs-grounder`, `code-grounder`,
   `design-grounder`, and `grounding-verifier`.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 11
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 11 bookkeeping a finished run emits, of which a stopped one writes the cost entry, and the feedback too after a stop in Phase 3, 5 or 7, while `PRD_GROUND_TYPED_ONLY` and one stopped at its start where `python3` cannot run the specs-repository script write nothing, and one another session took over, nothing more.

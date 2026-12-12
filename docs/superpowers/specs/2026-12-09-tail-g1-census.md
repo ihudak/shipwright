@@ -823,3 +823,11 @@ Each is written as found, for the maintainer; none is fixed here.
    - every `/diagnose-session` (diagnose-session.md:78).
 
    `cost-emission` §8 files each below its tier 1: on tier 2's documentation branch, in §9's pending file, or report-only. Task 6's `cost` input, and `cost-defer`'s, must take `folder: null`, as the plan's common keys allow.
+
+## After B78 — a start `python3` cannot run
+
+B78 (`8f9de219c`), merged after every commit this census measured, added one stop to every command that runs the specs-git `start`: where `python3` cannot run `specs-git.py` there, the run stops, having written nothing, and takes no tail and no `end`. It is one class row, measured at `8f9de219c` and written once for all 38 commands, outside the 145 rows *Result* draws from and outside its counts, which stand as measured. Its profile, `none`, is in the set already, and since the route calls no `end`, `end --profile` never checks it.
+
+| Command | Route — its stops | Members, in order | Own actions, and between which members | Profile | Where |
+|---|---|---|---|---|---|
+| every command that runs the specs-git `start` — the 38 files under `plugins/*/commands/` whose text holds `specs-git", args: "start"` or `specs-repo-git specs-preflight` | a start `python3` cannot run: the `start` call exits with no JSON on an exit other than 2, and not because the harness stopped it at its timeout — 127, `python3` not found; 126, found and not executable; 1, failed before the script could report; 128 or more, killed by a signal; any other, an exit the script never makes | — | the `Specs preflight: NOT RUN (specs-git.py exited <N>: <reason>) — this run stops here, having written nothing; …` line, the run's last output | `none` | specs-git/SKILL.md:54–58 (*Where python3 cannot run the script*); specs-repo-git.md:68 (§1 rule 5), 795 (§4) |

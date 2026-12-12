@@ -231,7 +231,7 @@ allocated ledger satisfies the front of two of them and only one is the run the 
 - **The no-op** — no row `unallocated`, no child standing empty, no child out of step with the
   parent's ledger, and no re-cuttable row: the run skips straight from Phase 0 to Phase 6, which
   reports nothing to commit — unless its branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which
-  it pushes then. A child is **in step** where its `brd-link.md` `claims:`, the rows of
+  it pushes then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when Phase 6 opens one. A child is **in step** where its `brd-link.md` `claims:`, the rows of
   its `brd/brd-inventory.md`, and the parent's rows reading `covered-by: <that child>` name the same
   `[BR#n]` ids — the same test [`/prd-ground`](prd-ground.md) applies before grounding a slice. A
   child missing its inventory or ledger, or holding a ledger, an inventory or a `claims:` list the
@@ -310,8 +310,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or switch
   to the default branch, where it does not. Where the `brd/` branch this run's handoff would reuse
   is open and has changed something under that folder, it asks first whether to switch to that
-  branch and continue there, or stop until its pull request is merged, or closed and the branch
-  deleted.
+  branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **On a slice: `/prd-ground`'s findings already merged to the specs repo's default branch.**
   `split_mode: allocate-only` only — a root is never ground, so this gate and the next two do not
   run there at all; a root's own inventory-only check is stated separately below. Phase 0 gates
@@ -500,7 +499,7 @@ In `allocate-only` mode the run writes exactly the two files above, `coverage-le
 
 Behind Phase 6's consent choice, these are committed, pushed, and a pull request opened against
 the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix — skipped
-with a "nothing to commit" report on the no-op path, and on a reconcile-path run that reconciled nothing and kept every empty child unchanged — unless the branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which is pushed then.
+with a "nothing to commit" report on the no-op path, and on a reconcile-path run that reconciled nothing and kept every empty child unchanged — unless the branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which is pushed then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when one is opened.
 
 ## Gates
 
@@ -647,7 +646,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   row, in which case it is the sibling re-cut. A **bare** re-run builds no candidate set at all,
   so with no child standing empty or out of step it reports the ledger line and stops.
 
-A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## Example
 
@@ -744,5 +743,4 @@ Phase 7's offer depends on the mode. An offer marked *after the merge* says what
   which this command's Phase 0 gate depends on.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

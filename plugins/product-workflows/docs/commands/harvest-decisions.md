@@ -16,7 +16,7 @@ The Product Architect, whenever ARDs have merged since the last harvest — [`/c
 
 ## How it runs
 
-Every step is the command or its bundled script: no agent, no model. A dotted edge stops the run, and a stopped run still takes Phase 4's terminal commit: it commits what an earlier run left in the specs repository, never a harvested record, and prints its `Specs repo:` line.
+Every step is the command or its bundled script: no agent, no model. A dotted edge stops the run, and a stopped run still takes Phase 4's terminal commit: it commits what an earlier run left in the specs repository, never a harvested record, and prints its `Specs repo:` line. A stop at the run's start where `python3` cannot run the specs-repository script makes no commit.
 
 ```mermaid
 flowchart TD
