@@ -10,7 +10,7 @@ This file holds parts `core` and `resume-pointer`.
 
 Every rule name in `session-hygiene`, with the part that holds it; `core` comes with every part. Load a part with `Skill(skill: "workflows-core:reference", args: "session-hygiene <part>")`, unless it is already in this conversation word for word.
 
-- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
+- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
 - `§1` → `resume-pointer`
 - `Location` → `resume-pointer`
 - `Skipped` → `resume-pointer`
@@ -45,7 +45,7 @@ on the environment it recorded there, and it stops the run on a mismatch. §7 is
 compares every run's environment with the line the run's preflight printed, before the run writes,
 and asks nothing.
 
-## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs, save one carrying `specs_git: misrooted`)
+## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)
 
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step
@@ -96,7 +96,7 @@ command rather than writing one.
 3. `$SPECS_PATH` not writable → skip the file; the suggestion still fires with a one-line
    `⚠ could not persist a resume pointer — set $SPECS_PATH`.
 
-`resume.md` is a **"last known position" pointer, OVERWRITTEN each run** (NOT an append
+`resume.md` is a **"last known position" pointer, OVERWRITTEN by each run that writes it** (NOT an append
 log). It is intentionally tiny — one line per item, and an item leaves it once it is settled:
 
 ```markdown
@@ -110,7 +110,7 @@ log). It is intentionally tiny — one line per item, and an item leaves it once
 ```
 
 **Read the pointer you overwrite first.** It is the one `resume.md` its folder holds, written by
-every run of every Epic and every role under that folder, so an item it carries may be another
+each run that writes one, of every Epic and every role under that folder, so an item it carries may be another
 Epic's or another lane's — a pending refine, a PRD update, a re-run, a push, a merge order — that
 the next phase of this run's own lane never needs. The overwrite replaces the position, never an
 open item: each item the old pointer carried — each of its carry-forward items, and each open item

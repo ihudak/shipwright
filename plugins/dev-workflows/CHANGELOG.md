@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.72.21] — 2026-12-12
+
+B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.
+
+### Fixed
+
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.2's `session-hygiene` §1 heading and §5 rule 2 use.
+- **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
+
+Released with `workflows-core` 1.111.2 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.72.20] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages no longer say that such a run still writes its cost entry and commits.

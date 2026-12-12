@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.7] — 2026-12-12
+
+B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.
+
+### Fixed
+
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.2's `session-hygiene` §1 heading and §5 rule 2 use.
+- **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
+- **The same page, *The contract*'s *mode-aware* rule.** It said the mechanism degrades on a run that writes no pointer, for one of two reasons, which neither a stopped run nor a finishing run carrying `specs_git: misrooted` fits. It now names the runs by mode, a direct, doc-edit or pre-PRD run, as `dev-workflows`' page and `session-hygiene` §5 rule 4 do.
+- **`docs/commands/brd-proposal.md`, the stop paragraph.** It said the three ends you choose take "the full session bookkeeping a completed run does". It now says they take the whole emitter tail, as a completed run does, glossed by its five steps, the noun the command's own *Ending early* and the *Resume and checkpoints* page use.
+
+Released with `workflows-core` 1.111.2 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.6] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail, and no later step claims to meet a missing `python3`. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages say so now, and no page tells you a run without `python3` stops later with a named stop.

@@ -30,7 +30,7 @@ and asks nothing.
 <!-- /part -->
 
 <!-- part: resume-pointer -->
-## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs, save one carrying `specs_git: misrooted`)
+## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)
 
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step
@@ -81,7 +81,7 @@ command rather than writing one.
 3. `$SPECS_PATH` not writable → skip the file; the suggestion still fires with a one-line
    `⚠ could not persist a resume pointer — set $SPECS_PATH`.
 
-`resume.md` is a **"last known position" pointer, OVERWRITTEN each run** (NOT an append
+`resume.md` is a **"last known position" pointer, OVERWRITTEN by each run that writes it** (NOT an append
 log). It is intentionally tiny — one line per item, and an item leaves it once it is settled:
 
 ```markdown
@@ -95,7 +95,7 @@ log). It is intentionally tiny — one line per item, and an item leaves it once
 ```
 
 **Read the pointer you overwrite first.** It is the one `resume.md` its folder holds, written by
-every run of every Epic and every role under that folder, so an item it carries may be another
+each run that writes one, of every Epic and every role under that folder, so an item it carries may be another
 Epic's or another lane's — a pending refine, a PRD update, a re-run, a push, a merge order — that
 the next phase of this run's own lane never needs. The overwrite replaces the position, never an
 open item: each item the old pointer carried — each of its carry-forward items, and each open item
@@ -347,9 +347,9 @@ folder, and carries no line there either.
 ## 5. Contract (5 rules)
 
 1. **Guidance-only** — never auto-invokes `/compact`, `/clear`, or `/rename`.
-2. **Prepare-first** — the disk flush (resume pointer) always happens before the run
+2. **Prepare-first** — the disk flush (resume pointer) always happens before a run that writes one
    ends, so acting on the printed suggestion is safe. Prepare is unconditional
-   (PRD-scoped), save on a run carrying `specs_git: misrooted` (§1); only the
+   (PRD-scoped, on a run that takes the whole emitter tail), save on a run carrying `specs_git: misrooted` (§1); only the
    suggestion is adaptive. The canonical terminal order is:
    **deliverable + handoff → feedback → follow-ups → cost → `resume.md` →
    `commit-artifacts` → the run's last printed output**. What binds every

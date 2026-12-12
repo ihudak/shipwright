@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.111.2] — 2026-12-12
+
+B80: `session-hygiene` no longer says every run writes the resume pointer. **What changes for you.** A run that stops before its tail, as one does at a start `python3` cannot run, no longer finds `session-hygiene` saying it writes a resume pointer. Nothing a run does changes: such a run already wrote none, and neither does a stop that takes the refusal tail.
+
+### Fixed
+
+- **`references/session-hygiene.md`.** Four sentences said every run writes the pointer, which is false of a run that stops, save one that ends on an answer taking the whole emitter tail — of a stop that takes no tail, the start `python3` cannot run, which 1.110.1 added, among them, and of one that takes the refusal tail, which writes no `resume.md` either. §1's heading now calls the checkpoint unconditional for PRD-scoped runs "that take the whole emitter tail", the five steps §5 rule 2 names: feedback, follow-ups, cost, `resume.md` and `commit-artifacts`. The line introducing §1's template says `resume.md` is overwritten "by each run that writes it", where it said "each run". *Read the pointer you overwrite first* says the pointer is written "by each run that writes one", where it said "by every run". §5 rule 2 says the flush happens "before a run that writes one ends", and that prepare is unconditional "(PRD-scoped, on a run that takes the whole emitter tail)". The generated `reference-parts/session-hygiene/` files are regenerated to match.
+
+Released with `dev-workflows` 4.72.21 and `product-workflows` 3.99.7 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.111.1] — 2026-12-12
 
 The status line stays quiet where `jq` is missing. **What changes for you.** Nothing you can see: without `jq` the status line still draws only its identity line, and it no longer writes two dozen `jq: command not found` lines to its error output on every render. The status line's script is refreshed at the next session start.
