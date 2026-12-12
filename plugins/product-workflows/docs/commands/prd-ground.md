@@ -207,9 +207,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   the run's folder ([Stopping and resuming](#stopping-and-resuming)); `scripts/evidence-check.py`,
   which checks every place a finding cites before Phase 8 writes it; and, on the BRD route,
   `scripts/ledger-evidence.py`, which writes the coverage ledger's `evidence` column in Phase 8.
-  Without it Phase 1 skips every clone whose call fails, the run goes on without a folder after one
-  `NOTE:` line and cannot be resumed, the findings are written with no citation checked, and the
-  ledger's column is left as it stood, the final report saying both.
+  Without it the run stops at its start, having written nothing, before any of the four runs.
 - **A clean working tree per resolved repository.** The Phase 3 baseline-integrity gate runs
   `rev-parse HEAD`, a `diff --ignore-cr-at-eol --stat`, and a line-count check on anything
   `status --porcelain` reports, **before any finding is written**. Any non-empty content diff stops

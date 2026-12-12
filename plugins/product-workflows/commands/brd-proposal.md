@@ -353,7 +353,7 @@ not**: a re-run prices what the default branch holds (`/product-workflows:prd-pr
 step 6), so a working copy that moved and has not landed moves no verdict — a slice re-priced on a
 branch nobody has merged is judged by the proposal the default branch holds — and a change that
 landed reads as one even where the working tree still holds the older copy. **Never compute or compare an id
-yourself.** A script that fails — any non-zero exit, a missing `python3` included — stops the run
+yourself.** A script that fails — any non-zero exit — stops the run
 with the cause after the colon:
 `BRD_PROPOSAL_RECORD_FAILED: <the cause> — a proposal's currency cannot be decided without the record script. Fix the cause and re-run.`
 
@@ -743,8 +743,8 @@ included, and so the record watches each excluded slice holding no `proposal.md`
 inputs (§15.1). The command prints the record file's path — a temp file, never inside a repository.
 **Note that path and write it out wherever a later phase names the record file**: a shell variable
 does not survive from one tool call to the next. Phase 8 stamps that file and Phase 10 re-stamps it.
-**Never compute, copy or edit an id yourself.** A failure — any non-zero exit, a missing `python3`
-included — stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
+**Never compute, copy or edit an id yourself.** A failure — any non-zero exit —
+stops the run with `BRD_PROPOSAL_RECORD_FAILED` (Phase 2).
 
 ---
 
@@ -1132,7 +1132,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 `BRD_PROPOSAL_EPIC_FOLDER`, `BRD_PROPOSAL_NO_SLICES`, `BRD_PROPOSAL_SLICE_NAME`,
 `BRD_PROPOSAL_SLICE_NOT_HANDED_OFF`, `BRD_PROPOSAL_NEEDS_PROFILE`,
 `BRD_PROPOSAL_SLICES_NOT_CHECKED_OUT` and an unset `$SPECS_PATH` each report the state of the operator's own
-argument list, tree or environment — not a capability this plugin lacks. **`BRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a folder the commit holds named outside `workflows-core:addressing` §2's class, a `<default-ref>` that names no commit, a missing `python3` or `git` (the last two the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one
+argument list, tree or environment — not a capability this plugin lacks. **`BRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a folder the commit holds named outside `workflows-core:addressing` §2's class, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one
 either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.

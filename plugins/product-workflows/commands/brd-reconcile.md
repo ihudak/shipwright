@@ -661,7 +661,7 @@ EOF
    exited with git's error status, never `diff --quiet`'s 1, which only says the file differs, or
    git printed what it does not take, a hash that is not hexadecimal among it),
    `status: invalid`, exits non-zero, or ends on no `status:` line: `M` or `<M>^1` not resolving in
-   a shallow clone, say, or no `python3` — say the list could not be made, and why, and ask the same
+   a shallow clone, say — say the list could not be made, and why, and ask the same
    array; never take what the program printed before it stopped for the whole list. The reconciliation record and the final report repeat the list, with each file's state, or
    that it was empty or could not be made, and its limits.
 6c. **Settle the parent's defect log before any answer is confirmed.** The *Resolve the defects the
@@ -3149,7 +3149,7 @@ that withdrew it — and on every run while a defect it cites is owed, by the sa
 **The script's exits, each failing closed**, for the guard's `rows` call and for the restore below:
 `0` → go on; `3`, from the restore → the row changed since the guard read it; `2` → the ledger is
 missing, unreadable or refused by the cell rule, or the write failed and left the file as it was;
-`127`, no `python3`, or any other exit → a failure too. A guard that fails, or a script call that
+any other exit → a failure too. A guard that fails, or a script call that
 fails, writes nothing more for that requirement.
 
 **One safety rule:** a defect the row reads `rejected: [DEF#n]` for is never written `open` unless this
@@ -3405,7 +3405,7 @@ second line for a requirement whose cell an adopted Supersession line records.
 every run, in either mode, and write nothing to the ledger. All three read it as it then stands,
 through one call that prints every row,
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<BRD-dir>" --ledger-only`. Its
-exits fail closed: `0` → go on; `2`, the ledger missing, unreadable or refused, `127`, no `python3`,
+exits fail closed: `0` → go on; `2`, the ledger missing, unreadable or refused,
 or any other exit → none of the three is made, and *what still needs a human* and the Final report
 say so, with the exit and the script's stderr line, on every run while it fails.
 
@@ -4011,7 +4011,7 @@ this sweep, and in the reconciliation record's *what still needs a human*, as a 
 not read, for a person to read for the positions this run changed.
 
 **The listing walked the root whole only where the program exits 0 and its last line is
-`status: done`.** Any other outcome — no output, a non-zero exit, as where no `python3` runs or a
+`status: done`.** Any other outcome — no output, a non-zero exit, as where a
 traceback cuts it short, or a last line that is not `status: done` — is a listing that did not
 finish: the searches read the `file` and `captured` lines it did print, and the parent's folder is
 named, in the Final report and in *what still needs a human*, as a tree this sweep could not walk

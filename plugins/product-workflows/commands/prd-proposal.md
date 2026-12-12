@@ -523,7 +523,7 @@ one tool call to the next. Phase 7 stamps that file and Phase 9 re-stamps it. **
 repository, and a relative path stops the run.
 **Never compute, copy or edit an id yourself** — the script enumerates §15.1's input set as that
 commit holds it, takes each one's id there — the profile's and the baseline's from the files where
-they stand — and sorts the block, so the record names exactly the copies this run reads. Where the command fails — any non-zero exit, a missing `python3` included —
+they stand — and sorts the block, so the record names exactly the copies this run reads. Where the command fails — any non-zero exit —
 stop with the script's stderr, or the shell's, after the colon:
 `PRD_PROPOSAL_RECORD_FAILED: <the cause> — a proposal that cannot record what it priced can never be told current or stale. Fix the cause and re-run.`
 
@@ -1012,7 +1012,7 @@ gap, `emit-block` (per `workflows-core:feedback-emission`) fires at that halt **
 `PRD_PROPOSAL_EPIC_FOLDER`, `PRD_PROPOSAL_BRD_LINK_NO_PARENT`, `PRD_PROPOSAL_NEEDS_PRD`, `PRD_PROPOSAL_PRD_NOT_HANDED_OFF`,
 `PRD_PROPOSAL_BASELINE_UNREADABLE`, `PRD_PROPOSAL_BASELINE_IS_OUTPUT`, `PRD_PROPOSAL_NEEDS_PROFILE` and an unset `$SPECS_PATH` each
 report the state of the operator's own argument list, tree or environment — not a capability this
-plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a `<default-ref>` that names no commit, a missing `python3` or `git` (the last two the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
+plugin lacks. **`PRD_PROPOSAL_RECORD_FAILED` qualifies only by its cause**: where the script's stderr, or the shell's, names the operator's tree or environment — a file it cannot read or a name it cannot record, a `<default-ref>` that names no commit, a missing `git` (the last the image exception below) — it is one of these; where it names something this run produced — a record file that no longer parses, an argument the run built — it is a plugin defect, and `emit-block` fires before the stop. A review BLOCK is not one either: that is the gate working. The one exception is a halt on a tool the ai-containers image lacks, which `workflows-core:feedback-emission` §6 `emit-block` defines.
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 2's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
