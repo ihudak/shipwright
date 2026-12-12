@@ -19,6 +19,12 @@ reset() { printf '\033[0m'; }
 dim()   { printf '\033[2m'; }
 PIPE="$(dim)$(rgb 80 80 80)|$(reset)"
 
+# Without jq the four lines below the identity line read nothing and drop out. A silent
+# stand-in makes each of their jq calls fail quietly instead of printing
+# "jq: command not found" to stderr on every render. Tests for jq use type -P, which
+# finds only a file on the PATH, never this function.
+type -P jq >/dev/null 2>&1 || jq() { return 127; }
+
 # ── JSON fields ──────────────────────────────────────────────────────────────
 cwd=$(echo "$input"            | jq -r '.workspace.current_dir // .cwd // ""')
 project_dir=$(echo "$input"    | jq -r '.workspace.project_dir // ""')
@@ -465,7 +471,7 @@ if [ -n "$_id_route" ]; then
 else
   _id_prof="$HOME/.claude.json"
   [ -n "${CLAUDE_CONFIG_DIR:-}" ] && _id_prof="$CLAUDE_CONFIG_DIR/.claude.json"
-  if [ -f "$_id_prof" ] && command -v jq >/dev/null 2>&1; then
+  if [ -f "$_id_prof" ] && type -P jq >/dev/null 2>&1; then
     # each field loses its C0 controls and DEL inside jq, so a U+001F or a line feed
     # in a name can neither shift the fields nor cut the line
     _id_acct=$(jq -r '.oauthAccount | if type == "object"
