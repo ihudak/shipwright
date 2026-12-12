@@ -378,6 +378,42 @@ check "pl: an OS or architecture of another shape drops out"     'has "🖥 test
 idr f_evil PATH="$work/plat:$work/idbin:$work/bin:$PATH"
 check "pl: an os-release value of another shape drops out"       '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "\(host\) · arm64$"'
 
+# self-refresh: a registry newer than the identity record, naming another install path for this
+# plugin, runs that install's refresh hook (a stub here, which logs the root it was run with)
+mkdir -p "$work/newroot/hooks" "$work/oldroot" "$work/nohook"
+printf '#!/bin/sh\nprintf "%%s\\n" "$CLAUDE_PLUGIN_ROOT" >> "%s/ran"\n' "$work" > "$work/newroot/hooks/statusline-refresh.sh"
+# srec <home> <plugin_root|->: a current record, dated 2020 so the registry is newer
+srec() { s_current "$1"; [ "$2" = - ] || printf 'plugin_root=%s\n' "$2" >> "$1/.claude/dev-workflows/statusline-identity"
+  touch -t 202001010000 "$1/.claude/dev-workflows/statusline-identity"; }
+sreg() { mkdir -p "$1/.claude/plugins"; printf '%s' "$2" > "$1/.claude/plugins/installed_plugins.json"; }
+ent() { printf '{"scope":"%s","installPath":"%s"%s}' "$1" "$2" "${3:+,\"projectPath\":\"$3\"}"; }
+one() { printf '{"version":2,"plugins":{"workflows-core@shipwright":[%s]}}' "$1"; }
+sr_upd()      { srec "$1" "$work/oldroot"; sreg "$1" "$(one "$(ent user "$work/newroot")")"; }
+sr_same()     { srec "$1" "$work/newroot"; sreg "$1" "$(one "$(ent user "$work/newroot")")"; }
+sr_older()    { sreg "$1" "$(one "$(ent user "$work/newroot")")"; srec "$1" "$work/oldroot"
+  touch -t 201901010000 "$1/.claude/plugins/installed_plugins.json"; }
+sr_noroot()   { srec "$1" -; sreg "$1" "$(one "$(ent user "$work/newroot")")"; }
+sr_two()      { srec "$1" "$work/oldroot"; sreg "$1" "{\"plugins\":{\"workflows-core@a\":[$(ent user "$work/newroot")],\"workflows-core@b\":[$(ent user "$work/newroot")]}}"; }
+sr_twomatch() { srec "$1" "$work/oldroot"; sreg "$1" "{\"plugins\":{\"workflows-core@a\":[$(ent user "$work/oldroot")],\"workflows-core@b\":[$(ent user "$work/newroot")]}}"; }
+sr_nohook()   { srec "$1" "$work/oldroot"; sreg "$1" "$(one "$(ent user "$work/nohook")")"; }
+sr_bad()      { srec "$1" "$work/oldroot"; sreg "$1" '{oops'; }
+sr_relative() { srec "$1" "$work/oldroot"; sreg "$1" "$(one "$(ent user "newroot")")"; }
+sr_proj()     { srec "$1" "$work/oldroot"; sreg "$1" "$(one "$(ent project "$work/nohook" /elsewhere),$(ent user "$work/newroot")")"; }
+ran() { [ "$(cat "$work/ran" 2>/dev/null)" = "$1" ]; }
+for c in sr_upd sr_same sr_older sr_noroot sr_two sr_twomatch sr_nohook sr_bad sr_relative sr_proj; do
+  rm -f "$work/ran"; idr "$c"; eval "R_$c=\$(cat \"\$work/ran\" 2>/dev/null)"
+done
+check "sr: an update runs the new install's refresh hook, once"     '[ "$R_sr_upd" = "$work/newroot" ]'
+check "sr: the recorded root still installed runs nothing"           '[ -z "$R_sr_same" ]'
+check "sr: a registry older than the record runs nothing"            '[ -z "$R_sr_older" ]'
+check "sr: a record with no root, from before, runs the hook"        '[ "$R_sr_noroot" = "$work/newroot" ]'
+check "sr: two workflows-core keys, neither the recorded root, run nothing" '[ -z "$R_sr_two" ]'
+check "sr: of two keys, the one holding the recorded root resolves"  '[ -z "$R_sr_twomatch" ]'
+check "sr: an install with no refresh hook runs nothing"             '[ -z "$R_sr_nohook" ]'
+check "sr: a registry that does not parse runs nothing"              '[ -z "$R_sr_bad" ]'
+check "sr: a relative install path runs nothing"                     '[ -z "$R_sr_relative" ]'
+check "sr: another project's entry is passed over for the user one"  '[ "$R_sr_proj" = "$work/newroot" ]'
+
 # jq absent: a PATH holding only symlinks to the tools the script runs, jq left out. The four
 # lines below the identity line read every field with jq; the script stands a silent jq in
 # for the missing one, so they drop out and nothing reaches stderr.
@@ -392,6 +428,8 @@ check "ct: without jq no account is drawn"                    '! has "👤"'
 check "ct: without jq nothing reaches stderr"                 '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ]'
 render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq" ANTHROPIC_API_KEY=x
 check "ct: without jq a route variable still draws the account" 'has "👤 API key$" && [ -z "$ERR" ]'
+rm -f "$work/ran"; render_id sr_upd PATH="$work/idbin:$work/bin:$work/nojq"
+check "sr: without jq nothing runs, and nothing reaches stderr" '[ ! -e "$work/ran" ] && [ -z "$ERR" ]'
 export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
 idr none
 unset DEV_CONTAINER_MODE AI_MACHINE_NAME

@@ -63,7 +63,8 @@ home() {
 ALL_OUT=''
 ALL_RC=0
 n=0
-# run <case-name> <with-root:1|0>  — uses $root and $h; sets OUT, RC, SIDE
+# run <case-name> <with-root:1|0>  — uses $root and $h; sets OUT, RC, SIDE (the record without its
+# plugin_root line) and PROOT (that line's value, empty where there is none)
 run() {
   local withroot=${1:-1}
   if [ "$withroot" = 1 ]; then
@@ -71,7 +72,8 @@ run() {
   else
     OUT=$(env -i PATH="$work/bin" HOME="$h" bash "$HOOK" 2>&1); RC=$?
   fi
-  SIDE=$(cat "$h/.claude/dev-workflows/statusline-identity" 2>/dev/null)
+  SIDE=$(grep -v '^plugin_root=' "$h/.claude/dev-workflows/statusline-identity" 2>/dev/null)
+  PROOT=$(sed -n 's/^plugin_root=//p' "$h/.claude/dev-workflows/statusline-identity" 2>/dev/null)
   ALL_OUT="$ALL_OUT$OUT"
   [ "$RC" = 0 ] || ALL_RC=$RC
 }
@@ -85,6 +87,10 @@ exp4=$'edition=Shipwright\nplugin_version=9.8.7\nplugin_date=2026-01-02'
 
 fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run
 check "h1 an unedited install writes all six keys, in order" '[ "$SIDE" = "$cur" ]'
+check "h16 the record names the plugin root the hook ran from, last" '[ "$PROOT" = "$root" ] && tail -n 1 "$h/.claude/dev-workflows/statusline-identity" | grep -qx "plugin_root=$root"'
+
+n=$((n + 1)); root="$work/c$n/ro;ot"; h="$work/c$n/home"; mkdir -p "$h"; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" same; run
+check "h17 a root holding a character outside the set is left out, and the rest written" '[ -z "$PROOT" ] && [ "$SIDE" = "$cur" ]'
 
 fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" other
 printf '%s\n' "$seed" > "$h/.claude/dev-workflows/statusline-identity"; run

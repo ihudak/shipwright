@@ -33,9 +33,12 @@ refresh() {
     rm -f "$tmp"
 }
 
-# The identity record: the edition, this plugin's version and release date, and the same three for
-# the copy installed. key=value lines, each value cut to [A-Za-z0-9 ._+-] and 40 characters, written
-# atomically. The status line reads it line by line and never sources it.
+# The identity record: the edition, this plugin's version and release date, the same three for
+# the copy installed, and the plugin root this hook ran from. key=value lines, each value but the
+# root cut to [A-Za-z0-9 ._+-] and 40 characters, the root kept only where it is an absolute path
+# of [A-Za-z0-9 ._+@/-] at most 400 characters, written atomically. The status line reads it line
+# by line and never sources it, and compares the root with the plugin registry's install path to
+# run a newer version's copy of this hook after a plugin update the session did not restart for.
 side="$dir/statusline-identity"
 
 clean() { LC_ALL=C tr -cd 'A-Za-z0-9 ._+-' | cut -c1-40; }
@@ -65,6 +68,11 @@ identity() {
                 if grep -q "^$k=" "$side" 2>/dev/null; then printf '%s=%s\n' "$k" "$old"; fi
             done
         fi
+        # an if, never a bare &&: the group's status decides the mv below
+        case "$root" in
+            *[!A-Za-z0-9\ ._+@/-]*) ;;
+            /*) if [ "${#root}" -le 400 ]; then printf 'plugin_root=%s\n' "$root"; fi ;;
+        esac
     } > "$tmp" && mv -f "$tmp" "$side"
     rm -f "$tmp"
 }
