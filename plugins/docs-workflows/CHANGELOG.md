@@ -17,17 +17,18 @@ B79: the start `python3` cannot run is added, by class, to each list of stops th
   - beyond the ends `/docs-write`, `/docs-verify` and `/docs-capture` decline;
   - `/docs-init`'s exceptions;
   - `/document`'s *Ending early*;
-  - `/release-notes`' route.
+  - `/release-notes`' route;
+  - the step-3 rule of `/docs-write`, `/docs-verify` and `/docs-capture`, "**Every later stop takes the stop route**", which now saves it at step 5's preflight.
 - **Each cost sentence** adds it to its unless or save list: `/docs-audit` Phase 9, `/docs-brand`, `/docs-init`, the three backlog runs, and `/document` Mode B Phase 7, whose "those two stops" becomes "those stops".
 - **Each invariant** that keeps `commit-artifacts` as the last action excepts it.
 - **A missing `python3` no later step can meet.**
   - The backlog read's "`python3` missing among them" is gone in `/docs-write`, `/docs-verify` and `/docs-capture`; that read comes after step 5's preflight.
   - So is `toolchain-preflight`'s "`python3` missing among the causes".
   - `backlog-run`'s example now names a `python3` a signal killed mid-run.
-  - *Getting started* says a run without `python3` stops at its start.
+  - *Getting started* says a run without `python3` stops at its start, and so does `/docs-init`'s page: its toolchain bullet no longer says Phase 2 prompts for a missing `python3`.
 - **Pages.**
-  - The stop paragraphs of `/docs-audit`, the three backlog runs and `/document` name the start stop.
-  - So does the *Session cost* page.
+  - The stop paragraphs of `/docs-audit`, the three backlog runs, `/document` and `/docs-init` name the start stop, and `/docs-brand`'s "Only … ends the run before that" lists it.
+  - The *Session cost* page names the start stop too.
   - `/release-notes`' See-also bullet says a finished run emits the bookkeeping, a stopped one writes the cost entry alone, and that start writes nothing.
   - The *Resume and checkpoints* page says the pointer is overwritten, and written, by each run that writes one.
 
