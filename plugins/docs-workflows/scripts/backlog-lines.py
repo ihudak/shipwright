@@ -15692,7 +15692,7 @@ def case_release_drafts_heading_class(tmp):
     """RF3, R14, and batch 3's final re-check, N-I: a version heading is a level-1 heading whose text, as CommonMark
     0.31.2 reads an ATX heading's content, is in VERSION: # v1.24.0 and # 1.24.0 followed by a space and a tab are in,
     and so are a closing # run after a space, a tab after the #, two spaces after it and a heading indented up to
-    three spaces, each read and its drafts in its body; # 1.24.0 — 2026-12-01, # 4.4# and a 65-character text are
+    three spaces, each read and its drafts in its body (fixture b); # 1.24.0 — 2026-12-01, # 4.4# and a 65-character text are
     counted, never printed, and # unreleased ##, Unreleased once its closing run is stripped, is counted nowhere. A
     section is a level-2 heading whose text is one of the three, indented or closed by a #
     run, and #2.0, with no space after its #, is no heading but a draft's text. BL's VERSION pattern equals
@@ -15712,13 +15712,13 @@ def case_release_drafts_heading_class(tmp):
     for text in ("2026-12-01", "4.4", long):
         _true(text not in out, "%s is never printed" % text)
     b = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed a.\n#2.0\n\n # 2.0\n\n ## Fixes\n\nFixed b.\n\n#\t3.0\n\n"
-         "## Fixes ##\n\nFixed c.\n\n# 4.0 #\n\n##\tFeature updates  ###  \n\nFixed d.\n")
+         "## Fixes ##\n\nFixed c.\n\n# 4.0 #\n\n##\tFeature updates  ###  \n\nFixed d.\n\n#  5.0\n\n## Fixes\n\nFixed e.\n")
     specs, oid = _drafts_repo(tmp, {RD_B: b}, name="specs-heading-text")
     _eq(_drafts_ok(specs, oid, RD_B)["versions"],
-        [{"heading": h, "files": [RD_B]} for h in ("1.0", "2.0", "3.0", "4.0")],
-        "an indented heading, a tab after the # and a closing # run each a version, #2.0 none")
+        [{"heading": h, "files": [RD_B]} for h in ("1.0", "2.0", "3.0", "4.0", "5.0")],
+        "an indented heading, a tab after the #, a closing # run and two spaces after the # each a version, #2.0 none")
     for k, want in enumerate((b"## Fixes\n\nFixed a.\n#2.0\n", b"## Fixes\n\nFixed b.\n", b"## Fixes\n\nFixed c.\n",
-                              b"## Feature updates\n\nFixed d.\n"), 1):
+                              b"## Feature updates\n\nFixed d.\n", b"## Fixes\n\nFixed e.\n"), 1):
         _eq(_drafts_body(tmp, specs, oid, RD_B, index=k)[1], want, "version %d's body, its section read" % k)
     _eq(VERSION_RE.pattern, "[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", "BL's VERSION, F6-D2's")
     _true(VERSION_RE.flags & re.ASCII, "BL's VERSION is ASCII")
