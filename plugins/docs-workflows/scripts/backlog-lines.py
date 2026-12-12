@@ -279,11 +279,11 @@ counts those of the files it would write, null for commit-absent and blob-absent
 
 The walk verbs read and write the walkthrough <top>/.dev-workflows/walkthroughs/<id>.yml -- or, under --record, the
 record <top>/.dev-workflows/records/<id>.yml (below), which walk-new also reads, and never writes, where its --from
-takes from the record -- and run no git, save the blob walk-retarget, walk-remove and walk-restore
-ask it for (below). walkthroughs, or records, must be a real directory and the walkthrough, or the
-record, a regular file, both by lstat, each opened without following a link, the file never waited on and read to 1 MiB
-and one byte, so that a larger one reads as too-large. They take a walkthrough, or a record, by --id and never compare
-it with the file's own walkthrough.id, which walk-check prints.
+takes from the record -- and run no git, save the blob walk-retarget, walk-remove and walk-restore ask it for (below).
+walkthroughs, or records, must be a real directory and the walkthrough, or the record, a regular file, both by lstat,
+each opened without following a link, the file never waited on and read to 1 MiB and one byte, so that a larger one
+reads as too-large. They take a walkthrough, or a record, by --id and never compare it with the file's own
+walkthrough.id, which walk-check prints.
 
 walk-check tests the walkthrough's shape. It prints {"shape": "ok", "id": <id>|null, "unit": <id>|null, "steps":
 [<n>...], "outcomes": {"confirmed": [<n>...], "differs": [<n>...], "blocked": [<n>...], "none": [<n>...]},
@@ -306,23 +306,22 @@ scalar as YAML reads it, is in the image-path class, ^[A-Za-z0-9_][A-Za-z0-9._/-
 no empty, . or .. segment, at most 4,096 bytes; url, never printed, where it is a URL by shape, one line opening
 https://, at most 2,048 characters, holding no whitespace, no lone surrogate and no character backlog-run.md section 3's
 class test's X names; and none otherwise, an empty value among them -- and the object gains "images_outside_class": <n>
-after slots_outside_class, the captures whose image is none, one whose slot is outside its class among them. Where
-no capture holds image, neither key is printed. Last, the object holds four keys a walkthrough's shape gives, never
-a record's (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget
-and walk-remove read too and never derive again: "renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...],
-"gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each step
-whose target names a control or a route -- a mapping holding label once, a flow mapping on target's line or a block
-mapping of scalars under it, or a navigate step's scalar -- that name's text as YAML reads a string, more than
-whitespace and not in the digest class; renamed each of those whose result is differs holding renamed, and gone
-each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of
-first (it is the first step), before (the step before it is not answered differs), capture (a capture's after_step
-names it, or is anything but a step number, absent, empty or a plain null) and expect (another step's expect names
-its target in more than a bare reach expectation: its values' texts, kind aside, each normalised as a target's
-value is (--record, below), hold the name normalised, and it is not kind and label alone, kind's text visible and
-label's the name, whole; or it cannot be read as a scalar or a mapping of scalars), and by that other step's number
-for expect, the first in file order, and null otherwise. Or it prints {"shape": "out",
-"line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no walkthrough: key. A step
-number is ^[1-9][0-9]{0,8}$.
+after slots_outside_class, the captures whose image is none, one whose slot is outside its class among them. Where no
+capture holds image, neither key is printed. Last, the object holds four keys a walkthrough's shape gives, never a
+record's (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget and
+walk-remove read too and never derive again: "renamed": [<n>...], "gone": [<n>...], "retargetable": [<n>...],
+"gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each step whose
+target names a control or a route -- a mapping holding label once, a flow mapping on target's line or a block mapping of
+scalars under it, or a navigate step's scalar -- that name's text as YAML reads a string, more than whitespace and not
+in the digest class; renamed each of those whose result is differs holding renamed, and gone each whose result is
+blocked holding gone: true; gone_kept each gone step that is kept, why the first that holds of first (it is the first
+step), before (the step before it is not answered differs), capture (a capture's after_step names it, or is anything but
+a step number, absent, empty or a plain null) and expect (another step's expect names its target in more than a bare
+reach expectation: its values' texts, kind aside, each normalised as a target's value is (--record, below), hold the
+name normalised, and it is not kind and label alone, kind's text visible and label's the name, whole; or it cannot be
+read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file order, and null
+otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a
+file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result: with the lines under it, and writes the stamp directly after the walkthrough: block's last line that is
@@ -332,17 +331,17 @@ neither blank nor a comment: stamp:, then `  page: <--page>`, `  blob: <--blob>`
 walk-record writes one step's answer. --answer names a JSON object the caller wrote, at most 64 KiB: outcome one of
 confirmed, differs and blocked; observed given with differs and note with blocked, each required there and refused
 anywhere else, a string holding more than whitespace, at most 2,000 characters, holding no \n, \r, U+0085, U+2028 or
-U+2029; with differs, renamed, optional, a string as observed is but at most 500 characters, and
-with blocked, gone, optional, JSON true, each refused with any other outcome; no other key. It
-writes `result: { outcome: <o> }`, with `, observed: "<e>"` -- then `, renamed: "<e>"` where the
-answer holds one -- or `, note: "<e>"` -- then `, gone: true` where it holds one -- before its }, at
-the step's key indent, in place of the step's result: and the lines under it, or else after the step's last line that is
-neither blank nor a comment. <e> is the text on one line, \ and " escaped with \, and every other C0 control, DEL, C1
-control and bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) written \uXXXX, U+FFFE
-and U+FFFF too, so the line stays in shape and reads as it shows. It prints {"n": <n>, "line": <n>}, the step and the
-line it wrote; its read-back decodes the value it wrote and requires the answer's text. An answer holding renamed
-or gone is refused, exit 3, result, nothing written, where the step is not among walk-check's retargetable: a
-step whose target names neither a control by a label nor a route, a target in the digest class among them.
+U+2029; with differs, renamed, optional, a string as observed is but at most 500 characters, and with blocked, gone,
+optional, JSON true, each refused with any other outcome; no other key. It writes `result: { outcome: <o> }`, with `,
+observed: "<e>"` -- then `, renamed: "<e>"` where the answer holds one -- or `, note: "<e>"` -- then `, gone: true`
+where it holds one -- before its }, at the step's key indent, in place of the step's result: and the lines under it, or
+else after the step's last line that is neither blank nor a comment. <e> is the text on one line, \ and " escaped with
+\, and every other C0 control, DEL, C1 control and bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E,
+U+2066 to U+2069) written \uXXXX, U+FFFE and U+FFFF too, so the line stays in shape and reads as it shows. It prints
+{"n": <n>, "line": <n>}, the step and the line it wrote; its read-back decodes the value it wrote and requires the
+answer's text. An answer holding renamed or gone is refused, exit 3, result, nothing written, where the step is not
+among walk-check's retargetable: a step whose target names neither a control by a label nor a route, a target in the
+digest class among them.
 
 walk-new creates the walkthrough from --from, a JSON object the caller wrote, at most 1 MiB, holding unit, in
 --walkthrough's class since it is written plain, role and environment, preconditions, a list, and steps, 1 to 200
@@ -385,9 +384,11 @@ the new name too. A step answered confirmed whose expect holds the old name so i
 conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands, and so is the step's
 own expect. It prints {"n": <n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob":
 <oid>}: lines each line it changed, expect_retargeted the steps whose expect it changed, conflicts the steps it left,
-and blob the walkthrough's blob after the write. It refuses, exit 3, nothing written, in this order: renamed (no step
---n, or one whose result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's
-text outside walk-record's class for it, or in the digest class).
+and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already -- a second run
+among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and blob is the
+walkthrough's as it stands. It refuses, exit 3, nothing written, in this order: renamed (no step --n, or one whose
+result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's text outside
+walk-record's class for it, or in the digest class).
 
 walk-remove removes step --n, its lines from its dash to its last line that is neither blank nor a comment, where
 walk-check lists it in gone and in no gone_kept entry, and renumbers nothing: each step after it keeps its number. In
@@ -404,13 +405,15 @@ taken, both tested before anything is opened to write. It writes as the walk ver
 walkthrough's mode, nothing where it already holds the copy's bytes, holds the copy to no shape, and prints {"restored":
 true, "blob": <oid>}, the copy's blob. It refuses, exit 3, nothing written: blob (the walkthrough above 1 MiB, its blob
 not --blob, or, read again immediately before the rename, no longer the bytes it tested) and copy (the copy no regular
-file by lstat, a link, unreadable or above 1 MiB, or its blob not --was).
+file by lstat, a link, absent, unreadable or above 1 MiB, or its blob not --was).
 
 A walkthrough's blob, and its copy's, is the object id git gives its bytes: `git -C <top> -c
 credential.interactive=false hash-object --no-filters --stdin`, the bytes on its stdin and nothing written to the object
 store, in the environment below, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never besides. walk-retarget and walk-remove
 ask for it before they write, and where git does not answer with an object id, each exits 2, nothing written, as
-walk-restore does.
+walk-restore does. walk-retarget and walk-remove make that call after every refusal but changed-while-reading, which the
+last read before the rename gives after it; walk-restore makes it for the walkthrough before every refusal but blob for
+a walkthrough above 1 MiB, and for the copy before copy for a blob not --was and blob for a change before the rename.
 
 --record, a bare flag on walk-check, walk-new and walk-append, has each read or write an interactive capture's record,
 <top>/.dev-workflows/records/<id>.yml, in place of the walkthrough, by the same tests and the same writes, its exit-2
@@ -426,63 +429,60 @@ mapping as a block under target: or expect: among them --, a trailing comment, a
 YAML does not define, a line ending not the file's, or none), line (a comment, a blank line, a key the record does not
 take or one out of its place -- line 0 where the file ends before a line the form needs), class (a value outside its
 class -- no string where a string goes: empty, a collection, a block under a string's key, or a plain token YAML reads
-as no string, such as null, ~, true or 12; a key or a mapping walk-new does not take -- or a
-target in the digest class on a step that is not blocked and holds an expect, or a result
-holding renamed or gone), result (a step with no result, or a result in block form), digest (a
-blocked step not in the digest form, or a step with no expect on another outcome) and number (step numbers not 1 to k, k
-at most 200, in file order). The normalisation is this script's alone: the action as it stands; a string target, or each
-value of a mapping target but its value key, made NFKC, case-folded, NFKC again, and each run of whitespace one space
-with none at either end; the bytes hashed the UTF-8 of the compact JSON list [action, target], keys sorted and nothing
-escaped to ASCII. walk-check --record prints walk-check's object for the record's
-shape, less renamed, gone, retargetable and gone_kept, and where it is in shape adds
-"form": {"state": "written"|"out", "line": <n>|null, "reason": "<word>"|null}; where the form is written, --roles
-<file>, a JSON list of 1 to 64 strings each at most 500 characters on one line, adds "role_in_roles": <bool>, whether
-the record's role is one of them, whole, as text; and --covers <file>, {"steps": [<a full step walk-new takes, never a
-record_step>...], at most 200, "coverage": [{"line": <n>, "steps": [<k>...]} | {"line": <n>, "uncoverable":
-"<why>"}...]}, <k> 1-based indexes into steps, at least one, <why> a text of at most 2,000 characters on one line, adds
-"covers": {"state": "ok"|"fail", "entries": [<k>...], "differs_without_entry": [<n>...]}: entries each 1-based coverage
-entry whose line is no differs step's result: line, or one of whose steps is no step of the file, or holds a target or
-expect value, kind aside, that stands in none of that differs step's own target values, expect values (kind aside) or
-decoded observed text, each compared whole as its own string; differs_without_entry each differs step whose result: line
-no entry names; and ok where both are empty. Where the pairs it compares would count more than 64 MiB of text -- each
-pair its recorded step's values joined, times the composed step's values -- it refuses, exit 2, before comparing past
-that. walk-new --record and walk-append --record take --from holding exactly one full step, never a record_step, whose
-string target is not in the digest class, and --answer <file>, required,
-held as walk-record holds one, less renamed and gone, and write that
-step with its result in one write, a blocked one in the digest form. walk-new --record, once --from and --answer are
-each in their class, refuses a --from whose unit is not --id, exit 2, nothing written, since a record's unit is the id
-that names it; it makes records where it is absent, as walk-new makes walkthroughs, and prints {"created": true,
-"steps": [1]}. walk-append --record refuses a record out of its form, exit 3, record-form, with the form's line and
-reason, then one whose unit is not --id, record-form, line null and reason unit, both before step-absent and no-steps,
-and prints {"appended": [<n>]}; with --after <n>, a step number, it writes the step after recorded step <n>, numbered
-<n> + 1, drops every step after <n>, and prints {"appended": [<n> + 1], "dropped": [<n>...]}. A record whose steps:
-holds no step is in its form; walk-append --record refuses it, exit 3, no-steps, or step-absent under --after. On
-walk-check, walk-new and walk-append, --answer, --roles, --covers and --after without --record are a usage error, as
---record on walk-stamp or walk-record is.
+as no string, such as null, ~, true or 12; a key or a mapping walk-new does not take -- or a target in the digest class
+on a step that is not blocked and holds an expect, or a result holding renamed or gone), result (a step with no result,
+or a result in block form), digest (a blocked step not in the digest form, or a step with no expect on another outcome)
+and number (step numbers not 1 to k, k at most 200, in file order). The normalisation is this script's alone: the action
+as it stands; a string target, or each value of a mapping target but its value key, made NFKC, case-folded, NFKC again,
+and each run of whitespace one space with none at either end; the bytes hashed the UTF-8 of the compact JSON list
+[action, target], keys sorted and nothing escaped to ASCII. walk-check --record prints walk-check's object for the
+record's shape, less renamed, gone, retargetable and gone_kept, and where it is in shape adds "form": {"state":
+"written"|"out", "line": <n>|null, "reason": "<word>"|null}; where the form is written, --roles <file>, a JSON list of 1
+to 64 strings each at most 500 characters on one line, adds "role_in_roles": <bool>, whether the record's role is one of
+them, whole, as text; and --covers <file>, {"steps": [<a full step walk-new takes, never a record_step>...], at most
+200, "coverage": [{"line": <n>, "steps": [<k>...]} | {"line": <n>, "uncoverable": "<why>"}...]}, <k> 1-based indexes
+into steps, at least one, <why> a text of at most 2,000 characters on one line, adds "covers": {"state": "ok"|"fail",
+"entries": [<k>...], "differs_without_entry": [<n>...]}: entries each 1-based coverage entry whose line is no differs
+step's result: line, or one of whose steps is no step of the file, or holds a target or expect value, kind aside, that
+stands in none of that differs step's own target values, expect values (kind aside) or decoded observed text, each
+compared whole as its own string; differs_without_entry each differs step whose result: line no entry names; and ok
+where both are empty. Where the pairs it compares would count more than 64 MiB of text -- each pair its recorded step's
+values joined, times the composed step's values -- it refuses, exit 2, before comparing past that. walk-new --record and
+walk-append --record take --from holding exactly one full step, never a record_step, whose string target is not in the
+digest class, and --answer <file>, required, held as walk-record holds one, less renamed and gone, and write that step
+with its result in one write, a blocked one in the digest form. walk-new --record, once --from and --answer are each in
+their class, refuses a --from whose unit is not --id, exit 2, nothing written, since a record's unit is the id that
+names it; it makes records where it is absent, as walk-new makes walkthroughs, and prints {"created": true, "steps":
+[1]}. walk-append --record refuses a record out of its form, exit 3, record-form, with the form's line and reason, then
+one whose unit is not --id, record-form, line null and reason unit, both before step-absent and no-steps, and prints
+{"appended": [<n>]}; with --after <n>, a step number, it writes the step after recorded step <n>, numbered <n> + 1,
+drops every step after <n>, and prints {"appended": [<n> + 1], "dropped": [<n>...]}. A record whose steps: holds no step
+is in its form; walk-append --record refuses it, exit 3, no-steps, or step-absent under --after. On walk-check, walk-new
+and walk-append, --answer, --roles, --covers and --after without --record are a usage error, as --record on walk-stamp
+or walk-record is.
 
 A written line takes the file's line ending, its first line's that has one, and a last line with none gains it where
-a line is written after it. walk-stamp, walk-record, walk-append, walk-retarget and walk-remove keep
-every line they do not write -- but the steps walk-append --record --after drops, and the step
-walk-remove removes -- byte for byte and in order, and check that before they write, with that the file
-they would write reads in shape as the change asked; they write as edit does, a new file beside the walkthrough renamed
-over it, the walkthrough read again immediately before the rename and refused, exit 3, changed-while-reading, where it
-no longer holds the bytes they read; and after it they read the walkthrough back and require the bytes they wrote.
-Where the walkthrough already holds them they write nothing. walk-new reads the file it created back the same way,
-and walk-restore writes the copy's bytes the same way, its refusal before the rename blob (above). On exit 3
-each prints {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null}, <why> one of shape (the walkthrough, or,
-under --record, the record, out of its shape, line and reason as walk-check gives them), record-form (walk-append
---record: the record out of its form, line and reason as walk-check --record gives them, or holding a unit not --id,
-line null and reason unit, which no shape or form reason is; walk-new taking from the record: the record out of its
-shape or its form, line and reason as walk-check or walk-check --record gives them, or holding a unit not --from's, line
-null and reason unit), record-absent (walk-new taking from the record: nothing at the record's path by lstat, records
-absent or no entry of that name in it -- anything else standing there is exit 2, as the record's reader refuses it),
-record-step (walk-new: a record_step naming no recorded step, or one whose outcome is not confirmed), step-absent
-(walk-record: no step is --n; walk-append --record: none is --after), no-steps (walk-append, under --record too where
---after is not given: no steps: block, or no step in it), too-many-steps (walk-append: above 200 steps, or a step number
-above 999,999,999, once appended), result (walk-record: renamed or gone answered of a step not retargetable), renamed,
-target and name (walk-retarget, above), step and kept (walk-remove, above; kept's object holding why and by besides),
-blob and copy (walk-restore, above), too-large (the file it would write above 1 MiB), changed-while-reading and exists
-(walk-new: an entry has the walkthrough's name, or the record's).
+a line is written after it. walk-stamp, walk-record, walk-append, walk-retarget and walk-remove keep every line they do
+not write -- but the steps walk-append --record --after drops, and the step walk-remove removes -- byte for byte and in
+order, and check that before they write, with that the file they would write reads in shape as the change asked; they
+write as edit does, a new file beside the walkthrough renamed over it, the walkthrough read again immediately before the
+rename and refused, exit 3, changed-while-reading, where it no longer holds the bytes they read; and after it they read
+the walkthrough back and require the bytes they wrote. Where the walkthrough already holds them they write nothing.
+walk-new reads the file it created back the same way, and walk-restore writes the copy's bytes the same way, its refusal
+before the rename blob (above). On exit 3 each prints {"refused": "<why>", "line": <n>|null, "reason": "<word>"|null},
+<why> one of shape (the walkthrough, or, under --record, the record, out of its shape, line and reason as walk-check
+gives them), record-form (walk-append --record: the record out of its form, line and reason as walk-check --record gives
+them, or holding a unit not --id, line null and reason unit, which no shape or form reason is; walk-new taking from the
+record: the record out of its shape or its form, line and reason as walk-check or walk-check --record gives them, or
+holding a unit not --from's, line null and reason unit), record-absent (walk-new taking from the record: nothing at the
+record's path by lstat, records absent or no entry of that name in it -- anything else standing there is exit 2, as the
+record's reader refuses it), record-step (walk-new: a record_step naming no recorded step, or one whose outcome is not
+confirmed), step-absent (walk-record: no step is --n; walk-append --record: none is --after), no-steps (walk-append,
+under --record too where --after is not given: no steps: block, or no step in it), too-many-steps (walk-append: above
+200 steps, or a step number above 999,999,999, once appended), result (walk-record: renamed or gone answered of a step
+not retargetable), renamed, target and name (walk-retarget, above), step and kept (walk-remove, above; kept's object
+holding why and by besides), blob and copy (walk-restore, above), too-large (the file it would write above 1 MiB),
+changed-while-reading and exists (walk-new: an entry has the walkthrough's name, or the record's).
 
 align pairs two lists of walkthrough steps by the normalisation (--record, above) and prints indices alone; it runs no
 git and writes nothing. --right names the skeleton's list. The left list is --left's, or the record --left-record names,
@@ -816,59 +816,55 @@ lstat, and not naming one entry -- one base name in one directory, however spell
 relative-path class -- not empty, opening with neither / nor -, holding no .. segment and none of those characters --
 valid UTF-8 and at most 4,096 bytes. A walk verb's --id is in the unit-id class, walk-new's in --walkthrough's, since it
 writes the id plain; align's --id and --left-record in the unit-id class; --page in the page-path class, as --page-path,
-and at most 4,096 bytes; --blob and --was in the object-id class,
-as --commit; --at in the stamp-time class; --n and --after each
-a step number; --answer, --from, --roles, --covers, --left and --right in the absolute-path class, the file each names a
-regular file by lstat, opened without following a link and never waited on, its content held as its verb's
-paragraph says -- walk-restore's --from refused, where it is not so, exit 3, copy, as its paragraph says.
-nav-test's and nav-added's --repo is held, as moved's and edit's is, to being a git work tree's top level;
-their --file is in the relative-path class with no empty or . segment, and so is --root, or it is .; --page in
-the page-path class, at most 4,096 bytes, and under --root; --row one of nav-test's seven rows; and nav-added's --copy
-in the absolute-path class, the file it names held as nav-added's paragraph says. release-drafts' --specs is in the
-absolute-path class, a directory, held to being a git work tree's top level, and --commit in the object-id class,
-naming a commit there (`git cat-file -e <oid>^{commit}`); each --path is read as UTF-8 whatever the locale's codec,
-os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where that holds a surrogate -- bytes that are
-not strict UTF-8 -- and held to backlog-run.md section 3's release-artifact-path class -- specifications,
-one folder or more, each opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ +
-- alone and no .., then release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so;
---title is in the version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title,
-one past versions being exit 2; and --out is held as export's. release-page's --repo is held, as nav-test's is, to
-being a git work tree's top level; each argument it writes into the page -- --version, --commit, each --path,
---review-by and --today -- is read as UTF-8 whatever the locale's codec, as release-drafts' --path is, before any
-class test, and one that holds a surrogate refuses the run, exit 3, encoding, nothing read or run; then --id is in the
-unit-id class, --root and --page are held as nav-test's are, --version is in the version class, --commit in the
-object-id class, each --path in the release-artifact-path class, --review-by and --today in
-^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in ^[0-9a-f]{64}$, and
---major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id rather than
-refusing it. --own-moves, --records, --whole, --record, --internal and --order take no value; export takes --whole, a
---path, or both; align takes --right and exactly one of --left and --left-record, and --id with --left alone; a walk
-verb takes every flag its usage line names outside brackets, and the flags bracketed after --record only with it,
---answer then required. A flag given twice (--id to moved, and --path to export, to release-drafts and to
-release-page, aside), or as --flag=value, refuses the run.
-<top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic link to either
-is refused, never followed, and the backlog is opened without following a link and never waited on.
+and at most 4,096 bytes; --blob and --was in the object-id class, as --commit; --at in the stamp-time class; --n and
+--after each a step number; --answer, --from, --roles, --covers, --left and --right in the absolute-path class, the file
+each names a regular file by lstat, opened without following a link and never waited on, its content held as its verb's
+paragraph says -- walk-restore's --from refused, where it is not so, exit 3, copy, as its paragraph says. nav-test's and
+nav-added's --repo is held, as moved's and edit's is, to being a git work tree's top level; their --file is in the
+relative-path class with no empty or . segment, and so is --root, or it is .; --page in the page-path class, at most
+4,096 bytes, and under --root; --row one of nav-test's seven rows; and nav-added's --copy in the absolute-path class,
+the file it names held as nav-added's paragraph says. release-drafts' --specs is in the absolute-path class, a
+directory, held to being a git work tree's top level, and --commit in the object-id class, naming a commit there (`git
+cat-file -e <oid>^{commit}`); each --path is read as UTF-8 whatever the locale's codec, os.fsencode(<the
+argument>).decode("utf-8", "surrogateescape"), refused where that holds a surrogate -- bytes that are not strict UTF-8
+-- and held to backlog-run.md section 3's release-artifact-path class -- specifications, one folder or more, each
+opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ + - alone and no .., then
+release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so; --title is in the version
+class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions being exit 2;
+and --out is held as export's. release-page's --repo is held, as nav-test's is, to being a git work tree's top level;
+each argument it writes into the page -- --version, --commit, each --path, --review-by and --today -- is read as UTF-8
+whatever the locale's codec, as release-drafts' --path is, before any class test, and one that holds a surrogate refuses
+the run, exit 3, encoding, nothing read or run; then --id is in the unit-id class, --root and --page are held as
+nav-test's are, --version is in the version class, --commit in the object-id class, each --path in the
+release-artifact-path class, --review-by and --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the
+absolute-path class, --sha256 in ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it.
+id-class answers for its --id rather than refusing it. --own-moves, --records, --whole, --record, --internal and --order
+take no value; export takes --whole, a --path, or both; align takes --right and exactly one of --left and --left-record,
+and --id with --left alone; a walk verb takes every flag its usage line names outside brackets, and the flags bracketed
+after --record only with it, --answer then required. A flag given twice (--id to moved, and --path to export, to
+release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must be a real
+directory and the backlog a regular file, both by lstat: a symbolic link to either is refused, never followed, and the
+backlog is opened without following a link and never waited on.
 
 What it prints of the backlog, a walkthrough, a record, a ref, a worktree, a navigation file, a drafts file or an
 argument is line numbers, counts, fixed words, align's step indices, moved --records' booleans, and values that passed
 a class test: a unit id, a walkthrough's or a record's id and unit and a slot in the unit-id class, a branch name in the
 branch class, a worktree's path in the absolute-path class, a status moved presumes in the status class, the schema
-version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and
-object-id classes, walk-retarget's, walk-remove's and walk-restore's blob in the object-id class,
-a step number, a capture's image in the image-path class, nav-test's sibling, a page git tracks, in the relative-path
-class, release-drafts' --path in its release form, version heading in the version class, key in the key grammar,
-major's digits and body's SHA-256, and release-page's --page, in the page-path class, each directory it made, a
-leading part of that --page, its page's SHA-256, its convention read's two booleans and its order's number. A value
-that fails is counted, never printed, not even in an error;
-an observed text, a note or a renamed is never printed, nor a
-record's role, environment, precondition, target or expect, nor a --roles or --covers file's text, nor a capture's
-shows, nor an image that is a URL, nor any text of align's lists, of a navigation file or of its copy, nor a draft's
-text, which release-drafts writes to its --out and release-page into its page alone, nor anything of a page the
-convention read reads. Outside --selftest it opens no file but the backlog, a walkthrough under
-.dev-workflows/walkthroughs/, a record under .dev-workflows/records/, the JSON files a walk verb
-or align names, the copy walk-restore's --from names, and those export makes, the navigation
-file nav-test and nav-added read below --repo, the copy nav-added's --copy names, the
-body release-drafts makes, and, for release-page, the body its --body names, this plugin's evidence-contract reference,
-and the pages git tracks in the one directory its convention read takes, and writes nothing but the backlog, that
+version's digits, a --path in the relative-path class, a stamp's page and blob in the page-path and object-id classes,
+walk-retarget's, walk-remove's and walk-restore's blob in the object-id class, a step number, a capture's image in the
+image-path class, nav-test's sibling, a page git tracks, in the relative-path class, release-drafts' --path in its
+release form, version heading in the version class, key in the key grammar, major's digits and body's SHA-256, and
+release-page's --page, in the page-path class, each directory it made, a leading part of that --page, its page's
+SHA-256, its convention read's two booleans and its order's number. A value that fails is counted, never printed, not
+even in an error; an observed text, a note or a renamed is never printed, nor a record's role, environment,
+precondition, target or expect, nor a --roles or --covers file's text, nor a capture's shows, nor an image that is a
+URL, nor any text of align's lists, of a navigation file or of its copy, nor a draft's text, which release-drafts writes
+to its --out and release-page into its page alone, nor anything of a page the convention read reads. Outside --selftest
+it opens no file but the backlog, a walkthrough under .dev-workflows/walkthroughs/, a record under
+.dev-workflows/records/, the JSON files a walk verb or align names, the copy walk-restore's --from names, and those
+export makes, the navigation file nav-test and nav-added read below --repo, the copy nav-added's --copy names, the body
+release-drafts makes, and, for release-page, the body its --body names, this plugin's evidence-contract reference, and
+the pages git tracks in the one directory its convention read takes, and writes nothing but the backlog, that
 walkthrough or that record -- walk-new making walkthroughs, or under --record records, where it is absent -- and, for
 export, the files under --out and the file --manifest names, for release-drafts, the file its --out names, and, for
 release-page, the page --page names and each directory it makes on its path; it runs git as an argument list, never a
@@ -877,9 +873,9 @@ seconds, and moved's calls after its listing under its 240-second budget, its --
 and the refs under a 20-second one besides (above) -- in its own environment less every variable whose name starts with
 GIT_, plus GIT_TERMINAL_PROMPT=0, GIT_OPTIONAL_LOCKS=0 and GIT_NO_LAZY_FETCH=1, and, for a call moved --records makes in
 another worktree, GIT_CEILING_DIRECTORIES naming the parent of that worktree's real path, and for its status there
-GIT_CONFIG_COUNT and its keys, which set no filter program to run, and for the blob walk-retarget,
-walk-remove and walk-restore ask for, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never, its call
-given -c credential.interactive=false. Git's stderr is never printed.
+GIT_CONFIG_COUNT and its keys, which set no filter program to run, and for the blob walk-retarget, walk-remove and
+walk-restore ask for, GIT_ASKPASS empty and SSH_ASKPASS_REQUIRE=never, its call given -c credential.interactive=false.
+Git's stderr is never printed.
 
 Exit 0: it ran, and the answer is the one JSON object on stdout -- for check, the shape in or out. Exit 2: it could not
 run -- an argument outside its class, a usage error, --repo no directory or no work tree's top level, .dev-workflows or
@@ -890,37 +886,34 @@ backlog unchanged), export's
 own -- --repo no clone's top level, --out or --manifest refused as above, git not listing the commit or not giving a
 blob as it listed it, or a write of the export that failed, a partial --out then left --, a walk verb's own --
 walkthroughs or the walkthrough, or under --record, or where walk-new takes from it, records or the record, refused as
-above or unreadable, the file --answer, walk-new's or walk-append's --from, --roles or
---covers names outside its class, git not answering the blob call of walk-retarget,
-walk-remove or walk-restore with an object id, nothing written, walk-new --record's --from
-holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or the record that failed, the
-file as it was, or one not reading back as written --, align's own -- the file --left or --right names outside its
-class, a --left record_step with no --id, records or the record refused as above or unreadable --, nav-test's and
-nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class --,
-release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
+above or unreadable, the file --answer, walk-new's or walk-append's --from, --roles or --covers names outside its class,
+git not answering the blob call of walk-retarget, walk-remove or walk-restore with an object id, nothing written,
+walk-new --record's --from holding a unit not --id, the --covers test past its work cap, a write of the walkthrough or
+the record that failed, the file as it was, or one not reading back as written --, align's own -- the file --left or
+--right names outside its class, a --left record_step with no --id, records or the record refused as above or unreadable
+--, nav-test's and nav-added's own -- git not listing the pages under --root, or the file --copy names outside its class
+--, release-drafts' own -- --specs no directory, git not run in --specs or not naming it a work tree's top level,
 --commit naming no commit there, git not listing a --path at it in its form or not giving a blob as it listed it or
 sized it, a --version-index past versions, an entry --out names when it is made, or the body's write failing, the file
 it made removed where --out still names it, as its paragraph says --, release-page's own -- the file --body names
 outside its class, the working backlog out of shape, the unit's type, audience or visibility absent or outside its
 class, a directory on --page's path that cannot be read or made, git not listing the pages under --root, the page's
-write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another
-writer's entry, each as its paragraph says -- or an internal
-error; stdout is empty and stderr
-holds one line, "backlog-lines: not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a
-<why> of its own: a write -- the edit's or its undo's -- not reading back as written; and an undo not written, since
-the backlog no longer held the edit's bytes but another writer's. Exit 3: edit refused on the
-file's content before writing, the file untouched; export refused the commit -- commit-absent, blob-absent or over-cap,
-nothing created, or timeout or a blob-absent its cat-file --batch met, a partial --out left
-and no manifest; or a walk verb refused on the walkthrough's content, or the record's, or
-walk-restore on a blob, nothing written; or align refused on the record's content --
-record-absent, record-form or record-step; or release-drafts refused a drafts file, outline or file, nothing written;
-or release-page refused the page, nothing written, no directory included. Exit 4: edit undone; the file holds the
-bytes it read. Exit 5: edit's undo
-failed on its own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds
-other bytes, the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is
-empty, and stderr holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5. nav-test
-and nav-added exit 0 or 2 alone: every failed test and every refused write is an exit 0. release-drafts and
-release-page each exit 0, 2 or 3 alone. --selftest exits 0 when every case passes and 1 otherwise.
+write failing, or a directory it made not removed by it after a refusal or a failure, or swapped for another writer's
+entry, each as its paragraph says -- or an internal error; stdout is empty and stderr holds one line, "backlog-lines:
+not run (<why>)", <why> fixed text. Two exits 2 follow edit's write, each with a <why> of its own: a write -- the edit's
+or its undo's -- not reading back as written; and an undo not written, since the backlog no longer held the edit's bytes
+but another writer's. Exit 3: edit refused on the file's content before writing, the file untouched; export refused the
+commit -- commit-absent, blob-absent or over-cap, nothing created, or timeout or a blob-absent its cat-file --batch met,
+a partial --out left and no manifest; or a walk verb refused on the walkthrough's content, or the record's, or
+walk-restore on a blob, or on its copy -- no regular file, a link, absent, unreadable, above 1 MiB, or a blob not --was
+--, nothing written; or align refused on the record's content -- record-absent, record-form or record-step; or
+release-drafts refused a drafts file, outline or file, nothing written; or release-page refused the page, nothing
+written, no directory included. Exit 4: edit undone; the file holds the bytes it read. Exit 5: edit's undo failed on its
+own write, the backlog then read again and found to hold the edit's bytes exactly -- where that read finds other bytes,
+the undo counts as blocked, and where it fails, as a write not reading back, each an exit 2; stdout is empty, and stderr
+holds its one line, for a person to read. Only edit exits 5. A walk verb never exits 4 or 5. nav-test and nav-added exit
+0 or 2 alone: every failed test and every refused write is an exit 0. release-drafts and release-page each exit 0, 2 or
+3 alone. --selftest exits 0 when every case passes and 1 otherwise.
 
 The caller's rule, which fails closed. Any exit but 0, 3 and 4, and for edit 5, -- a crash's 1, a signal's -- is read as
 2, and so is a stdout that is not one JSON object on an exit 0, 3 or 4, or not empty on edit's exit 5. check or moved
@@ -950,39 +943,38 @@ backlog as it is, to be compared with that copy -- the read-back and the blocked
 2 before any write, and a crash: restoring there could overwrite another writer's change, and leaving it is the side
 that cannot destroy one. No caller reads stderr's line to decide anything. A walk verb exiting 4 or 5 is read as exiting
 2. walk-check and id-class exiting anything but 0 is a stop, never a skip: never read as in shape or in class.
-walk-stamp, walk-record, walk-new, walk-append, walk-retarget and walk-remove exiting 3 wrote nothing,
-and exiting anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever
-stderr's line says, since no copy of a walkthrough is taken and no undo is made, save the verify
-commit's copy, which walk-restore writes back; walk-restore exiting anything but 0 stops the run too.
-walk-check --record's form out, like its shape out, is a record the caller refuses and never copies, and
-the caller reads role_in_roles and covers only where the form is written, the one place they are printed. walk-new
---record exiting 3, exists, leaves the record that stands as it was, never replaced. walk-new exiting 3, record-absent,
-record-form or record-step, wrote nothing and left the record as it was, its record-form a record to refuse, as
-walk-append --record's is. align exiting 3, record-absent, record-form or record-step, left the record as it was, its
-record-form a record to refuse; align exiting anything else but 0 is a stop, never a skip: never read as an alignment.
-walk-append --record exiting 3 wrote nothing -- record-form being a record to refuse, as walk-check --record's form out
-is -- and exiting anything else but 0 leaves the record's state unknown, as the walkthrough's is. A caller that passed
---roles or --covers and finds no form, or its key absent, reads the record as refused: never as written, as a role among
-the roles, or as covered. A capture whose entry reads image_kind none, or whose slot is outside its class, holds no
-image a caller uses; one whose entry reads url holds a URL by shape alone, never backlog-run.md section 11's URL, and a
-caller holds it to that URL before any page references it. nav-test exiting anything but 0, or printing anything but
-target true, is no target, never read as one; nav-added exiting anything but 0, or printing anything but held true, is a
-refused write, the file restored from the caller's copy where finish-and-handoff.md section 6.4 step 4's tests let a
-restore through, else left as it stands and named, its copy kept, never read as held. release-drafts exiting 3, its
-print one JSON object holding refused as outline, with path, line and reason, or as file, with path and reason, names
-a drafts file /docs-write cannot draft from: at its unit test 9 the unit is not actionable, a run named for it
-stopping and --next and --batch passing it over. Any other answer -- another exit but 0, an exit 3 whose print is not
-such an object, or an exit 0 whose print is not one JSON object holding the members the caller reads -- is no answer,
-never read as no version, no draft or a body: at unit test 9 it stops the run under every selector, never a pass-over.
-At /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so does a print whose files, lacking,
-sections or keys_twice differ from the --title print the run held; a file at --out after an exit but 0 is never read.
-release-page exiting 3, its print one JSON object holding refused as one of its eight words, wrote nothing, no page and
-no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any other answer -- another exit but 0,
-an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding page, sha256,
-published, meta, order and created_dirs -- is no answer, never read as a page written or as nothing written: it ends
-the unit, whatever stands at the page's path is taken as a created path (finish-and-handoff.md section 6.4), and a
-directory it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test compares
-with the page's own, and names each of created_dirs in its report.
+walk-stamp, walk-record, walk-new, walk-append, walk-retarget and walk-remove exiting 3 wrote nothing, and exiting
+anything else but 0 stop the run, the walkthrough's state taken as unknown, whatever stderr's line says, since no copy
+of a walkthrough is taken and no undo is made, save the verify commit's copy, which walk-restore writes back;
+walk-restore exiting anything but 0 stops the run too. walk-check --record's form out, like its shape out, is a record
+the caller refuses and never copies, and the caller reads role_in_roles and covers only where the form is written, the
+one place they are printed. walk-new --record exiting 3, exists, leaves the record that stands as it was, never
+replaced. walk-new exiting 3, record-absent, record-form or record-step, wrote nothing and left the record as it was,
+its record-form a record to refuse, as walk-append --record's is. align exiting 3, record-absent, record-form or
+record-step, left the record as it was, its record-form a record to refuse; align exiting anything else but 0 is a stop,
+never a skip: never read as an alignment. walk-append --record exiting 3 wrote nothing -- record-form being a record to
+refuse, as walk-check --record's form out is -- and exiting anything else but 0 leaves the record's state unknown, as
+the walkthrough's is. A caller that passed --roles or --covers and finds no form, or its key absent, reads the record as
+refused: never as written, as a role among the roles, or as covered. A capture whose entry reads image_kind none, or
+whose slot is outside its class, holds no image a caller uses; one whose entry reads url holds a URL by shape alone,
+never backlog-run.md section 11's URL, and a caller holds it to that URL before any page references it. nav-test exiting
+anything but 0, or printing anything but target true, is no target, never read as one; nav-added exiting anything but 0,
+or printing anything but held true, is a refused write, the file restored from the caller's copy where
+finish-and-handoff.md section 6.4 step 4's tests let a restore through, else left as it stands and named, its copy kept,
+never read as held. release-drafts exiting 3, its print one JSON object holding refused as outline, with path, line and
+reason, or as file, with path and reason, names a drafts file /docs-write cannot draft from: at its unit test 9 the unit
+is not actionable, a run named for it stopping and --next and --batch passing it over. Any other answer -- another exit
+but 0, an exit 3 whose print is not such an object, or an exit 0 whose print is not one JSON object holding the members
+the caller reads -- is no answer, never read as no version, no draft or a body: at unit test 9 it stops the run under
+every selector, never a pass-over. At /docs-write's Phase 5 the body call exiting anything but 0 ends the unit, and so
+does a print whose files, lacking, sections or keys_twice differ from the --title print the run held; a file at --out
+after an exit but 0 is never read. release-page exiting 3, its print one JSON object holding refused as one of its eight
+words, wrote nothing, no page and no directory: at /docs-write's Phase 5 it ends the unit with that word's line. Any
+other answer -- another exit but 0, an exit 3 whose print is not such an object, or an exit 0 whose print is not one
+JSON object holding page, sha256, published, meta, order and created_dirs -- is no answer, never read as a page written
+or as nothing written: it ends the unit, whatever stands at the page's path is taken as a created path
+(finish-and-handoff.md section 6.4), and a directory it made on that path may stand. On exit 0 the caller holds the
+printed sha256, which its page test compares with the page's own, and names each of created_dirs in its report.
 
 Python standard library only.
 """
@@ -4099,6 +4091,51 @@ def _after_step(value):
     return int(text) if text is not None and STEP_N_RE.fullmatch(text) else True
 
 
+class _ExpectIndex:
+    """F7-D3's fourth test over every step at once: each step's expect read once, by _expect_texts, and the texts of
+    the readable ones joined into one text searched at C speed, so the test's cost grows with the walkthrough and not
+    with its gone steps times its steps. first(name, k) is the index of the first step in file order, the k-th aside,
+    whose expect names the target `name`: one that cannot be read, or one whose texts hold the name normalised and
+    that is not a bare reach expectation naming it, whole; None where no step's does."""
+
+    def __init__(self, steps):
+        self.unread, self.starts, self.ends, self.reach, self.at, texts, pos = [], [], [], [], [], [], 0
+        for k, s in enumerate(steps):
+            item = s.keys.get("expect")
+            got = _expect_texts(item) if item is not None else False
+            if got is None:  # an expect that cannot be read names every target: the test fails closed
+                self.unread.append(k)
+            elif got is not False:
+                self.starts.append(pos)
+                self.ends.append(pos + len(got[0]))
+                self.reach.append(got[1])
+                self.at.append(k)
+                texts.append(got[0])
+                pos += len(got[0]) + 1
+        self.text = "\n".join(texts)  # a normalised text holds no line feed, so no match spans two steps' texts
+        self.firsts = {}  # each name's first two steps, read once
+
+    def _two(self, name):
+        """The indexes of the first two steps, in file order, whose readable expect names `name`."""
+        got = self.firsts.get(name)
+        if got is None:
+            want, got, pos = _norm(name), [], 0
+            while self.starts and len(got) < 2:
+                p = self.text.find(want, pos)
+                if p == -1:
+                    break
+                j = bisect.bisect_right(self.starts, p) - 1
+                if p + len(want) <= self.ends[j] and self.reach[j] != name:
+                    got.append(self.at[j])
+                pos = self.ends[j] + 1  # the next step's text: a step counts once
+            self.firsts[name] = got
+        return got
+
+    def first(self, name, k):
+        found = [j for j in self._two(name) if j != k][:1] + [j for j in self.unread[:2] if j != k][:1]
+        return min(found) if found else None
+
+
 def _step_moves(w):
     """R27, the one test of a step's retarget and removal, F7-D1's trigger and F7-D3's four conditions: walk-check
     prints it, walk-record and walk-retarget read retargetable from it, and walk-remove gone and gone_kept.
@@ -4115,8 +4152,9 @@ def _step_moves(w):
     gone = [s.n for s in w.steps if names[s.n] is not None and s.result is not None and s.result.gone is not None]
     gone_set = set(gone)
     afters = [_after_step(c.get("after_step")) for c in w.captures]
-    expects = {}  # each step's _expect_texts, read once
-    kept = []
+    every = any(a is True for a in afters)  # an after_step that is no step number names every step
+    named = {a for a in afters if a is not True and a is not None}
+    index, kept = None, []  # the expect test's index, made at the first gone step that reaches it
     for k, s in enumerate(w.steps):
         if s.n not in gone_set:
             continue
@@ -4126,20 +4164,13 @@ def _step_moves(w):
             why = "first"
         elif before is None or before.outcome != "differs":
             why = "before"
-        elif any(a is True or a == s.n for a in afters):
+        elif every or s.n in named:
             why = "capture"
         else:
-            name = names[s.n][0]
-            want = _norm(name)
-            for o in w.steps:
-                if o is s or "expect" not in o.keys:
-                    continue
-                if o.n not in expects:
-                    expects[o.n] = _expect_texts(o.keys["expect"])
-                got = expects[o.n]
-                if got is None or (want in got[0] and got[1] != name):
-                    why, by = "expect", o.n
-                    break
+            index = index or _ExpectIndex(w.steps)
+            j = index.first(names[s.n][0], k)
+            if j is not None:
+                why, by = "expect", w.steps[j].n
         if why is not None:
             kept.append({"n": s.n, "why": why, "by": by})
     return {"renamed": renamed, "gone": gone, "retargetable": ret, "gone_kept": kept}
@@ -5351,20 +5382,25 @@ def cmd_walk_retarget(top, wid, n):
     if new is None or not _one_line(new, STEP_TEXT_CAP, False) or not new.strip() or DIGEST_RE.fullmatch(new):
         return _refuse("name")  # a digest names no control or route, so the step would be no longer retargetable
     old, at, a, b = _target_name(step)
-    spans, retargeted, conflicts, want = {at: [(a, b)]}, [], [], {}
-    for o in w.steps:
+    lines = _lines_of(w.texts)
+    token, spans, retargeted, conflicts, want = _dq(new), {}, [], [], {}
+    # A renamed equal to the name the target holds -- a second run among them -- changes nothing and lists nothing.
+    for o in w.steps if old != new else ():
         found = _expect_spans(o, old) if o is not step else []
         if not found or o.result is None or o.result.outcome == "blocked":
             continue
         if o.result.outcome == "confirmed":  # its walker saw the old name there: kept, and named for the person
             conflicts.append(o.n)
             continue
+        if all(lines[line - 1][x:y] == token for line, x, y in found):  # no span's text would change
+            continue
         retargeted.append(o.n)  # differs: its walker saw the renamed control too
         want[o.n] = [(k, new if k != "kind" and t == old else t) for k, t in _expect_map(o)]
         for line, x, y in found:
             spans.setdefault(line, []).append((x, y))
-    lines = _lines_of(w.texts)
-    token, edits, changed = _dq(new), [], []
+    if old != new:
+        spans.setdefault(at, []).append((a, b))
+    edits, changed = [], []
     for line in sorted(spans):
         text = lines[line - 1]
         for x, y in sorted(spans[line], reverse=True):  # from the right, so each span's offsets still hold
@@ -11267,7 +11303,10 @@ def case_walk_many_keys_read_in_time(tmp):
     """The reader's cost grows with the file, never with the square of a mapping's keys: 20,000 distinct keys in a
     block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within
     10 seconds -- a bound loose enough for a loaded machine, where a quadratic key test takes minutes -- and the null
-    words still one key at the end of such a mapping."""
+    words still one key at the end of such a mapping. walk-check's test of a step's removal grows with the file too,
+    never with its gone steps times its steps: a walkthrough of nearly 1 MiB, every other step gone, each named by a
+    label of its own that no step's expect holds, is read and tested within the same 10 seconds, every gone step
+    removable."""
     head = "walkthrough:\n  id: W-001\n  unit: U-001\n"
     block = "".join("  k%d: v\n" % k for k in range(20000))
     flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(20000)) + " }\n"
@@ -11286,6 +11325,21 @@ def case_walk_many_keys_read_in_time(tmp):
             _eq(got["shape"], "ok", name)
             if want:
                 _eq((got["steps"], got["differs_no_observed"]), (want, want), name)
+    parts, k, size = [head, "steps:\n"], 0, len(head) + 7
+    while True:
+        k += 1
+        step = ("  - n: %d\n    action: wait\n    target: {label: L%d}\n    expect: {kind: v, t: z}\n" % (k, k)
+                + ("    result: {outcome: differs}\n" if k % 2 else "    result: {outcome: blocked, gone: true}\n"))
+        if size + len(step) > WALK_CAP:
+            break
+        parts.append(step)
+        size += len(step)
+    started = time.monotonic()
+    got = _wshape(tmp, "".join(parts), "gone")
+    took = time.monotonic() - started
+    _true(took < 10, "gone: read and tested in %.1f seconds, within 10" % took)
+    _eq((got["shape"], got["retargetable"], got["gone"], got["gone_kept"]),
+        ("ok", list(range(1, k)), list(range(2, k, 2)), []), "gone: every gone step removable")
 
 
 def case_walk_shape_paragraph_pinned(tmp):
@@ -12155,13 +12209,19 @@ def case_walk_record_renamed(tmp):
     """A differs answer holding renamed is written after its observed text, read back, and listed by walk-check; a
     renamed on confirmed or blocked, blank, above 500 characters, on two lines or no string is the answer outside its
     class, exit 2, nothing written; one on a step whose target is neither a label mapping nor a navigate string -- a
-    select step's string, a mapping with no label, a digest, a blank label, a null -- is exit 3, result, untouched."""
+    select step's string, a mapping with no label, a digest, a blank label, a null -- is exit 3, result, untouched and
+    no git run. In a CRLF file the result line is written CRLF."""
+    line = "    result: { outcome: differs, observed: \"the panel\", renamed: \"Add line\" }"
+    want = _step2_last(_ec_example(), line + "\n")
+    top = os.path.join(tmp, "crlf")
+    _wput(top, _ec_example().replace("\n", "\r\n"))
+    code, out, err = _record(top, 2, {"outcome": "differs", "observed": "the panel", "renamed": "Add line"}, tmp)
+    _eq((code, err, _obj(out)), (0, "", {"n": 2, "line": _line_of(want, line)}), "crlf")
+    _eq(_wget(top), want.replace("\n", "\r\n").encode("utf-8"), "crlf: the result line CRLF, every other byte kept")
     top = os.path.join(tmp, "top")
     _wput(top, _ec_example())
     code, out, err = _record(top, 2, {"outcome": "differs", "observed": "the panel", "renamed": "Add line"}, tmp)
     _eq((code, err), (0, ""))
-    line = "    result: { outcome: differs, observed: \"the panel\", renamed: \"Add line\" }"
-    want = _step2_last(_ec_example(), line + "\n")
     _eq(_wget(top), want.encode("utf-8"), "written after the observed text, every other byte kept")
     _eq(_obj(out), {"n": 2, "line": _line_of(want, line)})
     _eq(_wcheck(top), _wok([1, 2], differs=[2], slots=EC_SLOTS, ret=[1, 2], renamed=[2]))
@@ -12186,6 +12246,7 @@ def case_walk_record_renamed(tmp):
         code, out, err = _record(top, n, {"outcome": "differs", "observed": "o", "renamed": "x"}, tmp)
         _eq((code, err, _obj(out)), (3, "", {"refused": "result", "line": None, "reason": None}), "step %d" % n)
         _wuntouched(top, data, before, "step %d" % n)
+        _eq(_IO["git"], 0, "step %d: no git run" % n)
 
 
 def case_walk_record_gone(tmp):
@@ -12217,39 +12278,67 @@ def case_walk_record_gone(tmp):
         code, out, err = _record(top, n, {"outcome": "blocked", "note": "n", "gone": True}, tmp)
         _eq((code, err, _obj(out)), (3, "", {"refused": "result", "line": None, "reason": None}), "step %d" % n)
         _wuntouched(top, data, before, "step %d" % n)
+        _eq(_IO["git"], 0, "step %d: no git run" % n)
 
 
 def case_walk_retarget_label(tmp):
     """walk-retarget sets a mapping target's label to the step's recorded renamed -- in a flow mapping beside another
-    key, and in a block mapping under target: -- every other byte of the line and the file kept, and prints the line
-    it changed and the walkthrough's blob after the write; again, it writes nothing and prints no line."""
+    key, and in a block mapping under target: -- every other byte of the line and the file kept, LF or CRLF, and
+    prints the line it changed and the walkthrough's blob after the write; a blocked step whose expect holds the old
+    name is left and not listed. Run again, and where the recorded renamed is the name the target holds already, it
+    writes nothing and lists nothing, though other steps answered differs and confirmed hold that name."""
     data = (F7_HEAD
             + _step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }")
             + _step(2, "click", "{ label: \"Add item\", role: button }",
                     "{ kind: \"visible\", label: \"Item details\" }",
                     "{ outcome: differs, observed: \"the button reads Add line\", renamed: \"Add line\" }")
             + _step(3, "click", "\n      role: button\n      label: 'Save it'  # by hand", None,
-                    "{ outcome: differs, observed: \"x\", renamed: \"Keep it\" }"))
-    top = os.path.join(tmp, "top")
-    _wput(top, data)
+                    "{ outcome: differs, observed: \"x\", renamed: \"Keep it\" }")
+            + _step(4, "wait", "\"\"", "{ kind: \"visible\", label: \"Add item\" }",
+                    "{ outcome: blocked, note: \"n\" }")
+            + _step(5, "wait", "\"\"", "{ kind: \"visible\", label: \"Add line\" }", "{ outcome: confirmed }")
+            + _step(6, "wait", "\"\"", "{ kind: \"text\", text: \"Add line\" }",
+                    "{ outcome: differs, observed: \"o\" }"))
     want = data.replace("{ label: \"Add item\", role: button }", "{ label: \"Add line\", role: button }")
-    code, out, err = _wcall("walk-retarget", top, "--n", "2")
-    _eq((code, err), (0, ""))
-    _eq(_obj(out), {"n": 2, "lines": [_line_of(want, "    target: { label: \"Add line\", role: button }")],
-                    "expect_retargeted": [], "conflicts": [], "blob": _blob_of(want.encode("utf-8"))})
-    _eq(_wget(top), want.encode("utf-8"), "the label alone")
     want2 = want.replace("      label: 'Save it'  # by hand\n", "      label: \"Keep it\"  # by hand\n")
-    code, out, err = _wcall("walk-retarget", top, "--n", "3")
-    _eq((code, err), (0, ""), "a block mapping")
-    _eq(_obj(out), {"n": 3, "lines": [_line_of(want2, "      label: \"Keep it\"  # by hand")],
-                    "expect_retargeted": [], "conflicts": [], "blob": _blob_of(want2.encode("utf-8"))})
-    _eq(_wget(top), want2.encode("utf-8"), "the block mapping's label alone, its comment kept")
-    _eq(_wcheck(top), _wok([1, 2, 3], differs=[2, 3], ret=[1, 2, 3], renamed=[2, 3]))
+    for name, eol in (("lf", "\n"), ("crlf", "\r\n")):
+        top = os.path.join(tmp, name)
+        _wput(top, data.replace("\n", eol))
+        code, out, err = _wcall("walk-retarget", top, "--n", "2")
+        _eq((code, err), (0, ""), name)
+        _eq(_obj(out), {"n": 2, "lines": [_line_of(want, "    target: { label: \"Add line\", role: button }")],
+                        "expect_retargeted": [], "conflicts": [],
+                        "blob": _blob_of(want.replace("\n", eol).encode("utf-8"))}, name)
+        _eq(_wget(top), want.replace("\n", eol).encode("utf-8"), name + ": the label alone, the blocked step left")
+        code, out, err = _wcall("walk-retarget", top, "--n", "3")
+        _eq((code, err), (0, ""), name + ": a block mapping")
+        _eq(_obj(out), {"n": 3, "lines": [_line_of(want2, "      label: \"Keep it\"  # by hand")],
+                        "expect_retargeted": [], "conflicts": [],
+                        "blob": _blob_of(want2.replace("\n", eol).encode("utf-8"))}, name + ": a block mapping")
+        _eq(_wget(top), want2.replace("\n", eol).encode("utf-8"), name + ": the block label alone, its comment kept")
+        _eq(_wcheck(top), _wok([1, 2, 3, 4, 5, 6], confirmed=[5], differs=[2, 3, 6], blocked=[4], ret=[1, 2, 3],
+                               renamed=[2, 3]), name)
+        before = _wstat(top)
+        code, out, err = _wcall("walk-retarget", top, "--n", "2")
+        _eq((code, err, _obj(out)), (0, "", {"n": 2, "lines": [], "expect_retargeted": [], "conflicts": [],
+                                             "blob": _blob_of(want2.replace("\n", eol).encode("utf-8"))}),
+            name + ": again")
+        _eq((_wget(top), _wstat(top), _IO["writes"]), (want2.replace("\n", eol).encode("utf-8"), before, 0),
+            name + ": again, nothing written")
+    same = (F7_HEAD
+            + _step(1, "click", "{ label: 'Add item' }", "{ kind: \"visible\" }",
+                    "{ outcome: differs, observed: \"o\", renamed: \"Add item\" }")
+            + _step(2, "wait", "\"\"", "{ kind: \"visible\", label: \"Add item\" }",
+                    "{ outcome: differs, observed: \"o\" }")
+            + _step(3, "wait", "\"\"", "{ kind: \"visible\", label: \"Add item\" }", "{ outcome: confirmed }"))
+    top = os.path.join(tmp, "same")
+    _wput(top, same)
     before = _wstat(top)
-    code, out, err = _wcall("walk-retarget", top, "--n", "2")
-    _eq((code, err, _obj(out)), (0, "", {"n": 2, "lines": [], "expect_retargeted": [], "conflicts": [],
-                                         "blob": _blob_of(want2.encode("utf-8"))}), "again")
-    _eq((_wstat(top), _IO["writes"]), (before, 0), "again: nothing written")
+    code, out, err = _wcall("walk-retarget", top, "--n", "1")
+    _eq((code, err, _obj(out)), (0, "", {"n": 1, "lines": [], "expect_retargeted": [], "conflicts": [],
+                                         "blob": _blob_of(same.encode("utf-8"))}), "renamed the name it holds")
+    _eq((_wget(top), _wstat(top), _IO["writes"]), (same.encode("utf-8"), before, 0),
+        "renamed the name it holds: nothing written, its single quotes kept")
 
 
 def case_walk_retarget_route(tmp):
@@ -12312,7 +12401,8 @@ def case_walk_retarget_expect_rule(tmp):
 def case_walk_retarget_refused(tmp):
     """walk-retarget refuses, exit 3, nothing written and no git run: renamed where step --n is absent, unanswered, or
     answered differs with no renamed; target where its target is neither form; name where its renamed is outside
-    walk-record's class; and shape, with walk-check's line and reason, where the walkthrough is out of shape."""
+    walk-record's class, or in the digest class; and shape, with walk-check's line and reason, where the walkthrough
+    is out of shape."""
     ok = F7_HEAD + _step(1, "navigate", "\"/a\"", "{ kind: \"visible\" }", "{ outcome: differs, observed: \"o\" }")
     cases = [("absent", ok, 9, "renamed"), ("no-renamed", ok, 1, "renamed"),
              ("unanswered", _ec_example(), 2, "renamed"),
@@ -12321,7 +12411,7 @@ def case_walk_retarget_refused(tmp):
              ("no-label", F7_HEAD + _step(1, "click", "{ name: \"Add\" }", "{ kind: \"visible\" }",
                                           "{ outcome: differs, observed: \"o\", renamed: \"Add it\" }"), 1, "target")]
     for k, value in enumerate(("\"  \"", "null", "\"\"", "\"a\\nb\"", "\"" + "x" * 501 + "\"", "true", "'  '",
-                               "\"\\q\"")):
+                               "\"\\q\"", "\"sha256:" + "0" * 64 + "\"", "sha256:" + "a" * 64)):
         cases.append(("name-%d" % k, F7_HEAD + _step(1, "navigate", "\"/a\"", "{ kind: \"visible\" }",
                                                      "{ outcome: differs, observed: \"o\", renamed: %s }" % value),
                       1, "name"))
@@ -12340,13 +12430,15 @@ def case_walk_retarget_refused(tmp):
     code, out, err = _wcall("walk-retarget", top, "--n", "2")
     _eq((code, err, _obj(out)), (3, "", {"refused": "shape", "line": _line_of(data, "notes: x"), "reason": "top-key"}))
     _wuntouched(top, data, before, "shape")
+    _eq(_IO["git"], 0, "shape: no git run")
 
 
 def case_walk_remove_step(tmp):
     """walk-remove deletes a gone step no gone_kept entry names, sets the step before's bare reach expect naming it to
     the gone step's own expect -- re-indented where the two steps' keys stand at other columns, a block expect among
-    them -- renumbers nothing, and prints the walkthrough's blob; a gone step gone_kept names is exit 3, kept, with its
-    why and by, a step not answered gone kept with both null, and no step --n step, each nothing written."""
+    them, and in a CRLF file every line it moves or keeps still CRLF -- renumbers nothing, and prints the
+    walkthrough's blob; a gone step gone_kept names is exit 3, kept, with its why and by, a step not answered gone
+    kept with both null, and no step --n step, each nothing written and no git run."""
     tail = "captures:\n  - { slot: \"s1\", after_step: 2, shows: \"the cart\" }\n"
     flow = (F7_HEAD
             + _step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }",
@@ -12369,7 +12461,8 @@ def case_walk_remove_step(tmp):
                               "    result: { outcome: differs",
                               "    expect:\n      kind: visible\n\n      label: \"Item details\"  # was\n"
                               "    result: { outcome: differs")
-    for name, data, after in (("flow", flow, want), ("block", block, want_block)):
+    for name, data, after in (("flow", flow, want), ("block", block, want_block),
+                              ("block-crlf", block.replace("\n", "\r\n"), want_block.replace("\n", "\r\n"))):
         top = os.path.join(tmp, name)
         _wput(top, data)
         _eq(_wcheck(top)["gone_kept"], [], name + ": removable")
@@ -12377,7 +12470,11 @@ def case_walk_remove_step(tmp):
         _eq((code, err), (0, ""), name)
         _eq(_obj(out), {"removed": 3, "expect_set": [2], "blob": _blob_of(after.encode("utf-8"))}, name)
         _eq(_wget(top).decode("utf-8"), after, name + ": the step gone, step 2's expect the gone step's own")
-        _eq(_wcheck(top)["steps"], [1, 2, 4], name + ": no number changes")
+        got = _wcheck(top)
+        _eq((got["shape"], got["steps"]), ("ok", [1, 2, 4]), name + ": in shape, no number changes")
+        if name.endswith("crlf"):
+            back = _wget(top).decode("utf-8")
+            _true(back.count("\n") == back.count("\r\n") > 0, name + ": every line still CRLF")
     held = flow.replace("{ outcome: differs, observed: \"the cart shows Item details\" }", "{ outcome: confirmed }")
     for name, data, n, why, by in (("before", held, 3, "before", None), ("not-gone", flow, 2, None, None),
                                    ("unanswered", flow, 4, None, None),
@@ -12398,13 +12495,15 @@ def case_walk_remove_step(tmp):
     code, out, err = _wcall("walk-remove", top, "--n", "9")
     _eq((code, err, _obj(out)), (3, "", {"refused": "step", "line": None, "reason": None}), "absent")
     _wuntouched(top, flow, before, "absent")
+    _eq(_IO["git"], 0, "absent: no git run")
 
 
 def case_walk_restore_blob_guard(tmp):
     """walk-restore writes the copy's bytes, the file's mode kept, only where the walkthrough's blob is --blob and the
     copy's is --was, and prints the copy's blob; another blob at the file is exit 3, blob, a copy whose blob is not
     --was -- or no regular file, absent, or above 1 MiB -- copy, each before anything is opened to write, nothing
-    written and no file left beside it."""
+    written and no file left beside it; a walkthrough above 1 MiB is blob with no git run; and a walkthrough another
+    writer changes between its hash and the rename is blob too, that writer's bytes standing and no file left."""
     now = _step2_last(_ec_example(), "    result: { outcome: confirmed }\n")
     copied = _ec_example()
     copy = os.path.join(tmp, "copy")
@@ -12439,8 +12538,24 @@ def case_walk_restore_blob_guard(tmp):
         _wuntouched(top, now, before, name)
     _wput(top, now + "#" * WALK_CAP)
     code, out, err = _wcall("walk-restore", top, "--from", copy, "--blob", blob, "--was", was)
-    _eq((code, err, _obj(out), _IO["writes"]), (3, "", {"refused": "blob", "line": None, "reason": None}, 0),
-        "a walkthrough above 1 MiB holds no blob a walk verb printed")
+    _eq((code, err, _obj(out), _IO["writes"], _IO["git"]),
+        (3, "", {"refused": "blob", "line": None, "reason": None}, 0, 0),
+        "a walkthrough above 1 MiB holds no blob a walk verb printed, and is never hashed")
+    theirs = (now + "# theirs\n").encode("utf-8")
+    _wput(top, now)
+    calls, real = [], _walk_read
+
+    def racing(*args):
+        got = real(*args)
+        if not calls:  # the first read, before both hashes: another writer then changes the file
+            _wput(top, theirs)
+        calls.append(args)
+        return got
+    code, out, err = _with("_walk_read", racing,
+                           lambda: _wcall("walk-restore", top, "--from", copy, "--blob", blob, "--was", was))
+    _eq((code, err, _obj(out)), (3, "", {"refused": "blob", "line": None, "reason": None}), "changed before the rename")
+    _eq(_wget(top), theirs, "changed before the rename: the other writer's bytes stand")
+    _eq(os.listdir(os.path.dirname(_wpath(top))), ["W-001.yml"], "changed before the rename: no file left beside it")
 
 
 def case_walk_check_renamed_gone(tmp):
