@@ -7,11 +7,12 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [4.72.21] — 2026-12-12
 
-B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page's five rules now agree with its own *When it's written*, which says a run that stops writes no pointer unless it ends on an answer its command's page says takes the whole tail.
+B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.
 
 ### Fixed
 
-- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that finishes, or that ends on an answer its command's page says takes the whole tail, as the page's *When it's written* says and as `workflows-core` 1.111.1's `session-hygiene` §5 rule 2 now does.
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.1's `session-hygiene` §1 heading and §5 rule 2 use.
+- **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
 
 Released with `workflows-core` 1.111.1 — see `.claude/rules/plugin-updates-coupling.md`.
 

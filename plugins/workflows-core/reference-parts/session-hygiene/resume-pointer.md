@@ -10,7 +10,7 @@ This file holds parts `core` and `resume-pointer`.
 
 Every rule name in `session-hygiene`, with the part that holds it; `core` comes with every part. Load a part with `Skill(skill: "workflows-core:reference", args: "session-hygiene <part>")`, unless it is already in this conversation word for word.
 
-- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that reach command finalization, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
+- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
 - `§1` → `resume-pointer`
 - `Location` → `resume-pointer`
 - `Skipped` → `resume-pointer`
@@ -45,7 +45,7 @@ on the environment it recorded there, and it stops the run on a mismatch. §7 is
 compares every run's environment with the line the run's preflight printed, before the run writes,
 and asks nothing.
 
-## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that reach command finalization, save one carrying `specs_git: misrooted`)
+## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)
 
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step

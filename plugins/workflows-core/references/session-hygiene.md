@@ -30,7 +30,7 @@ and asks nothing.
 <!-- /part -->
 
 <!-- part: resume-pointer -->
-## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that reach command finalization, save one carrying `specs_git: misrooted`)
+## 1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that take the whole emitter tail, save one carrying `specs_git: misrooted`)
 
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step
@@ -349,7 +349,7 @@ folder, and carries no line there either.
 1. **Guidance-only** — never auto-invokes `/compact`, `/clear`, or `/rename`.
 2. **Prepare-first** — the disk flush (resume pointer) always happens before a run that writes one
    ends, so acting on the printed suggestion is safe. Prepare is unconditional
-   (PRD-scoped, on a run that reaches command finalization), save on a run carrying `specs_git: misrooted` (§1); only the
+   (PRD-scoped, on a run that takes the whole emitter tail), save on a run carrying `specs_git: misrooted` (§1); only the
    suggestion is adaptive. The canonical terminal order is:
    **deliverable + handoff → feedback → follow-ups → cost → `resume.md` →
    `commit-artifacts` → the run's last printed output**. What binds every
