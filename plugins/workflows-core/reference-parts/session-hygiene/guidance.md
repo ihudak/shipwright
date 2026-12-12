@@ -10,7 +10,7 @@ This file holds parts `core` and `guidance`.
 
 Every rule name in `session-hygiene`, with the part that holds it; `core` comes with every part. Load a part with `Skill(skill: "workflows-core:reference", args: "session-hygiene <part>")`, unless it is already in this conversation word for word.
 
-- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
+- ``1. Prepare-checkpoint (runs FIRST — unconditional for PRD-scoped runs that reach command finalization, save one carrying `specs_git: misrooted`)`` → `resume-pointer`
 - `§1` → `resume-pointer`
 - `Location` → `resume-pointer`
 - `Skipped` → `resume-pointer`
@@ -113,9 +113,9 @@ folder, and carries no line there either.
 ## 5. Contract (5 rules)
 
 1. **Guidance-only** — never auto-invokes `/compact`, `/clear`, or `/rename`.
-2. **Prepare-first** — the disk flush (resume pointer) always happens before the run
+2. **Prepare-first** — the disk flush (resume pointer) always happens before a run that writes one
    ends, so acting on the printed suggestion is safe. Prepare is unconditional
-   (PRD-scoped), save on a run carrying `specs_git: misrooted` (§1); only the
+   (PRD-scoped, on a run that reaches command finalization), save on a run carrying `specs_git: misrooted` (§1); only the
    suggestion is adaptive. The canonical terminal order is:
    **deliverable + handoff → feedback → follow-ups → cost → `resume.md` →
    `commit-artifacts` → the run's last printed output**. What binds every
