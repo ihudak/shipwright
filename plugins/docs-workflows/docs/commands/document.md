@@ -9,7 +9,7 @@ Writes or updates product documentation — either a full keyed feature-document
 ## Synopsis
 
 ```
-/document <PRODUCT-NNNN> [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
+/document <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 /document <@file | free-text doc-edit description> [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
 ```
 

@@ -251,7 +251,7 @@ The rule that stood in `CLAUDE.md` forbade widening a *tracker-side* check to ac
 
 All five sites of 3.3.0's longest-running defect family are this: four re-stated a key grammar locally instead of citing the one `workflows-core:addressing` §1 fixes, so the copies drifted apart and a valid slice key hard-stopped a command its own recommended redirect sent it to; the fifth extracted a key out of a branch name.
 
-Candidates come from the set, so nothing in a branch name can *become* a key and slug text can never be captured — where the obvious widened regex `[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `PRODUCT-1234-2` out of `spec/PRODUCT-1234-2fa-rollout`.
+Candidates come from the set, so nothing in a branch name can *become* a key and slug text can never be captured — where the obvious widened regex `[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `ACME-1234-2` out of `spec/ACME-1234-2fa-rollout`.
 
 A key re-derived by pattern is a key nothing in the tree ever asserted.
 
