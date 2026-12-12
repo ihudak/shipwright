@@ -66,7 +66,8 @@ tagged line not — dividing it:
   places is placed and read there too, and the cleanup gate strips any tagged line that reached the
   working tree all the same. Nor do the `/fix` orchestrator's probes: it places and reads each in
   the scratch checkout of `HEAD`, so none reaches the working tree.
-- **From the first edit until a non-BLOCK review, nothing runs against the working tree**, which
+- **From the first edit until a non-BLOCK review — or, on `/fix`, until its user accepts the open
+  findings at its review loop's cap question (its Phase 6) — nothing runs against the working tree**, which
   holds the change: no check — a lint, a build, a type-check or a test — and no repro or probe,
   save one: the type-check of the test sources `test-writer` wrote, before the review (`/implement`
   Phase 3B step 4b) — a standalone checker, no build tool, project script or plugin, the

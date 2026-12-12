@@ -245,9 +245,10 @@ review still open beside its own, save one whose decision the user left open at 
 answer naming some of the findings applies those.
 
 - **Taken**, each edit is the orchestrator's own, read against what it overlaps (*An inline fix is
-  read against what it overlaps*, below) before anything follows — save in `/implement`, whose
-  orchestrator edits no source: there the edits are `review-fixer`'s, after the first review in that
-  review's one fixer pass and after the re-review in one pass more (its Phase 3B step 7). After the
+  read against what it overlaps*, below) before anything follows — save in `/implement` and `/fix`, whose
+  orchestrators edit no source: there the edits are `review-fixer`'s — in `/implement`, after the first review in that
+  review's one fixer pass and after the re-review in one pass more (its Phase 3B step 7); in `/fix`, in the fixer pass of the
+  review round that made the offer, its capped review loop deciding whether a review follows (its Phase 6), with no unspent re-review offer after it. After the
   first review the unspent re-review offer (*Edits after a verdict that is not BLOCK — the unspent
   re-review*, below) follows, after the asking set's decision questions (next paragraph) too, so a
   re-review taken there covers the decisions settled at them as well; after the re-review no review
@@ -268,14 +269,14 @@ otherwise lists it in the final report and the pull request.
 
 **It is not a fix cycle and raises no cap**, and neither are the asking set's decision questions:
 neither dispatches a review — `/implement`'s `review-fixer` pass after the re-review is no second fix
-cycle, since no review follows it — and what the cap allows after either is exactly what it allowed
+cycle, since no review follows it, and `/fix`'s offer joins a pass its capped review loop already allows — and what the cap allows after either is exactly what it allowed
 before. Used by the commands that fix inline —
 `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` (which acts on its verdict as
 `/specify` does), `/design`, `/prd-proposal` and `/brd-proposal` — by `/epics`, whose orchestrator applies the offer's edits itself after its first
 review and its one re-review, since `doc-fixer`, which takes its `MAJOR` findings whose fix is only
 an edit, takes no `NIT` —
 and by `/implement`, through `review-fixer`, after its first review and its one
-re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests.
+re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests — and by `/fix`, through `review-fixer`, in each review round whose verdict is not `BLOCK`.
 
 ### A decision a finding needs — one question per finding
 
@@ -365,7 +366,7 @@ above, and the six of the asking set through their decision questions too; `/epi
 finding's rewording in itself, under any verdict, where the user takes it for text they chose, and splits, at its last count, an Epic an *Epic size* finding named —
 and `/implement` `review-fixer`, over the findings and over those the user applies at the offer above. The open questions `A finding left open that needs a decision is
 recorded in the artifact` writes answer no finding, and make no offer. `/vuln` and `/upgrade` re-run their review after the `PASS WITH RECOMMENDATIONS`
-fixer pass, spending the re-review there, so the offer never arises; `/docs-init`, `/docs-brand` and
+fixer pass, spending the re-review there, so the offer never arises; `/fix`'s capped review loop decides its own rounds, so it makes none; `/docs-init`, `/docs-brand` and
 `/docs-audit` cap at no re-review, so there is none to offer.
 
 ### The read after the last review
@@ -528,10 +529,10 @@ A free-text answer naming some of the findings folds those in, and leaves the re
 
 **It is not the offer to apply what a review leaves open** — it follows a `BLOCK`, never a verdict
 that is not — **and it raises no cap**: what it folds in is applied in the fix cycle the cap already
-allows and is checked by that cycle's one re-review. `/epics`, `/document` and `/implement` are
+allows and is checked by that cycle's one re-review. `/epics`, `/document`, `/implement` and `/fix` are
 outside it, since their `BLOCK` path dispatches a fixer: it takes the BLOCKERs with the `MAJOR`
-survivors — in `/epics` the `MAJOR`s whose fix is only an edit — and `/implement`'s `review-fixer` the `MINOR` ones too, and the rest go where each command
-says — to the re-review's offer in `/epics` and `/implement`, and to Phase 9's `### Deferred items`
+survivors — in `/epics` the `MAJOR`s whose fix is only an edit — and `/implement`'s and `/fix`'s `review-fixer` the `MINOR` ones too, and the rest go where each command
+says — to the re-review's offer in `/epics` and `/implement`, to the offer of the round that raised them in `/fix`, and to Phase 9's `### Deferred items`
 in `/document`.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline

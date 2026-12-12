@@ -18,10 +18,10 @@ alias re-review "stayed blocked"
 
 <!-- part: core -->
 The step between a reviewer's findings and a fixer's edits. Run by the **orchestrator**, never by the
-fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement`, run on the detection/Sonnet
+fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement` and `/fix`, run on the detection/Sonnet
 chain while `code-review`, `doc-reviewer`, and `epic-reviewer` are Opus-pinned, and a dismissal
 decision must not sit at a weaker station than the one that produced the finding. `/implement`'s
-`review-fixer` runs on its `implementation_model` (`workflows-core:model-routing/classification` §4),
+and `/fix`'s `review-fixer` runs on their `implementation_model` (`workflows-core:model-routing/classification` §4),
 and the triage stays the orchestrator's there too: one rule for every fixer.
 <!-- /part -->
 
@@ -32,7 +32,7 @@ Wherever an **Opus reviewer's reasoned findings feed a fixer**:
 
 | Path | Triage |
 |---|---|
-| `code-review` → `review-fixer` (`/implement`, `/vuln`, `/upgrade`) | yes |
+| `code-review` → `review-fixer` (`/implement`, `/fix`, `/vuln`, `/upgrade`) | yes |
 | `doc-reviewer` → `doc-fixer` (`/document`, keyed mode; `/docs-write`; `/docs-verify`) | yes |
 | `doc-reviewer` → `doc-writer` (`/docs-verify`, a finding on an answer's application) | yes |
 | `epic-reviewer` → `doc-fixer` (`/epics`) | yes |
@@ -50,7 +50,7 @@ each dispatch `doc-fixer` more than once; this step attaches to the **reviewer-f
 
 A review that returns the `Diff: unreadable at <path>` marker never reaches this step. That verdict
 reports a capture failure, not a finding about the change: there is no location to verify it at, and its
-own BLOCKER says so. The caller stops on the marker (`/implement`, `/vuln`, `/upgrade` each check the
+own BLOCKER says so. The caller stops on the marker (`/implement`, `/fix`, `/vuln`, `/upgrade` each check the
 review's first line before acting on the verdict), so no fixer is dispatched and nothing is triaged.
 <!-- /part -->
 
@@ -231,7 +231,7 @@ reviewer's answer.
 
 **Then:**
 
-1. **No survivor of a re-review is handed to a fixer** — each artifact gets at most one fix cycle, and only before its first re-review — save in a capped review loop (*A capped review loop*, below). The other exception is a survivor the user chooses to apply, in a caller that fixes inline or in `/implement`, whose `review-fixer` applies it, at `escalation-rules`' *Findings a review leaves open — the offer to apply them*: that is an edit the user asked for, not a fix cycle, no review follows it, and the version line names it. Each survivor is recorded in the triage line at its own severity,
+1. **No survivor of a re-review is handed to a fixer** — each artifact gets at most one fix cycle, and only before its first re-review — save in a capped review loop (*A capped review loop*, below). The other exception is a survivor the user chooses to apply, in a caller that fixes inline or in `/implement` or `/fix`, whose `review-fixer` applies it, at `escalation-rules`' *Findings a review leaves open — the offer to apply them*: that is an edit the user asked for, not a fix cycle, no review follows it, and the version line names it. Each survivor is recorded in the triage line at its own severity,
    and a second verdict that is not `BLOCK` gates nothing further.
 2. **The caller's second-verdict stop or escalation acts on a `BLOCKER` surviving the re-review's
    triage — never on the verdict word.** A `BLOCKER` carried as dismissed or unverified is not one.

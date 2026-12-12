@@ -28,10 +28,10 @@ Every rule name in `finding-triage`, with the part that holds it; `core` comes w
 ---
 
 The step between a reviewer's findings and a fixer's edits. Run by the **orchestrator**, never by the
-fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement`, run on the detection/Sonnet
+fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement` and `/fix`, run on the detection/Sonnet
 chain while `code-review`, `doc-reviewer`, and `epic-reviewer` are Opus-pinned, and a dismissal
 decision must not sit at a weaker station than the one that produced the finding. `/implement`'s
-`review-fixer` runs on its `implementation_model` (`workflows-core:model-routing/classification` §4),
+and `/fix`'s `review-fixer` runs on their `implementation_model` (`workflows-core:model-routing/classification` §4),
 and the triage stays the orchestrator's there too: one rule for every fixer.
 
 ## When this runs
@@ -40,7 +40,7 @@ Wherever an **Opus reviewer's reasoned findings feed a fixer**:
 
 | Path | Triage |
 |---|---|
-| `code-review` → `review-fixer` (`/implement`, `/vuln`, `/upgrade`) | yes |
+| `code-review` → `review-fixer` (`/implement`, `/fix`, `/vuln`, `/upgrade`) | yes |
 | `doc-reviewer` → `doc-fixer` (`/document`, keyed mode; `/docs-write`; `/docs-verify`) | yes |
 | `doc-reviewer` → `doc-writer` (`/docs-verify`, a finding on an answer's application) | yes |
 | `epic-reviewer` → `doc-fixer` (`/epics`) | yes |
@@ -58,7 +58,7 @@ each dispatch `doc-fixer` more than once; this step attaches to the **reviewer-f
 
 A review that returns the `Diff: unreadable at <path>` marker never reaches this step. That verdict
 reports a capture failure, not a finding about the change: there is no location to verify it at, and its
-own BLOCKER says so. The caller stops on the marker (`/implement`, `/vuln`, `/upgrade` each check the
+own BLOCKER says so. The caller stops on the marker (`/implement`, `/fix`, `/vuln`, `/upgrade` each check the
 review's first line before acting on the verdict), so no fixer is dispatched and nothing is triaged.
 
 ## The step

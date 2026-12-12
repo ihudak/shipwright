@@ -1351,7 +1351,7 @@ returns every command that resolves a folder in the specs tree. No total is kept
 this section once carried two — *"twelve files"*, *"eleven commands cite this section"* — and both went
 false, the second because no command cites it to reach the fallback (each cites §3; `/brd-split`
 cites only its *Adoption is additive* rule) and both because the set grew past the table below
-(`/implement`, `/vuln` and `/brd-proposal` resolve through §3 and are in no row of it).
+(`/implement`, `/fix`, `/vuln` and `/brd-proposal` resolve through §3 and are in no row of it).
 
 **The table is a finding aid, not the set.** It names the resolving step, and what the resolved
 directory is for, for eleven of those commands — all but the five `/brd-*` route commands,

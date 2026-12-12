@@ -146,7 +146,7 @@ and is carried:
   one whose line ends with none — an older pointer's, say — the old pointer's *Last completed*
   datetime. Where this check cannot tell who wrote what it reads, or when, it settles nothing: the
   item is carried, never dropped. In the folder the item names, that record is an
-  `implementation.md` block, a `_conformance.md` entry or a `_security.md` block whose `kind` and
+  `implementation.md` block whose heading names the command the item asks for, a `_conformance.md` entry or a `_security.md` block whose `kind` and
   role are the item's and whose `repo` is the item's where it names one. For
   `/product-workflows:prd-ground` it is a run's dated heading in `grounding/baselines.md` or
   `grounding/design-grounding.md`, files only that command writes a heading into —

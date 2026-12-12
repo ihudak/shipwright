@@ -173,11 +173,11 @@ Used for the description segment (§1.2) or the §1.4 `<slug>`:
 - `/docs-verify` — `docs-verify-<id>`, the unit id lowercased with every character outside `a-z`, `0-9` and `-` dropped (§1.3); it never prepends a key, since a unit id is none
 - `/docs-capture` — `docs-capture-<id>`, the unit id lowercased with every character outside `a-z`, `0-9` and `-` dropped (§1.3); it never prepends a key, since a unit id is none
 - `/vuln` — `<CVE-ID>`
-- `/fix` — derived from the ticket's summary where `--ticket` gave one, else from the description, as `/implement`'s is: lowercase kebab-case, max 40 chars, punctuation and special characters stripped; the ticket id never enters it
+- `/fix` — derived from the ticket's summary where `--ticket` gave one, else from the description, else, on a keyed run taking only fix items, from its first item's symptom, as `/implement`'s is: lowercase kebab-case, max 40 chars, punctuation and special characters stripped; the ticket id never enters it
 - `/upgrade` — `upgrade-<component>-to-<version>`, or `upgrade-<first>-and-<N>-more` for a batch
 - `/promote-decisions` — `promote-<YYYY-MM-DD>` where the pattern carries an ADR marker of its own (`feat/adr-<slug>`), else `adr-promote-<YYYY-MM-DD>`
 
-When the documented pattern has **no** issue-key segment but the run has a key, the commands that are keyed (`/document` keyed mode, `/implement` with a resolved key) prepend it to the slug — `<KEY>-<slug>` — matching their pre-existing behaviour. In the §1.4 no-convention case the same applies.
+When the documented pattern has **no** issue-key segment but the run has a key, the commands that are keyed (`/document` keyed mode, `/implement` and `/fix` with a resolved key) prepend it to the slug — `<KEY>-<slug>` — matching `/document`'s and `/implement`'s pre-existing behaviour. In the §1.4 no-convention case the same applies.
 
 If the assembled name already exists, append the first 7 chars of HEAD's SHA: `<name>-<short-sha>`.
 

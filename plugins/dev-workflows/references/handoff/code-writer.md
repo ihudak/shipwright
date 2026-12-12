@@ -2,7 +2,7 @@
 
 **Core references.** A citation of the form `workflows-core:<name>` names a shared reference in the `workflows-core` plugin. Load it with `Skill(skill: "workflows-core:reference", args: "<name>")` — never by path: `${CLAUDE_PLUGIN_ROOT}` resolves to this plugin, which does not carry it. `code-writer` loads `workflows-core:model-routing/classification` itself, for §1.1's items alone, when it tests for a trigger; the §4 and §10 citations below are the caller's.
 
-`/dev-workflows:implement` dispatches `code-writer` with `model:` set to its `implementation_model` and hands it the request below in the prompt. Two modes share it: `step` codes one group of consecutive plan steps, and `fix` makes one fix attempt from a failure the caller hands over.
+`/dev-workflows:implement` dispatches `code-writer` with `model:` set to its `implementation_model` and hands it the request below in the prompt; `/dev-workflows:fix` does the same, filling it from its fix brief (its Phase 5 and Phase 7): `plan_file` that brief, one step per item, `steps` the item's number, `summary_file: none`, `task_shape: bug`, `class: MODERATE` and `scratch_checkout: HEAD` on every dispatch. Two modes share it: `step` codes one group of consecutive plan steps, and `fix` makes one fix attempt from a failure the caller hands over.
 
 ## Input (`/implement` → `code-writer`)
 
@@ -78,7 +78,9 @@ failure_input: /tmp/dw-impl-failure-AbC123
                            # lint, a build, a type-check, or another check a step left to the caller —
                            # the directory it ran in and its output, each lint or type-check failure the
                            # caller found on the tree before the change marked pre-existing (Phase 3.5
-                           # step 3).
+                           # step 3). From /dev-workflows:fix, also a back-out (its *When a fix is not
+                           # small*): the item to back out, what sent it there, the files its fix changed
+                           # and its regression test.
 model_routing:             # CONTEXT, inline. The run's model_routing block
   classification: SIGNIFICANT     # (workflows-core:model-routing/classification §4), as far as this
   implementation_model: claude-opus-5-5   # handoff declares it: the class `class` carries, the model

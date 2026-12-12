@@ -1,10 +1,10 @@
 # Implementation record — Shared Reference
 
-The shape of `implementation.md`, the file `/implement` appends to when it finishes work for a keyed
+The shape of `implementation.md`, the file `/implement` and `/fix` append to when they finish work for a keyed
 run, and the commit convention that makes work findable when the plugin was not the one that did it.
 Design authority: `docs/superpowers/specs/2026-08-31-specs-native-pipeline-design.md` §7.3 and §7.3.1 (removed from the tree 2026-09-23; `git show 62e791e8:docs/superpowers/specs/2026-08-31-specs-native-pipeline-design.md` retrieves it).
 
-**Written by `/implement`. Read by `/document` and `/release-notes`**, which hand the refs it records
+**Written by `/implement` and `/fix`. Read by `/document` and `/release-notes`**, which hand the refs it records
 to `diff-summarizer`; and, for whether it holds a block (§1) or for the repositories its entries
 name, by `references/epic-picker.md`'s ● marker, `/ready`, `/specify`, `/epics` and `/document`,
 whose keyed run puts its nothing-built question where no record in its scope holds a block and its
@@ -12,7 +12,7 @@ commit scan finds no commit; and, for the
 date each block's heading carries and the instant its `at:` gives it (§1), by §5's order of blocks (*Latest, earlier and earliest*), and by `/dev-workflows:ready`'s
 *Delivery verified* and *Release Preparation* tests (its Phase 1 steps 2b and 2c), which count a
 block dated later — by instant where both carry one, else by date — than the PRD's conformance
-record, or than a release-preparation draft, as work implemented since, and by `workflows-core:session-hygiene` §1's resume pointer, which settles an item asking for `/dev-workflows:implement` by a block later than the item's waiting datetime — by the block's instant where it has one, else by its day and then by `git blame`; and, for the
+record, or than a release-preparation draft, as work implemented since, and by `workflows-core:session-hygiene` §1's resume pointer, which settles an item asking for `/dev-workflows:implement` or `/dev-workflows:fix` by a block whose heading names that command, later than the item's waiting datetime — by the block's instant where it has one, else by its day and then by `git blame`; and, for the
 branch that carries a unit's work and whether it has merged, by the consumers of §5's `unit-branch`,
 which §5 names. §3's commit
 convention is a separate thing with a wider writer set — every command that changes code — and §3
@@ -20,7 +20,7 @@ says how each of them writes it.
 
 ## 1. The block
 
-One `## <YYYY-MM-DD> — /implement` block per run that committed (below), with one entry: the code repository the run branched, its `repo:` that repository's `<repo-slug>` (`workflows-core:components` §1) — the name `/docs-workflows:document` and `/docs-workflows:release-notes` resolve against their slug→clone maps — or, where it has no `origin` and so no slug, its top-level directory's name, which no such map resolves. A change another code repository needed is a later run from there, with a block of its own. A block appended before `dev-workflows` 4.7.0 may carry one entry per repository that run touched, and a reader takes every entry. For example:
+One block per run that committed (below) — headed `## <YYYY-MM-DD> — /implement` where `/implement` wrote it and `## <YYYY-MM-DD> — /fix` where `/fix` did, either heading opening a block for every reader of this file — with one entry: the code repository the run branched, its `repo:` that repository's `<repo-slug>` (`workflows-core:components` §1) — the name `/docs-workflows:document` and `/docs-workflows:release-notes` resolve against their slug→clone maps — or, where it has no `origin` and so no slug, its top-level directory's name, which no such map resolves. A change another code repository needed is a later run from there, with a block of its own. A block appended before `dev-workflows` 4.7.0 may carry one entry per repository that run touched, and a reader takes every entry. For example:
 
 ```markdown
 # Implementation — ACME-77-01 order intake
@@ -42,7 +42,7 @@ One `## <YYYY-MM-DD> — /implement` block per run that committed (below), with 
   at:      2026-09-02T09:47:30Z
 ```
 
-**Each entry `/implement` writes carries `at:`**, after `pushed:` and before any `accepted:` (below): the instant Phase 4.7 appends the block, in UTC, exactly `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`, written by pasting the output of `date -u +%Y-%m-%dT%H:%M:%SZ` verbatim. The instant is taken when the block is written, so it is never earlier than the work the block records. The heading keeps the writer's own date, so its day and the instant's can differ. A value that does not match the pattern — hand-typed, in an offset form, truncated — is no instant, and it never makes the block unreadable. Nor is a value that names no real UTC time, where `python3 -c 'import sys,datetime; datetime.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ")' "<value>"` exits non-zero, as it does for `2026-11-12T25:00:00Z`. A block's `at:` is held to those two tests alone, save by `workflows-core:session-hygiene` §1's resume pointer: `/dev-workflows:ready` trusts one later than the instant its own run started, since such a value can only make the block read as later, which asks for a re-run, while the pointer takes none later than the clock its own step reads, since there a block read as later drops an item it carries. **A block's instant** is the valid `at:` its entries carry, where every entry carries the same one; otherwise the block has none. Only a block with several entries can differ that way: one appended before `dev-workflows` 4.7.0 may carry one entry per repository (above), and an `at:` only where a hand edit put it. A block written before `dev-workflows` 4.63.0 carries no `at:` unless a hand edit put one there; a block with none has no instant. The field's readers are `/dev-workflows:ready` (Phase 1 steps 2b and 2c), §5's *Latest, earlier and earliest*, which orders blocks by it for every consumer of `unit-branch` and of the merged test, and `workflows-core:session-hygiene` §1's resume pointer, which dates a block by it against an item's waiting datetime. No other reader takes the field.
+**Each entry `/implement` or `/fix` writes carries `at:`**, after `pushed:` and before any `accepted:` (below): the instant the run appends the block (`/implement`'s Phase 4.7, `/fix`'s Phase 9), in UTC, exactly `^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$`, written by pasting the output of `date -u +%Y-%m-%dT%H:%M:%SZ` verbatim. The instant is taken when the block is written, so it is never earlier than the work the block records. The heading keeps the writer's own date, so its day and the instant's can differ. A value that does not match the pattern — hand-typed, in an offset form, truncated — is no instant, and it never makes the block unreadable. Nor is a value that names no real UTC time, where `python3 -c 'import sys,datetime; datetime.datetime.strptime(sys.argv[1],"%Y-%m-%dT%H:%M:%SZ")' "<value>"` exits non-zero, as it does for `2026-11-12T25:00:00Z`. A block's `at:` is held to those two tests alone, save by `workflows-core:session-hygiene` §1's resume pointer: `/dev-workflows:ready` trusts one later than the instant its own run started, since such a value can only make the block read as later, which asks for a re-run, while the pointer takes none later than the clock its own step reads, since there a block read as later drops an item it carries. **A block's instant** is the valid `at:` its entries carry, where every entry carries the same one; otherwise the block has none. Only a block with several entries can differ that way: one appended before `dev-workflows` 4.7.0 may carry one entry per repository (above), and an `at:` only where a hand edit put it. A block written before `dev-workflows` 4.63.0 carries no `at:` unless a hand edit put one there; a block with none has no instant. The field's readers are `/dev-workflows:ready` (Phase 1 steps 2b and 2c), §5's *Latest, earlier and earliest*, which orders blocks by it for every consumer of `unit-branch` and of the merged test, and `workflows-core:session-hygiene` §1's resume pointer, which dates a block by it against an item's waiting datetime. No other reader takes the field.
 
 **Append-only.** No command edits or removes a block, and a re-run adds a block rather than
 replacing one. This is the shape `grounding/baselines.md` already uses, one layer up. The one hand
@@ -66,13 +66,12 @@ edit this file names is the operator's move below.
 Only `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lineage.py" accept` writes it, into the block the same run has just appended — part of writing that block, not an edit of a written one — and only `document-lineage`'s check reads it, from every block, so an acceptance an earlier run recorded stays honoured where it sits. It lives in the block, never in a frontmatter: `workflows-core:specs-repo-git` settles this file as a set of blocks and refuses a header the two sides changed differently. No other reader of this file takes the field.
 
 **A record is present only where it holds a block.** Every reader that tests whether a folder has a
-record — `/implement`'s ● marker (`references/epic-picker.md`), `/ready`'s artifact inventory, and
-any other — tests whether its `implementation.md` holds at least one `## <YYYY-MM-DD> — /implement`
-block. A file holding only its heading records nothing, which is what a PRD folder's file is left
+record — the Epic picker's ● marker (`references/epic-picker.md`), `/ready`'s artifact inventory, and
+any other — tests whether its `implementation.md` holds at least one block, under either heading (above). A file holding only its heading records nothing, which is what a PRD folder's file is left
 as when its one block is moved out (below).
 
 **Where it lives: in the folder of the unit the run implemented.** `/implement` implements one unit
-per run — an Epic, whether its address named the Epic's folder or the run chose the Epic under a
+per run, as `/fix` fixes one that holds a block already — an Epic, whether its address named the Epic's folder or the run chose the Epic under a
 PRD address, or a broad PRD-level slice — and the record is that Epic's folder's, or the PRD
 folder's for the slice. A file the run creates opens with `# Implementation — <key> <slug>`, the
 key and slug of the folder it sits in. **A block names no unit**: nothing in the shape above says
@@ -123,7 +122,7 @@ stays where it is and stays the PRD folder's** — a block moved on a guess attr
 Epic that did not get it, and every Epic-level reader then reports it as that Epic's.
 
 **Branch for convenience, commit for durability.** A merged branch is usually deleted, so the record
-names the commit as well — the one commit `/implement` Phase 4.6 made for the run. A run that committed nothing — `--no-commit`, or a commit that did not land — writes no block (from `dev-workflows` 4.36.0; an earlier `/implement` appended one with `commit: null`, which no reader here defines and which the operator may delete by hand, as the move below is a hand edit too). After a merge
+names the commit as well — the one commit the run made (`/implement`'s Phase 4.6, `/fix`'s Phase 8). A run that committed nothing — `--no-commit`, or a commit that did not land — writes no block (from `dev-workflows` 4.36.0; an earlier `/implement` appended one with `commit: null`, which no reader here defines and which the operator may delete by hand, as the move below is a hand edit too). After a merge
 commit or a fast-forward that commit is reachable from the base; after a squash or a rebase merge the
 base holds a copy of the change rather than the commit, so once the branch is deleted no branch
 reaches it and it survives only while a clone still holds it — which is why `diff-summarizer` falls
@@ -147,7 +146,7 @@ A ref cannot drift. Git resolves it or it does not, and either answer is true.
 **Two limits, and the second is narrower than it used to be:**
 
 - **`/implement` in direct mode writes nothing** — no address, no folder, nothing to append to. A
-  directly-implemented change has no block, exactly as before.
+  directly-implemented change has no block, exactly as before; nor has a keyless `/fix`'s.
 - **This file records only what the plugin did.** Work done by hand or by another tool leaves no
   block — which is why it is not the only source. §3's convention and the scan that reads it recover
   that work, and §4 says how the two are combined.
@@ -178,7 +177,7 @@ plugin at all — which is what `docs/reference/commit-convention.md` is for.
 - **The commit subject ends with `[<key>]`** — `feat(orders): add order intake [ACME-77-01]`.
   **The key is the unit's** — the Epic's wherever the run implemented an Epic, even one
   `/implement` chose under a PRD address, and otherwise the folder the address resolved: the folder
-  §1 puts `/implement`'s block in, so a commit is found by the same key as the record beside it.
+  §1 puts the run's block in, so a commit is found by the same key as the record beside it.
 - **A `Work-Item: <workitem_key>` trailer**, when that unit's folder carries one
   (`references/prd-format.md`). Never invented; the trailer is simply absent when the field is.
   `/fix` also writes a `Work-Item: <ID>` trailer for the `<ID>` its `--ticket` names, on a keyed
@@ -372,7 +371,7 @@ is.
   covered ref goes to `diff-summarizer` again and a change the earlier note already described is
   summarised a second time — so this bullet's opening *reads only what no earlier note covering it
   read* holds per block, not per commit. It is chosen rather than inherited: a block is one
-  `/implement` run's refs, and handing the writer a run with a hole in it is the worse failure.
+  run's refs, and handing the writer a run with a hole in it is the worse failure.
   **Population: every `/release-notes` run with diff grounding on over a note that covered a block
   only partly** — a block appended before `dev-workflows` 4.7.0, when one run could record several repositories, naming two where the earlier run resolved one and not the
   other, or where one dispatch failed, since a commit that run could not read is no part of its
@@ -481,7 +480,7 @@ Each runs this entry point for that, never a guess. The branch is the one this f
    - `git -C <repo> branch --show-current` prints `<branch>`: `checked-out`.
    - Otherwise, `git -C <repo> rev-parse --verify --quiet refs/heads/<branch>` succeeds: `local`.
    - Otherwise, `refs/remotes/origin/<branch>` resolves: `remote`.
-   - Otherwise: `missing`. The branch is gone, or was never pushed from the machine that ran `/implement`. A block that names no branch (*A recorded branch name*) reads `missing` at once, none of the three tests above run.
+   - Otherwise: `missing`. The branch is gone, or was never pushed from the machine whose run wrote the block. A block that names no branch (*A recorded branch name*) reads `missing` at once, none of the three tests above run.
 
 **Output:** `{state, branch, base, commit, tip, after_merge}`. `branch`, `base` and `commit` are the block's, each null where *A recorded branch name* holds it outside its class or its shape. `tip` is the commit step 2 calls the tip, or null where neither ref resolves.
 
@@ -498,7 +497,7 @@ Each runs this entry point for that, never a guess. The branch is the one this f
   **The leg passes** where a call added nothing; on the subject alone where no call ran — the walk is empty, neither `<commit>` nor the tip resolving, or the content test cannot run (`unit-branch` step 2) — or a call compared nothing; and on the subject alone, **the left-behind case**, where all four hold: a call conflicted, the tip is `<branch>`'s own commit, `refs/remotes/origin/<branch>` does not resolve, and the block records `pushed: true` — a local branch the forge's deletion of the pushed head left behind, which lacks the pull request's head, so a conflict is all it can show. **Otherwise it fails**, every call it ran adding work, cleanly or by a conflict: `S` is then another commit carrying the key — a teammate's following §3's convention, or an earlier run's pull request merging after this block from a branch this run did not continue — and this block's pull request has not merged. **Its misses toward merged**, where step 2 then reports `after_merge` true, or `merged` where the tip does not resolve: a pull request still open reads as merged where the clone holds neither the recorded commit nor the branch — a branch never pushed from the machine that ran `/implement`, its block `pushed: false`, or one whose head was deleted unmerged; where the left-behind case holds for a branch `origin` deleted unmerged and its work conflicts with another `[<key>]` commit; and where a teammate cherry-picked the commit an earlier run on the same branch recorded, which then adds nothing to `S` while the rest of the pull request is open. **Its miss toward open**, the direction a consumer asks in: a squash-merged pull request whose head is more than twenty commits below the tip reads as open, `after_merge` false.
 - **Content:** where neither leg above holds and the tip resolves, the tip adds nothing to `<ref>` — the content test for `<X>` = `<ref>`, a call the subject leg already made never run again — since the work reached `<ref>` under a subject that lost `[<key>]`: a squash whose title was edited at merge time, or a forge whose squash subject is not the pull-request title.
 
-`<date>` comes from the block's own `## <YYYY-MM-DD> — /implement` heading, as `--since="<the day before that date> 00:00"`. Git fills a bare date with the current time of day, which would cut off a squash merged earlier on the same day, and the heading is the Dev's local date. Where the recorded commit resolves in the clone, that commit's committer date (`git -C <repo> show -s --format=%cI <commit>`) replaces it, being exact.
+`<date>` comes from the block's own heading's date (`## <YYYY-MM-DD> — /implement`, or `— /fix`), as `--since="<the day before that date> 00:00"`. Git fills a bare date with the current time of day, which would cut off a squash merged earlier on the same day, and the heading is the Dev's local date. Where the recorded commit resolves in the clone, that commit's committer date (`git -C <repo> show -s --format=%cI <commit>`) replaces it, being exact.
 
 A squash or a rebase keeps that subject, because `/dev-workflows:implement`'s pull-request title is its commit subject. The date keeps an earlier run's squash from standing in for a later run's unmerged work. A recorded commit that does not resolve — a squashed branch deleted before this clone fetched it — leaves the walk from the tip to corroborate the subject leg, and where the tip does not resolve either, the subject alone to show the merge.
 
