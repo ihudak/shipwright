@@ -322,10 +322,10 @@ after_step is null, empty or absent, or names no step of the walkthrough, which 
 (another step's expect names its target in more than a bare reach expectation: its values' texts, kind aside, each
 normalised as a target's value is (--record, below), hold the name normalised, and it is not kind and label alone,
 kind's text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a value, holding
-no name and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or it
-cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
-order, and null otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0 for
-too-large and for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
+no name and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or that
+expect cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in
+file order, and null otherwise. Or it prints {"shape": "out", "line": <n>, "reason": "<word>"}, as check does, line 0
+for too-large and for a file with no walkthrough: key. A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result: with the lines under it, and writes the stamp directly after the walkthrough: block's last line that is
@@ -401,10 +401,11 @@ walk-check lists it in gone and in no gone_kept entry, and renumbers nothing: ea
 each other step whose expect is a bare reach expectation naming the removed step's target -- kind and label alone,
 kind's text visible and label's the name, whole, which a label that is a plain null, Null, NULL or ~ never is, since it
 names no text -- it writes the removed step's own expect in place of that expect, its lines moved to that step's key
-indent; where the removed step has no expect, those expects stand. It prints {"removed": <n>, "expect_set": [<n>...],
-"blob": <oid>}: expect_set the steps whose expect it wrote, and blob as walk-retarget's. It refuses, exit 3, nothing
-written: step (no step --n), then kept (--n not in gone, or in a gone_kept entry), whose object holds "why" and "by"
-besides, that entry's, or null where --n is not in gone.
+indent; where the removed step has no expect -- or one that is a plain null, Null, NULL or ~, or empty, which denotes no
+value -- those expects stand. It prints {"removed": <n>, "expect_set": [<n>...], "blob": <oid>}: expect_set the steps
+whose expect it wrote, and blob as walk-retarget's. It refuses, exit 3, nothing written: step (no step --n), then kept
+(--n not in gone, or in a gone_kept entry), whose object holds "why" and "by" besides, that entry's, or null where --n
+is not in gone.
 
 walk-restore writes the copy --from names back over the walkthrough, only where the walkthrough's blob is --blob -- the
 blob walk-retarget or walk-remove printed last -- and the copy's own blob is --was, the walkthrough's when the copy was
@@ -5493,6 +5494,9 @@ def cmd_walk_remove(top, wid, n):
     eol = _eol(lines)
     edits, expect_set = [(step.first - 1, step.last, [])], []
     own = step.keys.get("expect")
+    if own is not None and ((own.value.kind == "empty" and own.child is None)
+                            or (own.value.kind == "plain" and not _names_text(own.value))):
+        own = None  # R-i: an expect that is empty or a plain null word denotes no value, so it is none
     for o in w.steps if own is not None else ():
         item = o.keys.get("expect")
         if o is step or item is None:
@@ -12557,9 +12561,10 @@ def case_walk_remove_step(tmp):
     them, and in a CRLF file every line it moves or keeps still CRLF -- renumbers nothing, and prints the
     walkthrough's blob; and, a plain null, Null, NULL or ~ naming no text (R-g), with a gone target "null", leaves
     another step's {kind: visible, label: null} as it stands, no bare reach expectation, sets a quoted label: "null",
-    and keeps no gone step for a {kind: visible, text: null} or a plain Null expect; a gone step gone_kept names is
-    exit 3, kept, with its why and by, a step not answered gone kept with both null, and no step --n step, each
-    nothing written and no git run."""
+    and keeps no gone step for a {kind: visible, text: null} or a plain Null expect; a gone step whose own expect is a
+    plain null, ~ or empty has none (R-i), so the step before's bare reach expect stands and expect_set is []; a gone
+    step gone_kept names is exit 3, kept, with its why and by, a step not answered gone kept with both null, and no
+    step --n step, each nothing written and no git run."""
     tail = "captures:\n  - { slot: \"s1\", after_step: 2, shows: \"the cart\" }\n"
     flow = (F7_HEAD
             + _step(1, "navigate", "\"/orders/new\"", "{ kind: \"heading\", text: \"New order\" }",
@@ -12617,6 +12622,20 @@ def case_walk_remove_step(tmp):
         _eq((code, err), (0, ""), name)
         _eq(_obj(out), {"removed": 3, "expect_set": expect_set, "blob": _blob_of(want_null.encode("utf-8"))}, name)
         _eq(_wget(top).decode("utf-8"), want_null, name + ": each plain null stands, a quoted \"null\" set")
+    # R-i: a removed step whose expect is a plain null word or empty has none, so the bare reach expect stands
+    step3 = _step(3, "click", "{ label: \"Add item\" }", "{ kind: \"visible\", label: \"Item details\" }",
+                  "{ outcome: blocked, note: \"no such button\", gone: true }")
+    for name, line in (("own-null", "    expect: null\n"), ("own-tilde", "    expect: ~\n"),
+                       ("own-empty", "    expect:\n")):
+        top = os.path.join(tmp, name)
+        data = flow.replace(step3, step3.replace("    expect: { kind: \"visible\", label: \"Item details\" }\n", line))
+        want_none = flow.replace(step3, "")
+        _wput(top, data)
+        _eq(_wcheck(top)["gone_kept"], [], name + ": removable")
+        code, out, err = _wcall("walk-remove", top, "--n", "3")
+        _eq((code, err), (0, ""), name)
+        _eq(_obj(out), {"removed": 3, "expect_set": [], "blob": _blob_of(want_none.encode("utf-8"))}, name)
+        _eq(_wget(top).decode("utf-8"), want_none, name + ": the step gone, step 2's bare reach expect standing")
     held = flow.replace("{ outcome: differs, observed: \"the cart shows Item details\" }", "{ outcome: confirmed }")
     for name, data, n, why, by in (("before", held, 3, "before", None), ("not-gone", flow, 2, None, None),
                                    ("unanswered", flow, 4, None, None),
