@@ -53,8 +53,10 @@ home() {
     same) cp "$root/scripts/statusline-command.sh" "$d/statusline-command.sh" ;;
     other) printf 'edited by hand\n' > "$d/statusline-command.sh" ;;
     stale-recorded)
+      # the hash the hook's own sha() takes: shasum where it is, else sha256sum (macOS has no sha256sum)
       printf 'old version\n' > "$d/statusline-command.sh"
-      "$work/bin/sha256sum" "$d/statusline-command.sh" 2>/dev/null | cut -d' ' -f1 > "$d/statusline-command.sh.sha256" ;;
+      if [ -e "$work/bin/shasum" ]; then "$work/bin/shasum" -a 256 "$d/statusline-command.sh" 2>/dev/null
+      else "$work/bin/sha256sum" "$d/statusline-command.sh" 2>/dev/null; fi | cut -d' ' -f1 > "$d/statusline-command.sh.sha256" ;;
   esac
 }
 
@@ -121,7 +123,6 @@ check "h12 no CLAUDE_PLUGIN_ROOT writes no record" '[ ! -e "$h/.claude/dev-workf
 fresh; plugin "$root" "$v" "$H" Shipwright; home "$root" "$h" none; run
 check "h13 no installed status line writes no record" '[ ! -e "$h/.claude/dev-workflows/statusline-identity" ]'
 
-check "h2 the hook printed nothing and exited 0 on every run" '[ -z "$ALL_OUT" ] && [ "$ALL_RC" = 0 ]'
 check "h14 jq is not on the PATH every run used" '[ ! -e "$work/bin/jq" ]'
 
 if [ "$(id -u)" = 0 ]; then
@@ -132,6 +133,9 @@ else
   chmod a-w "$h/.claude/dev-workflows"; run; chmod u+w "$h/.claude/dev-workflows"
   check "h15 a write that fails leaves the earlier record" '[ "$SIDE" = "$seed" ]'
 fi
+
+# last, so that it covers every run above, h15's included
+check "h2 the hook printed nothing and exited 0 on every run" '[ -z "$ALL_OUT" ] && [ "$ALL_RC" = 0 ]'
 
 echo "statusline refresh selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ]
