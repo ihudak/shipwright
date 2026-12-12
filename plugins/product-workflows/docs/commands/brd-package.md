@@ -674,5 +674,4 @@ Phase 10 first prints the delivery note in full and, right after it, the deliver
 - [Agents](../reference/agents.md) — `brd-package-reviewer`'s and `impl-maintenance`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

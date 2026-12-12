@@ -886,5 +886,4 @@ Beside every list the run names each requirement defect left waiting on an open 
   resolution this command uses.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one another session took over, or one stopped at its start where `python3` cannot run the specs-repository script, nothing.

@@ -128,4 +128,4 @@ Phase 11 picks one of three option lists by the readiness tier, drops any option
 - [The BRD-to-PRD route](../brd-workflow.md) — where a slice's decision register, coverage ledger and code-defect log come from, all three of which this run reads.
 - [Agents](../reference/agents.md) — the subagent inventory, including the reviewer this command's Phase 9 dispatches.
 - [Model routing](../reference/model-routing.md) — the classification and Opus fallback chain, plus the hard model gate this command applies: `SIGNIFICANT` is its floor.
-- [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md), and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 12 bookkeeping every run emits.
+- [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md), and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 12 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

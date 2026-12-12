@@ -402,5 +402,4 @@ Phase 8 offers the next step from the inventory and ledger this run leaves, and 
 - [Agents](../reference/agents.md) — `figure-reader`'s, `brd-reader`'s and `docs-grounder`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 9
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 9 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one another session took over, or one stopped at its start where `python3` cannot run the specs-repository script, nothing.

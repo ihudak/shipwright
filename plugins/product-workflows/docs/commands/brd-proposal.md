@@ -132,4 +132,4 @@ Phase 12 offers no forward step — the umbrella is the end of this branch, not 
 - [The BRD-to-PRD route](../brd-workflow.md) — the six commands that carry a customer BRD to the point where its slices can be priced.
 - [Agents](../reference/agents.md) — the subagent inventory, including the reviewer this command's Phase 10 dispatches.
 - [Model routing](../reference/model-routing.md) — the classification and Opus fallback chain, plus the hard model gate this command applies: `SIGNIFICANT` is its floor.
-- [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md), and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 13 bookkeeping every run emits.
+- [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md), and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 13 bookkeeping a finished run emits, and so does each end you choose; of the rest, a stopped run writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

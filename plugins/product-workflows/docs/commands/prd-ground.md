@@ -771,5 +771,4 @@ A session can end in the middle of a run — a crash, a container restart, usage
 - [Agents](../reference/agents.md) — the full contracts for `docs-grounder`, `code-grounder`,
   `design-grounder`, and `grounding-verifier`.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 11
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 11 bookkeeping a finished run emits, of which a stopped one writes the cost entry, and the feedback too after a stop in Phase 3, 5 or 7, while `PRD_GROUND_TYPED_ONLY`, one another session took over, and one stopped at its start where `python3` cannot run the specs-repository script write nothing.
