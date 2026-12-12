@@ -197,6 +197,8 @@ $ARCHITECTURE_REPO_PATH/          # optional: your organisation's architecture r
 5. Register the plugin in `.claude-plugin/marketplace.json`.
 6. Commit and push to `main`.
 
+Forking the marketplace for an organisation? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
