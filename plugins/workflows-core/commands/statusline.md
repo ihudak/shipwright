@@ -69,7 +69,7 @@ Then write the status line's identity record by running the plugin's `statusline
 Show the user the exact change and ask to confirm
 (`choices: ["Install", "Cancel"]`) BEFORE writing settings. Where `jq_missing`
 is true, print this line above the choice, so it is read before the answer:
-`jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it renders empty and writes no cost snapshot. Install jq and it works from its next render, with nothing to re-run.`
+`jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it draws only its first line — the edition, machine and container, and an account only where a route variable names one — none of the lines below, and no cost snapshot. Install jq and the rest works from its next render, with nothing to re-run.`
 Install still goes ahead on that answer: nothing about the install changes once
 `jq` arrives.
 On confirm, MERGE (never clobber sibling keys) so that:
@@ -95,6 +95,6 @@ render / new session, and that the per-session cost snapshot behind the status-l
 enabled — both given `jq` on the `PATH` the status line runs with, which is the
 one Claude Code started with and not necessarily the one Phase 2 found `jq` on,
 since this run's shell loads the user's profile. Where it is set, say neither: print Phase 4's `jq` line again, since
-neither the line nor the snapshot works until `jq` is installed, and both start on
-the first render after it is. This command NEVER commits
+until `jq` is installed the status line draws only its first line and no snapshot is
+written, and both work in full from the first render after it is. This command NEVER commits
 and writes only under `~/.claude/`.
