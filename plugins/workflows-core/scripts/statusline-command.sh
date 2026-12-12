@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code status line — multi-line, truecolor RGB gradient
+# Identity line (drawn first): edition and version, machine, container, account
+# Below it, four lines:
 # Line 1: session-name  version  agent  cwd  project_dir  added_dirs
 # Line 2: repo/dir  git-branch  context-bar  emoji%  tokens  cost  velocity  model
 # Line 3: effort  thinking  duration  context sizes
@@ -305,6 +307,206 @@ rate_bar_segment() {
 
   printf '%s' "$(dim)$(rgb 140 140 140)${label}$(reset) ${bar} ${pct_color}${pct_int}%$(reset)${detail}${reset_in}"
 }
+
+# ══ IDENTITY LINE — edition and version, machine, container, account ═════════
+# Every value drawn here is untrusted (a record can be hand-edited, a profile is
+# whatever is on disk) and is cleaned first: the output goes through `printf '%b'`,
+# so a backslash in a value would become an escape. No network, no new git call.
+# WORKFLOWS_STATUSLINE_TEST_ROOT (empty by default, for the selftest only) is
+# prefixed to the container-detection paths.
+# _id_clean <name> <value>: sets the variable <name> to <value> without its C0
+# controls, DEL, backslashes and UTF-8 C1 controls (bytes C2 80 to C2 9F, which a
+# terminal reads as CSI and its kin); other UTF-8 (é, ©, emoji) is kept. Pure bash,
+# no fork, and the same in any caller locale: the patterns match bytes under C.
+_id_clean() {
+  local LC_ALL=C v="$2"
+  v="${v//[[:cntrl:]\\]/}"
+  v="${v//$'\xc2'[$'\x80'-$'\x9f']/}"
+  printf -v "$1" '%s' "$v"
+}
+
+# _id_older <a> <b>: 0 when both are dotted numbers and a is older than b
+_id_older() {
+  local re='^[0-9]+(\.[0-9]+)*$' i x y n IFS=.
+  local -a pa pb
+  [[ $1 =~ $re ]] && [[ $2 =~ $re ]] || return 1
+  # split on the dots; both are digits and dots, so no glob character can expand
+  pa=($1); pb=($2)
+  n=${#pa[@]}; [ "${#pb[@]}" -gt "$n" ] && n=${#pb[@]}
+  for (( i = 0; i < n; i++ )); do
+    x=${pa[i]:-0}; y=${pb[i]:-0}
+    [ $((10#$x)) -lt $((10#$y)) ] && return 0
+    [ $((10#$x)) -gt $((10#$y)) ] && return 1
+  done
+  return 1
+}
+
+# the record the refresh hook writes: read line by line, never sourced
+_id_edition="" _id_pv="" _id_pd="" _id_ie="" _id_iv="" _id_id=""
+_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
+if [ -r "$_id_rec" ]; then
+  # stderr is closed before the open, so a file that cannot be opened after the -r test says nothing
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    case "$_id_k" in
+      edition)           _id_clean _id_edition "$_id_v" ;;
+      plugin_version)    _id_clean _id_pv "$_id_v" ;;
+      plugin_date)       _id_clean _id_pd "$_id_v" ;;
+      installed_edition) _id_clean _id_ie "$_id_v" ;;
+      installed_version) _id_clean _id_iv "$_id_v" ;;
+      installed_date)    _id_clean _id_id "$_id_v" ;;
+    esac
+  done 2>/dev/null < "$_id_rec"
+fi
+
+_id_edition_seg=""
+if [ -n "$_id_edition" ] && [ -n "$_id_ie" ] && [ "$_id_ie" != "$_id_edition" ]; then
+  # the installed copy is another edition's: this edition's own version and date, no marker
+  _id_edition_seg="⚓ $(rgb 100 180 255)${_id_edition}$(reset)"
+  [ -n "$_id_pv" ] && _id_edition_seg="${_id_edition_seg} ${_id_pv}"
+  [ -n "$_id_pd" ] && _id_edition_seg="${_id_edition_seg} $(dim)$(rgb 140 140 140)(${_id_pd})$(reset)"
+elif [ -n "$_id_edition" ]; then
+  _id_edition_seg="⚓ $(rgb 100 180 255)${_id_edition}$(reset)"
+  [ -n "$_id_iv" ] && _id_edition_seg="${_id_edition_seg} ${_id_iv}"
+  _id_behind=0
+  if [ -z "$_id_iv" ] && [ -n "$_id_pv" ]; then
+    _id_behind=1
+  elif [ "$_id_ie" = "$_id_edition" ] && _id_older "$_id_iv" "$_id_pv"; then
+    _id_behind=1
+  fi
+  if [ "$_id_behind" = 1 ]; then
+    _id_edition_seg="${_id_edition_seg} $(rgb 220 200 0)⚠ ${_id_pv} available$(reset)"
+  elif [ -n "$_id_id" ]; then
+    _id_edition_seg="${_id_edition_seg} $(dim)$(rgb 140 140 140)(${_id_id})$(reset)"
+  fi
+fi
+
+# WORKFLOWS_STATUSLINE_TEST_ROOT is a selftest seam, empty in use: a prefix for the two container
+# markers and /sys/fs/cgroup.
+_sl_root="${WORKFLOWS_STATUSLINE_TEST_ROOT:-}"
+_id_kind="host"
+if [ -n "${AI_CONTAINER_NAME:-}" ] || [ -n "${DEV_CONTAINER_MODE:-}" ]; then _id_kind="ai"
+elif [ -e "${_sl_root}/.dockerenv" ] || [ -e "${_sl_root}/run/.containerenv" ]; then _id_kind="other"
+fi
+
+# _id_line1 <file>: the first line of a readable file, else nothing
+_id_line1() { [ -r "$1" ] && { IFS= read -r _id_l1 2>/dev/null < "$1" || true; printf '%s' "${_id_l1:-}"; }; _id_l1=""; return 0; }
+
+# _id_cpus: "1.5cpu" from cgroup v2 cpu.max, else v1 quota and period; nothing for no limit
+_id_cpus() {
+  local cg="${_sl_root}/sys/fs/cgroup" q="" p="" l
+  if [ -r "$cg/cpu.max" ]; then
+    l=$(_id_line1 "$cg/cpu.max"); q="${l%% *}"; p="${l#* }"; [ "$p" = "$l" ] && p=""
+  else
+    q=$(_id_line1 "$cg/cpu/cpu.cfs_quota_us"); p=$(_id_line1 "$cg/cpu/cpu.cfs_period_us")
+  fi
+  [[ "$q" =~ ^[0-9]+$ ]] && [[ "$p" =~ ^[0-9]+$ ]] || return 0
+  # LC_ALL=C: a locale with a decimal comma would print 1,5cpu
+  LC_ALL=C awk -v q="$q" -v p="$p" 'BEGIN { if (q > 0 && p > 0) { s = sprintf("%.1f", q / p); sub(/\.0$/, "", s); printf "%scpu", s } }' 2>/dev/null
+}
+
+# _id_mem: "8g" or "512m" from cgroup v2 memory.max, else v1 limit; nothing for no limit
+_id_mem() {
+  local cg="${_sl_root}/sys/fs/cgroup" m=""
+  if [ -r "$cg/memory.max" ]; then m=$(_id_line1 "$cg/memory.max")
+  else m=$(_id_line1 "$cg/memory/memory.limit_in_bytes"); fi
+  [[ "$m" =~ ^[0-9]+$ ]] || return 0
+  LC_ALL=C awk -v m="$m" 'BEGIN {
+    if (m <= 0 || m >= 1152921504606846976) exit
+    if (m >= 1073741824) { s = sprintf("%.1f", m / 1073741824); sub(/\.0$/, "", s); printf "%sg", s }
+    else printf "%dm", m / 1048576 }' 2>/dev/null
+}
+
+# machine: the host falls back from hostname to uname; a container knows only AI_MACHINE_NAME
+_id_clean _id_mname "${AI_MACHINE_NAME:-}"; _id_mname="${_id_mname%%.*}"
+if [ -z "$_id_mname" ] && [ "$_id_kind" = host ]; then
+  _id_mname=$(hostname -s 2>/dev/null); _id_clean _id_mname "${_id_mname%%.*}"
+  if [ -z "$_id_mname" ]; then _id_mname=$(uname -n 2>/dev/null); _id_clean _id_mname "${_id_mname%%.*}"; fi
+fi
+_id_machine_seg=""
+if [ -n "$_id_mname" ]; then
+  _id_machine_seg="🖥 ${_id_mname}"
+  [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)"
+fi
+
+# container: name, engine version, mode, then the cgroup limits
+_id_container_seg=""
+if [ "$_id_kind" != host ]; then
+  _id_clean _id_cname "${AI_CONTAINER_NAME:-}"; _id_cname="${_id_cname%-ai-container}"
+  [ -z "$_id_cname" ] && _id_cname="container"
+  _id_container_seg="📦 ${_id_cname}"
+  _id_clean _id_cver "${AI_CONTAINER_VERSION:-}"
+  _id_cver_re='^(v?[0-9]+(\.[0-9]+)*)-([0-9]+)-g[0-9a-f]+$'
+  if [[ "$_id_cver" =~ $_id_cver_re ]]; then _id_cver="${BASH_REMATCH[1]}+${BASH_REMATCH[3]}"; fi
+  [ "$_id_cver" = "unknown" ] && _id_cver=""
+  [ -n "$_id_cver" ] && _id_container_seg="${_id_container_seg} ${_id_cver}"
+  _id_clean _id_cmode "${DEV_CONTAINER_MODE:-}"
+  case "$_id_cmode" in
+    "")         ;;
+    restricted) _id_container_seg="${_id_container_seg} $(rgb 0 200 80)🔒restricted$(reset)" ;;
+    discovery)  _id_container_seg="${_id_container_seg} $(rgb 220 200 0)🔍discovery$(reset)" ;;
+    open)       _id_container_seg="${_id_container_seg} $(rgb 220 40 20)🌐open$(reset)" ;;
+    *)          _id_container_seg="${_id_container_seg} $(dim)$(rgb 140 140 140)${_id_cmode}$(reset)" ;;
+  esac
+  _id_cpu=$(_id_cpus); [ -n "$_id_cpu" ] && _id_container_seg="${_id_container_seg} ${_id_cpu}"
+  _id_memv=$(_id_mem); [ -n "$_id_memv" ] && _id_container_seg="${_id_container_seg} ${_id_memv}"
+fi
+
+# account: a route variable overrides the profile, providers first
+_id_set() { [ -n "$1" ] && [ "$1" != "0" ] && [ "$1" != "false" ]; }
+_id_account_seg=""
+_id_route=""
+if   _id_set "${CLAUDE_CODE_USE_BEDROCK:-}"; then _id_route="Bedrock"
+elif _id_set "${CLAUDE_CODE_USE_VERTEX:-}";  then _id_route="Vertex"
+elif _id_set "${CLAUDE_CODE_USE_FOUNDRY:-}"; then _id_route="Foundry"
+elif [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]; then _id_route="API key"
+fi
+if [ -n "$_id_route" ]; then
+  _id_account_seg="👤 $(rgb 180 140 255)${_id_route}$(reset)"
+else
+  _id_prof="$HOME/.claude.json"
+  [ -n "${CLAUDE_CONFIG_DIR:-}" ] && _id_prof="$CLAUDE_CONFIG_DIR/.claude.json"
+  if [ -f "$_id_prof" ] && command -v jq >/dev/null 2>&1; then
+    # each field loses its C0 controls and DEL inside jq, so a U+001F or a line feed
+    # in a name can neither shift the fields nor cut the line
+    _id_acct=$(jq -r '.oauthAccount | if type == "object"
+      then [(.displayName // ""), (.planDisplayName // ""), (.organizationType // "")]
+        | map(tostring | gsub("[\\x00-\\x1f\\x7f]"; "")) | join("\u001f")
+      else empty end' "$_id_prof" 2>/dev/null)
+    # split on the separator by parameter expansion: a here-string writes a temporary file
+    # on bash before 5.1. The first line only, as a file holding several JSON values prints several.
+    _id_us=$'\037' _id_name="" _id_plan="" _id_org=""
+    _id_acct="${_id_acct%%$'\n'*}"
+    case "$_id_acct" in
+      *"$_id_us"*"$_id_us"*)
+        _id_name="${_id_acct%%"$_id_us"*}"; _id_acct="${_id_acct#*"$_id_us"}"
+        _id_plan="${_id_acct%%"$_id_us"*}"; _id_org="${_id_acct#*"$_id_us"}" ;;
+    esac
+    if [ -z "$_id_plan" ]; then
+      case "$_id_org" in
+        claude_pro)        _id_plan="Pro" ;;
+        claude_max)        _id_plan="Max" ;;
+        claude_team)       _id_plan="Team" ;;
+        claude_enterprise) _id_plan="Enterprise" ;;
+        *)                 _id_plan="$_id_org" ;;
+      esac
+    fi
+    _id_clean _id_name "$_id_name"; _id_clean _id_plan "$_id_plan"
+    if [ -n "$_id_name" ] && [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset) · ${_id_plan}"
+    elif [ -n "$_id_name" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset)"
+    elif [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 ${_id_plan}"
+    fi
+  fi
+fi
+
+id_line=""
+for _id_seg in "$_id_edition_seg" "$_id_machine_seg" "$_id_container_seg" "$_id_account_seg"; do
+  [ -z "$_id_seg" ] && continue
+  [ -n "$id_line" ] && id_line="${id_line} ${PIPE} "
+  id_line="${id_line}${_id_seg}"
+done
 
 # ══ LINE 1 — session identity + paths ════════════════════════════════════════
 line1=""
@@ -613,15 +815,9 @@ EOF
 fi
 
 # ══ output ════════════════════════════════════════════════════════════════════
-output=""
-[ -n "$line1" ] && output="${line1}"
-if [ -n "$line2" ]; then
-  [ -n "$output" ] && output="${output}\n${line2}" || output="${line2}"
-fi
-if [ -n "$line3" ]; then
-  [ -n "$output" ] && output="${output}\n${line3}" || output="${line3}"
-fi
-if [ -n "$line4" ]; then
-  [ -n "$output" ] && output="${output}\n${line4}" || output="${line4}"
-fi
+output="${id_line}"
+for _l in "$line1" "$line2" "$line3" "$line4"; do
+  [ -z "$_l" ] && continue
+  [ -n "$output" ] && output="${output}\n${_l}" || output="${_l}"
+done
 printf '%b' "${output}"

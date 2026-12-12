@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Self-test of the status line's plan usage (workflows-core's statusline-command.sh),
-# the opt-in WORKFLOWS_STATUSLINE_PLAN_USAGE=1 line drawn from a cached reply of the
-# account's usage endpoint.
+# Self-test of the status line (workflows-core's statusline-command.sh): the opt-in
+# WORKFLOWS_STATUSLINE_PLAN_USAGE=1 line drawn from a cached reply of the account's usage
+# endpoint, and the identity line drawn first (edition and version, machine, container,
+# account), from the record the refresh hook writes, the environment, stubbed cgroup and
+# marker files, and the Claude config file. The identity cases run under render_id, which
+# unsets every identity and route variable so the developer's own never reach a case; one
+# renders with a PATH of symlinks that holds no jq.
 #
 # Each case renders the shipped script with a HOME of its own that holds only the cache
 # and a fresh fetch stamp. The stamp is what keeps the script from fetching: it fetches at
@@ -150,6 +154,223 @@ check "a malformed budget leaves the other bars drawn"     'has "7d-fable" && ha
 
 render "$work/account.json" "$PLAIN" 4000
 check "a cache over an hour old is not drawn"              '! has "7d"'
+
+# ── the identity line ────────────────────────────────────────────────────────
+ID_VARS="AI_CONTAINER_NAME AI_CONTAINER_VERSION AI_MACHINE_NAME DEV_CONTAINER_MODE ANTHROPIC_API_KEY
+  ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+  CLAUDE_CONFIG_DIR WORKFLOWS_STATUSLINE_PLAN_USAGE WORKFLOWS_STATUSLINE_TEST_ROOT"
+mkdir -p "$work/idbin"; printf '#!/bin/sh\necho testbox.lan\n' > "$work/idbin/hostname"; chmod +x "$work/idbin/hostname"
+# render_id <setup|none> [VAR=value ...]: RAW = the FIRST line as drawn, OUT = it without colour
+# codes, ERR = stderr. <setup> is called with the case's HOME and fixture root.
+render_id() {
+  local setup="$1" h r u="" v; shift
+  h=$(mktemp -d "$work/idhome.XXXXXX"); r=$(mktemp -d "$work/idroot.XXXXXX")
+  [ "$setup" = none ] || "$setup" "$h" "$r"
+  for v in $ID_VARS; do u="$u -u $v"; done
+  RAW=$(printf '%s' "$PLAIN" | env $u PATH="$work/idbin:$work/bin:$PATH" HOME="$h" \
+        WORKFLOWS_STATUSLINE_TEST_ROOT="$r" "$@" bash "$SCRIPT" 2>"$h/stderr" | head -n 1)
+  OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g"); ERR=$(cat "$h/stderr"); rm -rf "$h" "$r"
+}
+# idr: render_id, then the stderr check every identity case carries
+idr() { render_id "$@"; check "id: nothing on stderr ($1)" '[ -z "$ERR" ]'; }
+side() { local h="$1"; shift; mkdir -p "$h/.claude/dev-workflows"; printf '%s\n' "$@" > "$h/.claude/dev-workflows/statusline-identity"; }
+prof() { printf '%s' "$2" > "$1/.claude.json"; }
+# rec <home> <edition> <plugin_version> <plugin_date> <installed_edition> <installed_version> <installed_date>
+rec() { side "$1" "edition=$2" "plugin_version=$3" "plugin_date=$4" "installed_edition=$5" "installed_version=$6" "installed_date=$7"; }
+s_current()      { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.111.0 2026-12-12; }
+s_behind()       { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.105.0 2026-11-20; }
+s_fieldwise()    { rec "$1" Shipwright 1.10.0 2026-12-12 Shipwright 1.9.0 2026-11-20; }
+s_ahead()        { rec "$1" Shipwright 1.9.0 2026-12-12 Shipwright 1.10.0 2026-11-20; }
+s_zero()         { rec "$1" Shipwright 1.10.0 2026-12-12 Shipwright 1.08.0 2026-11-20; }
+s_noinstalled()  { side "$1" edition=Shipwright plugin_version=1.111.0 plugin_date=2026-12-12; }
+s_otheredition() { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright-ACME 1.42.0 2026-12-01; }
+s_otheredition_nodate() { rec "$1" Shipwright 1.111.0 "" Shipwright-ACME 1.42.0 2026-12-01; }
+s_rc()           { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.2.3-rc1 2026-11-20; }
+# a UTF-8 C1 control (U+009B, CSI: bytes C2 9B) inside a value, beside an é that must survive
+s_c1()           { side "$1" $'edition=Ship\xc2\x9b31mwright\xc3\xa9' plugin_version=1.111.0 plugin_date=2026-12-12; }
+s_fork()         { rec "$1" Shipwright-ACME 1.42.0 2026-12-01 Shipwright-ACME 1.42.0 2026-12-01; }
+s_unreleased()   { rec "$1" Shipwright 1.111.0 2026-12-12 Shipwright 1.111.0 unreleased; }
+s_junk() {
+  side "$1" garbage "=x" "evil=\$(touch $work/pwned)" $'edition=Ship\033X\007wright' \
+    $'plugin_version=1.111.0\r' 'installed_version=1.0\033' installed_date=x
+}
+p_full()     { prof "$1" '{"oauthAccount":{"displayName":"Ada","planDisplayName":"Ultra","organizationType":"claude_max","emailAddress":"ada@example.com"}}'; }
+p_orgonly()  { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_max"}}'; }
+p_ent()      { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_enterprise"}}'; }
+p_odd()      { prof "$1" '{"oauthAccount":{"displayName":"Ada","organizationType":"claude_foo"}}'; }
+p_nameonly() { prof "$1" '{"oauthAccount":{"displayName":"Ada"}}'; }
+p_notjson()  { prof "$1" '{oops'; }
+p_string()   { prof "$1" '{"oauthAccount":"x"}'; }
+p_ctl()      { prof "$1" '{"oauthAccount":{"displayName":"A\u001fd\na","planDisplayName":"Ul\u0007tr\u009ba"}}'; }
+mkdir -p "$work/cfgdir"
+printf '%s' '{"oauthAccount":{"displayName":"Bea"}}' > "$work/cfgdir/.claude.json"
+
+cg2() { mkdir -p "$1/sys/fs/cgroup"; printf '%s\n' "$2" > "$1/sys/fs/cgroup/cpu.max"; printf '%s\n' "$3" > "$1/sys/fs/cgroup/memory.max"; }
+cg1() { mkdir -p "$1/sys/fs/cgroup/cpu" "$1/sys/fs/cgroup/memory"; printf '%s\n' "$2" > "$1/sys/fs/cgroup/cpu/cpu.cfs_quota_us"
+  printf '%s\n' "$3" > "$1/sys/fs/cgroup/cpu/cpu.cfs_period_us"; printf '%s\n' "$4" > "$1/sys/fs/cgroup/memory/memory.limit_in_bytes"; }
+dk() { : > "$1/.dockerenv"; }
+pm() { mkdir -p "$1/run"; : > "$1/run/.containerenv"; }
+c_v2()        { cg2 "$2" "400000 100000" 8589934592; }
+c_dk()        { dk "$2"; cg2 "$2" "150000 100000" 1610612736; }
+c_pm()        { pm "$2"; }
+c_v2nolimit() { dk "$2"; cg2 "$2" "max 100000" max; }
+c_v1()        { dk "$2"; cg1 "$2" 150000 100000 536870912; }
+c_v1nolimit() { dk "$2"; cg1 "$2" -1 100000 9223372036854771712; }
+c_garbage()   { dk "$2"; cg2 "$2" "abc 0" ""; }
+c_period0()   { dk "$2"; cg2 "$2" "100000 0" ""; }
+c_hostcg()    { cg2 "$2" "400000 100000" 8589934592; }
+mkdir -p "$work/nohost" "$work/nonames"
+printf '#!/bin/sh\nexit 1\n' > "$work/nohost/hostname"; printf '#!/bin/sh\necho fallbox.lan\n' > "$work/nohost/uname"
+printf '#!/bin/sh\nexit 1\n' > "$work/nonames/hostname"; cp "$work/nonames/hostname" "$work/nonames/uname"
+chmod +x "$work/nohost"/* "$work/nonames"/*
+
+idr s_current
+check "id: a current copy draws edition, version and date"  'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\)"'
+check "id: a current copy draws no behind marker"           '! has "available"'
+idr s_behind
+check "id: a copy behind draws its version and the newer one" 'has "^⚓ Shipwright 1\.105\.0 ⚠ 1\.111\.0 available"'
+check "id: a copy behind draws no date"                     '! has "2026-11-20"'
+check "id: the behind marker is yellow"                     'printf "%s" "$RAW" | grep -q "${esc}\[38;2;220;200;0m⚠"'
+idr s_fieldwise
+check "id: versions compare field by field"                 'has "1\.9\.0 ⚠ 1\.10\.0 available"'
+idr s_ahead
+check "id: a copy newer than the plugin draws no marker"    '! has "available"'
+idr s_zero
+check "id: a field with a leading zero compares in base 10" 'has "1\.08\.0 ⚠ 1\.10\.0 available"'
+idr s_noinstalled
+check "id: no installed_version draws the marker after the edition" 'has "^⚓ Shipwright ⚠ 1\.111\.0 available"'
+idr s_otheredition
+check "id: another edition's copy draws no marker"          '! has "available"'
+check "id: another edition's copy draws this edition's own version and date" 'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\)" && ! has "1\.42\.0|2026-12-01"'
+idr s_otheredition_nodate
+check "id: another edition's copy and no plugin date draw the version alone" 'has "^⚓ Shipwright 1\.111\.0 \| 🖥" && ! has "available"'
+idr s_rc
+check "id: a version that is not dotted numbers draws no marker" '! has "available" && has "^⚓ Shipwright 1\.2\.3-rc1 \(2026-11-20\)"'
+idr s_fork
+check "id: a fork draws its own label"                      'has "^⚓ Shipwright-ACME 1\.42\.0 \(2026-12-01\)"'
+idr s_unreleased
+check "id: a working-tree install draws (unreleased)"       'has "1\.111\.0 \(unreleased\)"'
+idr none
+check "id: no record draws no edition"                      '! has "⚓"'
+check "id: nothing at all draws no identity line"           '[ -z "$OUT" ] || ! has "⚓|👤"'
+idr s_junk
+check "id: a junk record runs nothing"                      '[ ! -e "$work/pwned" ]'
+check "id: no control character reaches the terminal"       '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]"'
+check "id: a backslash is removed from a drawn value"       '! has "\\\\"'
+check "id: a hand-edited edition is cleaned and drawn"      'has "^⚓ ShipXwright"'
+# noc1: the bytes of U+009B (CSI) are nowhere in the drawn line; EACUTE is é, written as bytes
+noc1() { ! printf '%s' "$OUT" | LC_ALL=C grep -q $'\xc2\x9b'; }
+EACUTE=$'\xc3\xa9'
+idr s_c1
+check "id: a C1 control in a record value never reaches the terminal" 'noc1'
+check "id: an é in a record value survives the cleaning"     'has "^⚓ Ship31mwright${EACUTE} "'
+
+idr p_full
+check "id: the account draws name and plan"                 'has "👤 Ada · Ultra$"'
+check "id: the email is never drawn"                        '! has "example\.com"'
+idr p_orgonly
+check "id: claude_max maps to Max"                          'has "👤 Ada · Max$"'
+idr p_ent
+check "id: claude_enterprise maps to Enterprise"            'has "👤 Ada · Enterprise$"'
+idr p_odd
+check "id: an unknown organizationType is drawn as given"   'has "👤 Ada · claude_foo$"'
+idr p_nameonly
+check "id: a name with no plan draws no separator"          'has "👤 Ada$"'
+idr none
+check "id: no profile draws no account"                     '! has "👤"'
+idr p_notjson
+check "id: a profile that is not JSON draws no account"     '! has "👤"'
+idr p_string
+check "id: an oauthAccount that is a string draws no account" '! has "👤"'
+idr p_ctl
+check "id: a separator, line feed or C1 control inside a name shifts and cuts no field" 'has "👤 Ada · Ultra$" && noc1'
+idr p_full CLAUDE_CONFIG_DIR="$work/cfgdir"
+check "id: CLAUDE_CONFIG_DIR's .claude.json is the one read" 'has "👤 Bea" && ! has "Ada"'
+idr p_full ANTHROPIC_API_KEY=sk-ant-selftest
+check "id: an API key overrides the profile"                'has "👤 API key$" && ! has "Ada|selftest"'
+idr p_full ANTHROPIC_AUTH_TOKEN=tok-selftest
+check "id: an auth token overrides the profile"             'has "👤 API key$" && ! has "Ada|selftest"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=1
+check "id: Bedrock overrides the profile"                   'has "👤 Bedrock$"'
+idr p_full CLAUDE_CODE_USE_VERTEX=1
+check "id: Vertex overrides the profile"                    'has "👤 Vertex$"'
+idr p_full CLAUDE_CODE_USE_FOUNDRY=1
+check "id: Foundry overrides the profile"                   'has "👤 Foundry$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=1 ANTHROPIC_API_KEY=sk-ant-selftest
+check "id: a provider wins over a key"                      'has "👤 Bedrock$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=0
+check "id: a provider variable set to 0 is unset"           'has "👤 Ada · Ultra$"'
+idr p_full CLAUDE_CODE_USE_BEDROCK=false
+check "id: a provider variable set to false is unset"       'has "👤 Ada · Ultra$"'
+
+AI="AI_CONTAINER_NAME=webshop-48213 AI_CONTAINER_VERSION=v0.11.0-2-g6cd7e62 AI_MACHINE_NAME=workstation"
+idr none
+check "ct: the host draws its short hostname and (host)"     'has "🖥 testbox \(host\)" && ! has "📦"'
+idr none AI_MACHINE_NAME=studio
+check "ct: AI_MACHINE_NAME names the host"                   'has "🖥 studio \(host\)"'
+idr c_v2 $AI DEV_CONTAINER_MODE=restricted
+check "ct: an AI-Container draws every field"                'has "🖥 workstation \| 📦 webshop-48213 v0\.11\.0\+2 🔒restricted 4cpu 8g"'
+check "ct: an AI-Container is never (host)"                  '! has "\(host\)"'
+check "ct: restricted is green"                              'printf "%s" "$RAW" | grep -q "38;2;0;200;80m🔒restricted"'
+idr c_v2 DEV_CONTAINER_MODE=open
+check "ct: open is red"                                      'printf "%s" "$RAW" | grep -q "38;2;220;40;20m🌐open"'
+idr c_v2 DEV_CONTAINER_MODE=discovery
+check "ct: discovery draws its mark"                         'has "🔍discovery"'
+idr c_v2 DEV_CONTAINER_MODE=weird
+check "ct: an unknown mode is drawn plain"                   'has " weird " && ! has "[🔒🔍🌐]weird"'
+idr c_v2 DEV_CONTAINER_MODE=open
+check "ct: a mode alone draws a container with no name"      'has "📦 container 🌐open 4cpu 8g" && ! has "🖥"'
+idr none AI_CONTAINER_NAME=bookstore-ai-container
+check "ct: a trailing -ai-container is stripped"             'has "📦 bookstore( |$)"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=v1.2.3
+check "ct: a version at its tag is drawn as given"           'has "📦 x v1\.2\.3"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=unknown
+check "ct: unknown drops out"                                'has "📦 x( |$)" && ! has "unknown"'
+idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=custom-build
+check "ct: any other version is drawn as given"              'has "📦 x custom-build"'
+idr c_dk
+check "ct: another container draws container and its limits" 'has "📦 container 1\.5cpu 1\.5g" && ! has "🖥|\(host\)"'
+idr c_pm AI_MACHINE_NAME=ws
+check "ct: a podman container is a container too"            'has "🖥 ws \| 📦 container"'
+idr c_v2nolimit
+check "ct: no limit draws no limit"                          'has "📦 container$"'
+idr c_v1
+check "ct: cgroup v1 limits are read"                        'has "📦 container 1\.5cpu 512m"'
+idr c_v1nolimit
+check "ct: cgroup v1 no limit draws no limit"                'has "📦 container$"'
+idr c_garbage
+check "ct: garbage limits drop out"                          'has "📦 container$"'
+idr c_period0
+check "ct: a cgroup period of 0 with a valid quota draws no cpu" 'has "📦 container$" && ! has "cpu"'
+idr c_hostcg
+check "ct: the host never draws limits"                      '! has "cpu|📦"'
+idr none PATH="$work/nohost:$work/bin:$PATH"
+check "ct: no hostname falls back to uname -n"               'has "🖥 fallbox \(host\)"'
+idr none PATH="$work/nonames:$work/bin:$PATH"
+check "ct: neither hostname nor uname drops the machine"     '! has "🖥"'
+idr none AI_MACHINE_NAME=$'box\033X\007'
+check "ct: a control character in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 boxX"'
+idr none 'AI_MACHINE_NAME=box\033X'
+check "ct: a backslash in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 box033X"'
+idr none AI_MACHINE_NAME=$'box\xc2\x9b31m\xc3\xa9'
+check "ct: a C1 control in a variable never reaches the terminal, and an é survives" 'noc1 && has "🖥 box31m${EACUTE} \(host\)"'
+
+# jq absent: a PATH holding only symlinks to the tools the script runs, jq left out. The four
+# lines below the identity line read every field with jq, so the script's own calls print
+# "jq: command not found" there; only the first line is checked, and stderr only for any other line.
+mkdir -p "$work/nojq"
+for tool in bash cat basename dirname git grep awk sed seq date mkdir head tail cut tr wc stat touch mv rm uname; do
+  p=$(command -v "$tool" 2>/dev/null); case "$p" in /*) ln -s "$p" "$work/nojq/$tool" ;; esac
+done
+s_nojq() { s_current "$1"; p_full "$1"; }
+render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq"
+check "ct: without jq the edition and machine still draw"     'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\) \| 🖥 testbox \(host\)$"'
+check "ct: without jq no account is drawn"                    '! has "👤"'
+check "ct: without jq stderr holds nothing but jq not found"  '[ ! -e "$work/nojq/jq" ] && ! printf "%s\n" "$ERR" | grep -v "jq: command not found" | grep -q .'
+export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
+idr none
+unset DEV_CONTAINER_MODE AI_MACHINE_NAME
+check "ct: the developer's own container variables never reach a case" 'has "🖥 testbox \(host\)"'
 
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 

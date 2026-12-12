@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.111.0] — 2026-12-12
+
+The status line draws an identity line above its four: which edition and version, which machine, which container and which account. **What changes for you.** After `claude plugin update` of `workflows-core` and a restart, the status line gains a first line; the other four are unchanged. Its edition and version appear from the first session start after the update, since that is when the record they come from is first written.
+
+### Added
+
+- **The identity line.** The status line's script draws a first line of up to four segments, each dropping out, with its separator, where its source is absent: the edition and installed version with its release date, or a yellow `⚠` and the plugin's version where the installed script is behind, or this edition's own version and date where the installed script is another edition's; the machine, with `(host)` on the host; the container, with its name, engine version, mode (`🔒restricted`, `🔍discovery`, `🌐open`) and cgroup CPU and memory limits, never drawn on the host; and the account, a display name and plan from the Claude config file, or `Bedrock`, `Vertex`, `Foundry` or `API key` where a route variable says so. It adds no network call and no `git` call, and one `jq` over the config file. Without `jq` it still draws, save a profile's account, while the four lines below it still need `jq`; `/workflows-core:statusline`'s missing-`jq` line, its page and the repo-root README say so.
+- **The identity record.** The `statusline-refresh` hook also writes `~/.claude/dev-workflows/statusline-identity` at each session start: up to six `key=value` lines holding the edition, the plugin's version and release date, and the same three for the installed script, left out where it differs from the shipped one and the record held none, each cleaned to `[A-Za-z0-9 ._+-]` and 40 characters, written atomically, and read by the status line line by line and never run. The hook still prints nothing, needs no `jq` and always exits 0.
+- **The `edition` file.** `plugins/workflows-core/edition` holds `Shipwright`, the label the identity line shows. A fork sets its own; the label is `Shipwright` where the file is missing or empty.
+- **`/workflows-core:statusline` runs the hook once** in Phase 3, so an install writes the record without waiting for the next session start.
+- Selftests: `scripts/selftests/statusline_selftest.sh` covers the identity line, and the new `scripts/selftests/statusline_refresh_selftest.sh` the hook's record; CI runs both.
+
+The container's name, engine version and machine fields need an AI-Containers launcher that passes them; that launcher change is built and not yet released. Without one, an AI-Container still draws its mode and limits.
+
+Released alone: nothing else in the family reads the record or the `edition` file — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.110.3] — 2026-12-12
 
 B79: the start `python3` cannot run, which B78 made stop a run with no tail, is named wherever this plugin says which runs take the tail. **What changes for you.** Nothing a run does: the `specs-git` skill already stops such a run at its start, writing nothing. What this plugin's references and pages say now agrees with it, and with what a run another session took over does.
