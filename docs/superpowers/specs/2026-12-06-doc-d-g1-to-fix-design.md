@@ -874,6 +874,7 @@ BL stays the walkthrough's one writer (BKR:15). BL's caller rule, "no copy of a 
 - The step before it, answered `differs` too: its `expect` retargeted. Answered `confirmed`: kept, and the conflict reported.
 - The rename ended by *Stop* and taken by the next run: the retarget lands in that run's verify commit.
 - A `navigate` step whose route moved: retargeted.
+- The retargeted step's own `expect` holding the old name, whole — a `navigate` step's `{kind: url, path: <the old route>}` among them: retargeted too, whatever the step before was answered; a `kind` holding it, kept (F7-D2, amended).
 - A gone confirmation dialog, the step before answered `differs` with what it showed: the page loses that instruction, and the words of what followed are held to that observed text, now after the instruction before; the walkthrough loses that step, and the step before it reaches what followed; no number changes.
 - A gone step whose step before was answered `confirmed`: the gone step stays blocked. A gone first step: blocked.
 - A gone step with a capture after it: the move test fails for it.

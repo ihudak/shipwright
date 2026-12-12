@@ -377,15 +377,16 @@ numbered from the last step's n + 1, each dash at the steps' indent and each key
 prints {"appended": [<n>...]}.
 
 walk-retarget retargets step --n to the name its result's renamed gives, its text as YAML reads it: the step's target --
-a mapping's label, or a navigate step's scalar -- then holds that name, written as walk-record writes a text; and in
-each other step answered differs, so does every value of its expect, kind aside, whose text as YAML reads it is the old
-name, whole -- the expect a flow mapping on its line, or a block mapping of scalars under it -- since that walker saw
-the new name too. A step answered confirmed whose expect holds the old name so is left as it stands and listed in
-conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands, and so is the step's
-own expect. It prints {"n": <n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob":
-<oid>}: lines each line it changed, expect_retargeted the steps whose expect it changed, conflicts the steps it left,
-and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already -- a second run
-among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and blob is the
+a mapping's label, or a navigate step's scalar -- then holds that name, written as walk-record writes a text; and in the
+step's own expect, and in that of each other step answered differs, so does every value, kind aside, whose text as YAML
+reads it is the old name, whole -- the expect a one-level flow mapping of scalars on its line, or a block mapping of
+scalars under it -- since that walker saw the new name too, the step itself answered differs, as renamed stands on
+differs alone. A step answered confirmed whose expect holds the old name so is left as it stands and listed in
+conflicts, since its walker saw the old name; a blocked or unanswered step is left as it stands. It prints {"n": <n>,
+"lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...], "blob": <oid>}: lines each line it changed,
+expect_retargeted the steps whose expect it changed, the step's own among them, in step order, conflicts the steps it
+left, and blob the walkthrough's blob after the write. A renamed equal to the name the target holds already -- a second
+run among them -- changes nothing: lines, expect_retargeted and conflicts are empty, nothing is written, and blob is the
 walkthrough's as it stands. It refuses, exit 3, nothing written, in this order: renamed (no step --n, or one whose
 result holds no renamed), target (the step not among walk-check's retargetable) and name (renamed's text outside
 walk-record's class for it, or in the digest class).
@@ -5385,14 +5386,15 @@ def cmd_walk_retarget(top, wid, n):
     lines = _lines_of(w.texts)
     token, spans, retargeted, conflicts, want = _dq(new), {}, [], [], {}
     # A renamed equal to the name the target holds -- a second run among them -- changes nothing and lists nothing.
+    # The step's own expect is read as every other step's is: it is answered differs, renamed standing on differs alone.
     for o in w.steps if old != new else ():
-        found = _expect_spans(o, old) if o is not step else []
+        found = _expect_spans(o, old)
         if not found or o.result is None or o.result.outcome == "blocked":
             continue
         if o.result.outcome == "confirmed":  # its walker saw the old name there: kept, and named for the person
             conflicts.append(o.n)
             continue
-        retargeted.append(o.n)  # differs: its walker saw the renamed control too
+        retargeted.append(o.n)  # differs, the step itself among them: its walker saw the renamed control too
         want[o.n] = [(k, new if k != "kind" and t == old else t) for k, t in _expect_map(o)]
         for line, x, y in found:
             spans.setdefault(line, []).append((x, y))
@@ -12374,10 +12376,13 @@ def case_walk_retarget_route(tmp):
 
 
 def case_walk_retarget_expect_rule(tmp):
-    """In another step, an expect value equal, whole, to the old name -- kind aside, in a flow or a block mapping --
-    becomes the new name where that step is answered differs; answered confirmed, it is kept and the step listed in
-    conflicts; unanswered, or holding the name inside a longer value, it is kept and not listed."""
-    rest = (_step(2, "click", "{ label: \"Add item\" }", "{ kind: \"visible\", label: \"Item details\" }",
+    """An expect value equal, whole, to the old name -- kind aside, in a flow or a block mapping -- becomes the new
+    name in the step's own expect, whatever the step before was answered, and in another step's where that step is
+    answered differs; answered confirmed, it is kept and the step listed in conflicts; unanswered, or holding the name
+    inside a longer value or as its kind, it is kept and not listed. A navigate step's own {kind: url, path: <the old
+    route>} takes the new route."""
+    rest = (_step(2, "click", "{ label: \"Add item\" }",
+                  "{ kind: \"Add item\", label: \"Add item\", text: \"Add item now\" }",
                   "{ outcome: differs, observed: \"Add line\", renamed: \"Add line\" }")
             + _step(3, "wait", "\"\"", "{ kind: \"enabled\", label: \"Add item\" }", "{ outcome: confirmed }")
             + _step(4, "wait", "\"\"", "{ kind: \"visible\", label: \"Add item\" }")
@@ -12386,17 +12391,23 @@ def case_walk_retarget_expect_rule(tmp):
             + _step(6, "wait", "\"\"", "\n      kind: visible\n      label: \"Add item\"",
                     "{ outcome: differs, observed: \"o\" }")
             + _step(7, "wait", "\"\"", "{ kind: \"Add item\", text: \"Add item\" }",
-                    "{ outcome: differs, observed: \"o\" }"))
+                    "{ outcome: differs, observed: \"o\" }")
+            + _step(8, "navigate", "\"/orders/new\"", "{ kind: \"url\", path: \"/orders/new\" }",
+                    "{ outcome: differs, observed: \"Create order\", renamed: \"/orders/create\" }"))
     reach = "    expect: { kind: \"visible\", label: \"Add item\" }"
-    for name, result, retargeted, conflicts in (("differs", "{ outcome: differs, observed: \"o\" }", [1, 6, 7], [3]),
-                                                ("confirmed", "{ outcome: confirmed }", [6, 7], [1, 3])):
+    own = "    expect: { kind: \"Add item\", label: \"Add line\", text: \"Add item now\" }"
+    for name, result, retargeted, conflicts in (("differs", "{ outcome: differs, observed: \"o\" }", [1, 2, 6, 7],
+                                                 [3]),
+                                                ("confirmed", "{ outcome: confirmed }", [2, 6, 7], [1, 3])):
         data = F7_HEAD + _step(1, "navigate", "\"/home\"", reach[len("    expect: "):], result) + rest
         top = os.path.join(tmp, name)
         _wput(top, data)
         want = data.replace("    target: { label: \"Add item\" }", "    target: { label: \"Add line\" }")
+        want = want.replace("    expect: { kind: \"Add item\", label: \"Add item\", text: \"Add item now\" }", own)
         want = want.replace("      label: \"Add item\"\n", "      label: \"Add line\"\n")
         want = want.replace("{ kind: \"Add item\", text: \"Add item\" }", "{ kind: \"Add item\", text: \"Add line\" }")
-        lines = [_line_of(want, "    target: { label: \"Add line\" }"), _line_of(want, "      label: \"Add line\""),
+        lines = [_line_of(want, "    target: { label: \"Add line\" }"), _line_of(want, own),
+                 _line_of(want, "      label: \"Add line\""),
                  _line_of(want, "    expect: { kind: \"Add item\", text: \"Add line\" }")]
         if name == "differs":
             want = want.replace(reach + "\n    result: { outcome: differs", "    expect: { kind: \"visible\", "
@@ -12406,7 +12417,16 @@ def case_walk_retarget_expect_rule(tmp):
         _eq((code, err), (0, ""), name)
         _eq(_obj(out), {"n": 2, "lines": sorted(lines), "expect_retargeted": retargeted, "conflicts": conflicts,
                         "blob": _blob_of(want.encode("utf-8"))}, name)
-        _eq(_wget(top).decode("utf-8"), want, name + ": the differs steps' values alone")
+        _eq(_wget(top).decode("utf-8"), want, name + ": the step's own values and the differs steps' alone")
+        want = want.replace("    target: \"/orders/new\"", "    target: \"/orders/create\"")
+        want = want.replace("{ kind: \"url\", path: \"/orders/new\" }", "{ kind: \"url\", path: \"/orders/create\" }")
+        code, out, err = _wcall("walk-retarget", top, "--n", "8")
+        _eq((code, err), (0, ""), name + ": the route")
+        _eq(_obj(out), {"n": 8, "lines": [_line_of(want, "    target: \"/orders/create\""),
+                                          _line_of(want, "    expect: { kind: \"url\", path: \"/orders/create\" }")],
+                        "expect_retargeted": [8], "conflicts": [], "blob": _blob_of(want.encode("utf-8"))},
+            name + ": the route")
+        _eq(_wget(top).decode("utf-8"), want, name + ": the route's own url expect retargeted")
 
 
 def case_walk_retarget_refused(tmp):
