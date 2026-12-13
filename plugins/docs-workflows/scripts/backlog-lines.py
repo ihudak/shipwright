@@ -333,13 +333,13 @@ each entry's n, in file order; attestation_outcomes each entry by its result's o
 attested_no_basis each attested entry whose basis is absent or reads as no text, as differs_no_observed reads an
 observed; and attestation_differs_no_observed each differs entry whose observed is. With --claims <file>, in the
 absolute-path class, absent by lstat, in a parent that is a real directory by lstat, it also writes {"attestations":
-[{"n": <n>, "claim": <text>|null, "line": <n>}...]} to that new file, one JSON object in ASCII, one object per entry in
-entry order, each entry's claim as YAML reads it -- null where it names no text: empty, a plain null, Null, NULL or ~,
-or a double-quoted value holding an escape YAML does not define -- and its line, a JSON integer, created exclusively,
-mode 0600 less the umask, through no link, as release-drafts makes its --out; it prints the object above, which holds
-no claim's text, and, where the walkthrough is out of shape, writes no file. Or it prints {"shape": "out", "line":
-<n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no walkthrough: key. A step number
-is ^[1-9][0-9]{0,8}$.
+[{"n": <n>, "claim": <text>|null, "line": <line>}...]} to that new file, one JSON object in ASCII, one object per entry
+in entry order, each entry's claim as YAML reads it -- null where it names no text: empty, a plain null, Null, NULL or
+~, or a double-quoted value holding an escape YAML does not define -- and its line, a JSON integer; the file is created
+exclusively, mode 0600 less the umask, through no link, as release-drafts makes its --out. It prints the object above,
+which holds no claim's text, and, where the walkthrough is out of shape, writes no file. Or it prints {"shape":
+"out", "line": <n>, "reason": "<word>"}, as check does, line 0 for too-large and for a file with no walkthrough: key.
+A step number is ^[1-9][0-9]{0,8}$.
 
 walk-stamp stamps the walkthrough for a walk. It removes the stamp: block, where there is one, and every step's
 result:, and every attestation entry's, with the lines under it, and writes the stamp directly after the walkthrough:
@@ -13370,8 +13370,8 @@ def case_walk_attest_append(tmp):
     gaining one, and it prints the numbers and the walkthrough's blob after the write. It refuses, exit 3, nothing
     written and no git run, in this order: shape, class (an entry whose class is not rationale, off-screen or timing),
     too-many-steps (a number past 999,999,999); a --from outside its class -- an entry lacking line, or holding one
-    that is no JSON integer from 1 to 999,999,999, a boolean among them, included -- or a flag missing, twice or
-    outside its class, is exit 2, nothing read."""
+    that is no JSON integer from 1 to 999,999,999, a boolean among them, included -- is exit 2, nothing written and no
+    git run; a flag missing, twice or outside its class, exit 2, nothing read."""
     for name, eol in (("lf", "\n"), ("crlf", "\r\n")):
         top = os.path.join(tmp, name)
         _wput(top, _ec_example().replace("\n", eol))
@@ -13942,8 +13942,8 @@ def case_walk_attestations_shape_pinned(tmp):
     ATT_HELD, line among them, a plain positive integer, a number as a step's, written after claim and before class,
     its classes as ATTEST_CLASSES, its result's keys as ATT_RESULT_KEYS, its outcomes as ATT_OUTCOMES and the outcome
     each but outcome stands on as ATT_RESULT_ONLY; the *Out of shape* bullet counts the top-level keys in words, and
-    an entry's keys, and names the keys an entry lacking is out, ATT_HELD; and *The record* names, and counts, the
-    keys a record's shape lacks: TOP_KEYS less RECORD_TOP_KEYS."""
+    an entry's keys, and names the keys an entry is out of shape lacking any of, ATT_HELD; and *The record* names, and
+    counts, the keys a record's shape lacks: TOP_KEYS less RECORD_TOP_KEYS."""
     sec = _ec_section(4)
     _eq(_ec_text().count(ATTEST_LEAD), 1, "the paragraph's lead, once")
     para = sec[sec.index(ATTEST_LEAD):].split("\n\n", 1)[0]
@@ -13997,7 +13997,7 @@ def case_walk_attestations_shape_pinned(tmp):
     _eq(out.count("a key in an entry outside the %s, " % NUMBER_WORDS[len(ATT_KEYS)]), 1,
         "the Out of shape bullet counts an attestation's keys")
     held = re.search(r", an entry lacking ((?:`[a-z]+`, )*`[a-z]+` or `[a-z]+`), ", out)
-    _true(held is not None, "the Out of shape bullet names the keys an entry lacking is out")
+    _true(held is not None, "the Out of shape bullet names the keys an entry is out of shape lacking any of")
     _eq(tuple(re.findall(r"`([a-z]+)`", held.group(1))), ATT_HELD, "the keys an entry holds, lacking one out of shape")
     lacks = set(TOP_KEYS) - set(RECORD_TOP_KEYS)
     rec = sec[sec.index(RECORD_LEAD):].split("\n\n", 1)[0]
