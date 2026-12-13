@@ -1359,7 +1359,8 @@ cites only its *Adoption is additive* rule) and both because the set grew past t
 
 **The table is a finding aid, not the set.** It names the resolving step, and what the resolved
 directory is for, for eleven of those commands — all but the five `/brd-*` route commands,
-`/prd-ground`, the proposal pair, `/implement` and `/vuln`. For `/frames` the directory is a folder of
+`/prd-ground`, the proposal pair, `/conformance`, `/update-spec`, `/implement`, `/fix`, `/vuln` and
+`/security-workflows:scan`. For `/frames` the directory is a folder of
 any kind whose frame sets it indexes. A command absent from the table is not absent from the fallback.
 The eleven rows:
 

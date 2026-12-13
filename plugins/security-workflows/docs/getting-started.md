@@ -27,7 +27,7 @@ Two other plugins arrive with it, because they are **declared dependencies** rat
 
 An unsatisfied dependency disables the plugin instead of letting it half-run, which is the intended behaviour: there is no degraded mode to fall back to.
 
-**What you do not need.** No other family plugin depends on this one, and this one depends on none of `dev-workflows`, `product-workflows` and `docs-workflows`. A scan addressed by a key reads the Epic's `implementation.md`, which `/dev-workflows:implement` writes, and a finding marked fix goes to `/dev-workflows:fix` as a follow-up, so install `dev-workflows` too if you build with the family: that is where the Dev's scan is offered from. A scan of a repository path needs neither.
+**What you do not need.** No other family plugin depends on this one, and this one depends on none of `dev-workflows`, `product-workflows` and `docs-workflows`. A scan addressed by a key reads the Epic's `implementation.md`, which `/dev-workflows:implement` and `/dev-workflows:fix` write, and a finding marked fix goes to `/dev-workflows:fix` as a follow-up, so install `dev-workflows` too if you build with the family: that is where the Dev's scan is offered from. A scan of a repository path needs neither.
 
 **What you also need, and it is not a plugin.**
 
