@@ -10,7 +10,7 @@ A Dev runs the command on their Epic before its pull request merges. A Security 
 
 | Role | Command | What it does |
 |------|---------|--------------|
-| Dev | [`scan`](docs/commands/scan.md) | Scan the branch an Epic was implemented on before it merges, triage every finding in one batch, and hand a fix to `/dev-workflows:implement`. |
+| Dev | [`scan`](docs/commands/scan.md) | Scan the branch an Epic was implemented on before it merges, triage every finding in one batch, and hand a fix to `/dev-workflows:fix`. |
 | Security Engineer | [`scan`](docs/commands/scan.md) | Scan a whole repository, review the decisions Devs took, and close a fix once a later scan covering its changed file no longer reports it. |
 
 ## Documentation
