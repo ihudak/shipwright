@@ -26,8 +26,12 @@ A key is one or more hyphen-numeric segments after a leading alphabetic token. `
 how many segments a key carries says nothing about where its folder sits, which §3 bounds at three
 levels below `specifications/` regardless.
 
-**One grammar, one namespace.** There is no second, narrower grammar for a "tracker" key: the plugin
-takes no key from a tracker, mints its own keys, and validates every key against this one expression. A caller
+**One grammar, one namespace.** Every folder key is validated against this one expression, and there is
+no second, narrower grammar for a "tracker" key: the plugin takes no folder key from a tracker and mints
+its own keys. `/dev-workflows:fix --ticket` holds a typed work-item ID to a pattern of its own,
+`^[A-Z][A-Z0-9_]*-[0-9]+$`, and that ID is never a key: it is never a folder key, never resolves a folder
+and is never validated against this section, and the pattern is not a copy of this grammar to be
+corrected toward it. A caller
 that re-states this grammar locally instead of citing this section is the defect family the plugin
 source repository's `docs/maintainers/rationale.md` records under `resolve-against-a-known-set` — the
 copies drift, and a key that is valid here hard-stops somewhere else.
@@ -1376,8 +1380,9 @@ The eleven rows:
 **One shared authority calls it too, and it is not a command:**
 
 - `references/ard-resolution.md`, from step 1 of its *Resolution (most-specific first)*. It is where the
-  fallback reaches an **ARD**: `/create-ard`, `/design`, `/implement`, `/specify`, `/epics` and `/ready`
-  delegate ARD lookup to it rather than resolving an ARD path themselves, so their own resolution of a
+  fallback reaches an **ARD**: `/create-ard`, `/design`, `/implement`, `/fix`, `/specify`, `/update-spec`,
+  `/epics`, `/ready` and `/conformance` — the commands its *Consumers (informative)* lists — delegate
+  ARD lookup to it rather than resolving an ARD path themselves, so their own resolution of a
   folder would not have found an ARD in a nested directory. `/implement` in particular reaches an ARD
   solely through it, though it resolves its own positional address with §3 on a keyed run.
 
