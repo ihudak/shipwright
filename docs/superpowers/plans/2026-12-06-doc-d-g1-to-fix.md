@@ -1964,8 +1964,8 @@ Runs only where Task 4.1 decided F8 ships.
 - `commands/docs-verify.md`:56 and `references/docs-iteration/backlog-run.md`:446, the write call's verbs gaining `walk-attest` (*Exact copy*, F7's DV:56 bullet; the amendment review's I5).
 
 **Interfaces:**
-- **An entry** opens `- n: <n>` and holds `claim`, `class`, `why` and, once answered, `result:` in flow form. An answer file is `{outcome, basis | observed | note}`; `basis` is a line of 1 to 2,000 characters.
-- **`--from`** for `walk-attest` is `{"attestations": [{"claim", "class", "why"}...]}`, written by DV's return-test program from the held return.
+- **An entry** opens `- n: <n>` and holds `claim`, `line`, `class`, `why` and, once answered, `result:` in flow form (`line` from Task 4.4b; *amended 2026-12-13 by the controller's ruling on Task 4.4b's review, its Minor 3*). An answer file is `{outcome, basis | observed | note}`; `basis` is a line of 1 to 2,000 characters.
+- **`--from`** for `walk-attest` is `{"attestations": [{"claim", "line", "class", "why"}...]}`, written by DV's return-test program from the held return (`line` from Task 4.4b, as *Shared names* gives it; *amended 2026-12-13 by the same ruling*).
 - *Task 4.4b adds `line`, after `claim`, to an entry and to each `--from` entry (the controller's ruling R-q on Task 4.5's re-review 2).*
 - **`--keep`** is `{"keep": [<n>...]}`, written by a program from the coverage map and the run's `attestations_appended`: every entry a coverage entry names by `attestation: <n>`, and every entry the run appended *(amended 2026-12-12 by the controller's ruling on Task 4.5's re-review 4, its out-of-scope observation: without the second part, the same run's verify commit pruned the entries it had just appended, answers and all)*.
 
