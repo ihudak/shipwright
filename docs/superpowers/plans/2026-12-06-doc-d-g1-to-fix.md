@@ -2205,6 +2205,12 @@ ROWS += [  # R-BQ: a line blank after its quote markers is a blank line to the c
  ("a quote closed earlier leaves no index below the outer one",
   H + "> > a\n> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),                   # before R-BQ: R(10, "nested")
 ]
+ROWS += [  # Task 4.7b's review: the rows its mutants #33 and X99 survived
+ ("a heading four columns in on a paragraph's line is its text", H + "a\n    # b\n<custom>\n# 2.0\n", V2),
+ ("and on a lazy line", H + "> a\n    # b\n<custom>\n# 2.0\n", V2),
+ ("a heading four columns into a raw HTML block is its text", H + S("PRD-1") + "<div>\n    # 2.0\n", V1),
+ ("four columns past its item's content too", H + S("PRD-1") + "- <div>\n      # 2.0\n", V1),
+]
 READ = [  # (name, data, body): listing V1, body exact, Fixes 1
  ("c1", H + "- " + F + "\n  # 2.0\n  " + F + "\n",                                    # b3: version-text at 9
   "## Fixes\n\n- " + F + "\n  # 2.0\n  " + F + "\n"),
@@ -2276,6 +2282,7 @@ NONE = [  # joined by "\n" alone: the body after "## Fixes\n\n" is "\n".join(dra
  [">     code a\n", "    code b\n"],               # indented code inside a block quote is no code tail
  ["- > " + F + "\n  > code\n", "Fixed b.\n"],      # a fence inside a block quote: the blank line ends the quote
  ["- a\n  " + F + "\n  code\n"],                  # a fence open in the body's last draft: nothing follows it
+ ["- a\n", "Fixed b.\n  more\n"],  # Task 4.7b's review (X103): a draft's head is its first line, never its last
 ]
 FX = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n  " + F + "\n  code\n\n## Fixes\n\n"
       + S("PRD-2") + "Fixed b.\n")
@@ -2309,6 +2316,9 @@ COMMENT = [
  (H + S("PRD-1") + "- a\n  <!-- a note\n  -->\n", 9),            # closed inside its item: the accepted over-refusal
  (H + S("PRD-1") + "1.  a\n\n    <!-- a note\n    -->\n", 10),  # b3: read
  (H + S("PRD-1") + "> <!-- a note\n> -->\n", 8),                # b3: read
+ # Task 4.7b's review (X100): inside another raw HTML block, the accepted over-refusal, which no reader shares
+ (H + S("PRD-1") + "<div>\n<!-- a note\n-->\n", 9),
+ (H + S("PRD-1") + "- <div>\n  <!-- a note\n  -->\n", 9),  # and in an item
 ]
 # read: H + S("PRD-1") + "- a <!-- after text -->\n- <!-- a note -->\n"
 #   -> body "## Fixes\n\n- a <!-- after text -->\n- <!-- a note -->\n"
@@ -2325,6 +2335,8 @@ HTML = [
 #   -> body "## Fixes\n\n- <details>\n  <summary>x</summary>\n\n  body\n  </details>\n"
 # read: H + S("PRD-1") + "> <pre>\n> x\n> </pre>\n" -> body "## Fixes\n\n> <pre>\n> x\n> </pre>\n"
 ```
+
+  *(Amended 2026-12-13 by the controller's ruling on Task 4.7b's review (`task-4.7b-review.md`): mutant #33, killed in the prototype's pass only by an assertion in `outline.py`, and the review's mutants X99, X100 and X103 against F9's new code, each get a row; X100's pins batch 3's accepted over-refusal, which the readers do not share.)* The block gains seven rows, in the cases it had, so the counts stay 309 and 298: four in a fourth `ROWS +=` block (#33's two and X99's two), two in `COMMENT` (X100's) and one in `NONE` (X103's, in `NONE`'s draft form, each draft's scope comment added as for every entry there).
 
   Run: FAIL on the two new cases, and on the new rows of the three extended ones.
 - [ ] **Step 2: Implement** F9-D6, DW:202 and DW:659. **Run:** expect `selftest: 309 passed`: 307 after Tasks 4.4 and 4.4b, plus 2. Where F8-D3's stop fires, expect 298: 296 plus 2.
@@ -2364,6 +2376,7 @@ HTML = [
 - [ ] **Step 4: The mutant pass, at review time, against the same harness.** `mut3.py`'s 94 mutants, re-derived for BL's names: the first review's 41 rule mutants; 13 of the blank-line rule, the quote index, the tail and J1 to J3; the re-review's 17 of the quote index, the cursor's cached run, the tail and the joins; 10 of the fence tail; and R-BQ's 13 of a line blank after its block quote markers: the line read as before R-BQ, the jump's target three ways and its bound by an empty item, the count of the quotes continued two ways, the quote index list kept through a truncate two ways and a push, the rest tested at the first container alone, the walk of the containers, and the step on a blank rest. Each is applied to a copy of BL, and the `release_drafts` and `release_page` cases are run.
   - Expected: every mutant killed, save the ten equivalents the prototype's pass names (Part 5, and `out6/mut3.txt` at R-BQ): indented code that does not continue on a blank line; the second indentation guard in the list-marker test; the cursor's cached run reused before its start; a list that closes with its item; the separator tested before a section's first draft too; the tail taken at blank lines too; a superseded note's tail; the fence tail at the top level too; blank lines carried past a marker; and the step not counted on a blank rest, which changes no outline and only lowers the step counter, which the guard bounds from above.
   - Name any other survivor, and add a row that kills it or say why it is equivalent.
+  - *(Amended 2026-12-13 by the controller's ruling on Task 4.7b's review (`task-4.7b-review.md`).)* The review added 14 mutants of its own against F9's new code, group X, in its Step 4. After the review's fix round, every one of them is killed save X102, a fresh model not made at a `##` heading, which changes only `steps`, a counter production code never reads. The pass now runs the 94 and the 14, and expects every mutant killed save eleven equivalents: the ten above and X102. Mutant 33, a heading opened at four columns or more, is killed by the block's rows since that round; the prototype's pass killed it only by an assertion in `outline.py`.
 - [ ] **Step 5: Traces (T-O):**
   - **T-O1:** `/docs-write` on a `release` unit whose drafts file holds a scope comment inside a bullet (`- a`, then `  <!-- release-note scope: PRD-2 2026-12-01 -->`).
     - Unit test 9's program (DW:202) admits the print, `"reason": "nested"`, and the run gives `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (nested) — correct that file in the specs repository, and run again.` (DW:223).

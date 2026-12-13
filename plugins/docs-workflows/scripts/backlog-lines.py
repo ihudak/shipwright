@@ -18784,17 +18784,21 @@ def case_release_drafts_html_comment(tmp):
     """Batch 3's final review, M2: in a section, outside a fence, a line opening, past at most three spaces, with <!--
     that is neither a scope comment's nor a marker's first line and holds no --> is exit 3, outline, comment, at that
     line, for the listing, --title and the body call alike, nothing written, whatever line closes the comment it opens
-    -- so no # line inside it is read as a version heading and no text it hides reaches a page: the review's fixture
-    h9, its comment holding # 2.0, ## Fixes and text; an indented one closed on a later line; and one in Unreleased's
-    part; and, at any depth (F9-D3), one in a list item's or a block quote's content, which its container ends before
-    its -->, refused even where its --> comes first, the accepted over-refusal. A line holding --> -- a whole comment
-    at column 0, indented or after text, or <!-->, which CommonMark closes on its line too -- is draft text, on the
-    page byte for byte, as is a <!-- line inside a fence, and a whole comment in a list item."""
+    -- so no # line inside it is read as a version heading and no text it hides reaches a page: the review's fixture h9,
+    its comment holding # 2.0, ## Fixes and text; an indented one closed on a later line; and one in Unreleased's part;
+    and, at any depth (F9-D3), one in a list item's or a block quote's content, which its container ends before its -->,
+    refused even where its --> comes first, the accepted over-refusal, as is one opening inside another raw HTML block,
+    at the top level or in an item, which CommonMark reads as that block's text. A line holding --> -- a whole comment
+    at column 0, indented or after text, or <!-->, which CommonMark closes on its line too -- is draft text, on the page
+    byte for byte, as is a <!-- line inside a fence, and a whole comment in a list item."""
     F, H, S, SUP, V1, V2, R = _drafts_names()
     COMMENT = [
      (H + S("PRD-1") + "- a\n  <!-- a note\n  -->\n", 9),  # closed inside its item: the accepted over-refusal
      (H + S("PRD-1") + "1.  a\n\n    <!-- a note\n    -->\n", 10),  # b3: read
      (H + S("PRD-1") + "> <!-- a note\n> -->\n", 8),  # b3: read
+     # Task 4.7b's review (X100): inside another raw HTML block, the accepted over-refusal, which no reader shares
+     (H + S("PRD-1") + "<div>\n<!-- a note\n-->\n", 9),
+     (H + S("PRD-1") + "- <div>\n  <!-- a note\n  -->\n", 9),  # and in an item
     ]
     h9 = "# 1.0\n\n## Fixes\n\nSetext\n======\n\n<!--\n# 2.0\n\n## Fixes\n\nhidden\n-->\n"
     for i, (data, line) in enumerate([
@@ -18886,17 +18890,18 @@ def case_release_drafts_html_block(tmp):
 
 
 def case_release_drafts_containers(tmp):
-    """F9-D1, F9-D2: a section's lines are read in CommonMark 0.31.2's block structure, its list items and block
-    quotes among them (_RdBlocks), and only a line inside no container is an outline item: the review's 44 rule
-    rows -- a list item's content column and its continuation, what opens an item, a lazy continuation line, a block
-    quote's > and the space after it, tabs, and the leaves --, the blank-line rule's quote index, an inner quote's
-    end among them, TF's c6 and c7, and a line opening 10,000 block quotes, read with no recursion; R-BQ's five rows,
-    a line blank after its block quote markers read as a blank line by the containers below them; each file's
-    listing, or its refusal at its line. TF's c1, c2, c4 and c8, a fence open at the file's end in an item, a tab
-    item and a lazy quote line, and CRLF are read, each body byte for byte; c3's indented fence leaves version 2.0
-    read; and c5's hidden ## Fixes and superseded marker are read where CommonMark shows them. The step guard: a
-    fresh _RdBlocks stepped over each of its five texts holds its steps, after each line, to 32 for each of the
-    text's characters."""
+    """F9-D1, F9-D2: a section's lines are read in CommonMark 0.31.2's block structure, its list items and block quotes
+    among them (_RdBlocks), and only a line inside no container is an outline item: the review's 44 rule rows -- a list
+    item's content column and its continuation, what opens an item, a lazy continuation line, a block quote's > and the
+    space after it, tabs, and the leaves --, the blank-line rule's quote index, an inner quote's end among them, TF's c6
+    and c7, and a line opening 10,000 block quotes, read with no recursion; R-BQ's five rows, a line blank after its
+    block quote markers read as a blank line by the containers below them; and Task 4.7b's review's four, a heading four
+    columns in read as text on a paragraph's line and on a lazy one, and in a raw HTML block's content, at the top level
+    and in an item; each file's listing, or its refusal at its line. TF's c1, c2, c4 and c8, a fence open at the file's
+    end in an item, a tab item and a lazy quote line, and CRLF are read, each body byte for byte; c3's indented fence
+    leaves version 2.0 read; and c5's hidden ## Fixes and superseded marker are read where CommonMark shows them. The
+    step guard: a fresh _RdBlocks stepped over each of its five texts holds its steps, after each line, to 32 for each
+    of the text's characters."""
     F, H, S, SUP, V1, V2, R = _drafts_names()
     ROWS = [  # the review's 44 rule rows: (name, data, want)
      # a list item's content column and its continuation
@@ -18973,6 +18978,12 @@ def case_release_drafts_containers(tmp):
      ("a quote closed earlier leaves no index below the outer one",
       H + "> > a\n> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),  # before R-BQ: R(10, "nested")
     ]
+    ROWS += [  # Task 4.7b's review: the rows its mutants #33 and X99 survived
+     ("a heading four columns in on a paragraph's line is its text", H + "a\n    # b\n<custom>\n# 2.0\n", V2),
+     ("and on a lazy line", H + "> a\n    # b\n<custom>\n# 2.0\n", V2),
+     ("a heading four columns into a raw HTML block is its text", H + S("PRD-1") + "<div>\n    # 2.0\n", V1),
+     ("four columns past its item's content too", H + S("PRD-1") + "- <div>\n      # 2.0\n", V1),
+    ]
     READ = [  # (name, data, body): listing V1, body exact, Fixes 1
      ("c1", H + "- " + F + "\n  # 2.0\n  " + F + "\n",  # b3: version-text at 9
       "## Fixes\n\n- " + F + "\n  # 2.0\n  " + F + "\n"),
@@ -19032,16 +19043,16 @@ def _drafts_one_file(drafts):
 
 
 def case_release_drafts_separator(tmp):
-    """F9-D4: where a section's draft would be read on, one blank line after the draft before it in that section,
-    inside what that draft leaves open -- its first line indented at least to the content column of the list item it
-    leaves open holding a block (J1), opening an item of the kind of the outermost list it leaves open (J2), or
-    indented four columns or more after indented code it leaves open at the top level (J3) -- the body holds a blank
-    line, <!-- --> and a blank line between them; after a draft that leaves a fence open inside a list item, with no
-    block quote open, <!-- --> directly, before the next draft's blank line, or the next section's heading's, the
-    draft carrying the blank lines after it; and nothing else, each "none written" body the drafts joined by one blank
-    line alone, a fence open in the body's last draft among them. The draft before is the section's last live one,
-    across a superseded note, across parts and files, in --path's order -- written one way and not the other --, and
-    per version; each section keeps its own; CRLF."""
+    """F9-D4: where a section's draft would be read on, one blank line after the draft before it in that section, inside
+    what that draft leaves open -- its first line indented at least to the content column of the list item it leaves
+    open holding a block (J1), opening an item of the kind of the outermost list it leaves open (J2), or indented four
+    columns or more after indented code it leaves open at the top level (J3) -- the body holds a blank line, <!-- -->
+    and a blank line between them; after a draft that leaves a fence open inside a list item, with no block quote open,
+    <!-- --> directly, before the next draft's blank line, or the next section's heading's, the draft carrying the blank
+    lines after it; and nothing else, each "none written" body the drafts joined by one blank line alone, a fence open
+    in the body's last draft among them, and a draft whose first line would not be read on though a later one would. The
+    draft before is the section's last live one, across a superseded note, across parts and files, in --path's order --
+    written one way and not the other --, and per version; each section keeps its own; CRLF."""
     F, H, S, SUP, V1, V2, R = _drafts_names()
     SEP = "\n<!-- -->\n"   # with the "\n" before each draft: a blank line, <!-- -->, a blank line
     FSEP = "<!-- -->\n"   # after a draft whose fence its list item leaves open: <!-- --> directly, then a blank line
@@ -19076,6 +19087,7 @@ def case_release_drafts_separator(tmp):
      [">     code a\n", "    code b\n"],  # indented code inside a block quote is no code tail
      ["- > " + F + "\n  > code\n", "Fixed b.\n"],  # a fence inside a block quote: the blank line ends the quote
      ["- a\n  " + F + "\n  code\n"],  # a fence open in the body's last draft: nothing follows it
+     ["- a\n", "Fixed b.\n  more\n"],  # Task 4.7b's review (X103): a draft's head is its first line, never its last
     ]
     FX = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n  " + F + "\n  code\n\n## Fixes\n\n"
           + S("PRD-2") + "Fixed b.\n")
