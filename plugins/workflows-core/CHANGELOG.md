@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.113.0] — 2026-12-12
+
+The documentation commands and `/promote-decisions` name the branch they cut in a question they already ask, a code defect `/dev-workflows:conformance` or `/security-workflows:scan` reports is fixed only through `/dev-workflows:implement`, and the status line reads its input with one `jq` process. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. The docs commands and `/promote-decisions` then show the branch name in a consent or plan question they already ask, or announce it in one line, and no longer put it to a question of its own; `/implement`, `/upgrade` and `/vuln` still ask you to confirm it. A session that has reported a code defect names the `/dev-workflows:implement` run that fixes it and makes no edit itself. The status line looks the same and reads its input with one `jq` process where it started 26.
+
+### Added
+
+- **`branch-naming` §1.3, *Named in the caller's own question*.** Eight callers — `/document` in keyed mode, `/docs-profile`, `/docs-init`, `/docs-brand` run standalone, `/docs-write`, `/docs-verify`, `/docs-capture` and `/promote-decisions` — build the name before a question they already ask before the cut and name it there, or announce it as `Branch: <name>` where they ask none. A name a local branch already holds takes §3's suffix, save where the caller resumes a branch of its own by that name. A branch typed in place of the one shown is taken where it passes the branch class and no local branch holds it; otherwise it is refused, never printed, and asked for again. A built name outside the class is never shown: the run asks the two-option question for a typed name instead. The section is now *Assemble, then confirm or name it*, and §5's hard rule reads ALWAYS show the assembled name before the branch is cut, never in a second question of its own, where it read ALWAYS confirm.
+- **`next-phase-offer`'s *A reported code defect's fix is routed, never applied in the session*** (Dev lane). A discrepancy `/dev-workflows:conformance` reports, or a finding `/security-workflows:scan` reports, that the person settles or confirms as a defect in the code is fixed only by `/dev-workflows:implement`, as the run's *Next step* names it: `<KEY>` from the repository its follow-up names, or, after a scan of a path, a direct run with the prompt lines. Neither the run nor the session after its report edits the code to fix it, or offers to; asked for the fix, it names the command to type and never runs it. The `dev` part carries the rule, and every part's index names it.
+
+### Changed
+
+- **`architecture-promotion` §7 and §11.1 step 1.** §7's restatement ends with the branch §11.1 step 1 cuts for the drafts, `Branch: <name>`, built before the question; an answer holding `branch <name>` replaces it where the name passes the class and no local branch holds it. §11.1 step 1 cuts that name, or the one the answer gave, with no question to confirm it; where the built name was outside the class, it asks §1.3's two-option question, and *Cancel* stops the run with nothing written.
+- **`specs-repo-git` §4 and its step 4.** The documentation commands run step 4's commit form as `docs-workflows:finish-and-handoff` §7 states it whole, reading no part of this reference for it, so a change to the form changes that section in the same commit. §2 says `/document` pushes and opens its pull request only on the user's answer, where it said `/document` drafts a pull request it never pushes, and that `pr-draft.md` is the draft it opens the pull request from through `gh` on GitHub, where it said the pull request was one it never opens.
+- **The reference loader's `SKILL.md`** no longer names a commit into a documentation repository among the `specs-repo-git` requests that read the whole reference, since the documentation commands now take that form from `finish-and-handoff` §7.
+- **The status line reads every field of its input with one `jq` process**, where it started one per field, 26 in all. Each field's expression is unchanged and runs under its own `try`, so one that fails is empty and no other is touched; without `jq`, or on input that is no JSON, every field is empty, as before. The selftest checks that exactly one `jq` call reads the input and that the fields still reach the lines.
+
+### Fixed
+
+- **`run-flags` §3 step 3** no longer says `/harvest-decisions` runs no `strip-run-flags` and refuses an explicit run flag: it now says that command, like `/docs-serve` and `/statusline`, runs exactly as if no run-flag variable were set.
+- **Example keys** in `feedback-emission`'s secrets row and `specs-repo-git`'s branch-key worked example read `ACME-1234`, the family's generic example, in place of `PRODUCT-1234`.
+
+Released with `docs-workflows` 1.54.0, `product-workflows` 3.99.8, `dev-workflows` 4.72.22 and `security-workflows` 0.13.17 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.112.1] — 2026-12-12
 
 The status line follows a plugin update without a restart. **What changes for you.** After `claude plugin update workflows-core@shipwright`, or `/reload-plugins`, the status line's next render brings in the new script and version; before, it waited for the next session start, since no hook fires on either. This needs `jq`, as the rest of the status line does.

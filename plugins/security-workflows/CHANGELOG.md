@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.17] — 2026-12-12
+
+`/security-workflows:scan` routes a finding's code fix to `/dev-workflows:implement` and never makes it in the session. **What changes for you.** Once a scan reports a finding you mark fix, or later confirm in conversation as a defect in the code, the session names the `/dev-workflows:implement` run its *Next step* gives — `<KEY>` from the repository on a key run, a direct run with the prompt lines on a path — for you to type, and edits no code itself, nor offers to.
+
+### Changed
+
+- **`commands/scan.md`** adds a NEVER bullet routing a finding marked fix, or one confirmed as a code defect after the report, to `/dev-workflows:implement` as the report's *Next step* names it, citing `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed* through the `dev` part it loads.
+- **`docs/commands/scan.md`** says the same under *No code fix in the session*.
+
+Released with `workflows-core` 1.113.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.16] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted where `/security-workflows:scan` says every stop takes the tail. **What changes for you.** Nothing a run does. The command and its pages now say that a run whose start `python3` cannot run stops there, having written nothing. The page also says every run needs `python3`; only the 3.9 check skips `--triage`.

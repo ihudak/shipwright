@@ -102,6 +102,8 @@ Every **directory** stub carries six frontmatter fields — `title`, `descriptio
 
 **Each directory stub's `order:` places its section among its siblings in §1's reading order**, the values tens apart — `discover/` at 10, then `get-started/`, `guides/`, `reference/`, `integrations/`, `administration/`, `troubleshooting/` and `whats-new/` up to 80, `support.md`'s 90 (§3.12) after them, and `internal/` at 100 — and each subsection's among its own siblings, so that §4's sort, which breaks a tie on `title`, never lists sections by their labels. Two stubs keep `order: 1`: the portal home, the content root's own `index.md`, which leads its section whatever its `order:`, and `whats-new/v<MAJOR>/`, which sorts before `deprecations.md`'s 90, the other entry of its section after that section's `index.md`. These are the values `/docs-init` writes; a scaffold that already exists keeps its own, and a section is moved by giving its `index.md` a distinct `order:` (§4).
 
+**No stub frontmatter value holds `: ` — a colon followed by a space — unquoted.** Every value is written as a plain YAML scalar, in which `: ` opens a mapping and makes the whole frontmatter block invalid (`mapping values are not allowed here`), which a strict build refuses. The rule binds every value a stub carries: those §3.1 to §3.11 show, each leaf's `title:` and `description:` (§3.12), whose *What belongs on it* column is worded without one for that reason, and every value once `<product>` and `<MAJOR>` are substituted — where the product name `/docs-init` confirmed holds `: `, each value it lands in is written double-quoted, each `"` and `\` in it written with a `\` before it. A stub value added here is worded without one.
+
 **Every file under `internal/` carries the visibility marker** as its first line after the frontmatter — see `visibility.md` §5. The stubs below show it. A stub written without it is the exact file the gate cannot see.
 
 ### 3.1 Portal home
@@ -423,7 +425,7 @@ The tree names individual pages inside four sections. Each is created as a stub 
 
 | Page | `type:` | `order:` | What belongs on it |
 |---|---|---|---|
-| `discover/how-it-works.md` | explanation | 20 | The mental model: the pieces, how they relate, what the product does on your behalf. |
+| `discover/how-it-works.md` | explanation | 20 | How the pieces fit together, and what the product does on your behalf. |
 | `discover/use-cases.md` | explanation | 30 | The shapes of problem the product is for, each with who has it. |
 | `discover/roles.md` | explanation | 40 | Every role the product recognises and what each can do. |
 | `discover/glossary.md` | reference | 50 | Every term, role, integration and workflow name the portal uses, defined once. |
@@ -432,7 +434,7 @@ The tree names individual pages inside four sections. Each is created as a stub 
 | `discover/security.md` | explanation | 80 | The security posture statement. `--with-compliance` only. |
 | `get-started/requirements.md` | reference | 20 | Supported platforms, versions, and the resources a working install needs. |
 | `get-started/install.md` | how-to | 30 | Installation, per supported platform, ending in a verification step. |
-| `reference/configuration.md` | reference | 20 | Every setting: name, type, default, effect, and where it is set. |
+| `reference/configuration.md` | reference | 20 | Every setting, with its name, type, default, effect, and where it is set. |
 | `reference/cli.md` | reference | 30 | Every command, its flags, its arguments, and its exit codes. |
 | `reference/data-model.md` | reference | 40 | The entities, their fields, and the relationships between them. |
 | `reference/limits.md` | reference | 50 | Limits and quotas, with the value, the scope, and whether it can be raised. |
@@ -634,14 +636,14 @@ After writing the file, run **`vale sync`** to download the packages named by `P
   ```
   # Product terms Vale should not flag as misspellings.
   # Add terms by hand — one per line, regex-escaped.
-  <product>
+  <product seed>
   [Ff]rontmatter
   [Hh]ostnames?
   [Rr]unbooks?
   [Ww]alkthroughs?
   ```
 
-  `<product>` is the product name `/docs-init` confirmed at its Phase 2, regex-escaped — a scaffold-time substitution like every other `<product>` in this file, and the entry that matters most, because every stub names the product and a name the dictionary lacks fails the gate on every page. The four patterns after it are the stubs' own technical vocabulary; each admits its capitalised form because a vocabulary entry also fixes a term's case — `Vale.Terms`, an error-level rule, reports `Runbooks` against a lowercase-only `runbooks?` — and a stub title starts with a capital.
+  `<product seed>` is the product name `/docs-init` confirmed at its Phase 2 — the `<product>` substituted everywhere else in this file — regex-escaped, with its first letter written as a bracket of its two cases: `[Aa]cme` for a product named `acme`, and `[Aa]cme` for one named `Acme` too. A multi-word name brackets only the first letter of its first word, `[Aa]cme cloud`, and a name whose first character is no letter is written as it stands. It is the entry that matters most, because every stub names the product and a name the dictionary lacks fails the gate on every page. The four patterns after it are the stubs' own technical vocabulary. The product seed and those four each admit their capitalised form because a vocabulary entry also fixes a term's case — `Vale.Terms`, an error-level rule, reports `Runbooks` against a lowercase-only `runbooks?`, and `Acme` against a lowercase-only `acme` — and a stub title, like any heading or sentence that opens with the term, starts with a capital.
 - **The domain seed — nobody's, and added by hand.** **No command of this family extracts a product's domain nouns, and nothing adds to this file after `/docs-init` writes the seed above**, `/docs-audit` included: that command enumerates documentation *surfaces* and writes a backlog, and it never opens `.vale.ini`, a `StylesPath` or a vocabulary. So the comment above is the whole instruction, and the scaffold seed's boundedness has nothing to do with waiting for one: **the scaffold has to pass the lint gate it installs on its own first run**, before anyone has written a page or audited anything, and the seed is exactly the words that run needs. A term added beyond it silences the linter over prose that does not exist yet, which is why `docs-scaffold-reviewer` dimension 4 reports one.
 
 The file is created on every `/docs-init` run. An absent `accept.txt` beside a `Vocab = Project` line is a configuration defect, and Vale's exit code does not reliably report it: where the `Project/` directory is gone too — as it always is on a fresh checkout, since git tracks no empty directory — Vale stops with a runtime error and exits 2, but an empty `Project/` directory left behind passes with exit 0 (both checked against Vale 3.21). So the file's presence is checked directly, by `docs-scaffold-reviewer` dimension 4, rather than left to the lint step.

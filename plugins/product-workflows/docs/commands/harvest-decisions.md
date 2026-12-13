@@ -14,6 +14,8 @@ The Product Architect, whenever ARDs have merged since the last harvest — [`/c
 
 `--dry-run` prints the plan and stops.
 
+None of the three run flags (`--skip-costs`, `--skip-feedback`, `--enforce-model`) applies to this command — it dispatches no agent, writes no cost entry and runs no maintenance step — but Phase 0 still strips them first, so an explicit one is recognized and reported ignored rather than refused as an unknown argument, and a `WORKFLOWS_*` environment default is treated as unset. Any other argument stops the run with the usage line.
+
 ## How it runs
 
 Every step is the command or its bundled script: no agent, no model. A dotted edge stops the run, and a stopped run still takes Phase 4's terminal commit: it commits what an earlier run left in the specs repository, never a harvested record, and prints its `Specs repo:` line. A stop at the run's start where `python3` cannot run the specs-repository script makes no commit.

@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.8] — 2026-12-12
+
+`/harvest-decisions` accepts the run flags, and `/promote-decisions` names the branch its drafts go on in the restatement you approve. **What changes for you.** `/harvest-decisions` given `--skip-costs`, `--skip-feedback` or `--enforce-model` no longer stops on an unknown argument: the flag is reported ignored, and a `WORKFLOWS_*` default is treated as unset. With `workflows-core` 1.113.0, `/promote-decisions` restates your shortlist answer with the branch the drafts will go on and cuts it on your **Go ahead**, with no question of its own to confirm the name; give `branch <name>` in your answer to use another.
+
+### Changed
+
+- **`/promote-decisions` Phase 4** restates the architect's answer with the branch the drafts will go on, where it drafts anything, which no question of its own confirms, citing `workflows-core`'s `architecture-promotion` §7 *Branch*. Its page says how to use another name.
+
+### Fixed
+
+- **`/harvest-decisions` strips the run flags first.** Its Phase 0 opens with `strip-run-flags`, and its usage line, read once the strip has run, says the run flags are accepted and ignored, where it refused them as unknown arguments. Its page says so.
+- **Example keys** in the `/prd-proposal` and `/brd-proposal` `*_NEEDS_KEY` stops and in `/update-prd` read `ACME-1234`, the family's generic example.
+
+Released with `workflows-core` 1.113.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.7] — 2026-12-12
 
 B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.

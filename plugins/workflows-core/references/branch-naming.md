@@ -52,9 +52,9 @@ get a branch name its team does not use.
 
 **A pattern with no identity segment gets no identity segment.** Never inject initials into a convention that does not ask for one — a repo documenting `feat/<slug>` must produce `feat/add-oauth`, not `iv-gu/add-oauth`. The identity ladder runs **only** to fill an identity placeholder, or in the §1.4 no-convention case.
 
-### 1.3 Assemble and confirm
+### 1.3 Assemble, then confirm or name it
 
-Fill every segment, then confirm the result with the user — identity strings and slugs are subjective, so this confirmation is required even when the name came straight from a documented convention:
+Fill every segment, then confirm the result with the user. Identity strings and slugs are subjective, so the user sees the name before the branch is cut even when it came straight from a documented convention — by this confirmation, or, for a caller *Named in the caller's own question* (below) covers, in a question of that caller's own or a one-line announcement:
 
 ```
 choices: ["Use proposed name: <name>", "Edit name (you'll be prompted)", "Cancel"]
@@ -63,6 +63,8 @@ choices: ["Use proposed name: <name>", "Edit name (you'll be prompted)", "Cancel
 *Edit name* asks for the branch name in plain text and puts the edited name back to this same confirmation.
 
 **The name stays inside `read-only-repos.md` §3's *Branch names* class**, since every later step — the commit's branch, the push, the pull request — writes it into a command. Test it as that section's rung 1 does, with a program handed the name as one single-quoted argument, each `'` it holds written `'\''` — never with a here-document, which a line of an edited name, or of one a pattern built, could end, running the lines after it — before a proposed name is presented and again on each name typed or edited. Before presenting a proposed name, drop from its slug every character outside `a-z`, `0-9` and `-` (a description in another script leaves an ASCII slug, or none); a proposed name still outside the class — a documented pattern's own text, or an identity §2 read, can put one there — is neither presented nor printed: the run says why and asks `choices: ["Type a branch name (you'll be prompted)", "Cancel"]`, *Type a branch name* asking for one in plain text and putting it to the confirmation above as a proposed name. An edited or typed name outside the class is refused and never printed: the run says why and asks again — the confirmation, with the last name it presented, where it presented one, and otherwise the two-option question — never anything that shows the refused name. That question's *Cancel* does what the confirmation's *Cancel* does; a caller whose own confirmation offers none ends the run there as a *Cancel* at its branch step does, with nothing written, since no branch is cut yet.
+
+**Named in the caller's own question.** Eight callers put no name to the confirmation above: `/document` (keyed mode), `/docs-profile`, `/docs-init`, `/docs-brand` (standalone), `/docs-write`, `/docs-verify`, `/docs-capture` and `/promote-decisions`. Each builds the name before a question of its own that it already asks before it cuts the branch — a consent, or an approval of what it will write — and names it there; where it asks no such question before the cut (a question about a dirty working tree is none), it announces the name in one line, `Branch: <name>`, and cuts it. Each caller's text says which it does. A name a local branch already holds takes §3's suffix first, save where the caller resumes a branch of its own by that name. A free-text answer at that question naming a branch in place of the one shown is taken where it passes the class above and no local branch holds it — `git -C '<repo>' rev-parse --verify --quiet 'refs/heads/<name>'` prints nothing; otherwise it is refused, never printed, and the question asked again with the reason said. Whether a name so taken is shown again before the cut is the caller's text to say. The class test above binds these callers too: a built name outside the class is neither shown nor printed, and the run asks the two-option question above, a name typed there taken where it passes the class and no local branch holds it, in place of being put to the confirmation, which these callers never ask. `/implement`, `/upgrade` and `/vuln` confirm the name with the confirmation above.
 
 ### 1.4 No documented convention
 
@@ -211,4 +213,4 @@ fi
 - NEVER append a trailing `/` to a `$GIT_USER_INITIALS` or `user.initials` value; the caller inserts separators.
 - NEVER uppercase an identity, and never use characters outside `[a-z0-9-]`; the first character must be a letter or digit (matching §2.3's inference pattern). Issue keys keep the documented capitalisation — usually upper-case.
 - NEVER silently persist initials supplied through the §2.5 escalation — suggest the env var or git config instead.
-- ALWAYS confirm the assembled name with the user (§1.3), even when it came from a documented convention.
+- ALWAYS show the assembled name to the user before the branch is cut, even when it came from a documented convention: by §1.3's confirmation, or, for a caller its *Named in the caller's own question* covers, in a question that caller already asks before the cut, or announced in one line where it asks none — never in a second question of its own.

@@ -70,7 +70,7 @@ If it is false, there is nothing to relaunch onto, so §9.3 drops the relaunch o
 
 ## Phase 4 — Shortlist
 
-Present §7's lists with their weakness-class lines, each built from §5's JSON fields alone and none from a register: for each class no ADR or standard covers, the reason `prevents <cwe>, which recurs in <n> registers (<repo>, …)` on each row naming a record that prevents it, a promotion row ranking on it; a *Reported only* line for each class no team decision prevents and no ADR or standard covers; the count line; and the not-compared line. A class is a reason to promote, never a draft of its own. Take the architect's answer, restate it, and confirm. Nothing is written before **Go ahead**.
+Present §7's lists with their weakness-class lines, each built from §5's JSON fields alone and none from a register: for each class no ADR or standard covers, the reason `prevents <cwe>, which recurs in <n> registers (<repo>, …)` on each row naming a record that prevents it, a promotion row ranking on it; a *Reported only* line for each class no team decision prevents and no ADR or standard covers; the count line; and the not-compared line. A class is a reason to promote, never a draft of its own. Take the architect's answer, restate it — with the branch the drafts will go on, where it drafts anything, which no question of its own confirms (§7, *Branch*) — and confirm. Nothing is written before **Go ahead**.
 
 ## Phase 5 — Draft and check
 
