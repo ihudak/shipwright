@@ -2,7 +2,7 @@
 
 **Core references.** A citation of the form `workflows-core:<name>` names a shared reference in the `workflows-core` plugin. Load it with `Skill(skill: "workflows-core:reference", args: "<name>")` — never by path: `${CLAUDE_PLUGIN_ROOT}` resolves to this plugin, which does not carry it. `code-writer` loads `workflows-core:model-routing/classification` itself, for §1.1's items alone, when it tests for a trigger; the §4 and §10 citations below are the caller's.
 
-`/dev-workflows:implement` dispatches `code-writer` with `model:` set to its `implementation_model` and hands it the request below in the prompt; `/dev-workflows:fix` does the same, filling it from its fix brief (its Phase 5 and Phase 7): `plan_file` that brief, one step per item, `steps` the item's number, `summary_file: none`, `task_shape: bug`, `class: MODERATE` and `scratch_checkout: HEAD` on every dispatch. Two modes share it: `step` codes one group of consecutive plan steps, and `fix` makes one fix attempt from a failure the caller hands over.
+`/dev-workflows:implement` dispatches `code-writer` with `model:` set to its `implementation_model` and hands it the request below in the prompt; `/dev-workflows:fix` does the same, filling it from its fix brief: `plan_file` that brief, one step per item; on its `mode: step` dispatches (its Phase 5), `steps` the item's number; on its `mode: fix` dispatches — a fix attempt (its Phase 7) and an item backed out (its *When a fix is not small*) — `steps: none`; and `summary_file: none`, `task_shape: bug`, `class: MODERATE` and `scratch_checkout: HEAD` on every dispatch. Two modes share it: `step` codes one group of consecutive plan steps, and `fix` makes one fix attempt from a failure the caller hands over, or, on a fix-mode request that names an item to back out, removes that item's change.
 
 ## Input (`/implement` → `code-writer`)
 
@@ -10,7 +10,9 @@
 ## Code Writer Request
 mode: step                 # step | fix. `step` codes the plan steps `steps` names (Phase 3A step 1,
                            # Phase 3B step 1). `fix` makes one attempt at what `failure_input` shows
-                           # broke (Phase 3.5's fix loop, a failing check at its step 3 included).
+                           # broke (Phase 3.5's fix loop, a failing check at its step 3 included), or,
+                           # on a fix-mode request that names an item to back out
+                           # (/dev-workflows:fix), removes that item's change.
 plan_file: /tmp/dw-impl-plan-AbC123
                            # EVIDENCE. The approved plan. Where the user approved a mid-implementation
                            # re-plan it holds both plans under two headings: the re-plan's Steps are the
@@ -199,4 +201,4 @@ Paths: `<path>`, `<path>`
 - `trigger` — `mode: step` at `SIMPLE` or `MODERATE` only: a classification item the approved plan did not state, with the paths that show it. The caller runs its re-classification raise.
 - `blocked` — a step cannot be coded as the plan writes it, because something the plan names is not so — on bug work, a repro a step names that does not go red in the scratch checkout of `HEAD` among them, its `### Blocked` naming the command, its directory, its output, the rate the plan records and the runs made, and, where `pre_existing_dirty` names any path, that the checkout lacks those files — save where the plan's `### Hypotheses (ranked)` reads `Ranking withheld`, the user having chosen to proceed without a repro, where that run is listed under `### Runs` and is never a `blocked`. A `### Blocked` that reads `Unreadable: <field> at <path>` instead names an evidence input the agent could not read: an orchestrator bug, never a plan defect. On `mode: fix` that form is the only `blocked`, and a failure the attempt found no fix for is a `done` that lists it under `### Not fixed`.
 
-On every status the report says what is already coded — `### Files changed` and the **Steps** line — so a later dispatch neither redoes nor undoes it, and nothing is reverted.
+On every status the report says what is already coded — `### Files changed` and the **Steps** line — so a later dispatch neither redoes nor undoes it, and nothing is reverted — save, on a fix-mode request that names an item to back out, that item's own change and its patch.
