@@ -214,7 +214,7 @@ Keep its report in the run's `test_report` file. A first line `Bugs: unreadable 
 **Dispatch the review:**
 
 → Agent (subagent_type: "dev-workflows:code-review", model: `<review_model — §2 Opus chain, equal to code-review's frontmatter pin; under §10, run_flags.enforced_model>`):
-- **Task description** — the items, each in its source's words.
+- **Task description** — the items, each in its source's words, less any handed over, which the **Plan**'s `## Handed over` note names (*When a fix is not small*).
 - **Classification** — `MODERATE`, fixed by `/fix`, which reviews all its work with this gate.
 - **Lowest class reviewed** — `MODERATE`.
 - **Plan** — the brief file.
@@ -233,7 +233,7 @@ A first line `Diff: unreadable at <path>` stops: the review reports a capture fa
 **Fix the survivors.** `review-fixer` takes, as `/dev-workflows:implement`'s does, every surviving `BLOCKER`, `MAJOR` and `MINOR` whose fix lies in `<repo>`, at `BLOCK` and at `PASS WITH RECOMMENDATIONS` alike — never a flagged note. Before its pass in a round whose verdict is not `BLOCK`, or is settled so at a settle prompt's **Proceed**, make `workflows-core:escalation-rules`' *Findings a review leaves open — the offer to apply them* over the `NIT`s and the findings whose fix is only an edit that the pass would not take; what the user applies joins that round's pass on a `User-applied:` line. A finding whose fix lies in another code repository is no fixer's: it goes to the follow-ups (Phase 10).
 
 → Agent (subagent_type: "dev-workflows:review-fixer", model: `<fixes_model — equal to implementation_model; under §10, run_flags.enforced_model>`):
-- **Task description** — the items.
+- **Task description** — the items, less any handed over.
 - **Review output** — the review's return, the triage's survivors alone marked as such, in the run's `review` file.
 - **Project root** — `<repo>`.
 - **Severities to fix** — `BLOCKER`, `MAJOR`, `MINOR`.
@@ -242,7 +242,7 @@ A first line `Diff: unreadable at <path>` stops: the review reports a capture fa
 A finding it defers stays open and counts in the next round; one deferred as a change to behaviour a document states goes to *When a fix is not small*; one deferred as a conflict with the brief is put to the user in plain text — the brief or the finding governs — and, where the finding governs, the pass is dispatched again with it as a **Plan ruling**. A pass that brings no Fix Report is dispatched once more; a second one without stops. After each pass, recapture the `diff` file.
 
 **The capped review loop.** `/fix` runs a capped review loop of at most three review rounds:
-- A new round starts only where a `BLOCKER` or `MAJOR` survives the round's triage, after that round's fixer pass — or for **a round a change needs**, which starts whatever survived before it: one that checks a back-out made after the first round (*When a fix is not small*), or a Phase 7 fix attempt that changed a file other than a test this run wrote. A round whose survivors are `MINOR` alone takes its one fixer pass, and no review follows it but a round a change needs.
+- A new round starts only where a `BLOCKER` or `MAJOR` survives the round's triage, after that round's fixer pass — or for **a round a change needs**, which starts whatever survived before it, and which strips every probe and recaptures the `diff` file, as Phase 6 opens, before its review: one that checks a back-out made after Phase 5 (*When a fix is not small*), or a Phase 7 fix attempt that changed a file other than a test this run wrote. A round whose survivors are `MINOR` alone takes its one fixer pass, and no review follows it but a round a change needs.
 - In rounds 2 and 3, a carried finding whose fix did not take goes to `review-fixer` again — `workflows-core:finding-triage` § On re-review's *A capped review loop*: "A caller whose own text runs a capped review loop hands a carried or new surviving finding to its fixer in each round its text allows". Every other rule of that section binds rounds 2 and 3, each a re-review: the carry check first; its rule 2's second-verdict stop is this loop's cap question below, which a review that **stayed blocked** reaches — a `BLOCKER` surviving round 3's triage, or a verdict the user keeps at a settle prompt; and its rule 3's question settles a round whose verdict is `BLOCK` with no surviving `BLOCKER` — **Proceed** goes on as after any round that is not `BLOCK`, a surviving `MAJOR` still starting the next round; **Keep the verdict** asks the cap question; **Cancel** stops.
 - Where round 3's triage leaves a `BLOCKER` or `MAJOR` surviving, ask, before any further fix, the question's text naming each open finding with its severity:
 
@@ -356,7 +356,7 @@ A security fix is not too big by itself: `/fix` does not classify, so `workflows
 4. **Go on from where the item was sent here**:
    - from Phase 5's dispatches, with the next item's dispatch, its `diff_so_far` captured after the back-out — or, where the item handed over was the last, with the deferred tests (Phase 5) and then Phase 6;
    - from Phase 6's *Findings that make a fix not small*, with that round's fixer pass, which takes no finding on the item's change, each such finding named with the item;
-   - from Phase 6's `review-fixer` deferral, which comes after that round's pass, with the round that checks the back-out — the pass is not run again;
+   - from Phase 6's `review-fixer` deferral, which comes after that round's pass, with the round that checks the back-out — the pass is not run again for the hand-over; where the same pass also deferred a finding as a conflict with the brief — save one on the item's change, which is named with the item — that finding is put to the user, and the pass dispatched again where the finding governs, as Phase 6 says, after the back-out and the brief's rewrite and before that round;
    - from Phase 7, with the round that checks the back-out, then the verify.
 5. **A review round checks every back-out**: one made in Phase 5, the first round, which runs whatever happens; one made later, a round a change needs (Phase 6, *The capped review loop*) — after that round's fixer pass in Phase 6, before the verify in Phase 7 — counting toward the three, the cap question first where none is left.
 
