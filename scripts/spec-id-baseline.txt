@@ -80,9 +80,9 @@
 # no other placeholder or concrete ID moved.
 #
 # 2026-12-13 (/dev-workflows:fix): regenerated at +1 [ACxx], +1 [TCxx] and +1 [Uxx], from one
-# file: plugins/dev-workflows/commands/fix.md, added by ffeb01908, whose Phase 6 paragraph
+# file: plugins/dev-workflows/commands/fix.md, added by ffeb01908, whose Phase 5 paragraph
 # *Keyed review context, read-only* takes a unit's in-scope `[Uxx]`/`[ACxx]`/`[TCxx]` ids
-# from its specification and design for the review. The same branch's 1f9b17ca9 moved the
+# from its specification and design for the fix and the review. The same branch's 1f9b17ca9 moved the
 # bug-diagnosis authority paragraph, which names the three placeholders once each, from
 # .claude/rules/dev-workflows.md to .claude/rules/dev-workflows-authorities.md -- a move,
 # net 0. Verified before regenerating: the census at the branch's merge base, 14f3d15c4,

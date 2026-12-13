@@ -52,9 +52,9 @@ the evidence more convenient.
 
 `/implement` runs this discipline on SIGNIFICANT / HIGH-RISK work, where nothing of the change runs
 before the Opus code review returns a non-BLOCK verdict, or a settle prompt's **Proceed** settles it
-as one (its Phase 3B step 8). `/fix` runs it for each item whose cause it must locate, under the
-same gate: nothing of its change, its regression tests included, runs before its Opus review
-(its Phase 6) is done. **One rule places every run below**, the run's first edit of the change —
+as one (its Phase 3B step 8). `/fix` runs it for each item whose cause it must locate, under its
+own review gate: nothing of its change, its regression tests included, runs before that gate (its
+Phase 6) clears. **One rule places every run below**, the run's first edit of the change —
 `/implement`'s, or `/fix`'s first regression test — a scan's patch applied included, a probe's
 tagged line not — dividing it:
 
@@ -66,8 +66,8 @@ tagged line not — dividing it:
   places is placed and read there too, and the cleanup gate strips any tagged line that reached the
   working tree all the same. Nor do the `/fix` orchestrator's probes: it places and reads each in
   the scratch checkout of `HEAD`, so none reaches the working tree.
-- **From the first edit until a non-BLOCK review — or, on `/fix`, until its user accepts the open
-  findings at its review loop's cap question (its Phase 6) — nothing runs against the working tree**, which
+- **From the first edit until a non-BLOCK review — on `/fix`, until its review gate clears (its
+  Phase 6) — nothing runs against the working tree**, which
   holds the change: no check — a lint, a build, a type-check or a test — and no repro or probe,
   save one: the type-check of the test sources `test-writer` wrote, before the review (`/implement`
   Phase 3B step 4b) — a standalone checker, no build tool, project script or plugin, the
