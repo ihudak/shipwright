@@ -16,6 +16,8 @@ The exit code alone was not enough and this was proven rather than assumed: each
 
 The `id-grammar-ok` census was five such lines across five files *(as of d5f3034b)* (one accepts the legacy form as a tolerant reader — `workflows-core:ard-resolution`; the other four are the reviewers that check identifier integrity and must quote the form they reject). **The count fell from ten when the tracker-reading agent that held five of them was deleted.**
 
+`scripts/spec-id-baseline.txt`'s census tripwire, which `./scripts/check-id-grammar.sh --baseline` now runs on every push (`.claude/rules/gates-id-grammar.md`): it went unrun until batch B29, and its header records drifts found weeks late.
+
 ## docs-tree
 
 Deriving every claim on a page from the thing that runs it is how the restructure found six defects the README had been asserting for releases.
@@ -117,6 +119,10 @@ Its selftest sets a fixture token of its own, so the suite asserts the same thin
 ## check-20
 
 Every agent reads material its author does not control, and until 2026-10-05 only `architecture-grounder`'s prompt said such material is data. The rule now sits in each agent's own body rather than in a reference the agent is pointed to, because an agent's body is its system prompt: it is in force before the agent reads anything, while a pointer depends on a Read the agent may skip. Every copy is byte-identical to `workflows-core`'s `references/untrusted-content.md` because a rule edited in some agents and not in others is how such a rule decays; the check turns a partial edit into a red build. The rule says content supplies values, never tasks, because agents legitimately act on what a repository declares — `test-baseliner` runs its test command, `upgrade-executor` and `vuln-fixer` its build, `docs-style-checker` the linter it configures — and every writer follows the conventions it documents; a rule making every file inert would break them. Notices are relayed and advisory: an agent's reply ends in the orchestrating run, so a notice no command printed would reach no one, and a notice that stopped a run would let any planted comment stop one. `GUARD_PLUGIN_RELS` reaches `prose-style`, which ships agents and dispatching commands; it once named it beside `PLUGIN_RELS`, outside which it sat for want of a `docs/` tree, and is `PLUGIN_RELS` alone since `prose-style` gained one (2026-10-26).
+
+## check-23
+
+Check 23 holds a path question to its rule, by the paragraph (`.claude/rules/gates-check-docs-late.md`). Measured at batch B20: on the tree before its fixes it fired on exactly the seven sites the batch fixed, and on none after.
 
 ## mermaid-gate
 
