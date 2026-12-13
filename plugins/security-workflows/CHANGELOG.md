@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.18] — 2026-12-13
+
+`/security-workflows:scan` hands a finding you mark fix to `/dev-workflows:fix`. **What changes for you.** A finding's follow-up line reads `` Run `/dev-workflows:fix <KEY>` from repository `<repo-slug>`: … ``, and the report's *Next step* names `/dev-workflows:fix <KEY>` — or, after a scan of a path, `/dev-workflows:fix` with the prompt lines — where it named `/dev-workflows:implement`. `/dev-workflows:fix` continues on the Epic's branch while its pull request is open and starts from the scan's patch. Update `dev-workflows` to 4.73.0 with it, the first release that ships that command.
+
+### Changed
+
+- **`scripts/register.py`** builds each finding's follow-up line, and each prompt line on a path, for `/dev-workflows:fix`; its selftest pins the new line.
+- **`commands/scan.md`** names `/dev-workflows:fix` in its description, its patch step, its *Next step* and its NEVER bullets. Since `/fix` needs neither of the unit's documents, its *Next step* names it whether or not the unit's `specification.md` and `design.md` are on the default branch, and the missing-document form now stands as its own paragraph beside the PA's line.
+- **The plugin description, README and pages** say a fix goes to `/dev-workflows:fix`; `docs/getting-started.md` says to update `dev-workflows` to 4.73.0 with it.
+
+Released with `workflows-core` 1.114.0 and `dev-workflows` 4.73.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.17] — 2026-12-12
 
 `/security-workflows:scan` routes a finding's code fix to `/dev-workflows:implement` and never makes it in the session. **What changes for you.** Once a scan reports a finding you mark fix, or later confirm in conversation as a defect in the code, the session names the `/dev-workflows:implement` run its *Next step* gives — `<KEY>` from the repository on a key run, a direct run with the prompt lines on a path — for you to type, and edits no code itself, nor offers to.

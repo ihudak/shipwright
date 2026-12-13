@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.0] — 2026-12-13
+
+The shared references take in `/dev-workflows:fix`: an `implementation.md` block may be headed `— /fix`, a capped review loop may hand a re-review's survivors to its fixer, and a reported code defect's fix is routed to `/dev-workflows:fix`. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. A session that has reported a code defect from `/dev-workflows:conformance` or `/security-workflows:scan` names `/dev-workflows:fix <KEY>` where it named `/dev-workflows:implement`, and edits no code itself. Every reader of `implementation.md` — `unit-branch`, the Epic picker, the resume pointer and the documentation commands — takes a `## <date> — /fix` block as a block.
+
+### Added
+
+- **`finding-triage` § On re-review, *A capped review loop*.** A caller whose own text runs a capped review loop hands a carried or new surviving finding to its fixer in each round its text allows; every other rule of the section holds. *When triage empties* and rule 2 count a `BLOCKER` such a caller's text sets aside, which holds nothing open, as none.
+- **`implementation-format` §1**: a block is headed `## <YYYY-MM-DD> — /implement` or `## <YYYY-MM-DD> — /fix`, either heading opening a block for every reader. §3 gives `/fix`'s commit row, with a `Work-Item:` trailer from `--ticket`, and §5's `unit-branch` reads its `<date>` from either heading.
+- **`cost-emission` §7** gives `/fix` the row `implementation` / `dev`; `scripts/command-namespaces.json` lists `fix`, and `specs_git_tail.py`'s `COST_LABELS` the row.
+- **`branch-naming`** gives `/fix` the `fix/` prefix and its slug — the ticket's summary, else the description, else its first item's symptom, the ticket id never in it — and names it among §1.3's callers, which name the branch in a question they already ask.
+- **`addressing` §1** says `/dev-workflows:fix --ticket` holds a typed work-item ID to a pattern of its own, which is never a folder key and is not a copy of the key grammar.
+
+### Changed
+
+- **`next-phase-offer`'s *A reported code defect's fix is routed*** and its Dev lane name `/dev-workflows:fix`, which needs neither of the unit's documents, so the `/dev-workflows:implement` precondition does not reach it; the `dev` part is regenerated.
+- **`ard-resolution`** and **`phase-handoff` §3.7** name `/dev-workflows:fix` as the sixth caller that reads a stopping row without stopping: at its one site, read-only, it takes no ARD into its brief or review, names the state, and puts no repair offer on row C.
+- **`epic-picker`** lists for `/dev-workflows:fix` only the Epics whose `implementation.md` holds a block, ● alone, recommending none.
+- **`model-routing/classification`** reviews `/fix`'s fixed `MODERATE` work with the Opus `code-review` gate and codes and fixes it on `implementation_model`, as `/implement`'s.
+- **`escalation-rules`** (the branch-prefix rule and the offer to apply open findings name `/fix`, which stops on a tracked change rather than stashing), **`followup-emission`**, **`security-register-format`**, **`session-hygiene`**, **`feedback-emission`**, **`prd-format`** and **`dependencies`** name `/fix` where it uses them: a follow-up's unit is compared by either command's span, so `/dev-workflows:fix ACME-90-01` matches `/dev-workflows:implement ACME-90-01`; the resume pointer settles an item by a block whose heading names the command the item asks for; a `fixing` finding's prompt line is a `/fix` line; `prd-format`'s `workitem_key` is read by `/fix` too; `dependencies` names `/fix`, which reads one work item through the tracker's CLI where its `--ticket` is passed, as the one exception to *no plugin in this family learns whether a tracker exists*; and the workflow commands whose maintenance phase emits feedback, and those that measure their own cost, count thirty-three.
+
+Released with `dev-workflows` 4.73.0, `security-workflows` 0.13.18, `docs-workflows` 1.54.1 and `product-workflows` 3.99.9 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.113.0] — 2026-12-12
 
 The documentation commands and `/promote-decisions` name the branch they cut in a question they already ask, a code defect `/dev-workflows:conformance` or `/security-workflows:scan` reports is fixed only through `/dev-workflows:implement`, and the status line reads its input with one `jq` process. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. The docs commands and `/promote-decisions` then show the branch name in a consent or plan question they already ask, or announce it in one line, and no longer put it to a question of its own; `/implement`, `/upgrade` and `/vuln` still ask you to confirm it. A session that has reported a code defect names the `/dev-workflows:implement` run that fixes it and makes no edit itself. The status line looks the same and reads its input with one `jq` process where it started 26.

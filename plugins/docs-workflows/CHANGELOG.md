@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.54.1] — 2026-12-13
+
+`/document` counts a `## <date> — /fix` block of `implementation.md` as a block. **What changes for you.** Where `/dev-workflows:fix` has recorded a fix, `/document`'s keyed run reads that block's commit with the unit's other blocks, and its lines say `<n> implementation.md block(s)` and `holds no block` where they said `/implement block`.
+
+### Changed
+
+- **`commands/document.md`**: `record_blocks` takes every block `workflows-core:implementation-format` §1 names, under either heading, and its record and plan lines count blocks of either kind.
+- **`docs/commands/document.md`**, **`docs/getting-started.md`** and **`docs/workflow.md`** name `/dev-workflows:fix` beside `/dev-workflows:implement` as a writer of `implementation.md`, and the `/document` page says the nothing-built question is put where the record holds no block in its scope, where it said no `/implement` block.
+
+Released with `workflows-core` 1.114.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.54.0] — 2026-12-12
 
 The documentation commands that commit push their branch and open its pull request on one answer, name the branch they cut in a question they already ask or announce it, and commit by one form of their own; `/docs-init`'s scaffold passes its own lint where a sentence opens with the product name. **What changes for you.** After a run's commit, where the repository has an `origin`, one question asks whether to push the branch and open a pull request, recommended. On GitHub, with `gh` installed and logged in, *Push* opens the pull request through `gh`, or names the one already open; elsewhere it pushes and prints the draft for the host's form. `/docs-init`, and `/docs-profile` and `/docs-brand` run standalone, now ask it too, where they pushed nothing before. No command asks you to confirm a branch name: the run shows it in its own consent or plan question, or announces it in one line, and you may type another in its place. Update with `workflows-core` 1.113.0.
