@@ -5,7 +5,7 @@ paths:
 
 # dev-workflows — `/conformance`, its mitigations and threats
 
-Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` it shares, to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is in `.claude/rules/dev-workflows-conformance-2.md` rather than in `.claude/rules/dev-workflows-implement.md`, which, with `.claude/rules/dev-workflows-implement-2.md`, holds its other invariants and had no room for it. The readers of `/conformance`'s record and `/ready`'s optional rung are in `.claude/rules/dev-workflows-conformance-2.md` too, split out with that gate to keep this file under 20,000 characters.
+Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` it shares, to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is in `.claude/rules/dev-workflows-conformance-2.md` rather than in `.claude/rules/dev-workflows-implement.md`, which holds its other invariants and had no room for it. The readers of `/conformance`'s record and `/ready`'s optional rung are in `.claude/rules/dev-workflows-conformance-2.md` too, split out with that gate to keep this file under 20,000 characters.
 
 ## Workflow map
 
