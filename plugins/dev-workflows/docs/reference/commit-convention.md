@@ -13,7 +13,7 @@ That is the whole rule. Everything below is why it exists and what it buys you.
 
 The companion `docs-workflows` plugin's `/docs-workflows:document` and `/docs-workflows:release-notes` ground
 their prose in the diff that actually shipped. They find that diff two ways: from
-`implementation.md`, which [`/implement`](../commands/implement.md) writes for the work it did, and
+`implementation.md`, which [`/implement`](../commands/implement.md) and a keyed [`/fix`](../commands/fix.md) write for the work they did, and
 from a scan of your repository's commit messages for the key.
 
 The scan is what finds **everything the plugin did not do itself** — the commit you wrote by hand
@@ -78,7 +78,7 @@ trailer is a convention nobody sees.
 | | |
 |---|---|
 | [`/vuln`](../commands/vuln.md) | commits for you without asking, writing the subject itself; only the push and the pull request are put to you. It has no `--no-commit` |
-| [`/implement`](../commands/implement.md), `/fix`, [`/upgrade`](../commands/upgrade.md) | commit for you without asking, writing the subject themselves; only the push and the pull request are put to you. `--no-commit` opts out, and then **you** write that commit |
+| [`/implement`](../commands/implement.md), [`/fix`](../commands/fix.md), [`/upgrade`](../commands/upgrade.md) | commit for you without asking, writing the subject themselves; only the push and the pull request are put to you. `--no-commit` opts out, and then **you** write that commit |
 
 So the convention is documented here rather than left implicit in what the plugin emits: whenever
 you decline the commit, or pick the work up later, or push a fix nobody ran a command for, you are

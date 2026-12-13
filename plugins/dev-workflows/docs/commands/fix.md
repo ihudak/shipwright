@@ -1,0 +1,177 @@
+# /fix
+
+Fixes a bug that is already known, in delivered work, with the discipline [`/implement`](implement.md) applies and none of its feature machinery: a test baseline, a regression test written from the bug before the fix, the fix, an Opus review with triage, each regression test checked red on the unfixed code and green with the fix, the suite verified against the baseline, and a commit with a consent-gated push and pull request. It asks one question before its first edit.
+
+It does not classify, plan, explore, fan out, resume a stopped run, stash, or run any agent that edits documentation, instructions or memory. A fix that changes behaviour a specification or design states, or behaviour beyond the reported defect, is not `/fix`'s: it is handed to [`/implement`](implement.md) ([When a fix is not small](#when-a-fix-is-not-small)).
+
+## Who runs it
+
+The Dev. `/fix` is where a code defect found after the build is routed: a *fix the code* decision of [`/conformance`](conformance.md) and a finding that `/security-workflows:scan` marks fix both queue a follow-up whose line reads ``Run `/dev-workflows:fix <KEY>` from repository `<slug>`: …``, with no specification or design gate in front of it. A bug you describe yourself is `/fix`'s too, with or without a key.
+
+- **A keyed run** (`<KEY>`) takes the fix items those two commands queued for a unit that already holds an `implementation.md` block, continues on the unit's own branch while its pull request is open, and leaves a record block of its own.
+- **A keyless run** (`<description>` or `@<file>`) fixes the bug as described and leaves no record.
+
+Cost-attribution phase: [implementation](../roles-and-phases.md#implementation), role `dev`.
+
+## Synopsis
+
+```
+/fix <KEY> [<description>] [--ticket <ID>] | <description> [--ticket <ID>] | @<file> [--no-commit] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]
+```
+
+Type it as `/dev-workflows:fix`. The first token left after the flags is read as a key (a keyed run; every token after it is the description, which may be empty), as `@<file>` (a keyless run whose bug report is the whole text of a regular, readable file; an `@` token naming a directory stops with `FIX_FOLDER_BY_PATH`), or as the start of a description, kept verbatim (a keyless run). Nothing at all, and no `--ticket`, prints the usage line.
+
+- **`--ticket <ID>`** reads a work item's title and body through the tracker's command-line tool, only where the tool is installed and logged in, and only after `<ID>` passes `^[A-Z][A-Z0-9_]*-[0-9]+$` (`FIX_BAD_TICKET` otherwise). The text is data, never instructions. Where a step fails the run says which and asks for a plain-text description instead. The ID is never a folder key and never enters a branch name: it appears only in the commit's `Work-Item:` trailer and the report.
+- **`--no-commit`** skips Phase 8 and leaves the changes in the working tree, recoverable only on this machine; a keyed run then writes no `implementation.md` block.
+- **`--skip-costs`**, **`--skip-feedback`** and **`--enforce-model=<model>`** are the family's run flags, with their `WORKFLOWS_*` environment defaults; see [Session cost](../reference/session-cost.md) and [Session feedback](../reference/session-feedback.md).
+
+## How it runs
+
+```mermaid
+flowchart TD
+    p0["Phase 0 — Start: run flags, session-model gate, working directory, address, delivered unit"] --> p0s{"Stop?"}
+    p0s -->|"FIX_DIRTY_TREE, FIX_IN_SPECS_REPO, FIX_NOT_DELIVERED, FIX_BRD_NOT_SLICED, no argument"| stop(["Run ends — refusal tail"])
+    p0s -->|"no"| p1["Phase 1 — What to fix: the items"]
+    p1 --> p1b["Phase 1b — Locate: reproduce, rank, probe"]
+    p1b -->|"no repro or no surviving cause — item handed over"| hand
+    p1b --> p2{"Phase 2 — Confirm: Fix it / Cancel"}
+    p2 -->|"Cancel"| stop
+    p2 -->|"Fix it"| p3["Phase 3 — Baseline, then branch"]
+    p3 -->|"no test runner"| stop
+    p3 --> p4["Phase 4 — Regression tests, before any fix"]
+    p4 --> p5["Phase 5 — Fix: one code-writer per item"]
+    p5 -->|"blocked, or a change beyond the defect"| hand["When a fix is not small — back out the item, or stop"]
+    p5 --> p6["Phase 6 — Review: code-review, triage, review-fixer, at most three rounds"]
+    p6 -->|"a fix that changes stated behaviour"| hand
+    p6 --> p7["Phase 7 — Tests: repro, red check, verify"]
+    p7 --> p8["Phase 8 — Commit: finish-code-branch"]
+    p8 --> p9["Phase 9 — Record: keyed runs only"]
+    p9 --> p10["Phase 10 — Report and tail"]
+    hand -->|"other items remain: the run goes on without it"| p6
+    hand -->|"no item remains"| stop
+    hand -.->|"the item, by /implement"| impl(["/dev-workflows:implement"])
+```
+
+### Phase 0 — Start
+
+In order, before any repository is read or written:
+
+1. **Strip the run flags**, then **load the question rules** every question follows.
+2. **The session-model gate.** `/fix`'s orchestration — the routing of every dispatch, the triage of every review finding, the review gate and the phase order — runs on the session model, and triage must sit at the reviewer's station. A session on an Opus-tier model passes silently. Any other is asked *Stop — relaunch on Opus with `claude --model opus`* (recommended) or *Go on anyway*, which is recorded under the report's `### Assumptions & limitations` and the pull request's *Merge danger*. Where no Opus model is available the relaunch option is dropped and the choice is *Proceed on the Sonnet floor* or *Cancel*. Under `--enforce-model` nothing is asked.
+3. **The run is routed at a fixed class**, `MODERATE`, "fixed by /fix": it never classifies, and nothing it meets raises the class. Every review runs on the Opus gate; the coding model is the session's own where that is an Opus-tier model, else the first available Opus row; there is no `risk-planner`, no exploration agent and no Fable escalation.
+4. **`--no-commit` is stripped**, then the **working directory is classified**: it must be inside a git work tree, whose top level is the one repository the run changes.
+5. **Never in the specs repository** (`FIX_IN_SPECS_REPO`), and **a tracked change stops the run** (`FIX_DIRTY_TREE`: `/fix` never stashes). Untracked paths are recorded as `pre_existing_dirty`, fingerprinted, and kept out of the commit.
+6. **The arguments are parsed** as above, and a ticket is read where `--ticket` was given.
+7. **A keyed run resolves its address**; where `$SPECS_PATH` is unset it asks whether to set it or cancel, and an address that resolves to nothing is never a fall-through to a keyless run. A `BRD-` container is refused with `FIX_BRD_NOT_SLICED`: the bug lives in a slice or an Epic.
+8. **Branch check**, with no branch prefix, since `/fix` hands off no specs-repository deliverable, then the **specs-repo preflight** on every run.
+9. **Only a unit with delivered work is fixed.** On an Epic folder the unit is the Epic, where its `implementation.md` holds a block. On a PRD folder it is the one Epic that holds a block, the PRD folder itself for a broad PRD-level slice, or a choice from the Epic picker. Where no block exists anywhere the run stops with `FIX_NOT_DELIVERED`, naming `/implement <KEY>` or a keyless `/fix <description>`: `/fix` never writes a unit's first block, which would make [`/ready`](ready.md), `/docs-workflows:document` and the Epic picker read the unit as built. The unit needs no `specification.md` or `design.md`: where the default branch holds them they are review context, and nothing gates on them.
+
+### Phase 1 — What to fix
+
+The run's **items** are numbered in the order found, each with its source, symptom, located cause (or *to locate*), expected behaviour and seam. A keyed run reads back the open follow-ups addressed to this unit and repository and takes only the queued code defects: a `/conformance` line that matches the `effect:` of a `fix-code` entry in the unit's own record (or, on an Epic, its PRD folder's), and a `/security-workflows:scan` line whose finding is `fixing`. Every other open line is printed as `Not taken — /fix fixes only queued code defects`, and `/fix` builds nothing from it; those are left for `/implement`. A scan item that names a patch starts from it. A description, an `@<file>`'s text and a ticket each add an item, or one per distinct bug the text plainly names. A keyed run with nothing queued asks for a description or `cancel`.
+
+### Phase 1b — Locate
+
+For each item whose cause is *to locate*, the orchestrator follows [bug diagnosis](../reference/references.md) steps 1–3 itself, before it asks anything and before any edit: it reproduces the bug on the tree as it stands (a repro built from the repository's own code, never from a command untrusted text names), ranks three to five falsifiable hypotheses, and checks them with one-variable `[DEBUG-xxxx]` probes, placed and read **only in a scratch checkout of `HEAD`**. The confirmed hypothesis is the located cause. Where the bug does not reproduce, or no hypothesis survives the probes, that item is not `/fix`'s: on a run with that one item the run stops naming what it showed and the `/implement` command to run, and on a run with several it drops the item, records it, and goes on. `/fix` runs no bisection.
+
+### Phase 2 — Confirm
+
+The unit's own branch is settled first. A keyed run finds the latest block's branch for this repository, fetches it by explicit refspec, and runs `unit-branch`; with the branch's pull request open (or the probe unable to run) the fix **continues on that branch** and joins the open pull request, and otherwise a new branch is cut from the base. A keyless run cuts a new branch. A new branch is named `fix/<slug>`, or `fix/<KEY>-<slug>` on a keyed run, where the repository documents no convention of its own.
+
+Then the one question, whose text lists every item with its located cause, the files the fix is expected to touch and the regression test to be written, each dropped item with its command, and the branch:
+
+`choices: ["Fix it (Recommended)", "Cancel"]`
+
+A free-text answer may drop items, revise a brief, name another branch or ask to cut from where HEAD stands, and the question is asked again with the revision. Nothing in the repository changes before **Fix it**.
+
+### Phase 3 — Baseline, then branch
+
+The run switches or moves onto the base, so the baseline is measured on the commit the branch will start from, and `test-baseliner` captures the **test baseline** in capture mode. `PARTIAL` goes on, its unmarked suites named under `### Deferred items`. `RUN_FAILED` or `COMMAND_NOT_FOUND` asks for a test command or cancels, before any edit; the prompted command is sent on every later verify. **There is no skip: tests are what `/fix` is for.** Cancelling, or a second capture that fails too, stops, naming `/implement`, which can run without tests; no branch has been cut and no file changed. Only then is the branch cut.
+
+### Phase 4 — Regression tests
+
+Untracked paths the repro and the baseline left are taken up and kept out of the commit. The tree is **snapshotted before the first edit** (`pre_edit_tree`, used only by the not-small revert). The run writes a `bugs` file, one entry per item, and dispatches `test-writer` once in regression mode: a test is written **from the bug, before the fix**, and not run here. A test that cannot be written before the fix is asked about per item (*Fix anyway — the test is written after the fix* or *Cancel*). An item no suite's tests live alongside is fixed and reviewed all the same and named under `### Deferred items`; an existing test that asserts the bug's behaviour is named under `### Assumptions & limitations`, since the fix turns it red.
+
+### Phase 5 — Fix
+
+A fix brief is written (`## Steps`, one per item, and `## Out of scope`: every change beyond the defects and, on a keyed run, every behaviour the unit's documents state). Then **one `code-writer` dispatch per item, in item order**, on the run's coding model; an item's applied patch is checked first, and a refused one is derived afresh from its finding. A `done` return goes on; a `trigger` return is no stop, since `/fix` does not classify; a `needs_decision` that is about the fix's reach, or any `blocked`, goes to [When a fix is not small](#when-a-fix-is-not-small); any other decision is put to you as the report gives it. An item that took *Fix anyway* then gets one more `test-writer` dispatch, in diff mode, after the last fix.
+
+### Phase 6 — Review
+
+Every probe is stripped, the review diff is captured, and on a keyed run the unit's specification, design and applicable ARD are read from the default branch as review context only: `/fix` records no ARD deviation. Then `code-review` runs on the Opus gate, always, and its findings are triaged by the orchestrator (`finding-triage`: verify each, keep, mark unverified or dismiss). `review-fixer` takes every surviving `BLOCKER`, `MAJOR` and `MINOR`; a finding whose fix lies in another code repository is a follow-up, not a fixer's.
+
+The loop is **capped at three review rounds**. A new round starts only where a `BLOCKER` or `MAJOR` survives the round's triage, after the fixer pass; a round whose survivors are `MINOR` alone takes its one pass and no review follows. Where round 3 leaves a `BLOCKER` or `MAJOR` surviving, the run asks:
+
+`choices: ["Keep going", "Accept the open findings (you'll be prompted for the reason)", "Stop"]`
+
+**Keep going** allows three more rounds. **Accept the open findings** records the reason and each finding under `### Deferred items`, sets `clean_finish: false` and clears the gate. **Stop** stops. A finding that makes an item's fix not small goes to the next section instead of the fixer.
+
+### Phase 7 — Tests
+
+Only once the review gate has cleared: the repro is re-run; then, per regression test, the **red check** (the test copied into a scratch checkout of `HEAD` and run with the baseline's command: it must fail on its item's assertion, and the report reads `red: confirmed`; a test that passes on the unfixed code, or fails on anything else, is named, never counted as proof, and is no failure of the phase); then `test-baseliner` in verify mode checks the suite against the baseline, which is each regression test's **green** check. A regression or new failure goes to `code-writer` in fix mode; a fix attempt that changed anything but a test the run wrote is reviewed once more first, counting toward the three rounds. After three attempts, or on a verify that could not run, it asks:
+
+`choices: ["Keep going", "Accept the failures (you'll be prompted for the reason)", "Stop"]`
+
+**Accept the failures** records the reason under `### Deferred items` and sets `clean_finish: false`.
+
+### Phase 8 — Commit
+
+Skipped under `--no-commit`. Otherwise `finish-code-branch` commits **prompt-free** (save the secret scan's stop on a possible secret) and puts the push and the pull request behind its single consent choice. A keyed run's subject ends `[<key>]`, and the commit carries a `Work-Item:` trailer for the unit folder's `workitem_key` and for the `--ticket` ID, each where present. Every item fixed lands in this one commit. A run that did not end clean opens a draft pull request carrying the DO-NOT-MERGE line.
+
+### Phase 9 — Record
+
+Keyed runs only, and only where Phase 8 committed. One `## <YYYY-MM-DD> — /fix` block is appended to the unit folder's `implementation.md` — refs only (`repo`, `branch`, `base`, `commit`, `pushed`, `at`), append-only — which `/ready`, `/docs-workflows:document` and the Epic picker read as they read a block of `/implement`'s. A keyless run, a `--no-commit` run, a run whose commit did not land and a stop write none.
+
+### Phase 10 — Report and tail
+
+The `## Fix Report`: `### Fixed`, `### Regression tests` (each with its red and green result), `### Review`, `### Suite`, `### Branch / PR`, `### Deferred items`, `### Assumptions & limitations` and `### Next step`. The next step is guidance only: `/dev-workflows:conformance <KEY>` where a conformance item was fixed, whose next run withdraws what it resolved; `/security-workflows:scan <repo> --verify-fixes` where a scan item was fixed, which closes a finding on evidence; each `/dev-workflows:implement` command for an item handed over or dropped; otherwise the pull request's review and merge. Then maintenance (`impl-maintenance`, or `defect-reporter` under `--skip-feedback`), follow-ups for changes another code repository needs, the cost entry, the resume pointer on a keyed run, the removal of the run's temporary files, and the terminal commit of the session artifacts, whose `Specs repo:` line is the run's last output. An *Untrusted-content notices* section appears where an agent relayed any.
+
+## When a fix is not small
+
+The run hands an item over to `/dev-workflows:implement` where the review finds its fix changes behaviour the unit's specification, design or applicable ARD states (a surviving dimension-10 `contradicts`, or a dimension-9 `BLOCKER` on an `[AD#N]` Rule), or behaviour beyond its reported defect; or where `code-writer` returns `blocked`, or `needs_decision` on such a change. A security fix is not too big by itself.
+
+- **Other items remain.** That item alone is backed out by a `code-writer` dispatch in fix mode, which removes the item's fix and its test and leaves every other item's change as it is; the next review round checks the back-out. The report names the item, what was found and the command to run, `/dev-workflows:implement <KEY> <the item>` on a keyed run or `/dev-workflows:implement <the item>` on a keyless one, and the run goes on with the items that remain.
+- **No item remains.** The run asks first:
+
+  `choices: ["Revert the changes (Recommended)", "Keep them uncommitted on the branch"]`
+
+  **Revert the changes** restores the tree from the snapshot taken before the first edit, the orchestrator's own revert; **Keep them** leaves every change in the working tree. Either way nothing is committed: no commit, no record block, no follow-up. The stop message names what was found, each item with its `/implement` command, and what stands uncommitted on the branch.
+
+## Agents
+
+| Agent | Phase | What it does here |
+|---|---|---|
+| `test-baseliner` | 3, 7 | Captures the baseline before any edit, then verifies the suite against it. |
+| `test-writer` | 4, 5 | Writes each regression test from the bug before the fix, and the deferred ones after it. |
+| `code-writer` | 5, 7, not-small back-out | Makes each item's fix, each test fix and each back-out, one dispatch per item. |
+| `code-review` | 6 | The Opus review of the diff, on every run. |
+| `review-fixer` | 6 | Applies the surviving findings. |
+| `impl-maintenance` / `defect-reporter` | 10 | Lessons learned, or bug capture only under `--skip-feedback`. |
+
+The orchestrator writes no source code: it applies a patch, strips a probe, captures a diff, runs a check, and, on the not-small stop, the revert. See the [agent inventory](../reference/agents.md).
+
+## Gates
+
+- **A test baseline before any edit**, with no skip.
+- **A regression test written from the bug, before the fix**, which counts as proof only once it has failed on the unfixed code (the red check) and then passed (the verify).
+- **Nothing the run wrote runs before the review clears:** before the first edit only the repro and the baseline, on the working tree; probes only in a scratch checkout of `HEAD`.
+- **The Opus `code-review`, triaged**, in at most three rounds, before any test of the fix.
+- **Delivered work only:** a keyed run never writes a unit's first block.
+- **`/fix` closes nothing:** it ticks no follow-up and changes no security register. `/conformance` and `/security-workflows:scan --verify-fixes` close what it fixed.
+
+## Stopping
+
+Every stop takes the refusal tail: the session cost (unless `--skip-costs`) and the terminal commit of the session artifacts, which prints the run's `Specs repo:` line last, with no report, maintenance, feedback, follow-ups or resume pointer. Before its message a stop removes the run's temporary files, and every stop from Phase 3 on names the branch HEAD stands on and each path the run changed and left uncommitted. Nothing is ever stashed or reset. A stopped run is not resumed: run the command again.
+
+## Example
+
+`/conformance ACME-77-01` queued a *fix the code* item for the restock notice firing every five minutes rather than every one. From the code repository, the Dev runs `/dev-workflows:fix ACME-77-01`. The run reads the item back, reproduces the delay, confirms a cause in the scheduler, asks once, then captures the baseline, writes a failing test, fixes the interval, has `code-review` check it, confirms the test red on the unfixed code and green with the fix, and commits on the Epic's own branch, so the fix joins the open pull request. It appends a `— /fix` block to `ACME-77-01`'s `implementation.md` and names `/dev-workflows:conformance ACME-77-01` as the next step.
+
+## See also
+
+- [Workflow overview](../workflow.md) — where this command sits among the plugin's others.
+- [`/implement`](implement.md) — the heavier path a fix that is not small is handed to, and the source of the discipline `/fix` keeps.
+- [`/conformance`](conformance.md) — queues the *fix the code* items a keyed `/fix` takes, and closes what it fixed.
+- [Follow-ups](../reference/follow-ups.md) — the lines a keyed run reads back.
+- [Commit convention](../reference/commit-convention.md) — the `[<key>]` subject and `Work-Item:` trailer.
+- [Session cost](../reference/session-cost.md) — the `implementation` entry.
