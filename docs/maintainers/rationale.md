@@ -245,7 +245,7 @@ The `prose-formatting` consumer sentence in `CLAUDE.md` named nine consumers and
 
 ## one-key-namespace
 
-The rule that stood in `CLAUDE.md` forbade widening a *tracker-side* check to accept three segments, on the grounds that no tracker mints a three-segment key; with no tracker read by any command, every check is folder-side and the defect family it guarded against cannot occur. **What survives is the reason, not the rule** — the autolink detector's narrowness, which the rule in `CLAUDE.md` now states.
+The rule that stood in `CLAUDE.md` forbade widening a *tracker-side* check to accept three segments, on the grounds that no tracker mints a three-segment key; with no key read from a tracker by any command, every check is folder-side and the defect family it guarded against cannot occur. **What survives is the reason, not the rule** — the autolink detector's narrowness, which the rule in `CLAUDE.md` now states.
 
 ## resolve-against-a-known-set
 

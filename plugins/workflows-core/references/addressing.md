@@ -27,7 +27,7 @@ how many segments a key carries says nothing about where its folder sits, which 
 levels below `specifications/` regardless.
 
 **One grammar, one namespace.** There is no second, narrower grammar for a "tracker" key: the plugin
-reads no tracker, mints its own keys, and validates every key against this one expression. A caller
+takes no key from a tracker, mints its own keys, and validates every key against this one expression. A caller
 that re-states this grammar locally instead of citing this section is the defect family the plugin
 source repository's `docs/maintainers/rationale.md` records under `resolve-against-a-known-set` — the
 copies drift, and a key that is valid here hard-stops somewhere else.

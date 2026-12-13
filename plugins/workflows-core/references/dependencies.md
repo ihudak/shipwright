@@ -25,7 +25,7 @@ A companion outside the family is **convention + runtime-resolve + graceful fall
 
 ## External tools and services
 
-**No command in the PRD-authoring pipeline requires an external tool** — each degrades where one is absent — but it is not tool-free, and saying otherwise would misdescribe it: `workflows-core:phase-handoff` §2.6 runs `gh` for every handoff that opens a pull request, `docs-grounder` shells to `qmd` when it is installed, and the commands that ground against code scan clones under `$REPOS_PATH`. The commands outside it reach the network by design: `/dev-workflows:vuln` fetches CVE records from the NVD REST API, `/dev-workflows:upgrade` queries package registries, and `dev-workflows:code-handoff` §2.6 calls `gh` in a code repo. A user who wants their work in an issue tracker syncs it themselves; no plugin in this family ever learns whether one exists.
+**No command in the PRD-authoring pipeline requires an external tool** — each degrades where one is absent — but it is not tool-free, and saying otherwise would misdescribe it: `workflows-core:phase-handoff` §2.6 runs `gh` for every handoff that opens a pull request, `docs-grounder` shells to `qmd` when it is installed, and the commands that ground against code scan clones under `$REPOS_PATH`. The commands outside it reach the network by design: `/dev-workflows:vuln` fetches CVE records from the NVD REST API, `/dev-workflows:upgrade` queries package registries, and `dev-workflows:code-handoff` §2.6 calls `gh` in a code repo. A user who wants their work in an issue tracker syncs it themselves; no plugin in this family learns whether one exists, save `/dev-workflows:fix`, which reads one work item through the tracker's CLI where its `--ticket` is passed.
 
 ## Attribution, not a companion
 

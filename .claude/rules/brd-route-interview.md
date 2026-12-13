@@ -5,6 +5,7 @@ paths:
   - "plugins/dev-workflows/commands/ready.md"
   - "plugins/dev-workflows/commands/implement.md"
   - "plugins/dev-workflows/commands/conformance.md"
+  - "plugins/dev-workflows/commands/fix.md"
   - "plugins/workflows-core/references/addressing.md"
   - "plugins/workflows-core/references/cost-emission.md"
   - "plugins/workflows-core/commands/frames.md"

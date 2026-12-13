@@ -87,5 +87,5 @@ the one writing the subject the scan will look for.
 ## See also
 
 - The `implementation-format` reference (shipped in `workflows-core`, listed on its References page) — the record `/implement`
-  writes, the scan that supplements it, and the different boundary each consumer takes.
+  and a keyed `/fix` write, the scan that supplements it, and the different boundary each consumer takes.
 - [`/implement`](../commands/implement.md) — where the branch and the handover happen.

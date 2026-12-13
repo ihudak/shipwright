@@ -39,16 +39,18 @@ flowchart TD
     p2 -->|"Fix it"| p3["Phase 3 — Baseline, then branch"]
     p3 -->|"no test runner"| stop
     p3 --> p4["Phase 4 — Regression tests, before any fix"]
+    p4 -->|"FIX_TRACKED_CHANGED_BEFORE_EDIT"| stop
     p4 --> p5["Phase 5 — Fix: one code-writer per item"]
     p5 -->|"blocked, or a change beyond the defect"| hand["When a fix is not small — back the item out, rewrite the brief"]
-    p5 --> p6["Phase 6 — Review: code-review, triage, review-fixer, at most three rounds"]
+    p5 --> p6["Phase 6 — Review: code-review, triage, review-fixer, three rounds, then the cap question"]
     p6 -->|"a fix that changes stated behaviour"| hand
     p6 --> p7["Phase 7 — Tests: repro, red check, verify"]
     p7 -->|"a fix attempt ends in a hand-over"| hand
     p7 --> p8["Phase 8 — Commit: finish-code-branch"]
     p8 --> p9["Phase 9 — Record: keyed runs only"]
     p9 --> p10["Phase 10 — Report and tail"]
-    hand -->|"other items remain: the next item is coded, or the round that checks the back-out"| p6
+    hand -->|"from Phase 5: the next item, or the deferred tests"| p5
+    hand -->|"from Phase 6 or 7: the fixer pass, or the round that checks the back-out"| p6
     hand -->|"no item remains, or a back-out fails twice — Revert or Keep"| stop
     hand -.->|"the item, by /implement"| impl(["/dev-workflows:implement"])
 ```
@@ -129,14 +131,14 @@ The `## Fix Report`: `### Fixed`, `### Regression tests` (each with its red and 
 
 ## When a fix is not small
 
-The run hands an item over to `/dev-workflows:implement` where its fix is found not small, or `/fix` cannot make it: the review finds it changes behaviour the unit's specification, design or applicable ARD states (a surviving dimension-10 `contradicts`, or a dimension-9 `BLOCKER` on an `[AD#N]` Rule), or behaviour beyond its reported defect; `review-fixer` defers a finding on it as a change to behaviour a document states; or `code-writer` returns `blocked` (but for an unreadable input), a report unreadable twice, or `needs_decision` on such a change, on a step dispatch or a fix attempt. A security fix is not too big by itself.
+The run hands an item over to `/dev-workflows:implement` where its fix is found not small, or `/fix` cannot make it: the review finds it changes behaviour the unit's specification, design or applicable ARD states (a surviving dimension-10 `contradicts`, or a dimension-9 `BLOCKER` on an `[AD#N]` Rule), or behaviour beyond its reported defect; `review-fixer` defers a finding on it as a change to behaviour a document states; or `code-writer` returns, on its step dispatch, `blocked` (but for an unreadable input) or a report unreadable twice; or `needs_decision` on such a change, on a step dispatch or a fix attempt. A security fix is not too big by itself.
 
-- **Other items remain.** An item remains where it was neither handed over nor dropped, coded yet or not. At once, before any other dispatch or review round: (1) a `code-writer` dispatch in fix mode backs out that item alone, removing its fix and its test and leaving every other item's change as it is; (2) a back-out that does not return `done` is dispatched once more, and a second such return stops the run with the question below, since the item's change is then not shown removed and a commit would ship it, whole or in part; (3) the brief is rewritten, the item's step removed and a `## Handed over` note added, so no reviewer reads it as work left undone and no fixer re-implements it; (4) the run goes on from where the item was sent here: the next item is coded, or the round's fixer pass runs without that item's findings, or the round that checks the back-out follows; (5) a review round checks every back-out, counting toward the three. The report names the item, what was found and the command to run, `/dev-workflows:implement <KEY> <the item>` on a keyed run or `/dev-workflows:implement <the item>` on a keyless one, and the run goes on with the items that remain.
+- **Other items remain.** An item remains where it was neither handed over nor dropped, coded yet or not. At once, before any other dispatch or review round: (1) a `code-writer` dispatch in fix mode backs out that item alone, removing its fix and its test and leaving every other item's change as it is; (2) a back-out that does not return `done` is dispatched once more, and a second such return stops the run with the question below, since the item's change is then not shown removed and a commit would ship it, whole or in part; (3) the brief is rewritten, the item's step removed and a `## Handed over` note added, so no reviewer reads it as work left undone and no fixer re-implements it; (4) the run goes on from where the item was sent here: from Phase 5, the next item is coded, or, after the last, any deferred tests are written and Phase 6 follows; from a review finding, that round's fixer pass runs without the item's findings; from a `review-fixer` deferral, the round that checks the back-out follows; from Phase 7, the round that checks the back-out, then the verify; (5) a review round checks every back-out, counting toward the three. The report names the item, what was found and the command to run, `/dev-workflows:implement <KEY> <the item>` on a keyed run or `/dev-workflows:implement <the item>` on a keyless one, and the run goes on with the items that remain.
 - **No item remains, or a back-out fails twice.** The run asks first:
 
   `choices: ["Revert the changes (Recommended)", "Keep them uncommitted on the branch"]`
 
-  **Revert the changes** restores the tree from the snapshot taken before the first edit, the orchestrator's own revert; **Keep them** leaves every change in the working tree, where a re-run stops at Phase 0 until they are committed or discarded. Either way nothing is committed: no commit, no record block, no follow-up. The stop message names what was found, each item handed over or dropped with its `/implement` command, the back-out that did not complete where one did not, and what stands uncommitted on the branch.
+  **Revert the changes** restores the tree from the snapshot taken before the first edit, the orchestrator's own revert; **Keep them** leaves every change in the working tree, where a re-run stops at Phase 0 until they are committed or discarded. Either way nothing is committed: no commit, no record block, no follow-up. The stop message names what was found, each item handed over or dropped with its `/implement` command, the back-out that did not complete where one did not, with each item that remained with it and the `/dev-workflows:fix` re-run that covers them — the command as typed, less any text that described the item handed over — and what stands uncommitted on the branch.
 
 ## Agents
 
@@ -156,7 +158,7 @@ The orchestrator writes no source code: it applies a patch, strips a probe, capt
 - **A test baseline before any edit**, with no skip.
 - **A regression test written from the bug, before the fix**, which counts as proof only once it has failed on the unfixed code (the red check) and then passed (the verify).
 - **Nothing the run wrote runs before the review clears:** before the first edit only the repro and the baseline, on the working tree; probes only in a scratch checkout of `HEAD`.
-- **The Opus `code-review`, triaged**, in at most three rounds, before any test of the fix.
+- **The Opus `code-review`, triaged**, in three rounds, then the cap question, before any test of the fix.
 - **Delivered work only:** a keyed run never writes a unit's first block.
 - **`/fix` closes nothing:** it ticks no follow-up and changes no security register. `/conformance` and `/security-workflows:scan --verify-fixes` close what it fixed.
 
