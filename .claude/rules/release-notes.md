@@ -8,7 +8,7 @@ paths:
 
 # docs-workflows — `/release-notes`
 
-Loaded when `/release-notes`' command file or docs page is read, `release-notes-writer`, or `docs-workflows:release-note-types`. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there.
+Loaded when `/release-notes`' command file or docs page is read, `release-notes-writer`, or `docs-workflows:release-note-types`. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there and in `.claude/rules/docs-workflows-2.md`.
 
 ## Authority
 

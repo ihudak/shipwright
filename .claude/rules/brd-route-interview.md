@@ -16,7 +16,7 @@ paths:
 
 # BRD route — `/brd-interview`'s map line
 
-Loaded with `.claude/rules/brd-route.md`, whose `paths:` it shares. Split out of `.claude/rules/brd-route.md` to keep that file under 20,000 characters, when `/brd-interview` took the question walk `workflows-core:question-budget` defines; the route's other map lines and its folder-kind invariants are there, and its map names this line in its place; the invariant pairing `/brd-interview`'s round choice with `/brd-package`'s rounds gate is here too, beside the line it binds; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/brd-route.md`, whose `paths:` it shares. Split out of `.claude/rules/brd-route.md` to keep that file under 20,000 characters, when `/brd-interview` took the question walk `workflows-core:question-budget` defines; the route's other map lines, save its tail line in `.claude/rules/brd-route-2.md`, and its folder-kind invariants are there, and its map names this line in its place; the invariant pairing `/brd-interview`'s round choice with `/brd-package`'s rounds gate is here too, beside the line it binds; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
 ## Workflow map
 
