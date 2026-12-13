@@ -5,7 +5,7 @@ paths:
 
 # Plugin updates
 
-Loaded when any file is read (`paths: "**"`), as near to always-on as a rules file comes: it was always-on in `CLAUDE.md`. Moved out of `CLAUDE.md` to keep it under its 36,000-character warning; evidence is in `docs/maintainers/rationale.md`.
+Loaded when any file is read (`paths: "**"`); evidence is in `docs/maintainers/rationale.md`.
 
 ## Updating installed plugins after editing
 
