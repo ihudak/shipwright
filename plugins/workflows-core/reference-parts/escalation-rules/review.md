@@ -276,7 +276,7 @@ before. Used by the commands that fix inline —
 review and its one re-review, since `doc-fixer`, which takes its `MAJOR` findings whose fix is only
 an edit, takes no `NIT` —
 and by `/implement`, through `review-fixer`, after its first review and its one
-re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests — and by `/fix`, through `review-fixer`, in each review round whose verdict is not `BLOCK`, or is `BLOCK` only on a finding `/fix`'s own text sets aside.
+re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests — and by `/fix`, through `review-fixer`, in each review round whose verdict is not `BLOCK` or which its Phase 6 (*Fix the survivors*) counts as not `BLOCK` for the offer.
 
 ### A decision a finding needs — one question per finding
 
