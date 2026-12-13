@@ -22,9 +22,11 @@ Read-only discovery — each returns a structured digest rather than editing any
 | `diff-summarizer` | per routing | Read, Glob, Grep, Bash, Skill | Reads one repository's recorded refs and returns a documentation-focused summary; pure local git, making no HTTPS / REST call to a forge and running no `gh` or `curl`. | `/document`, `/release-notes` |
 | `doc-location-finder` | per routing | Read, Glob, Grep | Finds the right place(s) in a docs repository to write new or extended documentation, returning a prioritised list of write targets with rationale; heuristic search, no content written. | `/document`, `/docs-write` |
 | `claim-reader` | per routing | Read, Grep, Glob | Grades each claim on an engineering page against an export of the code at today's commit, and its ARD: confirmed, differs, unresolvable or specs-vs-code. Holds no shell; writes nothing. | `/docs-verify` |
-| `walkthrough-composer` | per routing | Read | Composes or extends a user page's walkthrough, or one from a person's account — from a record, what replaces each `differs` step; maps each claim or line to its steps, or why none can. Reads no code. | `/docs-verify`, `/docs-capture` |
+| `walkthrough-composer` | per routing | Read | Composes or extends a user page's walkthrough, or one from an account or record; maps each claim or line to steps, or why none can and its class, or, extending, its attestation entry. Reads no code. | `/docs-verify`, `/docs-capture` |
 | `skeleton-planner` | per routing | Read, Grep, Glob | Derives a how-to's or tutorial's steps from an export of the code: routes, form fields, who reaches each screen, each step's source, and what no step reaches. Holds no shell; writes nothing. | `/docs-capture` |
 | `capture-reader` | per routing | Read | Reads the run's copies of a capture folder's numbered screenshots: drafts one line per image for you to approve as `notes.md`, or checks a `notes.md` you wrote. Reads no code or SVG; writes nothing. | `/docs-capture` |
+
+`walkthrough-composer`'s class and attestation entry are `/docs-verify`'s: for each claim of a user page that no step can express, it gives the claim's class, and, extending a walkthrough, the attestation entry that already states a claim; for `/docs-capture` it gives each account line no step expresses its reason alone, and, from a record, only the steps that replace each `differs` step.
 
 ## Writers
 

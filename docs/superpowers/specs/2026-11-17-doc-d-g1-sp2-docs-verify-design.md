@@ -109,7 +109,11 @@ The walkthrough is YAML that EC §4 freezes (EC:67-101). It is read only with th
 1. `/docs-verify <unit-id>|--next` takes one `drafted` unit to `verified` by its audience's method (EC:19-26), in one commit with the resolved page.
 2. A user walk can run outside the session, bound to the page by P-D11's stamp.
 3. A hand-written walkthrough that misses claims is extended, never rewritten.
+
+   *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F7-D6), in its batch 4, released in `docs-workflows` 1.54.0: the goal now reads "A walkthrough that misses claims is extended. A step changes only on the walker's own answer in that walk: retargeted to the name a `differs` answer gave, or removed where a `blocked` answer says the product no longer offers it, another step changing with it only where its expected result names what the changed step acted on. No step is ever renumbered or reordered, and no agent changes one." The text above stays as history.*
 4. Every unit that cannot reach `verified` has a defined exit (Q1).
+
+   *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8-D6), in its batch 4, released in `docs-workflows` 1.54.0: an attestation answered *Can't tell* is such an exit: the walk still asks the attestations after it, asks for no image, and ends with `blocked_by: [claims-unresolved]`, every record of that walk holding the walkthrough and the backlog. The text above stays as history.*
 5. `/docs-write`, `/document`, `/docs-audit` and the agents behave as before, save for what S2-D14 names.
 6. Four GIT-G1 truth edits, and no new behaviour.
 
@@ -125,6 +129,8 @@ The walkthrough is YAML that EC §4 freezes (EC:67-101). It is read only with th
 - A `schema_version` bump.
 - A pull request opened by the plugin.
 - An attestation outcome (Q1's rejected alternative).
+
+  *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8), in its batch 4, released in `docs-workflows` 1.54.0: an `attested` answer, given with its basis, settles a user page's claim no step can express of classes 1 to 3 — a reason, an effect away from the screens, a speed — while one only another role can observe, or one needing a precondition the walkthrough does not hold, still takes the unresolved exit. The text above stays as history.*
 
 **Anti-goals.**
 
@@ -257,6 +263,8 @@ Rejected: a reading of the branches in `/docs-verify` itself. It would be a seco
 - Steps the composer adds are appended after the last `n`.
 - No step is rewritten, renumbered, reordered or removed, and no `captures[]` entry is added.
 
+  *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F7), in its batch 4, released in `docs-workflows` 1.54.0: a step is retargeted to the name a `differs` answer gives, or removed where a `blocked` answer says the product no longer offers it, on the walker's answer in that walk, another step changing with it only where its expected result names what the changed step acted on; no step is renumbered or reordered, no `captures[]` entry is added, and the walk's verify commit removes each attestation entry that states no claim the run maps (F8). The text above stays as history.*
+
 **A composed file has no captures (m1).** A code-first page has no slot comment (UB:87), so it gets no image from this command. The parent's M3 note holds only where the unit named a walkthrough at drafting. Rejected: composing captures, which would add slot comments that no answer makes.
 
 **Order in Phase 5.**
@@ -264,6 +272,8 @@ Rejected: a reading of the branches in `/docs-verify` itself. It would be a seco
 1. The composer runs after the branch step.
 2. The operator sees the coverage counts (claims covered, steps appended, claims `uncoverable`) and every appended step.
 3. An `uncoverable` claim takes Q1's exit before anything is written.
+
+   *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8-D4), in its batch 4, released in `docs-workflows` 1.54.0: only an `uncoverable` claim that is not attestable — one only another role can observe, or one needing a precondition the walkthrough does not hold — takes Q1's exit before anything is written; an attestable one is written as an attestation entry, shown with the steps, and asked after the walk. The text above stays as history.*
 4. Nothing is written to the walkthrough until the walk starts (S2-D6).
 
 **The agent is `walkthrough-composer`, new, in `docs-workflows`, on the §2 Opus chain** — MR:575's synthesis/planner row. It decides which observation settles each claim, and its coverage is what `verified` rests on. Its `model:` is passed as DW:134 passes `doc-writer`'s.
@@ -787,6 +797,8 @@ Update both together. The reverse is harmless. `schema_version` stays 1. An olde
      - A user unit's walk goes into the record commit (Q3).
      - **For these three cases only (N2)**, the same commit sets `blocked_by: [claims-unresolved]` (`edit --block`). An engineering unit's commit holds the token alone.
      - A blocked, unanswered or stopped walk records with no token and stays resumable.
+
+       *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8-D6), in its batch 4, released in `docs-workflows` 1.54.0: save a walk in which an attestation was answered *Can't tell*, every record of which sets `blocked_by: [claims-unresolved]`, the record commit holding the walkthrough and the backlog. The text above stays as history.*
      - The token stops `--next` on the branch that holds it, and everywhere once that branch merges (N5).
      - The report lists each claim and why.
    - **Specs against code gets one bounded question per claim**, as SRC §7.3 asks: `["Document as the code reads (Recommended)", "Leave it undecided — the unit stays drafted"]` (N4).
@@ -795,9 +807,13 @@ Update both together. The reverse is harmless. `schema_version` stays 1. An olde
    - **The exit.** A person edits the page or its source, clears the token, and re-runs. Or a person verifies by hand (ROUTE step 6) and moves the unit by hand (BF:116).
    - **`explanation` pages: accept the hole, with ROUTE step 6 by hand as the named route.** `verified` asserts observation or a read, and nothing observes a rationale. The run says so before the walk.
 
+     *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8), in its batch 4, released in `docs-workflows` 1.54.0: an `explanation` page's rationale is asked after the walk, one question per claim, and attested with the walker's basis, so such a page can reach `verified` through `/docs-verify`; `verified` asserts observation, attestation or a read, and a page holding a claim only another role can observe is the one verified by hand. The text above stays as history.*
+
    **Alternatives:**
    - P-D11's clause as written: commit the partial page, marked, with no move. For a user unit this voids every recorded answer. For an engineering unit the cost is only a commit without a move (N5).
    - An attestation outcome for an unexpressible claim. This changes what `verified` asserts (P-D11 :134) and EC §5's table.
+
+     *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8), in its batch 4, released in `docs-workflows` 1.54.0: this alternative now holds for classes 1 to 3: an `attested` answer, per claim, with its basis, written into the walkthrough, and EC §5 gains its table for an attestation's three answers. The text above stays as history.*
    - No token, so `--next` re-chooses the unit every run.
 2. **Where the shared steps live.**
 
