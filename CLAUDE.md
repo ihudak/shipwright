@@ -70,7 +70,7 @@ The steps are in `.claude/rules/plugin-authoring.md`, which loads when any file 
 
 Area rules live in `.claude/rules/`; each file loads only when you open a file matching its `paths:` with the **Read tool**. A Bash `cat`, `sed`, `grep` or `git diff` loads no rules file, and only the Read tool is proven to trigger loading, so Read a file in the area before editing or reviewing there.
 
-The table abbreviates each file's `paths:` frontmatter, which is authoritative: paths are under `plugins/` unless shown, and `dir/`: `a`, `b` means `dir/a` and `dir/b`.
+The table abbreviates each file's `paths:` frontmatter, which is authoritative: paths are under `plugins/` unless shown, and `dir/`: `a`, `b` means `dir/a` and `dir/b`; an unlisted `<name>-2.md` continues `<name>.md` and shares its `paths:`.
 
 | Rules file | `paths:` | Holds |
 |---|---|---|
@@ -111,7 +111,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
 | `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | which plugins to update together, one bullet per release pair |
-| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-11.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
+| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-12.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
 
 The evidence behind the rules — measured cases, refused widenings, history — is in `docs/maintainers/rationale.md`, reached by each rule's `why` link. It is never auto-loaded; read a rule's section before proposing to change the rule.
 

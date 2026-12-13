@@ -16,7 +16,7 @@ paths:
 
 # BRD route — `/brd-reconcile`'s map line
 
-Loaded with `.claude/rules/brd-route.md`, whose `paths:` it shares. Split out of `.claude/rules/brd-route.md` to keep that file under 20,000 characters, when `/brd-reconcile` took its contract mode (`product-workflows:decision-register-format` §10); the route's other map lines and its folder-kind invariants are there, and its map names this line in its place; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/brd-route.md`, whose `paths:` it shares. Split out of `.claude/rules/brd-route.md` to keep that file under 20,000 characters, when `/brd-reconcile` took its contract mode (`product-workflows:decision-register-format` §10); the route's other map lines, save its tail line in `.claude/rules/brd-route-2.md`, and its folder-kind invariants are there, and its map names this line in its place; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
 ## Workflow map
 

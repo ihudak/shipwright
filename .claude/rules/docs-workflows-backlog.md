@@ -8,7 +8,7 @@ paths:
 
 # docs-workflows — the docs backlog: `/docs-audit` and the backlog runs
 
-Loaded with `.claude/rules/docs-workflows.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there; the backlog's workflow map is in `.claude/rules/docs-workflows-backlog-map.md` and, for `/docs-capture`, `.claude/rules/docs-workflows-backlog-map-2.md`, which also holds `/docs-capture`'s invariant; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/docs-workflows.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there and in `.claude/rules/docs-workflows-2.md`; the backlog's workflow map is in `.claude/rules/docs-workflows-backlog-map.md` and, for `/docs-capture`, `.claude/rules/docs-workflows-backlog-map-2.md`, which also holds `/docs-capture`'s invariant; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
 ## Invariants
 

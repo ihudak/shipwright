@@ -12,7 +12,7 @@ paths:
 
 # product-workflows — the PRD-creation flow's invariants
 
-Loaded with `.claude/rules/product-workflows.md`, whose `paths:` it shares. Split out of `.claude/rules/product-workflows.md` to keep that file under 20,000 characters; its plugin facts, workflow map and agent callers are there; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/product-workflows.md`, whose `paths:` it shares. Split out of `.claude/rules/product-workflows.md` to keep that file under 20,000 characters; its plugin facts, workflow map and agent callers are there, save the map lines `.claude/rules/product-workflows-2.md` holds; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
 ## Invariants
 
