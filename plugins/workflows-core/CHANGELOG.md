@@ -11,9 +11,9 @@ One more statement in the shared references names what it left out. **What chang
 
 ### Fixed
 
-- **`phase-handoff` §4.0's `_conformance.md` row** named the `withdraws:` lines and, for `/fix`, the `decision:` and `effect:` fields as what the follow-up read-back reads of a PRD record. Both commands also read the `ruling:` of each entry holding a `withdraws:`, which picks whether a withdrawn task prints as *Overruled by* or *Withdrawn by* (`dev-workflows:followup-readback` §1); the row now names it.
+- **`phase-handoff` §4.0's `_conformance.md` row** named a PRD record's `withdraws:` lines and, for `/fix`, each entry's `decision:` and `effect:` as what the follow-up read-back reads. Both commands also read the `ruling:` of each entry holding a `withdraws:`, which picks whether a withdrawn task prints as *Overruled by* or *Withdrawn by* (`dev-workflows:followup-readback` §1); the row now names it, and says the `decision:` and `effect:` read is of the unit's own record and, on an Epic, its PRD folder's.
 
-Released with `dev-workflows` 4.73.2, whose `/fix` and `/implement` read-back this fix names — see `.claude/rules/plugin-updates-coupling.md`.
+Released with `dev-workflows` 4.73.3, whose `conformance-format` §6 names the same read — see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.114.2] — 2026-12-13
 

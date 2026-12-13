@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.3] — 2026-12-13
+
+`conformance-format` §6 names one more field the follow-up read-back reads. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read it.
+
+### Fixed
+
+- **`conformance-format` §6, the record's readers**, named the `withdraws:` lines in the PRD folder's record, and for `/fix` each entry's `decision:` and `effect:`, as what the follow-up read-back reads. Both commands also read the `ruling:` of each entry holding a `withdraws:`, which picks whether the withdrawn task prints as *Overruled by* or *Withdrawn by* (`followup-readback` §1); §6 now names it, so a change to `ruling:` is traced to both readers.
+
+Released with `workflows-core` 1.114.3, whose `phase-handoff` §4.0 names the same read — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [4.73.2] — 2026-12-13
 
 `/dev-workflows:fix` states its branch take-back the same way everywhere, keyed on what stands in the tree, and its page's flowchart draws every stop. **What changes for you.** What a run does is still what `/fix`'s Phase 3, *A stop before the first edit takes back the branch*, has said since 4.73.1: a branch the run cut is taken back on a stop before the first edit, and on any later stop where nothing the run wrote stands in the tree, a write it has since undone in full counting as none. Three sentences that named only part of that now name all of it. Where the take-back's switch back fails and remaking the branch fails too, HEAD stays detached at the commit the branch was cut from, the branch deleted, with both of git's errors named — the one failure that does not leave the branch, which 4.73.1's notes said every failure does. The command's page says both, and its flowchart draws each phase's stops. Released on its own: it relies on no other plugin's newer text.
