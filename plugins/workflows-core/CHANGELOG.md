@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.1] — 2026-12-13
+
+`next-phase-offer` names `/dev-workflows:implement` for a reported code defect on a unit not built yet. **What changes for you.** Update `workflows-core` with `dev-workflows` 4.73.1, then restart. After a `/dev-workflows:conformance` PRD run, the session names `/dev-workflows:implement <KEY>` for a code fix on an Epic holding no implementation record, where it named `/dev-workflows:fix`, which fixes only delivered work and stops on such an Epic; a delivered unit's fix still goes to `/dev-workflows:fix`.
+
+### Changed
+
+- **`next-phase-offer`'s *A reported code defect's fix is routed*** and the Dev lane's offers after a `/conformance` run, with the generated `dev` part: a delivered unit's fix is made by `/dev-workflows:fix`, and that of a unit holding no `implementation.md` block (`implementation-format` §1) by `/dev-workflows:implement`, on *The `/dev-workflows:implement` precondition*'s terms, as `/dev-workflows:conformance` Phase 5's *A fix-code line's command* says; it said every code fix went to `/dev-workflows:fix`, and that the lane never named `/dev-workflows:implement` for one.
+
+### Fixed
+
+- **`specs-repo-git` §2.1**'s path list says `implementation.md` is appended by `/implement` or a keyed `/fix`, where it named `/implement` alone.
+- **`scripts/lineage.py`** says in a comment that `_IMPL_BLOCK` and the error of `_accept_into_block` are `/implement`'s alone: `/fix` writes a block of its own but never calls `accept`. No behaviour changes; the selftest passes.
+
+Released with `dev-workflows` 4.73.1, `product-workflows` 3.99.10 and `security-workflows` 0.13.19 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.114.0] — 2026-12-13
 
 The shared references take in `/dev-workflows:fix`: an `implementation.md` block may be headed `— /fix`, a capped review loop may hand a re-review's survivors to its fixer, and a reported code defect's fix is routed to `/dev-workflows:fix`. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. A session that has reported a code defect from `/dev-workflows:conformance` or `/security-workflows:scan` names `/dev-workflows:fix <KEY>` where it named `/dev-workflows:implement`, and edits no code itself. Every reader of `implementation.md` — `unit-branch`, the Epic picker, the resume pointer and the documentation commands — takes a `## <date> — /fix` block as a block.
