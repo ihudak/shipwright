@@ -14,7 +14,7 @@ The shared references take in `/dev-workflows:fix`: an `implementation.md` block
 - **`finding-triage` § On re-review, *A capped review loop*.** A caller whose own text runs a capped review loop hands a carried or new surviving finding to its fixer in each round its text allows; every other rule of the section holds. *When triage empties* and rule 2 count a `BLOCKER` such a caller's text sets aside, which holds nothing open, as none.
 - **`implementation-format` §1**: a block is headed `## <YYYY-MM-DD> — /implement` or `## <YYYY-MM-DD> — /fix`, either heading opening a block for every reader. §3 gives `/fix`'s commit row, with a `Work-Item:` trailer from `--ticket`, and §5's `unit-branch` reads its `<date>` from either heading.
 - **`cost-emission` §7** gives `/fix` the row `implementation` / `dev`; `scripts/command-namespaces.json` lists `fix`, and `specs_git_tail.py`'s `COST_LABELS` the row.
-- **`branch-naming`** gives `/fix` the `fix/` prefix and its slug — the ticket's summary, else the description, else its first item's symptom, the ticket id never in it — and names it among §1.3's callers, which name the branch in a question they already ask.
+- **`branch-naming`** gives `/fix` the `fix/` fallback prefix (§2.4) and its slug — the ticket's summary, else the description, else its first item's symptom, the ticket id never in it — and names it among §1.3's callers, which name the branch in a question they already ask.
 - **`addressing` §1** says `/dev-workflows:fix --ticket` holds a typed work-item ID to a pattern of its own, which is never a folder key and is not a copy of the key grammar.
 
 ### Changed

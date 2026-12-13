@@ -134,7 +134,7 @@ The prompted command is sent as `command_hint` on a new capture, and sent again,
 
 **No runner, no `/fix`.** **Cancel**, or a second hinted capture that fails too, stops: the repository has no test runner `/fix` can use, so it cannot prove the fix, and the stop names `/dev-workflows:implement` — `/dev-workflows:implement <unit_key> <the items>` on a keyed run, `/dev-workflows:implement <the items>` on a keyless one — which can run without tests. No branch has been cut and no file edited, though the switch or move above may have moved HEAD, whose branch the stop names (*Ending early*).
 
-**Then cut the branch**, where the run does not continue on the unit's: `git -C "<repo>" checkout --no-track -b <name>` (§2.8.1's cut), `<name>` the one `workflows-core:branch-naming` built and Phase 2's question showed — `fix/<slug>`, or `fix/<KEY>-<slug>` on a keyed run, where no documented convention applies. The run's `branch` is that name, or `<branch>`.
+**Then cut the branch**, where the run does not continue on the unit's: `git -C "<repo>" checkout --no-track -b <name>` (§2.8.1's cut), `<name>` the one `workflows-core:branch-naming` built and Phase 2's question showed — where the repository documents no convention, `<prefix>/<slug>`, or `<prefix>/<KEY>-<slug>` on a keyed run, `<prefix>` the first value `branch-naming` §2's ladder yields, else the one §2.5's question settles, `fix/` its default. The run's `branch` is that name, or `<branch>`.
 
 ---
 
