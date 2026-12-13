@@ -70,7 +70,7 @@ The steps are in `.claude/rules/plugin-authoring.md`, which loads when any file 
 
 Area rules live in `.claude/rules/`; each file loads only when you open a file matching its `paths:` with the **Read tool**. A Bash `cat`, `sed`, `grep` or `git diff` loads no rules file, and only the Read tool is proven to trigger loading, so Read a file in the area before editing or reviewing there.
 
-The table abbreviates each file's `paths:` frontmatter, which is authoritative: paths are under `plugins/` unless shown, and `dir/`: `a`, `b` means `dir/a` and `dir/b`.
+The table abbreviates each file's `paths:` frontmatter, which is authoritative: paths are under `plugins/` unless shown, and `dir/`: `a`, `b` means `dir/a` and `dir/b`; an unlisted `<name>-2.md` continues `<name>.md` and shares its `paths:`.
 
 | Rules file | `paths:` | Holds |
 |---|---|---|
