@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-Guidance for Claude Code when working in this repository.
-
 ## What this repo is
 
 A public, open-source Claude Code plugin marketplace hosted at `github.com/ihudak/shipwright`.
@@ -28,11 +26,11 @@ plugins/
     docs/                         ← human-facing docs tree (index, per-command, reference pages)
 ```
 
-## Active plugins: dev-workflows, product-workflows, docs-workflows, security-workflows, and their shared dependency workflows-core
+## Active plugins
 
 `plugins/dev-workflows/` provides seven slash commands — `/design`, `/implement`, `/fix`, `/ready`, `/conformance`, `/upgrade`, and `/vuln` — plus fifteen reusable subagents (`ls plugins/dev-workflows/agents | wc -l`), one hook, twenty reference files (`find plugins/dev-workflows/references -type f | wc -l`), and no bundled skill. It depends only on `workflows-core`, and does not use `prose-style` at all.
 
-`plugins/product-workflows/` provides seventeen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), thirteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second (S12). `dev-workflows` does not depend on `product-workflows`.
+`plugins/product-workflows/` provides seventeen slash commands — the idea→PRD→ARD→specification ladder (`/idea` → `/create-prd` → `/update-prd` → `/create-ard` → `/specify`), `/update-spec`, which revises a merged specification in place, `/epics`, `/harvest-decisions`, `/promote-decisions`, a six-command BRD-to-PRD route (`/brd-intake`, `/brd-split`, `/prd-ground`, `/brd-interview`, `/brd-package`, `/brd-reconcile`), and the effort proposals `/prd-proposal` and `/brd-proposal` — plus fifteen subagents (`ls plugins/product-workflows/agents | wc -l`), thirteen reference files (`find plugins/product-workflows/references -type f | wc -l`), one hook, no bundled skill, and four user-settable environment variables (`SPECS_PATH`, `REPOS_PATH`, `DOCS_PATH`, `ARCHITECTURE_REPO_PATH`: the `$VAR`s its commands, agents, references, hooks and skills read, as `scripts/check-docs.sh` check 9 counts them). It depends on `workflows-core` and `prose-style`, with no absent case for the second. `dev-workflows` does not depend on `product-workflows`.
 
 `plugins/docs-workflows/` provides ten slash commands (`ls plugins/docs-workflows/commands`) plus fifteen subagents, twenty-six reference files, one bundled skill (`docs-frontmatter`), and two hooks. It depends on `workflows-core` and `prose-style`, and carries no absent case for its style gate: `docs-style-checker` dispatches `prose-style-checker` on every run — roles in `.claude/rules/docs-workflows.md`. Neither `dev-workflows` nor `product-workflows` depends on `docs-workflows` ([why](docs/maintainers/rationale.md#docs-workflows-not-a-dependency)). `/docs-serve` writes no deliverable, so it is absent from every caller list by design, not oversight; the rest of its pure-utility rule is in `.claude/rules/docs-serve.md`.
 
@@ -52,18 +50,12 @@ The workflow map is in the `## Workflow map` sections of `.claude/rules/*.md`, o
 Do NOT hardcode `~/.claude/plugins/data/...@.../` paths — that directory holds only empty per-plugin state; installed content lives under `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/`.
 
 **When editing any of these plugins:** update the files under `plugins/<name>/` directly.
-Do NOT edit `~/.claude/claude-config/` — that repo is retired and will be deleted.
-
-## Adding a new plugin
-
-The steps are in `.claude/rules/plugin-authoring.md`, which loads when any file is read.
 
 ## Conventions
 
 - Agent `.md` files must start with YAML frontmatter (`---`) containing at minimum `name` and `description`.
 - Hook scripts must exit 0 — they must never block Claude.
 - `hooks.json` `matcher` field (for PostToolUse) goes at the entry level, not inside the hook object.
-- Bundled and shared files are reached only as the Internal reference convention above says.
 - MIT license applies to all plugins unless a plugin directory has its own LICENSE file.
 
 ## Where the rest of the guidance lives
@@ -74,13 +66,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 
 | Rules file | `paths:` | Holds |
 |---|---|---|
-| `gates.md` | `scripts/**`, `.github/**` (repo root) | what each `check-docs.sh` check enforces and cannot see; the rule every gate shares |
-| `gates-id-grammar.md` | as `gates.md` | the ID-grammar gate |
-| `gates-validate-catalog.md` | as `gates.md` | `scripts/validate-catalog.py` |
-| `gates-mermaid.md` | as `gates.md` | the mermaid gate |
-| `gates-reference-parts.md` | as `gates.md` | the reference-parts gate |
-| `gates-branch-check.md` | as `gates.md` | the reference-parts script's branch-check gate |
-| `gates-check-docs-late.md` | as `gates.md` | `check-docs.sh`'s checks 22 to 29 |
+| `gates.md`, `gates-*.md` | `scripts/**`, `.github/**` (repo root) | the gates: each `check-docs.sh` check, and the ID-grammar, `validate-catalog.py`, mermaid and reference-parts gates; `gates.md` names each file |
 | `specs-git-selftest.md` | `scripts/selftests/**` (repo root); `workflows-core/scripts/`: `specs-git.py`, `specs_git_*.py` | where `specs-git.py`'s selftest lives, how it runs, group runs, the mutants |
 | `dev-workflows.md`, `-authorities.md` | `dev-workflows/**` | invariants, map, callers; three authorities |
 | `dev-workflows-implement.md`, `-fix.md` | `dev-workflows/**` | `/implement` invariants; `/fix`'s map line and invariants |
@@ -106,12 +92,12 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
-| `workflows-core-read-only.md`, `-handoff.md`, `-tail.md`, `-tail-calls.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities; the end-of-run tail and its calls |
+| `workflows-core-read-only.md`, `-handoff.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities |
+| `workflows-core-tail.md`, `-tail-calls.md` | `workflows-core/scripts/`: `specs_git_tail.py`, `specs-git.py`; `scripts/selftests/specs_git_selftest.py` (repo root) | the end-of-run tail and its calls |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
-| `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | which plugins to update together, one bullet per release pair |
-| `plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-12.md` | as `plugin-updates-coupling.md` | its older bullets, oldest first; `plugin-updates.md` names each file's `workflows-core` range |
+| `plugin-updates-coupling.md` | `*/.claude-plugin/plugin.json`, `*/CHANGELOG.md`; `.claude-plugin/marketplace.json` (repo root) | what breaks when one side of a recent release pair lags, one bullet per pair |
 
 The evidence behind the rules — measured cases, refused widenings, history — is in `docs/maintainers/rationale.md`, reached by each rule's `why` link. It is never auto-loaded; read a rule's section before proposing to change the rule.
 
@@ -119,7 +105,7 @@ The evidence behind the rules — measured cases, refused widenings, history —
 
 - **Nothing gates any number written in `CLAUDE.md` or `.claude/rules/`.** Re-derive every number in them against the tree when you touch either, and prefer a citation to a count wherever one will do. **Where you do count, count the thing and not your own rendering of it** — state the command and the scope it ran over beside the number, so the next reader can re-run it. ([why](docs/maintainers/rationale.md#number-gating))
 - **Prose is executed.** Command, agent and reference prose is run literally by agents, in order, so a false sentence there is a defect, not a typo.
-- `plugins/workflows-core/references/instruction-file-maintenance.md` is the **single source of truth** for changes to agent-instruction files (`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, rules files, and the `references/*.md` of `workflows-core` and of every plugin that depends on it), consumed by `impl-maintenance` and binding on hand edits to `CLAUDE.md` and `.claude/rules/*.md`: verify every command claim against the thing that runs it; a pointer names an observable trigger, never one the agent must judge; two live contradictory instructions is a defect; retirement needs grounds, never "it looks derivable" and never "nothing has failed on it lately". (Narrowing is a deletion: see the drift-risk bullet.)
+- `plugins/workflows-core/references/instruction-file-maintenance.md` is the **single source of truth** for changes to agent-instruction files (`CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, rules files, and the `references/*.md` of `workflows-core` and of every plugin that depends on it), consumed by `impl-maintenance` and binding on hand edits to `CLAUDE.md` and `.claude/rules/*.md`: verify every command claim against the thing that runs it; a pointer names an observable trigger, never one the agent must judge; two live contradictory instructions is a defect; a rewrite that narrows a rule is a deletion, itemised separately; retirement needs grounds, never "it looks derivable" and never "nothing has failed on it lately".
 - **Resolve an identifier against a known set; never parse one out of free text.** A key re-derived by pattern — out of a branch name, a path, a slug — is a guess that a longer or differently-shaped identifier falsifies. Where there is no set to resolve against, that absence is the finding to report; a wider pattern is not the answer to it. `workflows-core:specs-repo-git` §3.5's `branch-key` is the worked example. ([why](docs/maintainers/rationale.md#resolve-against-a-known-set))
 - **Re-measure in one place and cite it everywhere else.** A recipe that returns a wrong answer is worse than none, because the next reader trusts what it returns: **match the execution phrase, not the bare name** — a bare-name grep counts a negative mention as a caller. ([why](docs/maintainers/rationale.md#recipe-returns-wrong-answer))
 - **A note saying a feature or an edge does not ship is a claim with an expiry date, and one left standing beside the now-shipped feature is its own defect.** No script gates such prose. When a capability lands, sweep for the sentences that said it would not — **by phrase, never by line number** — and rewrite each against what the shipped thing actually enforces, read out of its own Phase 0 rather than assumed. A sentence that named the absence as its *reason* for an offer needs a new reason, not a deletion. ([why](docs/maintainers/rationale.md#claim-expiry-sweep)) Its eight refinements are in `.claude/rules/claim-sweep.md`, which loads with the first file a session reads; before a sweep run by `grep` alone, which reads none, Read it.
@@ -129,14 +115,14 @@ The evidence behind the rules — measured cases, refused widenings, history —
   - A face that needs a check of its own is a rule of its own, and a **third check** means this has stopped being one rule: the root stays in `CLAUDE.md` and the checks move to a `workflows-core` reference the sentence-context bullet cites. The test is the root and the checks, never the length.
 - **A sub-project's verification record is written last** — after the final fix wave, never before it. Re-derive every expected value against the tree being verified, and never copy an `expect N` from another plan. ([why](docs/maintainers/rationale.md#verification-record-last))
 - **Measure the population a fix serves before designing the fix, not after** — as for a gate widening (`.claude/rules/gates.md`, intro). Ask the reachability question first, as a count — which trees, which users, which states — and trace it **per finding**. Where the answer is "none", the defect is in the claim that made it look live, and the fix belongs where that claim is written rather than in every consumer of it. The counter-case: *newly shipped* machinery also has a population of zero, which is why it has not bitten yet, not a reason it will not. ([why](docs/maintainers/rationale.md#measure-the-population))
-- **A rule's drift risk is not proportional to how obvious the rule looks.** **Before inlining a shared rule into its callers, itemise what the shared file still says, line by line, against the premise being retired.** "What remains is obvious" is a judgement about the lines you remembered, not the ones that are there. `workflows-core:instruction-file-maintenance` already binds the same point from the other direction: a rewrite that narrows a rule is a deletion, and is itemised separately. ([why](docs/maintainers/rationale.md#drift-risk))
+- **A rule's drift risk is not proportional to how obvious the rule looks.** **Before inlining a shared rule into its callers, itemise what the shared file still says, line by line, against the premise being retired.** "What remains is obvious" is a judgement about the lines you remembered, not the ones that are there. ([why](docs/maintainers/rationale.md#drift-risk))
 
 ## Hard constraints
 
 - **A plugin `description` is a stable capability blurb, never a changelog.** Hard budget: **1024 characters** in both `plugin.json` and the `marketplace.json` entry; `scripts/validate-catalog.py` fails the build above it and warns above 900. A new capability **replaces** wording; it never appends. Release detail belongs in `CHANGELOG.md`. ([why](docs/maintainers/rationale.md#description-budget))
 - **Every requirement ID a plugin doc teaches is the bracketed `[PREFIX#N]` form** — `[US#1]`, `[AC#1]`, `[SM#1]`, `[SMC#1]`, `[UC#1]`, `[FR#1]` in a PRD, `[AD#1]` in an ARD, a threat's `[TH#1]` in an ARD's threat model, a threat-review entry's `[DT#1]` in a design, and a security finding's `[SEC#1]` — never the dash-separated form. `scripts/check-id-grammar.sh` enforces it: run `./scripts/check-id-grammar.sh --root .` and `--baseline` before pushing. `CHANGELOG.md` is excluded (history keeps the old form), and a line that has to quote the legacy form in order to forbid or report it carries an `id-grammar-ok` HTML-comment marker, audited per file so the marker never becomes a general escape hatch. ([why](docs/maintainers/rationale.md#id-grammar))
 - **One key namespace.** Every key names a **folder** under `$SPECS_PATH/specifications/` and is validated for shape only against `workflows-core:addressing` §1's single grammar — `^[A-Z][A-Z0-9_]*(-\d+)+$`, which fixes no depth; nothing is looked up anywhere (a typed whole folder name is matched against the tree's own folder names, which is resolution, not validation — `workflows-core:addressing` §1). `workflows-core:pre-lint`'s Jira-key collision grep (`\b[A-Z]{2,10}-[0-9]+\b`) is an **autolink detector**, not a key validator, and its narrowness is exactly what makes it correct: never widen it. A user's own tracker identity lives in the reserved `workitem_key` frontmatter field, which the plugin preserves and displays and never mints, validates, or resolves a folder by. ([why](docs/maintainers/rationale.md#one-key-namespace)) <!-- vendor-token-ok: names the tracker whose key shape the pre-lint autolink detector matches; the detector's narrowness is the point being made -->
-- **Each plugin in `check-docs.sh`'s `PLUGIN_RELS` keeps its human-facing documentation in `plugins/<name>/docs/`, not in its README.** **The retired README is a source of topics, never a source of facts**: every claim on a page is derived from the thing that runs it — a synopsis from the command's argument-parsing phase, phases from its `## Phase` headings, gates from its reviewer dispatch, the agent inventory from `agents/`. `scripts/check-docs.sh` enforces the tree: run `./scripts/check-docs.sh --root .` before pushing; its body is shared byte for byte with two other editions (`.claude/rules/gates.md`, *One body, three editions*). Adding a command, agent, reference file, hook, skill, or environment variable without its docs entry fails the build. ([why](docs/maintainers/rationale.md#docs-tree))
+- **Each plugin in `check-docs.sh`'s `PLUGIN_RELS` keeps its human-facing documentation in `plugins/<name>/docs/`, not in its README.** **The retired README is a source of topics, never a source of facts**: every claim on a page is derived from the thing that runs it — a synopsis from the command's argument-parsing phase, phases from its `## Phase` headings, gates from its reviewer dispatch, the agent inventory from `agents/`. `scripts/check-docs.sh` enforces the tree: run `./scripts/check-docs.sh --root .` before pushing. Adding a command, agent, reference file, hook, skill, or environment variable without its docs entry fails the build. ([why](docs/maintainers/rationale.md#docs-tree))
 - **Vendor neutrality:** no text file under a plugin in `check-docs.sh`'s `PLUGIN_RELS` or in the instruction tiers (`CLAUDE.md`, `.claude/rules/`, `docs/maintainers/`) names a tracker unless its line, or the fence opening its block, carries `<!-- vendor-token-ok: <why> -->`; `CHANGELOG.md` is exempt as history; check 13 enforces it. ([why](docs/maintainers/rationale.md#check-13))
 - **Identity quarantine:** no page under `docs/` may name a marketplace or a container repo — `getting-started.md` is the single sanctioned exception, pinned by check 7; check 10 enforces it ([why](docs/maintainers/rationale.md#check-10)). The organisation this plugin was extracted from is never named anywhere in the repository, with no marker and no exception; check 14 enforces it ([why](docs/maintainers/rationale.md#check-14)).
 - **Every ```` ```mermaid ```` block in every tracked markdown file must parse.** **Quote any node or edge label containing `[ ] ( ) { } |` or `#`** — `-->|"verified [CG#n]"|`, never `-->|verified [CG#n]|`. `scripts/mermaid/check-mermaid.mjs` enforces it. ([why](docs/maintainers/rationale.md#mermaid-gate))
@@ -156,7 +142,7 @@ The evidence behind the rules — measured cases, refused widenings, history —
 
 ## Shared authorities
 
-Each reference below is the **single source of truth** for what it owns; `<plugin>:<name>` is `plugins/<plugin>/references/<name>.md`. Its full paragraph — consumers, entry points, invariants — is in the `.claude/rules/` file named.
+Each reference below is the **single source of truth** for what it owns; `<plugin>:<name>` is `plugins/<plugin>/references/<name>.md`. Its paragraph — consumers or where the reference lists them, entry points, invariants — is in the `.claude/rules/` file named.
 
 - `workflows-core:model-routing/classification` — complexity classes, the model fallback chain, the Opus review checklist, the `model_routing` block, the §8 scan fan-out → `workflows-core-model-routing.md`
 - `workflows-core:run-flags` — `--skip-costs`, `--skip-feedback`, `--enforce-model` and their `WORKFLOWS_*` env defaults; where a run's `mktemp` files go; `WORKFLOWS_FABLE_ESCALATION`, `/implement`'s `HIGH-RISK` Fable setting, no run flag → `workflows-core.md`
@@ -179,7 +165,6 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `docs-workflows:gate-ledger` — verification-gate accounting: the six outcomes and the commands' gate registries → `docs-workflows-gates.md`
 - `docs-workflows:repo-verification-gates` — a docs repo's own pre-PR checklist as `repo_verification_gates` → `docs-workflows-gates.md`
 - `docs-workflows:toolchain-preflight` — the pre-write environment check, the `toolchain` block, each tool's test → `docs-workflows-gates.md`
-- `workflows-core:instruction-file-maintenance` — changes to agent-instruction files → § Editing discipline above
 
 ## Git
 

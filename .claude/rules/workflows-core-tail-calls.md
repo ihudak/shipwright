@@ -1,24 +1,13 @@
 ---
 paths:
-  - "plugins/workflows-core/references/specs-repo-git.md"
-  - "plugins/workflows-core/references/phase-handoff.md"
-  - "plugins/workflows-core/references/read-only-repos.md"
-  - "plugins/workflows-core/references/grounding-format.md"
-  - "plugins/dev-workflows/references/code-handoff.md"
-  - "plugins/workflows-core/scripts/session-branch.py"
-  - "plugins/workflows-core/scripts/specs-git.py"
-  - "plugins/workflows-core/scripts/specs_git_state.py"
-  - "plugins/workflows-core/scripts/specs_git_lines.py"
   - "plugins/workflows-core/scripts/specs_git_tail.py"
-  - "plugins/workflows-core/skills/specs-git/**"
-  - "plugins/*/commands/*.md"
-  - "plugins/*/references/**"
-  - "plugins/*/agents/*.md"
+  - "plugins/workflows-core/scripts/specs-git.py"
+  - "scripts/selftests/specs_git_selftest.py"
 ---
 
 # workflows-core — the end-of-run tail's calls (TAIL-G1)
 
-The per-call detail of `.claude/rules/workflows-core-tail.md`, split out of it to keep both under 20,000 characters: what each call takes, writes, prints and returns. That file holds what exists, the invariants every call keeps and the tests; read it with this one. The design, the census and the decisions cited as PD are named there.
+The per-call detail of `.claude/rules/workflows-core-tail.md`, split out of it to keep both under 20,000 characters: what each call takes, writes, prints and returns. It shares that file's `paths:`, which widen back to the files that run the module when a command starts calling it. That file holds what exists, the invariants every call keeps and the tests; read it with this one. The design, the census and the decisions cited as PD are named there.
 
 ## The calls built
 

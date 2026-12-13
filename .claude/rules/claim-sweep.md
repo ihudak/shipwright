@@ -5,7 +5,7 @@ paths:
 
 # Claim-expiry sweep — the refinements
 
-Loaded when any file is read (`paths: "**"`), as near to always-on as a rules file comes: it was always-on in `CLAUDE.md`. These are the refinements of the claim-expiry sweep in `CLAUDE.md` § Editing discipline — *a note saying a feature or an edge does not ship is a claim with an expiry date* — which stays there; they were moved out to keep `CLAUDE.md` under its 36,000-character warning. Evidence is in `docs/maintainers/rationale.md`.
+Loaded when any file is read (`paths: "**"`). These refine the claim-expiry sweep in `CLAUDE.md` § Editing discipline — *a note saying a feature or an edge does not ship is a claim with an expiry date* — which stays there. Evidence is in `docs/maintainers/rationale.md`.
 
   1. **A phrase hit dispositions the whole paragraph, not the matched sentence.** ([why](../../docs/maintainers/rationale.md#refinement-1))
   2. **The phrase sweep is backed by an end-to-end read of every phase the change touches.** ([why](../../docs/maintainers/rationale.md#refinement-2))
