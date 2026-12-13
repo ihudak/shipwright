@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.3] — 2026-12-13
+
+One more statement in the shared references names what it left out. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read what their own text says.
+
+### Fixed
+
+- **`phase-handoff` §4.0's `_conformance.md` row** named the `withdraws:` lines and, for `/fix`, the `decision:` and `effect:` fields as what the follow-up read-back reads of a PRD record. Both commands also read the `ruling:` of each entry holding a `withdraws:`, which picks whether a withdrawn task prints as *Overruled by* or *Withdrawn by* (`dev-workflows:followup-readback` §1); the row now names it.
+
+Released with `dev-workflows` 4.73.2, whose `/fix` and `/implement` read-back this fix names — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.114.2] — 2026-12-13
 
 Three statements in the shared references name what they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, `grilling-technique` names `/product-workflows:update-spec` among the relentless grills, and `phase-handoff`'s register row for `_conformance.md` names the `decision:` and `effect:` reads by which `/dev-workflows:fix` picks its fix items.
