@@ -1648,7 +1648,7 @@ PYEOF
 # field would hide -- so the marked/unmarked fence pair is a selftest case.
 # Sanctioned users, in five kinds. Re-derive them with
 # `grep -rn --exclude=CHANGELOG.md vendor-token-ok: plugins CLAUDE.md .claude/rules
-# docs/maintainers` rather than counting them here -- scoped to `plugins`, not to one plugin,
+# docs/maintainers` rather than adjusting a total here -- scoped to `plugins`, not to one plugin,
 # because six of them moved into workflows-core with the reference corpus:
 #   * recognition (8): branch-naming.md's three quotes of a repository's own convention file
 #     plus its fenced verbatim pattern; /vuln's no-address placeholder literals (its prose

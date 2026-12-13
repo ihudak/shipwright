@@ -64,7 +64,7 @@ Checks 26 to 29 read a page the same way, so the four agree on what a link is.
 
 **Check 27 keeps a relative link inside its plugin.** An installed plugin sits alone in the plugin cache, `cache/<marketplace>/<plugin>/<version>/`, with no repository root above it and no sibling beside it. So a link that climbs out of `plugins/<name>/` works on GitHub and in a checkout, and breaks in the installed copy — even one that comes back down into a directory of the plugin's own name, since the cache's directory above it holds versions. A target fails the moment a `..` takes it above the plugin's directory, and a root-relative one (`/x`) fails outright. Its pages are check 1's: each `*.md` under a plugin's `docs/`, and its `README.md`. No page under any plugin fails as vacuous.
 
-Widening to every `*.md` under the plugin found one more, an example in `product-workflows`' `idea-format` reference of a user's absolute image path, which is correct content, so commands, agents and references stay out.
+Measured over every `*.md` under the plugin instead, the scan found one further hit, an example in `product-workflows`' `idea-format` reference of a user's absolute image path, which is correct content, so commands, agents and references stay out.
 
 **What it cannot see:** a link inside the plugin that is wrong, which is check 1's; a link in a command, agent or reference; and whether a getting-started page's repository URL still names this repository in a fork.
 
@@ -76,7 +76,7 @@ Widening to every `*.md` under the plugin found one more, an example in `product
 - **Population, the user's ruling at B31:** each `docs/*.md` (the index, workflow, roles, getting-started and route pages, and `workflows-core`'s family map) and each command page, its own command excepted. Reference pages are not held: they had 199 such mentions on 34 pages, left as they stand. The plugin README is not held either: check 15 holds it to naming every command, and every README links each one it names. Another plugin's command is not held, since check 27 forbids the link it would need.
 - **Vacuity:** no page under any plugin fails, as does a scan that does not run to its end.
 
-A code span naming a chain (`` `/idea → /create-prd` ``) is never the one linked.
+Where a page links a command's first mention, a code span naming a chain (`` `/idea → /create-prd` ``) is never the one linked.
 
 **What it cannot see, and where it fires on correct content:** a link to the wrong command; a command named in words; a reference page and the plugin README; a mention in an indented code block, which it reads as prose; and a bare name a Claude Code built-in shares (`/statusline`, `/feedback`, `/upgrade`), which it takes for the plugin's own command — link the plugin's page in the same sentence, as `workflows-core`'s getting-started page does.
 

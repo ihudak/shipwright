@@ -219,7 +219,7 @@ The silent fourth member of kind 2 — a runner that narrows its own run past th
 
 Kind 2's third member — a Phase 3.5 verify `PARTIAL` whose unrunnable suite is the one the run's tests were written into — is narrow too: it needs a multi-suite baseline, one suite unrunnable at both ends, and a diff touching only that stack. It is named because the requirement's three kinds are a closed set and this is one of that kind's four members, not because it is common.
 
-The requirement's paragraph keeps no count of the `/implement` exits that stop after the branch exists on purpose, and not because a count went wrong: the set is `implement.md`'s to enumerate, and a second copy of it in `.claude/rules/dev-workflows-tests.md` is exactly how two lists come to disagree.
+The requirement's paragraph keeps no count, on purpose, of the `/implement` exits that stop after the branch exists, and not because a count went wrong: the set is `implement.md`'s to enumerate, and a second copy of it in `.claude/rules/dev-workflows-tests.md` is exactly how two lists come to disagree.
 
 ## brd-recut-readers
 

@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.114.2] — 2026-12-13
 
-Three statements in the shared references name what they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, `grilling-technique` names `/product-workflows:update-spec` among the relentless grills, and `phase-handoff`'s register row for `_conformance.md` names everything `/dev-workflows:fix` reads of the record.
+Three statements in the shared references name what they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, `grilling-technique` names `/product-workflows:update-spec` among the relentless grills, and `phase-handoff`'s register row for `_conformance.md` names the `decision:` and `effect:` reads by which `/dev-workflows:fix` picks its fix items.
 
 ### Fixed
 
@@ -15,7 +15,7 @@ Three statements in the shared references name what they left out. **What change
 - **`grilling-technique`'s *Depth*** listed the relentless callers without `/update-spec`, whose Phase 4 grills each confirmed item relentlessly.
 - **`phase-handoff` §4.0's `_conformance.md` row** said the follow-up read-back of `/dev-workflows:fix` and `/dev-workflows:implement` reads a PRD record's `withdraws:` lines. `/fix` also reads each entry's `decision:` and `effect:`, which decide its fix items (`dev-workflows:conformance-format` §6, `followup-readback` §4); the row now names them, and its note on a run on another clone names `/fix` beside `/implement`.
 
-Released alone, with no coupling bullet: no fix relies on another plugin's newer text, nor another plugin's release on it.
+Released with `dev-workflows` 4.73.2 and `product-workflows` 3.99.10, whose `/fix` and `/update-spec` these fixes name — see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.114.1] — 2026-12-13
 
