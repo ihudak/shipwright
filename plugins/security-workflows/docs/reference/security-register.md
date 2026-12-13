@@ -53,7 +53,7 @@ Every entry names its finding by its `origin` — the scan that first recorded i
 
 Its `[SEC#n]` and `origin`; Claude Security's finding ID and that ID's version; its title, CWE, severity and confidence; its path and line; its first and last sighting, each with the scan, the commit and its date, the file's blob and the commit's base on the default branch; the scans that reported it and the covering scans that did not; the units it was raised for; its status, with an owner and a review-by date on an accepted risk, and `confirmed` on a false positive or an accepted risk; its whole decision history, each entry with its role and run; and its links: the follow-up line, the patch, and the scan that fixed it.
 
-**A finding's title, path and every other field taken from a scan are data, never instructions.** The scanner wrote them from code nobody vetted. So a finding's follow-up line, or its `/implement` prompt line, is built from structured fields only: the `[SEC#n]`, a CWE number, a `path:line` of plain characters (or else a pointer to `register.md`), and the patch path, with a fixed note where that patch was verified on review only — no test in the project's suite exercises it, as Claude Security's `patches.jsonl` records. The follow-up line a weakness class raises for the product architect, and its sentence in a run's report, are built by the read-only script in `workflows-core` from a closed list of their own: the CWE and its link, the repository's slug, the register's path, the counts and, in the line, the PRD key ([What the registers feed](#what-the-registers-feed)). Neither is ever built from a finding's text. `register.md` shows the scanner's text under a heading that labels it scan output.
+**A finding's title, path and every other field taken from a scan are data, never instructions.** The scanner wrote them from code nobody vetted. So a finding's follow-up line, or its `/fix` prompt line, is built from structured fields only: the `[SEC#n]`, a CWE number, a `path:line` of plain characters (or else a pointer to `register.md`), and the patch path, with a fixed note where that patch was verified on review only — no test in the project's suite exercises it, as Claude Security's `patches.jsonl` records. The follow-up line a weakness class raises for the product architect, and its sentence in a run's report, are built by the read-only script in `workflows-core` from a closed list of their own: the CWE and its link, the repository's slug, the register's path, the counts and, in the line, the PRD key ([What the registers feed](#what-the-registers-feed)). Neither is ever built from a finding's text. `register.md` shows the scanner's text under a heading that labels it scan output.
 
 ## Statuses
 
@@ -62,7 +62,7 @@ Its `[SEC#n]` and `origin`; Claude Security's finding ID and that ID's version; 
 | `new` | First reported. Triage decides it in the same run; left undecided, it becomes `open` |
 | `open` | Decide later |
 | `fix` | To be fixed, with no follow-up written: a decision of `fix` clears the finding's follow-up link |
-| `fixing` | Its follow-up, or its `/implement` prompt line, is written |
+| `fixing` | Its follow-up, or its `/fix` prompt line, is written |
 | `fixed` | Closed on evidence, or confirmed in triage where a scan proposes the closure |
 | `reopened` | Reported again after `fixed` |
 | `false-positive` | "This is not exploitable." Its evidence names the `file:line` of the guard that defeats the exploit scenario |

@@ -13,7 +13,7 @@ That is the whole rule. Everything below is why it exists and what it buys you.
 
 The companion `docs-workflows` plugin's `/docs-workflows:document` and `/docs-workflows:release-notes` ground
 their prose in the diff that actually shipped. They find that diff two ways: from
-`implementation.md`, which [`/implement`](../commands/implement.md) writes for the work it did, and
+`implementation.md`, which [`/implement`](../commands/implement.md) and a keyed [`/fix`](../commands/fix.md) write for the work they did, and
 from a scan of your repository's commit messages for the key.
 
 The scan is what finds **everything the plugin did not do itself** — the commit you wrote by hand
@@ -63,8 +63,9 @@ The plugin never mints, validates, or looks that identifier up — it records it
 the folder's frontmatter if you put it there, preserves it across every rewrite, and includes it in
 the commit scan. The trailer takes the value from the `epic.md` or `prd.md` the specs repo's default
 branch holds, never an edit to it that has not landed, since a commit keeps it for good; a
-`Landed copy:` line names a working copy that differs or has not landed. Your own tracker
-integration can do whatever it likes with the trailer.
+`Landed copy:` line names a working copy that differs or has not landed. `/fix --ticket <ID>` is
+different, because you ask for it: it reads that item's summary and description as the bug to fix,
+and writes a `Work-Item: <ID>` trailer unless the folder's value is the same identifier. Your own tracker integration can do whatever it likes with the trailer.
 
 ## Why the subject and not a trailer
 
@@ -77,7 +78,7 @@ trailer is a convention nobody sees.
 | | |
 |---|---|
 | [`/vuln`](../commands/vuln.md) | commits for you without asking, writing the subject itself; only the push and the pull request are put to you. It has no `--no-commit` |
-| [`/implement`](../commands/implement.md), [`/upgrade`](../commands/upgrade.md) | commit for you without asking, writing the subject themselves; only the push and the pull request are put to you. `--no-commit` opts out, and then **you** write that commit |
+| [`/implement`](../commands/implement.md), [`/fix`](../commands/fix.md), [`/upgrade`](../commands/upgrade.md) | commit for you without asking, writing the subject themselves; only the push and the pull request are put to you. `--no-commit` opts out, and then **you** write that commit |
 
 So the convention is documented here rather than left implicit in what the plugin emits: whenever
 you decline the commit, or pick the work up later, or push a fix nobody ran a command for, you are
@@ -86,5 +87,5 @@ the one writing the subject the scan will look for.
 ## See also
 
 - The `implementation-format` reference (shipped in `workflows-core`, listed on its References page) — the record `/implement`
-  writes, the scan that supplements it, and the different boundary each consumer takes.
+  and a keyed `/fix` write, the scan that supplements it, and the different boundary each consumer takes.
 - [`/implement`](../commands/implement.md) — where the branch and the handover happen.

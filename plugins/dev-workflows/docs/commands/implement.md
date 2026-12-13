@@ -6,6 +6,8 @@ Classifies a task's risk, creates a branch, plans the change and has a coding su
 
 `/implement` runs in the [dev](../roles-and-phases.md#dev--build-verify-and-deliver) role, cost-attribution phase [implementation](../roles-and-phases.md#implementation) — being in this phase means code is actually being written, tested, and reviewed.
 
+**A bug already known in delivered work is the lighter path, [`/fix`](fix.md):** the same baseline, regression-test-first, Opus-review and verify discipline with none of the classification, planning or exploration, and the command to which `/conformance`'s and the security scan's fix items go. A fix it finds not small is handed back here.
+
 ## Synopsis
 
 ```
@@ -173,11 +175,12 @@ Implement one Epic from a multi-Epic PRD whose specification and design are alre
 /dev-workflows:implement ACME-77-01
 ```
 
-The run resolves `ACME-77-01` as the focus Epic, gates its in-scope `specification.md`/`design.md` on the specs repo's main branch, classifies the task (`SIGNIFICANT` by the multi-source floor, its resolved specs folder being a folder input), delegates planning to `risk-planner`, creates a feature branch, captures the test baseline, has `code-writer` code the plan one step group at a time — on the session's model where that is Opus, Fable or Mythos, else on the first available model of the Opus fallback chain — writes tests, runs the Opus code review and triage, verifies against the baseline, and closes with the four Phase 4 maintenance agents and the Final Report, whose next step comes before the Epic's pull request merges: `/dev-workflows:conformance ACME-77-01`, then `/security-workflows:scan ACME-77-01`, from the repository it branched, the PRD's remaining Epics after them. Once every Epic has merged, the PE's `/dev-workflows:conformance` on the PRD comes next, and `/docs-workflows:document` after it.
+The run resolves `ACME-77-01` as the focus Epic, gates its in-scope `specification.md`/`design.md` on the specs repo's main branch, classifies the task (`SIGNIFICANT` by the multi-source floor, its resolved specs folder being a folder input), delegates planning to `risk-planner`, creates a feature branch, captures the test baseline, has `code-writer` code the plan one step group at a time — on the session's model where that is Opus, Fable or Mythos, else on the first available model of the Opus fallback chain — writes tests, runs the Opus code review and triage, verifies against the baseline, and closes with the four Phase 4 maintenance agents and the Final Report, whose next step comes before the Epic's pull request merges: `/dev-workflows:conformance ACME-77-01`, then `/security-workflows:scan ACME-77-01`, from the repository it branched — the fixes either finds go to `/dev-workflows:fix ACME-77-01`, which continues on the Epic's branch — the PRD's remaining Epics after them. Once every Epic has merged, the PE's `/dev-workflows:conformance` on the PRD comes next, and `/docs-workflows:document` after it.
 
 ## See also
 
 - [Workflow overview](../workflow.md) — where this command sits among the plugin's others.
+- [`/fix`](fix.md) — the lighter path for a bug already known in a delivered unit, and where the fixes from the next step's checks go.
 - [`/conformance`](conformance.md) — the next step after an Epic: it checks the Epic against what its documents require, before its pull request merges, on its branch; once every Epic has merged, the PE runs it on the PRD.
 - [Roles and phases](../roles-and-phases.md) — what the `dev` role owns, including which gated inputs stop a run when the specs repo's default branch does not hold them.
 - [`/design`](design.md) — the upstream command that writes the `design.md` a keyed `/implement` needs on the specs repo's default branch, beside the unit's `specification.md`.

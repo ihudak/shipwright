@@ -1,6 +1,6 @@
 # Model Routing by Task Complexity (Shared Policy)
 
-This document is the **single source of truth** for how the pipeline commands of this plugin and of every plugin that depends on it (`/implement`, `/vuln`, `/upgrade`, `/frames`, and related commands) and their sub-agents classify tasks and route them to the
+This document is the **single source of truth** for how the pipeline commands of this plugin and of every plugin that depends on it (`/implement`, `/fix`, `/vuln`, `/upgrade`, `/frames`, and related commands) and their sub-agents classify tasks and route them to the
 appropriate model. Every top-level orchestrator MUST load and follow this policy
 before doing any planning, implementation, or review work.
 
@@ -140,14 +140,15 @@ rows the `haiku` alias resolves against.
 
 ### 3.1 SIMPLE / MODERATE
 
-- Continue with the currently selected model — save `/implement`'s `code-writer` and
+- Continue with the currently selected model — save `/implement`'s and `/fix`'s `code-writer` and
   `review-fixer` dispatches, on §4's `implementation_model`.
-- Do **not** add mandatory Opus steps — save `/implement`'s MODERATE `code-review` gate,
-  and its `code-writer` and `review-fixer` dispatches, on §4's `implementation_model`.
+- Do **not** add mandatory Opus steps — save the MODERATE `code-review` gate of `/implement` and `/fix`,
+  and their `code-writer` and `review-fixer` dispatches, on §4's `implementation_model`.
 - Proceed with normal planning, implementation, testing, and fixes.
-- Skip the dedicated Opus code review. `/implement` alone reviews MODERATE work with the Opus
-  `code-review` gate (its Phase 3A); every other caller skips it as this section says. That
-  review completes before `/implement` runs any test against the working tree, as at
+- Skip the dedicated Opus code review. `/implement` (its Phase 3A) and `/fix` (its Phase 6, at the fixed
+  `MODERATE` it routes every run at) review MODERATE work with the Opus `code-review` gate; every
+  other caller skips it as this section says. That review completes before either runs any test
+  against the working tree, as at
   SIGNIFICANT (§3.2 step 4), and SIMPLE work stays unreviewed. **`risk-planner` is not dispatched on this path at
   all** — §3.2 step 2 is its only route, and the agent's own file forbids the call in terms
   (*"Do NOT use for SIMPLE / MODERATE tasks."*) — so nothing in this section selects its
@@ -183,7 +184,7 @@ The orchestrator MUST execute these steps in order:
    item from §6.
 
 > **Do not use Opus for routine implementation steps unless the user explicitly
-> requested it, or the step is one of `/implement`'s `code-writer` and `review-fixer`
+> requested it, or the step is one of `/implement`'s or `/fix`'s `code-writer` and `review-fixer`
 > dispatches, on §4's `implementation_model`.** Elsewhere, Opus is reserved for the
 > planning and the dedicated review.
 
@@ -202,12 +203,12 @@ model_routing:
   reason: <one-line justification citing the §1 trigger that applied>
   current_model: <e.g. claude-opus-5-5>        # the model the orchestrator is running
   planning_model: <e.g. claude-opus-5-5>       # only set for SIGNIFICANT/HIGH-RISK
-  review_model:   <e.g. claude-opus-5-5>       # set for SIGNIFICANT/HIGH-RISK, and for /implement's MODERATE (§3.1)
-  implementation_model: <e.g. claude-opus-5-5>  # /implement: the model its code-writer is dispatched on, by the coding-model rule below;
+  review_model:   <e.g. claude-opus-5-5>       # set for SIGNIFICANT/HIGH-RISK, and for /implement's and /fix's MODERATE (§3.1)
+  implementation_model: <e.g. claude-opus-5-5>  # /implement, /fix: the model their code-writer is dispatched on, by the coding-model rule below;
                                                # another command that records it: its delegated writer's or executor's model
   detection_model: <e.g. claude-sonnet-5-5>  # mid-tier steps (§2.1); never the session model
   defect_model:   <e.g. claude-sonnet-5-5>   # §2.1 chain; set only under --skip-feedback
-  fixes_model:    <e.g. claude-opus-5-5>       # = implementation_model for /implement; = detection_model elsewhere
+  fixes_model:    <e.g. claude-opus-5-5>       # = implementation_model for /implement and /fix; = detection_model elsewhere
   opus_available: true | false
   enforced_model: <e.g. claude-opus-5-5, or opus>  # §10: set only when run_flags.enforced_model is set
   routing: bypassed                          # §10: present only alongside enforced_model
@@ -224,13 +225,15 @@ workflows). The executor/fixer must accept this value and run all remaining
 steps (verify tests; for the fixer also commit + PR).
 
 For SIMPLE/MODERATE the `planning_model` and `review_model` fields MAY be omitted
-or set to `current_model` — save `review_model` on `/implement`'s MODERATE runs,
+or set to `current_model` — save `review_model` on `/implement`'s and `/fix`'s MODERATE runs,
 which §3.1 reviews with the Opus `code-review` gate.
 
 **`/implement`'s `implementation_model` — the coding-model rule.** `/implement` authors
 no code itself: it dispatches `dev-workflows:code-writer` for each group of plan steps
 and for each Phase 3.5 fix attempt (test, lint or build), and `implementation_model` is
-the model that dispatch is passed, in §5's dispatch form. It is resolved by the run's
+the model that dispatch is passed, in §5's dispatch form. `/fix` authors none either, and takes this
+rule at the fixed `MODERATE` it routes every run at, for its `code-writer` and `review-fixer`
+dispatches. It is resolved by the run's
 class:
 
 - `SIMPLE` → `current_model`;
@@ -249,7 +252,7 @@ its fallback and its resume set `fable_escalation`'s members — `run-state.py`'
 Opus, or a family above it. This is the family's one test of the term, and every gate,
 advisory or degrade path that tests `current_model` for Opus tests it as an Opus-tier
 model, the term this section defines. Examples that exist today: this rule; §9.1's
-advisory; `/implement`'s session-model gate; `/design`'s HARD gate and soft advisory and
+advisory; `/implement`'s and `/fix`'s session-model gates; `/design`'s HARD gate and soft advisory and
 `/create-ard`'s HARD gate (§9.1); the stops in `/prd-proposal`, `/brd-proposal` and
 `/promote-decisions`; keyed `/document`'s orchestration advisory; `/conformance`'s note on
 its inline judgement steps; and the degrade paths of `/idea`, `/create-prd`,
@@ -263,7 +266,7 @@ it; at SIMPLE each codes on its own model. A re-classification mid-run re-resolv
 dispatch; steps already coded stay as they are. So a fall below HIGH-RISK drops the
 escalation for the dispatches after it, `fable_escalation` staying recorded, and a rise back
 to HIGH-RISK applies the recorded choice, never asking again. `fixes_model` = `implementation_model`
-for `/implement`, so its `review-fixer` follows the same rule, the escalation included; = `detection_model`
+for `/implement` and `/fix`, so their `review-fixer` follows the same rule, `/implement`'s escalation included; = `detection_model`
 elsewhere (§2.1).
 
 Sub-agents that receive a `model_routing` block:
@@ -288,7 +291,7 @@ Sub-agents that receive a `model_routing` block:
   `gate_tests_on_review: true` flag — both styles are acceptable.
 - `release-notes-writer`: receives the block; behaviour is unchanged by it, and its
   return declares no echo of it.
-- `code-writer` (`/implement`): receives `classification`, `implementation_model`,
+- `code-writer` (`/implement`, `/fix`): receives `classification`, `implementation_model`,
   and `enforced_model` with `routing` where §10 sets them — the fields its handoff
   declares. It acts on none of them: its tier is the dispatch's `model:`, which is
   `implementation_model`, and it loads this reference itself only for §1.1's items.
@@ -321,13 +324,13 @@ task(
 
 **The dispatch rule — the record keeps the id, the argument passes what the tool accepts.** The `model_routing` record (§4) keeps the resolved id — it is the record of intent, and a family-level §10 value is recorded as the family, as is §4's escalated family value `fable`. The `task` tool's `model:` argument passes the **dispatch form** of that id: the id itself where the tool's `model` parameter accepts ids, and otherwise — in a §2 family-only harness — that id's **family name** (`claude-opus-*` → `opus`, `claude-sonnet-*` → `sonnet`, `claude-haiku-*` → `haiku`, `claude-fable-*` → `fable`; a value that already is a family name passes unchanged). **In a §2 family-only harness, an id whose family the parameter does not list — a `claude-mythos-*` id, where no `mythos` family is listed — has no family name to pass:** its dispatch passes no `model:` argument at all, and the agent inherits the session's model (§2), save where the harness is configured with a default model for subagents, which then runs instead. In such a harness only `current_model` can be such an id — no chain names Mythos, nor does §4's escalation, and `workflows-core:run-flags` §2's Reachability stops an enforced id the harness cannot select — so, with no such default configured, the inherited model is the very id the record keeps. Where the parameter accepts ids, a Mythos id passes as itself, like any other. This one rule covers every dispatch in every command and agent of the family: wherever a command, an agent or this file says a dispatch passes, carries or is pinned to an id — a chain's resolution, §4's escalated value, §10's enforced id, or a `model: <…>` placeholder naming one — that id is what the record says, and the argument is its dispatch form, or no argument where this rule gives none.
 
-**`risk-planner` and `code-review` belong to `dev-workflows`, not to the plugin that ships this file.** **`dev-workflows`'s own commands name them directly and nothing here conditions that** — some name them by that exact `dev-workflows:` form and some by bare name, and either reaches the agent because a command's own plugin is installed whenever that command runs, so the owning plugin is never the *dependency* case this note is about. **No per-command list of which form each uses stands here on purpose:** it would be a census of three commands' call sites inside a shared reference, going stale on the next edit to any of them, and the rule it was offered as evidence for does not turn on it. Any *other* plugin can count on naming them as a `subagent_type` only by declaring `dev-workflows` in its `dependencies`, which is what installs it alongside; a reader in `workflows-core` — or in any other plugin that neither ships those agents nor declares `dev-workflows` — has no such agent to count on and takes the `general-purpose` fallback below. For those readers the fallback is not a degraded path bolted on for a missing environment: it is the *normal* one, and the §6 checklist this file already carries is complete for them, because none of them hands `code-review` any of the three optional inputs that add a dimension beyond §6's eight — `applicable_ard` and `applicable_spec` (`/implement` only) and `claims_file` (all three of `dev-workflows`'s code-changing commands). **A caller that does pass one and still has to fall back — on the environment half of the trigger below — carries that dimension into the fallback prompt itself**, because §6 does not list it.
+**`risk-planner` and `code-review` belong to `dev-workflows`, not to the plugin that ships this file.** **`dev-workflows`'s own commands name them directly and nothing here conditions that** — some name them by that exact `dev-workflows:` form and some by bare name, and either reaches the agent because a command's own plugin is installed whenever that command runs, so the owning plugin is never the *dependency* case this note is about. **No per-command list of which form each uses stands here on purpose:** it would be a census of the commands' call sites inside a shared reference, going stale on the next edit to any of them, and the rule it was offered as evidence for does not turn on it. Any *other* plugin can count on naming them as a `subagent_type` only by declaring `dev-workflows` in its `dependencies`, which is what installs it alongside; a reader in `workflows-core` — or in any other plugin that neither ships those agents nor declares `dev-workflows` — has no such agent to count on and takes the `general-purpose` fallback below. For those readers the fallback is not a degraded path bolted on for a missing environment: it is the *normal* one, and the §6 checklist this file already carries is complete for them, because none of them hands `code-review` any of the three optional inputs that add a dimension beyond §6's eight — `applicable_ard` and `applicable_spec` (`/implement` and `/fix`, on a keyed run) and `claims_file` (each of `dev-workflows`'s code-changing commands). **A caller that does pass one and still has to fall back — on the environment half of the trigger below — carries that dimension into the fallback prompt itself**, because §6 does not list it.
 
 - For **planning** on SIGNIFICANT/HIGH-RISK tasks, prefer `subagent_type: "dev-workflows:risk-planner"`
   with Opus (under §10, the enforced id), asking it to critique the proposed plan — available in `dev-workflows` itself, and
   elsewhere only where the calling plugin depends on it.
 - For **post-implementation review** on SIGNIFICANT/HIGH-RISK tasks, and on
-  `/implement`'s MODERATE ones (§3.1), use
+  `/implement`'s and `/fix`'s MODERATE ones (§3.1), use
   `subagent_type: "dev-workflows:code-review"` with Opus (under §10, the enforced id), passing the diff and §6 checklist —
   again, in `dev-workflows` itself and elsewhere only where the calling plugin depends on it.
 - Where either agent is unreachable — the calling plugin neither ships it nor depends on
@@ -339,7 +342,7 @@ task(
 
 ## 6. Mandatory Opus code-review checklist (SIGNIFICANT / HIGH-RISK)
 
-The post-implementation Opus review — `/implement`'s MODERATE review (§3.1) included —
+The post-implementation Opus review — `/implement`'s and `/fix`'s MODERATE reviews (§3.1) included —
 MUST explicitly comment on each of:
 
 1. **Correctness** — does the change actually do what was planned, including all
@@ -386,7 +389,7 @@ The orchestrator's final report MUST include a `### Model Routing` section:
 - Reason: <trigger>
 - Planning model: <model>
 - Implementation model: <model>
-- Review model: <model>  (or "n/a — SIMPLE/MODERATE"; on /implement, "n/a — SIMPLE")
+- Review model: <model>  (or "n/a — SIMPLE/MODERATE"; on /implement, "n/a — SIMPLE"; on /fix, never n/a)
 - Opus checklist verdicts:
   - Correctness: OK | CONCERN | BLOCKER
   - Security: ...
@@ -399,7 +402,7 @@ The orchestrator's final report MUST include a `### Model Routing` section:
 - Notes: <degradation, fallbacks, deferred items>
 ```
 
-For SIMPLE/MODERATE tasks the verdict list MAY be omitted — save on `/implement`'s
+For SIMPLE/MODERATE tasks the verdict list MAY be omitted — save on `/implement`'s and `/fix`'s
 MODERATE runs, which §3.1 reviews; the classification and reason are still required.
 
 ---
@@ -558,26 +561,26 @@ map govern every command, and §9.4 applies them to scanning.
   chain — escalate to Opus even when the session is Sonnet.
 - **Mechanical detection / throughput / fix** steps run on the §2.1 detection
   (Sonnet) chain — de-escalate off the session model even when the session is
-  Opus (otherwise an Opus session burns Opus on cheap work). `/implement`'s
+  Opus (otherwise an Opus session burns Opus on cheap work). `/implement`'s and `/fix`'s
   `code-writer` and `review-fixer` dispatches are the exception — `code-writer`'s
   step and fix dispatches alike, raw coding throughput though they are (§3.2 step 3):
-  they run on §4's `implementation_model`, escalated to Fable at HIGH-RISK where the run
+  they run on §4's `implementation_model`, on `/implement` escalated to Fable at HIGH-RISK where the run
   chose it, on a session not on Fable or Mythos and with no `--enforce-model` (§4).
 - **Orchestrator-executed** judgment steps — the inline prose writing and the
   interactive gates, plus the orchestration itself — run on the session model
   and CANNOT be overridden from inside a running command. Except under §10, where none of the rest of this bullet fires — no advisory, no gate, no degrade path, for any command that carries one (§10's *Opus-session gates do not fire* bullet is the general rule, and `workflows-core:run-flags` §3 step 7's advisory is the only notice) — handle them with an
-  **advisory** (recommend relaunching on the §2 chain), never an override. This advisory applies when the task is SIGNIFICANT/HIGH-RISK and `current_model` is not an Opus-tier model (§4). Where the authoring step is the orchestrator itself, how it is discharged is the command's own to state and differs: `/design` and `/create-ard` make it a HARD gate on `current_model` that stops and offers a relaunch, while `/create-prd` degrades to the best available model and records the degradation instead of stopping. Read the command rather than assuming a gate. Where what a session below Opus gets wrong is the orchestration itself — the classification, the routing of every dispatch, the review gate and the phase order — a command can gate on `current_model` on every class, before it classifies, since the class is the session's own judgment: `/implement` does, in its Phase 0, asking a `current_model` that is no Opus-tier model (§4: Opus, Fable or Mythos) to stop and relaunch on Opus, recommended, or to go on anyway, recorded in its report, with no relaunch offered where no Opus model is available (§9.3). Where the writing is delegated to a writer on its own Opus pin, the writing is already off the session model and the residual risk is the orchestrator's own context window, so the advisory narrows there to a large run not on an Opus-tier model (§4), as in `/document`. At SIMPLE/MODERATE §3.1 requires none, and requires nothing against one either: it asks only that no *mandatory* Opus step be added (`/implement`'s MODERATE `code-review` gate, and its `code-writer` and `review-fixer` dispatches, on §4's `implementation_model`, aside), so a command that offers a soft advisory anyway (`/design`), or asks on every class with going on offered (`/implement`'s session-model gate), is stricter by its own choice and not in breach.
+  **advisory** (recommend relaunching on the §2 chain), never an override. This advisory applies when the task is SIGNIFICANT/HIGH-RISK and `current_model` is not an Opus-tier model (§4). Where the authoring step is the orchestrator itself, how it is discharged is the command's own to state and differs: `/design` and `/create-ard` make it a HARD gate on `current_model` that stops and offers a relaunch, while `/create-prd` degrades to the best available model and records the degradation instead of stopping. Read the command rather than assuming a gate. Where what a session below Opus gets wrong is the orchestration itself — the classification, the routing of every dispatch, the review gate and the phase order — a command can gate on `current_model` on every class, before it classifies, since the class is the session's own judgment: `/implement` does, in its Phase 0, asking a `current_model` that is no Opus-tier model (§4: Opus, Fable or Mythos) to stop and relaunch on Opus, recommended, or to go on anyway, recorded in its report, with no relaunch offered where no Opus model is available (§9.3), and `/fix`, which routes every run at a fixed `MODERATE` and never classifies, asks the same in its Phase 0. Where the writing is delegated to a writer on its own Opus pin, the writing is already off the session model and the residual risk is the orchestrator's own context window, so the advisory narrows there to a large run not on an Opus-tier model (§4), as in `/document`. At SIMPLE/MODERATE §3.1 requires none, and requires nothing against one either: it asks only that no *mandatory* Opus step be added (the MODERATE `code-review` gate of `/implement` and `/fix`, and their `code-writer` and `review-fixer` dispatches, on §4's `implementation_model`, aside), so a command that offers a soft advisory anyway (`/design`), or asks on every class with going on offered (`/implement`'s and `/fix`'s session-model gates), is stricter by its own choice and not in breach.
 
 ### 9.2 Role → chain map
 
 | Role | Chain |
 |------|-------|
 | Synthesis / planner (e.g. `doc-planner`, `skeleton-planner`, `capture-reader`), and `claim-reader`'s reading of a page's claims, which a unit's move to `verified` rests on | §2 reasoning (Opus) |
-| `/implement`'s `code-writer` and `review-fixer` dispatches | §4's `implementation_model` rule: `current_model` at SIMPLE; from MODERATE up, `current_model` where it is an Opus-tier model (§4), else §2 reasoning (Opus); at HIGH-RISK, Fable where the run chose it and the session is not on Fable or Mythos (§4); `--enforce-model` overrides all three (§10) |
-| Reader / summarizer / locator / style-checker / fixer (save `/implement`'s `code-writer` and `review-fixer` dispatches, row above) / maintenance (`code-scanner`, `diff-summarizer`, `doc-location-finder`, `docs-style-checker`, `doc-fixer`, maintenance agents) | §2.1 detection (Sonnet) |
+| `/implement`'s and `/fix`'s `code-writer` and `review-fixer` dispatches | §4's `implementation_model` rule: `current_model` at SIMPLE; from MODERATE up, `current_model` where it is an Opus-tier model (§4), else §2 reasoning (Opus); at HIGH-RISK, Fable where the run chose it and the session is not on Fable or Mythos (§4); `--enforce-model` overrides all three (§10) |
+| Reader / summarizer / locator / style-checker / fixer (save `/implement`'s and `/fix`'s `code-writer` and `review-fixer` dispatches, row above) / maintenance (`code-scanner`, `diff-summarizer`, `doc-location-finder`, `docs-style-checker`, `doc-fixer`, maintenance agents) | §2.1 detection (Sonnet) |
 | Domain reviewer (`doc-reviewer`, `epic-reviewer`) | §2 review (Opus) — usually already frontmatter-pinned; the orchestrator records it and adds **no** override — unless §10 enforces a model |
 | Delegated writer (`doc-writer` / `epic-writer`) | §2 reasoning (Opus) for SIGNIFICANT/judgment writing; §2.1 detection (Sonnet) for MODERATE writing |
-| Coordination + interactive gates (the orchestrator itself) | session model; where the writing is delegated, a narrowed window advisory for large runs not on an Opus-tier model (§4), save `/implement`'s session-model gate on every class (§9.1); where the authoring is inline, the command's own (§9.1) |
+| Coordination + interactive gates (the orchestrator itself) | session model; where the writing is delegated, a narrowed window advisory for large runs not on an Opus-tier model (§4), save the session-model gates of `/implement` and `/fix` on every class (§9.1); where the authoring is inline, the command's own (§9.1) |
 
 ### 9.3 No-Opus degradation
 
@@ -613,8 +616,8 @@ Scanning is routed by **step nature**, not by pipeline or session: `code-scanner
 - **Chain resolution.** When `run_flags.enforced_model` is set, every resolution of §2, §2.1 and §8.3's oversized-slice escalation returns that id instead of walking its own chain — or that family, where `workflows-core:run-flags` §2 resolved a bare family alias in a §2 family-only harness to the family itself (`opus`); every "enforced id" in this section and in the commands that cite it covers that family value too. Every `*_model` field of the §4 `model_routing` block that names a **dispatched** step equals it — `planning_model`, `review_model`, `detection_model`, `fixes_model`, `defect_model` (present only under `--skip-feedback`, §2.1), and `implementation_model` wherever it names a delegated writer or executor rather than inline coding, `/implement`'s `code-writer` among them (§4) — and the block gains `enforced_model: <id>` and `routing: bypassed`. A field that instead records the orchestrator's own inline work keeps the session model, never the enforced id, because enforcement pins subagent dispatches and not the orchestrator's own session: `current_model` always does, and so does `implementation_model` / `authoring_model` wherever a command codes or authors inline rather than delegating — `/prd-proposal`'s and `/brd-proposal`'s `authoring_model` (inline grill + authoring) among them. `opus_available` is still resolved and reported truthfully: it is a property of the environment (§9.3), not of the enforcement choice, so it is never rewritten to agree with the enforced id.
 - **Every dispatch.** Every `task` tool dispatch passes `model: <enforced>` explicitly, in §5's dispatch form — the enforced id itself where the tool's `model` parameter accepts ids, its family name in a §2 family-only harness — including the agents whose frontmatter pins `model: opus`: the dispatch's `model:` argument overrides the frontmatter pin. The `model_routing` fields above keep the enforced value as `run-flags` §2 resolved it, never the translated argument. Every "frontmatter-pinned … no override" statement at a command's dispatch site reads "no override unless §10 enforces a model", so no live sentence contradicts this section.
 - **Nested dispatch.** An agent that itself dispatches another agent (`docs-style-checker` → `prose-style-checker`; `upgrade-executor` / `vuln-fixer` → `test-baseliner` via the `task` tool) receives `enforced_model` in its prompt and passes it as `model:` on its own dispatch, in §5's dispatch form, so enforcement reaches every model a run touches, not only the orchestrator's own direct calls.
-- **Steps unchanged.** Classification (§1) still runs and still selects the §3 sequence for the task's class — a SIGNIFICANT/HIGH-RISK task still gets its plan and review gates, a SIMPLE/MODERATE task still skips them, save the review gate §3.1 gives `/implement`'s MODERATE work. Enforcement changes which model each selected step runs on, never whether the step runs.
+- **Steps unchanged.** Classification (§1) still runs and still selects the §3 sequence for the task's class — a SIGNIFICANT/HIGH-RISK task still gets its plan and review gates, a SIMPLE/MODERATE task still skips them, save the review gate §3.1 gives `/implement`'s and `/fix`'s MODERATE work. Enforcement changes which model each selected step runs on, never whether the step runs.
 - **The orchestrator.** The orchestrator itself stays on the session model; it cannot be switched from inside a running command, exactly as §2's "currently selected model" already says. `workflows-core:run-flags` §3 step 7 prints the one relaunch advisory when the enforced id differs from `current_model`; its wording is that step's, not restated here.
-- **Opus-session gates do not fire.** Every gate or degrade path that tests `current_model` for an Opus session does not fire under enforcement — not a named list, but the whole class of them, since each exists to require or prefer an Opus-tier session and the user has already chosen the model. Examples that exist today: §9.1's HARD gates in `/design` and `/create-ard`, `/implement`'s session-model gate, `/prd-proposal`'s and `/brd-proposal`'s stops, and `/create-prd`'s degrade path (a maintainer finds the candidates with `grep -n "current_model" plugins/*/commands/*.md`, which lists every mention of the field — routing records and reports as well as gates — so each hit is read to tell a gate of this class from the rest). Testing the enforced id in a gate's place would let a Sonnet session pass an Opus gate, since the inline grill, authoring or orchestration these gates protect still runs on the session model, not the enforced one. The `run-flags` §3 step 7 advisory is the only notice of a session/enforced mismatch; §9.1's own relaunch advisory is not issued alongside it.
+- **Opus-session gates do not fire.** Every gate or degrade path that tests `current_model` for an Opus session does not fire under enforcement — not a named list, but the whole class of them, since each exists to require or prefer an Opus-tier session and the user has already chosen the model. Examples that exist today: §9.1's HARD gates in `/design` and `/create-ard`, `/implement`'s and `/fix`'s session-model gates, `/prd-proposal`'s and `/brd-proposal`'s stops, and `/create-prd`'s degrade path (a maintainer finds the candidates with `grep -n "current_model" plugins/*/commands/*.md`, which lists every mention of the field — routing records and reports as well as gates — so each hit is read to tell a gate of this class from the rest). Testing the enforced id in a gate's place would let a Sonnet session pass an Opus gate, since the inline grill, authoring or orchestration these gates protect still runs on the session model, not the enforced one. The `run-flags` §3 step 7 advisory is the only notice of a session/enforced mismatch; §9.1's own relaunch advisory is not issued alongside it.
 - **Degradation notices are suppressed.** §2's "no Opus available" notice and §9.3's no-Opus degradation notice are not emitted under enforcement — there is no fallback to announce, since every resolution already returns the enforced id. §7's report carries `Model routing: bypassed — enforced <id> (flag|env)` in its `Notes:` field, in place of the degradation or fallback that field would otherwise record; `<id>` there is rendered as `workflows-core:run-flags` §6 defines it — what the dispatches were actually passed, plus the requested value where the two differ (`enforced opus (from opus5.5; the harness picks the version) (flag)`).
 - **Unpriced ids.** A reachable enforced id absent from `cost-prices.yaml` does not stop the run: `workflows-core:run-flags` §2 prints the Phase 0 unpriced-model warning, and `workflows-core:cost-emission` §6.1's dominance warning covers it in the final report.

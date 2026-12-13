@@ -7,6 +7,7 @@
 | know what my role is responsible for | [Roles and phases](roles-and-phases.md) |
 | write a specification, then a design | `/product-workflows:specify` — ships in the companion `product-workflows` plugin — then [`/design`](commands/design.md) |
 | build the thing | [`/implement`](commands/implement.md) |
+| fix a bug already known in delivered work | [`/fix`](commands/fix.md) |
 | document it, then announce it | `/docs-workflows:document`, `/docs-workflows:release-notes` — both ship in the companion `docs-workflows` plugin |
 | check whether a ticket is really ready | [`/ready`](commands/ready.md) |
 | check that what was built matches what was specified | [`/conformance`](commands/conformance.md) |
@@ -21,6 +22,7 @@ Three pages orient you before you touch a command: [Getting started](getting-sta
 
 - [`/design`](commands/design.md) — take over a merged specification and author a reviewed engineering design, grounded strictly in the mounted code.
 - [`/implement`](commands/implement.md) — classify, plan, implement, test, and review a code change end to end.
+- [`/fix`](commands/fix.md) — fix a bug already known in delivered work: baseline, a regression test before the fix, an Opus review, red then green, and a commit with a consent-gated push and pull request; the home of `/conformance`'s and the security scan's fix items.
 - [`/ready`](commands/ready.md) — derive the workflow phase from the ARD/spec/design record, the optional *Delivery verified* stage from the PRD's conformance record, and *Release Preparation* from the documentation and release-note drafts, then report what is missing to leave the derived phase; `--claimed` checks a status you declare against it.
 - [`/conformance`](commands/conformance.md) — trace every requirement of an Epic (the Dev, before its pull request merges) or a PRD (the PE, once every Epic has merged) against the code, threat mitigations included, and settle each discrepancy: fix the code, amend the document, or accept, never on a threat mitigation or on an ARD Rule an unused or unlanded threat model, or an unreadable threat, may rest on.
 - [`/upgrade`](commands/upgrade.md) — plan and execute a library, framework, runtime, or build-tool upgrade.

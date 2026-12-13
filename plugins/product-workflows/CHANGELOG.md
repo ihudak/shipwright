@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.9] — 2026-12-13
+
+Two pages name `/dev-workflows:fix`. **What changes for you.** Nothing a run does: the `/create-ard` page counts `/dev-workflows:fix` among the eight commands that read an ARD through `ard-resolution`, and the workflow page draws `/dev-workflows:fix` as the run that fixes a defect `/dev-workflows:conformance` or the security scan queues, where it drew `/dev-workflows:implement`.
+
+### Changed
+
+- **`docs/commands/create-ard.md`** and **`docs/workflow.md`** name `/dev-workflows:fix`.
+
+Released with `dev-workflows` 4.73.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.8] — 2026-12-12
 
 `/harvest-decisions` accepts the run flags, and `/promote-decisions` names the branch its drafts go on in the restatement you approve. **What changes for you.** `/harvest-decisions` given `--skip-costs`, `--skip-feedback` or `--enforce-model` no longer stops on an unknown argument: the flag is reported ignored, and a `WORKFLOWS_*` default is treated as unset. With `workflows-core` 1.113.0, `/promote-decisions` restates your shortlist answer with the branch the drafts will go on and cuts it on your **Go ahead**, with no question of its own to confirm the name; give `branch <name>` in your answer to use another.

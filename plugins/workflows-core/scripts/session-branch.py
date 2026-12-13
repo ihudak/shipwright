@@ -133,7 +133,7 @@ def classify(path):
 
 
 # The heading that opens an entry of every block-shaped appended format, pinned from the references
-# that define them: implementation-format §1 "## <YYYY-MM-DD> — /implement", feedback-emission §1
+# that define them: implementation-format §1 "## <YYYY-MM-DD> — /implement" or "— /fix", feedback-emission §1
 # "## <YYYY-MM-DD> — <command> — <category>", /security-workflows:scan §7.3
 # "## <YYYY-MM-DD> — /security-workflows:scan", cost-emission §6
 # "## <YYYY-MM-DDTHH:MM:SSZ> — <command> — <phase>" (the em dash in UTF-8). A "## " line of any other
