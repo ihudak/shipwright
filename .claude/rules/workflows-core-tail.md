@@ -1,24 +1,13 @@
 ---
 paths:
-  - "plugins/workflows-core/references/specs-repo-git.md"
-  - "plugins/workflows-core/references/phase-handoff.md"
-  - "plugins/workflows-core/references/read-only-repos.md"
-  - "plugins/workflows-core/references/grounding-format.md"
-  - "plugins/dev-workflows/references/code-handoff.md"
-  - "plugins/workflows-core/scripts/session-branch.py"
-  - "plugins/workflows-core/scripts/specs-git.py"
-  - "plugins/workflows-core/scripts/specs_git_state.py"
-  - "plugins/workflows-core/scripts/specs_git_lines.py"
   - "plugins/workflows-core/scripts/specs_git_tail.py"
-  - "plugins/workflows-core/skills/specs-git/**"
-  - "plugins/*/commands/*.md"
-  - "plugins/*/references/**"
-  - "plugins/*/agents/*.md"
+  - "plugins/workflows-core/scripts/specs-git.py"
+  - "scripts/selftests/specs_git_selftest.py"
 ---
 
 # workflows-core — the end-of-run tail (TAIL-G1)
 
-Loaded with `.claude/rules/workflows-core-git.md`, whose `paths:` it shares: every command's tail ends in the specs-repository writes and the commit those rules bind. Split out of that file to keep it under 20,000 characters. The design is `docs/superpowers/specs/2026-12-08-tail-g1-shared-end-of-run-design.md`, which the § numbers below cite; the census that fixes the profile set, one row per stop of every command, is `docs/superpowers/specs/2026-12-09-tail-g1-census.md`; the decisions cited as PD are in `docs/superpowers/plans/2026-12-09-tail-g1-batch1-census-and-script-core.md`.
+Loaded when `plugins/workflows-core/scripts/specs_git_tail.py`, `specs-git.py`, which dispatches it, or its selftest, `scripts/selftests/specs_git_selftest.py`, is read: no command, skill or agent calls `tail` yet, and the module's `SCRIPTED` is empty. When a command starts calling the module, these `paths:` widen back to the files that run it, `.claude/rules/workflows-core-git.md`'s, since every command's tail ends in the specs-repository writes and the commit those rules bind. Split out of `.claude/rules/workflows-core-git.md` to keep it under 20,000 characters. The design is `docs/superpowers/specs/2026-12-08-tail-g1-shared-end-of-run-design.md`, which the § numbers below cite; the census that fixes the profile set, one row per stop of every command, is `docs/superpowers/specs/2026-12-09-tail-g1-census.md`; the decisions cited as PD are in `docs/superpowers/plans/2026-12-09-tail-g1-batch1-census-and-script-core.md`.
 
 ## What exists
 
