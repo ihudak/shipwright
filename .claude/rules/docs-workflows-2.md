@@ -12,7 +12,7 @@ Loaded with `.claude/rules/docs-workflows.md`, whose `paths:` it shares and whic
 
 ## Workflow map
 
-The `docs-workflows` commands' lines of the family workflow map, and the caller lines of this plugin's agents that have one (`diff-summarizer`, `doc-writer` and `release-notes-writer` have no tree line). The backlog's lines are in `.claude/rules/docs-workflows-backlog-map.md` and `-backlog-map-2.md`, as `.claude/rules/docs-workflows.md`'s split paragraph itemises, both loaded with this file. `/docs-serve`'s and `/release-notes`' lines are in `.claude/rules/docs-serve.md` and `.claude/rules/release-notes.md`.
+The `docs-workflows` commands' lines of the family workflow map, and the caller lines of this plugin's agents that have one (`diff-summarizer`, `doc-writer` and `release-notes-writer` have no tree line); the plugin's other map lines are in the files `.claude/rules/docs-workflows.md`'s split paragraph itemises.
 
 ```
 /document (direct)   → [docs-style-checker] → [doc-fixer] → impl-maintenance → commit-artifacts   (with no PRD folder — the ordinary case, this mode taking no address — its cost and feedback land under $SPECS_PATH/documentation/<docs-repo-slug>/ for the repository it edited, ahead of pending — D19; report-only if misrooted)
