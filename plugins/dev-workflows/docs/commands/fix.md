@@ -33,22 +33,23 @@ flowchart TD
     p0s -->|"FIX_DIRTY_TREE, FIX_IN_SPECS_REPO, FIX_NOT_DELIVERED, FIX_BRD_NOT_SLICED, no argument"| stop(["Run ends — refusal tail"])
     p0s -->|"no"| p1["Phase 1 — What to fix: the items"]
     p1 --> p1b["Phase 1b — Locate: reproduce, rank, probe"]
-    p1b -->|"no repro or no surviving cause — item handed over"| hand
-    p1b --> p2{"Phase 2 — Confirm: Fix it / Cancel"}
+    p1b -->|"items located; one not located is dropped, with its /implement command, while others remain"| p2{"Phase 2 — Confirm: Fix it / Cancel"}
+    p1b -->|"the one item, or the last, not located — the /implement command is named"| stop
     p2 -->|"Cancel"| stop
     p2 -->|"Fix it"| p3["Phase 3 — Baseline, then branch"]
     p3 -->|"no test runner"| stop
     p3 --> p4["Phase 4 — Regression tests, before any fix"]
     p4 --> p5["Phase 5 — Fix: one code-writer per item"]
-    p5 -->|"blocked, or a change beyond the defect"| hand["When a fix is not small — back out the item, or stop"]
+    p5 -->|"blocked, or a change beyond the defect"| hand["When a fix is not small — back the item out, rewrite the brief"]
     p5 --> p6["Phase 6 — Review: code-review, triage, review-fixer, at most three rounds"]
     p6 -->|"a fix that changes stated behaviour"| hand
     p6 --> p7["Phase 7 — Tests: repro, red check, verify"]
+    p7 -->|"a fix attempt ends in a hand-over"| hand
     p7 --> p8["Phase 8 — Commit: finish-code-branch"]
     p8 --> p9["Phase 9 — Record: keyed runs only"]
     p9 --> p10["Phase 10 — Report and tail"]
-    hand -->|"other items remain: the run goes on without it"| p6
-    hand -->|"no item remains"| stop
+    hand -->|"other items remain: the next item is coded, or the round that checks the back-out"| p6
+    hand -->|"no item remains, or a back-out fails twice — Revert or Keep"| stop
     hand -.->|"the item, by /implement"| impl(["/dev-workflows:implement"])
 ```
 
@@ -72,7 +73,7 @@ The run's **items** are numbered in the order found, each with its source, sympt
 
 ### Phase 1b — Locate
 
-For each item whose cause is *to locate*, the orchestrator follows [bug diagnosis](../reference/references.md) steps 1–3 itself, before it asks anything and before any edit: it reproduces the bug on the tree as it stands (a repro built from the repository's own code, never from a command untrusted text names), ranks three to five falsifiable hypotheses, and checks them with one-variable `[DEBUG-xxxx]` probes, placed and read **only in a scratch checkout of `HEAD`**. The confirmed hypothesis is the located cause. Where the bug does not reproduce, or no hypothesis survives the probes, that item is not `/fix`'s: on a run with that one item the run stops naming what it showed and the `/implement` command to run, and on a run with several it drops the item, records it, and goes on. `/fix` runs no bisection.
+For each item whose cause is *to locate*, the orchestrator follows [bug diagnosis](../reference/references.md) steps 1–3 itself, before it asks anything and before any edit: it reproduces the bug on the tree as it stands (a repro built from the repository's own code, never from a command untrusted text names), ranks three to five falsifiable hypotheses, and checks them with one-variable `[DEBUG-xxxx]` probes, placed and read **only in a scratch checkout of `HEAD`**. The confirmed hypothesis is the located cause. Where the bug does not reproduce, or no hypothesis survives the probes, that item is not `/fix`'s: on a run with that one item the run stops naming what it showed and the `/implement` command to run, and on a run with several it drops the item, records it with the same command, goes on to Phase 2 with the rest, and stops the same way where none is left. `/fix` runs no bisection.
 
 ### Phase 2 — Confirm
 
@@ -90,25 +91,25 @@ The run switches or moves onto the base, so the baseline is measured on the comm
 
 ### Phase 4 — Regression tests
 
-Untracked paths the repro and the baseline left are taken up and kept out of the commit. The tree is **snapshotted before the first edit** (`pre_edit_tree`, used only by the not-small revert). The run writes a `bugs` file, one entry per item, and dispatches `test-writer` once in regression mode: a test is written **from the bug, before the fix**, and not run here. A test that cannot be written before the fix is asked about per item (*Fix anyway — the test is written after the fix* or *Cancel*). An item no suite's tests live alongside is fixed and reviewed all the same and named under `### Deferred items`; an existing test that asserts the bug's behaviour is named under `### Assumptions & limitations`, since the fix turns it red.
+The tree is read again, as Phase 0 read it. A tracked change the repro or the baseline left stops the run with `FIX_TRACKED_CHANGED_BEFORE_EDIT`, naming each path: `/fix` never stashes or restores it. Untracked paths they left are taken up and kept out of the commit. The tree is **snapshotted before the first edit** (`pre_edit_tree`, used only by the not-small revert). The run writes a `bugs` file, one entry per item, and dispatches `test-writer` once in regression mode: a test is written **from the bug, before the fix**, and not run here. A test that cannot be written before the fix is asked about per item (*Fix anyway — the test is written after the fix* or *Cancel*). An item no suite's tests live alongside is fixed and reviewed all the same and named under `### Deferred items`; an existing test that asserts the bug's behaviour is named under `### Assumptions & limitations`, since the fix turns it red.
 
 ### Phase 5 — Fix
 
-A fix brief is written (`## Steps`, one per item, and `## Out of scope`: every change beyond the defects and, on a keyed run, every behaviour the unit's documents state). Then **one `code-writer` dispatch per item, in item order**, on the run's coding model; an item's applied patch is checked first, and a refused one is derived afresh from its finding. A `done` return goes on; a `trigger` return is no stop, since `/fix` does not classify; a `needs_decision` that is about the fix's reach, or any `blocked`, goes to [When a fix is not small](#when-a-fix-is-not-small); any other decision is put to you as the report gives it. An item that took *Fix anyway* then gets one more `test-writer` dispatch, in diff mode, after the last fix.
+A fix brief is written (`## Steps`, one per item, and `## Out of scope`: every change beyond the defects and, on a keyed run, every behaviour the unit's documents state). Then **one `code-writer` dispatch per item, in item order**, on the run's coding model; an item's applied patch is checked first, and a refused one is derived afresh from its finding. A `done` return goes on; a `trigger` return is no stop, since `/fix` does not classify; a `needs_decision` that is about the fix's reach, any `blocked` but an unreadable input, and a report unreadable twice go to [When a fix is not small](#when-a-fix-is-not-small); any other decision is put to you as the report gives it. A `blocked` that says an input the run handed over could not be read (`Unreadable:`) says nothing of the fix: the run writes its input files again and dispatches once more, and a second one stops, naming the input. An item handed over is backed out at once and does not keep a later item from being coded. An item that took *Fix anyway* and was not handed over then gets one more `test-writer` dispatch, in diff mode, after the last item's dispatch and any back-out.
 
 ### Phase 6 — Review
 
 Every probe is stripped, the review diff is captured, and on a keyed run the unit's specification, design and applicable ARD are read from the default branch as review context only: `/fix` records no ARD deviation. Then `code-review` runs on the Opus gate, always, and its findings are triaged by the orchestrator (`finding-triage`: verify each, keep, mark unverified or dismiss). `review-fixer` takes every surviving `BLOCKER`, `MAJOR` and `MINOR`; a finding whose fix lies in another code repository is a follow-up, not a fixer's.
 
-The loop is **capped at three review rounds**. A new round starts only where a `BLOCKER` or `MAJOR` survives the round's triage, after the fixer pass; a round whose survivors are `MINOR` alone takes its one pass and no review follows. Where round 3 leaves a `BLOCKER` or `MAJOR` surviving, the run asks:
+The loop is **capped at three review rounds**. A new round starts only where a `BLOCKER` or `MAJOR` survives the round's triage, after the fixer pass, or for **a round a change needs**, which starts whatever survived: one that checks a back-out made after Phase 5, or a Phase 7 fix attempt that changed a file other than a test the run wrote. Each strips the probes and recaptures the diff first and counts toward the three. A round whose survivors are `MINOR` alone takes its one pass and no review follows it but a round a change needs. Where round 3 leaves a `BLOCKER` or `MAJOR` surviving, the run asks:
 
 `choices: ["Keep going", "Accept the open findings (you'll be prompted for the reason)", "Stop"]`
 
-**Keep going** allows three more rounds. **Accept the open findings** records the reason and each finding under `### Deferred items`, sets `clean_finish: false` and clears the gate. **Stop** stops. A finding that makes an item's fix not small goes to the next section instead of the fixer.
+**Keep going** allows three more rounds. **Accept the open findings** records the reason and each finding under `### Deferred items`, sets `clean_finish: false` and clears the gate. **Stop** stops. Where the question is asked because a round a change needs has none left, **Accept the open findings** accepts that change unreviewed, recorded under `### Deferred items`. A finding that makes an item's fix not small goes to the next section instead of the fixer.
 
 ### Phase 7 — Tests
 
-Only once the review gate has cleared: the repro is re-run; then, per regression test, the **red check** (the test copied into a scratch checkout of `HEAD` and run with the baseline's command: it must fail on its item's assertion, and the report reads `red: confirmed`; a test that passes on the unfixed code, or fails on anything else, is named, never counted as proof, and is no failure of the phase); then `test-baseliner` in verify mode checks the suite against the baseline, which is each regression test's **green** check. A regression or new failure goes to `code-writer` in fix mode; a fix attempt that changed anything but a test the run wrote is reviewed once more first, counting toward the three rounds. After three attempts, or on a verify that could not run, it asks:
+Only once the review gate has cleared: the repro is re-run; then, per regression test, the **red check** (the test copied into a scratch checkout of `HEAD` and run with the baseline's command: it must fail on its item's assertion, and the report reads `red: confirmed`; a test that passes on the unfixed code, or fails on anything else, is named, never counted as proof, and is no failure of the phase); then `test-baseliner` in verify mode checks the suite against the baseline, which is each regression test's **green** check. A repro and a red check skip an item handed over. A regression or new failure goes to `code-writer` in fix mode, and Phase 7 acts on that return itself: `done` goes on; a `needs_decision` is put to you and the attempt dispatched again, still one attempt, or, where it is how far one item's fix may change stated behaviour, that item goes to the next section and the attempt counts as one of the three; an unreadable input or report is retried once and a second stops. A fix attempt that changed anything but a test the run wrote is reviewed once more first, in a round a change needs, counting toward the three rounds. After three attempts, or on a verify that could not run, it asks:
 
 `choices: ["Keep going", "Accept the failures (you'll be prompted for the reason)", "Stop"]`
 
@@ -128,14 +129,14 @@ The `## Fix Report`: `### Fixed`, `### Regression tests` (each with its red and 
 
 ## When a fix is not small
 
-The run hands an item over to `/dev-workflows:implement` where the review finds its fix changes behaviour the unit's specification, design or applicable ARD states (a surviving dimension-10 `contradicts`, or a dimension-9 `BLOCKER` on an `[AD#N]` Rule), or behaviour beyond its reported defect; or where `code-writer` returns `blocked`, or `needs_decision` on such a change. A security fix is not too big by itself.
+The run hands an item over to `/dev-workflows:implement` where its fix is found not small, or `/fix` cannot make it: the review finds it changes behaviour the unit's specification, design or applicable ARD states (a surviving dimension-10 `contradicts`, or a dimension-9 `BLOCKER` on an `[AD#N]` Rule), or behaviour beyond its reported defect; `review-fixer` defers a finding on it as a change to behaviour a document states; or `code-writer` returns `blocked` (but for an unreadable input), a report unreadable twice, or `needs_decision` on such a change, on a step dispatch or a fix attempt. A security fix is not too big by itself.
 
-- **Other items remain.** That item alone is backed out by a `code-writer` dispatch in fix mode, which removes the item's fix and its test and leaves every other item's change as it is; the next review round checks the back-out. The report names the item, what was found and the command to run, `/dev-workflows:implement <KEY> <the item>` on a keyed run or `/dev-workflows:implement <the item>` on a keyless one, and the run goes on with the items that remain.
-- **No item remains.** The run asks first:
+- **Other items remain.** An item remains where it was neither handed over nor dropped, coded yet or not. At once, before any other dispatch or review round: (1) a `code-writer` dispatch in fix mode backs out that item alone, removing its fix and its test and leaving every other item's change as it is; (2) a back-out that does not return `done` is dispatched once more, and a second such return stops the run with the question below, since the item's change is then not shown removed and a commit would ship it, whole or in part; (3) the brief is rewritten, the item's step removed and a `## Handed over` note added, so no reviewer reads it as work left undone and no fixer re-implements it; (4) the run goes on from where the item was sent here: the next item is coded, or the round's fixer pass runs without that item's findings, or the round that checks the back-out follows; (5) a review round checks every back-out, counting toward the three. The report names the item, what was found and the command to run, `/dev-workflows:implement <KEY> <the item>` on a keyed run or `/dev-workflows:implement <the item>` on a keyless one, and the run goes on with the items that remain.
+- **No item remains, or a back-out fails twice.** The run asks first:
 
   `choices: ["Revert the changes (Recommended)", "Keep them uncommitted on the branch"]`
 
-  **Revert the changes** restores the tree from the snapshot taken before the first edit, the orchestrator's own revert; **Keep them** leaves every change in the working tree. Either way nothing is committed: no commit, no record block, no follow-up. The stop message names what was found, each item with its `/implement` command, and what stands uncommitted on the branch.
+  **Revert the changes** restores the tree from the snapshot taken before the first edit, the orchestrator's own revert; **Keep them** leaves every change in the working tree, where a re-run stops at Phase 0 until they are committed or discarded. Either way nothing is committed: no commit, no record block, no follow-up. The stop message names what was found, each item handed over or dropped with its `/implement` command, the back-out that did not complete where one did not, and what stands uncommitted on the branch.
 
 ## Agents
 
