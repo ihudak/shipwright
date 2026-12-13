@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.19] — 2026-12-13
+
+A comment in `register.py` says what its replay does to a finding's follow-up line. **What changes for you.** Nothing a run does.
+
+### Fixed
+
+- **`scripts/register.py`'s replay comment** says the follow-up line is built again from the structured fields, in today's `/dev-workflows:fix` form, so a line an earlier release built as a `/dev-workflows:implement` line comes back in `/fix` form; it said the line was built again as it was first built. No behaviour changes; the selftest passes.
+
+Released with `workflows-core` 1.114.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.18] — 2026-12-13
 
 `/security-workflows:scan` hands a finding you mark fix to `/dev-workflows:fix`. **What changes for you.** A finding's follow-up line reads `` Run `/dev-workflows:fix <KEY>` from repository `<repo-slug>`: … ``, and the report's *Next step* names `/dev-workflows:fix <KEY>` — or, after a scan of a path, `/dev-workflows:fix` with the prompt lines — where it named `/dev-workflows:implement`. `/dev-workflows:fix` continues on the Epic's branch while its pull request is open and starts from the scan's patch. Update `dev-workflows` to 4.73.0 with it, the first release that ships that command.

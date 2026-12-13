@@ -556,6 +556,13 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   ``Run `/dev-workflows:fix <EPIC-KEY>` from repository `<slug>`: <requirement> — <what shipped>``,
   which the next `/dev-workflows:fix` or `/dev-workflows:implement` of that unit reads back at its Phase 1 — from the
   repository the line names, since that read-back matches the repository as well as the unit.
+  **A fix-code line's command**: where the unit the line names holds no block — its `implementation.md` holds none,
+  under either heading, as `workflows-core:implementation-format` §1 defines one, read as Phase 1 (c) read it — the
+  line names `/dev-workflows:implement` in place of `/dev-workflows:fix`, in the same shape: `/dev-workflows:fix`
+  fixes only delivered work and stops on such a unit (`FIX_NOT_DELIVERED`), while `/dev-workflows:implement` builds
+  it and reads the line back. Only a PRD run meets one — an Epic holding no block that it traces, for that Epic's own
+  requirement, or that Phase 4 names or the PE chooses for a PRD-level one — since an Epic run stops without a block
+  (`CONFORMANCE_NOT_IMPLEMENTED`).
   `<slug>` is the repository whose verdict the merge kept; where several returned that verdict, the
   named Epic's `target:` repository if it is one of them, else the first of them Phase 1 (a) resolved.
   **A cluster decided *Fix the code* whole queues one follow-up**, not one per item: the same shape,
@@ -889,7 +896,9 @@ The `### Next step` follows `Skill(skill: "workflows-core:reference", args: "nex
 - a PRD run → for a `fix-code` decision, `/dev-workflows:fix <EPIC-KEY>` from repository
   `<slug>`, as its follow-up names it — for a PRD-level
   requirement, as Phase 4 reads one, the Epic Phase 4 named or chose, or `<PRD-KEY>` where the PRD has no Epics — which
-  needs neither document of that unit; for
+  needs neither document of that unit; or, for an Epic holding no block, `/dev-workflows:implement <EPIC-KEY>`, as
+  that follow-up names it (Phase 5, *A fix-code line's command*), on `workflows-core:next-phase-offer`'s
+  *`/dev-workflows:implement` precondition* terms; for
   an `amend-document` decision,
   `/product-workflows:update-prd <PRD-KEY>`, `/product-workflows:update-spec <KEY>`,
   `/product-workflows:epics <PRD-KEY>` or `/product-workflows:create-ard <KEY>`, as the note names —
@@ -992,6 +1001,6 @@ Otherwise, invoke `Skill(skill: "workflows-core:reference", args: "cost-emission
 - ALWAYS hand off the record, the notes and the edits at Phase 5.5's `maintenance_paths` only through the Phase 6 §4.3 consent choice, on a `conformance/` branch
 - ALWAYS check every path Phase 5.5's agents return against the set its agent may edit, handing off only a path in that set that stood committed and clean before they ran, and naming every other path in the report as left uncommitted — as also each path in `unit_folder` neither agent returned that changed while they ran, and each change in the session's own repository, where that is not the specs repository; the Knowledge base agent writes only under `~/.claude/memory/`
 - ALWAYS end the report with a `### Next step` per `workflows-core:next-phase-offer`'s *Dev — build, verify & deliver* lane — guidance only, never auto-invoked
-- NEVER fix a reported discrepancy in the code yourself, during the run or in the session after its report, and never offer to: a `fix-code` outcome, or a discrepancy the person confirms as a code defect after the report, is routed to `/dev-workflows:fix <KEY>` from its repository — named, with key and repository, where the person asks for the fix at once — per `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed*, loaded with `Skill(skill: "workflows-core:reference", args: "next-phase-offer dev")`
+- NEVER fix a reported discrepancy in the code yourself, during the run or in the session after its report, and never offer to: a `fix-code` outcome, or a discrepancy the person confirms as a code defect after the report, is routed to `/dev-workflows:fix <KEY>` from its repository — `/dev-workflows:implement <KEY>` where the unit holds no block (Phase 5, *A fix-code line's command*) — named, with key and repository, where the person asks for the fix at once — per `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed*, loaded with `Skill(skill: "workflows-core:reference", args: "next-phase-offer dev")`
 - ALWAYS use `choices` arrays for decision points; 2–4 options, and never author an "Other" option (`workflows-core:escalation-rules` §0)
 - ALWAYS `emit-block` (per `workflows-core:feedback-emission`) before escalating a halt caused by a plugin, skill, command or reference gap — never for a discrepancy, a decision, or an environment or user halt

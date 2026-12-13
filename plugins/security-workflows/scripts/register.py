@@ -709,8 +709,10 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
         g = find(d, "decides")
         links = dict(d.get("links") or {})
         if g["id"] != d.get("id") and "followup" in links:
-            # The line cites the number the run saw. It is built again, as it was first built, with the finding's
-            # number now; it names the register's slug, which is what /security-workflows:scan passes as --repo-name.
+            # The line cites the number the run saw. It is built again from the structured fields, in today's
+            # /dev-workflows:fix form, with the finding's number now -- so a line an earlier release built as a
+            # /dev-workflows:implement line comes back in /fix form; it names the register's slug, which is what
+            # /security-workflows:scan passes as --repo-name.
             links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit)
         g["status"] = d["status"]
         g["owner"] = d.get("owner") if d["status"] == "accepted-risk" else None

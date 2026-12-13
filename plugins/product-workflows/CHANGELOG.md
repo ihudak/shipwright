@@ -5,6 +5,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.10] — 2026-12-13
+
+Two pages say which commands read an ARD and where a code defect's fix goes. **What changes for you.** Nothing a run does: the `/create-ard` page counts nine commands that read an ARD through `ard-resolution`, adding `/update-spec`, which it left out, and naming `/dev-workflows:fix` last, with what its review does with the ARD; and the workflow page says `/dev-workflows:fix` fixes a defect `/dev-workflows:conformance` or the security scan queues on a delivered unit, since `/conformance` names `/dev-workflows:implement` for an Epic not built yet.
+
+### Fixed
+
+- **`docs/commands/create-ard.md`** counts nine downstream commands, the nine `ard-resolution` names as its consumers, where it said eight and left out `/update-spec`.
+- **`docs/workflow.md`** narrows the `/dev-workflows:fix` node's note to a delivered unit.
+
+Released with `workflows-core` 1.114.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.9] — 2026-12-13
 
 Two pages name `/dev-workflows:fix`. **What changes for you.** Nothing a run does: the `/create-ard` page counts `/dev-workflows:fix` among the eight commands that read an ARD through `ard-resolution`, and the workflow page draws `/dev-workflows:fix` as the run that fixes a defect `/dev-workflows:conformance` or the security scan queues, where it drew `/dev-workflows:implement`.

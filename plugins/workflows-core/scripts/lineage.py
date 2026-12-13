@@ -604,6 +604,7 @@ def _compare_plain(old, new):
     return {"added": [], "changed": [] if same else ["§file"], "withdrawn": []}
 
 
+# /implement-only, as is _accept_into_block's error: /fix writes a block of its own but never calls accept.
 _IMPL_BLOCK = re.compile(r"^## \d{4}-\d{2}-\d{2} \u2014 /implement\b", re.M)
 
 
