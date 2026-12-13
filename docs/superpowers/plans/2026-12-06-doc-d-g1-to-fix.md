@@ -6,6 +6,8 @@
 
 *Batch 3's figures in the revision tables below — the counts 268 and 275, DW:3's 590, RAT:759 and the rotation into `-history-9.md` — are revision 3's, kept as history; batch 3's head note (2026-12-10) holds the current ones, where 275 is Task 3.1's count, not Task 3.2's.*
 
+*Batch 4 gains Task 4.7b (F9, OUTLINE-CONTAINERS), added 2026-12-12 by the maintainer's decision MD10 with the controller's rulings on its draft's review and re-review; batch 4's head note says what changed.*
+
 | Finding | Where it is settled |
 |---|---|
 | **N1** DW:3's description past 600 | *Exact copy*, F6: `(none for a release page)`, 564 → 590 by `validate-catalog.py`'s own `frontmatter_description` |
@@ -82,7 +84,7 @@
 | 1 | F1, F2, F3 | `feat/doc-d-g1-to-fix-b1`, cut in this worktree from `feat/doc-d-g1-to-fix`, so the design and this plan land with it; `origin/main` merged in first | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix` | `docs-workflows` 1.51.0; `workflows-core` 1.109.6 |
 | 2 | F4, F5 | `feat/doc-d-g1-to-fix-b2`, from `origin/main` after batch 1 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix-b2` | `docs-workflows` 1.52.0 |
 | 3 | F6 | `feat/doc-d-g1-to-fix-b3`, from `origin/main` after batch 2 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix`, where the branch was cut (the planned `…-b3` worktree was not made) | `docs-workflows` 1.53.0; `workflows-core` 1.109.20 (re-derived 2026-12-10 at `9170806c1`, batch 3's head note) |
-| 4 | F7, F8 | `feat/doc-d-g1-to-fix-b4`, from `origin/main` after batch 3 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix`, where the branch was cut (the planned `…-b4` worktree was not made) | `docs-workflows` `<X4>`, the next free minor at batch 4's last merge of `main` (1.54.0 today, at `852455a2e`); on the F8 form also `workflows-core` `<W4>`, the next free patch then (1.110.4 today, B79 having taken 1.110.3) — batch 4's head note |
+| 4 | F7, F8, F9 | `feat/doc-d-g1-to-fix-b4`, from `origin/main` after batch 3 merges | `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix`, where the branch was cut (the planned `…-b4` worktree was not made) | `docs-workflows` `<X4>`, the next free minor at batch 4's last merge of `main` (1.54.0 today, at `852455a2e`); on the F8 form also `workflows-core` `<W4>`, the next free patch then (1.110.4 today, B79 having taken 1.110.3) — batch 4's head note |
 
 `dev-workflows` 4.72.9 is unchanged: no batch edits a file under `plugins/dev-workflows/`. A sweep that finds a false sentence there releases a patch of it (*Release*).
 
@@ -173,9 +175,11 @@ m=$(command mktemp -d -p '<the session scratchpad>') && git -C '<worktree>' arch
   - 236 after batch 1 (Task 1.3 adds 10, Task 1.4 adds 10);
   - 254 after batch 2 (Task 2.2 adds 18), as planned; **260 as batch 2 landed**, measured at `9170806c1` (2026-12-10);
   - 283 after batch 3 (Task 3.1 adds 15, to 275; Task 3.2 adds 8, to 283), each task's last case the controller's ruling R-E1's (batch 3's head note);
-  - 307 after batch 4 (Task 4.2 adds 11, to 296; Task 4.4 adds 11, to 307; Task 4.4b adds none); 296 where F8-D3's stop fires — re-derived 2026-12-12 from the 285 the self-test passes at `b84085578` (batch 4's head note; the amendment below).
+  - 309 after batch 4 (Task 4.2 adds 11, to 296; Task 4.4 adds 11, to 307; Task 4.4b adds none; Task 4.7b adds 2, to 309); 298 where F8-D3's stop fires (296, and Task 4.7b's 2) — re-derived 2026-12-12 from the 285 the self-test passes at `b84085578` (batch 4's head note; the amendment below).
 
   (Amended 2026-12-11 and 2026-12-12, batch 3's final fix wave, on its final review's M2 and the controller's ruling on its concern 3: batch 3 lands **285**, not 283, the two fixes adding one case each, `release_drafts_html_comment` and `release_drafts_html_block`, beside `release_drafts_outline_refused`. Every later expected count moves with it: batch 4 to 307 (Task 4.2 to 296, Task 4.4 to 307), or 296 where F8-D3's stop fires — the two tasks' *Run:* lines and the re-anchoring note's *Counts and versions* among them.)
+
+  (Amended 2026-12-12, MD10: Task 4.7b adds `release_drafts_containers` and `release_drafts_separator`, on both forms.)
 
   A task that lands more or fewer cases than its list names says why in its report, and every later expected count moves with it.
 
@@ -201,7 +205,8 @@ Traces are named by family:
 - **T-N** navigation;
 - **T-W** a *What's new* page;
 - **T-S** a step retargeted or removed;
-- **T-T** an attestation.
+- **T-T** an attestation;
+- **T-O** the drafts' outline: list items, block quotes and the separator.
 
 **Each later batch re-runs every earlier batch's traces** in its close task (the design's *Fixtures, as traced runs*).
 
@@ -248,6 +253,10 @@ Traces are named by family:
 | 4 | — `rationale no walk observes` | the docs-workflows `README.md`:22, DV:534, the `/docs-write` page :11, `docs/reference/docs-backlog.md`:50, BF:119 | 5 → 0 |
 | 4 | — the new nouns, counted after | every site above | `is not attestable` (0 → 10); `only another role can observe` (0 → 19); each a noun the next sweep matches on |
 | 4 | the composed-steps question's labels | DV:539, DV:545, DV:548, DV:860, DV:1143, the `/docs-verify` page :114 and :122 | `Write these steps` (9 → 9, each kept); `Write these entries` (0 → 9 on the F8 form: the second pair of arrays, DV:548 (×2), DV:860, DV:1143 (×2), and the page's :114 and :122) |
+| 4 | what `release-drafts`' outline reads inside a list item or a block quote, and its reason words | RNT:22-32 and :122, `commands/docs-audit.md`:160, the `/docs-write` page :129 and :183, DW:202, BL's docstring, `_rd_tag`, `_rd_para` and `OUTLINE_REASONS`; CHANGELOG:75 and :81 (1.53.0, history, stay) | `The outline models no list item or block quote` (1: RNT:122 → 0); `modelling no list item or block quote` (2: the page :183, CHANGELOG:81 → 1); `A list item or a block quote can make a version's page differ` (2 → 1, the CHANGELOG's); `a list item left empty` (3: RNT:122, the page :183, CHANGELOG:81 → 1); `list items and block quotes unread` (2: BL:734, BL:7162 → 0); `_rd_para` (6: BL → 0); `RN_MARKERS_RE` (2 → 0) and `RN_INDENTED_RE` (3 → 0); `"fence", "comment", "html")` (2: BL:1227, DW:202 → 0) and `"html", "nested")` (0 → 2); `an HTML comment or a raw HTML block is a heading` (1: `commands/docs-audit.md`:160 → 0); `OUTLINE-CONTAINERS` (1: CHANGELOG:75 → 2, with `<X4>`'s *Fixed* item; no residual) |
+| 4 | what a version's body holds (F9-D4's separator) | Task 4.8's list below: each site's After or "stays true" | `drafts' bytes` (22: 18 outside the CHANGELOG, 4 in it → 22, every hit stays true or history); `a blank line before each` (4, all BL: :783, :7319 twice, :18016 → 4, :783 and one of :7319's extended by Task 4.7b); `byte for byte` where it names the release page or its body (the page :115, DW:606, DW:669, BL:783, each read; the page :115 extended by Task 4.8) |
+
+*The two F9 rows (added 2026-12-12 by the maintainer's decision MD10) were counted wrap-insensitively over refinement 4's scope at `cf8d07c8b`; their counts are the same at `db53c09c0`.*
 
 **The exclusivity probe** (refinement 3) runs over "only", "never", "no command", "by hand", "pasted", "reads only", "the two readers", "the one", "is refused", "this release" and "for completeness".
 
@@ -263,7 +272,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`, and for batch 3 again at `9
 | BKM-2 | — | 10,608 | +3,270 for the move, to 13,878 | under 20,000 |
 | `.claude/rules/docs-workflows.md` | 19,416 | 19,654 | +20 for the move's pointer (:13), to 19,674 | under 20,000; any other growth measured first |
 | `.claude/rules/release-notes.md` | 11,724 | 11,724 | +305 for :35 (*Exact copy*, F6), to 12,029 | under 20,000 |
-| `.claude/rules/plugin-updates-coupling.md` | 18,747 | 19,480 | **the coupling rotation** (below): 17,956 after edits 1, 4 and 5; 18,938 with batch 3's two bullets — 20,462 with them and no rotation | 18,882 at `b84085578`; 19,643 at `852455a2e`, B79's bullet in it; 20,515 with batch 4's two bullets (20,022 on the stop form, the machine bullet alone), so *Batch 4's coupling rotation*: 19,636 (19,143 on the stop form) |
+| `.claude/rules/plugin-updates-coupling.md` | 18,747 | 19,480 | **the coupling rotation** (below): 17,956 after edits 1, 4 and 5; 18,938 with batch 3's two bullets — 20,462 with them and no rotation | 18,882 at `b84085578`; 19,643 at `852455a2e`, B79's bullet in it; 20,750 with batch 4's two bullets (20,257 on the stop form, the machine bullet alone), so *Batch 4's coupling rotation*: 19,871 (19,378 on the stop form) |
 | `.claude/rules/plugin-updates-coupling-history-10.md` | — | 8,390 | 10,386, its landing date ten characters | under 20,000 |
 | `.claude/rules/plugin-updates-coupling-history.md` | — | 19,957 | 19,958 (edit 7) | 42 under the warning; not edited again |
 | `.claude/rules/plugin-updates.md` | — | 4,374 | 4,376 (edit 6) | under |
@@ -274,7 +283,7 @@ Measured with `LC_ALL=C.UTF-8 wc -m` at `972a09075`, and for batch 3 again at `9
 
 **The BKM split** was made by batch 1 (Task 1.8): `.claude/rules/docs-workflows-backlog-map-2.md` holds `/docs-capture`'s map line and its two caller lines, and BKM, BKR:11, `.claude/rules/docs-workflows.md`:13 and :31 and `CLAUDE.md`:99 point to it. No batch splits BKM again; Task 3.7's `/docs-write` map line has about 7,000 characters of room.
 
-**Batch 4's figures** (2026-12-12, Python `len` at `b84085578`, measured on the amendment's simulation, which applies batch 4's *Exact copy* in task order; R-A4): `CLAUDE.md` 35,926, no edit; BKR 18,008 → 18,371 (BKR:21's F7 clause +75 and F8 clauses +22 and +43; BKR:15's sentence +143 and its F8 addition +80), 18,226 on the stop form; BKM 15,011, its `/docs-verify` line (BKM:21) 5,501, → 15,057 with *Exact copy*'s BKM:21 clauses before Task 4.8's own additions to that line, so no split; BKM-2 13,960 and `.claude/rules/docs-workflows.md` 19,674, no edit; the coupling file 18,882 → 19,754 with batch 4's two bullets (455 and 417 characters with their line feeds, `<W4>` and `<X4>` at 1.110.4 and 1.54.0 — any value of the same length gives the same figures), 19,261 on the stop form; `-history-11.md` 7,968; `plugin-updates.md` 4,453. **Re-measured at `ef66d5310`** (2026-12-12, after B79, `852455a2e`, the same simulation with the fix round's pairs): `CLAUDE.md` 35,924, B79's, no edit; BKR, BKM, BKM-2 and `.claude/rules/docs-workflows.md` as above, B79 editing none of them; the coupling file 19,643, B79's five-plugin bullet (761 characters with its line feed) in it, → 20,515 with batch 4's two bullets, 20,022 on the stop form — over 20,000 on both forms — so *Exact copy*'s *Batch 4's coupling rotation* is taken: 19,636 after it, 364 characters of room (19,143 and 857 on the stop form); `-history-11.md` 7,968 → 9,450 (9,374 on the stop form); `plugin-updates.md` 4,453, unchanged. Task 4.9 re-measures every figure against `main` as it then stands.
+**Batch 4's figures** (2026-12-12, Python `len` at `b84085578`, measured on the amendment's simulation, which applies batch 4's *Exact copy* in task order; R-A4): `CLAUDE.md` 35,926, no edit; BKR 18,008 → 18,371 (BKR:21's F7 clause +75 and F8 clauses +22 and +43; BKR:15's sentence +143 and its F8 addition +80), 18,226 on the stop form; BKM 15,011, its `/docs-verify` line (BKM:21) 5,501, → 15,057 with *Exact copy*'s BKM:21 clauses before Task 4.8's own additions to that line, so no split; BKM-2 13,960 and `.claude/rules/docs-workflows.md` 19,674, no edit; the coupling file 18,882 → 19,754 with batch 4's two bullets (455 and 417 characters with their line feeds, `<W4>` and `<X4>` at 1.110.4 and 1.54.0 — any value of the same length gives the same figures), 19,261 on the stop form; `-history-11.md` 7,968; `plugin-updates.md` 4,453. **Re-measured at `ef66d5310`** (2026-12-12, after B79, `852455a2e`, the same simulation with the fix round's pairs): `CLAUDE.md` 35,924, B79's, no edit; BKR, BKM, BKM-2 and `.claude/rules/docs-workflows.md` as above, B79 editing none of them; the coupling file 19,643, B79's five-plugin bullet (761 characters with its line feed) in it, → 20,750 with batch 4's two bullets, 20,257 on the stop form — over 20,000 on both forms — so *Exact copy*'s *Batch 4's coupling rotation* is taken: 19,871 after it, 129 characters of room (19,378 and 622 on the stop form); `-history-11.md` 7,968 → 9,452 (9,374 on the stop form); `plugin-updates.md` 4,453, unchanged. Task 4.9 re-measures every figure against `main` as it then stands. (Amended 2026-12-12, MD10: F9's clause adds 235 characters to the machine bullet on both forms, and two to the rotation's step 6 sentence on the F8 form; the figures after `ef66d5310` carry them.)
 
 **The BKR move** (the controller's ruling R-C1), Task 3.3's first step, before its BKR:19 edits. At 19,429 after batches 1 and 2, BKR would reach about 20,080 with batch 3's sentences, so:
 - Move BKR:22, `/docs-capture`'s invariant (3,059 characters with its line feed), byte for byte to the end of `.claude/rules/docs-workflows-backlog-map-2.md`, under a new `## Invariants` heading after its workflow map. BKM-2's `paths:` equal BKR's, so the invariant loads wherever it did.
@@ -808,6 +817,47 @@ Copied from the design, character for character. Each `…` is the row's text be
 - **Where Task 4.1 drops a class from the attestable set**, every wording above that lists the attestable classes, or the ones that are not, takes the classes that remain: EC §1's cell and its mirror, `docs/reference/docs-evidence.md`:15; DV:236's unresolved clause; the `ATT` set; DC:1508 and DC:1960's clause; WC's *Output* line and Method step 5's words; the `/docs-verify` page's :114 and the family map's sentence; every "only another role can observe", which then names the dropped class's claims too; and the question's text, its prompts unchanged.
 - **The prepare's checklist head:** `Attestations — under each entry, record one result: { outcome: attested, basis: "<how you know>" }, { outcome: differs, observed: "<what is true>" } or { outcome: blocked, note: "<why you cannot tell>" }. An \`attested\` result without its basis, or a \`differs\` result without its text, is asked again.` *(Amended 2026-12-12 by the controller, after Task 4.4's re-review 1 (its new Minor): by R-j, `walk-check` lists a `differs` attestation answer with no observed text, and EC:226 asks it again, so this After names it too.)*
 
+#### F9 — the outline's containers and the separator (Tasks 4.7b, 4.8, 4.9)
+
+*Added 2026-12-12 by the maintainer's decision MD10. Each pair is at `cf8d07c8b`, its file unchanged at `db53c09c0`, and is taken on both forms.*
+
+- **BL's docstring, its `release-drafts` paragraph (Task 4.7b).** Each change is rewrapped to the docstring's width.
+  - Before: "alone on the line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread (_rd_para)."
+  - After: "alone on the line past its containers' markers, where no paragraph is open and the line is no paragraph's lazy continuation, as CommonMark reads both (_RdBlocks)."
+  - After "and none inside a block opens a fence or another block.", insert: "A section's lines are read in CommonMark 0.31.2's block structure (_RdBlocks; F9-D1): its block quotes, lists and list items, each item's content column -- the marker's own indentation, its width and the 1 to 4 columns after it, or 1 where 5 or more or none follow -- and the leaf open in the deepest; a tab to the next multiple of four, one a marker takes in part counted by the columns it leaves; a blank line closing the outermost open block quote with all inside it, and the deepest list item where it holds no block; a list outliving its last item until a line that is neither blank nor an item of its kind; and a lazy line, one that fails to continue at least one container and opens no block where a paragraph is the deepest leaf, continuing that paragraph and closing nothing. Each rule above holds inside a list item or a block quote too, its three columns counted from the container's content, but no line inside one is a heading, a scope comment or a marker of the outline, and a fence, indented code or a raw HTML block opened inside one ends where CommonMark ends it, at the latest with its container. The model counts its steps -- one a line; one a container a line that is not blank tries to continue, the first it fails included; one more on a blank line; one a pass of the block-start loop; one a character each cursor scan reads, the one it stops at included; and one a character a line's text is copied out -- which the self-test holds to 32 a byte on its four texts."
+  - Before: "or an HTML comment of another kind whose first line holds no -->, at that line, since a # line inside it would be read as a heading; and html, a raw HTML block of another kind, at its first line, that holds a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or 3 to 5, is left open at the file's end, since it would run on into the page after it."
+  - After: "or an HTML comment of another kind whose first line holds no -->, at that line, at any depth, since a # line inside it would be read as a heading, and inside a list item or a block quote its container ends it before its -->; html, a raw HTML block of another kind, at its first line, at any depth, that holds a line which, past at most three columns of its container's content, is a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or 3 to 5, ends before its end condition -- at the file's end, or where the list item or block quote holding it ends -- since its element would stay open on the page after it; and nested, a scope comment's or a marker's first line where CommonMark opens a comment block with it inside a list item or a block quote, at that line, since /release-notes writes each outside every container."
+- **BL's docstring, the `--version-index` body sentence (BL:783 at `cf8d07c8b`; Task 4.7b).**
+  - Before: "a blank line before each, and each draft's lines byte for byte, its last given a \n where it has none: no version heading, no title line, nothing else."
+  - After: "a blank line before each, and after that blank line, before a draft whose first line would otherwise be read on inside a list or indented code the draft before it in that section leaves open, the line <!-- --> and another blank line (F9-D4); directly after a draft that leaves a fenced code block open inside a list item, the line <!-- -->, before the next draft's blank line or the next section's, such a draft running on through the blank lines after it, which are that block's text; and each draft's lines byte for byte, its last given a \n where it has none: no version heading, no title line, nothing else."
+- **`_rd_entry`'s docstring (BL:7319 at `cf8d07c8b`; Task 4.7b).**
+  - Before: "then each of its drafts, a blank line before each."
+  - After: "then each of its drafts, a blank line before each, and after that blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that section leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its list item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the next section's."
+  - `_rd_drafts`' docstring names `head` and `tail`, and says a draft whose tail is a fence its list item leaves open runs on through the blank lines after it, up to the next scope comment, marker or the section's end.
+- **DW:202 (Task 4.7b):** `"fence", "comment", "html"):` becomes `"fence", "comment", "html", "nested"):`.
+- **DW:659, the release page's build-failure line (Task 4.7b).**
+  - Before: "where it lies elsewhere — a frontmatter field the build requires that the page does not carry, or an entry the run added — write this version's page by hand."
+  - After: "where it lies elsewhere — a frontmatter field the build requires that the page does not carry, a `<!-- -->` line the program wrote between two drafts, or an entry the run added — write this version's page by hand."
+- **RNT §1, the levels paragraph (:22–32; Task 4.8).** Insert after "…never lands inside the next.", rewrapped to the file's width: "Each of the three is an ATX heading as CommonMark 0.31.2 reads one at the file's top level — never a `#` line inside a fenced code block, an HTML comment, a raw HTML block, a list item or a block quote — and an underlined (setext) heading is none of them." `release_drafts_rnt_pinned`'s held phrases all stay in that paragraph.
+- **RNT:122, its last sentence (Task 4.8).** Replace "**The outline models no list item or block quote**: … or text left off." with:
+  "**List items and block quotes are read as CommonMark 0.31.2 reads them**: `release-drafts` follows which lines each list item and block quote holds — a block quote's by their `>`, a list item's by their indentation to its content, a paragraph's lazy continuation lines among them — and each rule above holds inside one too, its three columns counted from the item's or the quote's content, so a fenced or raw HTML block opened there ends where CommonMark ends it, at the latest where the item or the quote ends. **No line inside a list item or a block quote is a heading, a scope comment or a marker of this outline**: an ATX heading there — `# 2.0`, `## Fixes` or `#### Note` — is draft text, at any level. Three things there are refused: a line with which CommonMark opens a comment block that is a scope comment's or a marker's first line (`nested`, at that line), since `/docs-workflows:release-notes` writes each at the start of a line, outside every list item and block quote — inside a fenced or indented code block such a line is text, and inside a raw HTML block or an unclosed comment that block or comment is refused first; a raw HTML block that runs to the line holding its end — `<pre`, `<script`, `<style`, `<textarea`, `<?`, `<!` and a letter, `<![CDATA[` — and ends before it, where the item or the quote ends (`html`, at the block's first line); and an HTML comment of another kind whose first line holds no `-->` (`comment`), which CommonMark ends with its container before its `-->`, refused even where its `-->` comes first, one rule at every depth. **A version's page keeps its drafts apart**: it joins a section's drafts one blank line apart, and on the page, unlike in this file, a list or indented code goes on past that blank line, so where a draft would be read on inside the list or the indented code the draft before it leaves open — its first line indented at least to the content of that list's open item, where the item holds a block; or opening an item of that list's kind, the same bullet or the same ordered delimiter; or indented code after indented code — `release-drafts` writes the line `<!-- -->` and a blank line before that draft, which ends the list or the code block; and where a draft leaves a fenced code block open inside a list item, where the blank line would be that block's text, it writes `<!-- -->` directly after the draft, keeping the blank lines the draft ends with; so each draft renders on the page as it renders here."
+- **docs-audit.md:160 (Task 4.8).**
+  - Before: "and no `#` line inside a fenced code block, an HTML comment or a raw HTML block is a heading, as `release-drafts` takes none there, so a `# 2.0` in a draft's code sample files nothing under `2.0`"
+  - After: "and no `#` line inside a fenced code block, an HTML comment, a raw HTML block, a list item or a block quote is a heading — each read as CommonMark reads it — as `release-drafts` takes none there, so a `# 2.0` in a draft's code sample, or in a bullet's text, files nothing under `2.0`"
+- **The `/docs-write` page :115, *Outputs*' release-page bullet (Task 4.8).** After "…with no scope comment and no draft a later one superseded.", insert: "Where two drafts would otherwise run together on the page — a draft indented under a list item the one before it leaves open, a list item with the same bullet or numbering style as the list the one before it ends in, or indented code after indented code — the body holds the line `<!-- -->` between them, which keeps each draft on the page as it renders in its file; it also follows directly a draft whose bullet ends inside a code sample it leaves unclosed, so the sample does not take the blank line after it. Removing that line, by hand or with a formatter, rejoins the two drafts, or gives the sample that blank line."
+- **The `/docs-write` page :129, the parenthesis (Task 4.8).**
+  - Before: "(an HTML comment of your own that opens a line of a section and does not close on that line lies outside it, since a heading inside it would be read as one, and so does a raw HTML block — `<pre>` or `<div>`, say — that holds a heading, a scope comment or a marker, or one that runs to its closing tag or marker, as `<pre>` does, and finds none before the file's end)"
+  - After: "(an HTML comment of your own that opens a line of a section, or of a list item or a block quote in one, and does not close on that line lies outside it, since a heading inside it would be read as one, or its list item or block quote would end it before its `-->`; so does a raw HTML block — `<pre>` or `<div>`, say — that holds a heading, a scope comment or a marker, or one that runs to its closing tag or marker, as `<pre>` does, and finds none before the file's end, or before the end of the list item or block quote holding it; and so does a scope comment or a superseded note's marker inside a list item or a block quote)"
+- **The `/docs-write` page :183 (Task 4.8):** the bullet "**A list item or a block quote can make a version's page differ from the rendered drafts.** …" is deleted. *Limits*' release list keeps its other four bullets, and no sentence counts them.
+- **CHANGELOG `<X4>`, under *Fixed* (Task 4.9):**
+  "- **OUTLINE-CONTAINERS — `release-drafts` reads list items and block quotes as CommonMark 0.31.2 does** (`scripts/backlog-lines.py` `release-drafts`; `commands/docs-write.md` unit test 9's program and its release page's build-failure line; `references/release-note-types.md` §1; `commands/docs-audit.md` Phase 2.5 step 4; `docs/commands/docs-write.md`). A fenced or raw HTML block inside a list item or a block quote now ends where CommonMark ends it, and no line inside one is a heading, a scope comment or a marker of the outline, so a code sample under a bullet holding a `#` line is drafted as the rendered drafts show it, where 1.53.0 refused the file or read the line as a heading. Where two drafts would run together on a version's page — a draft indented under a list item the one before it leaves open, a list item of the kind the one before it ends in, or indented code after indented code, all three of which 1.53.0 joined, as it writes a section's drafts one blank line apart — the page holds the line `<!-- -->` between them, where 1.53.0's page held none; and the line follows directly a draft whose bullet ends inside a code sample it leaves unclosed, so the sample does not take the blank line after it. New refusals, each `DOCS_WRITE_RELEASE_SHAPE` with its line: a scope comment or a superseded note's marker inside a list item or a block quote (`nested`); and a raw HTML block such as `<pre>` or `<script>` that the list item or block quote holding it ends before its closing tag (`html`), as a multi-line HTML comment there is (`comment`). 1.53.0's known limit on list items and block quotes no longer applies."
+  It carries no *Known limits* item, and the section's intro does not name the entry, so OUTLINE-CONTAINERS counts 2 in the CHANGELOG after the edit.
+- **TF:218, batch 3's sentence's tail (Task 4.9).**
+  - Before: "and its final fix wave found a limit of `release-drafts`' outline, OUTLINE-CONTAINERS, which the release states and which is entered below."
+  - After: "and its final fix wave found a limit of `release-drafts`' outline, OUTLINE-CONTAINERS, which the release stated; the to-fix batch's batch 4 fixed it (below), and it is not listed."
+- **TF, batch 4's sentence (Task 4.9).** Its `<its entries>` read "STEP-RETARGET, UNWALKABLE-CLAIMS and OUTLINE-CONTAINERS", or "STEP-RETARGET and OUTLINE-CONTAINERS" where F8-D3's stop fires. The template's clause on *Accepted* stands or goes as F7's and F8's residuals decide. F9 adds none.
+- **to-test, batch 4's entry gains check 5 (Task 4.9):** "a `release` unit drafted from drafts whose bullets hold a fenced code sample with a `#` line, and from two drafts the second of which is indented under the first's bullet, built by the docs site: the version's page holds each sample inside its bullet, its versions and sections are the drafts' own, and the indented draft renders as its own paragraph after a `<!-- -->` line the build accepts."
+
 #### Coupling (Tasks 1.9, 3.8, 4.9)
 
 `<X>` and `<Y>` are the versions each release task takes; batch 4's `workflows-core` version is written `<W4>`, beside its `docs-workflows` `<X4>` (batch 4's head note).
@@ -816,8 +866,8 @@ Copied from the design, character for character. Each `…` is the row's text be
 - **Batch 3, two plugins:** `- **Update \`workflows-core\` <Y3> with \`docs-workflows\` <X3>**: no run breaks in either direction. Beside an older \`workflows-core\`, \`phase-handoff\`'s register row and class table for \`release-notes.md\`, and the family map, do not name \`/docs-workflows:docs-write\` as a reader of the drafts; no program reads them at run time, so nothing breaks: \`phase-handoff\`'s register and class table omit a reader the producer's line names — wording. The reverse names a reader not yet installed, which is harmless. Update both together.` (The controller's ruling R-B5, and the amendment review's Nit on its consequence, the design's *Release shape* wording: the producer, `/release-notes`, names `/docs-write` in its own line, so the gap is `phase-handoff`'s. `<X3>` is 1.53.0 and `<Y3>` 1.109.20 at `9170806c1`, re-derived at landing.)
   (Amended 2026-12-12, at the merge of `main` after #270, a truth edit: as shipped, the bullet adds, after its first `— wording.`, `Beside 1.110.0 or earlier, 1.53.0's /release-notes page says branch-check's *Stop* option has a pull request opened first where the branch has none, which the older option does not say — wording.` — B78's wording of that page, which rides 1.53.0, relies on `workflows-core` 1.110.1's `branch-check`, and #270's own bullet names that coupling for the other plugins' pages only. Task 3.8's third note gives the figures.)
 - **Batch 3, two machines:** `- **Update \`docs-workflows\` to <X3> on every machine that runs \`/docs-workflows:docs-audit\` on a documentation repository where another machine's <X3> drafts**: an older \`docs-auditor\` gives a new \`release\` surface a free-text title on \`/docs-audit --refresh\`, and \`/docs-write\` <X3> then finds that title outside the release-version class, or naming no draft heading, and passes the unit over or stops on it, naming a hand edit as the remedy.`
-- **Batch 4, two machines:** `- **Update \`docs-workflows\` to <X4> on every machine that runs \`/docs-workflows:docs-verify\`, \`/docs-workflows:docs-write\` or \`/docs-workflows:docs-capture\` on a documentation repository where another machine's <X4> walks**: an older \`docs-workflows\` reads a walkthrough holding an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step, as out of shape, or refuses it, and names a remedy that is wrong.` **Where F8-D3's stop fires**, the bullet reads `a \`renamed\` or \`gone\` result` in place of `an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step`, and F8's later release writes its own.
-- **Batch 4, two plugins** (the F8 form alone; the controller's ruling R-B3), before the machine bullet: `- **Update \`workflows-core\` <W4> with \`docs-workflows\` <X4>**: no run breaks in either direction. Beside an older \`workflows-core\`, the family map gives an explanation page as one \`/docs-workflows:docs-verify\` cannot verify, which <X4>'s \`/docs-verify\` verifies by the walker's attestations; beside an older \`docs-workflows\`, <W4>'s map names attestations that release does not ask for. No program reads the map — wording. Update both together.` 455 characters with its line feed, the machine bullet 417 (379 on the stop form): the coupling file, 19,643 at `852455a2e` with B79's bullet in it, 20,515 with both and 20,022 on the stop form, so *Batch 4's coupling rotation* below is taken (*Budgets*). Both go after the `docs-workflows` 1.53.0 machine bullet, which stands after B79's `workflows-core` 1.110.3 bullet, and before the `product-workflows` 3.97.0 bullet, the two-plugin bullet first.
+- **Batch 4, two machines:** `- **Update \`docs-workflows\` to <X4> on every machine that runs \`/docs-workflows:docs-verify\`, \`/docs-workflows:docs-write\` or \`/docs-workflows:docs-capture\` on a documentation repository where another machine's <X4> walks or drafts a release page**: an older \`docs-workflows\` reads a walkthrough holding an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step, as out of shape, or refuses it, and names a remedy that is wrong; and an older \`/docs-write\` refuses, as outside release-notes' outline, a drafts file <X4> reads — one whose list item holds a code sample with a \`#\` line, say — and names a correction the file does not need.` **Where F8-D3's stop fires**, the bullet reads `a \`renamed\` or \`gone\` result` in place of `an \`attestations:\` block, a \`renamed\` or \`gone\` result, or no step`, and F8's later release writes its own. F9's clause, after `names a remedy that is wrong`, stands on both forms (MD10).
+- **Batch 4, two plugins** (the F8 form alone; the controller's ruling R-B3), before the machine bullet: `- **Update \`workflows-core\` <W4> with \`docs-workflows\` <X4>**: no run breaks in either direction. Beside an older \`workflows-core\`, the family map gives an explanation page as one \`/docs-workflows:docs-verify\` cannot verify, which <X4>'s \`/docs-verify\` verifies by the walker's attestations; beside an older \`docs-workflows\`, <W4>'s map names attestations that release does not ask for. No program reads the map — wording. Update both together.` 455 characters with its line feed, the machine bullet 652 (614 on the stop form): the coupling file, 19,643 at `852455a2e` with B79's bullet in it, 20,750 with both and 20,257 on the stop form, so *Batch 4's coupling rotation* below is taken (*Budgets*). Both go after the `docs-workflows` 1.53.0 machine bullet, which stands after B79's `workflows-core` 1.110.3 bullet, and before the `product-workflows` 3.97.0 bullet, the two-plugin bullet first.
 
 #### The BKM split, the BKR move and the coupling rotation
 
@@ -856,16 +906,18 @@ Copied from the design, character for character. Each `…` is the row's text be
 
 *(Amended 2026-12-11, after `main`'s #268: edits 1 to 7 are superseded. #268 moved the 1.109.10 bullet into a new `-history-11.md`, so the merge of `main` at `4642703c4` dropped edits 1 to 7 and kept `main`'s rotation, edit 8's bullets went after `main`'s 1.110.0 bullet, and the 1.109.11 bullet moved to `-history-11.md` in place of the 1.109.10 bullet's move; Task 3.8's second note gives the edits and the figures.)* *(Amended 2026-12-12, after `main`'s #270: #270 made the same 1.109.11 move with its own wording, so the merge of `main` at `081155077` kept `main`'s again, edit 8's bullets went after `main`'s 1.110.1 bullet, and the 1.109.12 bullet moved to `-history-11.md`; Task 3.8's third note gives the edits and the figures.)*
 
-**Batch 4's coupling rotation** (2026-12-12; the controller's ruling R-A4 and the pre-flight's section 4, written as a contingency in the amendment and made the plan's form by the fix round, since B79 landed first, `852455a2e`, with a five-plugin bullet of 761 characters). The coupling file is 19,643 at `852455a2e`; batch 4's bullets would make it 20,515 on the F8 form and 20,022 on the stop form, over 20,000 on both, so on both forms the rotation is taken. It follows the tree's practice — the newest history file with room, never a new file — each edit exact once in its file at `ef66d5310`, `<date>` the landing date (UTC):
+**Batch 4's coupling rotation** (2026-12-12; the controller's ruling R-A4 and the pre-flight's section 4, written as a contingency in the amendment and made the plan's form by the fix round, since B79 landed first, `852455a2e`, with a five-plugin bullet of 761 characters). The coupling file is 19,643 at `852455a2e`; batch 4's bullets would make it 20,750 on the F8 form and 20,257 on the stop form, over 20,000 on both, so on both forms the rotation is taken. It follows the tree's practice — the newest history file with room, never a new file — each edit exact once in its file at `ef66d5310`, `<date>` the landing date (UTC):
 1. **Move** the coupling file's oldest `workflows-core` bullet, line 16, the bullet opening `- **Update \`workflows-core\` 1.109.13 with \`product-workflows\` 3.98.9 and \`dev-workflows\` 4.72.14**` (976 characters with its line feed), byte for byte to the end of `.claude/rules/plugin-updates-coupling-history-11.md`. Its own clause, "the 1.109.12 bullet, now in `.claude/rules/plugin-updates-coupling-history-11.md`, among them", stays true there.
 2. **The coupling file's :10:** `The bullets up to \`workflows-core\` 1.109.12 continue in \`.claude/rules/plugin-updates-coupling-history-11.md\` (1.109.10 to 1.109.12)` becomes `The bullets up to \`workflows-core\` 1.109.13 continue in \`.claude/rules/plugin-updates-coupling-history-11.md\` (1.109.10 to 1.109.13)` (+0).
 3. **The 1.109.15 bullet** (the next with a "bullets above" sentence; the pointer face, as `ccf3bc0cf` did for the 1.109.13 bullet, and the amendment review's M4): `so the bullets above apply to this set too. \`docs-workflows\` needs none` becomes `so the earlier bullets apply to this set too, the 1.109.13 bullet, now in \`.claude/rules/plugin-updates-coupling-history-11.md\`, among them. \`docs-workflows\` needs none` (+97). A bullet in another file is not above.
 4. **`plugin-updates.md`:24:** `for releases up to \`workflows-core\` 1.109.12, \`.claude/rules/plugin-updates-coupling-history-11.md\` (1.109.10 to 1.109.12)` becomes `for releases up to \`workflows-core\` 1.109.13, \`.claude/rules/plugin-updates-coupling-history-11.md\` (1.109.10 to 1.109.13)` (4,453, +0).
 5. **`-history-11.md`'s title:** `(continued, 1.109.10 to 1.109.12)` becomes `(continued, 1.109.10 to 1.109.13)`.
-6. **`-history-11.md`'s :10 paragraph**, before ` New bullets go to \`plugin-updates-coupling.md\`.`, gains one sentence in the file's form: ` The bullet for \`workflows-core\` 1.109.13 — with \`product-workflows\` 3.98.9 and \`dev-workflows\` 4.72.14 — followed on <date>, when that file took the bullets for \`workflows-core\` <W4> — with \`docs-workflows\` <X4> — and for \`docs-workflows\` <X4> on every machine that runs \`/docs-workflows:docs-verify\`: with it kept there that file would have been <N> characters, measured the same way: its <M> at \`<main's commit>\` plus the <K> characters of those two bullets' lines, their line feeds included.` On the stop form, `the bullet for \`docs-workflows\` <X4> on every machine that runs \`/docs-workflows:docs-verify\`` alone, and `that bullet's line, its line feed included`. Today's values, at `852455a2e`: `<M>` 19,643, `<K>` 872 (379 on the stop form), `<N>` 20,515 (20,022), `<main's commit>` `852455a2e`; the sentence is 506 characters (430 on the stop form), with `<date>` ten characters and `<W4>` and `<X4>` at 1.110.4 and 1.54.0.
+6. **`-history-11.md`'s :10 paragraph**, before ` New bullets go to \`plugin-updates-coupling.md\`.`, gains one sentence in the file's form: ` The bullet for \`workflows-core\` 1.109.13 — with \`product-workflows\` 3.98.9 and \`dev-workflows\` 4.72.14 — followed on <date>, when that file took the bullets for \`workflows-core\` <W4> — with \`docs-workflows\` <X4> — and for \`docs-workflows\` <X4> on every machine that runs \`/docs-workflows:docs-verify\`: with it kept there that file would have been <N> characters, measured the same way: its <M> at \`<main's commit>\` plus the <K> characters of those two bullets' lines, their line feeds included.` On the stop form, `the bullet for \`docs-workflows\` <X4> on every machine that runs \`/docs-workflows:docs-verify\`` alone, and `that bullet's line, its line feed included`. Today's values, at `852455a2e`: `<M>` 19,643, `<K>` 1,107 (614 on the stop form), `<N>` 20,750 (20,257), `<main's commit>` `852455a2e`; the sentence is 508 characters (430 on the stop form), with `<date>` ten characters and `<W4>` and `<X4>` at 1.110.4 and 1.54.0.
 7. **`CLAUDE.md`:117** names no range ("`plugin-updates-coupling-history.md`, then `-history-2.md` to `-history-11.md`") and takes no edit; no file is added, so "read all eleven" (the coupling file's :10) and "Read all twelve" (`plugin-updates.md`:24) stand.
 
-Measured on the fix round's simulation at `ef66d5310` (`b4am/rot.py`), the two bullets placed as *Coupling* says: the coupling file 19,636 after edits 1 to 3 on the F8 form, 364 characters of room, and 19,143 on the stop form, 857 of room; `-history-11.md` 7,968 → 9,450 (9,374 on the stop form); `plugin-updates.md` 4,453, unchanged. **The second move is not taken today.** Where Task 4.9 finds the coupling file grown by more than that room when it merges `main`, the next oldest bullet, `workflows-core` 1.109.14's (then line 16, 620 characters with its line feed), follows by the same edits: :10's, `plugin-updates.md`:24's and the title's range reaching 1.109.14, step 3's clause reading `the 1.109.13 and 1.109.14 bullets, now in` (+111 in place of +97), and step 6's sentence naming both, `with them kept there` — 19,030 on the F8 form today (970 of room), 18,537 on the stop form, and `-history-11.md` 10,119 (10,043). Where `main`'s own rotation has already moved the bullet named here, the next oldest `workflows-core` bullet moves in its place by the same edits, as batch 3's merges did twice.
+Measured on the fix round's simulation at `ef66d5310` (`b4am/rot.py`), the two bullets placed as *Coupling* says: the coupling file 19,871 after edits 1 to 3 on the F8 form, 129 characters of room, and 19,378 on the stop form, 622 of room; `-history-11.md` 7,968 → 9,452 (9,374 on the stop form); `plugin-updates.md` 4,453, unchanged. **The second move is not taken today.** Where Task 4.9 finds the coupling file grown by more than that room when it merges `main`, the next oldest bullet, `workflows-core` 1.109.14's (then line 16, 620 characters with its line feed), follows by the same edits: :10's, `plugin-updates.md`:24's and the title's range reaching 1.109.14, step 3's clause reading `the 1.109.13 and 1.109.14 bullets, now in` (+111 in place of +97), and step 6's sentence naming both, `with them kept there` — 19,265 on the F8 form today (735 of room), 18,772 on the stop form, and `-history-11.md` 10,121 (10,043). Where `main`'s own rotation has already moved the bullet named here, the next oldest `workflows-core` bullet moves in its place by the same edits, as batch 3's merges did twice.
+
+*(Amended 2026-12-12 by the maintainer's decision MD10: the machine bullet carries F9's clause on both forms, 235 characters more (*Coupling*). Every figure above for the coupling file with batch 4's bullets carries them, and step 6's sentence is two characters longer on the F8 form, its `<K>` 1,107 in place of 872, so `-history-11.md` is 9,452 there, and 10,121 after the second move; `plugin-updates.md` does not change. Both forms stay under 20,000 after the rotation. The 129 characters of room left on the F8 form are under any coupling bullet's length — the shortest line opening with `- ` across the coupling file and its eleven history files is 170 characters with its line feed, at `cf8d07c8b` and at `db53c09c0` — so the next coupling bullet after batch 4's rotates the file again; on the stop form, with 622 of room, it does where that bullet is longer than 622.)*
 
 #### BKR's sentences (Tasks 1.8, 2.5, 3.7, 4.8)
 
@@ -1005,6 +1057,7 @@ The inputs a person will meet that no gate exercises, most likely first. Each ha
 | RF3 | Version headings as people type them: `# v1.24.0`, `# 1.24.0 ` (trailing space), `# 1.24.0 — 2026-12-01`, `## 1.24.0` | `v1.24.0` and `1.24.0` are in class; the dated one is counted, never printed; `## 1.24.0` under a version, or before the first, is `DOCS_WRITE_RELEASE_SHAPE` with its line | 3.1 `release_drafts_heading_class`, `release_drafts_outline_refused`; 3.4 T-W7 |
 | RF4 | An `origin` over SSH whose key needs a passphrase, or an unknown host, with no terminal | The fetch fails, or is capped at 60 s, never hangs the run; the consent says the refs are as last fetched; the run goes on | 1.5 T-B11 |
 | RF5 | A renamed control's name typed with `"`, `#`, `: `, a leading `-` or non-ASCII | Stored by `walk-record` as typed, read back by `walk-check` in shape; `walk-retarget` writes it exactly; a walk on the retargeted step reads the same name | 4.2 `walk_rename_name_text`; 4.3 T-S2 |
+| RF6 | A drafts file whose bullets hold a fenced code sample with a `#` line, a heading or `<details>`; two drafts filed one after another, the second indented under the first's bullet, or both lists of one kind, or the first ending inside a code sample its bullet leaves unclosed | Read, each sample and heading inside its bullet on the page; a scope comment inside a bullet refused `nested`; between two drafts that would run together, and directly after a draft ending inside an unclosed sample in its bullet, the body holds `<!-- -->`, each draft rendering as in its file | 4.7b `release_drafts_containers`, `release_drafts_separator`; T-O1, T-O2 |
 
 ## Coverage (design item → task)
 
@@ -1045,6 +1098,10 @@ The inputs a person will meet that no gate exercises, most likely first. Each ha
 | F8-D6 the move test, *Can't tell* | 4.6, 4.7 |
 | F8-D7 the apply brief, the marker | 4.7 |
 | F8's subject on the pages, the rules and the family map (the controller's ruling R-B3) | 4.8 (the pages, BKM, `workflows-core/docs/family-map.md`:202), 4.9 (`workflows-core` `<W4>`, the two-plugin bullet) |
+| F9-D1 to F9-D4, F9-D6 | 4.7b |
+| F9-D7 the readers, and the mutant pass | 4.7b (Steps 3 and 4), 4.10 |
+| F9's prose: RNT §1, docs-audit.md:160, the `/docs-write` page | 4.8 |
+| F9's close: TF, the CHANGELOG, the machine coupling bullet, to-test check 5 | 4.9 |
 | *Departures*' dated lines | 1.8, 3.7, 4.8 |
 | *Residuals* to *Accepted* | 1.9, 2.6, 3.8 (WHATSNEW-WRITE's hub row), 4.9 |
 | *Sweeps and budgets* | each pages task; the BKM split (1.8); the BKR move (3.3); 3.8 (the rotation) |
@@ -1489,7 +1546,7 @@ As Task 1.11, at `docs/superpowers/verification/<date>-doc-d-g1-to-fix-batch2.md
 
 **Re-anchored 2026-12-10** against `main` at `9170806c1`, which holds batches 1 and 2 (`docs-workflows` 1.52.0, `workflows-core` 1.109.19), by the controller's rulings on batch 3's read-only pre-flight (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/b3-preflight-report.md`; the rulings in `b3-amend-brief.md` there, named R-A1 to R-E2 below). The design's sections this batch cites carry a dated line each. What changed here:
 - **Citations** (R-A1), each to the pre-flight's current line, its text checked: DW:138 → DW:146, DW:146-149 → unit test 9 (:129) and *Sources* (:162-165), DW:519 and :522 → DW:643 and :646, DW:174 → DW:209, the DW phases (Phase 2 :169-251, its step 3 :188-207 and consent :209; Phase 4 :269-342, step 1 :273; Phase 5 :346-393, *The page's own test* :375; Phase 6 :397-427; Phase 7 :431-439; Phase 8 :443-480; Phase 9 :484-494), FH §6.6 → FH:219, GL §9's fixer sentence GL:188 and last paragraph GL:190, UB §1 :5-24, §2 :26-63, §3.4 :163-215 (§3.5 goes before §4, :216), PH:472 → PH:478, PH:435 → PH:441 (`handoff-to-main.md`:233), PH:692 → PH:708 (`require-on-main.md`:273), DV:156 → DV:158, RAT:759 → RAT:763, BR §5 step 3 → BR:146, BR §8 → BR:178-182 (its `Specs:` line :182), BKM's `/docs-write` line → BKM:20, TF's entry → TF:235 (and TF:233), the feature-gaps DOC-D-G2 heading → :292; the design's BL:68-71 → BL:85-88 and BL:4124 → BL:6003. Every other batch 3 citation was found true where it stood.
-- **Counts and versions** (R-A2): `backlog-lines.py --selftest` 260 at the base, 275 after Task 3.1, 283 after Task 3.2 (R-E1's two cases among them); batch 4 to 307, or 296 on F8-D3's stop (amended 2026-12-12, from 305 and 294: batch 3 landed 285, *Global checks*). `docs-workflows` 1.53.0 and `workflows-core` 1.109.20; batch 4's versions are its head note's. *Budgets* re-measured.
+- **Counts and versions** (R-A2): `backlog-lines.py --selftest` 260 at the base, 275 after Task 3.1, 283 after Task 3.2 (R-E1's two cases among them); batch 4 to 309, or 298 on F8-D3's stop (amended 2026-12-12, from 305 and 294: batch 3 landed 285, *Global checks*; and again by MD10, from 307 and 296: Task 4.7b's two cases). `docs-workflows` 1.53.0 and `workflows-core` 1.109.20; batch 4's versions are its head note's. *Budgets* re-measured.
 - **GIT-G1 edit 4** (R-A3): its *Before* and *After* end "are the two cases that print one", B67's wording; `.claude/rules/workflows-core-handoff.md` joins *Never edited*.
 - **The coupling rotation** (R-B1 to R-B5): R22, *Exact copy*'s rotation and Task 3.8 Step 3 replaced by the pre-flight's re-plan, the 1.109.10 bullet into `-history-10.md`; `plugin-updates-coupling-history.md`:10 mended (R-B2); no `CLAUDE.md` edit (R-B3); the two-plugin bullet's gap worded where it lies (R-B5).
 - **The BKR move** (R-C1 to R-C3): BKR:22, `/docs-capture`'s invariant, moves into BKM-2 as Task 3.3's first step, so BKR stays under 20,000.
@@ -1757,13 +1814,13 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
 
 # Batch 4 — the step and the attestation (`feat/doc-d-g1-to-fix-b4`)
 
-*Usable:* a walked step whose control was renamed is retargeted on the walker's answer, and one the product dropped is removed. A page whose claims no walk can observe reaches `verified` by the walker's attested answers, each with its basis. **Where F8-D3's stop fires**, the first sentence alone holds, and Tasks 4.4, 4.4b and 4.5 to 4.7 do not run.
+*Usable:* a walked step whose control was renamed is retargeted on the walker's answer, and one the product dropped is removed. A page whose claims no walk can observe reaches `verified` by the walker's attested answers, each with its basis. A release version's page is drafted from a drafts file whose list items or block quotes hold code samples, headings or raw HTML, each draft on the page as CommonMark renders it in its file. **Where F8-D3's stop fires**, the first and third sentences hold, and Tasks 4.4, 4.4b and 4.5 to 4.7 do not run.
 
 **Re-anchored 2026-12-12** against `main` at `b84085578`, which holds batches 1 to 3 (`docs-workflows` 1.53.0, `workflows-core` 1.110.2), by the controller's rulings on batch 4's read-only pre-flight (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/b4-preflight-report.md`; the rulings in `b4-amend-brief.md` there, named R-A1 to R-B8 below) and the coordinator's correction to R-A3 the same day. The design's sections this batch cites carry a dated line each. What changed here:
 - **Citations** (R-A1), each to the tree's line at `b84085578`, its text checked: DV:154 → :158, :155 → :159, :174 → :178 (its refusal alternative :180), :186 → :198, :220 → :236 (the prepare's consent :240), :418 → :434, :430 → :446 (the return test; its program DV:449-532, the write condition DV:519), :518 → :534, :520 → :536, :550-584 → :566-600 (the answer test :570-597), :824 → :840, :885 → :901, :1065 → :1081; DW:107 → DW:109 (unit test 7 at DW:103); DC:1700 → DC:1730, and "DC:1700 and DC:1924's clause" on an account line no step expresses → DC:1508 and DC:1960; FH:222 → FH:226, FH:178 and FH:185 standing; UB:114 → :124, :176 → :186, :190 → :200, :196 → :206, :286 → :331 (§2.1 :68, §3.4 :166, §4.6 :306); BL:426-427 → BL:879-880, BL's `align` sentence BL:427-428; TF's UNWALKABLE-CLAIMS → TF:225 (its case, fix and until-then :226 to :228), STEP-RETARGET → TF:230, *Accepted* → TF:335; the to-test DOC-D-G4 entry → :639. WC and EC stand where the plan cites them, save EC:63's text, which has no comma before "on a user page" (*Exact copy*, F8). Every *Exact copy* Before for batch 4 was checked once in its file at `b84085578`, at the point its task applies it, by the amendment's simulation.
-- **Counts** (R-A2): `backlog-lines.py --selftest` 285 at `b84085578`; 296 after Task 4.2, 307 after Task 4.4 and after Task 4.4b, which adds assertions and no case, 296 where F8-D3's stop fires. `check-questions` stays at 40: no question is added outside the commands it counts.
+- **Counts** (R-A2): `backlog-lines.py --selftest` 285 at `b84085578`; 296 after Task 4.2, 307 after Task 4.4 and after Task 4.4b, which adds assertions and no case, 309 after Task 4.7b; 298 where F8-D3's stop fires (296 before Task 4.7b). `check-questions` stays at 40: no question is added outside the commands it counts.
 - **Versions** (R-A3, as the coordinator corrected it): `docs-workflows` takes `<X4>`, its next free minor at batch 4's last merge of `main`. On the F8 form, `workflows-core` takes `<W4>`, its next free patch then, for `plugins/workflows-core/docs/family-map.md`:202 alone. **Today's values**, at `852455a2e`, B79 having taken `docs-workflows` 1.53.1 and `workflows-core` 1.110.3: `<X4>` 1.54.0 and `<W4>` 1.110.4, each free, to be re-checked at Task 4.9 against `main` as it then stands; *Exact copy* keeps the placeholders. B79 has landed, so the rule that whichever of batch 4 and B79 lands second renumbers is moot; another release landing first still moves either number.
-- **Worktree and budgets** (R-A4): batch 4 runs in `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix`, where its branch was cut. *Budgets* re-measured: BKR 18,371 after batch 4 (18,226 on the stop form); BKM 15,011, no split; the coupling file 19,754 with both bullets at `b84085578`. At `ef66d5310`, after B79, it is 19,643, and 20,515 with both bullets (20,022 on the stop form), so *Batch 4's coupling rotation* moves the 1.109.13 bullet on both forms: 19,636 (19,143).
+- **Worktree and budgets** (R-A4): batch 4 runs in `/home/ihudak/dev/ai-tools/ai-workflows-wt/doc-d-g1-to-fix`, where its branch was cut. *Budgets* re-measured: BKR 18,371 after batch 4 (18,226 on the stop form); BKM 15,011, no split; the coupling file 19,754 with both bullets at `b84085578`. At `ef66d5310`, after B79, it is 19,643, and 20,750 with both bullets (20,257 on the stop form), so *Batch 4's coupling rotation* moves the 1.109.13 bullet on both forms: 19,871 (19,378), F9's clause in the machine bullet (MD10).
 - **The copy is no edited path** (R-B2): DV:44, DV:877 and FH:185 keep "never among them" true, each naming Phase 10's copy, which `walk-restore` alone writes back (Task 4.3). BR §9 takes no edit: it governs each file a command names, and DV:877 names the walkthrough as none of them. BR §12 does, at BR:446 (the fix round's I5): its write call names `walk-retarget`, `walk-remove` and `walk-restore`, as DV:56 does.
 - **`class` in `compose` and `extend` alone** (R-B1): `walkthrough-composer`'s `capture` mode returns no `class`, so `/docs-capture`'s return tests (DC:1436, DC:1655) stand unchanged and the design's "Its behaviour does not change" stays true; WC's *Output* bullet says so, and Task 4.10 pins it (Task 4.5).
 - **F8's subject swept** (R-B3): a row per phrase in *Sweeps*, each site dispositioned; the class that stays — `other-role`, `precondition`, and every `/docs-capture` context — and the class that changes, classes 1 to 3, attestable on a user unit; *Exact copy*, F8, for each site F8 makes false, on the pages (Task 4.8), in DV (Task 4.6), in BF, FH and DC (Task 4.7), in WC (Task 4.5), in EC and BL (Task 4.4), and in `workflows-core`'s family map, which makes batch 4 a two-plugin release on the F8 form, its two-plugin coupling bullet worded with `<W4>` beside `<X4>` (Task 4.9).
@@ -1783,8 +1840,9 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
   - `CLAUDE.md` 35,926 → 35,924 (B79's one line), no batch 4 edit. B79 also edited `references/toolchain-preflight.md` and `docs/getting-started.md`, neither a batch 4 edit.
 - **Fix round 1** (2026-12-12; the Fable review of this amendment, `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/b4-amend-review.md`, and the coordinator's rulings on it, `b4-amend-fix1-brief.md`, the same directory): each finding taken by the review's fix, in *Exact copy* and the tasks — I1 the `/docs-verify` page's :120, and step 8's own sentence on a gone step (DV:840), which the sweep of its subject found false too; I2 the return test's held file; I3 the prepare's consent; I4 the bracket never after a `copy` refusal (DV:75, T-S11); I5 DV:56 and BR:446; I6 DV:552, the consent's wording, T-S4, and Task 4.6's step 4; M1 DV:877's `--was`; M2 the fragment's surroundings; M3 the stop clauses; M4 the rotation's step 3; M5 the pages (`docs/reference/docs-backlog.md`:58; the `/docs-verify` page's :117, :129, :132); M6 UB:186; M7 T-T15's negative leg; M8 DV:62 and DV:72; the Nits on BF:148's way out and DV:1199's events (the review's DV:1200 is the line after the events, and its DV:553 and DV:500 are DV:552 and DV:499, its BR:445 BR:446 — the tree's lines here); concern 2's second pair of arrays and labels. **Left as pure style**, by the coordinator's ruling: `docs/reference/docs-backlog.md`:42 and :52's "walks or reads the claims", and DV:14 and DV:20's leads — loose, not false.
 - **Fix round 2** (2026-12-12; the re-review of fix round 1, `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/b4-amend-rereview1.md`, and the controller's rulings on it, `b4-amend-fix2-brief.md`, the same directory): each finding taken by the re-review's text — N1 T-S11's second leg, a walkthrough changed after the walk verb now caught by `walk-restore`'s write call, `not-held`, DV:62's route, no copy named (DV:59 and DV:75 not widened), and F7-D5's third path saying so; N2 DV:840's After; N3 the `/docs-verify` page's :120, "**Otherwise it stays blocked**", and `docs/docs-workflow.md`:217, removed "in any walk that allows it"; N4 an `attested` result with no basis, in the page's checklist bullet and the prepare's checklist head; N5 `walked or read`, 5 → 4; N6 this note's bullet on Phase 0 step 3; N7 Task 4.8's stop clause, BKM:21's F7 verbs; Nit 1 DV:552's After; Nit 2 `compose`'s `attestations`, the fragment's third bullet; Nit 3 the prepare's bullet on a step changed (Task 4.3).
+- **F9** (2026-12-12; the maintainer's decision MD10, and the controller's rulings on F9's draft review and re-review, `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-revise-brief.md` and `oc-revise2-brief.md`): Task 4.7b is added between Tasks 4.7 and 4.8, on both forms, and the batches table names F9 for batch 4. Its rows are in *Usable*, *Counts*, **Order**, Task 4.1 Step 5, *Gates*, *Traces*, *Review Focus*, *Coverage*, *The sweep*, *Exact copy* (F9, and *Coupling*'s machine bullet) and Tasks 4.8 to 4.11; *Budgets*, *Coupling*, the rotation and *Worktree and budgets* above carry the machine bullet's 235 more characters (652, or 614 on the stop form), and `-history-11.md` two more on the F8 form. Its citations are at `cf8d07c8b`; every plugin file and TF they name is unchanged at `db53c09c0`, where Task 4.7b was inserted.
 
-**Order.** Task 4.1 starts first. Tasks 4.2 and 4.3 (F7) run while it runs. Tasks 4.4, 4.5, 4.4b, 4.6 and 4.7 (F8) wait on its decision, and run in that order: Task 4.4b runs after Task 4.5 and before Task 4.6, which reads and writes the entry's `line`, and only where Task 4.4 runs *(amended 2026-12-12 by the controller's ruling R-q on Task 4.5's re-review 2, and placed after Task 4.5 by the ruling on its re-review 3, its Minor 3)*.
+**Order.** Task 4.1 starts first. Tasks 4.2 and 4.3 (F7) run while it runs. Tasks 4.4, 4.5, 4.4b, 4.6 and 4.7 (F8) wait on its decision, and run in that order: Task 4.4b runs after Task 4.5 and before Task 4.6, which reads and writes the entry's `line`, and only where Task 4.4 runs *(amended 2026-12-12 by the controller's ruling R-q on Task 4.5's re-review 2, and placed after Task 4.5 by the ruling on its re-review 3, its Minor 3)*. Task 4.7b (F9) depends on neither F7 nor F8: it runs after Task 4.7, or after Task 4.3 where F8-D3's stop fires, so that it follows every task before it that edits BL or DW (Tasks 4.2, 4.4 and 4.4b edit BL, and Task 4.7 DW), and its two self-test cases add to their count: 309, or 298.
 
 ### Task 4.1: The uncoverable-claims measurement (F8-D3) [controller, first]
 
@@ -1807,7 +1865,7 @@ As Task 1.11, at `…-batch3.md`. Batches 1 and 2's traces are re-run. Commit: `
   - **misclassification at most 1 in 10:** F8 ships; Tasks 4.4, 4.4b and 4.5 to 4.7 run.
   - **above 1 in 10:** tighten WC Method step 5, with examples drawn **only from the even half's pages**, and re-measure the odd half alone with the tightened body, by Step 2's dispatch and Step 4's two readers. **At most two rounds**, the second's examples from the even half too, so no held-out result feeds an example.
     - Reached at most 1 in 10 on the odd half: F8 ships, with the tightened step 5, committed as this task's own commit, `fix(doc-d-g1): walkthrough-composer's uncoverable classes, tightened by the F8-D3 measurement`.
-    - Not reached: **F8's stop.** F8 returns to the controller and the maintainer with both rounds' results. Tasks 4.4, 4.4b and 4.5 to 4.7 do not run. Tasks 4.2, 4.3 and 4.8 to 4.11 take their *stop* clauses, and the tightened step 5 is reverted.
+    - Not reached: **F8's stop.** F8 returns to the controller and the maintainer with both rounds' results. Tasks 4.4, 4.4b and 4.5 to 4.7 do not run, and Task 4.7b does. Tasks 4.2, 4.3 and 4.8 to 4.11 take their *stop* clauses, and the tightened step 5 is reverted.
   - **A class the readers judge walkable in most of its entries:** it leaves the attestable set, as classes 4 and 5. Task 4.5's `class` set and Task 4.6's exit say so; every wording that the class-drop bullet of *Exact copy*, F8, lists takes the classes that remain; and the design's class list is narrowed in the pull request.
   - **The other rows** are recorded: the class-1 ARD count, which is not measurable on the proxy; stability; and each type's exit rate, for Task 4.8's page and the to-test entry.
   - **Stability is round 1's alone.** A tightening round does not re-run it on the odd half: stability decides nothing (the design's table), and the round's dispatches are spent on the held-out measure.
@@ -2033,6 +2091,265 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
   - **T-T12b:** the keep list. A run appends entry 3 for an attestable claim no entry states, and the walker answers *Yes*; entry 2, whose claim has left the page, is named by no coverage entry, and the run did not append it. The verify commit's `walk-attest --prune` keeps entry 3 with its `attested` result, and entry 1, which a coverage entry names, unchanged; it removes entry 2. *(Added 2026-12-12 by the controller's ruling on Task 4.5's re-review 4, its out-of-scope observation.)*
 - [ ] **Step 3: Gates. Step 4: Commit:** `feat(doc-d-g1): an attested claim is applied as a confirmed one, its basis in the draft and never in a commit message`.
 
+### Task 4.7b: `release-drafts` reads list items and block quotes, and keeps two drafts apart on a page (F9-D1 to F9-D4, F9-D6) [security-sensitive]
+
+*Added 2026-12-12 by the maintainer's decision MD10, with the controller's rulings on its draft's review and re-review. Runs on both forms of batch 4, since F9 depends on neither F7 nor F8: after Task 4.7 on the F8 form, and after Task 4.3 where F8-D3's stop fires. *Part 5* below is the probes' results in the last draft, `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-draft-v3.md`, which Step 3 copies into the harness as `draft_v3.txt`.*
+
+**Files:**
+- `plugins/docs-workflows/scripts/backlog-lines.py`:
+  - F9-D6: `_RdBlocks` (new), `_rd_tag`, `_rd_outline`, `_rd_drafts`, `_rd_joins` (new), `_rd_entry` and `OUTLINE_REASONS`;
+  - `_rd_para`, `RN_MARKERS_RE` and `RN_INDENTED_RE` removed; `RN_BREAK_RE` and `RN_SETEXT_RE` lose their ` {0,3}`;
+  - the docstring's `release-drafts` paragraph, its `--version-index` body sentence (BL:783 at `cf8d07c8b`), and `_rd_entry`'s and `_rd_drafts`' docstrings (*Exact copy*, F9);
+  - the self-test.
+- `plugins/docs-workflows/commands/docs-write.md`:
+  - :202, its tuple becoming `("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")`. It changes in this task, because `release_drafts_outline_refused` pins it to `OUTLINE_REASONS`;
+  - :659, the release page's build-failure line (*Exact copy*, F9).
+
+**Interfaces:**
+- **The read order is unchanged:** entries and sizes, then each blob, then each file's outline, in `--path`'s order. No refusal is added after the outlines: the listing, `--title` and `--version-index` refuse exactly the same files.
+- **`_RdBlocks()`** is the model. `step(n, text)` reads line `n`; `steps` is its counter; `tail()` is F9-D4's tail. The prototype at `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/cm.py` (Step 3) is the reference the readers and the mutant pass measured; adapt it to BL's names and style.
+- **`_rd_drafts(data, start, end)`** yields `(key, draft, head, tail)`: `head` is the draft's first line's text, and `tail` is `_RdBlocks.tail()` after its last line that is not blank. It steps a fresh model over the section's span, as `_rd_outline` does. A draft whose tail is `("fence",)` runs on to the last blank line before the next scope comment, marker or the section's end; every other draft ends at its last line that is not blank.
+- **`_RdBlocks.tail()`** is `("fence",)` where the stack is not empty, no block quote is open (the outermost quote's index is `None`) and the open leaf is a fence; else the list, code or `None` state of F9-D4. It reads no more of the stack than `stack[0]` and `stack[1]`.
+- **`_rd_joins(tail, head)`** returns `"F"` where `tail` is `("fence",)`, whatever `head` is; otherwise `"J1"`, `"J2"`, `"J3"` or `None`, by F9-D4:
+  - J1: `tail` is a list whose column is not `None`, and `head`'s indentation in columns is at least that column;
+  - J2: a fresh `_RdBlocks` stepped over `head` opens, as its outermost container, a list of `tail`'s kind;
+  - J3: `tail` is `("code",)` and `head` is indented four columns or more.
+- **`_rd_entry`** keeps each section's previous tail across parts and files. For a draft after that section's first, where `_rd_joins` returns J1, J2 or J3, it appends `b"\n<!-- -->\n"` before the `b"\n"` it already writes before the draft; where it returns `"F"`, it appends `b"<!-- -->\n"` instead. Once every file is read, for each section with drafts before the body's last section, where `_rd_joins(<its last draft's tail>, None)` is `"F"`, it appends `b"<!-- -->\n"` to that section's body, before the next section's blank line and heading. It counts no line.
+- **Exit codes and prints are unchanged**, save the reason word `nested`.
+
+- [ ] **Step 1: The failing cases: 2 new, 3 extended.** `F`, `H`, `S`, `SUP` and `V1`/`V2` are as below. A row's file is read alone, by its path; one repository may hold every row's file, at `specifications/PRD-<i>/release-notes.md`.
+  - A list `want` is the listing's version headings, by `_drafts_ok`.
+  - A tuple `want` is `_drafts_refused`'s `{"refused": "outline", "path": <its path>, "line": <line>, "reason": <reason>}`.
+  - A body is exact by `_drafts_body(..., index=1)`, with `sections` Fixes 1 unless noted.
+
+```python
+F = "`" * 3
+H = RD_TITLE + "\n# 1.0\n\n## Fixes\n\n"          # the next line is line 7
+S, SUP = _scope_line, RD_SUPERSEDED
+V1, V2 = ["1.0"], ["1.0", "2.0"]
+def R(line, reason):
+    return ("refused", line, reason)
+
+# NEW release_drafts_containers (F9-D1, F9-D2): the model's rules, TF's cases, CRLF, depth and the step guard.
+ROWS = [  # the review's 44 rule rows: (name, data, want)
+ # a list item's content column and its continuation
+ ("an item continues at its content column", H + "- a\n  # 2.0\n", V1),
+ ("and not one column short of it", H + "- a\n # 2.0\n", V2),
+ ("the marker's own indentation counts", H + " - a\n  # 2.0\n", V2),
+ ("an ordered marker's width counts", H + "10. a\n   # 2.0\n", V2),
+ ("four spaces after the marker are the item's", H + "-    a\n\n  # 2.0\n", V2),
+ ("five or more leave the content column at the marker's width plus one", H + "-     a\n  # 2.0\n", V1),
+ ("an empty item's content column is the marker's width plus one", H + "-   \n  # 2.0\n", V1),
+ ("an empty item ends at a blank line", H + "-\n\n  # 2.0\n", V2),
+ ("an item holding a block goes on past a blank line", H + "- a\n\n  # 2.0\n", V1),
+ # what opens a list item
+ ("a marker needs a space, a tab or the line's end after it", H + "-a\n  # 2.0\n", V2),
+ ("an ordered marker holds at most nine digits", H + "1234567890. " + S("PRD-1"), V1),
+ ("nine digits open an item", H + "123456789. " + S("PRD-1"), R(7, "nested")),
+ ("an ordered item interrupting a paragraph is numbered 1", H + "a\n2. b\n   # 2.0\n", V2),
+ ("one numbered 1 interrupts it", H + "a\n1. b\n   # 2.0\n", V1),
+ ("an empty item interrupts no paragraph", H + "a\n*\n  # 2.0\n", V2),
+ ("a marker four columns in opens no item", H + "    - " + S("PRD-1"), V1),
+ ("a thematic break is no list item", H + "* * *\n  # 2.0\n", V2),
+ # lazy continuation
+ ("a lazy line continues the paragraph and closes nothing", H + "- a\nlazy\n  # 2.0\n", V1),
+ ("no lazy line where the leaf is no paragraph", H + "- " + F + "\nx\n  # 2.0\n", V2),
+ ("a whole tag alone on a lazy line opens no block", H + "> a\n<custom>\n# 2.0\n", V2),
+ ("a setext underline on a lazy line is the paragraph's text", H + "> a\n===\n<custom>\n# 2.0\n", V2),
+ # block quotes
+ ("a quote's > takes one space after it", H + S("PRD-1") + ">    <!-- a note\n> -->\n", R(8, "comment")),
+ ("and one only", H + S("PRD-1") + ">     <!-- a note\n", V1),
+ ("a continuing quote's > takes one space too", H + S("PRD-1") + "> a\n>\n>    <!-- a note\n> -->\n", R(10, "comment")),
+ ("a > four columns in opens no quote", H + S("PRD-1") + "    > <!-- a note\n", V1),
+ ("a > four columns in continues no quote", H + S("PRD-1") + "> <div>\n    > # x\n", V1),
+ # tabs
+ ("a tab is four columns: indented code", H + "\t# 2.0\n", V1),
+ ("a tab after a bullet is the item's padding", H + S("PRD-1") + "-\t<!-- a note\n", R(8, "comment")),
+ ("two tabs after a bullet leave indented code", H + S("PRD-1") + "-\t\t<!-- a note\n", V1),
+ ("a tab after > gives one column to the quote", H + S("PRD-1") + ">\t<!-- a note\n", R(8, "comment")),
+ ("two tabs after > leave indented code", H + S("PRD-1") + ">\t\t<!-- a note\n", V1),
+ ("a tab stop is every four columns", H + "-\ta\n  # 2.0\n", V2),
+ ("a tab the quote's > takes one column of leaves two", H + S("PRD-1") + ">\t   <!-- a note\n", V1),
+ ("and one more space after it still opens a block", H + S("PRD-1") + ">\t <!-- a note\n", R(8, "comment")),
+ ("a tab after a quote's space runs to the next stop of four", H + S("PRD-1") + "> \t<!-- a note\n", R(8, "comment")),
+ # leaves
+ ("a fence closes on its own character", H + F + "\n~~~\n# 2.0\n" + F + "\n", V1),
+ ("a fence's closing line sits past at most three columns", H + F + "\n    " + F + "\n# 2.0\n" + F + "\n", V1),
+ ("a backtick fence's info string holds no backtick", H + F + " a`b\n# 2.0\n", V2),
+ ("a fence four columns in opens none", H + "    " + F + "\n# 2.0\n", V2),
+ ("a heading four columns in is none", H + "    # 2.0\n", V1),
+ ("a raw HTML block four columns in is none", H + "    <div>\n# 2.0\n", V2),
+ ("indented code interrupts no paragraph", H + "a\n    b\n<custom>\n# 2.0\n", V2),
+ ("indented code is no paragraph", H + "    a\n<custom>\n# 2.0\n", R(8, "html")),
+ ("a setext underline ends its paragraph", H + "a\n===\n<custom>\n# 2.0\n", R(9, "html")),
+]
+ROWS += [  # the blank-line rule's quote index: the two survivors of the 44, and the outermost quote's index
+ ("a blank line ends a block quote", H + S("PRD-1") + "> <pre>\n\n> </pre>\n", R(8, "html")),      # b3: read
+ ("a quote closed earlier leaves no mark on a blank line", H + S("PRD-1") + "> q\n- a\n\n  # 2.0\n", V1),  # b3: V2
+ ("an inner quote's end leaves the outer one's index", H + S("PRD-1") + "> > a\n> <pre>\n\n> </pre>\n", R(9, "html")),  # b3: read
+ ("c6", H + "1. item\n2.\n<br>\n# 2.0\n", R(9, "html")),                    # TF's c6; b3: read, V2
+ ("c7", H + "- <div>\n  # A note\n\n## Fixes\n", R(7, "html")),             # TF's c7; b3: read
+ ("10,000 block quotes on one line", H + S("PRD-1") + "> " * 10000 + "x\n", V1),   # no recursion
+]
+READ = [  # (name, data, body): listing V1, body exact, Fixes 1
+ ("c1", H + "- " + F + "\n  # 2.0\n  " + F + "\n",                                    # b3: version-text at 9
+  "## Fixes\n\n- " + F + "\n  # 2.0\n  " + F + "\n"),
+ ("c2", H + "- " + F + "sh\n  ls\n  " + F + "\n",                                     # b3: fence at 9
+  "## Fixes\n\n- " + F + "sh\n  ls\n  " + F + "\n"),
+ ("c4", H + "- item\n\n  " + F + "\n  x\n" + F + "\n# 2.0\n" + F + "\n",                # b3: version-text at 13
+  "## Fixes\n\n- item\n\n  " + F + "\n  x\n" + F + "\n# 2.0\n" + F + "\n"),
+ ("c8", H + S("PRD-1") + "- a\n  ## Fixes\n\n  #### Deep\n> # 2.0\n",                  # b3: level at 11
+  "## Fixes\n\n- a\n  ## Fixes\n\n  #### Deep\n> # 2.0\n"),
+ ("a fence open at the file's end in an item", H + S("PRD-1") + "- a\n  " + F + "\n  x\n",   # b3: fence at 9
+  "## Fixes\n\n- a\n  " + F + "\n  x\n"),
+ ("a tab item and a lazy quote line", H + S("PRD-1") + "-\ta\n\n\tb\n> a\nlazy\n",
+  "## Fixes\n\n-\ta\n\n\tb\n> a\nlazy\n"),
+ ("CRLF", H + S("PRD-1") + "- " + F + "sh\r\n  # 2.0\r\n  " + F + "\r\n> <!-- a note -->\r\n",  # b3: version-text at 10
+  "## Fixes\n\n- " + F + "sh\r\n  # 2.0\r\n  " + F + "\r\n> <!-- a note -->\r\n"),
+]
+C3 = H + "- item\n  " + F + "\n# 2.0\n\n## Fixes\n\nb\n"                                # TF's c3; b3: fence at 8
+#   listing V2; index 1 body "## Fixes\n\n- item\n  " + F + "\n"; index 2 body "## Fixes\n\nb\n".
+C5 = (RD_TITLE + "\n# 1.0\n\n## Feature updates\n\n" + S("PRD-1") + "- " + F + "sh\n  ls\n  " + F
+      + "\n\n## Fixes\n\n" + SUP + "old\n" + S("PRD-2") + "Fixed b.\n\n" + F + "\nc\n" + F + "\n"
+      + S("PRD-3") + "- " + F + "sh\n  ls\n  " + F + "\n")
+#   TF's c5: batch 3 reads it as one Feature updates draft, ## Fixes, the marker, "old" and two scope comments
+#   inside it. Now: listing V1; sections Feature updates 1, Fixes 2; body
+#   "## Feature updates\n\n- " + F + "sh\n  ls\n  " + F + "\n\n## Fixes\n\nFixed b.\n\n" + F + "\nc\n" + F
+#   + "\n\n- " + F + "sh\n  ls\n  " + F + "\n"
+GUARD = ["- + " * 2000 + "x", "- + " * 1000 + "x\n" + "\n" * 20000,
+         "> " * 100000 + "x\n" + "x\n" * 100000, "- " * 2000 + "x\n" + " " * 4000 + "y"]
+#   the step guard: for each text, a fresh _RdBlocks() stepped over text.split("\n") (n from 1); after each line,
+#   its steps so far at most 32 * len(text), the whole text's length. Steps: one per line; one per open container
+#   a line that is not blank tries to continue, the first it fails included; one more on a blank line; one per
+#   pass of the block-start loop; one per character each cursor scan reads, the one it stops at included; and one
+#   per character a line's text is copied out. The prototype gives 1.00, 3.50, 1.50 and 1.50 steps per byte; a
+#   blank-line stack walk gives 3,335.89 on the second, a slice per marker 2,001.75 on the first (and 170.32 on
+#   the second), and a cursor that rescans per container 1,002.13 on the fourth. Checked after each line, a form
+#   past the bound fails at the line that crosses it: the walk at line 192 of the second, the slice at line 1 of
+#   the first, and the rescan at line 2 of the fourth.
+
+# NEW release_drafts_separator (F9-D4): one file each, each draft after its own scope comment (PRD-1, PRD-2, ...
+# in order), a draft opening with SUP taking none; body exact by _drafts_body, Fixes the live drafts' count.
+SEP = "\n<!-- -->\n"   # with the "\n" before each draft: a blank line, <!-- -->, a blank line
+FSEP = "<!-- -->\n"   # after a draft whose fence its list item leaves open: <!-- --> directly, then a blank line
+WRITTEN = [  # (drafts, the body after "## Fixes\n\n")
+ (["- Fixed a.\n", "  more\n"], "- Fixed a.\n" + SEP + "\n  more\n"),                        # J1
+ (["- a\n  " + F + "\n  code\n", "  text\n"], "- a\n  " + F + "\n  code\n" + FSEP + "\n  text\n"),  # a fence open
+ (["- a\n  " + F + "\n  code\n", "Fixed b.\n"], "- a\n  " + F + "\n  code\n" + FSEP + "\nFixed b.\n"),  # whatever follows
+ (["- a\n  - b\n    " + F + "\n    code\n", "- c\n"], "- a\n  - b\n    " + F + "\n    code\n" + FSEP + "\n- c\n"),
+ (["- a\n  " + F + "\n  code\n\n\n", "Fixed b.\n"], "- a\n  " + F + "\n  code\n\n\n" + FSEP + "\nFixed b.\n"),  # its blank lines
+ (["- a\n  " + F + "sh\n  ls\n\n", SUP + "old\n", "Fixed b.\n"], "- a\n  " + F + "sh\n  ls\n\n" + FSEP + "\nFixed b.\n"),
+ (["- a\n  1. b\n", "- c\n"], "- a\n  1. b\n" + SEP + "\n- c\n"),                           # J2: the outermost list's kind
+ (["- Fixed a.\n", SUP + "old\n", "  new, indented\n"], "- Fixed a.\n" + SEP + "\n  new, indented\n"),  # across a note
+ (["- a\n\n      code\n", "    x\n"], "- a\n\n      code\n" + SEP + "\n    x\n"),              # J1
+ (["1. a\n2. b\n", "1. c\n"], "1. a\n2. b\n" + SEP + "\n1. c\n"),                             # J2
+ (["-\n", "- b\n"], "-\n" + SEP + "\n- b\n"),                                                # J2 after an empty item
+ (["- a\n", " - b\n"], "- a\n" + SEP + "\n - b\n"),                                          # J2, marker indented
+ (["    code a\n", "\tcode b\n"], "    code a\n" + SEP + "\n\tcode b\n"),                     # J3
+ (["- a\n", "- b\n", "- c\n"], "- a\n" + SEP + "\n- b\n" + SEP + "\n- c\n"),
+ (["- Fixed a.\r\n", "  more\r\n"], "- Fixed a.\r\n" + SEP + "\n  more\r\n"),                  # CRLF
+ (["- a\n* b\n", "* c\n"], "- a\n* b\n" + SEP + "\n* c\n"),                                   # the outermost open list's kind
+ (["Fixed a.\n\n- b\n", "  more\n"], "Fixed a.\n\n- b\n" + SEP + "\n  more\n"),
+]
+NONE = [  # joined by "\n" alone: the body after "## Fixes\n\n" is "\n".join(drafts)
+ ["- a\n", "* b\n"], ["1. a\n", "1) b\n"], ["- a\n", "1. b\n"], ["1. a\n", "  b\n"], ["> - a\n", "  b\n"],
+ ["-\n", "  b\n"], ["- a\n- b\n", "Fixed c.\n"], ["    code a\n", "Fixed c.\n"], ["Fixed a.\n", "    code b\n"],
+ ["- a\n", "### T\n"], ["- a\n", "- - -\n"], ["- a\n* b\n", "- c\n"], ["    code a\n", "   text\n"],
+ ["- a\n  1. b\n", "1. c\n"],                    # not the nested list's kind
+ [">     code a\n", "    code b\n"],               # indented code inside a block quote is no code tail
+ ["- > " + F + "\n  > code\n", "Fixed b.\n"],      # a fence inside a block quote: the blank line ends the quote
+ ["- a\n  " + F + "\n  code\n"],                  # a fence open in the body's last draft: nothing follows it
+]
+FX = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n  " + F + "\n  code\n\n## Fixes\n\n"
+      + S("PRD-2") + "Fixed b.\n")
+#   Breaking changes 1, Fixes 1; body "## Breaking changes\n\n- a\n  " + F + "\n  code\n\n" + FSEP
+#   + "\n## Fixes\n\nFixed b.\n": the separator before the next section's heading too.
+XA = H + S("PRD-1") + "- Fixed a.\n"
+XB = "# Release notes — PRD-2 slug\n\n# 1.0\n\n## Fixes\n\n" + S("PRD-2") + "  Fixed b, indented.\n"
+#   [RD_A, RD_B]: Fixes 2, body "## Fixes\n\n- Fixed a.\n" + SEP + "\n  Fixed b, indented.\n";
+#   [RD_B, RD_A]: Fixes 2, body "## Fixes\n\n  Fixed b, indented.\n\n- Fixed a.\n".
+PERV = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed.\n\n# 2.0\n\n## Fixes\n\n" + S("PRD-1") + "- a\n"
+        + S("PRD-2") + "  b\n")
+#   index 1 body "## Fixes\n\nFixed.\n"; index 2 body "## Fixes\n\n- a\n" + SEP + "\n  b\n".
+OTHER = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n\n## Fixes\n\n" + S("PRD-2") + "  b\n")
+#   Breaking changes 1, Fixes 1; body "## Breaking changes\n\n- a\n\n## Fixes\n\n  b\n".
+YA = H + S("PRD-1") + "- Fixed a.\n\n## Breaking changes\n\n" + S("PRD-2") + "Gone.\n"
+YB = "# Release notes — PRD-2 slug\n\n# 1.0\n\n## Fixes\n\n" + S("PRD-3") + "  Fixed c, indented.\n"
+#   [RD_A, RD_B]: each section's own tail. Breaking changes 1, Fixes 2; body
+#   "## Breaking changes\n\nGone.\n\n## Fixes\n\n- Fixed a.\n" + SEP + "\n  Fixed c, indented.\n".
+
+# EXTENDED release_drafts_outline_refused: four rows join its loop (path RD_A)
+NESTED = [
+ (H + S("PRD-1") + "- a\n  " + S("PRD-2") + "  b\n", 9, "nested"),
+ (H + S("PRD-1") + "> " + SUP + "> old\n", 8, "nested"),
+ (H + "- " + S("PRD-1") + "x\n", 7, "nested"),
+ (H + "1. <!-- release-note scope: PRD-1 2026-12-01\n   stage: dev\n   -->\n", 7, "nested"),
+]
+# _eq(seen, set(OUTLINE_REASONS)) now holds eight words; DW's tuple pin stands, now with "nested".
+
+# EXTENDED release_drafts_html_comment: refused "comment"
+COMMENT = [
+ (H + S("PRD-1") + "- a\n  <!-- a note\n  -->\n", 9),            # closed inside its item: the accepted over-refusal
+ (H + S("PRD-1") + "1.  a\n\n    <!-- a note\n    -->\n", 10),  # b3: read
+ (H + S("PRD-1") + "> <!-- a note\n> -->\n", 8),                # b3: read
+]
+# read: H + S("PRD-1") + "- a <!-- after text -->\n- <!-- a note -->\n"
+#   -> body "## Fixes\n\n- a <!-- after text -->\n- <!-- a note -->\n"
+
+# EXTENDED release_drafts_html_block: refused "html"
+HTML = [
+ (H + S("PRD-1") + "- <div>\n  # 2.0\n", 8),
+ (H + S("PRD-1") + "> <div>\n> " + S("PRD-2"), 8),
+ (H + S("PRD-1") + "> <pre>\n> x\n", 8),                          # type 1 open at the file's end in a quote
+ (H + S("PRD-1") + "- <script>\n  x\n" + S("PRD-2") + "Fixed b.\n", 8),   # ended by its item
+ (H + S("PRD-1") + "> <textarea>\n\nFixed b.\n", 8),              # ended by the quote's end
+]
+# read: H + S("PRD-1") + "- <details>\n  <summary>x</summary>\n\n  body\n  </details>\n"
+#   -> body "## Fixes\n\n- <details>\n  <summary>x</summary>\n\n  body\n  </details>\n"
+# read: H + S("PRD-1") + "> <pre>\n> x\n> </pre>\n" -> body "## Fixes\n\n> <pre>\n> x\n> </pre>\n"
+```
+
+  Run: FAIL on the two new cases, and on the new rows of the three extended ones.
+- [ ] **Step 2: Implement** F9-D6, DW:202 and DW:659. **Run:** expect `selftest: 309 passed`: 307 after Tasks 4.4 and 4.4b, plus 2. Where F8-D3's stop fires, expect 298: 296 plus 2.
+- [ ] **Step 3: The readers' run (F9-D7), at review time, by the task's reviewer, with nothing committed.**
+  - **The harness.** It sits at `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/`, which is gitignored and never committed.
+    - It was copied there when F9 was inserted into the design and the plan (2026-12-13), not at this task's dispatch, since a reboot clears the drafting probe's scratchpad. Each file keeps its name and its path under its source directory:
+      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocd/` to `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/`: `cm.py`, `outline.py`, `bl.py`, `oracle_check.py`, `rows_run.py`, `task_fx3.py`, `draft_v3.txt` (whose fixture block `task_fx3.py` reads), `sep_check3.py`, `nostrip.py`, `three2.py`, `cmjs_three.py`, `fuzz2.py` (which `refusal_check2.py` reads), `fuzz3.py`, `cmjs_check3.py`, `refusal_check2.py`, `ordinary.py`, `selftest_mut2.py`, `selftest_base.py`, `mut3.py`, `timing4.py`, `timing5.py`, `timing6.py`, `guard3.py`, `guard3b.py`, `gmut/walk/cm.py`, `gmut/slice/cm.py`, `gmut/rescan/cm.py`, `cm3/cmjs.py`, `cm3/cmjs.js`, `cm3/cmsig.js`, `cm3/cmsig_ns.js`, `timing7.py`, `t_sections.py`, `t_pairs.py`, `t_slowest.py`, `v2run.py`, `v2proto/cm.py`, `v2proto/outline.py`, `v2proto/bl.py`, `v3ncrun.py`, `v3nocarry/cm.py`, `v3nocarry/outline.py`, `v3nocarry/bl.py`, and every file of `out4/`, the results Part 5 cites;
+      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocr/` to the same directory: `rows.py` and `rq.py`.
+    - One `sed` over the copies, save `draft_v3.txt`, which stays the draft byte for byte, then rewrote `/tmp/claude-1000/s/169491817995/scratchpad/ocd` and `/tmp/claude-1000/s/169491817995/scratchpad/ocr` to that directory's absolute path, `/tmp/claude-1000/s/169491817995/scratchpad/fw3/oracle` to `<oc-oracle>/readers/py`, and `/tmp/claude-1000/s/169491817995/scratchpad/cmjs/node_modules/commonmark` to `<oc-oracle>/readers/js/node_modules/commonmark`.
+    - For the shipped code, `outline.py` is replaced by an adapter that imports the worktree's `backlog-lines.py` by path (`importlib.util.spec_from_file_location`). It exposes `rd_outline`, `rd_drafts`, `joins` and `rd_entry` over `_rd_outline`, `_rd_drafts`, `_rd_joins` and `_rd_entry`, and rebuilds the trace (each draft's first line in the body) from `_rd_drafts`' yields. `cm.py` is replaced the same way, by one that exposes `Model` over `_RdBlocks`, its `steps`, `step` and `tail()`.
+  - **The readers**, under `oc-oracle/readers/`, copied there with the harness from the drafting probe's installs, which these commands make:
+    - `python3 -m pip install --no-deps --target <oc-oracle>/readers/py markdown-it-py==4.3.0 mdurl==0.1.2`;
+    - pandoc 3.12.1, from its release archive, on `PATH`;
+    - `npm install --prefix <oc-oracle>/readers/js --ignore-scripts commonmark@0.31.2`, with node from nvm (`export NVM_DIR="$HOME/.config/nvm"; . "$NVM_DIR/nvm.sh"`).
+
+    Every Python run uses `python3 -I -B`, with each directory put on `sys.path` by absolute path.
+  - **The runs**, each on fresh seeds, with their figures in the report:
+    - `three2.py <seed> 20000` and `cmjs_three.py <seed> 20000`, two seeds: every accepted body agrees with all three readers, save a divergence where the other reader or commonmark.js agrees with the model (M1, pandoc's lone tag); commonmark.js differs on none.
+    - `sep_check3.py`: every separator row exact, and each draft rendering on the page as in its file in both readers, no trailing whitespace stripped.
+    - `fuzz3.py` and `cmjs_check3.py <seed> 20000 lines | drafts | nocont`, two seeds for each of `lines` and `drafts` and one for `nocont`, comparing with no code block's or HTML block's trailing whitespace stripped (`nostrip.py`; `STRIP=1` restores revision 2's comparison):
+      - 0 divergences from markdown-it-py outside the M0 to M3 shapes;
+      - 0 body problems outside them;
+      - per-draft render equality with the separator: 0 unequal in commonmark.js, and in markdown-it-py only in flagged departure shapes;
+      - the detection cross-check, at every draft whose separator is not a fence tail's: 0 disagreements;
+      - on `nocont`, every body batch 3's once its separator lines are removed, and no fence tail.
+    - `refusal_check2.py <seed> 40000`: each refusal of `fence`, `comment`, `html` and `nested` confirmed by markdown-it-py at the line named, save in a departure shape that commonmark.js confirms.
+    - `ordinary.py <seed> 3000`: 0 refusals, 0 divergences, 0 separators.
+    - `timing7.py`, with `timing4.py` and `timing5.py` for the absolute figures: batch 3 run beside each shape, and each shape's time at twice its input at most 2.5 times its time at the input, the runs at the two sizes interleaved, best of five each. A shape over 2.5 is run again at its input, twice it and four times it, interleaved, batch 3 beside it, and fails only where both doublings cost more than 2.5 times: a quadratic step costs about 4 times at each, and the machine's load moved a single doubling to 3.07 in F9 and 3.03 in batch 3 alike (Part 5). No figure is held to Part 5's seconds, which move with the load.
+    - `guard3.py` and `guard3b.py`: the guard's four texts within 32 steps per byte on the shipped model, and each of the three quadratic forms failing at least one of them.
+- [ ] **Step 4: The mutant pass, at review time, against the same harness.** `mut3.py`'s 81 mutants, re-derived for BL's names: the first review's 41 rule mutants; 13 of the blank-line rule, the quote index, the tail and J1 to J3; the re-review's 17 of the quote index, the cursor's cached run, the tail and the joins; and 10 of the fence tail. Each is applied to a copy of BL, and the `release_drafts` and `release_page` cases are run.
+  - Expected: every mutant killed, save the nine equivalents the prototype's pass names (Part 5): indented code that does not continue on a blank line; the second indentation guard in the list-marker test; the cursor's cached run reused before its start; a list that closes with its item; the separator tested before a section's first draft too; the tail taken at blank lines too; a superseded note's tail; the fence tail at the top level too; and blank lines carried past a marker.
+  - Name any other survivor, and add a row that kills it or say why it is equivalent.
+- [ ] **Step 5: Traces (T-O):**
+  - **T-O1:** `/docs-write` on a `release` unit whose drafts file holds a scope comment inside a bullet (`- a`, then `  <!-- release-note scope: PRD-2 2026-12-01 -->`).
+    - Unit test 9's program (DW:202) admits the print, `"reason": "nested"`, and the run gives `DOCS_WRITE_RELEASE_SHAPE: <id>'s drafts at <path> are outside release-notes' outline at line <n> (nested) — correct that file in the specs repository, and run again.` (DW:223).
+    - `--next` passes over the unit with that reason.
+  - **T-O2:** a `release` unit whose version's drafts lie in two PRD folders' files. The first's last draft is `- Fixed a.`, and the second's first draft is `  Fixed b, indented.`.
+    - Phase 5's body holds `- Fixed a.`, a blank line, `<!-- -->`, a blank line and `  Fixed b, indented.`.
+    - `release-page` writes it, the page test holds it byte for byte, and the report names no review.
+    - With the files in the other path order, the body holds no separator.
+- [ ] **Step 6: Gates. Step 7: Commit:** `feat(doc-d-g1): release-drafts reads list items and block quotes as CommonMark does, and keeps two drafts apart on a page where they would run together`.
+
 ### Task 4.8: Pages, rules and sweep, batch 4 [mechanical]
 
 **Files:**
@@ -2045,10 +2362,36 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
 - the dated lines under S2's Goal 3 (F7-D6's text), S2-D3, S2's Q1 and its non-goal, and S2's Goal 4.
 - the sites Task 4.4's review (its Minor 5) found no task named: the `/docs-verify` page :40 ("hold at least one step", false once a walkthrough may hold none), `docs/reference/docs-evidence.md`:92 (the attestations block), DC:1337 ("at least one step, since `walk-new` takes 1 to 200" — re-read: true of `/docs-capture`'s own walkthroughs, or reworded), and `.claude/rules/docs-workflows-backlog.md`:15's list of what `--selftest` reads (the attestations' cases as an item, beside this task's added sentence). *(Amended 2026-12-12 by the controller, after Task 4.4's review.)*
 - `docs/reference/agents.md`:25, WC:3's mirror: its `walkthrough-composer` row's "maps each claim or line to its steps, or why none can" gains the class, for `/docs-verify`, and, in `extend`, the attestation entry that states the claim, as WC:3's *Exact copy* After says (the *Sweeps* row "what a `coverage` entry carries"); and the R-n notes on the `/docs-verify` page's pairs, its :114, :145 and :188 ways out among them, and on `docs/docs-workflow.md`:217's (*Exact copy*, F8): a precondition that cannot stand beside the walkthrough's others, in either mode, takes the edit-or-verify way out, and adding it to `preconditions:` stays for one a walkthrough being extended can hold beside its others. *(Amended 2026-12-12 by the controller's rulings on Task 4.5's review, its Minor 5 and its I1, and on its re-review 1, its Minor 1.)*
+- RNT §1: the levels paragraph (:22–32) gains one sentence, and :122's last sentence is replaced (*Exact copy*, F9). `docs/reference/references.md`:29 is re-read and left as it is.
+- `commands/docs-audit.md`:160's clause (*Exact copy*, F9).
+- the `/docs-write` page: *Outputs*' release-page bullet (:115), the `DOCS_WRITE_RELEASE_SHAPE` gloss (:129), and *Limits*' :183 bullet, deleted (*Exact copy*, F9).
 
-- [ ] **Step 1: The sweep**, batch 4's rows in *Sweeps* — the five subject rows and F8's phrase rows, each count re-taken before the edit against the row's figure — and the probe. **Step 2: Edits; after counts; sizes. Step 3: Gates. Step 4: Commit:** `docs(doc-d-g1): batch 4 on the pages and in the rules — a step retargeted or removed, a claim attested`; on the stop form, `docs(doc-d-g1): batch 4 on the pages and in the rules — a step retargeted or removed`. **Step 5: The mermaid gate**, on that commit.
+- [ ] **Step 1: The sweep**, batch 4's rows in *Sweeps* — the five subject rows, F8's phrase rows and F9's two rows, each count re-taken before the edit against the row's figure — and the probe. F9's second row's sites, each with its After or "stays true", at `cf8d07c8b`:
+  - **`drafts' bytes`, 22 hits.** Every one stays true. The separator is the program's line, as batch 3's `## <name>` headings and blank lines are, and no draft's word changes. A site that names a draft's words, or says no agent writes one, holds as it did.
+    - `.claude/rules/docs-workflows-backlog-map.md`:20 ("the page: frontmatter, markers and the drafts' bytes");
+    - `.claude/rules/docs-workflows-backlog.md`:15 ("writes a release page from its drafts' bytes");
+    - docs-audit.md:97, `docs-brand.md`:55 and `docs-init.md`:57 ("whose body is its drafts' bytes, held byte for byte, so no review runs on it");
+    - DW:14 and DW:73 ("writes from its drafts' bytes");
+    - DW:466 ("whose body is its drafts' bytes, and no agent writes a word of it");
+    - DW:606 ("its body, the drafts' bytes");
+    - DW:659 ("the page is its drafts' bytes and its frontmatter a program's"). It stays, and its "elsewhere" list gains the separator (*Exact copy*, F9; Task 4.7b);
+    - DW:669, twice, and DW:778 (the review line, verbatim with DW:669's);
+    - the `/docs-write` page :105 and `docs/docs-workflow.md`:120 ("its body is its drafts' bytes, so a style violation is asked about");
+    - `references/docs-iteration/unit-brief.md`:226;
+    - `references/gate-ledger.md`:188;
+    - BL:18121, `case_release_drafts_bytes_exact`'s docstring, since its drafts join nothing;
+    - CHANGELOG :39, :50, :55 and :59, history.
+  - **`a blank line before each`, 4 hits, all BL:**
+    - :783 is extended by Task 4.7b, and the string stays;
+    - of :7319's two, the drafts' one is extended by Task 4.7b and the sections' one ("a blank line before each but the first") stays;
+    - :18016, `case_release_drafts_body_sections`' docstring, stays true, since its drafts join nothing.
+  - **`byte for byte`, where it names the release page or its body:**
+    - the page :115 is extended (*Exact copy*, F9);
+    - DW:606 ("the page is byte for byte what the program wrote"), DW:669, DW:878, the page :107 and `unit-brief.md`:249 stay true, since each holds the page to what `release-page` wrote;
+    - BL:783's "each draft's lines byte for byte" stays inside its After.
+- [ ] **Step 2: Edits; after counts; sizes. Step 2b: Trace T-O3:** `/docs-audit` Phase 2.5 step 4 on a drafts file whose bullet holds a fenced sample with `  # 2.0`: no entry for `2.0` (docs-audit.md:160, as edited). **Step 3: Gates. Step 4: Commit:** `docs(doc-d-g1): batch 4 on the pages and in the rules — a step retargeted or removed, a claim attested, list items read in the drafts' outline`; on the stop form, `docs(doc-d-g1): batch 4 on the pages and in the rules — a step retargeted or removed, list items read in the drafts' outline`. **Step 5: The mermaid gate**, on that commit.
 
-**Where F8-D3's stop fires:** only the F7 rows, the `/docs-verify` page's F7 pairs (:117, :120, :129, :145, :191) and `docs/docs-workflow.md`:217's, BKR:21's F7 clause, BKM:21's F7 verbs in its arrow form, as on the F8 form, batch 4's BKR:15 sentence without its F8 addition, and F7's dated lines; the family map stays, and no `workflows-core` file is edited.
+**Where F8-D3's stop fires:** only the F7 rows, the `/docs-verify` page's F7 pairs (:117, :120, :129, :145, :191) and `docs/docs-workflow.md`:217's, BKR:21's F7 clause, BKM:21's F7 verbs in its arrow form, as on the F8 form, batch 4's BKR:15 sentence without its F8 addition, and F7's dated lines; F9's rows, edits and T-O3 stand as on the F8 form; the family map stays, and no `workflows-core` file is edited.
 
 ### Task 4.9: Release, batch 4 [mechanical]
 
@@ -2057,12 +2400,13 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
   - each attested claim's record;
   - MD7 and MD8(a) to MD8(c);
   - the design's *Risks* for F7 and F8;
+  - OUTLINE-CONTAINERS fixed (F9): its *Fixed* item, and no known limit (*Exact copy*, F9);
   - Task 4.1's results.
 
-  **Where F8-D3's stop fires**, it names MD7, the design's *Risks* for F7 and Task 4.1's results, F8's stop among them: `verified` asserts what it did, no claim is attested, and MD8 and F8's risks are not this release's.
-- [ ] **Step 3: The coupling bullets** (*Exact copy*, *Coupling*: batch 4's two-plugin bullet, then its machine bullet; on the stop form the machine bullet alone, in its stop form). Measure the coupling file with them, then take *Batch 4's coupling rotation*, on either form, every figure re-measured — the second move with it where the first leaves the file over 20,000.
-- [ ] **Step 4: TF:** delete STEP-RETARGET and UNWALKABLE-CLAIMS; the sentence. **Where F8-D3's stop fires**, UNWALKABLE-CLAIMS stays, gaining the measurement's results. **To-test:** the design's check 4, its rename rate unmeasured (R23); **where F8-D3's stop fires**, the check is its first half alone, a walk that retargets a renamed control and removes a gone one. **Feature-gaps:** the version.
-- [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed, a claim attested`, naming `workflows-core <W4>` beside it on the F8 form; on the stop form, `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed`, naming no `workflows-core`. Its body carries Task 4.1's results.
+  **Where F8-D3's stop fires**, it names MD7, the design's *Risks* for F7, OUTLINE-CONTAINERS fixed (F9) and Task 4.1's results, F8's stop among them: `verified` asserts what it did, no claim is attested, and MD8 and F8's risks are not this release's.
+- [ ] **Step 3: The coupling bullets** (*Exact copy*, *Coupling*: batch 4's two-plugin bullet, then its machine bullet; on the stop form the machine bullet alone, in its stop form). The machine bullet carries F9's clause on both forms (*Coupling*). Measure the coupling file with them, then take *Batch 4's coupling rotation*, on either form, every figure re-measured — the second move with it where the first leaves the file over 20,000.
+- [ ] **Step 4: TF:** delete STEP-RETARGET, UNWALKABLE-CLAIMS and OUTLINE-CONTAINERS (TF:276–280 at `cf8d07c8b`); batch 4's sentence, its entries naming all three; batch 3's sentence's OUTLINE-CONTAINERS clause re-aimed (*Exact copy*, F9). **Where F8-D3's stop fires**, UNWALKABLE-CLAIMS stays, gaining the measurement's results, and batch 4's sentence names STEP-RETARGET and OUTLINE-CONTAINERS. **To-test:** the design's checks 4 and 5, check 4's rename rate unmeasured (R23); **where F8-D3's stop fires**, check 4 is its first half alone, a walk that retargets a renamed control and removes a gone one, and check 5 stands. **Feature-gaps:** the version.
+- [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed, a claim attested, list items read in the drafts' outline`, naming `workflows-core <W4>` beside it on the F8 form; on the stop form, `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed, list items read in the drafts' outline`, naming no `workflows-core`. Its body carries Task 4.1's results.
 
 ### Task 4.10: Close, batch 4 [security-sensitive]
 
@@ -2071,27 +2415,41 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
   - EC §4's examples are each `ok` under `walk-check`.
   - The class set is equal in WC, DV's return test and EC (`command grep -F` on each word).
   - **`class` stays out of `capture`** (R-B1): `command grep -F` finds WC's *Output* sentence `**A coverage entry in \`capture\` holds no \`class\`**`, and `command grep -c 'return k == {"uncoverable"} and line(x\["uncoverable"\], False)' plugins/docs-workflows/commands/docs-capture.md` prints 2, as at `b84085578` (DC:1436, DC:1655).
-- [ ] **Step 2: No regression.** Every earlier batch's traces. sp2's T-U1 and T-E1. sp3's capture to `/docs-verify` (T-V1). **T-T15** (R-B1): a `/docs-capture` run whose account holds a line no step expresses, by the edited composer, passes DC's return test unchanged, its coverage entry holding no `class`; and its negative leg (the amendment review's M7): a capture return whose coverage entry holds a `class` is refused as unusable by DC:1436 and DC:1655. T-T13 and T-T14 again (R-B7, R-B4).
+  - The outline's reason words agree. `release_drafts_outline_refused` pins `OUTLINE_REASONS` to DW:202's tuple, and `command grep -c '"html", "nested")' plugins/docs-workflows/scripts/backlog-lines.py plugins/docs-workflows/commands/docs-write.md` prints 1 for each file. ``command grep -cF '`nested`' plugins/docs-workflows/references/release-note-types.md`` prints at least 1. The `/docs-write` page names no reason word, before or after.
+  - `command grep -c 'The outline models no list item or block quote' plugins/docs-workflows/references/release-note-types.md` prints 0.
+  - `command grep -rn -e _rd_para -e RN_MARKERS_RE -e RN_INDENTED_RE plugins/` prints nothing.
+- [ ] **Step 2: No regression.** Every earlier batch's traces. sp2's T-U1 and T-E1. sp3's capture to `/docs-verify` (T-V1). **T-T15** (R-B1): a `/docs-capture` run whose account holds a line no step expresses, by the edited composer, passes DC's return test unchanged, its coverage entry holding no `class`; and its negative leg (the amendment review's M7): a capture return whose coverage entry holds a `class` is refused as unusable by DC:1436 and DC:1655. T-T13 and T-T14 again (R-B7, R-B4). T-O1 to T-O3. Every earlier T-W trace is re-run: where one's drafts hold a list item or a block quote, or two drafts that would join, its outcome is re-derived under F9, and the report names it.
 - [ ] **Step 3: Fail-closed.**
   - A recorded `attested` result whose basis is blank is not counted.
   - A `gone` on a step whose target is a digest-shaped string is refused.
   - `walk-restore` with a blob outside `OBJECT_ID` is exit 2.
   - A composer return with an unknown class word is unusable.
+  - A scope comment inside a list item is refused `nested`, and never read as a draft boundary.
+  - `- <script>` ended by its item is refused `html`.
+  - A file opening 10,000 block quotes on one line is read with no recursion error.
+  - The step guard's four texts each stay within 32 steps per byte.
+  - A draft that leaves a fence open in a list item is followed directly by `<!-- -->`, its blank lines kept.
 - [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list.**
 - [ ] **Step 6: The PR text:**
   - MD7 and MD8;
   - R15's departure from F7-D2's signature, and `walk-restore`'s `--was`, a departure from F7-D5's (R16; M7);
   - F8-D3's measurement as run: R18 (classes from the reasons; the worktree composer dispatched by a `general-purpose` Opus agent, and that limit), R19 (the rate's denominator), R20 (the three named products, the round robin and the halves), and the second reader, a fresh Opus reviewer where the design says "the batch's reviewer" (R24);
   - R27, one script function for the retarget trigger and F7-D3's conditions;
-  - the design's departures this batch makes (S2's Goals 3 and 4, Q1, DV:434, BKR:21, BF:148, EC §4, BL:879-880), and the amendment's rulings R-A1 to R-B8 where they change a design sentence (batch 4's head note);
+  - the design's departures this batch makes (S2's Goals 3 and 4, Q1, DV:434, BKR:21, BF:148, EC §4, BL:879-880, and F9's RNT:122 and F6-D3), and the amendment's rulings R-A1 to R-B8 where they change a design sentence (batch 4's head note);
   - Task 4.1's results, and whether F8 shipped;
   - the coupling;
+  - MD10 and F9, and the controller's rulings on its draft's review and re-review;
+  - F9-D7's readers' figures and the mutant pass, re-run on the branch;
+  - the readers' departures (M0 to M3, pandoc's lone tag), out of scope;
+  - the new refusals of hand edits, and the closed comment, an accepted over-refusal;
+  - the separator, what removing it does, and its MDX exposure;
+  - that DW:223's message is unchanged;
   - the attribution lines.
 
-**Where F8-D3's stop fires:** Step 1 drops the class set's equality and the R-B1 grep (`class` is not shipped, and WC's *Output* sentence does not exist); Step 2 drops T-T13, T-T14 and T-T15; Step 3 drops the blank basis and the unknown class word; Step 6 drops MD8, and its list of departures takes F7's alone (S2's Goal 3, DV:434, BKR:21, BF:148, EC §4's result keys, BL:879-880). The rest stands: F7's traces, the gone step's digest-shaped target and `walk-restore`'s `OBJECT_ID`, and Task 4.1's results with F8's stop.
+**Where F8-D3's stop fires:** Step 1 drops the class set's equality and the R-B1 grep (`class` is not shipped, and WC's *Output* sentence does not exist); Step 2 drops T-T13, T-T14 and T-T15; Step 3 drops the blank basis and the unknown class word; Step 6 drops MD8, and its list of departures takes F7's and F9's alone (S2's Goal 3, DV:434, BKR:21, BF:148, EC §4's result keys, BL:879-880; RNT:122 and F6-D3). The rest stands: F7's traces, the gone step's digest-shaped target and `walk-restore`'s `OBJECT_ID`, and Task 4.1's results with F8's stop. Every F9 item stands.
 
 ### Task 4.11: Verification record, batch 4 [mechanical]
 
-As Task 1.11, at `…-batch4.md`, with Task 4.1's tallies. Every earlier batch's traces are re-run. Commit: `docs(doc-d-g1): to-fix batch 4 verification record`.
+As Task 1.11, at `…-batch4.md`, with Task 4.1's tallies. Every earlier batch's traces are re-run. The record holds F9's traces T-O1 to T-O3, F9-D7's readers' figures and the mutant pass's. Its expected self-test is 309, re-derived at the tree being verified. Commit: `docs(doc-d-g1): to-fix batch 4 verification record`.
 
-**Where F8-D3's stop fires:** the record holds F7's traces (T-S1 to T-S11) and Task 4.1's tallies with F8's stop and both rounds' results, and no F8 trace (T-T1 to T-T15); its expected values are re-derived against the stop form's tree, the self-test 296. The commit is the same.
+**Where F8-D3's stop fires:** the record holds F7's traces (T-S1 to T-S11) and Task 4.1's tallies with F8's stop and both rounds' results, and no F8 trace (T-T1 to T-T15); its expected values are re-derived against the stop form's tree, the self-test 298, with F9's traces and figures. The commit is the same.

@@ -2,7 +2,7 @@
 
 Date: 2026-12-06. Status: **revision 4, approved by the maintainer 2026-12-06** (the plan follows). Revision 1 (`2e92729fc`) went to an independent design review (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/design-review.md`: 3 Critical, 20 Important, 11 Minor, six missing questions; *approve with changes*). Revision 2 (`2c10a19cd`) answered it and went to a re-review (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/design-rereview.md`: every earlier finding settled save I10 in part; six new Important, eighteen Minor; *ready with changes*). The maintainer then answered all nine of revision 2's questions, and a tenth the re-review raised, each with the recommended option; *The maintainer's decisions*, at the end, records them as MD1 to MD9. Revision 3 (`fff55dd6e`) wrote the body for each decision and fixed every re-review finding. Its own re-review (the same file, *Re-review of revision 3*: one Important, seven Minor; *ready with changes*) is answered by revision 4. *Revision 2*, *Revision 3* and *Revision 4* below map each finding to where it is settled. Base: `main` at `745c8d5c3` (`docs-workflows` 1.50.0, `workflows-core` 1.109.4). Every `file:line` citation is at that commit, and each one revision 3 changes or adds was re-read. Anything not grounded in a citation is marked *assumption*. Each decision `F<n>-D<m>` is the author's.
 
-*Amended 2026-12-10 by the controller's ruling on batch 3's pre-flight: F6, *Residuals*, *The GIT-G1 edits*, *Sweeps and budgets*, *Release shape*'s coupling and the ruling on N6 are re-anchored at `main` `9170806c1` (`docs-workflows` 1.52.0, `workflows-core` 1.109.19), which holds batches 1 and 2; their `file:line` citations are at that commit, and each section's own dated line says what changed.* *Amended 2026-12-12 by the controller's rulings on batch 4's pre-flight (`b4-amend-brief.md`, R-A1 to R-B8, with the coordinator's correction to R-A3 the same day): F7, F8, *Departures*' rows for them, the overview's m11 and m13, *Residuals*' TF citation, *Sweeps and budgets*, *Release shape* and the to-fix citation are re-anchored at `main` `b84085578` (`docs-workflows` 1.53.0, `workflows-core` 1.110.2), which holds batches 1 to 3, and take the rulings; each of those sections' dated line says what changed, save *Departures*, the overview and *Residuals*, amended in place, which this line covers.* *Amended again 2026-12-12 by the coordinator's rulings on the Fable review of that amendment (`b4-amend-fix1-brief.md`, with the review, `b4-amend-review.md`, beside it), with `main` at `852455a2e` (B79: `docs-workflows` 1.53.1, `workflows-core` 1.110.3) merged in at `ef66d5310`: F7, F8, *Sweeps and budgets* and *Release shape* take the review's fixes and B79's figures, each section's dated line saying what changed; and every citation of a *Departures* row by its line — 78 on 38 lines, written before `bd9c826c4` and `25c6e8a9c` added five lines above the table — is re-anchored +5 to the row it names, in place, which this line covers.* *Amended a third time 2026-12-12 by the controller's rulings on the re-review of that fix round (`b4-amend-fix2-brief.md`, with `b4-amend-rereview1.md`): F7 and *Sweeps and budgets* take its fixes, each dated line saying what changed.*
+*Amended 2026-12-10 by the controller's ruling on batch 3's pre-flight: F6, *Residuals*, *The GIT-G1 edits*, *Sweeps and budgets*, *Release shape*'s coupling and the ruling on N6 are re-anchored at `main` `9170806c1` (`docs-workflows` 1.52.0, `workflows-core` 1.109.19), which holds batches 1 and 2; their `file:line` citations are at that commit, and each section's own dated line says what changed.* *Amended 2026-12-12 by the controller's rulings on batch 4's pre-flight (`b4-amend-brief.md`, R-A1 to R-B8, with the coordinator's correction to R-A3 the same day): F7, F8, *Departures*' rows for them, the overview's m11 and m13, *Residuals*' TF citation, *Sweeps and budgets*, *Release shape* and the to-fix citation are re-anchored at `main` `b84085578` (`docs-workflows` 1.53.0, `workflows-core` 1.110.2), which holds batches 1 to 3, and take the rulings; each of those sections' dated line says what changed, save *Departures*, the overview and *Residuals*, amended in place, which this line covers.* *Amended again 2026-12-12 by the coordinator's rulings on the Fable review of that amendment (`b4-amend-fix1-brief.md`, with the review, `b4-amend-review.md`, beside it), with `main` at `852455a2e` (B79: `docs-workflows` 1.53.1, `workflows-core` 1.110.3) merged in at `ef66d5310`: F7, F8, *Sweeps and budgets* and *Release shape* take the review's fixes and B79's figures, each section's dated line saying what changed; and every citation of a *Departures* row by its line — 78 on 38 lines, written before `bd9c826c4` and `25c6e8a9c` added five lines above the table — is re-anchored +5 to the row it names, in place, which this line covers.* *Amended a third time 2026-12-12 by the controller's rulings on the re-review of that fix round (`b4-amend-fix2-brief.md`, with `b4-amend-rereview1.md`): F7 and *Sweeps and budgets* take its fixes, each dated line saying what changed.* *Amended 2026-12-12 by the maintainer's decision MD10, with the controller's rulings on its draft's review and re-review (`oc-revise-brief.md`, `oc-revise2-brief.md`): F9, OUTLINE-CONTAINERS, is added. OUTLINE-CONTAINERS is a limit of `release-drafts`' outline that batch 3's final fix wave found (TF:276–280 at `cf8d07c8b`), not one of *The ten entries*; batch 4 fixes it. `release-drafts`' outline reads list items and block quotes as CommonMark 0.31.2 does and refuses a scope comment or a marker inside one (`nested`), and a version's body holds the line `<!-- -->` between two drafts that would otherwise run together on the page, or directly after a draft that leaves a fence open in a list item. Its rows are in *Departures* (:247 and :248), *Sweeps and budgets* (the coupling file's figures), *Release shape*, *The to-fix, feature-gaps and to-test updates*, *Risks across the batch* and *The maintainer's decisions*, with dated lines under F6-D3, F6-D4 and F8-D3, and none above the *Departures* table, whose rows are cited by line; row :245's citation of F4-D1's code-form line, stale at :471, is re-anchored to :480 (Q14). Batch 4 releases F9 on both forms: with F7 and F8, or with F7 alone where F8-D3's stop fires.*
 
 This batch fixes eight of the ten entries under *From DOC-D-G1* in `docs/superpowers/to-fix.md` (TF:258-311). The other two, VERIFIED-NO-DRAFTED and CAPTURE-STALE, are lifecycle edges back. They go to the next track's design, DOC-D-G2's `/docs-drift`, which the maintainer reviews. This batch does not touch them.
 
@@ -187,7 +187,7 @@ What those left open, the maintainer then decided on 2026-12-06 (*The maintainer
 
 ## Departures
 
-Each row is an approved decision, or a rule a shipped file states, that this design changes; five, :208 to :212, amend this design's own F3-D1 and F3-D3 after Task 1.4's review; six, :213 to :218, amend F2-D1, F2-D4 and the plan's *Exact copy* of them after Task 1.5's review; one, :221, amends F3-D1 and F3-D3 again, and F3-D2, after Task 1.7's review and its re-review; four, :222 to :225, amend F2-D2, F2-D1 with *Release shape*, F2-D3, and :215, after the final review of batch 1; ten, :226 to :235, amend F4-D1, F4-D2, F4-D3, F4-D4 and the plan's R8 and R10 after Task 2.1's measurement and the controller's ruling on it (2026-12-08); and nine, :236 to :244, amend F4-D3, F4-D4 and the plan's R8 after Task 2.2's implementation and its review, as the controller ruled on them and on its five fix rounds (2026-12-08, the fourth and fifth 2026-12-09); and one, :245, amends the plan's *Exact copy* of F4 and F5's lines, and F4-D1's code-form line, after Task 2.3's implementation, as the controller ruled on its concerns 1 and 5 (2026-12-09); and one, :246, amends a rule FH states, §6.4 steps 3 and 4, and the commands' reads of the files it holds to it, after Task 2.3's review and its re-reviews, as the controller ruled on the review's I2, on the implementer's concern 2, on re-reviews 1 to 5, and on fix round 5's concern 2 (2026-12-09), dated under F1, whose *What changes* names step 4; each dated under the decision it amends.
+Each row is an approved decision, or a rule a shipped file states, that this design changes; five, :208 to :212, amend this design's own F3-D1 and F3-D3 after Task 1.4's review; six, :213 to :218, amend F2-D1, F2-D4 and the plan's *Exact copy* of them after Task 1.5's review; one, :221, amends F3-D1 and F3-D3 again, and F3-D2, after Task 1.7's review and its re-review; four, :222 to :225, amend F2-D2, F2-D1 with *Release shape*, F2-D3, and :215, after the final review of batch 1; ten, :226 to :235, amend F4-D1, F4-D2, F4-D3, F4-D4 and the plan's R8 and R10 after Task 2.1's measurement and the controller's ruling on it (2026-12-08); and nine, :236 to :244, amend F4-D3, F4-D4 and the plan's R8 after Task 2.2's implementation and its review, as the controller ruled on them and on its five fix rounds (2026-12-08, the fourth and fifth 2026-12-09); and one, :245, amends the plan's *Exact copy* of F4 and F5's lines, and F4-D1's code-form line, after Task 2.3's implementation, as the controller ruled on its concerns 1 and 5 (2026-12-09); and one, :246, amends a rule FH states, §6.4 steps 3 and 4, and the commands' reads of the files it holds to it, after Task 2.3's review and its re-reviews, as the controller ruled on the review's I2, on the implementer's concern 2, on re-reviews 1 to 5, and on fix round 5's concern 2 (2026-12-09), dated under F1, whose *What changes* names step 4; and two, :247 and :248, amend RNT:122 with F6-D4's outline, and F6-D3's body, by MD10 and the controller's rulings on F9's draft review (2026-12-12); each dated under the decision it amends.
 
 | Approved decision, or stated rule | This design | Authority |
 |---|---|---|
@@ -242,8 +242,10 @@ Each row is an approved decision, or a rule a shipped file states, that this des
 | F4-D4: the line directly before the run may differ by a trailing comma, in any target | in a JSON target alone (F4-D4, as amended) | the review's M2: in YAML and Markdown the comma changed the previous entry and was held |
 | the plan's R8: the character rules hold in a YAML target alone | every added line, in every target, is strict UTF-8 and holds no control character, `U+2028`, `U+2029`, bidirectional control, `U+061C`, `U+200E`, `U+200F`, `U+FEFF`, `U+FFFE` or `U+FFFF`, a tab refused in YAML alone; else `yaml` in a YAML target and `changed` in another (F4-D4, as amended) | the review's I3: a Markdown or JSON line not UTF-8, or holding a bidirectional control, was held |
 | F4-D4: a Markdown target's copy is read as lines, every line structure | the whole file, with the run, and the copy are each a plain summary, or the write is `changed`: every line one of a few kinds with one reading — a blank line, an ATX heading at column 0, a thematic break (`---`, `***`, `___`) at column 0 never directly after a marker-less link line, a whole-line HTML comment at column 0, a setext title over `=` alone, a list line (`-`, `*` or `+`, exactly one space, then a link or a label in a closed set of characters), or a marker-less link line at column 0 after the file's start, a blank line, a heading, a break, a comment, a setext title or another such line — with no tab and no lone CR, and list indents nesting as CommonMark's do: a block's first list line at 3 columns or less, each later one at the indent of an open item on the path to the previous list line, or from that line's content column to that column plus 3. The run is one list link line and adopts no list line as its child; its sibling is the nearest list line with the same parent, before or after it, a link line of the same marker. Anything else takes no write (F4-D4, as amended) | the controller's ruling A on the re-review's I1, M2 and M7: round 2's tracker, which read fences, comments and indented code one construct at a time, missed others — a fence inside an item, HTML blocks, a lone CR, an escaped bracket, a lazy continuation line — and refused GitBook's labels with children at 4 columns. Task 2.2 measured the model on the census's 15 Markdown navigation files: 12 pass as ruled, and the comment, setext-title and empty-target kinds admit the other three, each reading as CommonMark reads it |
-| the plan's *Exact copy* of F4 and F5's consent and report lines, and F4-D1's code-form line (:471): a target "gains the page's entry beside <the sibling path nav-test printed>"; a file that is no target "is a symbolic link, no regular file, above 256 KiB, or outside the repository", "is a file a build or a host reads as its configuration" or "is not YAML, JSON, TOML or Markdown"; the line for none, "No placement target: no nav: config, …, and none stands at <each table path looked for>"; F4-D4's refused write, "the writer's change is not one added entry", its six reasons in the plan's words, "and the file is restored"; and "navigation is kept in <path>, which is code this run does not edit" | a target "gains the page's entry beside one it holds for another page, such as <the sibling nav-test printed>"; a file that is no target "is a symbolic link or lies through one, is no regular file, is above 256 KiB, or is no relative path inside the repository", "is a file a build, a host or a tool may read as its configuration or manifest — a build config the profile names, or one its name, or a directory's on its path, marks as such", or "is not YAML, JSON or Markdown by its name, or is not UTF-8 text", and a sixth alternative where `nav-test` gives no answer; the line for none, "No <placement \| navigation> target: no nav: config is one, …, and none that passes stands at …", `navigation` where the unit's `linked_from` pages are its only targets; the refused write, "the writing agents' change to it is not one added entry", each reason worded for its class as `backlog-lines.py`'s usage paragraph gives it, a seventh alternative where `nav-added` gives no answer, and "so the unit ends, and <the file is restored without the page's entry \| the file is not restored: a symbolic link stands at it or on its path, something that is no regular file stands at it, or the file there has another name, a hard link, or §6.4's test for one gave no answer, so §6.4 leaves it as it stands and keeps its copy, <copy path> \| the file is not restored: the restore's cp failed — <its message> — and its copy is kept, <copy path>>; the page is in no navigation until someone adds its entry by hand", its second and third alternatives as :246 amends §6.4 and its step 5 reports a failed `cp`; and "<path> may hold the site's navigation, and is code this run does not edit — where it lists pages, add the page's entry there by hand", a `builds[]` config among the code forms it names (F4-D1, as amended) | the controller's ruling on Task 2.3's concerns 1 and 5 (2026-12-09): each verbatim line was false on a case a run meets — the writer picks the sibling, which need not be the one `nav-test` names; a link at any segment of the path; a `builds[]` config, or a file under a directory opening with `.`, that no build or host reads; TOML, narrowed out of test 3 (:237); a unit whose `linked_from` pages are placement targets; a change a `doc-fixer` made; each reason word, wider since Task 2.2's five fix rounds than the plan's words; and a VitePress or Astro config with no sidebar, or a Docusaurus config whose sidebars are autogenerated or kept in `sidebars.*` |
+| the plan's *Exact copy* of F4 and F5's consent and report lines, and F4-D1's code-form line (:480): a target "gains the page's entry beside <the sibling path nav-test printed>"; a file that is no target "is a symbolic link, no regular file, above 256 KiB, or outside the repository", "is a file a build or a host reads as its configuration" or "is not YAML, JSON, TOML or Markdown"; the line for none, "No placement target: no nav: config, …, and none stands at <each table path looked for>"; F4-D4's refused write, "the writer's change is not one added entry", its six reasons in the plan's words, "and the file is restored"; and "navigation is kept in <path>, which is code this run does not edit" | a target "gains the page's entry beside one it holds for another page, such as <the sibling nav-test printed>"; a file that is no target "is a symbolic link or lies through one, is no regular file, is above 256 KiB, or is no relative path inside the repository", "is a file a build, a host or a tool may read as its configuration or manifest — a build config the profile names, or one its name, or a directory's on its path, marks as such", or "is not YAML, JSON or Markdown by its name, or is not UTF-8 text", and a sixth alternative where `nav-test` gives no answer; the line for none, "No <placement \| navigation> target: no nav: config is one, …, and none that passes stands at …", `navigation` where the unit's `linked_from` pages are its only targets; the refused write, "the writing agents' change to it is not one added entry", each reason worded for its class as `backlog-lines.py`'s usage paragraph gives it, a seventh alternative where `nav-added` gives no answer, and "so the unit ends, and <the file is restored without the page's entry \| the file is not restored: a symbolic link stands at it or on its path, something that is no regular file stands at it, or the file there has another name, a hard link, or §6.4's test for one gave no answer, so §6.4 leaves it as it stands and keeps its copy, <copy path> \| the file is not restored: the restore's cp failed — <its message> — and its copy is kept, <copy path>>; the page is in no navigation until someone adds its entry by hand", its second and third alternatives as :246 amends §6.4 and its step 5 reports a failed `cp`; and "<path> may hold the site's navigation, and is code this run does not edit — where it lists pages, add the page's entry there by hand", a `builds[]` config among the code forms it names (F4-D1, as amended) | the controller's ruling on Task 2.3's concerns 1 and 5 (2026-12-09): each verbatim line was false on a case a run meets — the writer picks the sibling, which need not be the one `nav-test` names; a link at any segment of the path; a `builds[]` config, or a file under a directory opening with `.`, that no build or host reads; TOML, narrowed out of test 3 (:237); a unit whose `linked_from` pages are placement targets; a change a `doc-fixer` made; each reason word, wider since Task 2.2's five fix rounds than the plan's words; and a VitePress or Astro config with no sidebar, or a Docusaurus config whose sidebars are autogenerated or kept in `sidebars.*` |
 | FH §6.4 step 4: the files the run edited "are restored from the copy the run took before its first edit of that file for the unit, `command cp -- '<copy>' '<top>/<path>'`", the backlog among them as the bullets after it say; and step 3: each created path is moved, `command mv -- '<top>/<path>' '<dir>/<path>'` | no restore is written through a symbolic link, onto anything that is no regular file, or into a file that has another name: immediately before each restore's `cp`, `test -L` runs on each directory on that path below `<top>`, the outermost first, then each deeper one, then on `<top>/<path>` itself, first, since `test -f` follows a link, then `test -e` and `test -f` on `<top>/<path>`, then `find '<top>/<path>' -prune -links +1` on a regular file there, read so that it fails closed — exit 0 printing nothing is no other name, and anything else, `find` missing or failing among it, is read as a hard link, the report saying where the test gave no answer; where a link stands at the path or on it, something that is no regular file stands at it — a directory, a FIFO, a socket or a device — or the file there has another name, a hard link, nothing is written: the path is left as it stands, its copy kept as a copy the report names, and the report names the path as not restored, and why; a path where nothing stands is restored by the `cp`; a backlog that is, or lies through, a link, is no regular file, or has another name, is not restored; and step 3 moves no created path where a directory on its path below `<top>` is a link, tested the outermost first, leaving it where it is and naming it, and why, the link that order finds first among it, a created path that is itself a link moved as one; `/docs-verify` makes step 4's tests, in step 4's order, on the page's path immediately before each read of the page — its compare, its scratch copy, and the reader's and the walk's copies — and reads the page only where a regular file stands there with no link at it or on it: a link, or something that is no regular file, leaves the page as it stands whatever a compare would find, or, at the reader's or the walk's copy, stops the run with `DOCS_VERIFY_PAGE_CHANGED`; its report's by-hand line prints the `cp` line only where step 4's tests would let a restore through — nothing standing at the path and no directory on it a link, or a regular file with no link at it or on its path and no other name — and otherwise names what stands there, a link by the first path that order finds one at, and says to remove or replace it before the page's copy is put back by hand; its walk's record copies the backlog, and a commit's hold reads the walkthrough, only on the same tests; and `/docs-write` makes them on its page, in step 4's order and with no `find`, after every `doc-writer` and `doc-fixer` dispatch, each style check, each run of the builds and a fix by hand, a link at its path or on it, or no regular file there, ending the unit as a refused write does, and again before Phase 9's marker test; step 4's report names a link it finds, the first path that order finds one at, as step 3's does; this holds for each command that hands §6.4 its paths, `/docs-write`, `/docs-verify` and `/docs-capture` (FH §6.4, as amended) | the controller's ruling on Task 2.3's review, I2 (2026-12-09): a writing agent that replaced a placement target with a link made `nav-added` refuse the write, `link`, and §6.4's `cp` then wrote the copy's bytes through the link to wherever it pointed, inside `<top>` or outside it, the link left standing — reproduced in scratch. The defect predates Task 2.3, whose refused-write line made the restore a line of `/docs-write`'s report. The no-regular-file case is the controller's ruling on the implementer's concern 2 after that fix (2026-12-09): a target replaced by a directory made `nav-added` refuse the write, and the `cp` wrote the copy into that directory as a new file while the report said the file was restored. The hard-link case and step 3 are the controller's ruling on Task 2.3's re-review 1 (2026-12-09): a target replaced by a hard link to a file outside `<top>` passed every earlier test and the `cp` wrote into the shared file, reproduced in scratch; and step 3's `mv`, and `/docs-verify`'s compare and move of the page, went through a link on a directory of the path, taking a file outside `<top>` out of where it stood. The fail-closed `find` and the by-hand line are the controller's ruling on Task 2.3's re-review 2 (2026-12-09): a `find` that failed, or was missing, printed nothing and let the `cp` run; and `/docs-verify`'s report told the user to restore the page with a `cp` that writes through the very link §6.4 refused. The test order, the by-hand line's forms and the tests before each read are the controller's ruling on Task 2.3's re-review 3 (2026-12-09): the by-hand `cp` line was still printed where a directory stood at the page's path, and running it wrote `page.md/<n>` inside the directory, and where a hard link stood there, writing into the shared file; the link the line named was the first the test found in an order no text stated; and the compare, the scratch copy and the reader's and the walk's copies read the page with no test first, so a link was followed, and a FIFO left the run waiting for ever — as, out of the same sweep, did the walk's record's copy of the backlog and a commit's hold of the walkthrough, and `/docs-write`'s marker test of its page. The page's own test after each write and the link step 4's report names are the controller's ruling on Task 2.3's re-review 4 (2026-12-09): `/docs-write`'s page was read with no test of its kind from Phase 6 to Phase 8 — by the style check, regenerate, the builds and the review — so a writing agent could leave a link there, whose target regenerate read into `mkdocs.yml` and the build rendered from outside `<top>`, or a FIFO, on which those reads waited for ever; and step 4's report did not name the link, as step 3's and `/docs-verify`'s by-hand line do. The test before each computation of `/docs-verify`'s page blob is the controller's ruling on fix round 5's concern 2 (2026-12-09): *The page, held* computed it with `git hash-object` after each style check and run of the builds, whose commands may write the page, with no test of its kind, so a FIFO left there left the run waiting for ever. The cause and link each not-restored line names, the hold before *Show remaining violations*' copy, and the markers line an ended unit prints are the controller's ruling on Task 2.3's re-review 5 (2026-12-09): the commands' report lines printed every cause at once where FH says the report names the one that stands there, and the link; `/docs-verify` copied the page after the style check's re-run with no hold first; and `/docs-write`'s markers line had the orchestrator count markers on a page the unit had ended on reading; and, out of its check, `/docs-verify`'s report had no line naming why the backlog, or an image placed over a file, was not restored, the image's one cause false for a hard link |
+| RNT:122 (shipped in 1.53.0) and F6-D4's outline: no list item or block quote is modelled, each line read as at a section's top level | the outline reads list items and block quotes as CommonMark 0.31.2 does; a scope comment's or a marker's first line inside one refused (`nested`); `comment` and `html` at every depth (F9-D1 to F9-D3) | MD10 |
+| F6-D3: the body is the drafts' bytes, each section's drafts a blank line apart | where a draft would be read on inside a list or indented code the draft before it leaves open, the line `<!-- -->` and a blank line before it; directly after a draft that leaves a fence open inside a list item, the line `<!-- -->`, that draft carrying its blank lines (F9-D4) | MD10, and the controller's rulings on F9's draft review and re-review |
 
 Each earlier design keeps its text as history. The plan adds one dated line under each superseded decision in P, S2 and S3, pointing here, as S3's *Revision 5* records its amendment.
 
@@ -664,6 +666,8 @@ The version, in its class, is what reaches the page's `title` and `description`,
 
 *Amended 2026-12-10 by the controller's ruling on Task 3.1's re-review: the rule `release-drafts` ships for a superseded note. The note runs from its marker — a `<!-- superseded by` line, or, where `-->` is not on that line, a comment running to the line holding it — to the scope comment after its own. A scope comment is the note's own only where nothing but blank lines lies between it and the marker's last line; one reached across any other line is no note's own, so the note ends there and that scope comment's draft stays. A note also ends at the next marker line, or at the next `##` or `#` heading.*
 
+*Amended 2026-12-12 by the maintainer's decision MD10 (F9-D4; Departures, :248): where a draft would be read on the page inside a list or indented code that the draft before it in its section leaves open, the body holds the line `<!-- -->` and a blank line before that draft; and directly after a draft that leaves a fence open inside a list item, it holds `<!-- -->`, such a draft carrying the blank lines after it, which are that fence's text in the file. The body is the drafts' bytes, a blank line before each, and that line where a join or such a fence is detected. A body with no such draft is unchanged.*
+
 **F6-D4. `release-drafts`, a verb of BL.** BL is the family's tested reader of every file a backlog run reads line by line, with a self-test CI runs on every push (BKR:15). A new script would need its own self-test and CI step; an inline program in DW would have neither.
 
 - **Its call.** `release-drafts --specs <abs path> --commit <oid> --path <rel> [--path <rel> …] [--version-index <k> --out <abs path>]`, each argument in its BR §3 class. **Each `--path` is read as UTF-8, whatever the locale's codec** — `os.fsencode(<the argument>).decode("utf-8", "surrogateescape")` — before its class test, and reaches git as that text's UTF-8 bytes, never re-encoded by the locale; a `--path` whose bytes are not strict UTF-8 is outside `ARTIFACT_PATH`'s release form, exit 2. Python before 3.15 decodes an argument by the locale's codec, so under a non-UTF-8 locale a non-ASCII folder would print mis-decoded in `absent`, `files` and `lacking`, and reach `release-page`'s `--path`, and the page, so (F6-D5 step 5).
@@ -690,6 +694,8 @@ The version, in its class, is what reaches the page's `title` and `description`,
 *Amended 2026-12-12 by the controller's ruling on the scoped re-review of batch 3's final fix wave, N-A and N-C: a whole open or closing tag alone on its line, where no paragraph is open, opens a type 7 block whatever its name — `<pre/>` and `<script/>` among them, which the spec's text excludes and markdown-it-py reads as a block, so where the two disagree the outline fails closed; and `control` now covers a carriage return not before a line feed, a lone CR, which CommonMark reads as a line ending and the outline, which splits lines on LF alone, does not, so a heading or a fence's line after one was read as text, joining two versions' drafts or splitting one where the rendered drafts show otherwise. A carriage return before a line feed, a CRLF line ending, is read as before: `release-drafts` writes it into the body as the drafts hold it, `release-page` writes that body byte for byte under its own LF frontmatter, and the page test's SHA-256 holds the page so.*
 
 *Amended 2026-12-12 by the controller's ruling on the scoped re-check of batch 3's final fix wave, N-I: the outline reads a `#` or `##` heading's text as CommonMark 0.31.2 reads an ATX heading's content (the plan's R14, its note), so ` # 2.0`, a tab after the `#` and `# 2.0 #` are each version 2.0's heading, where the outline had put them outside the class and left their drafts off every page, and ` ## Fixes` and `## Fixes ##` are the Fixes section; `#2.0` is still no heading. `/docs-audit` Phase 2.5 step 4 reads a heading's version the same way, and `docs-auditor` titles a `release` surface by that reading, so `# 2.0 #` gives the title `2.0` — by the controller's ruling on the part-4 report's first concern, rather than a TF clause that `/docs-write` refuses such a unit by its title.*
+
+*Amended 2026-12-12 by the maintainer's decision MD10 (F9; Departures, :247): the outline reads a section's list items and block quotes as CommonMark 0.31.2 does. No line inside one is a heading, a scope comment or a marker, and a block opened inside one ends where CommonMark ends it. Its `outline` reason words gain `nested`, a scope comment's or a marker's first line inside one, and `comment` and `html` apply at every depth (F9-D1 to F9-D3, F9-D6).*
 
 **F6-D5. The release path, phase by phase.** Where a phase is not named, it runs as for any unit.
 
@@ -991,12 +997,14 @@ What each result decides:
 
 | Result | Decides |
 |---|---|
-| misclassification above 1 in 10 | WC's Method step 5 is tightened, with examples drawn from half the sample's pages, and misclassification re-measured on the other half alone. **At most two rounds.** Attestation ships only once misclassification is at most 1 in 10 on the held-out half, since otherwise walkable claims would be attested instead of walked. Where two rounds do not reach it, F8 does not ship in batch 4, and F8 returns to the maintainer with both rounds' results. Batch 4 then releases F7 alone, `docs-workflows` alone — `workflows-core`'s family map stays as it is — and exactly this is left: UNWALKABLE-CLAIMS stays in TF, its entry gaining the measurement's results; F7-D5's verbs are `walk-retarget` and `walk-remove`, without `walk-attest --prune`; batch 4's coupling bullet covers `renamed`, `gone` and the restore alone, and F8's later release writes its own for `attestations:` and the walkthrough of no step; and EC §4's shape change is split, the result keys in batch 4 and the `attestations:` block and the walkthrough of no step in F8's release. |
+| misclassification above 1 in 10 | WC's Method step 5 is tightened, with examples drawn from half the sample's pages, and misclassification re-measured on the other half alone. **At most two rounds.** Attestation ships only once misclassification is at most 1 in 10 on the held-out half, since otherwise walkable claims would be attested instead of walked. Where two rounds do not reach it, F8 does not ship in batch 4, and F8 returns to the maintainer with both rounds' results. Batch 4 then releases F7 and F9, `docs-workflows` alone — `workflows-core`'s family map stays as it is — and exactly this is left: UNWALKABLE-CLAIMS stays in TF, its entry gaining the measurement's results; F7-D5's verbs are `walk-retarget` and `walk-remove`, without `walk-attest --prune`; batch 4's coupling bullet covers `renamed`, `gone`, the restore and F9's drafts files, and F8's later release writes its own for `attestations:` and the walkthrough of no step; and EC §4's shape change is split, the result keys in batch 4 and the `attestations:` block and the walkthrough of no step in F8's release. |
 | a class whose claims the readers judge walkable in most entries | that class leaves the attestable set, and takes the unresolved exit, as classes 4 and 5 do |
 | the median and 90th percentile of attestable claims per affected page | recorded, as the size of the questions a rationale-heavy page asks; nothing is built by it (MD8(b)) |
 | class 1 claims on pages whose unit names an ARD, stated by that ARD | recorded as the case for the rejected decision-record read |
 | stability | recorded. Nothing changes: F8-D2's program refuses a wrong mapping, and an entry the composer fails to map is never asked, its claim getting a new entry |
 | the exit's rate per type | recorded on the `/docs-verify` docs page and in the to-test entry's expectation |
+
+*Amended 2026-12-12 by the maintainer's decision MD10: F9 ships on both forms of batch 4 (*Release shape*), so the first row's stop releases F7 and F9, and its coupling bullet carries F9's clause as well.*
 
 **F8-D4. The unresolved exit narrows.** An uncoverable claim of an attestable class no longer sends a user unit to the exit before the walk. One of class 4 or 5 still does, and so does a marked claim the composer's map leaves out — `unmapped`, its line named (DV:446) — which is the composer's miss, not a class of claim. So `[claims-unresolved]`, on a user page, records those cases, and F8-D6's (BF:148). The engineering cases stand.
 
@@ -1060,6 +1068,288 @@ What each result decides:
 - A page changed since the stamp: every attestation result cleared and asked again; an entry whose claim left the page never asked, and removed by the verify commit.
 - `walk-append` onto a walkthrough of no step: `steps:` written in `walk-new`'s form, numbered from 1.
 - A marked claim the composer's map leaves out: still the unresolved exit, with the token.
+
+### F9. OUTLINE-CONTAINERS
+
+*Added 2026-12-12 by the maintainer's decision MD10, with the controller's rulings on its draft's review and re-review (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-revise-brief.md`, `oc-revise2-brief.md`). Citations are at `feat/doc-d-g1-to-fix-b4` `cf8d07c8b`; every plugin file and TF they name is unchanged at `db53c09c0`, where F9 was inserted. `backlog-lines.py` (BL) is cited by function name, since Tasks 4.2 to 4.7 move its lines. In the same directory: Q3, Q8 and Q10 are the draft's questions, as ruled in those briefs and `oc-rereview-dispatch.md`; *revision 2* and *revision 3* are the draft's revisions, and *Part 5* revision 3's probes' results (`oc-draft-v3.md`); and *the prototype* is the model those probes measured, kept with them in `oc-oracle/` (`cm.py`, `outline.py` and `bl.py`; revision 2's in `v2proto/`).*
+
+**The problem.** `release-drafts` reads each line of a section as it would read it at the section's top level. `_rd_para` models CommonMark's paragraphs and no container; the docstring's words are "its list items and block quotes unread".
+- Inside a list item or a block quote, CommonMark reads a line by the container's columns.
+- So the outline can read a line that CommonMark shows inside a block as a heading, a scope comment or a superseded note's marker, and it can miss one that CommonMark shows.
+- A correct drafts file is then refused, or read into a page that differs from the rendered drafts (TF:276–280; RNT:122; the 1.53.0 CHANGELOG's fifth known limit, :81).
+
+The commonest case is a correct draft: a code sample under a bullet that holds a `#` line. The outline reads that line as a heading and refuses the file (`version-text`). In the ordinary-draft corpus (seed 7801, 3,000 files in RNT §3's shapes), batch 3 refuses 1,486 files, every one `version-text`. The corpus's only `#` lines are comment lines in fenced samples inside list items and block quotes.
+
+TF states the defect by its class (the controller's ruling, progress.md). F9 fixes the class, not the outcomes TF lists.
+
+**What was ruled out.**
+- Refusing every fenced or raw HTML block inside a list item. It would refuse that common draft (MD10, *Not chosen*).
+- Refusing a draft that would run on inside the draft before it on the page. That refuses a correct file, in one path order and not the other (F9-D4).
+
+**F9-D1. The container model.** In a section, `release-drafts` reads lines in CommonMark 0.31.2's block structure: the spec's appendix *A parsing strategy*, as its reference implementation, commonmark.js 0.31.2, implements it. Nothing is open at each `##` heading. It tracks:
+1. **The open containers**, outermost first:
+   - a block quote;
+   - a list, with its kind: its bullet character, or its ordered delimiter, `.` or `)`;
+   - a list item, with its content column and whether it holds a block yet.
+2. **The deepest container's open leaf**, one of:
+   - a paragraph;
+   - a fenced code block, with its character, its run's length and its first line;
+   - indented code;
+   - a raw HTML block, with its type (1 to 7), its end condition and its first line.
+3. **Columns.**
+   - A tab advances to the next multiple of four.
+   - A tab that a container's marker consumes in part counts by the columns it has left.
+   - Every column is counted from the content of the containers the line has continued so far.
+
+Each line is read in the spec's order.
+- **A blank line** continues every container except a block quote and a list item that holds no block yet.
+  - So it closes the outermost open block quote, with everything inside it.
+  - It also closes the deepest open list item, where that item holds no block. Only the deepest can hold none, since a container opened inside an item is a block that item holds.
+  - A list item opened empty therefore ends at its first blank line. This is the spec's "a list item can begin with at most one blank line".
+- **Any other line first finds the containers it continues**, outermost first, stopping at the first it fails:
+  - a block quote continues on a `>` past at most three columns, then one optional space or one column of a tab;
+  - a list item continues on a line indented at least to its content column, and those columns are consumed;
+  - a list continues on every line that reaches it. **A list outlives its last item until a line that is neither blank nor an item of its kind.** A line that adds anything else where the list stands closes it, and the list also closes with its own container.
+- **The open leaf**, where every container continued:
+  - a fence runs to its closing line: past at most three columns, at least as many of its character, then only spaces and tabs. Every other line, a blank one too, is its text;
+  - indented code continues on a line indented four columns or more, or on a blank line;
+  - a raw HTML block of type 1 to 5 runs to the line that holds its end condition, which can be its first line. One of type 6 or 7 ends before a blank line;
+  - a paragraph continues on a non-blank line that opens no block.
+- **The blocks a line opens** are tested in this order. Every one but indented code sits past at most three columns. After a block quote or a list item opens, the rest of the line is tested again.
+  1. a block quote;
+  2. an ATX heading;
+  3. a fence (a backtick fence's info string holds no backtick);
+  4. a raw HTML block of type 1 to 7. Type 7 neither interrupts a paragraph nor opens on a lazy line;
+  5. a setext underline, only where the line continues a paragraph;
+  6. a thematic break;
+  7. a list item;
+  8. indented code, which neither interrupts a paragraph nor opens on a lazy line.
+- **What opens a list item.**
+  - Its marker sits past at most three columns. It is `-`, `+` or `*`, or 1 to 9 digits followed by `.` or `)`. A space, a tab or the line's end follows it.
+  - Where the item would interrupt a paragraph, on a line that continues every container and the paragraph, it must not be empty, and an ordered one must be numbered 1.
+  - **Its content column is the marker's own indentation, plus its width, plus the 1 to 4 columns of spaces and tabs after it**, counted from the content of the container holding it. Where five or more columns follow, or none do because the item is empty on its line, the content column is the marker's indentation, plus its width, plus 1.
+  - An item of another kind than the open list's closes that list and opens a new one.
+- **A lazy continuation line** is a non-blank line that **fails to continue at least one** open container and opens no block, where the deepest open leaf is a paragraph. It continues that paragraph and closes nothing.
+- **Otherwise, every container the line did not continue closes**, with its leaf.
+
+What is not tracked, since no outline item turns on it:
+- inline content;
+- a list's tightness;
+- an ordered item's number, beyond whether it is 1.
+
+A link reference definition is a paragraph's text, as the block phase reads it. markdown-it-py departs from that (M0, F9-D7).
+
+**The cost.** The model is a stack, a leaf, and the index of the outermost open block quote.
+- A blank line touches only that index and the deepest item.
+- Every pattern is matched at an offset into the line, never against a slice of the line's rest.
+- Each run of spaces and tabs is scanned once.
+
+So a line costs work in proportion to its length, and a blank line a fixed amount, whatever the nesting depth. Nothing recurses. The review's four quadratic shapes, measured on revision 2's prototype at load average about 4.5 (Part 5; revision 3 adds a constant to each line of a draft):
+
+| Shape | Before | Now | Batch 3 |
+|---|---|---|---|
+| 8,000 `- + ` pairs on one line, then 8,000 blank lines | 68.6 s | 0.09 s | 0.03 s |
+| a 1 MiB line of `- + ` pairs | 23.5 s | 2.29 s | 0.12 s |
+| a 1 MiB line of `> ` | 10.8 s | 0.96 s | 0.11 s |
+| 1,000,000 blank lines under 32 open items | 17.6 s | 3.72 s | 3.46 s |
+
+A self-test row holds the work the model counts to a linear bound on a step counter, not a clock (F9-D6); the review's relative timing holds the rest (Task 4.7b Step 3).
+
+Outside sections the outline is batch 3's. Only a heading or a blank line is admitted there (`before-version`, `version-text`), so no container can open.
+
+**F9-D2. What counts as an outline item.**
+- **Only a line read at the section's top level, inside no container, can be one.**
+  - An ATX heading there is a heading of the outline, its level and text read as batch 3 reads them (N-I).
+  - A setext heading never is one, as in batch 3 (F9-D5).
+  - A scope comment's or a marker's first line there opens one.
+- **A line inside a list item or a block quote is draft text.** An ATX heading there, at any level (`# 2.0`, `## Fixes`, `#### Note`), opens no part or section, and is never refused as `level`.
+- **A block opened inside a container ends where CommonMark ends it**, at the latest with its container. That holds for a fence, indented code and a raw HTML block.
+
+Two other readers follow the same reading:
+- `/release-notes` Phase 8 appends by RNT §1's levels paragraph, which RN:757 cites;
+- `/docs-audit` Phase 2.5 step 4 enumerates by it (docs-audit.md:160).
+
+**F9-D3. What is refused.** At the top level, batch 3's reasons and their lines are unchanged. Each word's class, as the prototype behaves:
+
+| Reason | Class | Why the refusal is right |
+|---|---|---|
+| `fence` | Unchanged: a fence opened at a section's top level and still open at the file's end. Never inside a container. | CommonMark ends a fence with its container, and the renderer closes the element it writes for the fence. |
+| `comment` | A line where CommonMark opens a comment block that is neither a scope comment's nor a marker's first line and holds no `-->`. That holds at the top level, and in a list item's or a block quote's content at any depth. Also such a line inside another raw HTML block, past at most three columns of its container's content: batch 3's accepted over-refusal, carried to every depth. Batch 3's scope comment or marker whose lines reach a heading or the file's end before `-->` stays. | At the top level, a heading inside the comment would be read as one (batch 3). Inside a list item or a block quote, CommonMark ends the comment with its container, before its `-->`. **An accepted over-refusal:** a comment that closes inside its container (`- a`, `  <!-- a note`, `  -->`) is refused too. One rule holds at every depth, and no draft `/release-notes` writes holds such a comment (Q3). |
+| `html` | Batch 3's rule, carried to every depth. Another raw HTML block holding a line that, past at most three columns of its container's content, is an ATX heading or a scope comment's or a marker's first line. Also a block of type 1 or 3 to 5 (`<pre`, `<script`, `<style`, `<textarea`, `<?`, `<!` and a letter, `<![CDATA[`) that **ends before its end condition**: at the file's end (batch 3), or where the list item or block quote holding it ends. Refused at the block's first line. | Batch 3's rule at every depth. Inside a container such a line is draft text anyway (F9-D2), so there the rule keeps one test for a block's content, not a heading read. A type 1 or 3 to 5 block that ends before its end condition leaves its element open in the page's HTML. This covers raw HTML blocks alone: `Fixed the <textarea> focus bug.`, `- Fixed <script> injection.` and `- <script/>` hold no such block and are read. So the refusal is no guarantee that a page hides nothing. |
+| `nested` (new) | A scope comment's or a marker's first line, where CommonMark opens a comment block with it, inside a list item or a block quote. Refused at that line. **Precedence:** inside a fence or indented code, the line is draft text. Inside another raw HTML block, that block is refused `html` at its first line. Inside an unclosed comment, that comment is refused `comment` at its first line. | Phase 8 writes each one at the start of a line, after a draft or a heading (RN:757), outside every container, so inside one it is a hand edit. Read as a draft boundary, it would leave off the page text that CommonMark shows in the item. Read as text, it would put a scope comment or a superseded draft on the page. |
+
+None of these refusals arises from a draft `/release-notes` writes. RNT §3's shapes open with `**Category:**`, a `### <feature title>`, or a sentence (§3, :165–193). In the ordinary-draft corpus (seed 7801), F9 refuses none of 29,503 drafts. The corpus holds bullets, nested bullets, code under bullets and ordered items, and block quotes.
+
+**F9-D4. Drafts that meet on the page: the separator.**
+- **The body joins a section's drafts one blank line apart** (F6-D3).
+  - In the file, every draft's first line follows a scope comment's last line or a heading, so CommonMark reads it from a clean top-level state, and that column-0 line ends every list item the draft before leaves open.
+  - On the page, one blank line later, three things can still be open: a list, indented code at the top level, and a fence inside a list item, which takes the blank line as its text. A blank line closes a block quote with everything inside it, a paragraph, a type 6 or 7 HTML block and an empty list item.
+  - A fence, a comment or a type 1 to 5 block left open at the top level would hold the next scope comment in the file too, so no draft ends inside one. A comment or a type 1 to 5 block left open inside a list item is refused (F9-D3).
+- **A draft's tail** is the state its last line that is not blank leaves for a line one blank line later. It is one of:
+  - `None`;
+  - `("fence",)`: a fence is open inside a list item, and no block quote is open;
+  - `("list", kind, column)`: otherwise, where the outermost open container is a list of that kind, `column` being its open item's content column where that item holds a block, else `None`;
+  - `("code",)`: no container is open, and indented code is.
+- **A draft joins the draft before it** in its section's body where its first line:
+  - **J1:** is indented at least to that column, so it would continue the item;
+  - **J2:** opens a list item of that list's kind, with the same bullet character or the same ordered delimiter, so it would continue the list, an ordered one numbered on;
+  - **J3:** is indented four columns or more after `("code",)`, so it would continue the code block.
+- **Where a draft joins, the body holds the line `<!-- -->`.** Between the two drafts it holds a blank line, `<!-- -->` at column 0 and a blank line, where it would otherwise hold one blank line.
+  - The line is a raw HTML block that ends on its own line and interrupts anything at column 0. So it closes every list and indented code open there, and the draft is read from the same clean top-level state as in its file.
+  - It is the device the CommonMark spec itself uses to separate two lists, or a list from indented code.
+- **After a fence tail, the line comes first.** Where a draft's tail is `("fence",)`, the body holds `<!-- -->` directly after that draft, with no blank line before it, then the blank line, then whatever follows in the body: the section's next draft, whatever its first line, or the next section's heading.
+  - A blank line there would be the fence's text. The column-0 line ends the list item, and the fence with it, as the next scope comment or heading does in the file.
+  - Such a draft runs on through the blank lines after its last line that is not blank, up to the next scope comment, marker or the section's end, since in the file they are its fence's text too. Every other draft still runs from its first line to its last that is not blank.
+  - Where the draft is the body's last, nothing follows it on the page, and nothing is written.
+  - A fence inside a list item inside a block quote, or a block quote inside a list item, is no fence tail: the blank line ends the outermost quote, and the fence with it.
+- **The line is written only where a draft joins (J1 to J3) or leaves a fence tail**, so a body with no such draft is unchanged.
+- **"The draft before it"** is in the body's order within one section, across parts and files (F6-D3). A superseded note between two drafts leaves the live draft before it as the one before. Each section keeps its own: a draft of another section never counts.
+- **1.53.0 joined all three.** It writes a section's drafts one blank line apart, so it joins J1, J2 and J3 wherever it reads the file: its bodies today are `- Fixed a.\n\n  more\n`, `1. a\n2. b\n\n1. c\n`, `- a\n\n- b\n` and `    code a\n\n    code b\n`. A page drafted by the new version holds the separator line where 1.53.0's held none. J3 needs no container, so F9 separates two indented-code drafts whether or not one is involved: in bodies with no list item and no block quote (seed 4301), 54 separators keep apart 106 drafts that batch 3 would join. 1.53.0 refuses a draft that leaves a fence open in a list item where the fence sits three columns or fewer from the margin (`fence`), and reads it where the fence opens on the item's own line (`- ```sh`, read as a paragraph) or four columns or more in (read as indented code). On a page 1.53.0 drafted from such a file, the fence took the blank line after the draft; on the new version's page it does not.
+- **Detection matches the model**:
+  - J1's test is the item's own continuation test;
+  - J2's is whether the line, read at the top level, opens an item of the list's kind;
+  - J3's is indented code's continuation test;
+  - the fence tail is the model's own state after the draft's last line that is not blank.
+
+  Per-draft render equality with the separator: 0 unequal in commonmark.js on every seed, and in markdown-it-py only in its flagged departure shapes, with no code block's or HTML block's trailing whitespace set aside (Part 5).
+- **What it costs.**
+  - F6-D3's body is no longer the drafts' bytes and blank lines alone: a dated line under F6-D3, and a *Departures* row by MD10.
+  - A draft that leaves a fence tail carries the blank lines after it into the body.
+  - A site that compiles pages as MDX rejects an HTML comment. That is the same exposure as `<!-- docs-visibility: internal -->`, which the plugin already writes (*Risks*).
+  - A person or a formatter that removes the line rejoins the two drafts on the page, or gives an open fence the blank line after it. The `/docs-write` page says what the line is for.
+
+**F9-D5. What stays from batch 3.** Every top-level rule stays:
+- the three levels and the version class;
+- a heading's text, read as an ATX heading's (N-I);
+- **the outline's headings are ATX headings alone.** A setext heading at a section's top level — a paragraph line underlined by `===` or `---` — is a level 1 or 2 heading to CommonMark and text to the outline, as in batch 3. Batch 3's rule is not F9's to change;
+- the reasons `before-version`, `version-text`, `section`, `level`, `fence`, `comment` and `html`, each at the line it names. `comment` and `html` are carried to every depth (F9-D3): `html`'s rule there is batch 3's own, extended, not a heading read inside a container;
+- the scope comment's and the marker's forms, and a superseded note's extent (F6-D3);
+- `<pre/>` and `<script/>` opening a type 7 block, so the outline fails closed (N-A);
+- a lone CR refused as `control`, and the CRLF residual;
+- the final fix wave's departures 1 to 5, and its two accepted over-refusals: an unclosed `<!--` inside a block, and a one-line scope comment inside a `<div>`.
+
+Departure 4 (type 7's paragraph test) becomes exact, because the model knows where a paragraph is open inside a container.
+
+On every body with no list item and no block quote, F9 reads exactly what batch 3 reads, **save the separator**: the same refusal at the same line, or the same versions, sections and body. The separator is written only between two drafts of indented code (J3). Probed on seed 4301: 20,000 bodies, every one the same once its separator lines are removed.
+
+**F9-D6. The implementation.** In BL:
+- **`_RdBlocks`, a new class, is the model.**
+  - It tests batch 3's patterns at an offset into the line, past an indentation counted in columns. It never applies ` {0,3}` to the raw line, because a tab that a container consumes in part leaves columns that no space pattern counts.
+  - Its `steps` count as the prototype counts them: one per line; one per open container a line that is not blank tries to continue, the first it fails included; one more on a blank line; one per pass of the block-start loop, not one per block start tested (a pass tests the block starts in order, and the loop passes again only after a block quote or a list item opens); one per character each of the cursor's scans reads, the one it stops at included; and one per character a line's text is copied out.
+- **`_rd_tag(n, text, blocks)`** tags top-level lines as it does today. At any depth it refuses `comment`, `html` and `nested`.
+- **`_rd_outline`** passes every section line through `_rd_tag`, with a fresh model at each `##` heading.
+- **`_rd_drafts`** yields each draft as `(key, draft, head, tail)`: `head` is its first line's text, and `tail` its tail (F9-D4) after its last line that is not blank. A draft whose tail is `("fence",)` runs on through the blank lines after that line.
+- **`_rd_joins(tail, head)`** returns J1, J2, J3, `F` where `tail` is `("fence",)` whatever `head` is, or none.
+- **`_rd_entry`** keeps the previous draft's tail for each section, across parts and files. Before the blank line that precedes a draft that joins (J1 to J3), it writes `\n<!-- -->\n`. After a draft whose tail is `("fence",)`, it writes `<!-- -->\n` directly: before the next draft's blank line, or, where that draft is its section's last and a later section follows, before that section's blank line and heading. It needs no line number.
+- **`OUTLINE_REASONS`** gains `nested`: eight words.
+- **Removed:** `_rd_para`, `RN_MARKERS_RE` and `RN_INDENTED_RE`. `RN_BREAK_RE` and `RN_SETEXT_RE` lose their ` {0,3}` and are matched by the model at an offset.
+
+DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where it should be a pass-over, as batch 3's `html` was until its final fix wave, part 2.
+
+**F9-D7. The readers, at review time only.**
+- **What they are.** Three CommonMark readers, none shipped or committed:
+  - markdown-it-py 4.3.0, with its `commonmark` preset;
+  - pandoc 3.12.1's `commonmark+sourcepos` reader;
+  - as the arbiter, commonmark.js 0.31.2, the spec's reference implementation (Q10).
+- **How they are used.** Generated sections are read by `release-drafts` and by each reader, and the results are held to four figures:
+  1. **The outline.** On each file the outline reads, its top-level ATX headings and its scope-comment and marker blocks match each reader's. A divergence from markdown-it-py or pandoc counts unless the other of the two, or commonmark.js, agrees with the model.
+  2. **The body.** On each body `release-drafts` writes, a reader finds:
+     - no level-1 or level-2 heading at the top level but the section headings `release-drafts` writes;
+     - no scope comment or marker at any depth;
+     - each draft rendering on the page as it renders in its file, **save the separator**.
+  3. **The refusals.** Each refusal of `fence`, `comment`, `html` or `nested` is a block that a reader shows at the line named.
+  4. **Batch 3 kept.** On bodies with no list item and no block quote, F9 reads every file exactly as batch 3 does, **save the separator**.
+
+**The readers' departures from the spec.** All are out of scope, since N-I put the outline on the spec. Each was probed.
+- **markdown-it-py:**
+  - **M0:** it counts no paragraph as open after a link reference definition, so a lone tag there opens a type 7 block (found in batch 3's re-review).
+  - **M1:** it continues a block quote on a `>` indented four columns or more (`> # h`, then `    > b`). The spec reads that line as indented code or a lazy line.
+  - **M2:** it ends a paragraph at a line indented four columns or more, but short of its container's content, where that line would open a block. The spec reads it as a lazy line. It arises in a list item's paragraph (`   - foo`, then `    # h`), in a block quote's paragraph, and on an outdented empty marker (`> - > q`, then `    1.`).
+  - **M3:** its preset caps nesting at 20 (`maxNesting`), and past that it stops parsing the range. That bites at a list nested 10 deep: a `#` heading after one is no heading in its output.
+- **pandoc:** a lone tag on a lazy line opens an HTML block (`> quote`, then `<custom-tag>`). The spec reads it as the paragraph's lazy continuation, since type 7 never opens on a lazy line.
+- **commonmark.js:** none found. It agreed with the model on every body it read (Part 5).
+
+**What changes.**
+- **BL:** everything in F9-D6, its docstring's `release-drafts` paragraph and `_rd_entry`'s docstring (*Exact copy*, F9), and its self-test (Task 4.7b).
+- **DW:202:** the tuple gains `nested`.
+  - DW:223's message stays: "correct that file in the specs repository" is the cure for a scope comment inside a container.
+  - DW:659's build-failure line names the separator among the program's lines a build can fail on (*Exact copy*, F9).
+- **RNT §1:**
+  - the levels paragraph (:22–32) says each heading is an ATX heading at the file's top level;
+  - :122's last sentence is replaced (*Exact copy*, F9).
+- **docs-audit.md:160:** list items and block quotes are added to the blocks inside which no `#` line is a heading.
+- **The `/docs-write` page:**
+  - *Outputs*' release-page bullet (:115) says what the separator is for, and that removing it rejoins the drafts;
+  - `DOCS_WRITE_RELEASE_SHAPE`'s gloss (:129) gains the classes F9 adds: a comment or a type 1 or 3 to 5 block ended by its list item or block quote, and a scope comment or a marker inside one. As today, it names no reason word;
+  - the *Limits* bullet (:183) is deleted, not replaced.
+- **The CHANGELOG:** `<X4>` gains a *Fixed* item and no known limit. 1.53.0's fifth known limit (:81) stays, as history.
+- **TF:**
+  - OUTLINE-CONTAINERS is deleted;
+  - :218's clause is re-aimed;
+  - batch 4's sentence names the entry.
+- **The design:** dated lines under F6-D3 and F6-D4, and two *Departures* rows.
+
+**What stays.**
+- the levels, and Phase 8's append by them;
+- every top-level rule (F9-D5);
+- a body with no such draft (F9-D4), unchanged;
+- the listing's print;
+- the file caps;
+- `release-page`, which writes the body's bytes and reads none of them;
+- DW:223's message.
+
+**Coupling.** No other plugin changes. Machines do couple: an older `docs-workflows` on another machine refuses a drafts file the newer one reads, such as a code sample with a `#` line under a bullet. It names a correction the file does not need. Batch 4's two-machine bullet gains that clause (*Release shape*).
+
+**Risks.**
+- **An agent that reads lines, not blocks.**
+  - Phase 8 appends "at the end of that section, which runs to the next `##` or `#` heading" (RN:757), and `/docs-audit` Phase 2.5 step 4 groups drafts by version heading.
+  - Either could take a `# 2.0` in a bullet's text for a heading, although F9 reads it as draft text. RNT §1's levels paragraph, which RN:757 cites, and docs-audit.md:160 now say it is no heading.
+  - If an agent still errs, a draft lands in the wrong part. Batch 3 had the same exposure and did not state it.
+- **A renderer that departs from CommonMark 0.31.2** can show a nested block differently: markdown-it-py's M0 to M3, pandoc's lone tag, or a site's own dialect. The outline follows the spec, as N-I ruled. Q8 stands: no dialect note.
+- **The separator.**
+  - A site that compiles its pages as MDX rejects an HTML comment. The build fails visibly, and only on a page where two drafts would have joined. The plugin already writes `<!-- docs-visibility: internal -->` on every internal page, so the exposure is the same, and Q8 stands.
+  - A person or a formatter that removes the line rejoins the two drafts on the page, or gives an open fence the blank line after it. The `/docs-write` page says what the line is for.
+  - No MDX or formatter toolchain was run.
+- **New refusals of hand edits:**
+  - `nested`;
+  - a multi-line comment, or an unterminated type 1 or 3 to 5 block, inside a container, with the closed comment an accepted over-refusal.
+
+  Each names its line and reason, and the fix is to undo the hand edit.
+- **The model is larger than the line test it replaces.** It is about 400 lines in the prototype, against `_rd_para`'s 24. It is one class, linear and never recursive. TF's cases and the 44 rule rows are its fixtures. The step guard holds the work the model counts; Step 3's relative timing holds the entry pass and any work the model does not count. The readers and a mutant pass are its review.
+- **Time** (Part 5; revision 2's prototype, at load average about 4.5 on 12 cores; revision 3 adds one test to each tail taken and one assignment to each blank line inside a draft, and its relative timing is in Part 5 too).
+  - The outline reads 1 MiB of 260,000 one-line list items in 2.66 s; batch 3 takes 1.25 s.
+  - It reads 1,000,000 blank lines in 3.70 s against batch 3's 3.42 s, and 3.72 s against 3.46 s under 32 open items.
+  - The slowest outline per byte found is a 1 MiB line of `- + ` pairs: 2.29 s, where batch 3 takes 0.12 s. With the entry pass, drafts each ending 2,000 list items deep are slower: in one run beside it at load average about 7.5, 6.28 s a MiB for outline and entry, against 5.19 s for the pairs line's and 2.68 s for its outline alone (`t_slowest.py`); batch 3 takes about 0.3 s a MiB on that shape.
+  - The entry pass steps the model over the version's sections again. For 21,000 one-line `- a` drafts, each separated, it takes 0.82 s against batch 3's 0.18 s.
+  - The 16 MiB cap on the drafts files' sum (`too-large-total`) bounds a call's outlines at about 40 s in the slowest shape, and a call that also drafts a version at about 100 s (16 times 6.28 s), at that load.
+  - The step guard holds only the work the model counts. A slice taken without the counter, or a quadratic step in `_rd_tag`, `_rd_drafts`, `_rd_joins` or `_rd_entry`, would pass it; the first review's quadratic line count in the entry pass was one such. Step 3's timing, batch 3 beside each shape and each input doubled, is what holds those.
+
+**What a reviewer should test.**
+- **TF's cases, c1 to c8:**
+  - c1: `- ```` with `  # 2.0` inside it; c2: `- ```sh` with `  ls`. Each is read, the sample in its bullet;
+  - c3: `- item`, an indented fence, then `# 2.0`: version 2.0 read;
+  - c4: that fence closed later by a fence at column 0: `# 2.0` read as code;
+  - c5: the hidden `## Fixes` and superseded marker: Feature updates 1, Fixes 2, no marker on the page;
+  - c6: `1. item`, `2.`, `<br>`, `# 2.0`: refused `html` at the `<br>` line;
+  - c7: `- <div>` with `  # A note`: refused `html`;
+  - c8: headings in an item: read.
+- **The 44 rule rows**, and the three that keep the blank-line rule's quote index honest, an inner quote's end among them.
+- **Headings at levels 1, 2 and 4 inside a list item and inside a block quote:** draft text.
+- **A fence open at the file's end inside an item:** read. **A `<pre>` in the same place:** refused `html`.
+- **A scope comment or a marker inside an item or a quote, in either form:** refused `nested`.
+- **`- <script>` ended by the next draft, and `> <textarea>` ended by a blank line:** refused `html`.
+- **The separator:**
+  - J1, J2 and J3; J2 by the outermost list's kind, and none by a nested list's; no code tail inside a block quote;
+  - a fence left open in a list item: the line directly after the draft, before the next draft or the next section's heading, with the draft's blank lines carried; none after the body's last draft; none where a block quote holds the fence;
+  - J1 across a superseded note, and across files in both path orders, written one way and not the other;
+  - per version;
+  - each section's own tail;
+  - CRLF;
+  - each "none written" shape joined by one blank line alone.
+- **A line that opens 10,000 block quotes:** read, with no recursion error.
+- **The step guard's four texts**, each within 32 steps per byte, checked after each line.
+- **The readers' run (F9-D7)**, with its figures in the report.
+- **A mutant pass over `_RdBlocks`, `_rd_drafts`' tail, `_rd_joins` and `_rd_entry`'s separator:** each mutant killed by a fixture, or named as equivalent.
 
 ## Residuals
 
@@ -1196,7 +1486,7 @@ The exclusivity probe (refinement 3) runs over "only", "never", "no command", "b
 
 *Amended 2026-12-12 by the controller's ruling on merging `main` after #270 (B78, `workflows-core` 1.110.1, `dev-workflows` 4.72.19, `product-workflows` 3.99.4), which made the same 1.109.11 move: `main`'s rotation is kept again. With batch 3's two bullets, the two-plugin one now naming B78's `/release-notes` page wording, which rides `docs-workflows` 1.53.0, the coupling file, `main`'s 18,654, would be 20,184, so its next oldest `workflows-core` bullet, 1.109.12's, moves to `-history-11.md`: the coupling file 18,817, `-history-11.md` 7,831 — 18,882 and 7,968 once `50f848d33` lengthened `main`'s 1.110.1 bullet and `-history-11.md`'s paragraph took the two figures that gives (the scoped re-review's N-D). Batch 3's `workflows-core` release is 1.110.2 and its `product-workflows` release 3.99.5 (the plan's Task 3.8, its third note).*
 
-*Amended 2026-12-12 by the controller's rulings on batch 4's pre-flight: batch 4's rows are re-anchored at `main` `b84085578` and take the sites the pre-flight found (R-A1, R-B2, R-B3), with a row for F8's subject. The budgets at `b84085578`: `CLAUDE.md` 35,926, no edit; BKR 18,008, 18,371 after batch 4 (18,226 where F8-D3's stop fires); BKM 15,011, its `/docs-verify` line 5,501, so no split; the coupling file 18,882, 19,754 with batch 4's two bullets, so no rotation today. Where another batch's bullet lands first and the file would pass 20,000, its oldest `workflows-core` bullet moves to `-history-11.md`, the newest history file with room, as the plan's *Batch 4's contingency rotation* says (R-A4).* *Amended again 2026-12-12, at the merge of `main` after B79 (`852455a2e`, at `ef66d5310`), and by the fix round on the Fable review of the batch 4 amendment: `CLAUDE.md` 35,924, B79's, no edit; BKR and BKM as above; the coupling file 19,643 with B79's bullet in it, so batch 4's bullets would make it 20,515, or 20,022 where F8-D3's stop fires, and on either form its oldest `workflows-core` bullet, 1.109.13's, moves to `-history-11.md` (7,968 → 9,450, or 9,374): the coupling file 19,636, or 19,143, as the plan's *Batch 4's coupling rotation* says — the contingency now its form. The F7 row takes DV:552 and the `/docs-verify` page's :117, :120 and :129, and the `verified` row `docs/reference/docs-backlog.md`:58 with the three other pages that say a page is walked or read (the review's I1, I6 and M5).* *Amended a third time 2026-12-12 by the re-review of that fix round: `walked or read` stands 5 times, `docs/reference/docs-evidence.md`:55 holding it twice, and 4 after batch 4 (its N5); `stays blocked on every run` goes 1 → 0, the `/docs-verify` page's :120 now "Otherwise it stays blocked" (its N3).*
+*Amended 2026-12-12 by the controller's rulings on batch 4's pre-flight: batch 4's rows are re-anchored at `main` `b84085578` and take the sites the pre-flight found (R-A1, R-B2, R-B3), with a row for F8's subject. The budgets at `b84085578`: `CLAUDE.md` 35,926, no edit; BKR 18,008, 18,371 after batch 4 (18,226 where F8-D3's stop fires); BKM 15,011, its `/docs-verify` line 5,501, so no split; the coupling file 18,882, 19,754 with batch 4's two bullets, so no rotation today. Where another batch's bullet lands first and the file would pass 20,000, its oldest `workflows-core` bullet moves to `-history-11.md`, the newest history file with room, as the plan's *Batch 4's contingency rotation* says (R-A4).* *Amended again 2026-12-12, at the merge of `main` after B79 (`852455a2e`, at `ef66d5310`), and by the fix round on the Fable review of the batch 4 amendment: `CLAUDE.md` 35,924, B79's, no edit; BKR and BKM as above; the coupling file 19,643 with B79's bullet in it, so batch 4's bullets would make it 20,750, or 20,257 where F8-D3's stop fires, and on either form its oldest `workflows-core` bullet, 1.109.13's, moves to `-history-11.md` (7,968 → 9,452, or 9,374): the coupling file 19,871, or 19,378, as the plan's *Batch 4's coupling rotation* says — the contingency now its form. The F7 row takes DV:552 and the `/docs-verify` page's :117, :120 and :129, and the `verified` row `docs/reference/docs-backlog.md`:58 with the three other pages that say a page is walked or read (the review's I1, I6 and M5).* *Amended a third time 2026-12-12 by the re-review of that fix round: `walked or read` stands 5 times, `docs/reference/docs-evidence.md`:55 holding it twice, and 4 after batch 4 (its N5); `stays blocked on every run` goes 1 → 0, the `/docs-verify` page's :120 now "Otherwise it stays blocked" (its N3).* *Amended 2026-12-12 by the maintainer's decision MD10: the figures after B79 carry F9's clause in batch 4's machine bullet, 235 characters on either form, and `-history-11.md` two more on the F8 form, its rotation sentence naming 1,107 characters in place of 872.*
 
 ## Release shape
 
@@ -1207,9 +1497,9 @@ The exclusivity probe (refinement 3) runs over "only", "never", "no command", "b
 | 1 | F1, F2, F3 | `docs-workflows`; `workflows-core` (BRUN's consumer list and `session-hygiene` §7) | the smallest; centred on BL; F2-D1's fetch serves F3 |
 | 2 | F4, F5 | `docs-workflows` | its first task is F4-D2's measurement; before batch 3, since both edit DW Phase 2 and a release page is placed by it |
 | 3 | F6 | `docs-workflows`, `workflows-core` (PH, the family map) | the two GIT-G1 edits |
-| 4 | F7, F8 | `docs-workflows`; where F8 ships, `workflows-core` (the family map) | the largest; both change the walk, EC §4 and §5, and BL's walk verbs, so the walkthrough's shape changes once; its first task is F8-D3's measurement |
+| 4 | F7, F8, F9 | `docs-workflows`; where F8 ships, `workflows-core` (the family map) | the largest; both change the walk, EC §4 and §5, and BL's walk verbs, so the walkthrough's shape changes once; its first task is F8-D3's measurement; F9 changes `release-drafts` alone (Task 4.7b) |
 
-Batch 4 releases once, F7 and F8 together, so the walkthrough's shape changes once. Its tasks put F7 first only so that F7's review does not wait on F8's measurement. The one exception is F8-D3's stop: where two rounds of tightening do not bring misclassification to 1 in 10, batch 4 releases F7 alone, F8 returns to the maintainer, and F8-D3's first row says exactly what is left.
+Batch 4 releases once, F7, F8 and F9 together, so the walkthrough's shape changes once. Its tasks put F7 first only so that F7's review does not wait on F8's measurement. The one exception is F8-D3's stop: where two rounds of tightening do not bring misclassification to 1 in 10, batch 4 releases F7 and F9, F8 returns to the maintainer, and F8-D3's first row says exactly what is left.
 
 Each batch takes the family's review routine: a review per task, a final review, and an independent review of the whole diff before its pull request.
 
@@ -1218,7 +1508,7 @@ Each batch takes the family's review routine: a review per task, a final review,
 - **Batch 1, two plugins.** `workflows-core`'s edit is BRUN's consumer list and `session-hygiene` §7 — §7's list of the calls whose git output is read redacted or not at all, and its tests for an `origin` that print none of git's output, each naming BR §4's, its origin test in the form the final review's M1 gave it (Departures, :223 and :225). Either side older breaks nothing; update both together.
 - **Batch 3, two plugins.** With newer `docs-workflows` and older `workflows-core`, PH's register and class table, and the family map, do not name `/docs-write` as a reader. No program reads them at run time, so nothing breaks: `phase-handoff`'s register and class table omit a reader the producer's line names — wording. The reverse names a reader not yet installed, which is harmless. Update both together.
 - **Batch 3, two machines.** An older `docs-workflows` on another machine sharing the documentation repository runs an older `docs-auditor`, whose `/docs-audit --refresh` gives a new `release` surface a free-text title. A newer `/docs-write` finds that title outside `VERSION`, or naming no heading, and passes the unit over, or stops, with a hand-edit remedy. Every machine that runs `/docs-audit` on that repository updates `docs-workflows` together.
-- **Batch 4, two machines.** An older `docs-workflows` on another machine sharing the documentation repository reads a walkthrough holding `attestations:`, a `renamed` or `gone` result, or no step, as out of shape (`top-key`, `result`; EC:114-115), or refuses it (DV:178), and names a remedy that is wrong. Every machine that runs `/docs-verify`, `/docs-write` or `/docs-capture` on that repository updates `docs-workflows` together. Where F8-D3's stop fires, this bullet names `renamed` and `gone` alone, and F8's release writes a second.
+- **Batch 4, two machines.** An older `docs-workflows` on another machine sharing the documentation repository reads a walkthrough holding `attestations:`, a `renamed` or `gone` result, or no step, as out of shape (`top-key`, `result`; EC:114-115), or refuses it (DV:178), and names a remedy that is wrong. An older `/docs-write` also refuses, as outside the outline, a drafts file the newer reads — a code sample with a `#` line under a bullet, say — and names a correction the file does not need (F9); that clause stands on both forms. Every machine that runs `/docs-verify`, `/docs-write` or `/docs-capture` on that repository updates `docs-workflows` together. Where F8-D3's stop fires, this bullet's walkthrough clause names `renamed` and `gone` alone, and F8's release writes a second.
 - **Batch 4, two plugins**, where F8 ships. `workflows-core`'s edit is the family map's sentence on what stays manual. Beside an older `workflows-core`, the map gives an explanation page as one `/docs-verify` cannot verify, which the newer `/docs-verify` verifies by the walker's attestations; beside an older `docs-workflows`, the newer map names attestations it does not ask for. No program reads the map — wording. Update both together.
 
 *Amended 2026-12-10 by the controller's ruling R-B5 on batch 3's pre-flight: the batch 3 two-plugin bullet said "a producer's prose is incomplete", which misplaces the gap — beside an older `workflows-core`, `/release-notes`' own line, the producer's, names `/docs-write`, and it is `phase-handoff`'s register and class table that do not.*
@@ -1237,12 +1527,13 @@ Each batch takes the family's review routine: a review per task, a final review,
 
 **Feature-gaps.** The DOC-D-G1 heading and row in `docs/superpowers/reviews/2026-10-26-feature-gaps-review.md` gain this design, then each batch's version. DOC-D-G2's heading gains two notes: `/docs-drift`'s backward edges must re-read F2-D2's order; and RELEASE-PAGE-STALE is its.
 
-**`docs/superpowers/to-test-on-real-project.md`** gains one live check per batch:
+**`docs/superpowers/to-test-on-real-project.md`** gains one live check per batch, and a second for batch 4 (F9):
 
 1. a `--next` run in a shallow clone whose base drafted a unit, passing it over;
 2. a non-scaffolded mdBook or Jekyll repository, a drafted page placed in its navigation file;
 3. a `release` unit drafted from two PRD folders' drafts, placed under its major's hub and built;
 4. a walk that retargets a renamed control, and an `explanation` page walked and attested to `verified`.
+5. a `release` unit drafted from drafts whose bullets hold a fenced code sample with a `#` line, and from two drafts the second indented under the first's bullet, built by the docs site.
 
 ## Risks across the batch
 
@@ -1250,10 +1541,11 @@ Each batch takes the family's review routine: a review per task, a final review,
 - **The walkthrough's format changes once, in batch 4** (F7, F8), as one self-test change and one cross-machine coupling — twice only where F8-D3's stop fires.
 - **The fetch (F2-D1)** adds a capped network call, before the consent, to every backlog run that reaches one.
 - **`verified`'s meaning widens** (F8). The walkthrough records which claims were attested, and how each was known.
+- **The drafts' outline gains a container model** (F9): a larger reader of a person's file, held by the self-test's rule rows and step guard, and at review time by three CommonMark readers and a mutant pass. Its page can hold a `<!-- -->` line between two drafts, which an MDX site rejects as it rejects `<!-- docs-visibility: internal -->`.
 
 ## The maintainer's decisions
 
-The maintainer answered each of revision 2's nine questions on 2026-12-06, choosing the recommended option each time, and approved a tenth point the re-review raised, MD8(c). The body is written for each. What was not chosen is one line each.
+The maintainer answered each of revision 2's nine questions on 2026-12-06, choosing the recommended option each time, and approved a tenth point the re-review raised, MD8(c). On 2026-12-12 the maintainer decided MD10, and the controller ruled on F9's draft review that two drafts that would run together on a page are kept apart by a separator line, not refused (F9-D4). The body is written for each. What was not chosen is one line each.
 
 | | The decision, 2026-12-06 | Where the body holds it | Not chosen |
 |---|---|---|---|
@@ -1268,6 +1560,7 @@ The maintainer answered each of revision 2's nine questions on 2026-12-06, choos
 | **MD8(b)** | Each claim is attested on its own; one basis never covers many | F8-D1, F8-D3 | a batched question with one basis |
 | **MD8(c)** | *Can't tell* ends the walk with `[claims-unresolved]` in a record commit holding the walkthrough and the backlog, reversing BKR:21's "takes no token" for that end | F8-D6 | a resumable end with no token |
 | **MD9** | Each residual moves to TF's *Accepted — known, not to fix*, with its observable sign | *Residuals*, *The to-fix updates* | narrowed TF entries |
+| **MD10** | 2026-12-12: OUTLINE-CONTAINERS is fixed in batch 4, by a container model in `release-drafts`' outline | F9 | logging it for a later batch; refusing every fenced or raw HTML block inside a list item |
 
 **The controller's ruling on N6**, the same day: a `release` unit none of whose drafts is on the default branch — or none of whose files there holds its version — is **not actionable**, since there is nothing to draft from. `--next` and `--batch` pass it over with that reason; a `<unit-id>` run stops naming the files. It refuses for lack of content, not because a handoff has not merged: no consumer runs `require-on-main` on `release-notes.md` or reads its handoff's state, so PH:441's advisory class and "None gates on it" stay. Where every draft of a version was declined, a `<unit-id>` run does stop, for the content the decline left absent; *The GIT-G1 edits* names that for the maintainer. F6-D1 holds the ruling.
 
