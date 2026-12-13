@@ -824,7 +824,7 @@ Copied from the design, character for character. Each `…` is the row's text be
 - **BL's docstring, its `release-drafts` paragraph (Task 4.7b).** Each change is rewrapped to the docstring's width.
   - Before: "alone on the line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread (_rd_para)."
   - After: "alone on the line past its containers' markers, where no paragraph is open and the line is no paragraph's lazy continuation, as CommonMark reads both (_RdBlocks)."
-  - After "and none inside a block opens a fence or another block.", insert: "A section's lines are read in CommonMark 0.31.2's block structure (_RdBlocks; F9-D1): its block quotes, lists and list items, each item's content column -- the marker's own indentation, its width and the 1 to 4 columns after it, or 1 where 5 or more or none follow -- and the leaf open in the deepest; a tab to the next multiple of four, one a marker takes in part counted by the columns it leaves; a blank line closing the outermost open block quote with all inside it, and the deepest list item where it holds no block; a list outliving its last item until a line that is neither blank nor an item of its kind; and a lazy line, one that fails to continue at least one container and opens no block where a paragraph is the deepest leaf, continuing that paragraph and closing nothing. Each rule above holds inside a list item or a block quote too, its three columns counted from the container's content, but no line inside one is a heading, a scope comment or a marker of the outline, and a fence, indented code or a raw HTML block opened inside one ends where CommonMark ends it, at the latest with its container. The model counts its steps -- one a line; one a container a line that is not blank tries to continue, the first it fails included; one more on a blank line; one a pass of the block-start loop; one a character each cursor scan reads, the one it stops at included; and one a character a line's text is copied out -- which the self-test holds to 32 a byte on its four texts."
+  - After "and none inside a block opens a fence or another block.", insert: "A section's lines are read in CommonMark 0.31.2's block structure (_RdBlocks; F9-D1): its block quotes, lists and list items, each item's content column -- the marker's own indentation, its width and the 1 to 4 columns after it, or 1 where 5 or more or none follow -- and the leaf open in the deepest; a tab to the next multiple of four, one a marker takes in part counted by the columns it leaves; a blank line closing the outermost open block quote with all inside it, and the deepest list item where it holds no block; a line blank past the block quote markers it continues read as a blank line by the containers inside them, down to the next open block quote; a list outliving its last item until a line that is neither blank nor an item of its kind; and a lazy line, one that fails to continue at least one container and opens no block where a paragraph is the deepest leaf, continuing that paragraph and closing nothing. Each rule above holds inside a list item or a block quote too, its three columns counted from the container's content, but no line inside one is a heading, a scope comment or a marker of the outline, and a fence, indented code or a raw HTML block opened inside one ends where CommonMark ends it, at the latest with its container. The model counts its steps -- one a line; one a container a line that is not blank tries to continue, the first it fails included; one more on a blank line or on such a blank rest; one a pass of the block-start loop; one a character each cursor scan reads, the one it stops at included; and one a character a line's text is copied out -- which the self-test holds to 32 a byte on its five texts."
   - Before: "or an HTML comment of another kind whose first line holds no -->, at that line, since a # line inside it would be read as a heading; and html, a raw HTML block of another kind, at its first line, that holds a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or 3 to 5, is left open at the file's end, since it would run on into the page after it."
   - After: "or an HTML comment of another kind whose first line holds no -->, at that line, at any depth, since a # line inside it would be read as a heading, and inside a list item or a block quote its container ends it before its -->; html, a raw HTML block of another kind, at its first line, at any depth, that holds a line which, past at most three columns of its container's content, is a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or 3 to 5, ends before its end condition -- at the file's end, or where the list item or block quote holding it ends -- since its element would stay open on the page after it; and nested, a scope comment's or a marker's first line where CommonMark opens a comment block with it inside a list item or a block quote, at that line, since /release-notes writes each outside every container."
 - **BL's docstring, the `--version-index` body sentence (BL:783 at `cf8d07c8b`; Task 4.7b).**
@@ -2095,6 +2095,8 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
 
 *Added 2026-12-12 by the maintainer's decision MD10, with the controller's rulings on its draft's review and re-review. Runs on both forms of batch 4, since F9 depends on neither F7 nor F8: after Task 4.7 on the F8 form, and after Task 4.3 where F8-D3's stop fires. *Part 5* below is the probes' results in the last draft, `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-draft-v3.md`, which Step 3 copies into the harness as `draft_v3.txt`.*
 
+*Amended 2026-12-13 by the controller's ruling R-BQ (`oc-blankq-brief.md`): the prototype read a line blank after its block quote markers by its indentation, and so closed a list item that holds a block, with the fence inside it, where CommonMark continues them (F9's dated line). The model now tests each container on the line's rest, and keeps every open quote's index to stay linear. The fixture block gains five rows and the guard's fifth text, still in the cases it had, so the counts stay 309 and 298. Step 4 gains the fix's mutants. Step 3's runs were re-taken into `oc-oracle/out6/`, with generators that write such lines; `task_fx3.py` now reads its fixture block from this plan.*
+
 **Files:**
 - `plugins/docs-workflows/scripts/backlog-lines.py`:
   - F9-D6: `_RdBlocks` (new), `_rd_tag`, `_rd_outline`, `_rd_drafts`, `_rd_joins` (new), `_rd_entry` and `OUTLINE_REASONS`;
@@ -2107,7 +2109,7 @@ The composer still never rewrites, renumbers or removes a step (*Hard rules*).
 
 **Interfaces:**
 - **The read order is unchanged:** entries and sizes, then each blob, then each file's outline, in `--path`'s order. No refusal is added after the outlines: the listing, `--title` and `--version-index` refuse exactly the same files.
-- **`_RdBlocks()`** is the model. `step(n, text)` reads line `n`; `steps` is its counter; `tail()` is F9-D4's tail. The prototype at `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/cm.py` (Step 3) is the reference the readers and the mutant pass measured; adapt it to BL's names and style.
+- **`_RdBlocks()`** is the model. `step(n, text)` reads line `n`; `steps` is its counter; `tail()` is F9-D4's tail. It keeps the index of every open block quote, outermost first (`quotes`), beside the outermost's (`quote`), and a line counts the quotes it continues, so that a line blank past them (`>` alone, `> ` and spaces) reads the containers below them as a blank line in one step (F9-D1; the ruling R-BQ). The prototype at `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/cm.py` (Step 3) is the reference the readers and the mutant pass measured; adapt it to BL's names and style. The model before R-BQ is `cm_v5_pre_blankq.py` beside it, for the record.
 - **`_rd_drafts(data, start, end)`** yields `(key, draft, head, tail)`: `head` is the draft's first line's text, and `tail` is `_RdBlocks.tail()` after its last line that is not blank. It steps a fresh model over the section's span, as `_rd_outline` does. A draft whose tail is `("fence",)` runs on to the last blank line before the next scope comment, marker or the section's end; every other draft ends at its last line that is not blank.
 - **`_RdBlocks.tail()`** is `("fence",)` where the stack is not empty, no block quote is open (the outermost quote's index is `None`) and the open leaf is a fence; else the list, code or `None` state of F9-D4. It reads no more of the stack than `stack[0]` and `stack[1]`.
 - **`_rd_joins(tail, head)`** returns `"F"` where `tail` is `("fence",)`, whatever `head` is; otherwise `"J1"`, `"J2"`, `"J3"` or `None`, by F9-D4:
@@ -2191,6 +2193,18 @@ ROWS += [  # the blank-line rule's quote index: the two survivors of the 44, and
  ("c7", H + "- <div>\n  # A note\n\n## Fixes\n", R(7, "html")),             # TF's c7; b3: read
  ("10,000 block quotes on one line", H + S("PRD-1") + "> " * 10000 + "x\n", V1),   # no recursion
 ]
+ROWS += [  # R-BQ: a line blank after its quote markers is a blank line to the containers below them
+ ("a fence goes on in its item past a line blank after its quote marker",
+  H + "> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),                          # before R-BQ: R(9, "nested")
+ ("an item goes on past a line blank after its quote marker",
+  H + "> - " + F + "\n> \n>   a\nb\n2. c\n   # 2.0\n", V2),                                # before R-BQ: V1
+ ("an empty item ends at a line blank after its quote marker",
+  H + "> -\n>   \n>   " + F + "\n>  " + F + "\n> <!-- superseded by 2.0 -->\n", R(11, "nested")),  # before R-BQ: V1
+ ("the next quote down ends at a line blank after the outer one's marker",
+  H + "> - > " + F + "\n>\n>   > <!-- superseded by 2.0 -->\n", R(9, "nested")),
+ ("a quote closed earlier leaves no index below the outer one",
+  H + "> > a\n> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),                   # before R-BQ: R(10, "nested")
+]
 READ = [  # (name, data, body): listing V1, body exact, Fixes 1
  ("c1", H + "- " + F + "\n  # 2.0\n  " + F + "\n",                                    # b3: version-text at 9
   "## Fixes\n\n- " + F + "\n  # 2.0\n  " + F + "\n"),
@@ -2217,16 +2231,19 @@ C5 = (RD_TITLE + "\n# 1.0\n\n## Feature updates\n\n" + S("PRD-1") + "- " + F + "
 #   "## Feature updates\n\n- " + F + "sh\n  ls\n  " + F + "\n\n## Fixes\n\nFixed b.\n\n" + F + "\nc\n" + F
 #   + "\n\n- " + F + "sh\n  ls\n  " + F + "\n"
 GUARD = ["- + " * 2000 + "x", "- + " * 1000 + "x\n" + "\n" * 20000,
-         "> " * 100000 + "x\n" + "x\n" * 100000, "- " * 2000 + "x\n" + " " * 4000 + "y"]
+         "> " * 100000 + "x\n" + "x\n" * 100000, "- " * 2000 + "x\n" + " " * 4000 + "y",
+         "> " + "- + " * 1000 + "x\n" + ">\n" * 20000]
 #   the step guard: for each text, a fresh _RdBlocks() stepped over text.split("\n") (n from 1); after each line,
 #   its steps so far at most 32 * len(text), the whole text's length. Steps: one per line; one per open container
-#   a line that is not blank tries to continue, the first it fails included; one more on a blank line; one per
-#   pass of the block-start loop; one per character each cursor scan reads, the one it stops at included; and one
-#   per character a line's text is copied out. The prototype gives 1.00, 3.50, 1.50 and 1.50 steps per byte; a
-#   blank-line stack walk gives 3,335.89 on the second, a slice per marker 2,001.75 on the first (and 170.32 on
-#   the second), and a cursor that rescans per container 1,002.13 on the fourth. Checked after each line, a form
-#   past the bound fails at the line that crosses it: the walk at line 192 of the second, the slice at line 1 of
-#   the first, and the rescan at line 2 of the fourth.
+#   a line that is not blank tries to continue, the first it fails included, or the first whose turn finds the
+#   line's rest blank; one more on a blank line or on such a blank rest; one per pass of the block-start loop; one
+#   per character each cursor scan reads, the one it stops at included; and one per character a line's text is
+#   copied out. The prototype gives 1.00, 3.50, 1.50, 1.50 and 3.27 steps per byte; a blank-line stack walk gives
+#   3,335.89 on the second, a slice per marker 2,001.75 on the first (and 170.32 on the second), a cursor that
+#   rescans per container 1,002.13 on the fourth, and a walk of the containers after a blank rest 1,820.83 on the
+#   fifth. Checked after each line, a form past the bound fails at the line that crosses it: the walk at line 192
+#   of the second, the slice at line 1 of the first, the rescan at line 2 of the fourth, and the blank-rest walk
+#   at line 352 of the fifth.
 
 # NEW release_drafts_separator (F9-D4): one file each, each draft after its own scope comment (PRD-1, PRD-2, ...
 # in order), a draft opening with SUP taking none; body exact by _drafts_body, Fixes the live drafts' count.
@@ -2314,8 +2331,14 @@ HTML = [
 - [ ] **Step 3: The readers' run (F9-D7), at review time, by the task's reviewer, with nothing committed.**
   - **The harness.** It sits at `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/`, which is gitignored and never committed.
     - It was copied there when F9 was inserted into the design and the plan (2026-12-13), not at this task's dispatch, since a reboot clears the drafting probe's scratchpad. Each file keeps its name and its path under its source directory:
-      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocd/` to `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/`: `cm.py`, `outline.py`, `bl.py`, `oracle_check.py`, `rows_run.py`, `task_fx3.py`, `draft_v3.txt` (whose fixture block `task_fx3.py` reads), `sep_check3.py`, `nostrip.py`, `three2.py`, `cmjs_three.py`, `fuzz2.py` (which `refusal_check2.py` reads), `fuzz3.py`, `cmjs_check3.py`, `refusal_check2.py`, `ordinary.py`, `selftest_mut2.py`, `selftest_base.py`, `mut3.py`, `timing4.py`, `timing5.py`, `timing6.py`, `guard3.py`, `guard3b.py`, `gmut/walk/cm.py`, `gmut/slice/cm.py`, `gmut/rescan/cm.py`, `cm3/cmjs.py`, `cm3/cmjs.js`, `cm3/cmsig.js`, `cm3/cmsig_ns.js`, `timing7.py`, `t_sections.py`, `t_pairs.py`, `t_slowest.py`, `v2run.py`, `v2proto/cm.py`, `v2proto/outline.py`, `v2proto/bl.py`, `v3ncrun.py`, `v3nocarry/cm.py`, `v3nocarry/outline.py`, `v3nocarry/bl.py`, and every file of `out4/`, the results Part 5 cites;
-      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocr/` to the same directory: `rows.py` and `rq.py`.
+      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocd/` to `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-oracle/`: `cm.py`, `outline.py`, `bl.py`, `oracle_check.py`, `rows_run.py`, `task_fx3.py`, `draft_v3.txt` (whose fixture block `task_fx3.py` read until R-BQ, when it began to read this plan's), `sep_check3.py`, `nostrip.py`, `three2.py`, `cmjs_three.py`, `fuzz2.py` (which `refusal_check2.py` reads), `fuzz3.py`, `cmjs_check3.py`, `refusal_check2.py`, `ordinary.py`, `selftest_mut2.py`, `selftest_base.py`, `mut3.py`, `timing4.py`, `timing5.py`, `timing6.py`, `guard3.py`, `guard3b.py`, `gmut/walk/cm.py`, `gmut/slice/cm.py`, `gmut/rescan/cm.py`, `cm3/cmjs.py`, `cm3/cmjs.js`, `cm3/cmsig.js`, `cm3/cmsig_ns.js`, `timing7.py`, `t_sections.py`, `t_pairs.py`, `t_slowest.py`, `v2run.py`, `v2proto/cm.py`, `v2proto/outline.py`, `v2proto/bl.py`, `v3ncrun.py`, `v3nocarry/cm.py`, `v3nocarry/outline.py`, `v3nocarry/bl.py`, and every file of `out4/`, the results Part 5 cites;
+      - from `/tmp/claude-1000/s/169491817995/scratchpad/ocr/` to the same directory: `rows.py` and `rq.py`;
+      - written there by R-BQ (2026-12-13), with `cm.py` fixed in place:
+        - the model before the fix, `cm_v5_pre_blankq.py`;
+        - the four quadratic forms in `gmut/`, re-derived from the fixed `cm.py`: `walk`, `slice`, `rescan`, and `blankq`, the walk of the containers after a line's blank rest. Their earlier copies are in `gmut_v5_pre_blankq/`;
+        - `qbcount.py`, `body_flags.py`, `refusal_cmjs.py` and `cm3/blocks.js`;
+        - a `_v5_pre_blankq.py` copy of each script R-BQ changed: `fuzz2.py`, `fuzz3.py`, `three2.py`, `ordinary.py`, `task_fx3.py`, `guard3.py`, `guard3b.py`, `timing4.py`, `timing7.py` and `mut3.py`;
+        - `out6/`, the results R-BQ re-took.
     - One `sed` over the copies, save `draft_v3.txt`, which stays the draft byte for byte, then rewrote `/tmp/claude-1000/s/169491817995/scratchpad/ocd` and `/tmp/claude-1000/s/169491817995/scratchpad/ocr` to that directory's absolute path, `/tmp/claude-1000/s/169491817995/scratchpad/fw3/oracle` to `<oc-oracle>/readers/py`, and `/tmp/claude-1000/s/169491817995/scratchpad/cmjs/node_modules/commonmark` to `<oc-oracle>/readers/js/node_modules/commonmark`.
     - For the shipped code, `outline.py` is replaced by an adapter that imports the worktree's `backlog-lines.py` by path (`importlib.util.spec_from_file_location`). It exposes `rd_outline`, `rd_drafts`, `joins` and `rd_entry` over `_rd_outline`, `_rd_drafts`, `_rd_joins` and `_rd_entry`, and rebuilds the trace (each draft's first line in the body) from `_rd_drafts`' yields. `cm.py` is replaced the same way, by one that exposes `Model` over `_RdBlocks`, its `steps`, `step` and `tail()`.
   - **The readers**, under `oc-oracle/readers/`, copied there with the harness from the drafting probe's installs, which these commands make:
@@ -2325,20 +2348,21 @@ HTML = [
 
     Every Python run uses `python3 -I -B`, with each directory put on `sys.path` by absolute path.
   - **The runs**, each on fresh seeds, with their figures in the report:
-    - `three2.py <seed> 20000` and `cmjs_three.py <seed> 20000`, two seeds: every accepted body agrees with all three readers, save a divergence where the other reader or commonmark.js agrees with the model (M1, pandoc's lone tag); commonmark.js differs on none.
+    - `three2.py <seed> 20000` and `cmjs_three.py <seed> 20000`, two seeds: every accepted body agrees with all three readers, save a divergence where the other reader or commonmark.js agrees with the model (M1, M2, pandoc's lone tag); commonmark.js differs on none.
     - `sep_check3.py`: every separator row exact, and each draft rendering on the page as in its file in both readers, no trailing whitespace stripped.
     - `fuzz3.py` and `cmjs_check3.py <seed> 20000 lines | drafts | nocont`, two seeds for each of `lines` and `drafts` and one for `nocont`, comparing with no code block's or HTML block's trailing whitespace stripped (`nostrip.py`; `STRIP=1` restores revision 2's comparison):
-      - 0 divergences from markdown-it-py outside the M0 to M3 shapes;
+      - 0 divergences from markdown-it-py outside the M0 to M4 shapes;
       - 0 body problems outside them;
       - per-draft render equality with the separator: 0 unequal in commonmark.js, and in markdown-it-py only in flagged departure shapes;
       - the detection cross-check, at every draft whose separator is not a fence tail's: 0 disagreements;
       - on `nocont`, every body batch 3's once its separator lines are removed, and no fence tail.
-    - `refusal_check2.py <seed> 40000`: each refusal of `fence`, `comment`, `html` and `nested` confirmed by markdown-it-py at the line named, save in a departure shape that commonmark.js confirms.
+    - `refusal_check2.py <seed> 40000`: each refusal of `fence`, `comment`, `html` and `nested` confirmed by markdown-it-py at the line named, save in a departure shape that commonmark.js confirms (`refusal_cmjs.py <seed> 40000`).
     - `ordinary.py <seed> 3000`: 0 refusals, 0 divergences, 0 separators.
     - `timing7.py`, with `timing4.py` and `timing5.py` for the absolute figures: batch 3 run beside each shape, and each shape's time at twice its input at most 2.5 times its time at the input, the runs at the two sizes interleaved, best of five each. A shape over 2.5 is run again at its input, twice it and four times it, interleaved, batch 3 beside it, and fails only where both doublings cost more than 2.5 times: a quadratic step costs about 4 times at each, and the machine's load moved a single doubling to 3.07 in F9 and 3.03 in batch 3 alike (Part 5). No figure is held to Part 5's seconds, which move with the load.
-    - `guard3.py` and `guard3b.py`: the guard's four texts within 32 steps per byte on the shipped model, and each of the three quadratic forms failing at least one of them.
-- [ ] **Step 4: The mutant pass, at review time, against the same harness.** `mut3.py`'s 81 mutants, re-derived for BL's names: the first review's 41 rule mutants; 13 of the blank-line rule, the quote index, the tail and J1 to J3; the re-review's 17 of the quote index, the cursor's cached run, the tail and the joins; and 10 of the fence tail. Each is applied to a copy of BL, and the `release_drafts` and `release_page` cases are run.
-  - Expected: every mutant killed, save the nine equivalents the prototype's pass names (Part 5): indented code that does not continue on a blank line; the second indentation guard in the list-marker test; the cursor's cached run reused before its start; a list that closes with its item; the separator tested before a section's first draft too; the tail taken at blank lines too; a superseded note's tail; the fence tail at the top level too; and blank lines carried past a marker.
+    - `guard3.py` and `guard3b.py`: the guard's five texts within 32 steps per byte on the shipped model, and each of the four quadratic forms failing at least one of them.
+    - The lines blank after their block quote markers, since R-BQ: `fuzz2.py`, `fuzz3.py` and `three2.py` write them (`>` alone, `>` and spaces, `> >`, inside lists, around fences and indented code) at the rate `QB_P`, 0.05 where it is unset, and `ordinary.py` in three of its shapes. `qbcount.py <generator> <seed> 20000` (`ordinary` with 3,000) counts, for each generator but `nocont`, which writes none, the lines on which the model before R-BQ leaves other containers or another leaf than the shipped one: at least 300 on each run's seed. One more seed of each of `three2.py`, `fuzz3.py` `lines` and `drafts`, and `refusal_check2.py` is run at `QB_P=0.4`, with its commonmark.js companion.
+- [ ] **Step 4: The mutant pass, at review time, against the same harness.** `mut3.py`'s 94 mutants, re-derived for BL's names: the first review's 41 rule mutants; 13 of the blank-line rule, the quote index, the tail and J1 to J3; the re-review's 17 of the quote index, the cursor's cached run, the tail and the joins; 10 of the fence tail; and R-BQ's 13 of a line blank after its block quote markers: the line read as before R-BQ, the jump's target three ways and its bound by an empty item, the count of the quotes continued two ways, the quote index list kept through a truncate two ways and a push, the rest tested at the first container alone, the walk of the containers, and the step on a blank rest. Each is applied to a copy of BL, and the `release_drafts` and `release_page` cases are run.
+  - Expected: every mutant killed, save the ten equivalents the prototype's pass names (Part 5, and `out6/mut3.txt` at R-BQ): indented code that does not continue on a blank line; the second indentation guard in the list-marker test; the cursor's cached run reused before its start; a list that closes with its item; the separator tested before a section's first draft too; the tail taken at blank lines too; a superseded note's tail; the fence tail at the top level too; blank lines carried past a marker; and the step not counted on a blank rest, which changes no outline and only lowers the step counter, which the guard bounds from above.
   - Name any other survivor, and add a row that kills it or say why it is equivalent.
 - [ ] **Step 5: Traces (T-O):**
   - **T-O1:** `/docs-write` on a `release` unit whose drafts file holds a scope comment inside a bullet (`- a`, then `  <!-- release-note scope: PRD-2 2026-12-01 -->`).
@@ -2427,7 +2451,7 @@ HTML = [
   - A scope comment inside a list item is refused `nested`, and never read as a draft boundary.
   - `- <script>` ended by its item is refused `html`.
   - A file opening 10,000 block quotes on one line is read with no recursion error.
-  - The step guard's four texts each stay within 32 steps per byte.
+  - The step guard's five texts each stay within 32 steps per byte.
   - A draft that leaves a fence open in a list item is followed directly by `<!-- -->`, its blank lines kept.
 - [ ] **Step 4: GIT-G1 audit:** none. **Step 5: The sweep's counts; the full CI list.**
 - [ ] **Step 6: The PR text:**
@@ -2440,7 +2464,7 @@ HTML = [
   - the coupling;
   - MD10 and F9, and the controller's rulings on its draft's review and re-review;
   - F9-D7's readers' figures and the mutant pass, re-run on the branch;
-  - the readers' departures (M0 to M3, pandoc's lone tag), out of scope;
+  - the readers' departures (M0 to M4, pandoc's lone tag), out of scope;
   - the new refusals of hand edits, and the closed comment, an accepted over-refusal;
   - the separator, what removing it does, and its MDX exposure;
   - that DW:223's message is unchanged;

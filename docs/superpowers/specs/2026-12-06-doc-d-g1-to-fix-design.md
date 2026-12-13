@@ -1073,12 +1073,14 @@ What each result decides:
 
 *Added 2026-12-12 by the maintainer's decision MD10, with the controller's rulings on its draft's review and re-review (`.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/oc-revise-brief.md`, `oc-revise2-brief.md`). Citations are at `feat/doc-d-g1-to-fix-b4` `cf8d07c8b`; every plugin file and TF they name is unchanged at `db53c09c0`, where F9 was inserted. `backlog-lines.py` (BL) is cited by function name, since Tasks 4.2 to 4.7 move its lines. In the same directory: Q3, Q8 and Q10 are the draft's questions, as ruled in those briefs and `oc-rereview-dispatch.md`; *revision 2* and *revision 3* are the draft's revisions, and *Part 5* revision 3's probes' results (`oc-draft-v3.md`); and *the prototype* is the model those probes measured, kept with them in `oc-oracle/` (`cm.py`, `outline.py` and `bl.py`; revision 2's in `v2proto/`).*
 
+*Amended 2026-12-13 by the controller's ruling R-BQ (`oc-blankq-brief.md`). The model read a line blank after its block quote markers (`>`, or `>` and spaces) by its indentation, as a line that is not blank. So it closed a list item holding a block, and the fence inside that item, where CommonMark continues both. A correct file was refused `nested`, and another was read without a version heading that both readers find: `` > - ``` ``, `> `, `>   a`, `b`, `2. c`, then `   # 2.0`. F9-D1 now tests each container on the line's rest, past the containers it has continued. The model keeps the index of every open block quote, so it stays linear. Every figure below that the re-run measures is re-taken from `oc-oracle/out6/`. The prototype before the fix is `cm_v5_pre_blankq.py`, and the generators before it are kept beside it the same way.*
+
 **The problem.** `release-drafts` reads each line of a section as it would read it at the section's top level. `_rd_para` models CommonMark's paragraphs and no container; the docstring's words are "its list items and block quotes unread".
 - Inside a list item or a block quote, CommonMark reads a line by the container's columns.
 - So the outline can read a line that CommonMark shows inside a block as a heading, a scope comment or a superseded note's marker, and it can miss one that CommonMark shows.
 - A correct drafts file is then refused, or read into a page that differs from the rendered drafts (TF:276–280; RNT:122; the 1.53.0 CHANGELOG's fifth known limit, :81).
 
-The commonest case is a correct draft: a code sample under a bullet that holds a `#` line. The outline reads that line as a heading and refuses the file (`version-text`). In the ordinary-draft corpus (seed 7801, 3,000 files in RNT §3's shapes), batch 3 refuses 1,486 files, every one `version-text`. The corpus's only `#` lines are comment lines in fenced samples inside list items and block quotes.
+The commonest case is a correct draft: a code sample under a bullet that holds a `#` line. The outline reads that line as a heading and refuses the file (`version-text`). In the ordinary-draft corpus (seed 6601, 3,000 files in RNT §3's shapes), batch 3 refuses 1,343 files, every one `version-text`. The corpus's only `#` lines are comment lines in fenced samples inside list items and block quotes.
 
 TF states the defect by its class (the controller's ruling, progress.md). F9 fixes the class, not the outcomes TF lists.
 
@@ -1106,7 +1108,8 @@ Each line is read in the spec's order.
   - So it closes the outermost open block quote, with everything inside it.
   - It also closes the deepest open list item, where that item holds no block. Only the deepest can hold none, since a container opened inside an item is a block that item holds.
   - A list item opened empty therefore ends at its first blank line. This is the spec's "a list item can begin with at most one blank line".
-- **Any other line first finds the containers it continues**, outermost first, stopping at the first it fails:
+- **Any other line first finds the containers it continues**, outermost first, stopping at the first it fails. Each test reads the line's rest, past the markers and columns of the containers it has continued so far:
+  - **where that rest is blank, the containers left read the line as a blank line.** It continues each of them down to the next open block quote, which it closes with everything inside it, or to the deepest list item where that item holds no block, which it closes. So `>` alone, or `>` and spaces, continues a list item that holds a block inside that quote, and a fence or indented code open in the item takes the line as its text;
   - a block quote continues on a `>` past at most three columns, then one optional space or one column of a tab;
   - a list item continues on a line indented at least to its content column, and those columns are consumed;
   - a list continues on every line that reaches it. **A list outlives its last item until a line that is neither blank nor an item of its kind.** A line that adds anything else where the list stands closes it, and the list also closes with its own container.
@@ -1139,19 +1142,22 @@ What is not tracked, since no outline item turns on it:
 
 A link reference definition is a paragraph's text, as the block phase reads it. markdown-it-py departs from that (M0, F9-D7).
 
-**The cost.** The model is a stack, a leaf, and the index of the outermost open block quote.
-- A blank line touches only that index and the deepest item.
+**The cost.** The model is a stack, a leaf, and the indices of its open block quotes, outermost first.
+- A blank line touches only the outermost of those indices and the deepest item.
+- A line whose rest is blank past the containers it has continued touches only the next index below them and the deepest item. It reaches that index without walking the containers between.
 - Every pattern is matched at an offset into the line, never against a slice of the line's rest.
 - Each run of spaces and tabs is scanned once.
 
-So a line costs work in proportion to its length, and a blank line a fixed amount, whatever the nesting depth. Nothing recurses. The review's four quadratic shapes, measured on revision 2's prototype at load average about 4.5 (Part 5; revision 3 adds a constant to each line of a draft):
+So a line costs work in proportion to its length, and a blank line or a line's blank rest a fixed amount, whatever the nesting depth. Nothing recurses. The review's four quadratic shapes, Before on revision 1's prototype as the draft's review measured it (`oc-review.md`) and Now on the prototype as R-BQ left it, at load average about 4.2 on 12 cores (`out6/timing4_final.txt`):
 
 | Shape | Before | Now | Batch 3 |
 |---|---|---|---|
 | 8,000 `- + ` pairs on one line, then 8,000 blank lines | 68.6 s | 0.09 s | 0.03 s |
-| a 1 MiB line of `- + ` pairs | 23.5 s | 2.29 s | 0.12 s |
-| a 1 MiB line of `> ` | 10.8 s | 0.96 s | 0.11 s |
-| 1,000,000 blank lines under 32 open items | 17.6 s | 3.72 s | 3.46 s |
+| a 1 MiB line of `- + ` pairs | 23.5 s | 2.64 s | 0.07 s |
+| a 1 MiB line of `> ` | 10.8 s | 1.10 s | 0.11 s |
+| 1,000,000 blank lines under 32 open items | 17.6 s | 3.59 s | 3.24 s |
+
+R-BQ's shape, 500,000 lines `>` under 32 items in a block quote, takes 2.59 s against batch 3's 2.08 s at that load. Walking the containers after each such line instead, as the first form of R-BQ's fix did, costs 1,820.83 steps per byte on the step guard's fifth text, 2,000 items in a block quote then 20,000 lines `>`, against 3.27 (`out6/guard3_final.txt`).
 
 A self-test row holds the work the model counts to a linear bound on a step counter, not a clock (F9-D6); the review's relative timing holds the rest (Task 4.7b Step 3).
 
@@ -1178,7 +1184,7 @@ Two other readers follow the same reading:
 | `html` | Batch 3's rule, carried to every depth. Another raw HTML block holding a line that, past at most three columns of its container's content, is an ATX heading or a scope comment's or a marker's first line. Also a block of type 1 or 3 to 5 (`<pre`, `<script`, `<style`, `<textarea`, `<?`, `<!` and a letter, `<![CDATA[`) that **ends before its end condition**: at the file's end (batch 3), or where the list item or block quote holding it ends. Refused at the block's first line. | Batch 3's rule at every depth. Inside a container such a line is draft text anyway (F9-D2), so there the rule keeps one test for a block's content, not a heading read. A type 1 or 3 to 5 block that ends before its end condition leaves its element open in the page's HTML. This covers raw HTML blocks alone: `Fixed the <textarea> focus bug.`, `- Fixed <script> injection.` and `- <script/>` hold no such block and are read. So the refusal is no guarantee that a page hides nothing. |
 | `nested` (new) | A scope comment's or a marker's first line, where CommonMark opens a comment block with it, inside a list item or a block quote. Refused at that line. **Precedence:** inside a fence or indented code, the line is draft text. Inside another raw HTML block, that block is refused `html` at its first line. Inside an unclosed comment, that comment is refused `comment` at its first line. | Phase 8 writes each one at the start of a line, after a draft or a heading (RN:757), outside every container, so inside one it is a hand edit. Read as a draft boundary, it would leave off the page text that CommonMark shows in the item. Read as text, it would put a scope comment or a superseded draft on the page. |
 
-None of these refusals arises from a draft `/release-notes` writes. RNT §3's shapes open with `**Category:**`, a `### <feature title>`, or a sentence (§3, :165–193). In the ordinary-draft corpus (seed 7801), F9 refuses none of 29,503 drafts. The corpus holds bullets, nested bullets, code under bullets and ordered items, and block quotes.
+None of these refusals arises from a draft `/release-notes` writes. RNT §3's shapes open with `**Category:**`, a `### <feature title>`, or a sentence (§3, :165–193). In the ordinary-draft corpus (seed 6601), F9 refuses none of 29,761 drafts. The corpus holds bullets, nested bullets, code under bullets and ordered items, and block quotes, among them a list item or a fence inside a quote past a line blank after its `>`.
 
 **F9-D4. Drafts that meet on the page: the separator.**
 - **The body joins a section's drafts one blank line apart** (F6-D3).
@@ -1204,14 +1210,14 @@ None of these refusals arises from a draft `/release-notes` writes. RNT §3's sh
   - A fence inside a list item inside a block quote, or a block quote inside a list item, is no fence tail: the blank line ends the outermost quote, and the fence with it.
 - **The line is written only where a draft joins (J1 to J3) or leaves a fence tail**, so a body with no such draft is unchanged.
 - **"The draft before it"** is in the body's order within one section, across parts and files (F6-D3). A superseded note between two drafts leaves the live draft before it as the one before. Each section keeps its own: a draft of another section never counts.
-- **1.53.0 joined all three.** It writes a section's drafts one blank line apart, so it joins J1, J2 and J3 wherever it reads the file: its bodies today are `- Fixed a.\n\n  more\n`, `1. a\n2. b\n\n1. c\n`, `- a\n\n- b\n` and `    code a\n\n    code b\n`. A page drafted by the new version holds the separator line where 1.53.0's held none. J3 needs no container, so F9 separates two indented-code drafts whether or not one is involved: in bodies with no list item and no block quote (seed 4301), 54 separators keep apart 106 drafts that batch 3 would join. 1.53.0 refuses a draft that leaves a fence open in a list item where the fence sits three columns or fewer from the margin (`fence`), and reads it where the fence opens on the item's own line (`- ```sh`, read as a paragraph) or four columns or more in (read as indented code). On a page 1.53.0 drafted from such a file, the fence took the blank line after the draft; on the new version's page it does not.
+- **1.53.0 joined all three.** It writes a section's drafts one blank line apart, so it joins J1, J2 and J3 wherever it reads the file: its bodies today are `- Fixed a.\n\n  more\n`, `1. a\n2. b\n\n1. c\n`, `- a\n\n- b\n` and `    code a\n\n    code b\n`. A page drafted by the new version holds the separator line where 1.53.0's held none. J3 needs no container, so F9 separates two indented-code drafts whether or not one is involved: in bodies with no list item and no block quote (seed 6301), 65 separators keep apart 130 drafts that batch 3 would join. 1.53.0 refuses a draft that leaves a fence open in a list item where the fence sits three columns or fewer from the margin (`fence`), and reads it where the fence opens on the item's own line (`- ```sh`, read as a paragraph) or four columns or more in (read as indented code). On a page 1.53.0 drafted from such a file, the fence took the blank line after the draft; on the new version's page it does not.
 - **Detection matches the model**:
   - J1's test is the item's own continuation test;
   - J2's is whether the line, read at the top level, opens an item of the list's kind;
   - J3's is indented code's continuation test;
   - the fence tail is the model's own state after the draft's last line that is not blank.
 
-  Per-draft render equality with the separator: 0 unequal in commonmark.js on every seed, and in markdown-it-py only in its flagged departure shapes, with no code block's or HTML block's trailing whitespace set aside (Part 5).
+  Per-draft render equality with the separator: 0 unequal in commonmark.js on every seed, and in markdown-it-py only in its flagged departure shapes, with no code block's or HTML block's trailing whitespace set aside (Part 5, and `out6/` at R-BQ).
 - **What it costs.**
   - F6-D3's body is no longer the drafts' bytes and blank lines alone: a dated line under F6-D3, and a *Departures* row by MD10.
   - A draft that leaves a fence tail carries the blank lines after it into the body.
@@ -1230,12 +1236,13 @@ None of these refusals arises from a draft `/release-notes` writes. RNT §3's sh
 
 Departure 4 (type 7's paragraph test) becomes exact, because the model knows where a paragraph is open inside a container.
 
-On every body with no list item and no block quote, F9 reads exactly what batch 3 reads, **save the separator**: the same refusal at the same line, or the same versions, sections and body. The separator is written only between two drafts of indented code (J3). Probed on seed 4301: 20,000 bodies, every one the same once its separator lines are removed.
+On every body with no list item and no block quote, F9 reads exactly what batch 3 reads, **save the separator**: the same refusal at the same line, or the same versions, sections and body. The separator is written only between two drafts of indented code (J3). Probed on seed 6301: 20,000 bodies, every one the same once its separator lines are removed.
 
 **F9-D6. The implementation.** In BL:
 - **`_RdBlocks`, a new class, is the model.**
   - It tests batch 3's patterns at an offset into the line, past an indentation counted in columns. It never applies ` {0,3}` to the raw line, because a tab that a container consumes in part leaves columns that no space pattern counts.
-  - Its `steps` count as the prototype counts them: one per line; one per open container a line that is not blank tries to continue, the first it fails included; one more on a blank line; one per pass of the block-start loop, not one per block start tested (a pass tests the block starts in order, and the loop passes again only after a block quote or a list item opens); one per character each of the cursor's scans reads, the one it stops at included; and one per character a line's text is copied out.
+  - It keeps the index of every open block quote, outermost first, and counts the quotes a line has continued, so that a line's blank rest finds the next quote below them in one step.
+  - Its `steps` count as the prototype counts them: one per line; one per open container a line that is not blank tries to continue, the first it fails included; one more on a blank line, or on a line whose rest is blank past the containers it has continued; one per pass of the block-start loop, not one per block start tested (a pass tests the block starts in order, and the loop passes again only after a block quote or a list item opens); one per character each of the cursor's scans reads, the one it stops at included; and one per character a line's text is copied out.
 - **`_rd_tag(n, text, blocks)`** tags top-level lines as it does today. At any depth it refuses `comment`, `html` and `nested`.
 - **`_rd_outline`** passes every section line through `_rd_tag`, with a fresh model at each `##` heading.
 - **`_rd_drafts`** yields each draft as `(key, draft, head, tail)`: `head` is its first line's text, and `tail` its tail (F9-D4) after its last line that is not blank. A draft whose tail is `("fence",)` runs on through the blank lines after that line.
@@ -1266,8 +1273,9 @@ DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where i
   - **M1:** it continues a block quote on a `>` indented four columns or more (`> # h`, then `    > b`). The spec reads that line as indented code or a lazy line.
   - **M2:** it ends a paragraph at a line indented four columns or more, but short of its container's content, where that line would open a block. The spec reads it as a lazy line. It arises in a list item's paragraph (`   - foo`, then `    # h`), in a block quote's paragraph, and on an outdented empty marker (`> - > q`, then `    1.`).
   - **M3:** its preset caps nesting at 20 (`maxNesting`), and past that it stops parsing the range. That bites at a list nested 10 deep: a `#` heading after one is no heading in its output.
+  - **M4:** it counts a tab after a list item's marker inside a block quote at another width than the spec, so it puts the item's content column elsewhere. After `` > > -\t``` ``, it continues the item on `> >    x`, where the spec and commonmark.js close it. Found by R-BQ's targeted refusal seed (6551): 4 of its 18,727 refusals, which markdown-it-py does not confirm and commonmark.js does. The prototype now flags the shape (`m4`), so the refusal check sends it to commonmark.js.
 - **pandoc:** a lone tag on a lazy line opens an HTML block (`> quote`, then `<custom-tag>`). The spec reads it as the paragraph's lazy continuation, since type 7 never opens on a lazy line.
-- **commonmark.js:** none found. It agreed with the model on every body it read (Part 5).
+- **commonmark.js:** none found. It agreed with the model on every body it read (Part 5, and `out6/` at R-BQ).
 
 **What changes.**
 - **BL:** everything in F9-D6, its docstring's `release-drafts` paragraph and `_rd_entry`'s docstring (*Exact copy*, F9), and its self-test (Task 4.7b).
@@ -1305,7 +1313,7 @@ DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where i
   - Phase 8 appends "at the end of that section, which runs to the next `##` or `#` heading" (RN:757), and `/docs-audit` Phase 2.5 step 4 groups drafts by version heading.
   - Either could take a `# 2.0` in a bullet's text for a heading, although F9 reads it as draft text. RNT §1's levels paragraph, which RN:757 cites, and docs-audit.md:160 now say it is no heading.
   - If an agent still errs, a draft lands in the wrong part. Batch 3 had the same exposure and did not state it.
-- **A renderer that departs from CommonMark 0.31.2** can show a nested block differently: markdown-it-py's M0 to M3, pandoc's lone tag, or a site's own dialect. The outline follows the spec, as N-I ruled. Q8 stands: no dialect note.
+- **A renderer that departs from CommonMark 0.31.2** can show a nested block differently: markdown-it-py's M0 to M4, pandoc's lone tag, or a site's own dialect. The outline follows the spec, as N-I ruled. Q8 stands: no dialect note.
 - **The separator.**
   - A site that compiles its pages as MDX rejects an HTML comment. The build fails visibly, and only on a page where two drafts would have joined. The plugin already writes `<!-- docs-visibility: internal -->` on every internal page, so the exposure is the same, and Q8 stands.
   - A person or a formatter that removes the line rejoins the two drafts on the page, or gives an open fence the blank line after it. The `/docs-write` page says what the line is for.
@@ -1316,12 +1324,12 @@ DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where i
 
   Each names its line and reason, and the fix is to undo the hand edit.
 - **The model is larger than the line test it replaces.** It is about 400 lines in the prototype, against `_rd_para`'s 24. It is one class, linear and never recursive. TF's cases and the 44 rule rows are its fixtures. The step guard holds the work the model counts; Step 3's relative timing holds the entry pass and any work the model does not count. The readers and a mutant pass are its review.
-- **Time** (Part 5; revision 2's prototype, at load average about 4.5 on 12 cores; revision 3 adds one test to each tail taken and one assignment to each blank line inside a draft, and its relative timing is in Part 5 too).
-  - The outline reads 1 MiB of 260,000 one-line list items in 2.66 s; batch 3 takes 1.25 s.
-  - It reads 1,000,000 blank lines in 3.70 s against batch 3's 3.42 s, and 3.72 s against 3.46 s under 32 open items.
-  - The slowest outline per byte found is a 1 MiB line of `- + ` pairs: 2.29 s, where batch 3 takes 0.12 s. With the entry pass, drafts each ending 2,000 list items deep are slower: in one run beside it at load average about 7.5, 6.28 s a MiB for outline and entry, against 5.19 s for the pairs line's and 2.68 s for its outline alone (`t_slowest.py`); batch 3 takes about 0.3 s a MiB on that shape.
-  - The entry pass steps the model over the version's sections again. For 21,000 one-line `- a` drafts, each separated, it takes 0.82 s against batch 3's 0.18 s.
-  - The 16 MiB cap on the drafts files' sum (`too-large-total`) bounds a call's outlines at about 40 s in the slowest shape, and a call that also drafts a version at about 100 s (16 times 6.28 s), at that load.
+- **Time** (`oc-oracle/out6/`: the prototype as R-BQ left it, run alone at load average about 4.2 on 12 cores; `timing4_final.txt`, `timing5_final.txt` and `t_slowest_final.txt`, with the relative timing in `timing7_final.txt`).
+  - The outline reads 1 MiB of 260,000 one-line list items in 2.90 s; batch 3 takes 1.48 s.
+  - It reads 1,000,000 blank lines in 3.80 s against batch 3's 3.31 s, and 3.59 s against 3.24 s under 32 open items. Those blank lines are the slowest outline per byte found, at 3.98 s a MiB.
+  - The slowest outline against batch 3 found is a 1 MiB line of `- + ` pairs: 2.64 s, where batch 3 takes 0.07 s. With the entry pass, drafts each ending 2,000 list items deep are slower: in one run beside it, 5.75 s a MiB for outline and entry, against 4.69 s for the pairs line's and 2.32 s for its outline alone (`t_slowest.py`); batch 3 takes about 0.25 s a MiB on that shape (`timing7.py`).
+  - The entry pass steps the model over the version's sections again. For 21,000 one-line `- a` drafts, each separated, it takes 0.83 s against batch 3's 0.40 s.
+  - The 16 MiB cap on the drafts files' sum (`too-large-total`) bounds a call's outlines at about 64 s in the slowest shape found (16 times 3.98 s), and a call that also drafts a version at about 92 s (16 times 5.75 s), at that load.
   - The step guard holds only the work the model counts. A slice taken without the counter, or a quadratic step in `_rd_tag`, `_rd_drafts`, `_rd_joins` or `_rd_entry`, would pass it; the first review's quadratic line count in the entry pass was one such. Step 3's timing, batch 3 beside each shape and each input doubled, is what holds those.
 
 **What a reviewer should test.**
@@ -1333,7 +1341,7 @@ DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where i
   - c6: `1. item`, `2.`, `<br>`, `# 2.0`: refused `html` at the `<br>` line;
   - c7: `- <div>` with `  # A note`: refused `html`;
   - c8: headings in an item: read.
-- **The 44 rule rows**, and the three that keep the blank-line rule's quote index honest, an inner quote's end among them.
+- **The 44 rule rows**, the three that keep the blank-line rule's quote index honest, an inner quote's end among them, and the five of a line blank after its quote markers (R-BQ).
 - **Headings at levels 1, 2 and 4 inside a list item and inside a block quote:** draft text.
 - **A fence open at the file's end inside an item:** read. **A `<pre>` in the same place:** refused `html`.
 - **A scope comment or a marker inside an item or a quote, in either form:** refused `nested`.
@@ -1347,7 +1355,7 @@ DW:202's tuple gains `nested`. Otherwise a refusal of it would be a stop where i
   - CRLF;
   - each "none written" shape joined by one blank line alone.
 - **A line that opens 10,000 block quotes:** read, with no recursion error.
-- **The step guard's four texts**, each within 32 steps per byte, checked after each line.
+- **The step guard's five texts**, each within 32 steps per byte, checked after each line.
 - **The readers' run (F9-D7)**, with its figures in the report.
 - **A mutant pass over `_RdBlocks`, `_rd_drafts`' tail, `_rd_joins` and `_rd_entry`'s separator:** each mutant killed by a fixture, or named as equivalent.
 
