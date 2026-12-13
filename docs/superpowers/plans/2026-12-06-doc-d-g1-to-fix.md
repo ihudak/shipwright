@@ -2336,7 +2336,7 @@ HTML = [
 # read: H + S("PRD-1") + "> <pre>\n> x\n> </pre>\n" -> body "## Fixes\n\n> <pre>\n> x\n> </pre>\n"
 ```
 
-  *(Amended 2026-12-13 by the controller's ruling on Task 4.7b's review (`task-4.7b-review.md`): mutant #33, killed in the prototype's pass only by an assertion in `outline.py`, and the review's mutants X99, X100 and X103 against F9's new code, each get a row; X100's pins batch 3's accepted over-refusal, which the readers do not share.)* The block gains seven rows, in the cases it had, so the counts stay 309 and 298: four in a fourth `ROWS +=` block (#33's two and X99's two), two in `COMMENT` (X100's) and one in `NONE` (X103's, in `NONE`'s draft form, each draft's scope comment added as for every entry there).
+  *(Amended 2026-12-13 by the controller's ruling on Task 4.7b's review (`task-4.7b-review.md`): mutant #33, killed in the prototype's pass only by an assertion in `outline.py`, and the review's mutants X99, X100 and X103 against F9's new code, each get a row; X100's pins batch 3's accepted over-refusal, which the readers do not share.)* The block gains seven rows, in the cases it had, so the counts stay 309 and 298: four in a third `ROWS +=` block (#33's two and X99's two), two in `COMMENT` (X100's) and one in `NONE` (X103's, in `NONE`'s draft form, each draft's scope comment added as for every entry there).
 
   Run: FAIL on the two new cases, and on the new rows of the three extended ones.
 - [ ] **Step 2: Implement** F9-D6, DW:202 and DW:659. **Run:** expect `selftest: 309 passed`: 307 after Tasks 4.4 and 4.4b, plus 2. Where F8-D3's stop fires, expect 298: 296 plus 2.
