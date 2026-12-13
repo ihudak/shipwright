@@ -434,9 +434,10 @@ has commits is a signal about the convention, not proof that no work happened.
 
 ## 5. The unit's branch — `unit-branch`
 
-Three commands need to know which branch carries a unit's work in one repository, and what state that branch is in:
+Four commands need to know which branch carries a unit's work in one repository, and what state that branch is in:
 
 - `/dev-workflows:implement`, to continue on it;
+- `/dev-workflows:fix`, to continue on it while its work has not merged, else to cut a new branch;
 - `/dev-workflows:conformance`, to trace it;
 - `/security-workflows:scan`, to scan it.
 

@@ -6,7 +6,7 @@ paths:
 
 # Gates — `check-docs.sh`'s checks 22 to 29
 
-Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening rule binds every gate. Split out of `.claude/rules/gates.md` to keep that file under 20,000 characters; the rest of `scripts/check-docs.sh`, its one body across three editions included, is there and in `.claude/rules/gates-2.md`; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening rule binds every gate; the rest of `scripts/check-docs.sh`, its one body across three editions included, is there and in `.claude/rules/gates-2.md`.
 
 ### Check 22
 
@@ -14,7 +14,7 @@ Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening
 
 ### Check 23
 
-**Check 23 holds a path question to its rule**: every paragraph of a command under `PLUGIN_RELS` offering *Set <NAME>_PATH (you'll be prompted …)* — a run of non-blank lines, a fenced `choices:` block inside it included — names the rule `PATH_UNSET_RULE` names, *Required path environment variable unset* here, whitespace collapsed; none at all fails as vacuous. The unit is the paragraph, not the file, because `/design`, `/create-ard` and `/specify` cited the rule for `REPOS_PATH` while carrying a typed `SPECS_PATH` locally, which a file-level test passes. Measured at batch B20: on the tree before its fixes it fired on exactly the seven sites the batch fixed, and on none after. **What it cannot see:** whether a cited paragraph's own prose then contradicts the rule, nor a path asked for in prose with no such option. A numbered list with no blank line between its steps is one paragraph to it, so the rule named in one step passes a sibling step's option — a false pass; and prose separated from its fenced `choices:` block by a blank line fails though it cites the rule — a conservative false fail, fixed by closing the gap.
+**Check 23 holds a path question to its rule**: every paragraph of a command under `PLUGIN_RELS` offering *Set <NAME>_PATH (you'll be prompted …)* — a run of non-blank lines, a fenced `choices:` block inside it included — names the rule `PATH_UNSET_RULE` names, *Required path environment variable unset* here, whitespace collapsed; none at all fails as vacuous. The unit is the paragraph, not the file, because `/design`, `/create-ard` and `/specify` cited the rule for `REPOS_PATH` while carrying a typed `SPECS_PATH` locally, which a file-level test passes. ([why](../../docs/maintainers/rationale.md#check-23)) **What it cannot see:** whether a cited paragraph's own prose then contradicts the rule, nor a path asked for in prose with no such option. A numbered list with no blank line between its steps is one paragraph to it, so the rule named in one step passes a sibling step's option — a false pass; and prose separated from its fenced `choices:` block by a blank line fails though it cites the rule — a conservative false fail, fixed by closing the gap.
 
 ### Check 24
 
@@ -34,8 +34,6 @@ Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening
 **Population.** It has no config name and no switch: its population is derived from `PLUGIN_RELS`, and every edition ships pages a user reads. A plugin with no page to read fails as vacuous. It runs outside the loop, because the root README is no plugin's. A page that is not valid UTF-8 fails, since a `§` a Latin-1 editor writes is a byte the scan would otherwise miss, and so does a scan that does not run to its end. Without `python3` the vacuity guard still runs, and the check prints a note and passes, as checks 12 and 24 do.
 
 **Why.** A `§` cites a section of a reference written for the agents, a reference id names a file the reader never opens, and a decision id numbers a row of a design spec that is not shipped. None resolves for the reader.
-
-**Measured at batch B30.** On the tree before its fixes (`9d9292b4`) it found 488 findings on 372 lines of 71 pages: 248 `§`, 225 reference ids and 15 decision ids. It finds none after the fixes, and no line carries the marker.
 
 **What it cannot see:**
 - the path form `references/<name>.md`, which also names files a user acts on;
@@ -60,13 +58,13 @@ Checks 26 to 29 read a page the same way, so the four agree on what a link is.
 
 ### Check 26
 
-**Check 26 holds a command page to a link back to its plugin's workflow page**: each `*.md` under a `PLUGIN_RELS` plugin's `docs/$DOC_CMD_DIR/` must link that plugin's `docs/workflow.md`, an anchor allowed. Check 15 holds every command to that page's diagram, save one the page's introduction says it leaves out, so the link reaches a picture with the command in it. A page may link more, as the BRD-route pages also link their route page. No command page under any plugin fails as vacuous. Measured at batch B31: 24 command pages linked no `workflow.md`, all six of `dev-workflows`' among them. **What it cannot see:** whether the link sits where a reader looks for it.
+**Check 26 holds a command page to a link back to its plugin's workflow page**: each `*.md` under a `PLUGIN_RELS` plugin's `docs/$DOC_CMD_DIR/` must link that plugin's `docs/workflow.md`, an anchor allowed. Check 15 holds every command to that page's diagram, save one the page's introduction says it leaves out, so the link reaches a picture with the command in it. A page may link more, as the BRD-route pages also link their route page. No command page under any plugin fails as vacuous. **What it cannot see:** whether the link sits where a reader looks for it.
 
 ### Check 27
 
 **Check 27 keeps a relative link inside its plugin.** An installed plugin sits alone in the plugin cache, `cache/<marketplace>/<plugin>/<version>/`, with no repository root above it and no sibling beside it. So a link that climbs out of `plugins/<name>/` works on GitHub and in a checkout, and breaks in the installed copy — even one that comes back down into a directory of the plugin's own name, since the cache's directory above it holds versions. A target fails the moment a `..` takes it above the plugin's directory, and a root-relative one (`/x`) fails outright. Its pages are check 1's: each `*.md` under a plugin's `docs/`, and its `README.md`. No page under any plugin fails as vacuous.
 
-Measured at batch B31: 18 links, the plugin READMEs' and getting-started pages' links to the root README and four links into a sibling's pages. The fix: a README links its own getting-started page; a getting-started page, which check 10 lets name the repository, uses its URL; a sibling's page is named in words. Widening to every `*.md` under the plugin found one more, an example in `product-workflows`' `idea-format` reference of a user's absolute image path, which is correct content, so commands, agents and references stay out.
+Measured over every `*.md` under the plugin instead, the scan found one further hit, an example in `product-workflows`' `idea-format` reference of a user's absolute image path, which is correct content, so commands, agents and references stay out.
 
 **What it cannot see:** a link inside the plugin that is wrong, which is check 1's; a link in a command, agent or reference; and whether a getting-started page's repository URL still names this repository in a fork.
 
@@ -78,7 +76,7 @@ Measured at batch B31: 18 links, the plugin READMEs' and getting-started pages' 
 - **Population, the user's ruling at B31:** each `docs/*.md` (the index, workflow, roles, getting-started and route pages, and `workflows-core`'s family map) and each command page, its own command excepted. Reference pages are not held: they had 199 such mentions on 34 pages, left as they stand. The plugin README is not held either: check 15 holds it to naming every command, and every README links each one it names. Another plugin's command is not held, since check 27 forbids the link it would need.
 - **Vacuity:** no page under any plugin fails, as does a scan that does not run to its end.
 
-Measured at batch B31: 135 mentions on 33 pages, each fixed by linking the first one. A code span naming a chain (`` `/idea → /create-prd` ``) is never the one linked.
+Where a page links a command's first mention, a code span naming a chain (`` `/idea → /create-prd` ``) is never the one linked.
 
 **What it cannot see, and where it fires on correct content:** a link to the wrong command; a command named in words; a reference page and the plugin README; a mention in an indented code block, which it reads as prose; and a bare name a Claude Code built-in shares (`/statusline`, `/feedback`, `/upgrade`), which it takes for the plugin's own command — link the plugin's page in the same sentence, as `workflows-core`'s getting-started page does.
 
@@ -88,7 +86,5 @@ Measured at batch B31: 135 mentions on 33 pages, each fixed by linking the first
 - **The section** is a heading reading `Documentation` — ATX at any level, or setext — down to the next heading of its level or above: a `###` under it is inside it, a nested `Documentation` heading too, and `## Documentation workflow` is not it. Two such sections count together. Its links are the navigation scan's, resolved from the README, and a reference link (`[text][label]`, `[label][]`, `[label]`) whose label a definition anywhere in the README names.
 - **Held:** a README with the section links every `*.md` under its plugin's `docs/` but the command pages, which check 15 holds the README to naming. A README without the section links `docs/README.md`, as `prose-style`'s does; check 3 holds every page reachable from that index or the README.
 - **Population:** each `PLUGIN_RELS` plugin's `README.md`. **Vacuity:** no README under any plugin fails, as does a scan that does not run to its end.
-
-Measured at batch B32: nine pages left out of four tables — `workflows-core`'s Grounding sources, `dev-workflows`' Commit convention, four of `docs-workflows`' reference pages and three of `product-workflows'` — and none after.
 
 **What it cannot see:** whether a row's description is true; a page outside `docs/`; a heading inside an HTML block; and a setext underline after a line opening like a list item, which it does not read as a heading.
