@@ -1,6 +1,6 @@
 ---
 name: test-writer
-description: Writes tests for new or changed behavior based on a diff, or, in regression mode, one per bug before its fix. Does NOT run tests. Takes the framework from the required test-baseliner baseline — one framework, or several where the repository has several suites; where that baseline names none at all, returns "not detected" immediately so the caller can apply the decision it already took when the baseline was captured. Handed type-check errors, fixes them in the tests it wrote, in one correction round. Model tier assigned by the caller per the model-routing policy (no fixed pin).
+description: Writes tests for new or changed behavior based on a diff, or, in regression mode, one per bug before its fix. Does NOT run tests. Takes the framework from the required test-baseliner baseline rather than re-detecting it — one framework, or several where the repository has several suites; where that baseline names none at all, returns "not detected" at once, so the caller applies the decision it took when the baseline was captured. Handed type-check errors, fixes them in the tests it wrote, in one correction round. Model tier assigned by the caller per the model-routing policy (no fixed pin).
 tools: ["Read", "Glob", "Grep", "Write", "Edit"]
 ---
 

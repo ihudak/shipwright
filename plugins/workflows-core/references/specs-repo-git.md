@@ -117,7 +117,7 @@ set is ever staged.
 <specs-root>/dev-workflows-feedback/**                        # feedback-emission.md §2 tier 2 (keyless runs)
 <specs-root>/dev-workflows-cost/**                            # cost-emission.md §9 pending files (keyless runs)
 <specs-root>/security/*/{runs/**|scans/**|dev-workflows/**|register.json|register.md}  # security-register-format.md §1: the register of one code repository (/security-workflows:scan), its own paths only, and its keyless scans' cost and feedback (cost-emission.md §8, feedback-emission.md §2)
-<specs-root>/{specs|specifications|vis}/**/implementation.md  # implementation-format.md §1, appended by /implement
+<specs-root>/{specs|specifications|vis}/**/implementation.md  # implementation-format.md §1, appended by /implement or a keyed /fix
 <specs-root>/{specs|specifications|vis}/**/follow-ups.md      # followup-emission.md §2, appended per PRD/Epic folder
 <specs-root>/{specs|specifications|vis}/**/_security.md       # security-register-format.md §1: a unit's scan note, appended
 <specs-root>/{specs|specifications|vis}/**/pr-draft.md        # the /document (keyed mode) pull-request draft
