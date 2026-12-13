@@ -239,8 +239,9 @@ def check_instruction_sizes(root: Path) -> tuple[int, int]:
             rel = rules_file.relative_to(root)
             print(
                 f"  WARN  {rel} is {size} characters, past {RULES_FILE_WARN} -- split it "
-                f"by command group with narrower paths: globs, or move evidence to "
-                f"docs/maintainers/rationale.md"
+                f"by command group with narrower paths: globs, move evidence to "
+                f"docs/maintainers/rationale.md, or continue it in a <name>-2.md that "
+                f"shares its paths:"
             )
             warnings += 1
     return errors, warnings
