@@ -560,8 +560,9 @@ deletes a requirement. Where the run folder is open (Phase 0 step 3a), nothing b
   under either heading, as `workflows-core:implementation-format` §1 defines one, read as Phase 1 (c) read it — the
   line names `/dev-workflows:implement` in place of `/dev-workflows:fix`, in the same shape: `/dev-workflows:fix`
   fixes only delivered work and stops on such a unit (`FIX_NOT_DELIVERED`), while `/dev-workflows:implement` builds
-  it and reads the line back. Only a PRD run meets one — an Epic Phase 4 named or chose that holds no block — since an
-  Epic run stops without a block (`CONFORMANCE_NOT_IMPLEMENTED`).
+  it and reads the line back. Only a PRD run meets one — an Epic holding no block that it traces, for that Epic's own
+  requirement, or that Phase 4 names or the PE chooses for a PRD-level one — since an Epic run stops without a block
+  (`CONFORMANCE_NOT_IMPLEMENTED`).
   `<slug>` is the repository whose verdict the merge kept; where several returned that verdict, the
   named Epic's `target:` repository if it is one of them, else the first of them Phase 1 (a) resolved.
   **A cluster decided *Fix the code* whole queues one follow-up**, not one per item: the same shape,
