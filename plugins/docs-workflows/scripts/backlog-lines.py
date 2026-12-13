@@ -735,12 +735,28 @@ most three spaces, one of CommonMark 0.31.2's raw HTML blocks of another kind op
 letter; 5, <![CDATA[; 6, < or </ and one of the spec's block tag names, RN_HTML_NAMES, in any letter case, then a space,
 a tab, the line's end, > or />; and 7, a whole open or closing tag, of any name -- an open tag of type 1's names
 among them, which the spec's text excludes and markdown-it-py does not, so the outline fails closed --, alone on the
-line, where no paragraph is open, as CommonMark reads one, its list items and block quotes unread (_rd_para). Types 1
-and 3 to 5 run to the line holding </pre>, </script>, </style> or </textarea>, in any letter case,
-?>, > or ]]>, their first where it holds it, or to the file's end; types 6 and 7 to the line before the next blank one,
+line past its containers' markers, where no paragraph is open and the line is no paragraph's lazy continuation, as
+CommonMark reads both (_RdBlocks). Types 1 and 3 to 5 run to the line holding </pre>, </script>, </style> or
+</textarea>, in any letter case, ?>, > or ]]>, their first where it holds it, or to the file's end; types 6 and 7 to the
+line before the next blank one,
 or the file's end. No line inside a fence is a heading, a scope comment or a marker; none inside a comment opens a
-fence, another comment or a block; and none inside a block opens a fence or another block. Line 1, where it opens `#
-Release notes — `, is the file's title, set aside. A heading's text is its content as CommonMark 0.31.2 reads an ATX
+fence, another comment or a block; and none inside a block opens a fence or another block. A section's lines are read in
+CommonMark 0.31.2's block structure (_RdBlocks; F9-D1): its block quotes, lists and list items, each item's content
+column -- the marker's own indentation, its width and the 1 to 4 columns after it, or 1 where 5 or more or none follow
+-- and the leaf open in the deepest; a tab to the next multiple of four, one a marker takes in part counted by the
+columns it leaves; a blank line closing the outermost open block quote with all inside it, and the deepest list item
+where it holds no block; a line blank past the block quote markers it continues read as a blank line by the containers
+inside them, down to the next open block quote; a list outliving its last item until a line that is neither blank nor an
+item of its kind; and a lazy line, one that fails to continue at least one container and opens no block where a
+paragraph is the deepest leaf, continuing that paragraph and closing nothing. Each rule above holds inside a list item
+or a block quote too, its three columns counted from the container's content, but no line inside one is a heading, a
+scope comment or a marker of the outline, and a fence, indented code or a raw HTML block opened inside one ends where
+CommonMark ends it, at the latest with its container. The model counts its steps -- one a line; one a container a line
+that is not blank tries to continue, the first it fails included; one more on a blank line or on such a blank rest; one
+a pass of the block-start loop; one a character each cursor scan reads, the one it stops at included; and one a
+character a line's text is copied out -- which the self-test holds to 32 a byte on its five texts. Line 1, where it
+opens `# Release notes — `, is the file's title, set aside. A heading's text is its content as CommonMark 0.31.2 reads
+an ATX
 heading's: the rest of its line after its #s and the space or tab after them, its leading and trailing spaces and tabs
 stripped, and then a closing run of #s, where a space or a tab precedes it or it is the whole text, stripped with the
 spaces and tabs before it -- so # 2.0, a 2.0 heading indented up to three spaces, one with a tab after its # and # 2.0 #
@@ -755,10 +771,14 @@ section, a level-2 heading whose text is not one of the three;
 version-text, a line other than a blank one in a part before its first section; level, a heading of level 4 to 6 in a
 section; fence, a fenced block left open at the file's end, at its opening line; comment, a scope comment or a marker
 whose lines reach a heading, or the file's end, before one holding -->, at its opening line, or an HTML comment of
-another kind whose first line holds no -->, at that line, since a # line inside it would be read as a heading; and html,
-a raw HTML block of another kind, at its first line, that holds a heading or a scope comment's or a marker's first line,
-which CommonMark reads as the block's text, or, of type 1 or 3 to 5, is left open at the file's end, since it would run
-on into the page after it. Every part is held to the outline, Unreleased's and one outside the class too. A version's
+another kind whose first line holds no -->, at that line, at any depth, since a # line inside it would be read as a
+heading, and inside a list item or a block quote its container ends it before its -->; html, a raw HTML block of another
+kind, at its first line, at any depth, that holds a line which, past at most three columns of its container's content,
+is a heading or a scope comment's or a marker's first line, which CommonMark reads as the block's text, or, of type 1 or
+3 to 5, ends before its end condition -- at the file's end, or where the list item or block quote holding it ends --
+since its element would stay open on the page after it; and nested, a scope comment's or a marker's first line where
+CommonMark opens a comment block with it inside a list item or a block quote, at that line, since /release-notes writes
+each outside every container. Every part is held to the outline, Unreleased's and one outside the class too. A version's
 drafts are, under each of its version headings, each section's lines less those that are no draft's (F6-D3): each scope
 comment; and each superseded note, from its marker's first line up to the line before the next scope comment or marker,
 or the section's end -- save that a scope comment it reaches from the marker's last line across blank lines alone is the
@@ -784,8 +804,12 @@ entry <k>'s body to --out and prints {"version_index": <k>, "files": [...], "lac
 "keys_twice": [...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
-heading and each of their sections of that name, in file order -- a blank line before each, and each draft's lines byte
-for byte, its last given a \n where it has none: no version heading, no title line, nothing else. --out is created
+heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
+before a draft whose first line would otherwise be read on inside a list or indented code the draft before it in that
+section leaves open, the line <!-- --> and another blank line (F9-D4); directly after a draft that leaves a fenced code
+block open inside a list item, the line <!-- -->, before the next draft's blank line or the next section's, such a draft
+running on through the blank lines after it, which are that block's text; and each draft's lines byte for byte, its last
+given a \n where it has none: no version heading, no title line, nothing else. --out is created
 exclusively, mode 0600, relative to its parent's descriptor opened without following a link, and through no link: an
 entry --out names when it is made is exit 2, nothing written. Where a write after the create fails, it exits 2, and
 removes the file it made where --out still names that file, by the device and inode the file's descriptor gave -- a test
@@ -1191,8 +1215,8 @@ RN_COMMENT_RE = re.compile(" {0,3}<!--")  # any HTML comment's first line, past 
 # that line its last -- None for type 6, which ends at the line before a blank one. RN_HTML_TAG_RE is type 7's start,
 # matched whole: a whole open or closing tag, of any name, alone on its line -- the spec's text excludes an open tag of
 # type 1's four names, <pre/> say, which markdown-it-py reads as a block, so where the two disagree this reads one,
-# failing closed; it ends as type 6 does, and opens only where no paragraph is open (_rd_para), since type 7 cannot
-# interrupt one.
+# failing closed; it ends as type 6 does, and opens only where no paragraph is open and the line is no paragraph's
+# lazy continuation (_RdBlocks), since type 7 can do neither.
 RN_HTML_NAMES = (
     "address", "article", "aside", "base", "basefont", "blockquote", "body", "caption", "center", "col", "colgroup",
     "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset", "figcaption", "figure", "footer", "form", "frame",
@@ -1210,13 +1234,18 @@ RN_HTML_STARTS = (
 RN_HTML_TAG_RE = re.compile(
     r" {0,3}(?:<[A-Za-z][A-Za-z0-9-]*(?:[ \t]+[A-Za-z_:][A-Za-z0-9_.:-]*"
     r"""(?:[ \t]*=[ \t]*(?:[^"'=<>`\x00-\x20]+|'[^']*'|"[^"]*"))?)*[ \t]*/?>|</[A-Za-z][A-Za-z0-9-]*[ \t]*>)[ \t]*""")
-# What _rd_para reads, each matched whole but RN_INDENTED_RE: a thematic break; a setext underline; a line indented
-# four columns or more, four spaces or a tab past at most three; and a line of list item and block quote markers
-# alone, each list item marker followed by a space, a tab or the line's end.
-RN_BREAK_RE = re.compile(r" {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})")
-RN_SETEXT_RE = re.compile(r" {0,3}(?:=+|-+)[ \t]*")
-RN_INDENTED_RE = re.compile(r"(?: {4}| {0,3}\t)")
-RN_MARKERS_RE = re.compile(r" {0,3}(?:>[ \t]*|(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$))+")
+# What _RdBlocks matches at an offset into a section's line, past its containers' markers and an indentation it
+# counts in columns, so none applies " {0,3}" to the raw line: a thematic break and a setext underline, each matched
+# whole; a list item's ordered marker, 1 to 9 digits and then . or ); the rest of a line, spaces and tabs alone; an
+# HTML comment's end condition; and the characters a block other than a paragraph or indented code can open with. And
+# the line release-drafts writes between two drafts that would run together on a version's page (F9-D4).
+RN_BREAK_RE = re.compile(r"(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})")
+RN_SETEXT_RE = re.compile(r"(?:=+|-+)[ \t]*")
+RN_ORDERED_RE = re.compile(r"([0-9]{1,9})([.)])")
+RN_BLANK_REST_RE = re.compile(r"[ \t]*\Z")
+RN_COMMENT_END_RE = re.compile("-->")
+RN_OPENERS = frozenset("#`~*+_=<>0123456789-")
+RN_SEPARATOR = b"<!-- -->\n"
 # A drafts file's control characters, refused (control): C0 but TAB and LF, a CR not before its \n -- a line ending
 # CommonMark reads and the outline, which splits lines on \n alone, does not, so a heading or a fence's line after one
 # would be read as text --, DEL, and C1 -- U+0080 to U+009F, which UTF-8 writes as \xc2 and one of \x80 to \x9f. A CR
@@ -1228,7 +1257,7 @@ RN_FENCE_RE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")  # a fence's opening line: 
 RN_FENCE_END_RE = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*")  # a fence's closing line
 MAJOR_RE = re.compile(r"v?([0-9]+)", re.ASCII)  # --title's major: its leading digits after one optional v (R11)
 # Why release-drafts refuses a file, exit 3: out of the outline; and its entry, its size or its bytes (file).
-OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html")
+OUTLINE_REASONS = ("before-version", "version-text", "section", "level", "fence", "comment", "html", "nested")
 FILE_REASONS = ("too-large", "too-large-total", "not-regular", "not-utf8", "control")
 # release-page (F6-D5 step 5, R12): what its convention read reads at most -- the tracked Markdown pages of one
 # directory, in the listing's order, and of each its lines and bytes up to its frontmatter's close -- and the body.
@@ -7114,85 +7143,457 @@ def _rd_lines(data, start=0, end=None):
         start = stop
 
 
-def _rd_tag(n, text, state):
-    """A section's line n: its tag, state -- [the fence open, as (its character, its run's length, its line), the
-    comment open, a scope comment or a marker, as its first line, the HTML block open, as (its end condition or None,
-    its line), each None where none is, and whether a paragraph is open, False at a section's first line] -- moved
-    past it. "comment" for a scope comment's or a marker's line after its first, to the one holding -->; "text"
-    inside a fence, where no line is a heading, a comment or a marker, and for a fence's own lines; "scope" for a
-    scope comment's first line and "superseded" for a marker's, each opening past at most three spaces, either one
-    opening a comment where no --> follows its opening on that line; "open" for any other line opening, past at most
-    three spaces, with <!-- and holding no -->, an HTML comment run past its line, which _rd_outline refuses, opening
-    nothing; "text" for a line holding a whole HTML comment, opening nothing, and for one opening another of
-    CommonMark's raw HTML blocks (RN_HTML_STARTS, RN_HTML_TAG_RE), which runs to the line holding its end condition,
-    its first where that one holds it, or, for types 6 and 7, to the line before the next blank one; "text" for each
-    line of that block, in which no fence opens, save "html" for a scope comment's or a marker's first line in it,
-    which _rd_outline refuses, opening nothing, and "open" as above; "text" for every other line, a heading among
-    them. No paragraph is open after a line of a fence, a comment or a block; after every other, _rd_para says."""
-    para, state[3] = state[3], False
-    if state[1] is not None:
-        if "-->" in text:
-            state[1] = None
-        return "comment"
-    if state[0] is not None:
-        end = RN_FENCE_END_RE.fullmatch(text)
-        if end and end.group(1)[0] == state[0][0] and len(end.group(1)) >= state[0][1]:
-            state[0] = None
+def _rd_tag(n, text, blocks):
+    """A section's line n, read by `blocks`, the section's _RdBlocks, which it moves past the line: its tag, and at
+    any depth its refusal. "heading" for an ATX heading at the section's top level, inside no container, which
+    _rd_outline reads as a heading of the outline; "scope" for a scope comment's first line and "superseded" for a
+    marker's, each where CommonMark opens a comment block with it at the top level; "comment" for a scope comment's
+    or a marker's line after its first, to the one holding -->; and "text" for every other line -- a heading inside a
+    list item or a block quote, a line of a fence, of indented code or of another raw HTML block, and a line holding
+    a whole HTML comment, among them. _Outline, at any depth -- which _rd_drafts, reading a section _rd_outline has
+    read, never meets --: html, at the first line of a raw HTML block of another kind than a comment that holds a
+    line which, past at most three columns of its container's content, is a heading or a scope comment's or a
+    marker's first line, or that, of type 1 or 3 to 5, its list item or block quote ends before its end condition;
+    nested, at a scope comment's or a marker's first line where CommonMark opens a comment block with it inside a
+    list item or a block quote; and comment, at a line opening another HTML comment whose first line holds no -->,
+    a line inside another raw HTML block that opens so past at most three columns of its container's content
+    among them -- batch 3's accepted over-refusal, at every depth --, and at a scope comment's or a marker's first
+    line where a heading falls inside it, before its -->."""
+    r = blocks.step(n, text)
+    if blocks.dropped is not None:  # its element would stay open on the page after it
+        raise _Outline(blocks.dropped, "html")
+    kind, depth = r["kind"], r["depth"]
+    if kind == "heading":
+        return "text" if depth else "heading"
+    if kind == "html-open":
+        body = r["body"]  # past its containers' markers and at most three columns: the block's own start
+        if r["type"] == 2 and (RN_SCOPE_RE.match(body) or RN_SUPERSEDED_RE.match(body)):
+            if depth:  # /release-notes writes each outside every container
+                raise _Outline(n, "nested")
+            return "scope" if RN_SCOPE_RE.match(body) else "superseded"
+        if r["type"] == 2 and not r["closed"]:  # a # line inside it would be read as a heading, or its container
+            raise _Outline(n, "comment")  # would end it before its -->
         return "text"
-    if state[2] is not None:
-        if RN_SCOPE_RE.match(text) or RN_SUPERSEDED_RE.match(text):
-            return "html"
-        if RN_COMMENT_RE.match(text) and "-->" not in text:
-            return "open"
-        if _rd_blank(text) if state[2][0] is None else state[2][0].search(text):
-            state[2] = None
+    if kind == "html-in":
+        line = r["body"] if r["indent"] <= 3 else ""
+        if r["type"] == 2:  # a scope comment's or a marker's line after its first, at the top level alone
+            if RN_HEADING_RE.match(line):  # a heading inside it: it is not closed before it
+                raise _Outline(r["first"], "comment")
+            return "comment"
+        if RN_HEADING_RE.match(line) or RN_SCOPE_RE.match(line) or RN_SUPERSEDED_RE.match(line):
+            raise _Outline(r["first"], "html")  # CommonMark reads it as the block's text
+        if RN_COMMENT_RE.match(line) and "-->" not in r["rest"]:
+            raise _Outline(n, "comment")
         return "text"
-    opens = RN_FENCE_RE.fullmatch(text)
-    if opens and not (opens.group(1)[0] == "`" and "`" in opens.group(2)):
-        state[0] = (opens.group(1)[0], len(opens.group(1)), n)
-        return "text"
-    for regex, tag in ((RN_SCOPE_RE, "scope"), (RN_SUPERSEDED_RE, "superseded")):
-        m = regex.match(text)
-        if m:
-            if "-->" not in text[m.end():]:
-                state[1] = n
-            return tag
-    if RN_COMMENT_RE.match(text):
-        return "text" if "-->" in text else "open"
-    for start, end in RN_HTML_STARTS:
-        if start.match(text):
-            if end is None or not end.search(text):
-                state[2] = (end, n)
-            return "text"
-    if not para and RN_HTML_TAG_RE.fullmatch(text):
-        state[2] = (None, n)
-        return "text"
-    state[3] = _rd_para(text, para)
     return "text"
 
 
-def _rd_para(text, para):
-    """Whether a paragraph is open after a section's line the outline reads as text outside a fence, a comment and
-    an HTML block, opening none, `para` whether one was open before it: CommonMark 0.31.2's reading, its list items
-    and block quotes unread. No paragraph is open after a blank line, a heading or a thematic break; where one was
-    open, none after a setext underline or a line of markers alone that interrupts it -- a block quote's first, or a
-    list item's holding another marker, an ordered one starting at 1 -- and it is still open after any other line,
-    which continues it, a bullet or an ordered marker alone among them; where none was, none after a line of markers
-    alone or one indented four columns or more, indented code's; and one is open after every other line."""
-    if _rd_blank(text) or RN_HEADING_RE.match(text) or RN_BREAK_RE.fullmatch(text):
-        return False
-    markers = RN_MARKERS_RE.fullmatch(text)
-    if not para:
-        return not (markers or RN_INDENTED_RE.match(text))
-    if RN_SETEXT_RE.fullmatch(text):
-        return False
-    if markers:
-        first = text.lstrip(" ")
-        if first[0] == ">":
-            return False
-        width = 1 if first[0] in "-+*" else len(first) - len(first.lstrip("0123456789")) + 1
-        return not (first[width:].strip(" \t") and (first[0] in "-+*" or int(first[:width - 1]) == 1))
-    return True
+class _RdLine:
+    """A line's cursor for _RdBlocks: its offset and column -- columns counted from the line's start, a tab to the
+    next multiple of four -- and whether the tab under it is partly consumed. find sets the next character that is
+    no space or tab (nns), its column and the indentation to it from the cursor, and whether the rest of the line is
+    blank, scanning each run of spaces and tabs once, so a line costs its length however many containers it passes;
+    each character a scan reads, the one it stops at included, counts one of its model's steps."""
+
+    def __init__(self, s, blocks):
+        self.blocks = blocks
+        self.s, self.off, self.col, self.partial = s, 0, 0, False
+        self.nns = self.nnscol = self.indent = 0
+        self.blank = True
+        self._run = (-1, -1, 0)  # the run last scanned: its first offset, its end, the column at its end
+
+    def peek(self, i):
+        return self.s[i] if 0 <= i < len(self.s) else ""
+
+    def find(self):
+        start, end, endcol = self._run
+        if not (start <= self.off <= end):
+            # a new run, scanned once from the cursor to its first character that is no space or tab: columns are
+            # counted from the line's start, so its end and that end's column hold for every cursor inside it
+            s, i, cols = self.s, self.off, self.col
+            if self.partial:  # the tab under the cursor, partly consumed: its remaining columns
+                cols = self.col + (4 - self.col % 4)
+                i += 1
+            while i < len(s):
+                c = s[i]
+                if c == " ":
+                    cols += 1
+                elif c == "\t":
+                    cols += 4 - cols % 4
+                else:
+                    break
+                i += 1
+            self.blocks.steps += i - self.off + 1  # the characters this scan read, and its end
+            self._run = (self.off, i, cols)
+            end, endcol = i, cols
+        self.blank = end >= len(self.s)
+        self.nns, self.nnscol, self.indent = end, endcol, endcol - self.col
+
+    def adv_nns(self):
+        self.off, self.col, self.partial = self.nns, self.nnscol, False
+
+    def adv(self, count, columns):
+        """Past `count` columns where `columns`, a tab counting the columns it has left and consumed in part where
+        fewer are wanted, else past `count` characters, a tab whole."""
+        s = self.s
+        while count > 0 and self.off < len(s):
+            if s[self.off] == "\t":
+                to_tab = 4 - self.col % 4
+                if columns:
+                    self.partial = to_tab > count
+                    k = count if to_tab > count else to_tab
+                    self.col += k
+                    if not self.partial:
+                        self.off += 1
+                    count -= k
+                else:
+                    self.partial = False
+                    self.col += to_tab
+                    self.off += 1
+                    count -= 1
+            else:
+                self.partial = False
+                self.off += 1
+                self.col += 1
+                count -= 1
+
+
+def _rd_break_from(s):
+    """The first offset from which the rest of `s` could be a thematic break: the start of the longest tail of `s`
+    made of one of *, - and _ and of spaces and tabs alone, len(s) where none is. RN_BREAK_RE can match only there,
+    so a line of many list item markers is tested for a break once, not once for each marker."""
+    i = len(s)
+    ch = None
+    while i > 0:
+        c = s[i - 1]
+        if c in " \t":
+            i -= 1
+            continue
+        if c in "*-_" and (ch is None or c == ch):
+            ch = c
+            i -= 1
+            continue
+        break
+    return i
+
+
+def _rd_marker(cur, s, ckind):
+    """A list item's marker at the cursor's next character that is no space or tab, past at most three columns: (its
+    list's kind, ("bullet", -, + or *) or ("ordered", . or )), and the item's content column counted from its
+    container's content -- the marker's own indentation, plus its width, plus the 1 to 4 columns of spaces and tabs
+    after it, or plus 1 where 5 or more follow or none do, the item empty on its line), the cursor moved past the
+    marker and those columns; None where no item opens there: the marker followed by no space, tab or line's end,
+    and, where it would interrupt a paragraph (`ckind` "para"), an empty item or an ordered one not numbered 1."""
+    if cur.indent >= 4:
+        return None
+    pos = cur.nns
+    if s[pos] in "-+*":
+        kind, w = ("bullet", s[pos]), 1
+    else:
+        m = RN_ORDERED_RE.match(s, pos)
+        if not m or (ckind == "para" and int(m.group(1)) != 1):
+            return None
+        kind, w = ("ordered", m.group(2)), m.end() - pos
+    nxt = s[pos + w] if pos + w < len(s) else ""
+    if nxt not in ("", " ", "\t"):
+        return None
+    if ckind == "para" and RN_BLANK_REST_RE.match(s, pos + w):
+        return None  # an empty item interrupts no paragraph
+    offset = cur.indent
+    cur.adv_nns()
+    cur.adv(w, True)
+    start_col, start_off, start_partial = cur.col, cur.off, cur.partial
+    while True:
+        cur.adv(1, True)
+        if not (cur.col - start_col < 5 and cur.peek(cur.off) in (" ", "\t")):
+            break
+    blank_item = cur.off >= len(s)
+    spaces = cur.col - start_col
+    if spaces >= 5 or spaces < 1 or blank_item:
+        pad = w + 1
+        cur.col, cur.off, cur.partial = start_col, start_off, start_partial
+        if cur.peek(cur.off) in (" ", "\t"):
+            cur.adv(1, True)
+    else:
+        pad = w + spaces
+    return kind, offset + pad
+
+
+def _rd_indent(text):
+    """The columns of a line's indentation, its leading spaces and tabs, a tab to the next multiple of four."""
+    cols = 0
+    for c in text:
+        if c == " ":
+            cols += 1
+        elif c == "\t":
+            cols += 4 - cols % 4
+        else:
+            break
+    return cols
+
+
+class _RdBlocks:
+    """A section's lines in CommonMark 0.31.2's block structure, the spec's appendix as commonmark.js 0.31.2 reads
+    it, one line at a time (F9-D1): `stack`, the open containers from the section's top level down -- ["quote"],
+    ["list", its kind] and ["item", its content column counted from its container's content, whether it holds a block
+    yet] --, and `leaf`, the deepest one's open leaf: None, ["para"], ["fence", its character, its run's length, its
+    first line], ["code", its first line] or ["html", its type, 1 to 7, its end condition or None, its first line].
+    `quote` is the index in `stack` of the outermost open block quote, or None, and `quotes` that of every open block
+    quote, outermost first; `dropped`, after a line, the first line of a raw HTML block of type 1 or 3 to 5 that the
+    line ended, closing its container, before its end condition, else None. Linear, and never recursive: a blank line
+    touches no container but the outermost open block quote and the deepest open list item, and a line blank past the
+    containers it has continued none but the next open block quote below them and that item; every pattern is
+    matched at an offset into the line, past an indentation counted in columns, never " {0,3}" applied to the raw
+    line, since a tab a container's marker consumes in part leaves columns no space pattern counts; and a line's text
+    is copied out by _cut alone, which counts what it copies. `steps` counts its work: one a line; one an open
+    container a line that is not blank tries to continue, the first it fails included; one more on a blank line or
+    on a line blank past the containers it has continued; one a pass of the block-start loop; one a character each
+    cursor scan reads, the one it stops at included; and one a character a line's text is copied out."""
+
+    def __init__(self):
+        self.stack, self.leaf = [], None
+        self.quote = None
+        self.quotes = []
+        self.dropped = None
+        self.steps = 0
+
+    def _cut(self, s, i):
+        self.steps += max(0, len(s) - i)
+        return s[i:]
+
+    def _truncate(self, k):
+        del self.stack[k:]
+        if self.quote is not None and self.quote >= k:
+            self.quote = None
+        while self.quotes and self.quotes[-1] >= k:
+            self.quotes.pop()
+
+    def _push(self, block):
+        if block[0] == "quote" and self.quote is None:
+            self.quote = len(self.stack)
+        if block[0] == "quote":
+            self.quotes.append(len(self.stack))
+        self.stack.append(block)
+
+    def _html(self, s, pos):
+        """(type, end condition or None) of the raw HTML block opening at s[pos], past its indentation, type 2 a
+        comment; None where none opens there."""
+        if RN_COMMENT_RE.match(s, pos):
+            return 2, RN_COMMENT_END_RE
+        for t, (start, end) in zip((1, 3, 4, 5, 6), RN_HTML_STARTS):
+            if start.match(s, pos):
+                return t, end
+        if RN_HTML_TAG_RE.fullmatch(s, pos):
+            return 7, None
+        return None
+
+    def step(self, n, text):
+        """Line n, `text`: the model moved past it, and the line's reading, a dict -- "depth", the containers holding
+        its block, and "kind": "blank"; "marker", a line of container markers alone; "para"; "lazy", a paragraph's
+        lazy continuation line; "code"; "fence-open", "fence-in" and "fence-close"; "heading", with its "level" and
+        "rest"; "setext"; "break"; "html-open", a raw HTML block's first line, with its "type", its "rest" and
+        "body", the line from the block's <, its "indent" and whether it "closed" on that line; or "html-in", a later
+        line of one, with its "type", its "first" line, its "rest", past its containers' markers, and "body", past
+        its indentation too, its "indent" and whether it "closed" the block."""
+        s = text
+        self.steps += 1
+        self.dropped = None
+        stack = self.stack
+        cur = _RdLine(s, self)
+        cur.find()
+        if cur.blank:
+            # A blank line continues every container but a block quote and an item that holds no block yet. Only the
+            # deepest open item can hold none (a container opened inside an item is a block it holds), so the
+            # containers continued run to the outermost quote, or to that item: nothing else is walked.
+            matched = len(stack)
+            if self.quote is not None:
+                matched = self.quote
+            if stack and stack[-1][0] == "item" and not stack[-1][2]:
+                matched = min(matched, len(stack) - 1)
+            self.steps += 1
+        else:
+            matched = 0
+            q = 0  # the open block quotes this line has continued: quotes[q] is the next one below them
+            for b in stack:
+                self.steps += 1
+                cur.find()
+                if cur.blank:
+                    # the line is blank past the containers it has continued: to the rest, a blank line, which
+                    # continues them down to the next open block quote, or to the deepest item where it holds no block
+                    self.steps += 1
+                    matched = self.quotes[q] if q < len(self.quotes) else len(stack)
+                    if stack[-1][0] == "item" and not stack[-1][2]:
+                        matched = min(matched, len(stack) - 1)
+                    break
+                if b[0] == "quote":
+                    if cur.indent <= 3 and cur.peek(cur.nns) == ">":
+                        cur.adv_nns()
+                        q += 1
+                        cur.adv(1, False)
+                        if cur.peek(cur.off) in (" ", "\t"):
+                            cur.adv(1, True)
+                    else:
+                        break
+                elif b[0] == "item":
+                    if cur.indent >= b[1]:
+                        cur.adv(b[1], True)
+                    else:
+                        break
+                matched += 1
+        all_matched = matched == len(stack)
+        leaf = self.leaf
+        if not all_matched and leaf is not None and leaf[0] == "html" and leaf[1] in (1, 3, 4, 5):
+            self.dropped = leaf[3]  # its container ends it before its end condition
+        para_ok = False
+        if all_matched and leaf is not None:
+            cur.find()
+            k = leaf[0]
+            if k == "fence":
+                m = RN_FENCE_END_RE.fullmatch(s, cur.nns) if cur.indent <= 3 else None
+                if m and m.group(1)[0] == leaf[1] and len(m.group(1)) >= leaf[2]:
+                    self.leaf = None
+                    return {"depth": len(stack), "kind": "fence-close"}
+                return {"depth": len(stack), "kind": "fence-in"}
+            if k == "code":
+                if cur.indent >= 4 or cur.blank:
+                    return {"depth": len(stack), "kind": "code"}
+            elif k == "html":
+                if not (cur.blank and leaf[1] in (6, 7)):
+                    t, first = leaf[1], leaf[3]
+                    if leaf[2] is not None and leaf[2].search(s, cur.off):
+                        self.leaf = None
+                    return {"depth": len(stack), "kind": "html-in", "type": t, "rest": self._cut(s, cur.off),
+                            "first": first, "closed": self.leaf is None, "indent": cur.indent,
+                            "body": self._cut(s, cur.nns)}
+            elif k == "para":
+                para_ok = not cur.blank
+        ckind = "para" if para_ok else (stack[matched - 1][0] if matched else "document")
+        tip_para = leaf is not None and leaf[0] == "para"
+        started = False  # a block start fired: the containers the line did not continue are closed
+        result = None
+        brk = None
+
+        def close():
+            nonlocal started
+            if not started:
+                self._truncate(matched)
+                self.leaf = None
+                started = True
+
+        def child():  # a block other than an item added to the deepest container: a list holds items alone, so one
+            # open there closes, and an item holds a block
+            if stack and stack[-1][0] == "list":
+                self._truncate(len(stack) - 1)
+            if stack and stack[-1][0] == "item":
+                stack[-1][2] = True
+
+        while True:
+            self.steps += 1
+            cur.find()
+            pos = cur.nns
+            indented = cur.indent >= 4
+            if not indented and (cur.blank or s[pos] not in RN_OPENERS):
+                break
+            if not indented and s[pos] == ">":
+                cur.adv_nns()
+                cur.adv(1, False)
+                if cur.peek(cur.off) in (" ", "\t"):
+                    cur.adv(1, True)
+                close()
+                child()
+                self._push(["quote"])
+                ckind, tip_para = "quote", False
+                continue
+            heading = RN_HEADING_RE.match(s, pos) if not indented else None
+            if heading:
+                close()
+                child()
+                result = {"kind": "heading", "level": len(heading.group(1)), "rest": self._cut(s, pos)}
+                break
+            m = RN_FENCE_RE.fullmatch(s, pos) if not indented and s[pos] in "`~" else None
+            if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+                close()
+                child()
+                self.leaf = ["fence", m.group(1)[0], len(m.group(1)), n]
+                result = {"kind": "fence-open"}
+                break
+            if not indented and s[pos] == "<":
+                h = self._html(s, pos)
+                # type 7 neither interrupts a paragraph nor opens on a lazy line
+                if h and (h[0] < 7 or (ckind != "para" and not (not all_matched and not cur.blank and tip_para))):
+                    close()
+                    child()
+                    t, end = h
+                    closed = end is not None and bool(end.search(s, pos))
+                    self.leaf = None if closed else ["html", t, end, n]
+                    rest = self._cut(s, pos)
+                    result = {"kind": "html-open", "type": t, "rest": rest, "closed": closed, "indent": cur.indent,
+                              "body": rest}
+                    break
+            if not indented and ckind == "para" and s[pos] in "=-" and RN_SETEXT_RE.fullmatch(s, pos):
+                close()
+                result = {"kind": "setext"}
+                break
+            if not indented and s[pos] in "*-_":
+                if brk is None:
+                    brk = _rd_break_from(s)
+                if pos >= brk and RN_BREAK_RE.fullmatch(s, pos):
+                    close()
+                    child()
+                    result = {"kind": "break"}
+                    break
+            if not indented:
+                item = _rd_marker(cur, s, ckind)
+                if item is not None:
+                    kind, need = item
+                    close()
+                    if not (stack and stack[-1][0] == "list" and stack[-1][1] == kind):
+                        child()  # a list of another kind closes
+                        self._push(["list", kind])
+                    self._push(["item", need, False])
+                    ckind, tip_para = "item", False
+                    continue
+            if indented and not tip_para and not cur.blank:
+                close()
+                child()
+                self.leaf = ["code", n]
+                result = {"kind": "code"}
+                break
+            break
+        if result is not None:
+            result["depth"] = len(stack)
+            return result
+        if not started and not all_matched and not cur.blank and tip_para:
+            return {"depth": len(stack), "kind": "lazy"}  # a lazy continuation line: no block is closed
+        if not started:  # the containers the line did not continue close; a paragraph it continued stays open
+            keep_leaf = para_ok and all_matched
+            self._truncate(matched)
+            if not keep_leaf:
+                self.leaf = None
+        cur.find()
+        if cur.blank:
+            return {"depth": len(stack), "kind": "blank" if not started else "marker"}
+        if self.leaf is not None and self.leaf[0] == "para":
+            return {"depth": len(stack), "kind": "para"}
+        child()
+        self.leaf = ["para"]
+        return {"depth": len(stack), "kind": "para"}
+
+    def tail(self):
+        """The state the lines so far leave for a line one blank line later (F9-D4): ("fence",), where a fence is open
+        inside a list item and no block quote is, the blank line being the fence's text; else ("list", the outermost
+        open list's kind, its open item's content column where that item holds a block, else None), where the
+        outermost open container is a list; ("code",), where no container is open and indented code is; and None
+        otherwise. It reads no more of the stack than its first two entries."""
+        st = self.stack
+        if st and self.quote is None and self.leaf is not None and self.leaf[0] == "fence":
+            return ("fence",)
+        if st and st[0][0] == "list":
+            col = st[1][1] if len(st) > 1 and st[1][0] == "item" and st[1][2] else None
+            return ("list", st[0][1], col)
+        if not st and self.leaf is not None and self.leaf[0] == "code":
+            return ("code",)
+        return None
 
 
 def _rd_outline(data):
@@ -7200,20 +7601,15 @@ def _rd_outline(data):
     heading it holds, in first-appearance order: an array('q') of its sections, under every part it heads, in file
     order, each three numbers -- its name's place in RN_SECTIONS, the offset of its first line, the offset after its
     last -- or () where it heads none}, the level-1 headings it counts in outside_class). Each line is read once and
-    none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. _Outline
-    at the first line out of the outline."""
-    parts, version, sec, outside, state, in_part = {}, None, None, 0, [None, None, None, False], False
+    none is held, and a repeated heading adds nothing but its sections' spans, which _rd_drafts reads again. Every
+    line of a section passes through _rd_tag, a fresh _RdBlocks at each ## heading, so only a heading it reads at the
+    section's top level is one of the outline's. _Outline at the first line out of the outline."""
+    parts, version, sec, outside, blocks, in_part = {}, None, None, 0, None, False
     for n, (start, stop, text) in enumerate(_rd_lines(data), 1):
+        if sec is not None and _rd_tag(n, text, blocks) != "heading":
+            continue  # draft text, a scope comment's or a marker's line, or a line inside a container or a block
         heading = RN_HEADING_RE.match(text)
-        if sec is not None and (state[0] is not None or state[1] is not None):
-            if state[1] is not None and heading:  # a heading inside a comment: it is not closed before it
-                raise _Outline(state[1], "comment")
-            _rd_tag(n, text, state)
-            continue
         if heading:
-            if state[2] is not None:  # a heading inside an HTML block: CommonMark reads it as the block's text
-                raise _Outline(state[2][1], "html")
-            state[3] = False
             level = len(heading.group(1))
             if level <= 2 and sec is not None:
                 _rd_span(parts, version, sec, start)
@@ -7237,7 +7633,7 @@ def _rd_outline(data):
                 name = _rd_heading_text(text, heading)
                 if name not in RN_SECTIONS:
                     raise _Outline(n, "section")
-                sec = (RN_SECTIONS.index(name), stop)
+                sec, blocks = (RN_SECTIONS.index(name), stop), _RdBlocks()
                 continue
             if sec is None:
                 raise _Outline(n, "version-text")
@@ -7248,18 +7644,15 @@ def _rd_outline(data):
             if not _rd_blank(text):
                 raise _Outline(n, "before-version" if not in_part else "version-text")
             continue
-        tag = _rd_tag(n, text, state)
-        if tag == "open":  # a # line in the comment it opens would be read as a heading
-            raise _Outline(n, "comment")
-        if tag == "html":  # a draft's boundary inside an HTML block, which CommonMark reads as the block's text
-            raise _Outline(state[2][1], "html")
-    if state[1] is not None:
-        raise _Outline(state[1], "comment")
-    if state[0] is not None:
-        raise _Outline(state[0][2], "fence")
-    if state[2] is not None and state[2][0] is not None:  # it would run on into the page after it
-        raise _Outline(state[2][1], "html")
     if sec is not None:
+        leaf = blocks.leaf
+        if leaf is not None and leaf[0] == "html" and leaf[1] in (1, 3, 4, 5):  # it would run on into the page
+            raise _Outline(leaf[3], "html")
+        if leaf is not None and not blocks.stack:  # inside a container, a fence ends with it
+            if leaf[0] == "html" and leaf[1] == 2:  # a scope comment or a marker, any other comment refused at it
+                raise _Outline(leaf[3], "comment")
+            if leaf[0] == "fence":
+                raise _Outline(leaf[3], "fence")
         _rd_span(parts, version, sec, len(data))
     return parts, outside
 
@@ -7287,40 +7680,76 @@ def _rd_draft(data, first, last):
 
 
 def _rd_drafts(data, start, end):
-    """The drafts of the section data[start:end] covers, each (key or None, bytes), yielded in file order (F6-D3),
-    its lines read once more and none held. A superseded note is left out from its marker -- one line, or a comment
-    running to the line holding --> -- up to the next scope comment or marker, or the section's end; save that a
-    scope comment it reaches from the marker's last line across blank lines alone is its own, left out with it, the
-    note then running on past it to the next, and one it reaches across a line that is not blank ends the note, that
-    scope comment's note standing. Each scope comment left opens a draft, its key the comment's, which runs to the
-    next scope comment or marker, or the section's end, and the text before the first is a draft too, holding the
-    legacy drafts that carry no scope line: each the span from its first line that is not blank to its last, its last
-    line given a \\n where it has none, and a draft of blank lines alone none. No line of a scope comment or a marker
-    is in any; a line holding a whole HTML comment of any other kind is text like any other, as is each line of a raw
-    HTML block of another kind."""
-    state = [None, None, None, False]
-    live, key, first, last = True, None, None, None  # the draft open: its key, its first and last filled lines' span
+    """The drafts of the section data[start:end] covers, each (key or None, bytes, head, tail), yielded in file order
+    (F6-D3), its lines read once more by a fresh _RdBlocks, as _rd_outline reads them, and none held. A superseded
+    note is left out from its marker -- one line, or a comment running to the line holding --> -- up to the next
+    scope comment or marker, or the section's end; save that a scope comment it reaches from the marker's last line
+    across blank lines alone is its own, left out with it, the note then running on past it to the next, and one it
+    reaches across a line that is not blank ends the note, that scope comment's note standing. Each scope comment left
+    opens a draft, its key the comment's, which runs to the next scope comment or marker, or the section's end, and
+    the text before the first is a draft too, holding the legacy drafts that carry no scope line: each the span from
+    its first line that is not blank to its last, its last line given a \\n where it has none, and a draft of blank
+    lines alone none -- save one whose tail is a fence its list item leaves open, ("fence",), which runs on through
+    the blank lines after that last line, up to the next scope comment, marker or the section's end, since they are
+    that fence's text. head is the draft's first line's text, and tail _RdBlocks.tail() after its last line that is
+    not blank (F9-D4). No line of a scope comment or a marker is in any; a line holding a whole HTML comment of any
+    other kind is text like any other, as is each line of a raw HTML block of another kind."""
+    blocks = _RdBlocks()
+    live, key, first, last, upto = True, None, None, None, None  # the draft open: its key, its filled lines' span
     own = done = False  # in a superseded note: whether a scope comment may still be its own, and whether one was
+    head = tail = None
     for n, (lo, hi, text) in enumerate(_rd_lines(data, start, end), 1):
-        tag = _rd_tag(n, text, state)
+        tag = _rd_tag(n, text, blocks)
         if tag == "comment":
             continue  # a comment's line after its first: a marker's own reach counts from its last line
         if tag == "scope" and not live and own and not done:
             own, done = False, True  # the superseded note's own scope comment, left out with it
         elif tag in ("superseded", "scope"):
             if live and first is not None:
-                yield key, _rd_draft(data, first, last)
+                yield key, _rd_draft(data, first, upto if tail == ("fence",) else last), head, tail
             if tag == "superseded":
                 live, own, done = False, True, False
             else:
                 live, key, first, last = True, _rd_key(text), None, None
         elif not _rd_blank(text):
             if live:
+                if first is None:
+                    head = text
                 first, last = lo if first is None else first, hi
+                upto = hi
+                tail = blocks.tail()
             else:
                 own = False  # a line that is not blank: no scope comment after it is this note's own
+        elif live and first is not None:
+            upto = hi  # a blank line: a fence's text where the draft's tail is a fence
     if live and first is not None:
-        yield key, _rd_draft(data, first, last)
+        yield key, _rd_draft(data, first, upto if tail == ("fence",) else last), head, tail
+
+
+def _rd_joins(tail, head):
+    """How a draft whose first line's text is `head` meets, one blank line later on the page, the draft before it in
+    its section, whose tail is `tail` (F9-D4): "F" where `tail` is ("fence",), whatever `head` is -- None among them,
+    the next section's heading --, since the blank line would be that fence's text; "J1" where `tail` is a list whose
+    open item's content column is not None and `head` is indented, in columns, at least to it, so it would continue
+    that item; "J2" where a fresh _RdBlocks stepped over `head` opens, as its outermost container, a list of `tail`'s
+    kind, so it would continue that list; "J3" where `tail` is ("code",) and `head` is indented four columns or more,
+    so it would continue that indented code; and None otherwise, and where `head` is None."""
+    if tail is None:
+        return None
+    if tail[0] == "fence":
+        return "F"
+    if head is None:
+        return None
+    if tail[0] == "code":
+        return "J3" if _rd_indent(head) >= 4 else None
+    _, kind, col = tail
+    if col is not None and _rd_indent(head) >= col:
+        return "J1"
+    blocks = _RdBlocks()
+    blocks.step(1, head)
+    if blocks.stack and blocks.stack[0][0] == "list" and blocks.stack[0][1] == kind:
+        return "J2"
+    return None
 
 
 def _rd_entry(read, version):
@@ -7330,9 +7759,14 @@ def _rd_entry(read, version):
     that heading and each of their sections of that name, in that order, each written into its section's body as it
     is read, no draft held apart; each key two or more drafts hold, in the key class, by first appearance in the
     body's order; and the body: each section in RN_SECTIONS' order that holds a draft, its heading `## <name>` and a
-    \\n, a blank line before each but the first, then each of its drafts, a blank line before each."""
+    \\n, a blank line before each but the first, then each of its drafts, a blank line before each, and after that
+    blank line, before a draft _rd_joins finds would be read on inside what the draft before it in that section
+    leaves open, the line <!-- --> and another blank line; and directly after a draft whose tail is a fence its list
+    item leaves open, the line <!-- -->, before the next draft's blank line or, after a section's last draft, the
+    next section's. Each section keeps its previous draft's tail across parts and files, a superseded note none."""
     files, lacking = [], []
     bodies, counts = [bytearray() for _ in RN_SECTIONS], [0] * len(RN_SECTIONS)
+    tails = [None] * len(RN_SECTIONS)  # each section's last draft's tail, in the body's order
     keys = [{} for _ in RN_SECTIONS]  # each section's keys, in first-appearance order, with their counts
     for path, data, parts in read:
         if version not in parts:
@@ -7342,7 +7776,13 @@ def _rd_entry(read, version):
         spans = parts[version]
         for i in range(0, len(spans), 3):
             k = spans[i]
-            for key, draft in _rd_drafts(data, spans[i + 1], spans[i + 2]):
+            for key, draft, head, tail in _rd_drafts(data, spans[i + 1], spans[i + 2]):
+                joins = _rd_joins(tails[k], head) if counts[k] else None
+                if joins == "F":
+                    bodies[k] += RN_SEPARATOR  # directly after the draft: a blank line would be its fence's text
+                elif joins is not None:
+                    bodies[k] += b"\n" + RN_SEPARATOR
+                tails[k] = tail
                 bodies[k] += b"\n"
                 bodies[k] += draft
                 counts[k] += 1
@@ -7352,6 +7792,10 @@ def _rd_entry(read, version):
     for k in range(len(RN_SECTIONS)):
         for key, count in keys[k].items():
             totals[key] = totals.get(key, 0) + count
+    present = [k for k in range(len(RN_SECTIONS)) if counts[k]]
+    for k in present[:-1]:  # a section's last draft, another section's heading one blank line after it
+        if _rd_joins(tails[k], None) == "F":
+            bodies[k] += RN_SEPARATOR
     out = []
     for k, name in enumerate(RN_SECTIONS):
         if counts[k]:
@@ -17972,6 +18416,59 @@ def _drafts_refused(tmp, specs, commit, paths, want):
         _eq((_IO["writes"], os.listdir(d)), (0, []), "nothing written, %r" % (kw,))
 
 
+RD_F = "`" * 3  # a fenced code block's run of three backticks
+RD_H = RD_TITLE + "\n# 1.0\n\n## Fixes\n\n"  # a drafts file up to its one section's text: the next line is line 7
+
+
+def _drafts_refused_row(line, reason):
+    """A rule row's want where release-drafts refuses its file: ("refused", line, reason)."""
+    return ("refused", line, reason)
+
+
+def _drafts_names():
+    """The short names Task 4.7b's rows are written in: F, H, S, SUP, V1, V2 and R."""
+    return RD_F, RD_H, _scope_line, RD_SUPERSEDED, ["1.0"], ["1.0", "2.0"], _drafts_refused_row
+
+
+def _drafts_files(tmp, name, datas):
+    """One specs repository at <tmp>/<name> holding each of `datas` at specifications/PRD-<i>/release-notes.md, i
+    from 1: (its path, the commit's object id, the paths, in `datas`' order)."""
+    paths = ["specifications/PRD-%d/release-notes.md" % i for i in range(1, len(datas) + 1)]
+    specs, oid = _drafts_repo(tmp, dict(zip(paths, datas)), name=name)
+    return specs, oid, paths
+
+
+def _drafts_listing(specs, oid, path):
+    """The version headings release-drafts' listing prints for the file at `path`, read alone."""
+    return [v["heading"] for v in _drafts_ok(specs, oid, path)["versions"]]
+
+
+def _drafts_rows(tmp, name, rows):
+    """Each (what, data, want) row's file read alone, by its path, every row's file in one repository (_drafts_files): a
+    list want the listing's version headings; a tuple want, ("refused", line, reason), _drafts_refused's outline
+    refusal at that path, for the listing, --title and the body call alike. A failure names its row."""
+    specs, oid, paths = _drafts_files(tmp, name, [data for _, data, _ in rows])
+    for path, (what, _, want) in zip(paths, rows):
+        try:
+            if isinstance(want, tuple):
+                _drafts_refused(tmp, specs, oid, [path],
+                                {"refused": "outline", "path": path, "line": want[1], "reason": want[2]})
+            else:
+                _eq(_drafts_listing(specs, oid, path), want, "the listing")
+        except _Fail as e:
+            raise _Fail("%s: %s" % (what, e))
+
+
+def _drafts_body_is(tmp, specs, oid, paths, want, sections, what, index=1):
+    """The body call over `paths` at --version-index `index` writes exactly `want`, and prints `sections`, the
+    sections it names with their counts, every other 0. A failure names `what`."""
+    try:
+        got, body = _drafts_body(tmp, specs, oid, *paths, index=index)
+        _eq((body.decode("utf-8"), got["sections"]), (want, dict(RD_NONE, **sections)), "the body and its sections")
+    except _Fail as e:
+        raise _Fail("%s: %s" % (what, e))
+
+
 def case_release_drafts_listing(tmp):
     """F6-D2, F6-D4: two files list the union of their version headings, by first appearance in --path's order and
     then each file's, each with the files holding it, in --path's order; a path the commit lacks is in absent; a #
@@ -18236,11 +18733,19 @@ def case_release_drafts_outline_refused(tmp):
     version or under Unreleased (section); text, a ## heading or a fence before the first version heading
     (before-version); a heading below ### in a section, indented too (level); text or a ### heading under a version
     outside a section (version-text); a fence left open (fence); a scope comment or a marker not closed before the
-    next heading or the file's end (comment); a heading inside a raw HTML block (html). The first file in --path's
-    order so refused is named. And docs-write.md's program reading this print, unit test 9's, admits each reason of
-    OUTLINE_REASONS and FILE_REASONS and no other, so no refusal reaches it as a print it cannot read."""
+    next heading or the file's end (comment); a heading inside a raw HTML block (html); a scope comment's or a
+    marker's first line inside a list item or a block quote, in either form, at that line (nested). The first file in
+    --path's order so refused is named. And docs-write.md's program reading this print, unit test 9's, admits each
+    reason of OUTLINE_REASONS and FILE_REASONS and no other, so no refusal reaches it as a print it cannot read."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    NESTED = [
+     (H + S("PRD-1") + "- a\n  " + S("PRD-2") + "  b\n", 9, "nested"),
+     (H + S("PRD-1") + "> " + SUP + "> old\n", 8, "nested"),
+     (H + "- " + S("PRD-1") + "x\n", 7, "nested"),
+     (H + "1. <!-- release-note scope: PRD-1 2026-12-01\n   stage: dev\n   -->\n", 7, "nested"),
+    ]
     seen = set()
-    for i, (data, line, reason) in enumerate((
+    for i, (data, line, reason) in enumerate([
             (RD_TITLE + "\n# 1.0\n\n## Notes\n\nText.\n", 5, "section"),
             (RD_TITLE + "\n# Unreleased\n\n## Notes\n", 5, "section"),
             (RD_TITLE + "Intro text.\n\n# 1.0\n", 2, "before-version"),
@@ -18257,7 +18762,7 @@ def case_release_drafts_outline_refused(tmp):
              "comment"),
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<!-- superseded by the note under\n\n## Feature updates\n", 7,
              "comment"),
-            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<pre>\n# 2.0\n</pre>\n", 7, "html"))):
+            (RD_TITLE + "\n# 1.0\n\n## Fixes\n\n<pre>\n# 2.0\n</pre>\n", 7, "html")] + NESTED):
         specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs%d" % i)
         _drafts_refused(tmp, specs, oid, [RD_A], {"refused": "outline", "path": RD_A, "line": line, "reason": reason})
         seen.add(reason)
@@ -18281,13 +18786,21 @@ def case_release_drafts_html_comment(tmp):
     line, for the listing, --title and the body call alike, nothing written, whatever line closes the comment it opens
     -- so no # line inside it is read as a version heading and no text it hides reaches a page: the review's fixture
     h9, its comment holding # 2.0, ## Fixes and text; an indented one closed on a later line; and one in Unreleased's
-    part. A line holding --> -- a whole comment at column 0, indented or after text, or <!-->, which CommonMark closes
-    on its line too -- is draft text, on the page byte for byte, as is a <!-- line inside a fence."""
+    part; and, at any depth (F9-D3), one in a list item's or a block quote's content, which its container ends before
+    its -->, refused even where its --> comes first, the accepted over-refusal. A line holding --> -- a whole comment
+    at column 0, indented or after text, or <!-->, which CommonMark closes on its line too -- is draft text, on the
+    page byte for byte, as is a <!-- line inside a fence, and a whole comment in a list item."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    COMMENT = [
+     (H + S("PRD-1") + "- a\n  <!-- a note\n  -->\n", 9),  # closed inside its item: the accepted over-refusal
+     (H + S("PRD-1") + "1.  a\n\n    <!-- a note\n    -->\n", 10),  # b3: read
+     (H + S("PRD-1") + "> <!-- a note\n> -->\n", 8),  # b3: read
+    ]
     h9 = "# 1.0\n\n## Fixes\n\nSetext\n======\n\n<!--\n# 2.0\n\n## Fixes\n\nhidden\n-->\n"
-    for i, (data, line) in enumerate((
+    for i, (data, line) in enumerate([
             (h9, 8),
             (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed a.\n\n   <!-- a note\nrunning on -->\n", 9),
-            (RD_TITLE + "\n# Unreleased\n\n## Fixes\n\n<!-- a note\n", 7))):
+            (RD_TITLE + "\n# Unreleased\n\n## Fixes\n\n<!-- a note\n", 7)] + COMMENT):
         specs, oid = _drafts_repo(tmp, {RD_A: data}, name="specs-comment%d" % i)
         _drafts_refused(tmp, specs, oid, [RD_A],
                         {"refused": "outline", "path": RD_A, "line": line, "reason": "comment"})
@@ -18299,6 +18812,10 @@ def case_release_drafts_html_comment(tmp):
     got, body = _drafts_body(tmp, specs, oid, RD_A)
     _eq((body, got["sections"]), (b"## Fixes\n\n" + draft.encode("utf-8"), dict(RD_NONE, Fixes=1)),
         "a whole comment on its line kept, byte for byte")
+    specs, oid, (path,) = _drafts_files(tmp, "specs-comment-item",
+                                        [H + S("PRD-1") + "- a <!-- after text -->\n- <!-- a note -->\n"])
+    _drafts_body_is(tmp, specs, oid, [path], "## Fixes\n\n- a <!-- after text -->\n- <!-- a note -->\n", {"Fixes": 1},
+                    "a whole comment in a list item")
 
 
 def case_release_drafts_html_block(tmp):
@@ -18314,7 +18831,18 @@ def case_release_drafts_html_block(tmp):
     held to it too. A block holding none of those is draft text, on the page byte for byte: one across a blank line,
     one holding # lines that are no heading, one closed on its first line, before a heading, and one a blank line
     ends, before a version's heading. A whole tag alone after a paragraph's line opens no block, and no fence opens
-    inside a block."""
+    inside a block. Each rule holds in a list item's or a block quote's content too (F9-D3): a block there holding a
+    heading or a scope comment's first line, a type 1 block open at the file's end in a quote, and one of type 1 or 3
+    to 5 that its list item or block quote ends before its end condition are refused, at the block's first line, and
+    a block a list item holds across a blank line, and a type 1 block closed in its quote, are read."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    HTML = [
+     (H + S("PRD-1") + "- <div>\n  # 2.0\n", 8),
+     (H + S("PRD-1") + "> <div>\n> " + S("PRD-2"), 8),
+     (H + S("PRD-1") + "> <pre>\n> x\n", 8),  # type 1 open at the file's end in a quote
+     (H + S("PRD-1") + "- <script>\n  x\n" + S("PRD-2") + "Fixed b.\n", 8),  # ended by its item
+     (H + S("PRD-1") + "> <textarea>\n\nFixed b.\n", 8),  # ended by the quote's end
+    ]
     for i, (data, line) in enumerate((
             ("<pre>\n# 2.0\n\n## Fixes\n\nhidden\n</pre>\n", 7),
             ("Text.\n\n<PRE class=\"x\">\n## Feature updates\n</Pre>\n", 9),
@@ -18346,6 +18874,242 @@ def case_release_drafts_html_block(tmp):
     got, body = _drafts_body(tmp, specs, oid, RD_A)
     _eq((body, got["sections"]), (b"## Fixes\n\n" + draft.encode("utf-8") + b"\n<div>\n", dict(RD_NONE, Fixes=1)),
         "a block holding no heading kept, byte for byte")
+    specs, oid, paths = _drafts_files(tmp, "specs-html-nested", [data for data, _ in HTML] + [
+        H + S("PRD-1") + "- <details>\n  <summary>x</summary>\n\n  body\n  </details>\n",
+        H + S("PRD-1") + "> <pre>\n> x\n> </pre>\n"])
+    for path, (_, line) in zip(paths, HTML):
+        _drafts_refused(tmp, specs, oid, [path], {"refused": "outline", "path": path, "line": line, "reason": "html"})
+    _drafts_body_is(tmp, specs, oid, [paths[-2]], "## Fixes\n\n- <details>\n  <summary>x</summary>\n\n  body\n"
+                    "  </details>\n", {"Fixes": 1}, "a block its list item holds across a blank line")
+    _drafts_body_is(tmp, specs, oid, [paths[-1]], "## Fixes\n\n> <pre>\n> x\n> </pre>\n", {"Fixes": 1},
+                    "a type 1 block closed in its quote")
+
+
+def case_release_drafts_containers(tmp):
+    """F9-D1, F9-D2: a section's lines are read in CommonMark 0.31.2's block structure, its list items and block
+    quotes among them (_RdBlocks), and only a line inside no container is an outline item: the review's 44 rule
+    rows -- a list item's content column and its continuation, what opens an item, a lazy continuation line, a block
+    quote's > and the space after it, tabs, and the leaves --, the blank-line rule's quote index, an inner quote's
+    end among them, TF's c6 and c7, and a line opening 10,000 block quotes, read with no recursion; R-BQ's five rows,
+    a line blank after its block quote markers read as a blank line by the containers below them; each file's
+    listing, or its refusal at its line. TF's c1, c2, c4 and c8, a fence open at the file's end in an item, a tab
+    item and a lazy quote line, and CRLF are read, each body byte for byte; c3's indented fence leaves version 2.0
+    read; and c5's hidden ## Fixes and superseded marker are read where CommonMark shows them. The step guard: a
+    fresh _RdBlocks stepped over each of its five texts holds its steps, after each line, to 32 for each of the
+    text's characters."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    ROWS = [  # the review's 44 rule rows: (name, data, want)
+     # a list item's content column and its continuation
+     ("an item continues at its content column", H + "- a\n  # 2.0\n", V1),
+     ("and not one column short of it", H + "- a\n # 2.0\n", V2),
+     ("the marker's own indentation counts", H + " - a\n  # 2.0\n", V2),
+     ("an ordered marker's width counts", H + "10. a\n   # 2.0\n", V2),
+     ("four spaces after the marker are the item's", H + "-    a\n\n  # 2.0\n", V2),
+     ("five or more leave the content column at the marker's width plus one", H + "-     a\n  # 2.0\n", V1),
+     ("an empty item's content column is the marker's width plus one", H + "-   \n  # 2.0\n", V1),
+     ("an empty item ends at a blank line", H + "-\n\n  # 2.0\n", V2),
+     ("an item holding a block goes on past a blank line", H + "- a\n\n  # 2.0\n", V1),
+     # what opens a list item
+     ("a marker needs a space, a tab or the line's end after it", H + "-a\n  # 2.0\n", V2),
+     ("an ordered marker holds at most nine digits", H + "1234567890. " + S("PRD-1"), V1),
+     ("nine digits open an item", H + "123456789. " + S("PRD-1"), R(7, "nested")),
+     ("an ordered item interrupting a paragraph is numbered 1", H + "a\n2. b\n   # 2.0\n", V2),
+     ("one numbered 1 interrupts it", H + "a\n1. b\n   # 2.0\n", V1),
+     ("an empty item interrupts no paragraph", H + "a\n*\n  # 2.0\n", V2),
+     ("a marker four columns in opens no item", H + "    - " + S("PRD-1"), V1),
+     ("a thematic break is no list item", H + "* * *\n  # 2.0\n", V2),
+     # lazy continuation
+     ("a lazy line continues the paragraph and closes nothing", H + "- a\nlazy\n  # 2.0\n", V1),
+     ("no lazy line where the leaf is no paragraph", H + "- " + F + "\nx\n  # 2.0\n", V2),
+     ("a whole tag alone on a lazy line opens no block", H + "> a\n<custom>\n# 2.0\n", V2),
+     ("a setext underline on a lazy line is the paragraph's text", H + "> a\n===\n<custom>\n# 2.0\n", V2),
+     # block quotes
+     ("a quote's > takes one space after it", H + S("PRD-1") + ">    <!-- a note\n> -->\n", R(8, "comment")),
+     ("and one only", H + S("PRD-1") + ">     <!-- a note\n", V1),
+     ("a continuing quote's > takes one space too", H + S("PRD-1") + "> a\n>\n>    <!-- a note\n> -->\n",
+      R(10, "comment")),
+     ("a > four columns in opens no quote", H + S("PRD-1") + "    > <!-- a note\n", V1),
+     ("a > four columns in continues no quote", H + S("PRD-1") + "> <div>\n    > # x\n", V1),
+     # tabs
+     ("a tab is four columns: indented code", H + "\t# 2.0\n", V1),
+     ("a tab after a bullet is the item's padding", H + S("PRD-1") + "-\t<!-- a note\n", R(8, "comment")),
+     ("two tabs after a bullet leave indented code", H + S("PRD-1") + "-\t\t<!-- a note\n", V1),
+     ("a tab after > gives one column to the quote", H + S("PRD-1") + ">\t<!-- a note\n", R(8, "comment")),
+     ("two tabs after > leave indented code", H + S("PRD-1") + ">\t\t<!-- a note\n", V1),
+     ("a tab stop is every four columns", H + "-\ta\n  # 2.0\n", V2),
+     ("a tab the quote's > takes one column of leaves two", H + S("PRD-1") + ">\t   <!-- a note\n", V1),
+     ("and one more space after it still opens a block", H + S("PRD-1") + ">\t <!-- a note\n", R(8, "comment")),
+     ("a tab after a quote's space runs to the next stop of four", H + S("PRD-1") + "> \t<!-- a note\n",
+      R(8, "comment")),
+     # leaves
+     ("a fence closes on its own character", H + F + "\n~~~\n# 2.0\n" + F + "\n", V1),
+     ("a fence's closing line sits past at most three columns", H + F + "\n    " + F + "\n# 2.0\n" + F + "\n", V1),
+     ("a backtick fence's info string holds no backtick", H + F + " a`b\n# 2.0\n", V2),
+     ("a fence four columns in opens none", H + "    " + F + "\n# 2.0\n", V2),
+     ("a heading four columns in is none", H + "    # 2.0\n", V1),
+     ("a raw HTML block four columns in is none", H + "    <div>\n# 2.0\n", V2),
+     ("indented code interrupts no paragraph", H + "a\n    b\n<custom>\n# 2.0\n", V2),
+     ("indented code is no paragraph", H + "    a\n<custom>\n# 2.0\n", R(8, "html")),
+     ("a setext underline ends its paragraph", H + "a\n===\n<custom>\n# 2.0\n", R(9, "html")),
+    ]
+    ROWS += [  # the blank-line rule's quote index: the two survivors of the 44, and the outermost quote's index
+     ("a blank line ends a block quote", H + S("PRD-1") + "> <pre>\n\n> </pre>\n", R(8, "html")),  # b3: read
+     ("a quote closed earlier leaves no mark on a blank line", H + S("PRD-1") + "> q\n- a\n\n  # 2.0\n", V1),  # b3: V2
+     ("an inner quote's end leaves the outer one's index", H + S("PRD-1") + "> > a\n> <pre>\n\n> </pre>\n",
+      R(9, "html")),  # b3: read
+     ("c6", H + "1. item\n2.\n<br>\n# 2.0\n", R(9, "html")),  # TF's c6; b3: read, V2
+     ("c7", H + "- <div>\n  # A note\n\n## Fixes\n", R(7, "html")),  # TF's c7; b3: read
+     ("10,000 block quotes on one line", H + S("PRD-1") + "> " * 10000 + "x\n", V1),  # no recursion
+    ]
+    ROWS += [  # R-BQ: a line blank after its quote markers is a blank line to the containers below them
+     ("a fence goes on in its item past a line blank after its quote marker",
+      H + "> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),  # before R-BQ: R(9, "nested")
+     ("an item goes on past a line blank after its quote marker",
+      H + "> - " + F + "\n> \n>   a\nb\n2. c\n   # 2.0\n", V2),  # before R-BQ: V1
+     ("an empty item ends at a line blank after its quote marker",
+      H + "> -\n>   \n>   " + F + "\n>  " + F + "\n> <!-- superseded by 2.0 -->\n", R(11, "nested")),  # before: V1
+     ("the next quote down ends at a line blank after the outer one's marker",
+      H + "> - > " + F + "\n>\n>   > <!-- superseded by 2.0 -->\n", R(9, "nested")),
+     ("a quote closed earlier leaves no index below the outer one",
+      H + "> > a\n> - " + F + "\n> \n>   <!-- superseded by 2.0 -->\n", V1),  # before R-BQ: R(10, "nested")
+    ]
+    READ = [  # (name, data, body): listing V1, body exact, Fixes 1
+     ("c1", H + "- " + F + "\n  # 2.0\n  " + F + "\n",  # b3: version-text at 9
+      "## Fixes\n\n- " + F + "\n  # 2.0\n  " + F + "\n"),
+     ("c2", H + "- " + F + "sh\n  ls\n  " + F + "\n",  # b3: fence at 9
+      "## Fixes\n\n- " + F + "sh\n  ls\n  " + F + "\n"),
+     ("c4", H + "- item\n\n  " + F + "\n  x\n" + F + "\n# 2.0\n" + F + "\n",  # b3: version-text at 13
+      "## Fixes\n\n- item\n\n  " + F + "\n  x\n" + F + "\n# 2.0\n" + F + "\n"),
+     ("c8", H + S("PRD-1") + "- a\n  ## Fixes\n\n  #### Deep\n> # 2.0\n",  # b3: level at 11
+      "## Fixes\n\n- a\n  ## Fixes\n\n  #### Deep\n> # 2.0\n"),
+     ("a fence open at the file's end in an item", H + S("PRD-1") + "- a\n  " + F + "\n  x\n",  # b3: fence at 9
+      "## Fixes\n\n- a\n  " + F + "\n  x\n"),
+     ("a tab item and a lazy quote line", H + S("PRD-1") + "-\ta\n\n\tb\n> a\nlazy\n",
+      "## Fixes\n\n-\ta\n\n\tb\n> a\nlazy\n"),
+     # b3: version-text at 10
+     ("CRLF", H + S("PRD-1") + "- " + F + "sh\r\n  # 2.0\r\n  " + F + "\r\n> <!-- a note -->\r\n",
+      "## Fixes\n\n- " + F + "sh\r\n  # 2.0\r\n  " + F + "\r\n> <!-- a note -->\r\n"),
+    ]
+    C3 = H + "- item\n  " + F + "\n# 2.0\n\n## Fixes\n\nb\n"  # TF's c3; b3: fence at 8
+    C5 = (RD_TITLE + "\n# 1.0\n\n## Feature updates\n\n" + S("PRD-1") + "- " + F + "sh\n  ls\n  " + F
+          + "\n\n## Fixes\n\n" + SUP + "old\n" + S("PRD-2") + "Fixed b.\n\n" + F + "\nc\n" + F + "\n"
+          + S("PRD-3") + "- " + F + "sh\n  ls\n  " + F + "\n")
+    GUARD = ["- + " * 2000 + "x", "- + " * 1000 + "x\n" + "\n" * 20000,
+             "> " * 100000 + "x\n" + "x\n" * 100000, "- " * 2000 + "x\n" + " " * 4000 + "y",
+             "> " + "- + " * 1000 + "x\n" + ">\n" * 20000]
+    _drafts_rows(tmp, "specs-rows", ROWS)
+    specs, oid, paths = _drafts_files(tmp, "specs-read", [data for _, data, _ in READ] + [C3, C5])
+    for path, (what, _, body) in zip(paths, READ):
+        _eq(_drafts_listing(specs, oid, path), V1, what + ": the listing")
+        _drafts_body_is(tmp, specs, oid, [path], body, {"Fixes": 1}, what)
+    c3, c5 = paths[-2:]
+    _eq(_drafts_listing(specs, oid, c3), V2, "c3: the listing")
+    _drafts_body_is(tmp, specs, oid, [c3], "## Fixes\n\n- item\n  " + F + "\n", {"Fixes": 1}, "c3, version 1.0")
+    _drafts_body_is(tmp, specs, oid, [c3], "## Fixes\n\nb\n", {"Fixes": 1}, "c3, version 2.0", index=2)
+    _eq(_drafts_listing(specs, oid, c5), V1, "c5: the listing")
+    _drafts_body_is(tmp, specs, oid, [c5], "## Feature updates\n\n- " + F + "sh\n  ls\n  " + F + "\n\n## Fixes\n\n"
+                    "Fixed b.\n\n" + F + "\nc\n" + F + "\n\n- " + F + "sh\n  ls\n  " + F + "\n",
+                    {"Feature updates": 1, "Fixes": 2}, "c5")
+    for i, text in enumerate(GUARD, 1):
+        blocks = _RdBlocks()
+        for n, line in enumerate(text.split("\n"), 1):
+            blocks.step(n, line)
+            _true(blocks.steps <= 32 * len(text), "the step guard's text %d: %d steps at its line %d, past 32 for"
+                  " each of its %d characters" % (i, blocks.steps, n, len(text)))
+
+
+def _drafts_one_file(drafts):
+    """A drafts file holding `drafts` under RD_H, each after its own scope comment, PRD-1, PRD-2 and on, in order,
+    save a draft opening with RD_SUPERSEDED, a superseded note, which takes none: (its text, the live drafts' count)."""
+    out, k = RD_H, 0
+    for d in drafts:
+        if d.startswith(RD_SUPERSEDED):
+            out += d
+        else:
+            k += 1
+            out += _scope_line("PRD-%d" % k) + d
+    return out, k
+
+
+def case_release_drafts_separator(tmp):
+    """F9-D4: where a section's draft would be read on, one blank line after the draft before it in that section,
+    inside what that draft leaves open -- its first line indented at least to the content column of the list item it
+    leaves open holding a block (J1), opening an item of the kind of the outermost list it leaves open (J2), or
+    indented four columns or more after indented code it leaves open at the top level (J3) -- the body holds a blank
+    line, <!-- --> and a blank line between them; after a draft that leaves a fence open inside a list item, with no
+    block quote open, <!-- --> directly, before the next draft's blank line, or the next section's heading's, the
+    draft carrying the blank lines after it; and nothing else, each "none written" body the drafts joined by one blank
+    line alone, a fence open in the body's last draft among them. The draft before is the section's last live one,
+    across a superseded note, across parts and files, in --path's order -- written one way and not the other --, and
+    per version; each section keeps its own; CRLF."""
+    F, H, S, SUP, V1, V2, R = _drafts_names()
+    SEP = "\n<!-- -->\n"   # with the "\n" before each draft: a blank line, <!-- -->, a blank line
+    FSEP = "<!-- -->\n"   # after a draft whose fence its list item leaves open: <!-- --> directly, then a blank line
+    WRITTEN = [  # (drafts, the body after "## Fixes\n\n")
+     (["- Fixed a.\n", "  more\n"], "- Fixed a.\n" + SEP + "\n  more\n"),  # J1
+     (["- a\n  " + F + "\n  code\n", "  text\n"], "- a\n  " + F + "\n  code\n" + FSEP + "\n  text\n"),  # a fence open
+     (["- a\n  " + F + "\n  code\n", "Fixed b.\n"],
+      "- a\n  " + F + "\n  code\n" + FSEP + "\nFixed b.\n"),  # whatever follows
+     (["- a\n  - b\n    " + F + "\n    code\n", "- c\n"], "- a\n  - b\n    " + F + "\n    code\n" + FSEP + "\n- c\n"),
+     (["- a\n  " + F + "\n  code\n\n\n", "Fixed b.\n"],
+      "- a\n  " + F + "\n  code\n\n\n" + FSEP + "\nFixed b.\n"),  # its blank lines
+     (["- a\n  " + F + "sh\n  ls\n\n", SUP + "old\n", "Fixed b.\n"],
+      "- a\n  " + F + "sh\n  ls\n\n" + FSEP + "\nFixed b.\n"),
+     (["- a\n  1. b\n", "- c\n"], "- a\n  1. b\n" + SEP + "\n- c\n"),  # J2: the outermost list's kind
+     (["- Fixed a.\n", SUP + "old\n", "  new, indented\n"],
+      "- Fixed a.\n" + SEP + "\n  new, indented\n"),  # across a note
+     (["- a\n\n      code\n", "    x\n"], "- a\n\n      code\n" + SEP + "\n    x\n"),  # J1
+     (["1. a\n2. b\n", "1. c\n"], "1. a\n2. b\n" + SEP + "\n1. c\n"),  # J2
+     (["-\n", "- b\n"], "-\n" + SEP + "\n- b\n"),  # J2 after an empty item
+     (["- a\n", " - b\n"], "- a\n" + SEP + "\n - b\n"),  # J2, marker indented
+     (["    code a\n", "\tcode b\n"], "    code a\n" + SEP + "\n\tcode b\n"),  # J3
+     (["- a\n", "- b\n", "- c\n"], "- a\n" + SEP + "\n- b\n" + SEP + "\n- c\n"),
+     (["- Fixed a.\r\n", "  more\r\n"], "- Fixed a.\r\n" + SEP + "\n  more\r\n"),  # CRLF
+     (["- a\n* b\n", "* c\n"], "- a\n* b\n" + SEP + "\n* c\n"),  # the outermost open list's kind
+     (["Fixed a.\n\n- b\n", "  more\n"], "Fixed a.\n\n- b\n" + SEP + "\n  more\n"),
+    ]
+    NONE = [  # joined by "\n" alone: the body after "## Fixes\n\n" is "\n".join(drafts)
+     ["- a\n", "* b\n"], ["1. a\n", "1) b\n"], ["- a\n", "1. b\n"], ["1. a\n", "  b\n"], ["> - a\n", "  b\n"],
+     ["-\n", "  b\n"], ["- a\n- b\n", "Fixed c.\n"], ["    code a\n", "Fixed c.\n"], ["Fixed a.\n", "    code b\n"],
+     ["- a\n", "### T\n"], ["- a\n", "- - -\n"], ["- a\n* b\n", "- c\n"], ["    code a\n", "   text\n"],
+     ["- a\n  1. b\n", "1. c\n"],  # not the nested list's kind
+     [">     code a\n", "    code b\n"],  # indented code inside a block quote is no code tail
+     ["- > " + F + "\n  > code\n", "Fixed b.\n"],  # a fence inside a block quote: the blank line ends the quote
+     ["- a\n  " + F + "\n  code\n"],  # a fence open in the body's last draft: nothing follows it
+    ]
+    FX = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n  " + F + "\n  code\n\n## Fixes\n\n"
+          + S("PRD-2") + "Fixed b.\n")
+    XA = H + S("PRD-1") + "- Fixed a.\n"
+    XB = "# Release notes — PRD-2 slug\n\n# 1.0\n\n## Fixes\n\n" + S("PRD-2") + "  Fixed b, indented.\n"
+    PERV = (RD_TITLE + "\n# 1.0\n\n## Fixes\n\nFixed.\n\n# 2.0\n\n## Fixes\n\n" + S("PRD-1") + "- a\n"
+            + S("PRD-2") + "  b\n")
+    OTHER = (RD_TITLE + "\n# 1.0\n\n## Breaking changes\n\n" + S("PRD-1") + "- a\n\n## Fixes\n\n" + S("PRD-2")
+             + "  b\n")
+    YA = H + S("PRD-1") + "- Fixed a.\n\n## Breaking changes\n\n" + S("PRD-2") + "Gone.\n"
+    YB = "# Release notes — PRD-2 slug\n\n# 1.0\n\n## Fixes\n\n" + S("PRD-3") + "  Fixed c, indented.\n"
+    rows = WRITTEN + [(drafts, "\n".join(drafts)) for drafts in NONE]
+    files = [_drafts_one_file(drafts) for drafts, _ in rows]
+    specs, oid, paths = _drafts_files(tmp, "specs-sep", [data for data, _ in files] + [FX, PERV, OTHER])
+    for path, (drafts, body), (_, k) in zip(paths, rows, files):
+        _drafts_body_is(tmp, specs, oid, [path], "## Fixes\n\n" + body, {"Fixes": k}, "drafts %r" % (drafts,))
+    fx, perv, other = paths[-3:]
+    _drafts_body_is(tmp, specs, oid, [fx], "## Breaking changes\n\n- a\n  " + F + "\n  code\n\n" + FSEP
+                    + "\n## Fixes\n\nFixed b.\n", {"Breaking changes": 1, "Fixes": 1},
+                    "FX: before the next section's heading too")
+    _drafts_body_is(tmp, specs, oid, [perv], "## Fixes\n\nFixed.\n", {"Fixes": 1}, "PERV, version 1.0")
+    _drafts_body_is(tmp, specs, oid, [perv], "## Fixes\n\n- a\n" + SEP + "\n  b\n", {"Fixes": 2}, "PERV, version 2.0",
+                    index=2)
+    _drafts_body_is(tmp, specs, oid, [other], "## Breaking changes\n\n- a\n\n## Fixes\n\n  b\n",
+                    {"Breaking changes": 1, "Fixes": 1}, "OTHER: another section's draft never counts")
+    specs, oid = _drafts_repo(tmp, {RD_A: XA, RD_B: XB}, name="specs-x")
+    _drafts_body_is(tmp, specs, oid, [RD_A, RD_B], "## Fixes\n\n- Fixed a.\n" + SEP + "\n  Fixed b, indented.\n",
+                    {"Fixes": 2}, "XA, XB")
+    _drafts_body_is(tmp, specs, oid, [RD_B, RD_A], "## Fixes\n\n  Fixed b, indented.\n\n- Fixed a.\n", {"Fixes": 2},
+                    "XB, XA")
+    specs, oid = _drafts_repo(tmp, {RD_A: YA, RD_B: YB}, name="specs-y")
+    _drafts_body_is(tmp, specs, oid, [RD_A, RD_B], "## Breaking changes\n\nGone.\n\n## Fixes\n\n- Fixed a.\n" + SEP
+                    + "\n  Fixed c, indented.\n", {"Breaking changes": 1, "Fixes": 2},
+                    "YA, YB: each section's own tail")
 
 
 def case_release_drafts_file_refused(tmp):
@@ -19344,7 +20108,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_heading_class, case_release_drafts_body_sections,
          case_release_drafts_scope_and_superseded, case_release_drafts_legacy_kept, case_release_drafts_keys_twice,
          case_release_drafts_bytes_exact, case_release_drafts_outline_refused, case_release_drafts_html_comment,
-         case_release_drafts_html_block, case_release_drafts_file_refused, case_release_drafts_absent,
+         case_release_drafts_html_block, case_release_drafts_containers,
+         case_release_drafts_separator, case_release_drafts_file_refused, case_release_drafts_absent,
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
