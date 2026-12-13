@@ -30,24 +30,26 @@ Type it as `/dev-workflows:fix`. The first token left after the flags is read as
 ```mermaid
 flowchart TD
     p0["Phase 0 — Start: run flags, session-model gate, working directory, arguments, ticket, address, delivered unit"] --> p0s{"Stop?"}
-    p0s -->|"no argument, session-model gate's Stop, FIX_IN_SPECS_REPO, FIX_DIRTY_TREE, FIX_FOLDER_BY_PATH, FIX_BAD_TICKET, FIX_BRD_NOT_SLICED, FIX_NOT_DELIVERED"| stop(["Run ends — refusal tail"])
+    p0s -->|"RUN_FLAGS_BAD_MODEL, RUN_FLAGS_MODEL_UNAVAILABLE, nothing to fix: the usage line, the session-model gate's Stop or Cancel, no git work tree, FIX_IN_SPECS_REPO, FIX_DIRTY_TREE, FIX_FOLDER_BY_PATH, an unreadable @file, FIX_BAD_TICKET, cancel for the ticket's description, Cancel for an unset SPECS_PATH or a key not found, an ambiguous, misrooted or misnamed address, FIX_BRD_NOT_SLICED, the branch check's stop, FIX_NOT_DELIVERED"| stop(["Run ends — refusal tail"])
     p0s -->|"no"| p1["Phase 1 — What to fix: the items"]
+    p1 -->|"nothing queued, then cancel or a blank answer"| stop
     p1 --> p1b["Phase 1b — Locate: reproduce, rank, probe"]
     p1b -->|"items located; one not located is dropped, with its /implement command, while others remain"| p2{"Phase 2 — Confirm: Fix it / Cancel"}
     p1b -->|"the one item, or the last, not located — the /implement command is named"| stop
     p2 -->|"Cancel"| stop
     p2 -->|"Fix it"| p3["Phase 3 — Onto the unit's branch or the base, baseline, then a new branch where one is cut"]
-    p3 -->|"no test runner"| stop
+    p3 -->|"a refused switch or move, no test runner: Cancel or a second failed capture"| stop
     p3 --> p4["Phase 4 — Regression tests, before any fix"]
-    p4 -->|"FIX_TRACKED_CHANGED_BEFORE_EDIT"| stop
+    p4 -->|"FIX_TRACKED_CHANGED_BEFORE_EDIT, no tree id from the snapshot, Bugs: unreadable, Framework: not detected, Cancel on a test not writable before the fix"| stop
     p4 --> p5["Phase 5 — Fix: keyed context read, the brief, one code-writer per item"]
     p5 -->|"blocked, or a change beyond the defect"| hand["When a fix is not small — back the item out, rewrite the brief"]
+    p5 -->|"code-writer twice unable to read an input, Diff: unreadable from the deferred tests"| stop
     p5 --> p6["Phase 6 — Review: code-review, triage, review-fixer, three rounds, then the cap question"]
     p6 -->|"a fix that changes stated behaviour"| hand
-    p6 -->|"the cap question's Stop"| stop
+    p6 -->|"Diff: unreadable from the review, a settle prompt's Cancel, a second fixer pass with no Fix Report, the cap question's Stop"| stop
     p6 --> p7["Phase 7 — Tests: repro, red check, verify"]
     p7 -->|"a fix attempt ends in a hand-over"| hand
-    p7 -->|"the failure question's Stop"| stop
+    p7 -->|"code-writer twice unable to read an input, or its report twice unreadable, the failure question's Stop"| stop
     p7 --> p8["Phase 8 — Commit: finish-code-branch"]
     p8 --> p9["Phase 9 — Record: keyed runs only"]
     p8 -->|"a commit that does not land, the secret scan's Stop among them: no record"| p10
@@ -96,7 +98,7 @@ The run switches onto the unit's branch where it continues on it, or else moves 
 
 ### Phase 4 — Regression tests
 
-The tree is read again, as Phase 0 read it. A tracked change the repro or the baseline left stops the run with `FIX_TRACKED_CHANGED_BEFORE_EDIT`, naming each path: `/fix` never stashes or restores it. Untracked paths they left are taken up and kept out of the commit. The tree is **snapshotted before the first edit** (`pre_edit_tree`, used only by the not-small revert). The first edit is the run's first write of a file in the repository, whichever phase makes it: ordinarily the first regression test, and, where `test-writer` writes none, the first file a fix changes. A stop before the first edit on a branch the run cut leaves no empty branch behind: `FIX_TRACKED_CHANGED_BEFORE_EDIT`, a snapshot that prints no tree id, a `test-writer` that finds no test framework or cannot read the `bugs` file, and any later stop where nothing the run wrote stands in the tree, *Cancel* where no test was written, a fix agent that twice cannot read an input the run gave it, an unreadable diff before the deferred tests, and every item handed over with nothing left changed among them. Where the branch still stands at the commit it was cut from, the run detaches HEAD at that commit, deletes the branch with `git branch -d` (never `-D`), which there refuses only a branch holding a commit of its own, then switches back to where HEAD stood, and says so; where it has moved, nothing is taken back and the branch is named. Where any step fails, the branch is left and named, with git's error: a failed switch back makes the branch again at that commit and leaves HEAD on it. A branch the run continued on is never deleted, nor is the branch on any other stop. The run writes a `bugs` file, one entry per item, and dispatches `test-writer` once in regression mode: a test is written **from the bug, before the fix**, and not run here. A test that cannot be written before the fix is asked about per item (*Fix anyway — the test is written after the fix* or *Cancel*). An item no suite's tests live alongside is fixed and reviewed all the same and named under `### Deferred items`; an existing test that asserts the bug's behaviour is named under `### Assumptions & limitations`, since the fix turns it red.
+The tree is read again, as Phase 0 read it. A tracked change the repro or the baseline left stops the run with `FIX_TRACKED_CHANGED_BEFORE_EDIT`, naming each path: `/fix` never stashes or restores it. Untracked paths they left are taken up and kept out of the commit. The tree is **snapshotted before the first edit** (`pre_edit_tree`, used only by the not-small revert). The first edit is the run's first write of a file in the repository, whichever phase makes it: ordinarily the first regression test, and, where `test-writer` writes none, the first file a fix changes. A stop on a branch the run cut leaves no empty branch behind where it comes before the first edit, or later where nothing the run wrote stands in the tree — a write the run has since undone in full counts as none: `FIX_TRACKED_CHANGED_BEFORE_EDIT`, a snapshot that prints no tree id, a `test-writer` that finds no test framework or cannot read the `bugs` file, and, where nothing the run wrote stands, *Cancel* on a test that cannot be written before the fix, a fix agent that twice cannot read an input the run gave it, an unreadable diff before the deferred tests, and the stop where no item remains or a back-out fails twice ([When a fix is not small](#when-a-fix-is-not-small)), among them. Where the branch still stands at the commit it was cut from, the run detaches HEAD at that commit, deletes the branch with `git branch -d` (never `-D`), which there refuses only a branch holding a commit of its own, then switches back to where HEAD stood, and says so; where it has moved, nothing is taken back and the branch is named. Where the detach or the delete fails, the branch is left and named, with git's error; a failed switch back makes the branch again at that commit and leaves HEAD on it, named with git's error; and where that fails too, HEAD stays detached at that commit with the branch deleted, and both of git's errors are named. A branch the run continued on is never deleted, nor is the branch on any other stop. The run writes a `bugs` file, one entry per item, and dispatches `test-writer` once in regression mode: a test is written **from the bug, before the fix**, and not run here. A test that cannot be written before the fix is asked about per item (*Fix anyway — the test is written after the fix* or *Cancel*). An item no suite's tests live alongside is fixed and reviewed all the same and named under `### Deferred items`; an existing test that asserts the bug's behaviour is named under `### Assumptions & limitations`, since the fix turns it red.
 
 ### Phase 5 — Fix
 
@@ -167,7 +169,7 @@ The orchestrator writes no source code: it applies a patch, strips a probe, capt
 
 ## Stopping
 
-Every stop takes the refusal tail: the session cost (unless `--skip-costs`) and the terminal commit of the session artifacts, which prints the run's `Specs repo:` line last, with no report, maintenance, feedback, follow-ups or resume pointer. Before its message a stop removes the run's temporary files, and every stop from Phase 3 on names the branch HEAD stands on and each path the run changed and left uncommitted. A stop before the first edit on a branch the run cut first detaches HEAD at the commit the branch was cut from, deletes that branch and switches back to where HEAD stood, or leaves the branch, and names it, where it has moved or git refuses (Phase 4). Nothing is ever stashed or reset. A stopped run is not resumed: run the command again.
+Every stop takes the refusal tail: the session cost (unless `--skip-costs`) and the terminal commit of the session artifacts, which prints the run's `Specs repo:` line last, with no report, maintenance, feedback, follow-ups or resume pointer. Before its message a stop removes the run's temporary files, and every stop from Phase 3 on names the branch HEAD stands on and each path the run changed and left uncommitted. A stop on a branch the run cut, before the first edit or later where nothing the run wrote stands, first detaches HEAD at the commit the branch was cut from, deletes that branch and switches back to where HEAD stood; where the branch has moved or git refuses a step, it leaves the branch, or makes it again, and names it — save where the remaking fails too, which leaves HEAD detached at that commit with the branch deleted (Phase 4). Nothing is ever stashed or reset. A stopped run is not resumed: run the command again.
 
 ## Example
 
