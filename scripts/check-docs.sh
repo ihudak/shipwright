@@ -1646,10 +1646,10 @@ PYEOF
 # comment on the offending line without corrupting what it quotes. A fenced block is NOT
 # skipped by default -- templates and handoff blocks are exactly where a tracker-shaped
 # field would hide -- so the marked/unmarked fence pair is a selftest case.
-# Sanctioned users -- 16 marked lines across 8 files, in four kinds. Re-derive with
+# Sanctioned users, in five kinds. Re-derive them with
 # `grep -rn --exclude=CHANGELOG.md vendor-token-ok: plugins CLAUDE.md .claude/rules
-# docs/maintainers` rather than adjusting the number -- scoped to `plugins`, not to one plugin,
-# because six of the sixteen moved into workflows-core with the reference corpus:
+# docs/maintainers` rather than counting them here -- scoped to `plugins`, not to one plugin,
+# because six of them moved into workflows-core with the reference corpus:
 #   * recognition (8): branch-naming.md's three quotes of a repository's own convention file
 #     plus its fenced verbatim pattern; /vuln's no-address placeholder literals (its prose
 #     step, its two handoff blocks) and the docs page mirroring them -- foreign text the
@@ -1666,11 +1666,15 @@ PYEOF
 #     this check's rule, which writes the marker itself; docs/maintainers/rationale.md's check-13
 #     evidence, which cites the shipped defects this check was created to remove and cannot
 #     quote them otherwise; and .claude/rules/gates.md's check-13 description, which writes
-#     the marker itself and its census recipe (the recipe matches its own line).
-# Each has to write the vendor's name in order to match, illustrate, or attribute it (a
-# fence-opening marker, in the block it opens) except two: CLAUDE.md's hard-constraint
-# statement of this check's rule and .claude/rules/gates.md's check-13 description name no
-# vendor and are counted because the recipe counts them.
+#     the marker itself and its census recipe (the recipe matches its own line);
+#   * invocation (4): /fix's ticket read behind an explicit --ticket -- its lead line and its
+#     three steps, the tracker CLI's install check, auth check and work-item read -- a tool
+#     the plugin RUNS.
+# Each has to write the vendor's name in order to match, illustrate, run or attribute it (a
+# fence-opening marker, in the block it opens) except four, which carry no VENDOR_TOKENS name
+# and are counted because the recipe counts them: CLAUDE.md's hard-constraint statement of
+# this check's rule, .claude/rules/gates.md's check-13 description, and /fix's lead line and
+# install check.
 #
 # SCOPE IS EVERY TEXT FILE UNDER THE PLUGIN, not just *.md, and the widening was
 # measured before it was made. A tracker name leaks as readily through plugin.json's
