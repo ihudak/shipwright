@@ -7,14 +7,15 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.114.2] — 2026-12-13
 
-Two caller lists in the shared references name the commands they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, and `grilling-technique` names `/product-workflows:update-spec` among the relentless grills.
+Three statements in the shared references name what they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, `grilling-technique` names `/product-workflows:update-spec` among the relentless grills, and `phase-handoff`'s register row for `_conformance.md` names everything `/dev-workflows:fix` reads of the record.
 
 ### Fixed
 
 - **`implementation-format` §5** said three commands run `unit-branch` — `/implement`, `/conformance` and `/security-workflows:scan`. `/dev-workflows:fix` runs it too, continuing on the unit's branch while its work has not merged and cutting a new one otherwise; the list now names four (`grep -l 'args: "implementation-format unit-branch' plugins/*/commands/*.md`).
 - **`grilling-technique`'s *Depth*** listed the relentless callers without `/update-spec`, whose Phase 4 grills each confirmed item relentlessly.
+- **`phase-handoff` §4.0's `_conformance.md` row** said the follow-up read-back of `/dev-workflows:fix` and `/dev-workflows:implement` reads a PRD record's `withdraws:` lines. `/fix` also reads each entry's `decision:` and `effect:`, which decide its fix items (`dev-workflows:conformance-format` §6, `followup-readback` §4); the row now names them, and its note on a run on another clone names `/fix` beside `/implement`.
 
-Released alone, with no coupling bullet: neither fix relies on another plugin's newer text, nor another plugin's release on it.
+Released alone, with no coupling bullet: no fix relies on another plugin's newer text, nor another plugin's release on it.
 
 ## [1.114.1] — 2026-12-13
 
