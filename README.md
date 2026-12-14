@@ -194,7 +194,7 @@ $ARCHITECTURE_REPO_PATH/          # optional: your organisation's architecture r
 2. Add `.claude-plugin/plugin.json` (name, description, author).
 3. Add `commands/`, `agents/`, `hooks/`, and/or `skills/` as needed.
 4. For hooks, add a `hooks/hooks.json` declaring the registrations.
-5. Register the plugin in `.claude-plugin/marketplace.json`.
+5. Register the plugin in `.claude-plugin/marketplace.json`, and add it to every list of the marketplace's plugins — the *Plugins* table, the install list (*2. Install plugins*) and the update block (*6. Update after new releases*) above among them; step 4 of `.claude/rules/plugin-authoring.md` names more of them and how to find the rest, and the counts and other lists a new plugin changes.
 6. Commit and push to `main`.
 
 Forking the marketplace for an organisation? See [CONTRIBUTING.md](CONTRIBUTING.md).
