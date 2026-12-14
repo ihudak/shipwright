@@ -1,6 +1,6 @@
 ---
 name: doc-planner
-description: Synthesises PRD content, per-repo diff summaries, and confirmed write targets into a documentation checklist the writer follows and the reviewer checks against. Detects the repo's image policy (local vs CDN-upload) and annotates per-screenshot placement. Does NOT write content. Model tier assigned by the caller per the model-routing policy (no fixed pin).
+description: Synthesises PRD content, per-repo diff summaries, and confirmed write targets into a documentation checklist the writer follows and the reviewer checks against. Takes the image policy from the docs profile where it records one, else detects it from sibling pages (local vs CDN-upload), and annotates per-screenshot placement. Does NOT write content. Model tier assigned by the caller per the model-routing policy (no fixed pin).
 tools: ["Read", "Glob", "Grep", "Skill"]
 ---
 
@@ -24,6 +24,7 @@ repo_root:              <absolute path to the docs repo root>
 profile:                <the resolved docs-profile (built-in example-docs default, in-repo, or generated); supplies spaces[], tokens, internal_links>
 gap_resolution:         <present only on the re-invocation /document Phase 5.7 makes after asking the user about your "ask user" gaps: [{gap: <the gap's description, as you returned it>, answer: <the user's answer, verbatim>}] for each gap the user answered; absent otherwise>
 image_policy_resolution: <present only on the re-invocation /document Phase 5.7 makes after its Ambiguous image policy step: {<target_path>: local | cdn_upload_required} for each target the user settled; absent otherwise>
+image_placement:        <how /document Phase 5.6 settled a new screenshot's placement: {governs: true, policy: in-repo | object-store | cdn, …} where the repository's own profile records an images block that holds to its classes; {governs: true, refused: …} where it does not, and screenshots is then []; {governs: false} where no profile governs — the built-in profile, or one recording no images block; null where no new screenshot was wanted>
 ```
 
 Refuse to run without `folder_read`, `write_targets`, and `repo_root`. **`folder_read` is assembled by the orchestrator** from the PRD folder — it is not an agent's return value, and no schema file defines it; the dispatch names its keys.
@@ -69,9 +70,9 @@ For each write target:
    - `reuse` — list relative snippet paths that cover a topic the target page would otherwise inline.
    - `extract` — when the writer will produce reusable content (e.g. a config-option table that applies to multiple pages), propose extracting into a new snippet. Record the proposed snippet path and a 1-line description of the content.
 
-5. **Detect the repo's image policy and component patterns.** Sample 5–10 sibling markdown pages under the target's folder and up to 3 ancestor folders — this same sample serves both jobs below; do not run a second, independent scan for the second job.
+5. **Take or detect the repo's image policy, and detect component patterns.** Sample 5–10 sibling markdown pages under the target's folder and up to 3 ancestor folders — this same sample serves both jobs below, the first only where no profile governs; do not run a second, independent scan for the second job.
 
-   **a. Image policy.** Count each image reference and classify:
+   **a. Image policy.** **Where `image_placement` says the profile governs** — `governs: true`, with a `policy` — take it for every target, and detect none: `in-repo` → `image_policy: local`; `object-store` and `cdn` → `image_policy: cdn_upload_required`. The profile's `images.policy` places a new screenshot by the rule the backlog runs place an image by (`${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §11), and `/document` Phase 5.7 runs the program that does it, after you return; the sibling pages' convention decides nothing there. **Otherwise** — `image_placement` `{governs: false}` or `null` — no profile governs, and you detect the policy from the sample. Count each image reference and classify:
    - **`local`** — relative path resolving inside the repo (e.g. `./img/foo.png`, `../images/bar.jpg`, `<page-dir>/img/...`); a matching file exists on disk.
    - **`cdn`** — absolute URL to an external host (e.g. `https://cdn.example.com/images/...`); no local file exists.
    - **`wikilink`** — `![[name.png]]` wiki-style (unlikely in a docs repo but possible).
@@ -81,14 +82,14 @@ For each write target:
    - `cdn` count > 0 and `local` count is 0 (or negligible) → `image_policy: cdn_upload_required` — the writer MUST NOT copy user-provided screenshots into the repo; each is referenced by the CDN URL the user pastes at `/document` Phase 6.1, or, where the user defers its upload there, staged outside the repo at the `staging` path planned below and listed in the Phase 9 report for manual upload to the repo's image-management tool (e.g. CDN, Image Manager, CMS).
    - Mixed or zero references → `image_policy: ambiguous`. `/document` Phase 5.7's **Ambiguous image policy** step settles each such target of your first return whose `screenshots:` is non-empty with the user and re-invokes you at most once, where an answer needs it, the answers passed as `image_policy_resolution`; a target that re-invoked pass newly returns `ambiguous` is not asked about there, and `/document` Phase 6.3 settles it from `doc-writer`'s `BLOCKED` gap. Where the sample's local references show an idiomatic directory, as for `local`, record it as the target's `image_dir`: Phase 6.3 copies a screenshot there when the user settles the target as local.
 
-   Where `image_policy_resolution` names the target, take the policy it gives in place of the one this detection picks, and plan the target's screenshots under it in step 6.
+   Where `image_policy_resolution` names the target, take the policy it gives in place of the one this detection picks, and plan the target's screenshots under it in step 6. It names a target only where you detected its policy: a governing profile's never returns `ambiguous`.
 
    Concrete threshold for "negligible": treat counts ≤ 1 (in a sample of 5–10) as negligible unless they align with the dominant pattern.
 
    **b. Component patterns.** Give the same sample a second job: for each recurring content shape it shows (mutually exclusive options, collapsible detail, tabular reference, and any other shape the sample shows), note which content component the surrounding area uses for it, per `workflows-core:doc-structure-conventions` §3. `shape` is an open vocabulary — name what you observe in the sample; do not restate §3's rules here — cite it. Emit one `component_patterns` entry per observed shape (`shape`, `component`, one `evidence` file:line citation, `count`). When the sample shows no established pattern, emit `component_patterns: []`.
 
 6. **Plan screenshot placement per target.** For each user-provided screenshot that belongs on this target:
-   - `image_policy: local` → set `dest` to an absolute path under `<page-dir>/img/` (or the detected idiomatic directory).
+   - `image_policy: local` → where the profile governs, leave `dest` null: `/document` Phase 5.7 sets it, under `images.root`, by its placement program. Otherwise set `dest` to an absolute path under `<page-dir>/img/` (or the detected idiomatic directory).
    - `image_policy: cdn_upload_required` → set `staging` to an absolute path under the caller-provided `screenshot_staging_dir` (the staging directory; e.g. `<screenshot_staging_dir>/<original-filename>`). NEVER place it inside `repo_root` and NEVER use `/tmp` — both are lost on container restart for repo-volume mounts / in-image `/tmp`, whereas the staging directory `/document` Phase 1 resolves is not. Populate `upload_note` with a 1-line instruction referencing the repo's image-management process (as inferred from `CONTRIBUTION.md`, `CONTRIBUTING.md`, or sibling page conventions).
    - `image_policy: ambiguous` → leave both `dest` and `staging` null (`/document` Phase 5.7, **Ambiguous image policy**), and populate `upload_note` as for `cdn_upload_required`: `/document` Phase 6.3 keeps it for a screenshot it stages when the user settles the target there, and Phase 9 lists it where that screenshot's upload is deferred.
    - In all cases, populate `alt` with a proposed alt-text derived from the feature summary and the image filename.
@@ -158,7 +159,7 @@ checklist:
     screenshots:
       - src:         <user-provided absolute path>
         # When image_policy == local:
-        dest:        <absolute path under <page-dir>/img/ or the detected idiomatic directory>
+        dest:        <absolute path under <page-dir>/img/ or the detected idiomatic directory; null where the profile governs — /document Phase 5.7 sets it>
         # When image_policy == cdn_upload_required:
         staging:     <absolute path under the caller-provided screenshot_staging_dir (the persistent directory /document Phase 1 resolved); NOT inside the docs repo, never /tmp>
         upload_note: <1-line instruction for the user, e.g. "Upload via <repo's image-management process>; replace placeholder URL in page">
@@ -188,7 +189,7 @@ verification_warnings:        # source-truth findings, VERIFIED included (step 9
 
 ## Hard rules
 
-The `component_patterns` bullet below (no fabricated `evidence`, no second scan) reads wider than the planning brief **on purpose, and it stays**: a fabricated `file:line` is trusted downstream without rechecking, and a second scan would silently ground the patterns in a different sample than the image policy came from.
+The `component_patterns` bullet below (no fabricated `evidence`, no second scan) reads wider than the planning brief **on purpose, and it stays**: a fabricated `file:line` is trusted downstream without rechecking, and a second scan would silently ground the patterns in a different sample than the image policy came from, where the sample decides it.
 
 - NEVER include a key inside `frontmatter_updates.changelog.entry` — see `workflows-core:doc-structure-conventions` §1.
 - The `repo_verification_gates` block obeys `${CLAUDE_PLUGIN_ROOT}/references/repo-verification-gates.md` §6 in full — never emit an entry that cannot be checked against the files this run writes, never paraphrase a repo gate into a different requirement, and never let a repo gate silently override a built-in reference.
