@@ -5,6 +5,55 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.10] — 2026-12-13
+
+Two pages say which commands read an ARD and where a code defect's fix goes. **What changes for you.** Nothing a run does: the `/create-ard` page counts nine commands that read an ARD through `ard-resolution`, adding `/update-spec`, which it left out, and naming `/dev-workflows:fix` last, with what its review does with the ARD; and the workflow page says `/dev-workflows:fix` fixes a defect `/dev-workflows:conformance` or the security scan queues on a delivered unit, since `/conformance` names `/dev-workflows:implement` for an Epic not built yet.
+
+### Fixed
+
+- **`docs/commands/create-ard.md`** counts nine downstream commands, the nine `ard-resolution` names as its consumers, where it said eight and left out `/update-spec`.
+- **`docs/workflow.md`** narrows the `/dev-workflows:fix` node's note to a delivered unit.
+
+Released with `workflows-core` 1.114.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.9] — 2026-12-13
+
+Two pages name `/dev-workflows:fix`. **What changes for you.** Nothing a run does: the `/create-ard` page counts `/dev-workflows:fix` among the eight commands that read an ARD through `ard-resolution`, and the workflow page draws `/dev-workflows:fix` as the run that fixes a defect `/dev-workflows:conformance` or the security scan queues, where it drew `/dev-workflows:implement`.
+
+### Changed
+
+- **`docs/commands/create-ard.md`** and **`docs/workflow.md`** name `/dev-workflows:fix`.
+
+Released with `dev-workflows` 4.73.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.8] — 2026-12-12
+
+`/harvest-decisions` accepts the run flags, and `/promote-decisions` names the branch its drafts go on in the restatement you approve. **What changes for you.** `/harvest-decisions` given `--skip-costs`, `--skip-feedback` or `--enforce-model` no longer stops on an unknown argument: the flag is reported ignored, and a `WORKFLOWS_*` default is treated as unset. With `workflows-core` 1.113.0, `/promote-decisions` restates your shortlist answer with the branch the drafts will go on and cuts it on your **Go ahead**, with no question of its own to confirm the name; give `branch <name>` in your answer to use another.
+
+### Changed
+
+- **`/promote-decisions` Phase 4** restates the architect's answer with the branch the drafts will go on, where it drafts anything, which no question of its own confirms, citing `workflows-core`'s `architecture-promotion` §7 *Branch*. Its page says how to use another name.
+
+### Fixed
+
+- **`/harvest-decisions` strips the run flags first.** Its Phase 0 opens with `strip-run-flags`, and its usage line, read once the strip has run, says the run flags are accepted and ignored, where it refused them as unknown arguments. Its page says so.
+- **Example keys** in the `/prd-proposal` and `/brd-proposal` `*_NEEDS_KEY` stops and in `/update-prd` read `ACME-1234`, the family's generic example.
+
+Released with `workflows-core` 1.113.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.99.7] — 2026-12-12
+
+B80: the *Resume and checkpoints* page's contract no longer says every PRD-scoped run writes the pointer. **What changes for you.** Nothing a run does: the page now names the runs that write the pointer as `workflows-core`'s `session-hygiene` does, those that take the whole emitter tail — feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — and its five rules agree with its *When it's written*: a run that stops writes none unless its command says the answer that ended it takes that whole tail.
+
+### Fixed
+
+- **`docs/reference/resume-and-checkpoints.md`, *The contract*.** *Prepare-first* said the disk flush is unconditional for a PRD-scoped run. It now says for one that takes the whole emitter tail, the noun `workflows-core` 1.111.2's `session-hygiene` §1 heading and §5 rule 2 use.
+- **The same page, *When it's written*.** It named those runs as one that finishes, or that ends on an answer its command's page says takes the whole tail, a phrase no command page uses. It now names them by the same noun, glossed by the tail's five steps, and says a run that stops takes them only where its command says the answer that ended it does.
+- **The same page, *The contract*'s *mode-aware* rule.** It said the mechanism degrades on a run that writes no pointer, for one of two reasons, which neither a stopped run nor a finishing run carrying `specs_git: misrooted` fits. It now names the runs by mode, a direct, doc-edit or pre-PRD run, as `dev-workflows`' page and `session-hygiene` §5 rule 4 do.
+- **`docs/commands/brd-proposal.md`, the stop paragraph.** It said the three ends you choose take "the full session bookkeeping a completed run does". It now says they take the whole emitter tail, as a completed run does, glossed by its five steps, the noun the command's own *Ending early* and the *Resume and checkpoints* page use.
+
+Released with `workflows-core` 1.111.2 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [3.99.6] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted wherever this plugin says every stop takes the tail, and no later step claims to meet a missing `python3`. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages say so now, and no page tells you a run without `python3` stops later with a named stop.

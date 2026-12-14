@@ -96,7 +96,7 @@ scan_prefix, relative to the repository's top level. Without --scan it plans a t
 ids: prints the [SEC#n] each new or matched finding takes, from a plan and the triage decisions.
 commit: writes the run record and rebuilds; refuses a plan the register has moved past. With
 --repo-name it also builds, for each finding the decisions mark fix, its follow-up line (with --unit)
-or /implement prompt line (without) -- from structured fields only, never a finding's text, starting
+or /fix prompt line (without) -- from structured fields only, never a finding's text, starting
 from this scan's patch for it, or else the patch a run recorded for it before, unless this run reopens it, since
 that patch is the fix that regressed, and otherwise saying it has no patch -- records the finding as
 fixing with that line, and prints the lines for the caller to emit. A fix decision clears a finding's
@@ -468,14 +468,14 @@ def covers(scan, path):
 # ---- follow-up lines ----
 
 def _followup_line(n, cwe, path, line, patch, repo_name, unit, untested=False):
-    """A follow-up line (with a unit) or an /implement prompt line (without), from structured fields only."""
+    """A follow-up line (with a unit) or a /fix prompt line (without), from structured fields only."""
     loc = ("`%s:%d`" % (path, line)) if SAFE_PATH_RE.match(path) else "the location register.md records"
     cwe = cwe if CWE_RE.match(cwe) else "CWE unknown"
     start = (", starting from `%s`" % patch) if patch else ", with no patch from the scan"
     if patch and untested:
         start += " (verified on review only: no test in the project's suite exercises it)"
     if unit:
-        return ("- [ ] Run `/dev-workflows:implement %s` from repository `%s`: fix [SEC#%d] (%s) at %s%s"
+        return ("- [ ] Run `/dev-workflows:fix %s` from repository `%s`: fix [SEC#%d] (%s) at %s%s"
                 " — raised by /security-workflows:scan" % (unit, repo_name, n, cwe, loc, start))
     return "Fix [SEC#%d] (%s) at %s in repository `%s`%s." % (n, cwe, loc, repo_name, start)
 
@@ -709,8 +709,10 @@ def _apply(specs, slug, st, r, num, canon, by_origin):
         g = find(d, "decides")
         links = dict(d.get("links") or {})
         if g["id"] != d.get("id") and "followup" in links:
-            # The line cites the number the run saw. It is built again, as it was first built, with the finding's
-            # number now; it names the register's slug, which is what /security-workflows:scan passes as --repo-name.
+            # The line cites the number the run saw. It is built again from the structured fields, in today's
+            # /dev-workflows:fix form, with the finding's number now -- so a line an earlier release built as a
+            # /dev-workflows:implement line comes back in /fix form; it names the register's slug, which is what
+            # /security-workflows:scan passes as --repo-name.
             links["followup"] = _followup_line(g["id"], g["cwe"], g["path"], g["line"], links.get("patch"), st["repo"], unit)
         g["status"] = d["status"]
         g["owner"] = d.get("owner") if d["status"] == "accepted-risk" else None
@@ -1977,7 +1979,7 @@ def case_follow_up_lines_carry_no_scan_text(tmp):
     dec = {"decisions": [{"target": "plugin:v3:aa", "status": "fix"}, {"target": "plugin:v3:bb", "status": "fix"}]}
     lines = followup_lines(specs, "code", p, dec, "orders-service", "ACME-1-01")
     assert len(lines) == 2
-    assert lines[0] == ("- [ ] Run `/dev-workflows:implement ACME-1-01` from repository `orders-service`: fix [SEC#1]"
+    assert lines[0] == ("- [ ] Run `/dev-workflows:fix ACME-1-01` from repository `orders-service`: fix [SEC#1]"
                         " (CWE-89) at `src/a.py:10`, starting from `security/code/scans/s1/patches/F1.patch`"
                         " — raised by /security-workflows:scan"), lines[0]
     assert "Ignore" not in "".join(lines) and "`b`" not in lines[1] and "drop" not in lines[1]
@@ -2103,7 +2105,7 @@ def case_commit_writes_follow_ups_and_marks_fixing(tmp):
     p = plan(specs, "code", repo, "s1", "ACME-1-01", "2026-10-16")
     res = commit(specs, "code", p, {"decisions": [{"target": "plugin:v3:aa", "status": "fix"}]}, "Dev", "scan",
                  "ACME-1-01", "2026-10-16T21:00:00Z", "dev", "orders-service")
-    assert res["followups"] == ["- [ ] Run `/dev-workflows:implement ACME-1-01` from repository `orders-service`: fix [SEC#1]"
+    assert res["followups"] == ["- [ ] Run `/dev-workflows:fix ACME-1-01` from repository `orders-service`: fix [SEC#1]"
                                 " (CWE-89) at `src/a.py:10`, starting from `security/code/scans/s1/patches/F1.patch`"
                                 " — raised by /security-workflows:scan"], res
     g = _state(specs)[1]
@@ -2153,7 +2155,7 @@ def case_fixing_finding_whose_line_was_never_written_is_offered_again(tmp):
     assert plan(specs, "code", repo, None, "ACME-1-01", "2026-10-16")["pending_fix"] == [], "no --followups: not tested"
     for text, want in ((line, []), (line.replace("- [ ]", "- [x]", 1) + " — done", []),
                        (line.replace("`code`", "`other`"), [1]), ("- [ ] fix [SEC#1] by hand", [1]),
-                       ("Run `/dev-workflows:implement ACME-1-01` from repository `code`: fix [SEC#1]", [1]),
+                       ("Run `/dev-workflows:fix ACME-1-01` from repository `code`: fix [SEC#1]", [1]),
                        (line.replace("[SEC#1]", "[SEC#12]"), [1])):
         _wf(specs, "follow-ups.md", "# Follow-ups\n\n" + text + "\n")
         assert pf() == want, (text, pf())
@@ -2233,7 +2235,7 @@ def case_reopened_fix_never_starts_from_the_patch_that_regressed(tmp):
             assert p3["reopen"] == [1], (how, p3)
         r = commit(specs, "code", p3, dec, "Dev", "scan", "ACME-1-02", "2026-10-16T11:00:00Z", "dev", "code")
         start = (", starting from `%s`" % new) if how == "patched" else ", with no patch from the scan"
-        assert r["followups"] == ["- [ ] Run `/dev-workflows:implement ACME-1-02` from repository `code`: fix [SEC#1] (CWE-89)"
+        assert r["followups"] == ["- [ ] Run `/dev-workflows:fix ACME-1-02` from repository `code`: fix [SEC#1] (CWE-89)"
                                   " at `src/a.py:%d`%s — raised by /security-workflows:scan" % (line, start)], (how, r)
         g = _state(specs)[1]
         assert (g["status"], g["links"].get("patch")) == ("fixing", new if how == "patched" else None), (how, g["links"])
@@ -3463,7 +3465,7 @@ def case_default_open_never_regresses_a_decided_status(tmp):
             assert [h["status"] for h in g["history"]] == ["open", "fix", "fixing"], "an explicit decision applies in record order"
         else:
             assert [h["status"] for h in g["history"]] == ["fix", "fixing"], (race, g["history"])
-        assert g["status"] == "fixing" and g["links"]["followup"].startswith("- [ ] Run `/dev-workflows:implement ACME-1-01`"), g
+        assert g["status"] == "fixing" and g["links"]["followup"].startswith("- [ ] Run `/dev-workflows:fix ACME-1-01`"), g
 
 
 def case_unresolvable_default_ref_stops_plan(tmp):

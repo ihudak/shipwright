@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.54.1] — 2026-12-13
+
+`/document` counts a `## <date> — /fix` block of `implementation.md` as a block. **What changes for you.** Where `/dev-workflows:fix` has recorded a fix, `/document`'s keyed run reads that block's commit with the unit's other blocks, and its lines say `<n> implementation.md block(s)` and `holds no block` where they said `/implement block`.
+
+### Changed
+
+- **`commands/document.md`**: `record_blocks` takes every block `workflows-core:implementation-format` §1 names, under either heading, and its record and plan lines count blocks of either kind.
+- **`docs/commands/document.md`**, **`docs/getting-started.md`** and **`docs/workflow.md`** name `/dev-workflows:fix` beside `/dev-workflows:implement` as a writer of `implementation.md`, and the `/document` page says the nothing-built question is put where the record holds no block in its scope, where it said no `/implement` block.
+
+Released with `workflows-core` 1.114.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.54.0] — 2026-12-12
+
+The documentation commands that commit push their branch and open its pull request on one answer, name the branch they cut in a question they already ask or announce it, and commit by one form of their own; `/docs-init`'s scaffold passes its own lint where a sentence opens with the product name. **What changes for you.** After a run's commit, where the repository has an `origin`, one question asks whether to push the branch and open a pull request, recommended. On GitHub, with `gh` installed and logged in, *Push* opens the pull request through `gh`, or names the one already open; elsewhere it pushes and prints the draft for the host's form. `/docs-init`, and `/docs-profile` and `/docs-brand` run standalone, now ask it too, where they pushed nothing before. No command asks you to confirm a branch name: the run shows it in its own consent or plan question, or announces it in one line, and you may type another in its place. Update with `workflows-core` 1.113.0.
+
+### Changed
+
+- **One push-and-open question** (`finish-and-handoff` §3): `["Push <branch> and open a pull request (Recommended)", "Skip — I'll push later", "Cancel"]`, asked only where the run's commit was made and the repository has an `origin` — a repository `/docs-init` initialised has none, so the draft is printed and nothing is asked. Above it, a line names the commits on the branch that the run did not make, where there are any. Keyed `/document` asks it at Phase 8.5, a backlog run (`/docs-write`, `/docs-verify`, `/docs-capture`) once after its last unit (§6.5), and `/docs-init`, `/docs-profile` and standalone `/docs-brand` at their finish, all three newly.
+- **The pull request opened through `gh`** (`finish-and-handoff` §3.1). After a push on GitHub, the run probes for an open pull request on the branch and names it, or checks `gh auth status` and runs `gh pr create` with the base, the head, the title and the draft's body — read from `pr-draft.md` for `/document`, and for the others from a temporary file outside every repository, removed once `gh` exits. Where `gh` is missing or not logged in, the base is a commit rather than a branch, or `gh` fails, the run says the branch is pushed and no pull request was opened, with the reason, and prints the draft. On any other host it pushes and prints the draft with the host's footer. It never merges, approves or force-pushes, and calls no REST API.
+- **Keyed `/document`'s Phase 8.5** runs the squash, then the draft — `pr-draft.md` written before the question, so no answer there, *Cancel* included, removes it — then the push question; it offered the push before it drafted.
+- **The branch is named in the run's own question or announced** (`workflows-core:branch-naming` §1.3): keyed `/document`, `/docs-init` and `/docs-profile` announce `Branch: <name>`; standalone `/docs-brand` names it in its Phase 5 question; `/docs-write`, `/docs-verify` and `/docs-capture` name it in their consent (`finish-and-handoff` §6.2). A branch typed in place of it is taken where it passes the branch class and no local branch holds it. No question of its own confirms the name.
+- **One commit form for every docs-repository commit** (`finish-and-handoff` §7): by pathspec, through a message file, the index brought back in step, where each command cited `workflows-core:specs-repo-git` §4 step 4. `specs-repo-git` names §7 as its copy, so the two change together.
+- **Reports and next steps** name the pull request opened or found open, and their follow-up conditions read "neither opened a pull request nor found one open".
+
+### Fixed
+
+- **`/docs-init`'s product seed** in `accept.txt` brackets its first letter — `[Aa]cme` — so a sentence or heading that opens with the product name passes Vale; `scaffold-tree` §7 says so, and `docs-scaffold-reviewer` checks it.
+- **No colon in a stub's frontmatter value.** The how-it-works and configuration stubs no longer hold `: ` in a frontmatter value, and `scaffold-tree` §3 adds the rule that no stub frontmatter value holds `: ` unquoted.
+- **`/docs-init` with no clone under `$REPOS_PATH`** asks `["Name the repositories to include (you'll be prompted)", "None for now — scaffold without a source-repo set"]`, each path typed held to the clone test, where it put an array whose *Document all of the listed repositories* had nothing to take.
+- **Example keys.** `release-notes-writer`'s example reads `ACME-1234`, and the `/document` page's synopsis reads `<KEY>|@<path>`, as the command's usage line does, where it showed `<PRODUCT-NNNN>`.
+- **Pages.** The command pages, the route page, *Getting started*, *Roles and phases*, *Workflow* and *References* no longer say the docs commands never push or open no pull request, or that a branch name is confirmed.
+
+Released with `workflows-core` 1.113.0; `dev-workflows` 4.72.22's `/ready` describes when `pr-draft.md` is written — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.53.1] — 2026-12-12
 
 B79: the start `python3` cannot run is added, by class, to each list of stops that take no tail, with 1.53.0's sentences kept as they are. **What changes for you.** Nothing a run does: where `python3` cannot run the specs-repository script at a run's start, the `specs-git` skill already stops the run there, writing nothing. The commands and pages now say so beside the stops they already exempt.

@@ -117,7 +117,7 @@ set is ever staged.
 <specs-root>/dev-workflows-feedback/**                        # feedback-emission.md §2 tier 2 (keyless runs)
 <specs-root>/dev-workflows-cost/**                            # cost-emission.md §9 pending files (keyless runs)
 <specs-root>/security/*/{runs/**|scans/**|dev-workflows/**|register.json|register.md}  # security-register-format.md §1: the register of one code repository (/security-workflows:scan), its own paths only, and its keyless scans' cost and feedback (cost-emission.md §8, feedback-emission.md §2)
-<specs-root>/{specs|specifications|vis}/**/implementation.md  # implementation-format.md §1, appended by /implement
+<specs-root>/{specs|specifications|vis}/**/implementation.md  # implementation-format.md §1, appended by /implement or a keyed /fix
 <specs-root>/{specs|specifications|vis}/**/follow-ups.md      # followup-emission.md §2, appended per PRD/Epic folder
 <specs-root>/{specs|specifications|vis}/**/_security.md       # security-register-format.md §1: a unit's scan note, appended
 <specs-root>/{specs|specifications|vis}/**/pr-draft.md        # the /document (keyed mode) pull-request draft
@@ -135,7 +135,7 @@ set is ever staged.
 
 So `git@github.com:acme/docs.git` gives `acme-docs`, and `ssh://git@git.example.com/team/docs.git` gives `git.example.com-team-docs`. **Every such byte is flattened, not only `/`,** because a directory name is the operator's to choose and may carry a space or a non-ASCII letter, and a substitution that admits no exception is what lets two implementations reproduce this directory byte for byte. **It is no longer flattened to keep the path out of the classifier's quoting, and that half of the reason is retired rather than the rule**: `git status --porcelain` does wrap such a path in double quotes (with a non-ASCII byte octal-escaped), and step 2's classifier, reading the path as reported, would have seen `"documentation/…` and never staged it — but step 1 above now reads `-z`, whose records are never quoted, so that is a form this procedure no longer meets. The flattening stands unnarrowed, because **the one-segment property is the whole point, and it is why the flattening is not cosmetic**: step 2's classifier below admits exactly one segment between `documentation/` and `dev-workflows/` (`^documentation/[^/]+/dev-workflows/`), while an unflattened `OWNER_REPO` is two segments on GitHub and three anywhere else. An entry written under one would be classified OTHER — never staged, left dirty, and firing §3.3's G1 on every later preflight of every caller, which is exactly the failure each of the single-file shapes below was once found to cause. Every site that fills the placeholder — `feedback-emission.md` §2, `cost-emission.md` §8, and the `docs-workflows` commands whose runs emit there — cites this definition rather than restating the derivation; a second derivation is how two sites come to disagree about where one repository's record lives. The flattening can in principle map two remotes to one name (`a-b/c` and `a/b-c` both become `a-b-c`); that is accepted, since the alternative is a second derivation or a path the classifier cannot stage.
 
-**The inner `dev-workflows/` in that path names the *family*, not the plugin — do not "correct" it per-plugin.** The shipped persistence ladder writes `<PRD-dir>/dev-workflows/cost/<sid8>.md` regardless of which plugin emitted the entry, and this shape is the same directory one level out. Renaming it to match the emitting plugin would fragment one repository's cost record across one directory per emitting plugin and break every reader of it. **No new branch prefix goes with this shape**: §2.2's prefix authority governs branches the plugin creates *in* `$SPECS_PATH`, and the documentation family's one branch there is `/release-notes`', which hands its draft off under the existing `prd/` prefix — `/document`'s deliverable is the docs repository, where it branches, commits and drafts a pull request it never pushes.
+**The inner `dev-workflows/` in that path names the *family*, not the plugin — do not "correct" it per-plugin.** The shipped persistence ladder writes `<PRD-dir>/dev-workflows/cost/<sid8>.md` regardless of which plugin emitted the entry, and this shape is the same directory one level out. Renaming it to match the emitting plugin would fragment one repository's cost record across one directory per emitting plugin and break every reader of it. **No new branch prefix goes with this shape**: §2.2's prefix authority governs branches the plugin creates *in* `$SPECS_PATH`, and the documentation family's one branch there is `/release-notes`', which hands its draft off under the existing `prd/` prefix — `/document`'s deliverable is the docs repository, where it branches and commits, and pushes and opens its pull request only on the user's answer (`docs-workflows:finish-and-handoff` §3).
 
 **The five single-file shapes name files, never their folder, and the distinction is the
 whole safety property.** All five sit in the feature folder rather than under `dev-workflows/`. The
@@ -145,8 +145,8 @@ first two are read by *key* rather than by session — `implementation.md` is re
 `grep -l 'implementation\.md' plugins/*/commands/*.md` returns but `/implement`, which writes it — and
 a record only one machine holds is a record the next run cannot use; `follow-ups.md` is `followup-emission.md` §2's "alongside the artifacts the
 follow-ups are about", which its §3 makes explicit is about where a *reader* looking at the folder finds
-them. The third, `_security.md`, is the note `/security-workflows:scan` appends to the folder of the unit a run is addressed by, where a reader looking at that folder finds it (`security-register-format.md` §1). The last two are drafts for the operator, written where the operator looks for them — `pr-draft.md` also read by key, as the first two are, by `/dev-workflows:ready` from `<default-ref>` (its Phase 1 step 2c): `/docs-workflows:document` (keyed mode) writes `pr-draft.md` for the pull request it
-never opens itself, and it and `/docs-workflows:release-notes` write `<KEY>-implementation-gaps.md`,
+them. The third, `_security.md`, is the note `/security-workflows:scan` appends to the folder of the unit a run is addressed by, where a reader looking at that folder finds it (`security-register-format.md` §1). The last two are drafts for the operator, written where the operator looks for them — `pr-draft.md` also read by key, as the first two are, by `/dev-workflows:ready` from `<default-ref>` (its Phase 1 step 2c): `/docs-workflows:document` (keyed mode) writes `pr-draft.md`, the draft it opens the pull request
+from through `gh` on GitHub and the user pastes into the host's form elsewhere, and it and `/docs-workflows:release-notes` write `<KEY>-implementation-gaps.md`,
 the bug-report draft `source-truth.md` §7.5 fixes — its name carries the key, so it is matched as
 `*-implementation-gaps.md`. But that same folder holds the phase deliverables (`prd.md`, `ard.md`, `specification.md`,
 `design.md`, `idea.md`, `_readiness.md`), which are `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md`'s
@@ -636,19 +636,19 @@ follows these steps:
 
 **Why this is a resolution and not an extraction.** Every candidate is a key the
 run *already holds*, so nothing in the branch name can become a key — slug text
-included. `spec/PRODUCT-1234-2fa-rollout` on a run keyed `PRODUCT-1234` resolves to
-`PRODUCT-1234`, because `2fa-rollout` was never a key and so was never a candidate.
+included. `spec/ACME-1234-2fa-rollout` on a run keyed `ACME-1234` resolves to
+`ACME-1234`, because `2fa-rollout` was never a key and so was never a candidate.
 A regex over free text has no such anchor, and both plausible ones fail: the narrow
 `[A-Z][A-Z0-9_]*-[0-9]+` reads `EPIC-008` out of `ard/EPIC-008-01-<slug>` and sends
 a resumed slice run to B4 to duplicate its own branch, while the obvious widening to
-`[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `PRODUCT-1234-2` out of that same
-`spec/PRODUCT-1234-2fa-rollout` — a slug beginning with a digit captured as a key
+`[A-Z][A-Z0-9_]*(-[0-9]+)+` reads `ACME-1234-2` out of that same
+`spec/ACME-1234-2fa-rollout` — a slug beginning with a digit captured as a key
 segment. Step 2's required separator forecloses that second failure even for a run
-that genuinely holds `PRODUCT-1234-2`: there `PRODUCT-1234-2` is followed by `f`,
-not by `-` or `_`, so it is not a candidate, and `PRODUCT-1234` still is.
+that genuinely holds `ACME-1234-2`: there `ACME-1234-2` is followed by `f`,
+not by `-` or `_`, so it is not a candidate, and `ACME-1234` still is.
 
 **A two-segment key resolves exactly as it did before.** For a run keyed
-`PRODUCT-1234`, `prd/PRODUCT-1234-<slug>` was extracted as `PRODUCT-1234` and is the
+`ACME-1234`, `prd/ACME-1234-<slug>` was extracted as `ACME-1234` and is the
 single candidate here; a branch named for some other key matched nothing then and
 has no candidate now. The rule never asks how many segments a key carries, which is
 why a three-segment slice key needs no special case — `addressing.md` §1's
@@ -717,7 +717,7 @@ G1 does not — see the note in its row; on a branch the run would have left, th
 
 ## 4. `commit-artifacts` — terminal step
 
-**Run by `scripts/specs-git.py`.** A run reaches this entry point through `Skill(skill: "workflows-core:specs-git", args: "end")` — the loader routes `args: "specs-repo-git commit-artifacts"` there — which runs `specs-git.py end` and prints what it returns. What follows in §4 is the rule that script follows and is tested against, and the fallback the skill names where the script cannot start; it is never a procedure to run by hand beside the script. Step 6's replay is the script's too: `end` returns it as its `next`, `specs-git.py replay`, which the skill runs in a Bash call of its own; the `session-branch.py replay` call step 6 names is run by hand only in that fallback, and `phase-handoff.md`'s pushes never replay (its §1 rule 4). Parts of it — `phase-handoff.md`'s applications above all — are applied by other steps too, and those steps still read this text: `phase-handoff.md`'s three entry points apply step 4's commit-and-restore form, step 5's push target and `push-scope`, §4.1 and the refusal tail below, and name step 6's replay as the exception their own pushes do not take; the documentation commands run step 4's form against their own repositories; and the references the grep above lists cite it besides.
+**Run by `scripts/specs-git.py`.** A run reaches this entry point through `Skill(skill: "workflows-core:specs-git", args: "end")` — the loader routes `args: "specs-repo-git commit-artifacts"` there — which runs `specs-git.py end` and prints what it returns. What follows in §4 is the rule that script follows and is tested against, and the fallback the skill names where the script cannot start; it is never a procedure to run by hand beside the script. Step 6's replay is the script's too: `end` returns it as its `next`, `specs-git.py replay`, which the skill runs in a Bash call of its own; the `session-branch.py replay` call step 6 names is run by hand only in that fallback, and `phase-handoff.md`'s pushes never replay (its §1 rule 4). Parts of it — `phase-handoff.md`'s applications above all — are applied by other steps too, and those steps still read this text: `phase-handoff.md`'s three entry points apply step 4's commit-and-restore form, step 5's push target and `push-scope`, §4.1 and the refusal tail below, and name step 6's replay as the exception their own pushes do not take; the documentation commands run step 4's form against their own repositories, as `docs-workflows:finish-and-handoff` §7 states it for a docs repository — a change to one changes the other in the same commit; and the references the grep above lists cite it besides.
 
 Runs as the **last action of the run**, after `resume.md` is written (where the
 command writes one) and before or as the run's last printed output (§6).
@@ -935,9 +935,11 @@ is resolved, and `/docs-workflows:document` for a direct-mode stop before its wr
    matches nothing fails the whole `restore`, which then restores nothing.
 
    Nothing in this commit-and-restore form is particular to the specs
-   repository: `phase-handoff.md` §2.4 and the `docs-workflows` commands that
-   commit into a docs repository run it against their own, with their own
-   paths and message.
+   repository: `phase-handoff.md` §2.4 runs it against its own, and the
+   `docs-workflows` commands that commit into a docs repository run it as
+   `docs-workflows:finish-and-handoff` §7 states it whole, with their own
+   paths and message, reading no part of this reference for it — so a change
+   to the form here changes that section in the same commit.
 
    **In session-branch mode** (§8), §8.2's `commit` replaces this step's
    commit and its index restore, with the same message; its `committed` and

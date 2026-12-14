@@ -11,7 +11,7 @@ The workflow plugin family charges every cost-emitting run to a `phase` and a `r
 - **`epic-refinement`** (`pe`) — breaking a PRD into Epics, or refining one: `/epics`.
 - **`planning`** (`dev`) — an engineering design: `/design`.
 - **`readiness`** (`dev`) — the readiness check of a PRD or an Epic: `/ready`.
-- **`implementation`** (`dev`) — writing the code: `/implement`.
+- **`implementation`** (`dev`) — writing the code: `/implement`, and `/fix`, which fixes reported bugs.
 - **`conformance`** — checking delivered work against its documents: `/conformance`, charged to `dev` on an Epic and to `pe` on a PRD, or on a BRD container it refuses.
 - **`security-audit`** — a code repository's security scan and its findings register: `/security-workflows:scan`, charged to `dev` for a key run without `--triage` or `--verify-fixes` and to `sec` for every other run.
 - **`documenting`** (`dev`) — writing documentation, capturing a process for it, or verifying it: `/document`, `/docs-capture`, `/docs-write`, `/docs-verify`, and a `/release-notes` run on a PRD that already has a specification or a design.

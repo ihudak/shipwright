@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.6 — 2026-12-12
+
+### Fixed
+
+- **The comment example by JQL failed: `jira workitem comment create` takes no `--yes`.** acli
+  1.3.42, the latest release on this date, rejects it as an unknown flag, so the example stopped
+  with an error before posting anything. 0.1.3 had added the flag on the belief that every multi-item
+  command confirms before running; this one has no confirmation flag at all. The example now runs
+  the `--count` check first and posts without `--yes`, after the user's approval. Safety, Selectors
+  and Tips now say that most multi-item commands confirm, and that `comment create` does not: treat
+  a `--jql` or `--filter` comment as posting to every match the moment it runs, so the approval in
+  the conversation is its only gate. The skill is now checked against the latest `acli` every
+  week, and that check reports this flag on 0.1.5.
+
 ## 0.1.5 — 2026-12-06
 
 ### Changed — the repository is now `ihudak/shipwright`

@@ -260,7 +260,7 @@ which option is right depends entirely on why the repo is absent.
 **Nine stash choices run this procedure**: the Stash choice of § *Dirty working tree*, and the
 "Stash … and continue" choices of the documentation commands that branch a repository they write
 into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2.5, `/docs-brand` Phase 7, `/docs-write` Phase 3, `/docs-verify` Phase 4 and `/docs-capture` Phase 4, through `docs-workflows:finish-and-handoff` §6.2). `/implement` and `/upgrade` keep their own: each records a `stash_ref` that
-`dev-workflows:code-handoff` reads; `/vuln` never stashes.
+`dev-workflows:code-handoff` reads; `/vuln` and `/fix` never stash, `/fix` stopping on a tracked change instead.
 
 1. **Stash under a name no other run shares**, reading the stash ref on both sides of it:
    `git -C "<repo>" rev-parse -q --verify refs/stash` (empty where there is none), then

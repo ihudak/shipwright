@@ -131,7 +131,7 @@ SUFFIX_RE = re.compile(r"withdrawn: (\S+)/\[DD#[1-9][0-9]*\](?: \((?:requirement
 # infers, which a caller marks inferred. tc_labels_table holds it to the reference's table.
 COST_LABELS = {
     "/specify": ("specification", "pe"), "/update-spec": ("specification", "pe"), "/epics": ("epic-refinement", "pe"),
-    "/design": ("planning", "dev"), "/implement": ("implementation", "dev"), "/ready": ("readiness", "dev"),
+    "/design": ("planning", "dev"), "/implement": ("implementation", "dev"), "/fix": ("implementation", "dev"), "/ready": ("readiness", "dev"),
     "/document": ("documenting", "dev"), "/release-notes": None, "/idea": ("prd-creation", "pm"),
     "/create-prd": ("prd-creation", "pm"), "/update-prd": ("prd-update", "pm"), "/create-ard": ("architecture", "pa"),
     "/frames": None, "/conformance": None, "/scan": None, "/brd-intake": ("brd-to-prd", "pm"),

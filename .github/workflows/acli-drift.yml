@@ -1,0 +1,139 @@
+name: acli drift check
+
+# The acli plugin's skill teaches commands of Atlassian's `acli` CLI. It was vendored from an
+# upstream that stopped in June 2026, nobody here follows acli's releases, and the environments that
+# use the skill install the latest acli on every build -- so the skill drifts with nobody watching:
+# acli 1.3.42 rejected an example's `--yes` as an unknown flag, and nothing noticed.
+#
+# Weekly, this downloads the latest acli and runs scripts/check-acli-drift.py against the skill and
+# the plugin's README: every command path they use must exist and every flag must be in that
+# command's help. Its list of acli commands the skill never mentions is printed and never fails.
+# Any failure -- drift, a check that cannot run, or a download whose layout changed -- opens an
+# issue titled ISSUE_TITLE, or comments on the one already open, with the acli version and the
+# check's output. validate-catalog.yml runs the script's --selftest on every push.
+#
+# The binary is a third party's, downloaded unpinned (pinning it would defeat the check) and run
+# here, so it never shares a job with a token that can write. A process in a job can change what
+# that job's later steps run -- write $GITHUB_ENV or $GITHUB_PATH, or drop a `gh` into a directory
+# on PATH -- so acli runs in the `drift` job, which can only read the repository, and the issue is
+# written by the `report` job, which never runs acli, never checks the code out, and reads the drift
+# job's two output files as data.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"   # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: acli-drift
+  cancel-in-progress: false
+
+env:
+  ISSUE_TITLE: "acli drift: the acli skill no longer matches the latest acli"
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read   # actions/checkout
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the latest acli
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/acli"
+          mkdir -p "$dir/unpacked" "$dir/home" "$RUNNER_TEMP/out"
+          curl -fsSL --retry 3 -o "$dir/acli.tar.gz" \
+            https://acli.atlassian.com/linux/latest/acli_linux_amd64.tar.gz
+          tar -xzf "$dir/acli.tar.gz" -C "$dir/unpacked"
+          # The tarball nests the binary in a versioned directory, acli_1.3.42-stable_linux_amd64/acli
+          # for 1.3.42: locate it rather than name the version, and require exactly one.
+          mapfile -t hits < <(find "$dir/unpacked" -type f -name acli)
+          if [ "${#hits[@]}" -ne 1 ]; then
+            echo "expected exactly one file named acli in the tarball, found ${#hits[@]}:" >&2
+            printf '  %s\n' "${hits[@]}" >&2
+            exit 1
+          fi
+          chmod +x "${hits[0]}"
+          ln -s "${hits[0]}" "$dir/acli"
+          HOME="$dir/home" "$dir/acli" --version | tee "$RUNNER_TEMP/out/acli-version.txt"
+
+      - name: Check the skill against it
+        run: |
+          set -o pipefail
+          # acli writes its config, and the tools it fetches on first use, under HOME. It is named by
+          # path: its directory is never put on PATH.
+          HOME="$RUNNER_TEMP/acli/home" python3 scripts/check-acli-drift.py \
+            --acli "$RUNNER_TEMP/acli/acli" 2>&1 | tee "$RUNNER_TEMP/out/acli-drift.txt"
+
+      - name: Keep the output for the report job
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acli-drift
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: drift
+    if: always() && needs.drift.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write    # open or comment on the drift issue
+    steps:
+      - name: Fetch the drift job's output
+        # Absent when the drift job failed before writing anything; the issue says so.
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: acli-drift
+          path: ${{ runner.temp }}/out
+
+      - name: Open or update the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          version="the download did not get as far as running acli; see the run"
+          if [ -s "$out/acli-version.txt" ]; then
+            version=$(head -n 1 "$out/acli-version.txt")
+          fi
+          body="$RUNNER_TEMP/issue-body.md"
+          {
+            echo "The weekly acli drift check failed: $RUN_URL"
+            echo
+            echo "- acli: \`$version\`"
+            echo "- check: \`scripts/check-acli-drift.py\` (exit 1 is drift, exit 2 a check that could not run)"
+            echo
+            echo '````text'
+            if [ -s "$out/acli-drift.txt" ]; then
+              head -c 60000 "$out/acli-drift.txt"
+            else
+              echo "(the check did not run: the download or unpack step failed)"
+            fi
+            echo
+            echo '````'
+            echo
+            echo "Fix the skill (\`plugins/acli/skills/acli/SKILL.md\`) or the plugin's README, release the plugin, and close this issue; the next failing run opens a new one."
+          } > "$body"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
+            | jq -r --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)][0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$ISSUE_TITLE" --body-file "$body"
+          fi

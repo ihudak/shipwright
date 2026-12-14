@@ -27,7 +27,7 @@ Two other plugins arrive with it, because they are **declared dependencies** rat
 
 An unsatisfied dependency disables the plugin instead of letting it half-run, which is the intended behaviour: there is no degraded mode to fall back to.
 
-**What you do not need.** No other family plugin depends on this one, and this one depends on none of `dev-workflows`, `product-workflows` and `docs-workflows`. A scan addressed by a key reads the Epic's `implementation.md`, which `/dev-workflows:implement` writes, and a finding marked fix goes to `/dev-workflows:implement` as a follow-up, so install `dev-workflows` too if you build with the family: that is where the Dev's scan is offered from. A scan of a repository path needs neither.
+**What you do not need.** No other family plugin depends on this one, and this one depends on none of `dev-workflows`, `product-workflows` and `docs-workflows`. A scan addressed by a key reads the Epic's `implementation.md`, which `/dev-workflows:implement` and `/dev-workflows:fix` write, and a finding marked fix goes to `/dev-workflows:fix` as a follow-up, so install `dev-workflows` too if you build with the family: that is where the Dev's scan is offered from. A scan of a repository path needs neither.
 
 **What you also need, and it is not a plugin.**
 
@@ -45,7 +45,7 @@ claude plugin update workflows-core@shipwright
 claude plugin update dev-workflows@shipwright
 ```
 
-**Both kinds of step are needed, and the `plugin update` lines are the ones that change what runs.** `marketplace update` refreshes the catalogue, which is what the marketplace advertises, while an already-installed plugin stays at the version you installed. `claude plugin update` upgrades it, and **requires restarting Claude Code to apply.** The interactive `/plugins` interface does the same with a picker. **Update `workflows-core` with it**: the command loads the register's format, the Epic-branch lookup and the cost rules from that plugin, and commits the register on paths only a current `workflows-core` stages. **Update `dev-workflows` with it too**, where you build with the family: a fix goes to `/dev-workflows:implement`, and only its 4.28.0 or later continues on the Epic's branch and starts from the scan's patch — an older one cuts a fresh branch, so the fix lands in a second pull request.
+**Both kinds of step are needed, and the `plugin update` lines are the ones that change what runs.** `marketplace update` refreshes the catalogue, which is what the marketplace advertises, while an already-installed plugin stays at the version you installed. `claude plugin update` upgrades it, and **requires restarting Claude Code to apply.** The interactive `/plugins` interface does the same with a picker. **Update `workflows-core` with it**: the command loads the register's format, the Epic-branch lookup and the cost rules from that plugin, and commits the register on paths only a current `workflows-core` stages. **Update `dev-workflows` with it too**, where you build with the family: a fix goes to `/dev-workflows:fix`, which `dev-workflows` ships from 4.73.0 — it continues on the Epic's branch and starts from the scan's patch; an older release cannot read the new follow-up line, since its `/dev-workflows:implement` reads back only lines naming `/dev-workflows:implement <unit>` and so never sees a `/dev-workflows:fix` line or its patch, so update it.
 
 ## What you set on your machine
 
@@ -80,8 +80,8 @@ The command runs at two moments, by two roles ([Roles and phases](roles-and-phas
 ```
 Dev, one Epic, on its branch, before the merge:
   /dev-workflows:implement <EPIC>       the code is committed on the Epic's branch; implementation.md records repo, branch, commit
-  /dev-workflows:conformance <EPIC>     a fix-code decision  -> /dev-workflows:implement <EPIC>, on the Epic's branch
-  /security-workflows:scan <EPIC>       a fix decision       -> /dev-workflows:implement <EPIC>, on the Epic's branch
+  /dev-workflows:conformance <EPIC>     a fix-code decision  -> /dev-workflows:fix <EPIC>, on the Epic's branch
+  /security-workflows:scan <EPIC>       a fix decision       -> /dev-workflows:fix <EPIC>, on the Epic's branch
   the pull request is reviewed and merged
 
 After the merge:
@@ -90,7 +90,7 @@ After the merge:
   /security-workflows:scan <repo-path> --triage          the Security Engineer: reviews what awaits review, whenever
 ```
 
-**Before the merge the scan is the Dev's.** `/dev-workflows:implement` offers `/dev-workflows:conformance` and then the scan, and `/dev-workflows:conformance` offers the scan where it decided no fix, for each repository whose Epic branch it traced before the merge. Each is offered, never run for you. A finding you mark fix comes back to `/dev-workflows:implement`, which continues on the Epic's branch, so the fix joins the open pull request. **After the merge the Security Engineer closes and reviews.** `--verify-fixes` closes a fix once a scan that covers its changed file no longer reports it, and `--triage` reviews the Dev's decisions whenever the Security Engineer gets to it. Nothing the Dev does waits for either.
+**Before the merge the scan is the Dev's.** `/dev-workflows:implement` offers `/dev-workflows:conformance` and then the scan, and `/dev-workflows:conformance` offers the scan where it decided no fix, for each repository whose Epic branch it traced before the merge. Each is offered, never run for you. A finding you mark fix goes to `/dev-workflows:fix`, which continues on the Epic's branch, so the fix joins the open pull request. **After the merge the Security Engineer closes and reviews.** `--verify-fixes` closes a fix once a scan that covers its changed file no longer reports it, and `--triage` reviews the Dev's decisions whenever the Security Engineer gets to it. Nothing the Dev does waits for either.
 
 **Claude Security's own tip.** After a `git push` or a `gh pr create`, Claude Security suggests a scan of the branch's changes. A report you make that way, by running `/claude-security` yourself, is recorded with `--import`, without paying for the scan twice: `/security-workflows:scan <KEY | repo-path> --import <report dir>`.
 
@@ -112,6 +112,6 @@ Run it from the code repository the Epic was implemented in, once `/dev-workflow
 
 Here is what to expect. The run resolves the Epic's folder, runs the specs-repo preflight, and stops where your specs checkout stands on a plugin branch the default branch has moved past under the folder at the top of the Epic's tree in `specifications/`, naming the paths and what to do. It takes the repository this session is open in, fetches it, finds the Epic's branch from the latest block for this repository in the Epic's `implementation.md`, and checks `python3` and the `Workflow` tool. It reserves the finding numbers that run records on other session branches of the specs repository have taken, offers to remove a temporary worktree that a crashed run left, and checks your session model. Where you stand on the Epic's branch with a clean tree, it scans the branch's tip in place; where the branch is elsewhere, it asks to switch. One confirmation states what it will scan and at which effort, `high` for a change scan, and that the scan may take a while and use a significant number of tokens. Then Claude Security scans the branch's changes against its base.
 
-The run copies the report into the register, shows every finding in one triage table, and asks Claude Security for patches for the ones you mark fix. It records the run, prints its report, and only then writes each fix as a follow-up for `/dev-workflows:implement`, after showing you the lines first.
+The run copies the report into the register, shows every finding in one triage table, and asks Claude Security for patches for the ones you mark fix. It records the run, prints its report, and only then writes each fix as a follow-up for `/dev-workflows:fix`, after showing you the lines first.
 
 A whole repository is the Security Engineer's: `/security-workflows:scan /workspace/acme-api` scans it at `medium`, and Claude Security's own scope question lets you narrow it. [`/security-workflows:scan`](commands/scan.md) has every mode, question and stop, and the [documentation index](README.md) links every page.

@@ -8,7 +8,7 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 
 | Plugin | Description |
 |--------|-------------|
-| [dev-workflows](plugins/dev-workflows/) | Six slash commands: design → implementation → `/conformance`, readiness, upgrade and vuln fixing, with Opus-backed review gates. Needs `workflows-core`. [Docs](plugins/dev-workflows/docs/README.md) |
+| [dev-workflows](plugins/dev-workflows/) | Seven slash commands: design → implementation → `/conformance`, readiness, upgrade, bug and vuln fixing, with Opus review gates. Needs `workflows-core`. [Docs](plugins/dev-workflows/docs/README.md) |
 | [product-workflows](plugins/product-workflows/) | Seventeen commands: idea → PRD → ARD → spec, BRD-to-PRD route, effort proposals, decision harvest/promotion. Needs `workflows-core`, `prose-style`. [Docs](plugins/product-workflows/docs/README.md) |
 | [guideline-reviewers](plugins/guideline-reviewers/) | Two standalone review commands: OpenAPI specs against bundled REST/IAM guidance, and code or UI against bundled design-system and a11y standards. [Docs](plugins/guideline-reviewers/docs/README.md) |
 | [workflows-core](plugins/workflows-core/) | Shared foundation for the workflow plugin family — addressing, git handoff, model routing, emission — plus seven utility commands. [Docs](plugins/workflows-core/docs/README.md) |
@@ -48,8 +48,8 @@ Check these before you install. Claude Code checks none of them when it installs
 - **`git`** (2.23 or newer) *(required)* — every workflow command reads and writes repositories with it, and `git switch` and `git restore`, which the commands use throughout, arrived in 2.23. Session-branch mode — your opt-in `workflows.sessionBranch`, or a specs repo whose default branch refuses pushes — needs 2.43, the first whose `git merge-tree` takes both `--write-tree` and `-X`; on an older `git` a run carries on as if the mode were off, and says so. Outside that mode, a run settles its own session-file push that the specs repo rejects because someone else pushed first only on 2.40 or newer, the first whose `git merge-tree` takes `--write-tree` with `--merge-base`; on an older `git` nothing moves, and the run's line names the `git pull --rebase --no-autostash` and the push to run.
 - **`bash`** (5 or newer) *(required)* — every hook of the workflow plugins runs as a `bash` script, and so does the status line. Bash 5 is what ai-containers ships; macOS ships bash 3.2, which is not supported: install a current one (`brew install bash`) and put it ahead of `/bin` on the `PATH` Claude Code starts with.
 - **`python3`** (3.11 or newer) *(required)* — every bundled Python script runs on it, the bounded run that caps each slug→clone map's `git` call among them, and so do several hooks; CI runs the scripts' self-tests on 3.11. The `python3` the macOS Command Line Tools install can be older: check `python3 --version`, and install a current one (`brew install python`) if it is. Claude Security, which `security-workflows` runs, needs 3.9 or newer, and every `/security-workflows:scan` run but `--triage` stops with `SECURITY_PREREQ_PYTHON` below it; the 3.11 above covers it.
-- **`jq`** *(required by the status line and `/workflows-core:diagnose-session`)* — the script `/workflows-core:statusline` installs reads every field Claude Code hands it with `jq`, and renders nothing without it. The installer warns when `jq` is missing and installs anyway, merging the settings with `python3`; the line starts rendering once `jq` is installed. `/workflows-core:diagnose-session`'s transcript reads, which pull one field at a time out of a session's records, are written with it too.
-- **`gh` + `gh auth login`** *(recommended)* — lets the family open the pull requests it drafts — a phase handoff's in the specs repo, `/implement`, `/vuln` and `/upgrade`'s in the code repo, and the `gh pr create` `/document` offers you for the docs branch it wrote. It buys nothing for diff reading, which is pure local `git` on any host.
+- **`jq`** *(required by the status line and `/workflows-core:diagnose-session`)* — the script `/workflows-core:statusline` installs reads every field Claude Code hands it with `jq`; without it, it draws only the first line — the edition, machine and container, and an account only where a route variable names one — and none of the lines below. The installer warns when `jq` is missing and installs anyway, merging the settings with `python3`; the rest of the line starts rendering once `jq` is installed. `/workflows-core:diagnose-session`'s transcript reads, which pull one field at a time out of a session's records, are written with it too.
+- **`gh` + `gh auth login`** *(recommended)* — lets the family open the pull requests it drafts — a phase handoff's in the specs repo, `/implement`, `/fix`, `/vuln` and `/upgrade`'s in the code repo, and, in a documentation repository on GitHub, the one each `docs-workflows` command that commits there opens once you answer *Push* — without `gh`, such a run pushes and prints the draft for you to open the pull request from. It buys nothing for diff reading, which is pure local `git` on any host.
 - **`vale`** *(optional for `/document`; required by `/docs-init`)* — a prose linter for docs. `/document` falls back to a repo lint script, then the `prose-style` plugin, when `vale` is absent. `/docs-init` cannot: the repository it scaffolds lints with Vale in its own verification phase and in CI, so its toolchain preflight requires `vale`, together with `mkdocs`, `python3` and `pip` (or `uv`).
 - **`curl`** and **`bash`** *(required by `/docs-serve`)* — it judges a dev server's port with `curl`, and starts, tests and signals the process group it runs each server in with `bash`. Off Linux it also needs `lsof` and `ps`, which macOS ships; on Linux it reads the socket and process tables from `/proc`, so a slim container needs nothing beyond those two. `/document`'s opt-in render check uses both too, and without either falls back to a table of pages to check by hand.
 
@@ -114,7 +114,7 @@ That gives 20,000 characters at 200K and 100,000 at 1M; a session pays only for 
 
 ### 5. Run `/workflows-core:statusline` first
 
-After installing, run `/workflows-core:statusline` once. The command ships in `workflows-core`, so install that plugin too (step 2 above lists it). It installs the family's multi-line status line (session identity, git, context, cost, tokens, rate limits) into `~/.claude/settings.json` and, given `jq`, writes the cost snapshot behind session-cost reporting's status-line cross-check. It is idempotent and backs up anything it would overwrite, and it changes no workflow-command behavior.
+After installing, run `/workflows-core:statusline` once. The command ships in `workflows-core`, so install that plugin too (step 2 above lists it). It installs the family's multi-line status line (edition, machine, container, account, session identity, git, context, cost, tokens, rate limits) into `~/.claude/settings.json` and, given `jq`, writes the cost snapshot behind session-cost reporting's status-line cross-check. It is idempotent and backs up anything it would overwrite, and it changes no workflow-command behavior.
 
 ```
 /workflows-core:statusline
@@ -194,8 +194,10 @@ $ARCHITECTURE_REPO_PATH/          # optional: your organisation's architecture r
 2. Add `.claude-plugin/plugin.json` (name, description, author).
 3. Add `commands/`, `agents/`, `hooks/`, and/or `skills/` as needed.
 4. For hooks, add a `hooks/hooks.json` declaring the registrations.
-5. Register the plugin in `.claude-plugin/marketplace.json`.
+5. Register the plugin in `.claude-plugin/marketplace.json`, and add it to every list of the marketplace's plugins — the *Plugins* table, the install list (*2. Install plugins*) and the update block (*6. Update after new releases*) above among them; step 4 of `.claude/rules/plugin-authoring.md` names more of them and how to find the rest, and the counts and other lists a new plugin changes.
 6. Commit and push to `main`.
+
+Forking the marketplace for an organisation? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

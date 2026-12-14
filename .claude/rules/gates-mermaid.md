@@ -6,7 +6,7 @@ paths:
 
 # Gates — the mermaid gate
 
-Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening rule binds every gate. Split out of `.claude/rules/gates.md` to keep that file under 20,000 characters; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
+Loaded with `.claude/rules/gates.md`, whose `paths:` it shares and whose opening rule binds every gate.
 
 ## Mermaid gate (`scripts/mermaid/check-mermaid.mjs`)
 

@@ -314,16 +314,36 @@ jobs:
         # and concurrent processes are built at run time.
         run: python3 plugins/workflows-core/scripts/run-folder.py --selftest
 
-      - name: Self-test the status line's plan usage
+      - name: Self-test the status line
         # /workflows-core:statusline installs statusline-command.sh, whose opt-in plan-usage line
         # draws a cached reply of the account's usage endpoint. Its failure modes are silent: a
         # limit the reply lists only among its limits is not drawn, a window is drawn twice, or, on
         # Linux, the cache's age reads as garbage and the line is never drawn at all. Each case
         # renders the shipped script under a HOME of its own with a fresh fetch stamp, which keeps
         # it from fetching, and with curl and security stubbed on PATH, so no case reads a
-        # credential or reaches the network even where the throttle regressed. The tests live
-        # outside the plugin.
+        # credential or reaches the network even where the throttle regressed. The identity line
+        # drawn above them fails silently too: a record sourced rather than read, a stale profile
+        # shown under an API key, and an escape reaching the terminal through printf '%b'. The
+        # tests live outside the plugin.
         run: bash scripts/selftests/statusline_selftest.sh
+
+      - name: Self-test the status line refresh hook
+        # statusline-refresh.sh also writes the identity record the status line's first line reads.
+        # Its failure modes are silent: a record never written, a hand-edited copy marked as current,
+        # a value carrying an escape into the terminal, and a hook that needs jq. Each case runs the
+        # hook under env -i with a HOME of its own and a PATH of symlinks to the tools it uses, jq
+        # not among them. The tests live outside the plugin.
+        run: bash scripts/selftests/statusline_refresh_selftest.sh
+
+      - name: Self-test the acli drift check
+        # acli-drift.yml runs scripts/check-acli-drift.py weekly against the latest acli, to catch the
+        # acli plugin's skill teaching a command or flag acli no longer has. Its failure modes are
+        # silent: a word of prose read as a command reports drift that is not there, a help that
+        # answers an unknown subcommand with its parent's help and exit 0 passes a command that is
+        # gone, and a flag found only in an example or a description passes a flag the command no
+        # longer takes. A fake acli on PATH and the fixtures are built at run time: no network, no
+        # real acli.
+        run: python3 scripts/check-acli-drift.py --selftest
 
       - name: Every plugin's copied scripts are the same
         # A command, agent or reference calls ${CLAUDE_PLUGIN_ROOT}/scripts/<name> -- the copy in

@@ -28,10 +28,10 @@ Every rule name in `finding-triage`, with the part that holds it; `core` comes w
 ---
 
 The step between a reviewer's findings and a fixer's edits. Run by the **orchestrator**, never by the
-fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement`, run on the detection/Sonnet
+fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement` and `/fix`, run on the detection/Sonnet
 chain while `code-review`, `doc-reviewer`, and `epic-reviewer` are Opus-pinned, and a dismissal
 decision must not sit at a weaker station than the one that produced the finding. `/implement`'s
-`review-fixer` runs on its `implementation_model` (`workflows-core:model-routing/classification` §4),
+and `/fix`'s `review-fixer` runs on their `implementation_model` (`workflows-core:model-routing/classification` §4),
 and the triage stays the orchestrator's there too: one rule for every fixer.
 
 ## A review that returned no findings
@@ -78,7 +78,7 @@ The orchestrator's run report carries one triage line per review pass, and the l
 - how many findings were reviewed, and how many **survived**, are **unverified** and were
   **dismissed** — the three always sum to the findings reviewed, and a finding in none of them is a
   triage failure; on a re-review, also how many were **carried**;
-- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open;
+- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open, or one a capped review loop hands its fixer (§ On re-review);
 - **every dismissal with its reason** — a triage that reports only survivors is indistinguishable from
   a reviewer that found less;
 - every unverified finding with its grade if true and what would settle it;

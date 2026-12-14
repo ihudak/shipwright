@@ -5,6 +5,148 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.3] — 2026-12-13
+
+One more statement in the shared references names what it left out. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read what their own text says.
+
+### Fixed
+
+- **`phase-handoff` §4.0's `_conformance.md` row** named a PRD record's `withdraws:` lines and, for `/fix`, each entry's `decision:` and `effect:` as what the follow-up read-back reads. Both commands also read the `ruling:` of each entry holding a `withdraws:`, which picks whether a withdrawn task prints as *Overruled by* or *Withdrawn by* (`dev-workflows:followup-readback` §1); the row now names it, and says the `decision:` and `effect:` read is of the unit's own record and, on an Epic, its PRD folder's.
+
+Released with `dev-workflows` 4.73.3, whose `conformance-format` §6 names the same read — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.114.2] — 2026-12-13
+
+Three statements in the shared references name what they left out. **What changes for you.** Nothing a run does: each command already follows its own text. `implementation-format` §5 now names `/dev-workflows:fix` among `unit-branch`'s callers, `grilling-technique` names `/product-workflows:update-spec` among the relentless grills, and `phase-handoff`'s register row for `_conformance.md` names the `decision:` and `effect:` reads by which `/dev-workflows:fix` picks its fix items.
+
+### Fixed
+
+- **`implementation-format` §5** said three commands run `unit-branch` — `/implement`, `/conformance` and `/security-workflows:scan`. `/dev-workflows:fix` runs it too, continuing on the unit's branch while its work has not merged and cutting a new one otherwise; the list now names four (`grep -l 'args: "implementation-format unit-branch' plugins/*/commands/*.md`).
+- **`grilling-technique`'s *Depth*** listed the relentless callers without `/update-spec`, whose Phase 4 grills each confirmed item relentlessly.
+- **`phase-handoff` §4.0's `_conformance.md` row** said the follow-up read-back of `/dev-workflows:fix` and `/dev-workflows:implement` reads a PRD record's `withdraws:` lines. `/fix` also reads each entry's `decision:` and `effect:`, which decide its fix items (`dev-workflows:conformance-format` §6, `followup-readback` §4); the row now names them, and its note on a run on another clone names `/fix` beside `/implement`.
+
+Released with `dev-workflows` 4.73.2 and `product-workflows` 3.99.10, whose `/fix` and `/update-spec` these fixes name — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.114.1] — 2026-12-13
+
+`next-phase-offer` names `/dev-workflows:implement` for a reported code defect on a unit not built yet. **What changes for you.** Update `workflows-core` with `dev-workflows` 4.73.1, then restart. After a `/dev-workflows:conformance` PRD run, the session names `/dev-workflows:implement <KEY>` for a code fix on an Epic holding no implementation record, where it named `/dev-workflows:fix`, which fixes only delivered work and stops on such an Epic; a delivered unit's fix still goes to `/dev-workflows:fix`.
+
+### Changed
+
+- **`next-phase-offer`'s *A reported code defect's fix is routed*** and the Dev lane's offers after a `/conformance` run, with the generated `dev` part: a delivered unit's fix is made by `/dev-workflows:fix`, and that of a unit holding no `implementation.md` block (`implementation-format` §1) by `/dev-workflows:implement`, on *The `/dev-workflows:implement` precondition*'s terms, as `/dev-workflows:conformance` Phase 5's *A fix-code line's command* says; it said every code fix went to `/dev-workflows:fix`, and that the lane never named `/dev-workflows:implement` for one.
+
+### Fixed
+
+- **`specs-repo-git` §2.1**'s path list says `implementation.md` is appended by `/implement` or a keyed `/fix`, where it named `/implement` alone.
+- **`scripts/lineage.py`** says in a comment that `_IMPL_BLOCK` and the error of `_accept_into_block` are `/implement`'s alone: `/fix` writes a block of its own but never calls `accept`. No behaviour changes; the selftest passes.
+
+Released with `dev-workflows` 4.73.1, `product-workflows` 3.99.10 and `security-workflows` 0.13.19 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.114.0] — 2026-12-13
+
+The shared references take in `/dev-workflows:fix`: an `implementation.md` block may be headed `— /fix`, a capped review loop may hand a re-review's survivors to its fixer, and a reported code defect's fix is routed to `/dev-workflows:fix`. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. A session that has reported a code defect from `/dev-workflows:conformance` or `/security-workflows:scan` names `/dev-workflows:fix <KEY>` where it named `/dev-workflows:implement`, and edits no code itself. Every reader of `implementation.md` — `unit-branch`, the Epic picker, the resume pointer and the documentation commands — takes a `## <date> — /fix` block as a block.
+
+### Added
+
+- **`finding-triage` § On re-review, *A capped review loop*.** A caller whose own text runs a capped review loop hands a carried or new surviving finding to its fixer in each round its text allows; every other rule of the section holds. *When triage empties* and rule 2 count a `BLOCKER` such a caller's text sets aside, which holds nothing open, as none.
+- **`implementation-format` §1**: a block is headed `## <YYYY-MM-DD> — /implement` or `## <YYYY-MM-DD> — /fix`, either heading opening a block for every reader. §3 gives `/fix`'s commit row, with a `Work-Item:` trailer from `--ticket`, and §5's `unit-branch` reads its `<date>` from either heading.
+- **`cost-emission` §7** gives `/fix` the row `implementation` / `dev`; `scripts/command-namespaces.json` lists `fix`, and `specs_git_tail.py`'s `COST_LABELS` the row.
+- **`branch-naming`** gives `/fix` the `fix/` fallback prefix (§2.4) and its slug — the ticket's summary, else the description, else its first item's symptom, the ticket id never in it — and names it among §1.3's callers, which name the branch in a question they already ask.
+- **`addressing` §1** says `/dev-workflows:fix --ticket` holds a typed work-item ID to a pattern of its own, which is never a folder key and is not a copy of the key grammar.
+
+### Changed
+
+- **`next-phase-offer`'s *A reported code defect's fix is routed*** and its Dev lane name `/dev-workflows:fix`, which needs neither of the unit's documents, so the `/dev-workflows:implement` precondition does not reach it; the `dev` part is regenerated.
+- **`ard-resolution`** and **`phase-handoff` §3.7** name `/dev-workflows:fix` as the sixth caller that reads a stopping row without stopping: at its one site, read-only, it takes no ARD into its brief or review, names the state, and puts no repair offer on row C.
+- **`epic-picker`** lists for `/dev-workflows:fix` only the Epics whose `implementation.md` holds a block, ● alone, recommending none.
+- **`model-routing/classification`** reviews `/fix`'s fixed `MODERATE` work with the Opus `code-review` gate and codes and fixes it on `implementation_model`, as `/implement`'s.
+- **`escalation-rules`** (the branch-prefix rule and the offer to apply open findings name `/fix`, which stops on a tracked change rather than stashing), **`followup-emission`**, **`security-register-format`**, **`session-hygiene`**, **`feedback-emission`**, **`prd-format`** and **`dependencies`** name `/fix` where it uses them: a follow-up's unit is compared by either command's span, so `/dev-workflows:fix ACME-90-01` matches `/dev-workflows:implement ACME-90-01`; the resume pointer settles an item by a block whose heading names the command the item asks for; a `fixing` finding's prompt line is a `/fix` line; `prd-format`'s `workitem_key` is read by `/fix` too; `dependencies` names `/fix`, which reads one work item through the tracker's CLI where its `--ticket` is passed, as the one exception to *no plugin in this family learns whether a tracker exists*; and the workflow commands whose maintenance phase emits feedback, and those that measure their own cost, count thirty-three.
+
+Released with `dev-workflows` 4.73.0, `security-workflows` 0.13.18, `docs-workflows` 1.54.1 and `product-workflows` 3.99.9 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.113.0] — 2026-12-12
+
+The documentation commands and `/promote-decisions` name the branch they cut in a question they already ask, a code defect `/dev-workflows:conformance` or `/security-workflows:scan` reports is fixed only through `/dev-workflows:implement`, and the status line reads its input with one `jq` process. **What changes for you.** Update `workflows-core` with the four releases named below, then restart. The docs commands and `/promote-decisions` then show the branch name in a consent or plan question they already ask, or announce it in one line, and no longer put it to a question of its own; `/implement`, `/upgrade` and `/vuln` still ask you to confirm it. A session that has reported a code defect names the `/dev-workflows:implement` run that fixes it and makes no edit itself. The status line looks the same and reads its input with one `jq` process where it started 26.
+
+### Added
+
+- **`branch-naming` §1.3, *Named in the caller's own question*.** Eight callers — `/document` in keyed mode, `/docs-profile`, `/docs-init`, `/docs-brand` run standalone, `/docs-write`, `/docs-verify`, `/docs-capture` and `/promote-decisions` — build the name before a question they already ask before the cut and name it there, or announce it as `Branch: <name>` where they ask none. A name a local branch already holds takes §3's suffix, save where the caller resumes a branch of its own by that name. A branch typed in place of the one shown is taken where it passes the branch class and no local branch holds it; otherwise it is refused, never printed, and asked for again. A built name outside the class is never shown: the run asks the two-option question for a typed name instead. The section is now *Assemble, then confirm or name it*, and §5's hard rule reads ALWAYS show the assembled name before the branch is cut, never in a second question of its own, where it read ALWAYS confirm.
+- **`next-phase-offer`'s *A reported code defect's fix is routed, never applied in the session*** (Dev lane). A discrepancy `/dev-workflows:conformance` reports, or a finding `/security-workflows:scan` reports, that the person settles or confirms as a defect in the code is fixed only by `/dev-workflows:implement`, as the run's *Next step* names it: `<KEY>` from the repository its follow-up names, or, after a scan of a path, a direct run with the prompt lines. Neither the run nor the session after its report edits the code to fix it, or offers to; asked for the fix, it names the command to type and never runs it. The `dev` part carries the rule, and every part's index names it.
+
+### Changed
+
+- **`architecture-promotion` §7 and §11.1 step 1.** §7's restatement ends with the branch §11.1 step 1 cuts for the drafts, `Branch: <name>`, built before the question; an answer holding `branch <name>` replaces it where the name passes the class and no local branch holds it. §11.1 step 1 cuts that name, or the one the answer gave, with no question to confirm it; where the built name was outside the class, it asks §1.3's two-option question, and *Cancel* stops the run with nothing written.
+- **`specs-repo-git` §4 and its step 4.** The documentation commands run step 4's commit form as `docs-workflows:finish-and-handoff` §7 states it whole, reading no part of this reference for it, so a change to the form changes that section in the same commit. §2 says `/document` pushes and opens its pull request only on the user's answer, where it said `/document` drafts a pull request it never pushes, and that `pr-draft.md` is the draft it opens the pull request from through `gh` on GitHub, where it said the pull request was one it never opens.
+- **The reference loader's `SKILL.md`** no longer names a commit into a documentation repository among the `specs-repo-git` requests that read the whole reference, since the documentation commands now take that form from `finish-and-handoff` §7.
+- **The status line reads every field of its input with one `jq` process**, where it started one per field, 26 in all. Each field's expression is unchanged and runs under its own `try`, so one that fails is empty and no other is touched; without `jq`, or on input that is no JSON, every field is empty, as before. The selftest checks that exactly one `jq` call reads the input and that the fields still reach the lines.
+
+### Fixed
+
+- **`run-flags` §3 step 3** no longer says `/harvest-decisions` runs no `strip-run-flags` and refuses an explicit run flag: it now says that command, like `/docs-serve` and `/statusline`, runs exactly as if no run-flag variable were set.
+- **Example keys** in `feedback-emission`'s secrets row and `specs-repo-git`'s branch-key worked example read `ACME-1234`, the family's generic example, in place of `PRODUCT-1234`.
+
+Released with `docs-workflows` 1.54.0, `product-workflows` 3.99.8, `dev-workflows` 4.72.22 and `security-workflows` 0.13.17 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.112.1] — 2026-12-12
+
+The status line follows a plugin update without a restart. **What changes for you.** After `claude plugin update workflows-core@shipwright`, or `/reload-plugins`, the status line's next render brings in the new script and version; before, it waited for the next session start, since no hook fires on either. This needs `jq`, as the rest of the status line does.
+
+### Changed
+
+- **The status line runs the refresh hook itself after an update.** On each render, where Claude Code's plugin registry (`installed_plugins.json`) is newer than the identity record — a test of two files' dates, no fork — it looks up `workflows-core`'s install path there and, where that is not the plugin root the record names, runs that install's `statusline-refresh` hook, which replaces the script by rename (so the render in progress reads on unharmed) and rewrites the record. The registry entry is resolved against the registry's own keys: the `workflows-core@` key holding the recorded root, else the only one; within it, this project's entry, else the user-scoped one. Anything else, a registry that does not parse, or no `jq`, and nothing runs.
+- **The identity record names the plugin root.** The refresh hook writes a seventh line, `plugin_root=`, the plugin folder it ran from, kept only where it is an absolute path of `[A-Za-z0-9 ._+@/-]`, at most 400 characters. A record from before has none, so the first render after the update runs the hook once to write it.
+- The status line's selftest adds eleven cases for the check, the refresh hook's selftest two for the new line.
+
+Released alone: the change is inside the status line's script and the refresh hook — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.112.0] — 2026-12-12
+
+The status line's identity line names the OS and CPU architecture. **What changes for you.** On the host, the machine segment now reads, for example, `🖥 workstation (host) · macOS 15.4.1 arm64`, so a host name you do not recognise says what kind of machine it is; in a container, the container segment ends with the container's own OS and architecture, such as `· Debian 12 arm64`. The status line's script is refreshed at the next session start.
+
+### Added
+
+- **OS and CPU architecture on the identity line.** The OS and its version are read from macOS's version file or `/etc/os-release` without a fork, else the OS alone from `uname -s`; the architecture from `uname -m`, `aarch64` drawn as `arm64` and `amd64` as `x86_64`. A value of any other shape drops out, and the part drops out where neither is known. The selftest adds five cases: a macOS host, a Debian container, the `uname -s` fallback, values of another shape, and an `os-release` value carrying control characters.
+
+Released alone: the change is inside the status line's script — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.111.2] — 2026-12-12
+
+B80: `session-hygiene` no longer says every run writes the resume pointer. **What changes for you.** A run that stops before its tail, as one does at a start `python3` cannot run, no longer finds `session-hygiene` saying it writes a resume pointer. Nothing a run does changes: such a run already wrote none, and neither does a stop that takes the refusal tail.
+
+### Fixed
+
+- **`references/session-hygiene.md`.** Four sentences said every run writes the pointer, which is false of a run that stops, save one that ends on an answer taking the whole emitter tail — of a stop that takes no tail, the start `python3` cannot run, which 1.110.1 added, among them, and of one that takes the refusal tail, which writes no `resume.md` either. §1's heading now calls the checkpoint unconditional for PRD-scoped runs "that take the whole emitter tail", the five steps §5 rule 2 names: feedback, follow-ups, cost, `resume.md` and `commit-artifacts`. The line introducing §1's template says `resume.md` is overwritten "by each run that writes it", where it said "each run". *Read the pointer you overwrite first* says the pointer is written "by each run that writes one", where it said "by every run". §5 rule 2 says the flush happens "before a run that writes one ends", and that prepare is unconditional "(PRD-scoped, on a run that takes the whole emitter tail)". The generated `reference-parts/session-hygiene/` files are regenerated to match.
+
+Released with `dev-workflows` 4.72.21 and `product-workflows` 3.99.7 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.111.1] — 2026-12-12
+
+The status line stays quiet where `jq` is missing. **What changes for you.** Nothing you can see: without `jq` the status line still draws only its identity line, and it no longer writes two dozen `jq: command not found` lines to its error output on every render. The status line's script is refreshed at the next session start.
+
+### Fixed
+
+- **No `jq: command not found` on every render.** Without `jq` on the `PATH`, the status line's script stands a silent stand-in for it, so the four lines below the identity line drop out without a word; before, each of their two dozen `jq` calls wrote an error line on every render. A route variable still draws the account. The selftest's no-`jq` case now requires an empty stderr.
+
+The 1.111.0 entry below now names the AI-Containers launcher that passes the container fields: v0.11.0+295 or later.
+
+Released alone: the change is inside the status line's script — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.111.0] — 2026-12-12
+
+The status line draws an identity line above its four: which edition and version, which machine, which container and which account. **What changes for you.** After `claude plugin update` of `workflows-core` and a restart, the status line gains a first line; the other four are unchanged. Its edition and version appear from the first session start after the update, since that is when the record they come from is first written.
+
+### Added
+
+- **The identity line.** The status line's script draws a first line of up to four segments, each dropping out, with its separator, where its source is absent: the edition and installed version with its release date, or a yellow `⚠` and the plugin's version where the installed script is behind, or this edition's own version and date where the installed script is another edition's; the machine, with `(host)` on the host; the container, with its name, engine version, mode (`🔒restricted`, `🔍discovery`, `🌐open`) and cgroup CPU and memory limits, never drawn on the host; and the account, a display name and plan from the Claude config file, or `Bedrock`, `Vertex`, `Foundry` or `API key` where a route variable says so. It adds no network call and no `git` call, and one `jq` over the config file. Without `jq` it still draws, save a profile's account, while the four lines below it still need `jq`; `/workflows-core:statusline`'s missing-`jq` line, its page and the repo-root README say so.
+- **The identity record.** The `statusline-refresh` hook also writes `~/.claude/dev-workflows/statusline-identity` at each session start: up to six `key=value` lines holding the edition, the plugin's version and release date, and the same three for the installed script, left out where it differs from the shipped one and the record held none, each cleaned to `[A-Za-z0-9 ._+-]` and 40 characters, written atomically, and read by the status line line by line and never run. The hook still prints nothing, needs no `jq` and always exits 0.
+- **The `edition` file.** `plugins/workflows-core/edition` holds `Shipwright`, the label the identity line shows. A fork sets its own; the label is `Shipwright` where the file is missing or empty.
+- **`/workflows-core:statusline` runs the hook once** in Phase 3, so an install writes the record without waiting for the next session start.
+- Selftests: `scripts/selftests/statusline_selftest.sh` covers the identity line, and the new `scripts/selftests/statusline_refresh_selftest.sh` the hook's record; CI runs both.
+
+The container's name, engine version and machine fields need an AI-Containers launcher that passes them, as every launcher from v0.11.0+295 on does. Without one, an AI-Container still draws its mode and limits.
+
+Released alone: nothing else in the family reads the record or the `edition` file — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.110.3] — 2026-12-12
 
 B79: the start `python3` cannot run, which B78 made stop a run with no tail, is named wherever this plugin says which runs take the tail. **What changes for you.** Nothing a run does: the `specs-git` skill already stops such a run at its start, writing nothing. What this plugin's references and pages say now agrees with it, and with what a run another session took over does.

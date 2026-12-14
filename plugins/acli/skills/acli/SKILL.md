@@ -44,10 +44,15 @@ are `view`, `list`, `search`, `status`, the `list-*` commands, `link type`, `com
 and the `--generate-json` templates (`auth` commands change only your local login). Ask the user
 before running any write, naming the command and what it will touch.
 
-**`--yes`/`-y` is the user's approval, never yours.** Commands that act on several items prompt for
-confirmation, and an agent's shell cannot answer that prompt — so the approval happens in the
+**`--yes`/`-y` is the user's approval, never yours.** Most commands that act on several items prompt
+for confirmation, and an agent's shell cannot answer that prompt — so the approval happens in the
 conversation first, and only then do you add `--yes` to run it. Never add it on your own initiative.
 Every `--yes` in the examples below stands for that approval having been given.
+
+**`jira workitem comment create` takes no `--yes`** — `acli` rejects it as an unknown flag — and its
+help offers no confirmation step, so treat a `--jql` or `--filter` comment as posting to every
+matching item the moment it runs. The approval in the conversation is its only gate: run it only
+once the user has approved that exact set, and without `--yes`.
 
 The writes that matter most:
 
@@ -73,7 +78,8 @@ the number:
 acli jira workitem search --jql "<the same jql>" --count
 ```
 
-Use `--yes` only after the user has approved that exact set of items.
+Run the mutation only after the user has approved that exact set of items, adding `--yes` where the
+command takes it.
 
 ## Work Items
 
@@ -140,7 +146,8 @@ acli jira workitem unarchive --key "<issue_id>"
 ```bash
 # Add a comment (posted immediately, notifies watchers)
 acli jira workitem comment create --key "<issue_id>" --body "This is a comment"
-acli jira workitem comment create --jql "project = <project_key>" --body-file comment.txt --yes   # after approval
+acli jira workitem search --jql "project = <project_key>" --count                          # count first; show the user
+acli jira workitem comment create --jql "project = <project_key>" --body-file comment.txt  # after approval; no --yes: posts to every match at once
 acli jira workitem comment create --key "<issue_id>" --body "Updated" --edit-last   # amend your last comment
 acli jira workitem comment create --key "<issue_id>" --editor                       # open $EDITOR
 
@@ -180,9 +187,10 @@ acli jira workitem transition --filter <filter_id> --status "Done" --yes   # aft
 acli jira workitem delete --from-file issues.txt --yes   # after approval
 ```
 
-These commands prompt for confirmation before acting on multiple items. Add `--yes` (`-y`) only
-once the user has approved that exact set — see [Safety](#safety) — and `--ignore-errors` to continue
-past failures when operating on many items.
+All of them but `comment create` prompt for confirmation before acting on multiple items. Add `--yes`
+(`-y`) only once the user has approved that exact set — see [Safety](#safety). `comment create` takes
+no `--yes`, so treat it as posting to every match when it runs: it needs that same approval before
+you run it at all. Add `--ignore-errors` to continue past failures when operating on many items.
 
 JQL tips:
 - `currentUser()` — the authenticated user
@@ -340,7 +348,8 @@ acli confluence auth status
 - `acli jira workitem view` takes the key as a positional argument: `acli jira workitem view <issue_id>`
 - `--assignee` accepts `@me`, `default`, an email, or an account ID
 - Mutating commands that act on multiple items prompt for confirmation — add `--yes` (`-y`) only after
-  the user has approved that exact set in the conversation ([Safety](#safety))
+  the user has approved that exact set in the conversation ([Safety](#safety)). `comment create` takes
+  no `--yes`: get the same approval before you run it at all
 - Reuse saved filters: `acli jira filter view --id <id>` to find a filter ID, then `acli jira workitem search --filter <id>`
 - `acli` covers Jira and Confluence as separate auth contexts: `acli jira ...` vs `acli confluence ...`
 - For Rovo Dev (Atlassian's AI coding agent) use `acli rovodev ...` — it has its own `acli rovodev auth login`

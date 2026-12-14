@@ -116,12 +116,12 @@ who reads a field named for one vendor reasonably wonders whether it must be tha
 
 **It is not decorative, and it has two consumers.** `/document` and `/release-notes` search commit
 messages for the run's identifiers, and `workitem_key` is one of the tokens they grep for — so a team
-whose commit convention carries their tracker key gets hand-made commits found. And the three
-code-changing commands, `/implement`, `/vuln` and `/upgrade`, write it into their own commits as a
-`Work-Item:` trailer where the unit's folder carries one (`dev-workflows:code-handoff` §2.3,
+whose commit convention carries their tracker key gets hand-made commits found. And the
+code-changing commands, `/implement`, `/fix`, `/vuln` and `/upgrade`, write it into their own commits
+as a `Work-Item:` trailer where the unit's folder carries one (`dev-workflows:code-handoff` §2.3,
 `references/implementation-format.md` §3) — which is what lets that same search find the plugin's
-own commits by it. Both are uses of *a token the run already holds*, not a lookup: the plugin still
-learns nothing about whether a tracker exists.
+own commits by it. Both are uses of *a token the run already holds*, not a lookup: the field still
+tells the plugin nothing about whether a tracker exists.
 
 **Unknown frontmatter keys are preserved.** Every command that rewrites this file — `/update-prd`
 most of all — keeps fields it does not recognise, in place and unmodified. Without this rule a user's

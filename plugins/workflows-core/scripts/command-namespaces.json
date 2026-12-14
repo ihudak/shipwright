@@ -2,6 +2,7 @@
   "dev-workflows": [
     "conformance",
     "design",
+    "fix",
     "implement",
     "ready",
     "upgrade",

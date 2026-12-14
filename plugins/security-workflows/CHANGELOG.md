@@ -5,6 +5,39 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.19] — 2026-12-13
+
+A comment in `register.py` says what its replay does to a finding's follow-up line. **What changes for you.** Nothing a run does.
+
+### Fixed
+
+- **`scripts/register.py`'s replay comment** says the follow-up line is built again from the structured fields, in today's `/dev-workflows:fix` form, so a line an earlier release built as a `/dev-workflows:implement` line comes back in `/fix` form; it said the line was built again as it was first built. No behaviour changes; the selftest passes.
+
+Released with `workflows-core` 1.114.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.18] — 2026-12-13
+
+`/security-workflows:scan` hands a finding you mark fix to `/dev-workflows:fix`. **What changes for you.** A finding's follow-up line reads `` Run `/dev-workflows:fix <KEY>` from repository `<repo-slug>`: … ``, and the report's *Next step* names `/dev-workflows:fix <KEY>` — or, after a scan of a path, `/dev-workflows:fix` with the prompt lines — where it named `/dev-workflows:implement`. `/dev-workflows:fix` continues on the Epic's branch while its pull request is open and starts from the scan's patch. Update `dev-workflows` to 4.73.0 with it, the first release that ships that command.
+
+### Changed
+
+- **`scripts/register.py`** builds each finding's follow-up line, and each prompt line on a path, for `/dev-workflows:fix`; its selftest pins the new line.
+- **`commands/scan.md`** names `/dev-workflows:fix` in its description, its patch step, its *Next step* and its NEVER bullets. Since `/fix` needs neither of the unit's documents, its *Next step* names it whether or not the unit's `specification.md` and `design.md` are on the default branch, and the missing-document form now stands as its own paragraph beside the PA's line.
+- **The plugin description, README and pages** say a fix goes to `/dev-workflows:fix`; `docs/getting-started.md` says to update `dev-workflows` to 4.73.0 with it.
+
+Released with `workflows-core` 1.114.0 and `dev-workflows` 4.73.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.17] — 2026-12-12
+
+`/security-workflows:scan` routes a finding's code fix to `/dev-workflows:implement` and never makes it in the session. **What changes for you.** Once a scan reports a finding you mark fix, or later confirm in conversation as a defect in the code, the session names the `/dev-workflows:implement` run its *Next step* gives — `<KEY>` from the repository on a key run, a direct run with the prompt lines on a path — for you to type, and edits no code itself, nor offers to.
+
+### Changed
+
+- **`commands/scan.md`** adds a NEVER bullet routing a finding marked fix, or one confirmed as a code defect after the report, to `/dev-workflows:implement` as the report's *Next step* names it, citing `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed* through the `dev` part it loads.
+- **`docs/commands/scan.md`** says the same under *No code fix in the session*.
+
+Released with `workflows-core` 1.113.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [0.13.16] — 2026-12-12
 
 B79: the start `python3` cannot run is excepted where `/security-workflows:scan` says every stop takes the tail. **What changes for you.** Nothing a run does. The command and its pages now say that a run whose start `python3` cannot run stops there, having written nothing. The page also says every run needs `python3`; only the 3.9 check skips `--triage`.

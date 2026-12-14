@@ -28,10 +28,10 @@ Every rule name in `finding-triage`, with the part that holds it; `core` comes w
 ---
 
 The step between a reviewer's findings and a fixer's edits. Run by the **orchestrator**, never by the
-fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement`, run on the detection/Sonnet
+fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement` and `/fix`, run on the detection/Sonnet
 chain while `code-review`, `doc-reviewer`, and `epic-reviewer` are Opus-pinned, and a dismissal
 decision must not sit at a weaker station than the one that produced the finding. `/implement`'s
-`review-fixer` runs on its `implementation_model` (`workflows-core:model-routing/classification` §4),
+and `/fix`'s `review-fixer` runs on their `implementation_model` (`workflows-core:model-routing/classification` §4),
 and the triage stays the orchestrator's there too: one rule for every fixer.
 
 ## When this runs
@@ -40,7 +40,7 @@ Wherever an **Opus reviewer's reasoned findings feed a fixer**:
 
 | Path | Triage |
 |---|---|
-| `code-review` → `review-fixer` (`/implement`, `/vuln`, `/upgrade`) | yes |
+| `code-review` → `review-fixer` (`/implement`, `/fix`, `/vuln`, `/upgrade`) | yes |
 | `doc-reviewer` → `doc-fixer` (`/document`, keyed mode; `/docs-write`; `/docs-verify`) | yes |
 | `doc-reviewer` → `doc-writer` (`/docs-verify`, a finding on an answer's application) | yes |
 | `epic-reviewer` → `doc-fixer` (`/epics`) | yes |
@@ -58,7 +58,7 @@ each dispatch `doc-fixer` more than once; this step attaches to the **reviewer-f
 
 A review that returns the `Diff: unreadable at <path>` marker never reaches this step. That verdict
 reports a capture failure, not a finding about the change: there is no location to verify it at, and its
-own BLOCKER says so. The caller stops on the marker (`/implement`, `/vuln`, `/upgrade` each check the
+own BLOCKER says so. The caller stops on the marker (`/implement`, `/fix`, `/vuln`, `/upgrade` each check the
 review's first line before acting on the verdict), so no fixer is dispatched and nothing is triaged.
 
 ## The step
@@ -145,11 +145,12 @@ triage. The disposition, in order:
    **Never** promote a non-`PASS` verdict to `PASS` silently. The orchestrator's authority under this
    reference is over *findings*; a verdict its own findings no longer support is the user's to settle.
 
-A partly emptied set is not this case: where at least one finding survived that the caller's fixer takes, the verdict stands and the command's normal branch runs on the survivors. **A `BLOCK` whose survivors hold no `BLOCKER` and none the caller's fixer takes is this case**, whatever keeps each from the fixer — a grade it does not take, such as a `NIT`, or the caller's own rule, as for one whose fix lies in another code repository: dispatch no fixer and run no re-review on that account, and ask this section's first settle prompt, reporting every survivor in place of *nothing survived*, and saying so; its **Proceed** goes on as from a verdict that is not `BLOCK`. A `BLOCKER` among the survivors a caller's own rule keeps from the fixer leaves the review blocked: the review stayed blocked, as § On re-review rule 2 names that stop, and the caller takes its stop or escalation over that `BLOCKER`, as step 3's **Keep the verdict** does over the `BLOCKER`s the reviewer raised. So a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that review as one that stayed blocked, and says so. On a `PASS WITH RECOMMENDATIONS` whose survivors hold none its fixer takes, the caller continues without one.
+A partly emptied set is not this case: where at least one finding survived that the caller's fixer takes, the verdict stands and the command's normal branch runs on the survivors. **A `BLOCK` whose survivors hold no `BLOCKER` — save one a capped-loop caller's own text sets aside, which holds nothing open (§ On re-review, *A capped review loop*) — and none the caller's fixer takes is this case**, whatever keeps each from the fixer — a grade it does not take, such as a `NIT`, or the caller's own rule, as for one whose fix lies in another code repository: dispatch no fixer and run no re-review on that account, and ask this section's first settle prompt, reporting every survivor in place of *nothing survived*, and saying so; its **Proceed** goes on as from a verdict that is not `BLOCK`. A `BLOCKER` among the survivors a caller's own rule keeps from the fixer — save one a capped-loop caller's own text sets aside, which holds nothing open (§ On re-review, *A capped review loop*) — leaves the review blocked: the review stayed blocked, as § On re-review rule 2 names that stop, and the caller takes its stop or escalation over that `BLOCKER`, as step 3's **Keep the verdict** does over the `BLOCKER`s the reviewer raised. So a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that review as one that stayed blocked, and says so. On a `PASS WITH RECOMMENDATIONS` whose survivors hold none its fixer takes, the caller continues without one.
 
 This section governs the first review. On a re-review, § On re-review settles the verdict instead —
 there, no survivor is handed to a fixer, save one the user applies at `escalation-rules`' offer to
-apply what a review leaves open, and its own prompt carries no re-review arm. The prompt
+apply what a review leaves open, or one a capped review loop hands its fixer, and its own prompt
+carries no re-review arm. The prompt
 above, in either form, is the **first settle prompt**, since it settles the first review; it and
 § On re-review's are this reference's **settle prompts**.
 
@@ -190,8 +191,8 @@ rules after.
 run already logged over that artifact — a code site or a document passage, whose line numbers may
 have moved with the fix — and makes the same claim, where the text there still reads as the row
 describes, keeps that row's outcome. It is marked **carried**, is not verified again, and is never
-handed to a fixer again. A row whose fix changed the text there no longer matches: verify that
-finding afresh. A carried survivor is a finding this run has not fixed — a fix that did not take, or
+handed to a fixer again — save in a capped review loop (*A capped review loop*, below). A row whose fix changed the text
+there no longer matches: verify that finding afresh. A carried survivor is a finding this run has not fixed — a fix that did not take, or
 one no fixer was handed — and counts as a survivor below. **The one exception** is a re-review the
 user chose at § When triage empties the survivor set, which exists to put every disposition's reason
 to the reviewer: there, a re-raised dismissed or unverified finding is verified afresh against the
@@ -199,13 +200,13 @@ reviewer's answer.
 
 **Then:**
 
-1. **No survivor of a re-review is handed to a fixer** — each artifact gets at most one fix cycle, and only before its first re-review. The one exception is a survivor the user chooses to apply, in a caller that fixes inline or in `/implement`, whose `review-fixer` applies it, at `escalation-rules`' *Findings a review leaves open — the offer to apply them*: that is an edit the user asked for, not a fix cycle, no review follows it, and the version line names it. Each survivor is recorded in the triage line at its own severity,
+1. **No survivor of a re-review is handed to a fixer** — each artifact gets at most one fix cycle, and only before its first re-review — save in a capped review loop (*A capped review loop*, below). The other exception is a survivor the user chooses to apply, in a caller that fixes inline or in `/implement` or `/fix`, whose `review-fixer` applies it, at `escalation-rules`' *Findings a review leaves open — the offer to apply them*: that is an edit the user asked for, not a fix cycle, no review follows it, and the version line names it. Each survivor is recorded in the triage line at its own severity,
    and a second verdict that is not `BLOCK` gates nothing further.
 2. **The caller's second-verdict stop or escalation acts on a `BLOCKER` surviving the re-review's
    triage — never on the verdict word.** A `BLOCKER` carried as dismissed or unverified is not one.
    A review **stayed blocked** where a `BLOCKER` survives its re-review's triage, or where the user
    keeps the verdict at either settle prompt — the name every caller that re-reviews gives this stop;
-   a caller that works unit by unit may count a settle prompt's **Cancel** as one too, and says so; and a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that `BLOCKER` as one, and says so; and `/epics`, whose *User-resolved text* hands the user a `BLOCKER` on text they chose, counts one the user kept there as none — it is their override, carried forward as such — and says so.
+   a caller that works unit by unit may count a settle prompt's **Cancel** as one too, and says so; and a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that `BLOCKER` as one, and says so; and `/epics`, whose *User-resolved text* hands the user a `BLOCKER` on text they chose, counts one the user kept there as none — it is their override, carried forward as such — and says so; and a caller whose own text runs a capped review loop counts a `BLOCKER` its text sets aside, which holds nothing open, as none, and says so.
 3. **Where the second verdict is `BLOCK` and no `BLOCKER` survives**, the verdict is one its own
    findings no longer support. Never promote it silently: report the verdict, each carried row with
    its outcome and every new disposition, then ask, the question's own text carrying the verdict and
@@ -220,6 +221,14 @@ reviewer's answer.
    `BLOCKER`s the reviewer raised — at the user's word, not on triage's. **Cancel** is the caller's
    own cancel.
 
+**A capped review loop.** A caller whose own text runs a capped review loop hands a carried or new
+surviving finding to its fixer in each round its text allows; every other rule of this section
+holds. So within the rounds its text allows, rule 1's one fix cycle and the carry check's *never
+handed to a fixer again* do not bind it, and a carried finding stays carried — not verified again —
+though it is handed on. A caller whose text allows its fixer no round after the first, as one
+capping its review at one re-review does, gains nothing from this paragraph. Its triage line on
+each re-review names every survivor handed on, with its severity (§ Reporting).
+
 ## Reporting
 
 The orchestrator's run report carries one triage line per review pass, and the line names:
@@ -227,7 +236,7 @@ The orchestrator's run report carries one triage line per review pass, and the l
 - how many findings were reviewed, and how many **survived**, are **unverified** and were
   **dismissed** — the three always sum to the findings reviewed, and a finding in none of them is a
   triage failure; on a re-review, also how many were **carried**;
-- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open;
+- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open, or one a capped review loop hands its fixer (§ On re-review);
 - **every dismissal with its reason** — a triage that reports only survivors is indistinguishable from
   a reviewer that found less;
 - every unverified finding with its grade if true and what would settle it;

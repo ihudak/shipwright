@@ -8,7 +8,7 @@ paths:
 
 # docs-workflows — `/docs-serve`
 
-Loaded when `/docs-serve`'s command file or docs page is read, or `docs-workflows:docs-profiles/render-verification` or `docs-workflows:toolchain-preflight`, the references its workflow-map line cites. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there. The pure-utility rule is below, under Run state; its one clause that binds files outside these `paths:`, that `/docs-serve` is absent from every caller list, is in `CLAUDE.md` § Active plugins.
+Loaded when `/docs-serve`'s command file or docs page is read, or `docs-workflows:docs-profiles/render-verification` or `docs-workflows:toolchain-preflight`, the references its workflow-map line cites. Split out of `.claude/rules/docs-workflows.md` to keep that file under 20,000 characters; the plugin's other rules are there and in `.claude/rules/docs-workflows-2.md`. The pure-utility rule is below, under Run state; its one clause that binds files outside these `paths:`, that `/docs-serve` is absent from every caller list, is in `CLAUDE.md` § Active plugins.
 
 ## Run state
 
