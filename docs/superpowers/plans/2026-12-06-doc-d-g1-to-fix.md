@@ -2467,6 +2467,12 @@ HTML = [
 
 **Step 5: gates.** `check-questions` names 41 commands, since `main`'s `/fix`. The self-test stays at 309.
 
+*(Amended 2026-12-14, Task 4.9, as it landed.)* `docs-workflows` 1.55.0 and `workflows-core` 1.114.4, each free at `214d1fab6`. Four departures from *Exact copy*, each a truth edit:
+- **The two-plugin bullet** ends at `— wording.`: `Update both together.` is dropped, since `main`'s coupling file now says only what breaks when one side lags, an update naming every installed family plugin (`.claude/rules/plugin-updates.md`), and none of its bullets since carries the sentence. 433 characters with its line feed; the machine bullet 652; the coupling file 7,677 → 8,762 (Python `len`).
+- **The CHANGELOG's F9 item** reads `1.53.0 to 1.54.1` where its After reads `1.53.0` for what the older outline did (three times), since 1.53.1 to 1.54.1 left `release-drafts` as 1.53.0 shipped it, and 1.54.1 is what a lagging machine holds; `1.53.0's known limit` stands, 1.53.0's CHANGELOG having stated it. The section's lead names none of the three entries, so OUTLINE-CONTAINERS counts 2 in the CHANGELOG, as F9's item says.
+- **TF's batch 4 sentence** carries no clause on *Accepted*: the design's *Residuals* has no row for F7, F8 or F9. TF:218's sentences that said UNWALKABLE-CLAIMS and STEP-RETARGET stand — `is the limit`, `ships with it`, `It names … among the owners of`, `as STEP-RETARGET's entry now says` — are put in the past, as batch 1's release put WHY-UNDO-COPY's and BASE-MOVED-STALE's.
+- **Two sentences outside TF that the deletion falsified**: the to-test entry of sub-project 2's batch 3 (`docs/superpowers/to-test-on-real-project.md`, its `(to-fix's STEP-RETARGET)`), which now says its expectation is 1.46.0's to 1.54.1's, the batch 4 entry checking the retarget; and the feature-gaps review's DOC-D-G1 heading, whose account of 1.46.0 said a page holding a claim no step can observe is still verified by hand, and now says until 1.55.0.
+
 ### Task 4.10: Close, batch 4 [security-sensitive]
 
 - [ ] **Step 1: Consistency.**

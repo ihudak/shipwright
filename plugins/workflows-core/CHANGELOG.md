@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.4] — 2026-12-14
+
+DOC-D-G1's to-fix batch, batch 4, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: the family map now says what `docs-workflows` 1.55.0's `/docs-workflows:docs-verify` does with a claim on a user page that no walk can observe.
+
+### Fixed
+
+- **`docs/family-map.md`**, its sentence on what stays manual in the audit backlog's stage. It said that verifying a page `/docs-verify` cannot verify, such as an explanation page, stays manual. It now says that on a user page `/docs-verify` asks you to attest each claim no walk can observe — a reason, an effect away from the screens, a speed — with how you know it, so an explanation page can reach `verified` too; its example of a page verified by hand is one holding a claim only another role can observe.
+
+Released with `docs-workflows` 1.55.0, whose `/docs-verify` asks for those attestations; neither relies on the other's newer text — see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.114.3] — 2026-12-13
 
 One more statement in the shared references names what it left out. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read what their own text says.
