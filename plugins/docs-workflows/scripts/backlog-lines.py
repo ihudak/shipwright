@@ -434,19 +434,20 @@ stands and listed in ambiguous, since no one of them is the value's. A plain nul
 value and names no text, is never such a value: it stands, and nothing lists it. A step answered confirmed whose expect
 holds an old name so is left as it stands and listed in that retarget's conflicts, since its walker saw the old name; a
 blocked or unanswered step is left as it stands. A step whose renamed equals the name its target holds already -- a
-second run among them -- takes no part: it changes nothing, and its entry lists nothing. It prints {"retargets": [{"n":
-<n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...]}...], "ambiguous": [{"n": <n>, "field":
-<key>|null, "steps": [<n>...]}...], "blob": <oid>}: one retargets entry per step it retargeted, in file order, its lines
-each line holding a change it made for that step -- its target's, and each holding a value it gave that step's new name
--- its expect_retargeted the steps whose expect took that step's new name, in step order, the step's own where its
-expect did, and its conflicts the confirmed steps it left holding that step's old name; one ambiguous entry per value
-left, in file order, n the step whose expect holds it, field its key in that expect, or null for a scalar expect, and
-steps the retargeted steps whose old name it equals; and blob the walkthrough's blob after the write. Where nothing
-changes -- each step's renamed the name its target holds -- nothing is written, and blob is the walkthrough's as it
-stands. It refuses, exit 3, nothing written for any step, in this order: renamed (no step is in renamed or
-renamed_no_name: none whose target names a control or a route holds a renamed, which a renamed on any other target never
-makes it) and name (a step in renamed_no_name, its renamed failing the name test -- the first in file order named by "n"
-in the refusal's object, besides: one such step refuses the call).
+second run among them -- changes nothing, and its entry lists nothing, though that name counts among its old name's new
+names: a value equal to an old name it shares with a step renamed otherwise stands, in ambiguous. It prints
+{"retargets": [{"n": <n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...]}...], "ambiguous":
+[{"n": <n>, "field": <key>|null, "steps": [<n>...]}...], "blob": <oid>}: one retargets entry per step it retargeted, in
+file order, its lines each line holding a change it made for that step -- its target's, and each holding a value it gave
+that step's new name -- its expect_retargeted the steps whose expect took that step's new name, in step order, the
+step's own where its expect did, and its conflicts the confirmed steps it left holding that step's old name; one
+ambiguous entry per value left, in file order, n the step whose expect holds it, field its key in that expect, or null
+for a scalar expect, and steps the retargeted steps whose old name it equals; and blob the walkthrough's blob after the
+write. Where nothing changes -- each step's renamed the name its target holds -- nothing is written, and blob is the
+walkthrough's as it stands. It refuses, exit 3, nothing written for any step, in this order: renamed (no step is in
+renamed or renamed_no_name: none whose target names a control or a route holds a renamed, which a renamed on any other
+target never makes it) and name (a step in renamed_no_name, its renamed failing the name test -- the first in file order
+named by "n" in the refusal's object, besides: one such step refuses the call).
 
 walk-remove removes step --n, its lines from its dash to its last line that is neither blank nor a comment, where
 walk-check lists it in gone and in no gone_kept entry, and renumbers nothing: each step after it keeps its number. In
@@ -5953,13 +5954,15 @@ def cmd_walk_retarget(top, wid):
         if s.n in listed:
             old, at, a, b = _target_name(s)
             pairs.append((s, old, at, a, b, _new_name(s.result.renamed)))
-    # Each old name, to the set of new names its steps take and to those steps -- a step whose renamed is the name its
-    # target holds already, a second run among them, taking no part: it changes nothing and lists nothing.
+    # Each old name, to the set of new names its steps take and to those steps. A step whose renamed is the name its
+    # target holds already -- a second run among them -- changes nothing and lists nothing: a value is compared only
+    # with an old name some step changes (moving), though such a step's name counts among that old name's new names.
     to, by = {}, {}
     for s, old, at, a, b, new in pairs:
-        if old != new:
-            to.setdefault(old, set()).add(new)
-            by.setdefault(old, []).append(s.n)
+        to.setdefault(old, set()).add(new)
+        by.setdefault(old, []).append(s.n)
+    moving = {old for s, old, at, a, b, new in pairs if old != new}
+    still = {s.n for s, old, at, a, b, new in pairs if old == new}
     lines = _lines_of(w.texts)
     spans, per, ambiguous, want = {}, {}, [], {}
     for s, old, at, a, b, new in pairs:
@@ -5969,16 +5972,16 @@ def cmd_walk_retarget(top, wid):
             per[s.n]["lines"].add(at)
     # Every value is compared with the old names as the walkthrough held them before this call -- one substitution,
     # all at once, so no value a retarget writes is read again by another: a chain or a swap takes each name once.
-    for o in w.steps if to else ():
+    for o in w.steps if moving else ():
         if o.result is None or o.result.outcome == "blocked":  # a blocked or unanswered step is left as it stands
             continue
-        hits = [(k, t, line, x, y) for k, t, line, x, y in _expect_values(o) if t in to]
+        hits = [(k, t, line, x, y) for k, t, line, x, y in _expect_values(o) if t in moving]
         if not hits:
             continue
         if o.result.outcome == "confirmed":  # its walker saw the old name there: kept, and named for the person
             for k, t, line, x, y in hits:
                 for n in by[t]:
-                    if o.n not in per[n]["conflicts"]:
+                    if n not in still and o.n not in per[n]["conflicts"]:
                         per[n]["conflicts"].append(o.n)
             continue
         for k, t, line, x, y in hits:  # differs, a retargeted step itself among them: its walker saw the new name
@@ -5990,7 +5993,7 @@ def cmd_walk_retarget(top, wid):
                         per[n]["expect_retargeted"].append(o.n)
             else:  # old names taking different new names: no one of them is the value's, so it stands
                 ambiguous.append({"n": o.n, "field": k, "steps": list(by[t])})
-        want[o.n] = [(k, next(iter(to[t])) if k != "kind" and t in to and len(to[t]) == 1 else t)
+        want[o.n] = [(k, next(iter(to[t])) if k != "kind" and t in moving and len(to[t]) == 1 else t)
                      for k, t in _expect_map(o)]
     edits = []
     for line in sorted(spans):
@@ -13242,8 +13245,8 @@ def case_walk_unchanged_without_record(tmp):
                               '    "blocked": [],\n    "none": [\n      1,\n      2,\n      3,\n      4\n    ]\n  },\n'
                               '  "differs_no_observed": [],\n  "blocked_no_note": [],\n  "stamp": {\n    "state": '
                               '"none",\n    "page": null,\n    "blob": null,\n    "reason": null\n  },\n  "slots": '
-                              '[],\n  "slots_outside_class": 0,\n  "renamed": [],\n  "renamed_no_name": [],\n  "gone": [],\n'
-                              '  "retargetable": [\n    1,\n    2,\n    4\n  ],\n' + NO_ATTEST_TAIL, ""),
+                              '[],\n  "slots_outside_class": 0,\n  "renamed": [],\n  "renamed_no_name": [],\n'
+                              '  "gone": [],\n  "retargetable": [\n    1,\n    2,\n    4\n  ],\n' + NO_ATTEST_TAIL, ""),
         "walk-check")
     _eq(_wget(top, "U-001"),
         b'walkthrough:\n  id: U-001\n  unit: U-001\n  role: "customer \\"admin\\""\n  environment: "staging \\u202E"\n'
@@ -13539,7 +13542,10 @@ def case_walk_retarget_at_once(tmp):
     renamed B, B renamed A -- leaves each target and each expect right. Two steps whose targets hold one old name and
     take different new names each take their own, and a differs step's value equal to that old name is kept and listed
     in ambiguous, with its field -- null for a scalar expect -- and the two steps, while a confirmed step's is listed in
-    both retargets' conflicts; two that take one new name both give it to the value, each listing the step."""
+    both retargets' conflicts; two that take one new name both give it to the value, each listing the step. A step
+    renamed the name its target holds changes nothing and lists nothing, but its name counts: beside a step that
+    takes the same old name elsewhere, a differs step's value stands, ambiguous, and only the other lists the confirmed
+    one."""
     btn = lambda label: "{ role: button, label: \"%s\" }" % label
     vis = lambda label: "{ kind: \"visible\", label: \"%s\" }" % label
     ren = lambda name: "{ outcome: differs, observed: \"o\", renamed: \"%s\" }" % name
@@ -13556,6 +13562,10 @@ def case_walk_retarget_at_once(tmp):
     one = (F7_HEAD + _step(1, "click", btn("Next"), vis("Done"), ren("Continue"))
            + _step(2, "click", btn("Next"), None, ren("Continue"))
            + _step(3, "wait", "\"\"", vis("Next"), differs))
+    still = (F7_HEAD + _step(1, "click", btn("Next"), vis("Done"), ren("Next"))
+             + _step(2, "click", btn("Next"), None, ren("Finish"))
+             + _step(3, "wait", "\"\"", vis("Next"), differs)
+             + _step(4, "wait", "\"\"", vis("Next"), "{ outcome: confirmed }"))
     for name, data, swaps, entries, ambiguous in (
             ("chain", chain, ((btn("Store"), btn("Keep")), (btn("Save"), btn("Store")), (vis("Save"), vis("Store"))),
              lambda w: [_rt(2, [_line_of(w, "    expect: " + vis("Store")), _line_of(w, "    target: " + btn("Store"))],
@@ -13575,7 +13585,10 @@ def case_walk_retarget_at_once(tmp):
              [{"n": 3, "field": "label", "steps": [1, 2]}, {"n": 4, "field": None, "steps": [1, 2]}]),
             ("one", one, ((btn("Next"), btn("Continue")), (vis("Next"), vis("Continue"))),
              lambda w: [_rt(1, [_line_of(w, "  - n: 1") + 2, _line_of(w, "  - n: 3") + 3], [3]),
-                        _rt(2, [_line_of(w, "  - n: 2") + 2, _line_of(w, "  - n: 3") + 3], [3])], [])):
+                        _rt(2, [_line_of(w, "  - n: 2") + 2, _line_of(w, "  - n: 3") + 3], [3])], []),
+            ("still", still, ((btn("Next") + "\n    result", btn("Finish") + "\n    result"),),
+             lambda w: [_rt(1), _rt(2, [_line_of(w, "  - n: 2") + 2], [], [4])],
+             [{"n": 3, "field": "label", "steps": [1, 2]}])):
         want = data
         for old, new in swaps:
             _true(old in want, name + ": the fixture holds " + old)
