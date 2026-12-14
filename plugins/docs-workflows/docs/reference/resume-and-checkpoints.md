@@ -4,7 +4,7 @@ A pipeline command ends by doing two separate things: in its report it suggests 
 
 ## Which commands write `resume.md`
 
-Two, both on a PRD folder: [`/document`](../commands/document.md) in keyed mode and [`/release-notes`](../commands/release-notes.md). Each writes `<PRD-dir>/dev-workflows/resume.md` in its terminal cost phase, Phase 11, on a run that goes through to its end — after its cost entry, so the pointer reflects the completed run, and before the terminal commit, so the pointer is committed and pushed with the run's other session files. A run that stops instead — at any of its stops, or on an answer that ends it — writes none, whatever part of its closing steps it still runs. An Epic's run writes the pointer of the PRD folder above it. The write happens under `--skip-costs` too.
+Two, both on a PRD folder: [`/document`](../commands/document.md) in keyed mode and [`/release-notes`](../commands/release-notes.md). Each writes `<PRD-dir>/dev-workflows/resume.md` in its terminal cost phase, Phase 11, on a run that takes the whole emitter tail — the five closing steps feedback, follow-ups, cost, `resume.md` and `commit-artifacts` — after its cost entry, so the pointer reflects the completed run, and before the terminal commit, so the pointer is committed and pushed with the run's other session files. No stop of either command takes that tail: each stop, and each answer that ends the run, takes the refusal tail — its cost entry, unless `--skip-costs`, and `commit-artifacts`, with no `resume.md` — or, where its command says so, no tail at all, so a run that stops writes none. An Epic's run writes the pointer of the PRD folder above it. The write happens under `--skip-costs` too.
 
 The others write none:
 

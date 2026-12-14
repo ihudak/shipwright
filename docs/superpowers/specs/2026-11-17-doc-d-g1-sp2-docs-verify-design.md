@@ -798,7 +798,7 @@ Update both together. The reverse is harmless. `schema_version` stays 1. An olde
      - **For these three cases only (N2)**, the same commit sets `blocked_by: [claims-unresolved]` (`edit --block`). An engineering unit's commit holds the token alone.
      - A blocked, unanswered or stopped walk records with no token and stays resumable.
 
-       *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8-D6), in its batch 4, released in `docs-workflows` 1.54.0: save a walk in which an attestation was answered *Can't tell*, every record of which sets `blocked_by: [claims-unresolved]`, the record commit holding the walkthrough and the backlog. The text above stays as history.*
+       *Amended 2026-12-13 by the DOC-D-G1 to-fix design (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`, F8-D6), in its batch 4, released in `docs-workflows` 1.54.0: save a walk in which an attestation was answered *Can't tell*, every record of which sets `blocked_by: [claims-unresolved]`, the record commit holding the walkthrough and the backlog — a fourth case beside the three the bullet before names, which are no longer the only ones to set the token. The text above stays as history.*
      - The token stops `--next` on the branch that holds it, and everywhere once that branch merges (N5).
      - The report lists each claim and why.
    - **Specs against code gets one bounded question per claim**, as SRC §7.3 asks: `["Document as the code reads (Recommended)", "Leave it undecided — the unit stays drafted"]` (N4).
