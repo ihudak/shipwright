@@ -1248,11 +1248,11 @@ Once Phase 4's re-check passed, on the run's branch. **No walkthrough, record, i
 
    A free-text answer naming one of the four is that one, `differs` and `not done` then asking for their text as the options do; any other is asked again.
 
-4. **The answer, written at once.** Write `<walk dir>/a<j>.json` with the Write tool, `<j>` counting this run's answer files from 1, a new number for each — `{"outcome": "confirmed"}`, `{"outcome": "differs", "observed": "<what you did and saw>"}`, or, for `not done`, `{"outcome": "blocked", "note": "<why>"}`, the text a JSON string with its `\`, `"` and control characters escaped — and run **the answer test** on it, which holds it to what the walk verbs take under `--answer`: it prints `ok` and exits 0; or `text`, and the text is asked for again, the question saying it must be one line of 1 to 2,000 characters holding more than whitespace; or `file`, and the file is written again, under the next `<j>`. Any other answer is the `DOCS_CAPTURE_BACKLOG_UNREADABLE` stop, its reason naming the answer test:
+4. **The answer, written at once.** Write `<walk dir>/a<j>.json` with the Write tool, `<j>` counting this run's answer files from 1, a new number for each — `{"outcome": "confirmed"}`, `{"outcome": "differs", "observed": "<what you did and saw>"}`, or, for `not done`, `{"outcome": "blocked", "note": "<why>"}`, the text a JSON string with its `\`, `"` and control characters escaped — and run **the answer test** on it, which holds it to what the walk verbs take under `--answer`: it prints `ok` and exits 0; or `text`, and the text is asked for again, the question saying it must be one line of 1 to 2,000 characters holding something visible — more than whitespace and invisible format characters, Unicode category `Cf`, such as a zero-width space, which the walk verbs read as no text; or `file`, and the file is written again, under the next `<j>`. Any other answer is the `DOCS_CAPTURE_BACKLOG_UNREADABLE` stop, its reason naming the answer test:
 
    ```bash
    python3 -I -c 'if 1:
-       import json, sys
+       import json, sys, unicodedata
        def dup(p):
            d = {}
            for k, v in p:
@@ -1260,6 +1260,7 @@ Once Phase 4's re-check passed, on the run's branch. **No walkthrough, record, i
                d[k] = v
            return d
        def bad(x): raise ValueError(x)
+       def blank(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
        try: a = json.load(open(sys.argv[1], encoding="utf-8"), object_pairs_hook=dup, parse_constant=bad)
        except Exception: a = None
        o = a.get("outcome") if isinstance(a, dict) else None
@@ -1269,7 +1270,7 @@ Once Phase 4's re-check passed, on the run's branch. **No walkthrough, record, i
            sys.exit(1)
        for k in want:
            v = a[k]
-           ok = isinstance(v, str) and v.strip() != "" and len(v) <= 2000 and not any(c in v for c in "\n\r\x85\u2028\u2029")
+           ok = isinstance(v, str) and not blank(v) and len(v) <= 2000 and not any(c in v for c in "\n\r\x85\u2028\u2029")
            try: ok = ok and v.encode("utf-8") is not None
            except UnicodeEncodeError: ok = False
            if not ok:
