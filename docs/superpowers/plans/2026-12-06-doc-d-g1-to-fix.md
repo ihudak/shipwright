@@ -2446,6 +2446,27 @@ HTML = [
 - [ ] **Step 4: TF:** delete STEP-RETARGET, UNWALKABLE-CLAIMS and OUTLINE-CONTAINERS (TF:276–280 at `cf8d07c8b`); batch 4's sentence, its entries naming all three; batch 3's sentence's OUTLINE-CONTAINERS clause re-aimed (*Exact copy*, F9). **Where F8-D3's stop fires**, UNWALKABLE-CLAIMS stays, gaining the measurement's results, and batch 4's sentence names STEP-RETARGET and OUTLINE-CONTAINERS. **To-test:** the design's checks 4 and 5, check 4's rename rate unmeasured (R23); **where F8-D3's stop fires**, check 4 is its first half alone, a walk that retargets a renamed control and removes a gone one, and check 5 stands. **Feature-gaps:** the version.
 - [ ] **Step 5: Gates. Step 6: Commit:** `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed, a claim attested, list items read in the drafts' outline`, naming `workflows-core <W4>` beside it on the F8 form; on the stop form, `release(doc-d-g1): docs-workflows <X4> — the to-fix batch 4: a step retargeted or removed, list items read in the drafts' outline`, naming no `workflows-core`. Its body carries Task 4.1's results.
 
+*(Amended 2026-12-14 by the controller, after the merge of `main` at `b80f07c28`, its main `214d1fab6`: `.superpowers/sdd/2026-12-06-doc-d-g1-to-fix/merge-main-1-report.md` and `merge-main-1-review.md`.)*
+
+**Step 1.** The merge was taken early, before Task 4.8's fix round. At this task's dispatch, `origin` is fetched again. Where `main` has moved, it is merged again in the same way, with no rebase, and every value below is re-derived.
+
+**Step 2: versions.**
+- At `214d1fab6`, `docs-workflows` stands at 1.54.1: the 2026-12-12-r2 batch took 1.54.0 and `/fix` took 1.54.1. So `<X4>` is **1.55.0**.
+- `workflows-core` stands at 1.114.3, so `<W4>` is **1.114.4**.
+- Each is re-checked as free at the dispatch's fetch.
+- The batch's own "1.54.0" written as its release becomes `<X4>`. That covers:
+  - S2's eight dated lines (`docs/superpowers/specs/2026-11-17-doc-d-g1-sp2-docs-verify-design.md` :113, :116, :133, :266, :276, :801, :810 and :816, as Task 4.8 wrote them; the Task 4.8 review's M2);
+  - every other site that `git diff origin/main -- . ':!*CHANGELOG.md'` shows the batch added with "1.54.0" or "1.110.4".
+
+  The plan's and the to-fix design's dated notes that call 1.54.0 and 1.110.4 "free at `852455a2e`" are history and stay.
+
+**Step 3: the coupling bullets.**
+- **Position.** Since `main`'s update-all rule (`71a6638f4`), the coupling file lists its newest bullets first. Batch 4's two bullets therefore go at the top of *Releases to update together*, above the `workflows-core` 1.114.3 bullet: the two-plugin bullet first, then the machine bullet.
+- **The rotation is moot.** *Batch 4's coupling rotation* has nothing to act on: `main` deleted every `plugin-updates-coupling-history*.md`, and the coupling file is 7,677 characters. Near 20,000 characters, `main` deletes the oldest bullets and never archives them. *Budgets*' coupling row is superseded.
+- **Check each bullet against main's rules.** Check against the head of `.claude/rules/plugin-updates-coupling.md` (a bullet for a release that relies on another plugin's newer text, naming both directions where both mislead) and against `plugin-updates.md`'s update-all rule. Neither bullet holds an update command.
+
+**Step 5: gates.** `check-questions` names 41 commands, since `main`'s `/fix`. The self-test stays at 309.
+
 ### Task 4.10: Close, batch 4 [security-sensitive]
 
 - [ ] **Step 1: Consistency.**
