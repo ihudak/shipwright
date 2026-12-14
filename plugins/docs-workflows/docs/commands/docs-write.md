@@ -85,7 +85,7 @@ flowchart TD
 | 7 — Build | Regenerate the navigation where the configs say it is generated, then run every build the consent showed. |
 | 8 — Review | An Opus review, triaged; one fix cycle and one re-review; an unresolved BLOCKER asked about one at a time. None for a release version's page. |
 | 9 — Commit | Write the page's `unit:` line and the unit's move in the backlog, then commit page, navigation and backlog together. |
-| 10 — Finish | Ask once, after the last unit, whether to push the branch and open its pull request — through `gh` on a GitHub-hosted repository; elsewhere the branch is pushed and the draft printed. Never merges. |
+| 10 — Finish | Ask once, after the last unit, whether to push the branch and open its pull request — through `gh` on a GitHub-hosted repository; elsewhere it is pushed; the draft is printed either way. Never merges. |
 | 11–14 | The report with its pull-request draft, then maintenance and feedback, follow-ups, session cost and the specs-repo commit. |
 
 ## Gates
