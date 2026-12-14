@@ -810,9 +810,9 @@ Build this list only when `new_images_wanted` is `true` (Phase 1); when `false`,
 1. **Recursive scan of `<specs_dir>`** — when Phase 0 resolved a `specs_dir` (not `none`), recursively scan it for image files — its root and every folder below it, each `EPIC-*/` subfolder included. When `specs_dir` is `none`, this source contributes nothing.
 2. **PRD-folder attachments** — the image paths enumerated under the resolved PRD folder's `attachments/` directory, where one exists. May be empty. This source reads an image already there and never moves it; this run never places one there (see *add a new image* below).
 3. **Recursive scan of `<project_dir>`** — when Phase 1 resolved a `<project_dir>` (the folder this run resolved), recursively scan it for image files. This surfaces images you keep in the project folder (custom diagrams, curated screenshots). When `<project_dir>` is null, this source contributes nothing.
-4. **Manual paths** — the paths the operator types after choosing *Use all auto-discovered + add manual paths* or *Provide screenshot paths manually only* (plain text, see the `choices` below).
+4. **Manual paths** — the paths the operator types after choosing *Use all auto-discovered + add manual paths* or *Provide screenshot paths manually only* (plain text, see the `choices` below), or at *The request where the folders hold none* (below).
 
-**The images program lists, checks and dedupes every source, and no image's name is typed into a command.** An image keeps the name whoever saved it gave it — a designer's export, a screenshot tool's default, a file the operator named — which may hold a space, `$(`, a backtick, a quote, a leading `-` or a line feed, which a shell command would run or split; so the three folders are walked, and each manual path checked, by this one program, which builds no command from a name. Hand it `--specs <specs_dir>`, `--project <project_dir>` and `--attachments <the resolved PRD folder's attachments/>`, each a folder the run resolved, held to `workflows-core:addressing` §2's class, and each **left out** where the run has none — `specs_dir` `none`, `<project_dir>` null, no `attachments/` — never passed empty. The first call carries no `--manual`. Once the operator types manual paths, write them with the Write tool, as a JSON array of strings, to `paths.json` in a directory of its own (`command mktemp -d -t dw-images-XXXXXX`), and run the program again with `--manual "<that directory>/paths.json"`, so a typed path reaches it as data too. After *Use all auto-discovered + add manual paths* that call carries the same folder flags, and its `candidates` are the add list: the folders' images and the typed paths deduped together. After *Provide screenshot paths manually only* it carries no folder flag, and its `candidates` are the add list: the typed paths alone.
+**The images program lists, checks and dedupes every source, and no image's name is typed into a command.** An image keeps the name whoever saved it gave it — a designer's export, a screenshot tool's default, a file the operator named — which may hold a space, `$(`, a backtick, a quote, a leading `-` or a line feed, which a shell command would run or split; so the three folders are walked, and each manual path checked, by this one program, which builds no command from a name. Hand it `--specs <specs_dir>`, `--project <project_dir>` and `--attachments <the resolved PRD folder's attachments/>`, each a folder the run resolved, held to `workflows-core:addressing` §2's class, and each **left out** where the run has none — `specs_dir` `none`, `<project_dir>` null, no `attachments/` — never passed empty. The first call carries no `--manual`. Once the operator types manual paths, write them with the Write tool, as a JSON array of strings, to `paths.json` in a directory of its own (`command mktemp -d -t dw-images-XXXXXX`), and run the program again with `--manual "<that directory>/paths.json"`, so a typed path reaches it as data too. After *Use all auto-discovered + add manual paths* that call carries the same folder flags, and its `candidates` are the add list: the folders' images and the typed paths deduped together. After *Provide screenshot paths manually only*, and at *The request where the folders hold none*, it carries no folder flag, and its `candidates` are the add list: the typed paths alone.
 
 ```bash
 python3 -I - [--specs "<specs_dir>"] [--project "<project_dir>"] [--attachments "<attachments/>"] [--manual "<paths.json>"] <<'EOF'
@@ -916,6 +916,8 @@ EOF
 
 It prints one line of JSON: `candidates`, each image once — the dedupe, by the file itself, its device and inode read without following a link, so a file two paths reach, a hard link's among them, is one candidate — by the absolute path it was first found by, with every source it came from; `skipped`, each entry whose name is not a printable value (`workflows-core:addressing` §3, *A printable value*), named by its folder, its kind and its place among that folder's entries of its kind, as `workflows-core:addressing` §2's *A file refused by its name* counts them, and each folder it could not list or enter, which is never read as an empty one (§2, *A folder that cannot be listed is never an empty one*); and `dropped`, each manual path it refused, by its place in the file and why — a symbolic link, or a path through a folder that is one, among them, each component tested without following it, since a link is followed nowhere — or the file itself where it holds no JSON array of strings. Name every `skipped` and `dropped` entry to the operator with the candidates. A usage error exits 2; any exit other than 0 is reported, naming its stderr, and the add list then holds what an earlier call printed, or nothing — after *Provide screenshot paths manually only*, what an earlier call with `--manual` alone printed, or nothing, never the folders' images that answer set aside. Remove the directory holding `paths.json` once its call has returned, with `command rm -rf -- "<the path mktemp printed>"`.
 
+**The request where the folders hold none.** Where `new_images_wanted` is `true` and the add list is empty once the first call has returned — no folder held an image, or the call failed — the sourcing question below has nothing to offer, and the operator's yes would go unanswered. So, before the merged prompt, ask in plain text for the absolute paths of the screenshots to add, or none, the question naming each folder the call was handed and saying that it found no image there — or, where the call failed, that the folders could not be listed, quoting the first line of its stderr. Hand any path given to the images program in its `paths.json`, with no folder flag, as *Provide screenshot paths manually only* does: that call's `candidates` are the add list, every one a path the operator named, so the sourcing question below is not put for them. Where the operator gives none, or the call takes none, the add list stays empty: print `No new screenshot to add: none was found in <each folder the call was handed, comma-separated, or "no folder" where it was handed none>, and none given was taken.` — or, where the first call failed, `No new screenshot to add: the folders could not be listed (<the first line of the call's stderr>), and none given was taken.` — which Phase 9 repeats, and go on to the merged prompt.
+
 ### Existing-image list (staleness review)
 
 **Always build this list** — it does not depend on `new_images_wanted`. The orchestrator owns it (`doc-planner` runs later, at Phase 5.7, and never supplies or reads this list). For every `extend-existing` write target in Phase 5.5's confirmed `write_targets`, read the target file and record **every image reference in document order** — one row per occurrence, not per unique URL: the same URL can recur several times on one page, and each occurrence is decided separately (two sections can carry the same stale URL, and only one of them may need the fix). For each occurrence record:
@@ -926,16 +928,18 @@ It prints one line of JSON: `candidates`, each image once — the dedupe, by the
 
 A target with no image references contributes nothing.
 
+**Then place each occurrence by the profile's `images.policy`** — `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`'s rule, which says how a replacement reaches a page under each policy. Where the list is not empty, run *The replacement program* (below) once over every occurrence, with no `source`, and record each occurrence's `form` with it: under `in-repo`, `in-place` and the file it overwrites, its `dest`; under `object-store`, `upload-over`; under `cdn`, `url`; and `refused`, with its `reason`, for an occurrence the policy cannot replace. Where the program exits other than 0, every occurrence is `refused`, its reason the program's stderr.
+
 ### Merged prompt
 
-Present both lists — "Found `<N>` add-list candidate(s) (`<count>` from specs scan, `<count>` from folder attachments, `<count>` from the project folder)" and "Found `<M>` existing image(s) across `<K>` edited page(s) to review for staleness" — then ask, the question's own text carrying both lines and naming each edited page with the number of its images, since *Add-list only — existing images are current* declares them current unreviewed (`workflows-core:epic-picker` *The cap*):
+Present both lists — "Found `<N>` add-list candidate(s) (`<count>` from specs scan, `<count>` from folder attachments, `<count>` from the project folder, `<count>` you gave)" and "Found `<M>` existing image(s) across `<K>` edited page(s) to review for staleness" — then ask, the question's own text carrying both lines and naming each edited page with the number of its images, since *Add-list only — existing images are current* declares them current unreviewed (`workflows-core:epic-picker` *The cap*):
 ```
 choices: ["Review both lists item by item (Recommended)", "Add-list only — existing images are current", "Nothing to do — no image work this run", "Cancel"]
 ```
-When both lists are empty, skip presenting this prompt — there is nothing to show — and set `screenshots[] = []`, `existing_image_decisions[] = []` directly.
+When both lists are empty, after *The request where the folders hold none* where it was put, skip presenting this prompt — there is nothing to show — and set `screenshots[] = []`, `existing_image_decisions[] = []` directly.
 
 - **Review both lists item by item**:
-  - **Add list**, if non-empty, asks:
+  - **Add list** — where it is empty, nothing; where it holds only the paths given at *The request where the folders hold none*, take every one, unasked, since the operator named each; otherwise ask:
     ```
     "Found <N> candidate image(s): <count> from specs scan, <count> from folder attachments, <count> from the project folder: <every deduped candidate, one per line — its path and its source>. How would you like to source screenshots?"
     choices: ["Use all auto-discovered + add manual paths (you'll be prompted) (Recommended)", "Use all auto-discovered only", "Select a subset (you'll pick per candidate)", "Provide screenshot paths manually only (you'll be prompted)"]
@@ -943,14 +947,29 @@ When both lists are empty, skip presenting this prompt — there is nothing to s
     The question's own text names every deduped candidate, its path and source, since both *Use all* options take them all (`workflows-core:epic-picker` *The cap*).
     - **Use all auto-discovered + add manual** → take every deduped candidate, then prompt for additional free-text absolute paths to append — the images program run again with them in its `paths.json` and with the same folder flags (above), that call's `candidates` then being the add list.
     - **Use all auto-discovered only** → take every deduped candidate; no manual prompt.
-    - **Select a subset** → present the deduped candidates and let the user pick which to keep.
+    - **Select a subset** → walk the deduped candidates in the order the question named them, one question per candidate, its own text naming the candidate's place (`<i> of <N>`), path and source, saying that no option is recommended, since which images belong on the pages is the operator's to say, and that typing `cancel` stops the run:
+      ```
+      choices: ["Keep it", "Drop it", "Keep it and every one after it", "Drop it and every one after it"]
+      ```
+      *Keep it* takes the candidate and *Drop it* leaves it out, and the walk goes on to the next one; *Keep it and every one after it* takes it and every later one, and *Drop it and every one after it* leaves it and every later one out, each ending the walk. A free-text answer is mapped onto one of the four, or the question is asked again; it is never written through — save a typed `cancel`, the walk's exit, since its four slots hold no *Cancel*, which stops and summarises as *Cancel* does elsewhere in this phase. The candidates taken are the add list.
     - **Provide screenshot paths manually only** → ignore the auto-discovered candidates; ask for the paths in plain text and take only those — the images program run again with them in its `paths.json` and with no folder flag (above), that call's `candidates` then being the add list.
     - **No images after all** is not listed — the outer prompt already offered *Nothing to do — no image work this run*, and a user who changes their mind here says so through the harness's own free-text option, which resolves to this: leave `screenshots[]` empty; the add list contributes nothing further.
-  - **Existing-image list**, if non-empty, walks each occurrence in order — showing `target`, `section`, and `old_url` — and asks per item (no default is safe to recommend across arbitrary items, so no `(Recommended)` marker):
+  - **Existing-image list**, if non-empty, is walked in order, one item at a time, the question's own text saying that no option is recommended (no default is safe to recommend across arbitrary items, so no `(Recommended)` marker). Under `in-repo` and `object-store` a replacement overwrites its file or object in place — one path per slot — and so changes every reference to it, on these pages and any other: the occurrences sharing one `dest` (`in-place`), or one `old_url` (`upload-over`), are one item, asked where the first of them falls, its question naming each of them — `target`, `section` and `old_url` — and the file or object, and saying that a replacement changes every reference to it. Under `cdn` each occurrence is an item of its own, showing its `target`, `section` and `old_url`. An item asks:
     ```
-    choices: ["Replace (you'll be prompted for the new screenshot, staged via Phase 6.1)", "Leave as is — still accurate", "Cancel"]
+    choices: ["Replace (you'll be prompted for the new screenshot)", "Leave as is — still accurate", "Cancel"]
     ```
-    "Replace" asks in plain text for the replacement's source, then appends an `existing_image_decisions[]` entry `{target, occurrence, old_url, new_url, section, decision: accepted}` with `new_url` left pending (Phase 6.1 resolves it) and records the replacement's source (a path from the add list just reviewed, or a new free-text path). "Leave as is" appends the same shape with `decision: declined` and no `new_url`.
+    An occurrence the program refused is an item of its own, its question naming its `reason` — the rule that leaves the run no way to replace it — and asks instead:
+    ```
+    choices: ["Leave as is — the run cannot replace it", "Cancel"]
+    ```
+    *Leave as is — the run cannot replace it* appends `{target, occurrence, old_url, section, decision: declined, reason}`, its `reason` the program's, which Phase 9 lists as the operator's to check.
+
+    "Replace" asks in plain text for the replacement's source — one path, from the add list just reviewed or any other absolute path — and hands it to the images program in a `paths.json` of its own, with no folder flag, never to a command naming it: the one candidate that call returns is the replacement's `source`; where it returns none, or more than one, name each path it dropped with its reason, or say that one path is wanted, and put this item's question again. Under `in-repo` and `object-store`, run *The replacement program* again over the item's occurrences, with that `source`: a replacement overwrites its file or object in place, so it must be the same image format — where the program reports any occurrence's `same_format` false, name the source's extension and the slot's (`jpg` and `jpeg` are one), and put this item's question again. Then append, for each occurrence of the item, an `existing_image_decisions[]` entry `{target, occurrence, old_url, new_url, section, decision: accepted, source, form}`, by its `form`:
+    - **`in-place`** (`in-repo`) — the entry also carries its `dest`, and its `new_url` is its `old_url`: no reference changes. Where that call reports the source over its `max_bytes`, print the source, its size and the budget — the CI budget the schema sets, which does not stop the replacement — and Phase 9 repeats it. At Phase 6.3 `doc-writer` copies `source` over `dest`, that one file, and edits no page for it. Phase 6.1 does not handle it.
+    - **`upload-over`** (`object-store`) — its `new_url` is its `old_url`, and the run edits nothing for it: the object is overwritten in place, which the run cannot do, so the replacement is the operator's step — upload `source` over the object at `old_url` — which Phase 9 lists. Phase 6.1 does not handle it.
+    - **`url`** (`cdn`) — its `new_url` is left pending: Phase 6.1 resolves it, a new URL, under `images.public_prefix` where the profile sets it, naming `source` as the file to upload, and `doc-writer` swaps the occurrence to it.
+
+    "Leave as is" appends, for each occurrence of the item, `{target, occurrence, old_url, section, decision: declined}`, with no `new_url`, `source`, `form` or `dest`.
 - **Add-list only — existing images are current** → run the add-list sub-flow above (if non-empty); `existing_image_decisions[] = []` — the user's verbatim choice is the record of the (skipped) existing-image review, not a per-item entry.
 - **Nothing to do — no image work this run** → `screenshots[] = []`, `existing_image_decisions[] = []`.
 - **Cancel** → stop and summarise.
@@ -959,13 +978,160 @@ When both lists are empty, skip presenting this prompt — there is nothing to s
 **Append the `image_review` ledger row once this phase's outcome is settled — by the user's answer to the merged prompt above, or by the both-lists-empty precondition when that prompt itself was skipped — outside any conditional branch above**, so every path through this phase writes exactly one row (schema: `${CLAUDE_PLUGIN_ROOT}/references/gate-ledger.md` §3; registry entry: §4):
 - `RAN` — the choice was "Review both lists item by item" and at least one of the two lists was non-empty; `mechanism: "per-item user review of the add list and the existing-image list built from extend-existing write targets"`; `findings:` = the count of existing-image occurrences reviewed.
 - `SKIPPED_BY_USER` — the choice was "Add-list only — existing images are current" or "Nothing to do — no image work this run"; `user_decision` quotes the choice verbatim.
-- `NOT_APPLICABLE` — both lists were empty (the prompt above was skipped); `precondition_unmet: "no add-list candidates and no image references on any extend-existing write target"`.
+- `NOT_APPLICABLE` — both lists were empty (the prompt above was skipped); `precondition_unmet: "no add-list candidates and no image references on any extend-existing write target"` — or, where `new_images_wanted` was `true`, `precondition_unmet: "no add-list candidates — none found in the folders, and none given that the images program took — and no image references on any extend-existing write target"`, or, where the first call failed, `precondition_unmet: "no add-list candidates — the folders could not be listed (<the first line of the call's stderr>), and none given that the images program took — and no image references on any extend-existing write target"`.
+
+**The replacement program** places each occurrence of the existing-image list by the profile's `images.policy`, and checks a replacement's source against the slots it would fill and against `images.max_bytes`, building no command from a name. Write `{"repo": <the resolved docs_repo_path>, "policy": <the resolved profile's images.policy, or null where it records none>, "max_bytes": <its images.max_bytes, or null>, "public_prefix": <its images.public_prefix, or null>, "internal_prefix": <its images.internal_prefix, or null>, "source": <a replacement's source, or null>, "occurrences": [{"target", "occurrence", "old_url"}, …]}` with the Write tool to `replace.json` in a directory of its own (`command mktemp -d -t dw-replace-XXXXXX`), then run:
+
+```bash
+python3 -I - "<the path mktemp printed>/replace.json" <<'EOF'
+import json, os, re, stat, sys, unicodedata
+from urllib.parse import unquote, urlsplit
+EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
+BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029")  # addressing section 3's printable value: no Cc, no U+2028 or U+2029, no bidirectional control
+def printable(s):
+    try:
+        s.encode("utf-8")
+    except UnicodeError:
+        return False
+    return not any(unicodedata.category(c) == "Cc" or c in BIDI for c in s)
+X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+# url() and under() are a copy of references/docs-iteration/backlog-run.md section 11's class test, its url mode,
+# whose own comment names this copy: change the two together.
+def url(v):  # backlog-run section 11's URL class, as its class test reads it
+    if not (isinstance(v, str) and len(v) <= 2048 and re.fullmatch(r"https://[^\s/]\S*", v) is not None
+            and re.search(X, v) is None and not any(c in v for c in "()<>\"'`\\")):
+        return False
+    try:
+        v.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    path = v[8:].split("?", 1)[0].split("#", 1)[0].split("/")[1:]
+    return all(d not in (".", "..") and not any(c in d for c in "/\\%;") for d in (unquote(s) for s in path))
+def under(u, w):  # backlog-run section 11: u lies under the prefix w, naming a file below it
+    return (url(u) and url(w) and u.startswith(w) and (w.endswith("/") or u[len(w):len(w) + 1] == "/")
+            and u[len(w) + (0 if w.endswith("/") else 1):][:1] not in ("", "/", "?", "#"))
+def kind(name):  # the image extension, lowercased, jpeg read as jpg; None where it is none of EXT
+    e = os.path.splitext(name)[1].lower()
+    return None if e not in EXT else ".jpg" if e == ".jpeg" else e
+def below(p, root):  # p's path below root, read against root as realpath gives it, and as given where that spelling
+    real = os.path.realpath(root)  # resolves to the same directory, never where a link and a .. make it name another
+    for base in [real] + ([os.path.normpath(root)] if os.path.realpath(os.path.normpath(root)) == real else []):
+        top = base.rstrip(os.sep)
+        if p.startswith(top + os.sep):
+            return p[len(top) + 1:]
+    return None
+def linked_below(base, rel):  # a component of rel, walked down from base, is a symbolic link
+    here = base
+    for part in rel.split(os.sep):
+        if part:
+            here = os.path.join(here, part)
+            if os.path.islink(here):
+                return True
+    return False
+try:
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        job = json.load(fh)
+    repo, policy, max_bytes, public, internal, source, occ = (job[k] for k in (
+        "repo", "policy", "max_bytes", "public_prefix", "internal_prefix", "source", "occurrences"))
+    if not (isinstance(repo, str) and os.path.isabs(repo) and isinstance(occ, list)
+            and all(v is None or isinstance(v, str) for v in (policy, public, internal))
+            and (max_bytes is None or (type(max_bytes) is int and max_bytes > 0))
+            and (source is None or (isinstance(source, str) and os.path.isabs(source)))
+            and all(isinstance(o, dict) and isinstance(o.get("target"), str) and os.path.isabs(o["target"])
+                    and isinstance(o.get("old_url"), str) for o in occ)):
+        raise ValueError
+except (OSError, ValueError, KeyError, TypeError) as e:
+    sys.stderr.write("replace.json holds no object of repo, policy, max_bytes, public_prefix, internal_prefix, source "
+                     "and occurrences in their shapes: " + e.__class__.__name__ + "\n")
+    sys.exit(2)
+policy = "in-repo" if policy is None else policy  # the schema's scaffold default, where the profile records none
+budget = (max_bytes or 307200) if policy == "in-repo" else None  # in-repo's alone; the schema's default where unset
+prefixes = [p for p in (public, internal) if url(p)] if policy == "object-store" else []
+REPO = "under images.policy in-repo an image is a file in the repository referenced by a path relative to its page"
+OBJECT = ("under images.policy object-store an image is an object whose URL lies under images.public_prefix or "
+          "images.internal_prefix (backlog-run section 11)")
+def place(target, old):
+    if policy not in ("in-repo", "object-store", "cdn"):
+        return {"form": "refused", "reason": "images.policy is none of in-repo, object-store and cdn"}
+    if policy == "cdn":  # never refreshed in place: a new URL, and a URL swap
+        return {"form": "url"}
+    if policy == "object-store":  # overwritten in place, by the operator: the run cannot upload
+        if not prefixes:
+            return {"form": "refused", "reason": OBJECT + ", and the profile records neither in that section's URL class"}
+        if not any(under(old, p) for p in prefixes):
+            return {"form": "refused", "reason": OBJECT + ", and this reference does not"}
+        ext = kind(unquote(urlsplit(old).path.rsplit("/", 1)[-1]))
+        if ext is None:
+            return {"form": "refused", "reason": OBJECT + ", and this one names no image file: its extension is none of png, jpg, jpeg, gif, svg and webp"}
+        return {"form": "upload-over", "target_ext": ext}
+    if not printable(target):
+        return {"form": "refused", "reason": "the page's path is not a printable value"}
+    if below(os.path.normpath(target), repo) is None:
+        return {"form": "refused", "reason": REPO + ", and this page lies outside the documentation repository"}
+    ref = urlsplit(old)
+    if ref.scheme or ref.netloc:
+        return {"form": "refused", "reason": REPO + ", and this reference is a URL"}
+    if not ref.path or ref.path.startswith("/"):
+        return {"form": "refused", "reason": REPO + ", and this reference is " + ("root-relative" if ref.path else "empty")}
+    here = os.path.normpath(os.path.join(os.path.dirname(target), unquote(ref.path)))
+    if not printable(here):  # a NUL or a lone surrogate never reaches a filesystem call
+        return {"form": "refused", "reason": REPO + ", and this path is not a printable value"}
+    rel = below(here, repo)
+    if rel is None:
+        return {"form": "refused", "reason": REPO + ", and this path leaves the repository"}
+    # each component at or below the repository's real top level, tested without following it; an ancestor above it
+    # is the machine's own layout, resolved, never refused
+    if linked_below(os.path.realpath(repo), rel):
+        return {"form": "refused", "reason": REPO + ", and this path is a symbolic link or passes through one, which is followed nowhere"}
+    if any(part.lower() == ".git" for part in rel.split(os.sep)):
+        return {"form": "refused", "reason": REPO + ", and this path lies in the repository's .git folder, which holds no image"}
+    ext = kind(here)
+    if ext is None:
+        return {"form": "refused", "reason": REPO + ", and this path names no image file: its extension is none of png, jpg, jpeg, gif, svg and webp"}
+    st = os.lstat(here)
+    if not stat.S_ISREG(st.st_mode):
+        return {"form": "refused", "reason": REPO + ", and this path names no regular file there"}
+    if st.st_nlink > 1:
+        return {"form": "refused", "reason": REPO + ", and this file has another hard link, through which an overwrite would change a file outside this slot"}
+    return {"form": "in-place", "dest": here, "target_ext": ext}  # one path per slot: overwritten, no reference changed
+def placed(o):
+    try:
+        return place(o["target"], o["old_url"])
+    except FileNotFoundError:
+        return {"form": "refused", "reason": REPO + ", and this path names no file there"}
+    except (OSError, ValueError) as e:  # one reference that cannot be read refuses itself alone
+        return {"form": "refused", "reason": "this reference cannot be read: " + e.__class__.__name__}
+out = {"policy": policy, "occurrences": [], "source": None}
+for o in occ:
+    out["occurrences"].append(dict(target=o["target"], occurrence=o.get("occurrence"), **placed(o)))
+if source is not None:
+    s = {"ext": kind(source) if printable(source) else None}
+    for r in out["occurrences"]:
+        if "target_ext" in r:  # one image format: the source's extension and the slot's, jpg and jpeg one
+            r["same_format"] = s["ext"] is not None and s["ext"] == r["target_ext"]
+    if budget is not None:
+        try:
+            s.update(bytes=os.lstat(source).st_size, max_bytes=budget)
+            s["over"] = s["bytes"] > budget
+        except (OSError, ValueError) as e:
+            s["error"] = e.__class__.__name__
+    out["source"] = s
+sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8") + b"\n")
+EOF
+```
+
+It prints one line of JSON: the `policy` it applied — `in-repo` where the profile records none, the schema's scaffold default — and, for each occurrence, its `form`, testing each occurrence alone, so a reference it cannot read refuses that occurrence and no other.
+- **`in-repo`** — `in-place`, with the file it overwrites as `dest`, for an `old_url` that is a path relative to a page inside the documentation repository and that names, inside the repository, a regular file with an image extension and one link — the images program's extensions, `png`, `jpg`, `jpeg`, `gif`, `svg` and `webp` — reached through no symbolic link on any component at or below the repository's real top level, and outside the repository's `.git`, the page and the file each read against the repository root as `realpath` gives it, and as given only where that spelling resolves to the same directory — never where a link and a `..` in it name another — so an ancestor above the root, the machine's own layout, is resolved, never refused: the schema's *referenced by relative path*, and *a replacement overwrites the same path*. Any other is `refused`, its `reason` naming the rule and what fails it: a URL, a root-relative or empty reference, a page outside the repository, a path that leaves it, passes through a link, lies in `.git`, names no image file, names no regular file, has another hard link, through which an overwrite would change a file outside this slot, or is not a printable value.
+- **`object-store`** — `upload-over` for an `old_url` that lies *under* `images.public_prefix` or `images.internal_prefix`, by `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §11's rule — each prefix, and the URL, in that section's `URL` class, the URL opening with the prefix, and a `/` after it where the prefix ends in none, then naming a file below it — and whose last path segment ends in an image extension; `refused` for any other, and for every occurrence where the profile records neither prefix in that class.
+- **`cdn`** — `url` for every occurrence.
+
+A `policy` none of the three refuses every occurrence. Given a `source`, it marks each `in-place` and `upload-over` occurrence's `same_format` — true only where the source's extension and the slot's are one image format, `jpg` and `jpeg` one — and, under `in-repo`, prints the source's `bytes` against `max_bytes` — the profile's, or the schema's default, 307200, where the profile records none — and whether it is `over`; it refuses nothing for its size. A malformed `replace.json` exits 2; any exit other than 0 is reported, naming its stderr. Remove the directory once the call has returned, with `command rm -rf -- "<the path mktemp printed>"`.
 
 For any **manual** free-text paths, accept any absolute filesystem path (`/tmp`, home, the docs repo) that is no symbolic link and passes through none — on macOS `/tmp` is itself one, and an image there is typed under `/private/tmp`; accept multiple (one per line or space-separated). Validate each path exists and has an image extension (`.png|.jpg|.jpeg|.gif|.svg|.webp`) — by the images program above, handed the paths in its `paths.json`, never by a command naming one — and drop and report any it drops.
 
 When you need to **add a new image** for this feature (a screenshot the docs should have but no source yet holds — including a replacement source for an accepted existing-image entry), place it in the resolved PRD folder's `Doc screenshots/` subfolder — the one Phase 1 defaults `<screenshot_staging_dir>` to — where source 3's scan of `<project_dir>` finds it. **Never in the folder's `attachments/`**, which holds only the text and markdown sources a run vendored (`workflows-core:addressing` §2, *Reserved subdirectory names*); an image found there is still read, as source 2, and left where it is. There is one home for a feature's new images, and it is a subfolder of the folder the run already resolved.
 
-The selected add-list paths populate the existing **`screenshots[]`** passed to `doc-planner` in Phase 5.7 — the downstream placement machinery (per-screenshot `dest`/`staging`/`upload_note`, `image_policy`) is unchanged. An accepted item — from either list — carries into Phase 6.1 for its CDN URL. The outcome is recorded as `existing_image_decisions[]` (schema above; matches `doc-writer`'s input contract) and carried in the Phase 6.3 handoff file alongside `cdn_urls`.
+The selected add-list paths populate the existing **`screenshots[]`** passed to `doc-planner` in Phase 5.7 — the downstream placement machinery (per-screenshot `dest`/`staging`/`upload_note`, `image_policy`) is unchanged. An accepted item — from either list — carries into Phase 6.1 for its CDN URL where its page takes one: a screenshot the checklist places on a `cdn_upload_required` target, and a replacement whose `form` is `url`; an `in-place` replacement's file is copied over its `dest` at Phase 6.3, and an `upload-over` one is the operator's step Phase 9 lists. The outcome is recorded as `existing_image_decisions[]` (schema above; matches `doc-writer`'s input contract) and carried in the Phase 6.3 handoff file alongside `cdn_urls`.
 
 ---
 
@@ -1082,14 +1248,15 @@ Pass `discrepancy_decisions` and `recorded_decisions` (step 0; `[]` where it too
 
 ## Phase 6.1 — CDN image handoff
 
-Run this phase when, in the checklist Phase 5.7 settled, **any** screenshot has `image_policy: cdn_upload_required` — a target whose ambiguous policy Phase 5.7's **Ambiguous image policy** step resolved to "Stage for manual upload to the repo's image-management tool" included, since the planner's re-invocation returns it as `cdn_upload_required` — **or** any Phase 5.6 `existing_image_decisions[]` entry has `decision: accepted`. (When the only image policy in play is `local` and there is no accepted existing-image replacement, skip this phase: local images are copied into the repo at Phase 6.3 with no handoff needed.)
+Run this phase when, in the checklist Phase 5.7 settled, **any** screenshot has `image_policy: cdn_upload_required` — a target whose ambiguous policy Phase 5.7's **Ambiguous image policy** step resolved to "Stage for manual upload to the repo's image-management tool" included, since the planner's re-invocation returns it as `cdn_upload_required` — **or** any Phase 5.6 `existing_image_decisions[]` entry has `decision: accepted` and `form: url` — a replacement under the profile's `images.policy: cdn`. (When the only image policy in play is `local` and there is no accepted `url`-form replacement, skip this phase: local images, and an `in-place` replacement's file, are copied into the repo at Phase 6.3 with no handoff needed, and an `upload-over` replacement is the operator's step Phase 9 lists.)
 
 1. **List each affected image** so the decision is informed — one row per image:
    - target page / anchor it belongs on (from the planner's per-screenshot placement, or — for an existing-image replacement — the `target` / `section` recorded in Phase 5.6);
-   - proposed alt text;
-   - the planner's `upload_note`.
+   - for an existing-image replacement, its `source`, the file to upload in the old image's place;
+   - proposed alt text — none for an existing-image replacement, whose reference keeps its own;
+   - the planner's `upload_note` — none for an existing-image replacement.
 
-   An item sourced from the existing-image list (Phase 5.6) is a **replacement**, not a new insertion: the writer swaps that occurrence's URL rather than inserting a new reference, and because a CDN URL is immutable, the collected `new_url` is always a different URL from `old_url`. A swap has no deferred/TODO form — `doc-writer` only ever writes a real replacement URL for an `existing_image_decisions` entry — so even when the batch choice below is "Defer", still collect each accepted existing-image entry's `new_url` individually (record it as that entry's `new_url`, not in `cdn_urls`) before Phase 6.3; only the remaining, non-swap screenshots follow the Defer path.
+   An item sourced from the existing-image list (Phase 5.6) — a replacement whose `form` is `url`; an `in-place` or `upload-over` one, whose `new_url` is its `old_url`, is neither listed nor asked about here — is a **replacement**, not a new insertion: the writer swaps that occurrence's URL rather than inserting a new reference, and because a CDN URL is immutable, the collected `new_url` is always a different URL from `old_url` and, where the profile sets `images.public_prefix`, one that lies *under* it — every replacing screenshot is a new URL under that prefix (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`, `cdn`) — by `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §11's rule, which that section's class test applies in its `url` mode: write `{"url": "<the pasted URL>"}` with the Write tool to a value file in a directory of its own (`command mktemp -d -t dw-url-XXXXXX`), run the class test with that file and the prefix, the prefix never handed to it where it holds a `'`, and remove the directory once it has returned; re-prompt for a value it does not print `ok` for: under the prefix `https://cdn.example.com` it prints `ok` for `https://cdn.example.com/a.png`, and for neither `https://cdn.example.com.evil.org/a.png`, which only starts with the prefix, nor `https://cdn.example.com/?a`, which names no file below it. A swap has no deferred/TODO form — `doc-writer` only ever writes a real replacement URL for an `existing_image_decisions` entry — so even when the batch choice below is "Defer", still collect each accepted existing-image entry's `new_url` individually (record it as that entry's `new_url`, not in `cdn_urls`) before Phase 6.3; only the remaining, non-swap screenshots follow the Defer path.
 
 2. **Ask how to handle the upload:**
    ```
@@ -1155,7 +1322,7 @@ No external CLI calls, and nothing is pushed or sent: step 1's reads of the remo
 
 The writing is delegated to the **`doc-writer`** subagent (pinned to the §2 Opus reasoning chain — see `workflows-core:model-routing/classification` §9.2). The orchestrator prepares a structured handoff and dispatches; it does not write pages itself.
 
-1. **Write the handoff file.** Create a temp file (`command mktemp`, e.g. `$(command mktemp -t dw-<KEY>-XXXXXX)` — never the specs tree, never the docs repo) containing the `doc-writer` input contract: `folder_read`, `diff_summaries`, `write_targets`, `doc_planner_checklist` (+ gap dispositions), `repo_authoring_guidance` (the planner's extracted repo-specific rules), `component_patterns` (the planner's recurring content-shape → dominant-component evidence, per `workflows-core:doc-structure-conventions` §3 — like `repo_authoring_guidance`, a top-level sibling of the planner's `checklist:`, so it must be carried explicitly; `[]` when the sibling sample showed no established pattern), `discrepancy_decisions` (Phase 5.8), `recorded_decisions` (Phase 5.8 step 0 — each decision taken from a conformance record, by `claim_number`, which writes no gap entry; `[]` where none was), `cdn_handoff_decision` + `cdn_urls` + `screenshot_staging_dir` + `screenshots` + `existing_image_decisions` (Phase 5.6 / 6.1), `profile`, `docs_repo_path`, and `bug_report_destination`. Record its absolute path.
+1. **Write the handoff file.** Create a temp file (`command mktemp`, e.g. `$(command mktemp -t dw-<KEY>-XXXXXX)` — never the specs tree, never the docs repo) containing the `doc-writer` input contract: `folder_read`, `diff_summaries`, `write_targets`, `doc_planner_checklist` (+ gap dispositions), `repo_authoring_guidance` (the planner's extracted repo-specific rules), `component_patterns` (the planner's recurring content-shape → dominant-component evidence, per `workflows-core:doc-structure-conventions` §3 — like `repo_authoring_guidance`, a top-level sibling of the planner's `checklist:`, so it must be carried explicitly; `[]` when the sibling sample showed no established pattern), `discrepancy_decisions` (Phase 5.8), `recorded_decisions` (Phase 5.8 step 0 — each decision taken from a conformance record, by `claim_number`, which writes no gap entry; `[]` where none was), `cdn_handoff_decision` + `cdn_urls` + `screenshot_staging_dir` + `screenshots` + `existing_image_decisions` (Phase 5.6 / 6.1), `image_folders` (Phase 5.6 — each folder it handed the images program, `specs_dir`, `<project_dir>` and the PRD folder's `attachments/`, as it handed them; `[]` where it handed none), `profile`, `docs_repo_path`, and `bug_report_destination`. Record its absolute path.
 
 2. **Dispatch the writer:**
 
@@ -1394,7 +1561,7 @@ Invoke `doc-reviewer` (Opus — pinned by its own frontmatter; recorded as `revi
   > gate_ledger:        [the complete gate_ledger block — one row per gate in references/gate-ledger.md §4, including the Phase 0 toolchain_preflight row]
   > render_verification: [the Phase 6.5 summary — each build's result, named by its `id` (or space); smoke-check per space, and per server where a space has two (passed / skipped with reason / stopped, naming what that ending's own record names — `render-verification.md` §2, **The endings**), with every ❌ page's URL and status — a 404 left on the manual table, a 5xx a render defect]
   > code_repos:         [the Phase-4 resolved {slug, path} map; [] if none resolved]
-  > existing_image_decisions: [the Phase 5.6/6.1 stale-image-swap array, one entry per **reviewed occurrence** and each {target, occurrence, old_url, new_url, section, decision}. `[]` when the per-item existing-image review did not run — the existing-image list was empty, or the user chose "Add-list only" / "Nothing to do" at the Phase 5.6 merged prompt. An all-declined review is NOT `[]`: every reviewed occurrence appends an entry, `decision: declined` included. Supplies the swap-completeness evidence for the 'Screenshots' dimension]
+  > existing_image_decisions: [the Phase 5.6/6.1 stale-image-swap array, one entry per **reviewed occurrence** and each {target, occurrence, old_url, new_url, section, decision}, an accepted one also carrying `source` and its `form` under the profile's `images.policy` — `url`, swapped to a new URL; `in-place`, its `new_url` its `old_url` and its file, `dest`, overwritten by Phase 6.3's copy; or `upload-over`, left to the operator — and a declined one whose item the run could not replace its `reason`. `[]` when the per-item existing-image review did not run — the existing-image list was empty, or the user chose "Add-list only" / "Nothing to do" at the Phase 5.6 merged prompt. An all-declined review is NOT `[]`: every reviewed occurrence appends an entry, `decision: declined` included. Supplies the Replacement completeness evidence for the 'Screenshots' dimension]
   > cdn_upload_resolutions: [one entry per screenshot that checklist places on a target whose `image_policy` is `cdn_upload_required` — {target, image, resolution, cdn_url}, `image` being the key Phase 6.1 records its `cdn_urls` entry under: `resolution: uploaded` with that `cdn_urls[<image>]` as `cdn_url` where the run's `cdn_handoff_decision` was `upload-now` — Phase 6.1's, or, where that phase made none, the one Phase 6.3's loop took with Phase 6.1's question — and `resolution: deferred` with `cdn_url: null` where it was `defer`. `[]` when no screenshot has that policy. Tells the 'Screenshots' dimension which form each such image must take: its real CDN URL, or a TODO placeholder listed for manual upload]
   > profile:            [the resolved docs-profile from Phase 0 — supplies frontmatter.changelog_guidelines and spaces[]]"
 
@@ -1750,10 +1917,10 @@ List each gap (claim, decision) with its own status line — never print the DO-
 [Gaps the planner flagged with recommended_action: "skip with note in final report" — one line each; or "none"]
 
 ### Deferred items
-[List first, each tagged **MAJOR — incomplete swap, invisible in the diff**: any accepted existing-image swap `doc-writer` skipped because the file's occurrence no longer matched `old_url` (its `notes` return — the position went stale between Phase 5.6 and Phase 6.3). This is distinct from the items below — it's a race that left an already-accepted decision unfulfilled, not a routine low-priority deferral. Then: MINOR / NIT findings that were not applied, OR a MAJOR `doc-fixer` deferred as needing a decision, with the alternatives it named, OR user-declined screenshots, OR doc-reviewer BLOCK findings that were overridden / deferred — one line each; or "none"]
+[List first, each tagged **MAJOR — incomplete swap, invisible in the diff**: any accepted existing-image swap `doc-writer` skipped because the file's occurrence no longer matched `old_url` (its `notes` return — the position went stale between Phase 5.6 and Phase 6.3), or because its copy program did not copy an `in-place` replacement's `source` over its `dest`, with the reason it gave. Then, each tagged **operator step — not done by this run**: each `upload-over` replacement under `images.policy: object-store`, as `Upload <source> over <old_url>`, naming each occurrence it changes; each `in-place` replacement source Phase 5.6 found over `images.max_bytes`, with its size and the budget, which the repository's CI may enforce; and each occurrence left as it is because the run cannot replace it — its `target`, `section`, `old_url` and `reason` — to check by hand. This is distinct from the items below — it's a race, or a refused copy, that left an already-accepted decision unfulfilled, not a routine low-priority deferral. Then: MINOR / NIT findings that were not applied, OR a MAJOR `doc-fixer` deferred as needing a decision, with the alternatives it named, OR user-declined screenshots, OR doc-reviewer BLOCK findings that were overridden / deferred — one line each; or "none"]
 
 ### Assumptions & limitations
-- [list any — including, where Phase 0 step 4(c)'s inline profiling handed them back, its `fixed_port_servers` and `server_command_defects` lines, each as it was printed there; and, where `nothing_built_answer` is `go-on`, `No implementation record and no commit naming <keys> was found; these pages were written from the PRD alone, by your answer.`, or, where it is `unasked — a later scan found none`, `No implementation record and no commit naming <keys> was found — an earlier scan had found commits, and the scan over <the base or clone named> found none; these pages were written from the PRD alone.` — `<keys>` the keys of the folders in Phase 0 step 1's scope, `<the base or clone named>` as the line printed where that happened named it, and either line taking the ` — the commit scan did not look: <reason>` clause, or the documentation-only clause, the ` — the commit scan left <slug> out whole (<reason>)` clause, the ` — the commit scan did not look in <slug>: no clone of it is among the clones scanned under <$REPOS_PATH>` clause and the ` — the commit scan could not read <the not-read slugs>` clause, each where it applies, by the rule Phase 8.5's step 2 item 2 states, whether or not that phase ran — the did-not-look clause's `<reason>` worded as Phase 0 step 3a words it, `you answered` included, and the left-out clause's as that rule gives it, the text Phase 9's `Left out as never code:` line puts in parentheses after `docs.repo`]
+- [list any — including, where Phase 0 step 4(c)'s inline profiling handed them back, its `fixed_port_servers` and `server_command_defects` lines, each as it was printed there; and, where `nothing_built_answer` is `go-on`, `No implementation record and no commit naming <keys> was found; these pages were written from the PRD alone, by your answer.`, or, where it is `unasked — a later scan found none`, `No implementation record and no commit naming <keys> was found — an earlier scan had found commits, and the scan over <the base or clone named> found none; these pages were written from the PRD alone.` — `<keys>` the keys of the folders in Phase 0 step 1's scope, `<the base or clone named>` as the line printed where that happened named it, and either line taking the ` — the commit scan did not look: <reason>` clause, or the documentation-only clause, the ` — the commit scan left <slug> out whole (<reason>)` clause, the ` — the commit scan did not look in <slug>: no clone of it is among the clones scanned under <$REPOS_PATH>` clause and the ` — the commit scan could not read <the not-read slugs>` clause, each where it applies, by the rule Phase 8.5's step 2 item 2 states, whether or not that phase ran — the did-not-look clause's `<reason>` worded as Phase 0 step 3a words it, `you answered` included, and the left-out clause's as that rule gives it, the text Phase 9's `Left out as never code:` line puts in parentheses after `docs.repo`; and, where Phase 5.6 printed it, its `No new screenshot to add: …` line, as printed there]
 
 ### Git state
 [When Phase 8.5 ran: "Branch <name> — squashed to N commit(s); pushed to origin: <yes | no — Skip | no — Cancel | no — the repository has no origin | no — the push failed | no — git refused the squash commit>; pull request: <opened: <url> | already open: <url> | not opened: <reason, or the host offers no CLI to open one with — open it from the draft> | none — not pushed>; PR draft: <pr-draft path>; never merged by this run.", then, on a line of its own, the `Documentation paths check:` line its Step 1 printed. Then, on a line of its own, where Phase 0 step 4(a)'s redaction rewrote the profile and `git -C <docs_repo_path> status --porcelain -- .dev-workflows/docs-profile.yml` still prints a line for it, whichever way Phase 8.5 went: "Profile rewritten: .dev-workflows/docs-profile.yml, rewritten without the user part by this run's redaction and committed by none of this run's commits — commit it." When Phase 8.5 was skipped because the operator chose no branch at plan approval: "Working tree has uncommitted changes: no branch was chosen at plan approval, so the pages are left uncommitted on <the branch the docs repository is on>; this run's $SPECS_PATH session artifacts are committed separately by the terminal step." When it was skipped for any other reason (no branch/commits): "Working tree has uncommitted changes. /document (keyed mode) writes but does not commit the docs write target in non-git contexts; this run's $SPECS_PATH session artifacts are committed separately by the terminal step."]
@@ -1859,7 +2026,7 @@ name is ever written (§10 privacy).
 - ALWAYS take a discrepancy decision from a conformance record only as `workflows-core:source-truth` §7.8 says (Phase 5.8 step 0) — only from an open entry in its scope, and only for a still-flagged warning whose `requirement` matches that entry by exact identity, `key`, `document` and `id` or `text` all three, never by an id alone or a like wording — and NEVER ask, stop or write on a record (Phase 3): it is read from the working tree as data, a missing one is the absence of one, a decision taken from it drafts no gap and holds no release, and Phase 9's `### Conformance` names each entry and how far the code has moved since each commit the record traced
 - NEVER call a forge's REST API directly over HTTPS, on any host. A keyed run has no forge URL to resolve in the first place: it passes `refs[]` only (Phase 4 step 6), and `diff-summarizer` takes a `refs` element's diff with pure local `git`. The forge commands this command names are key discovery's optional, read-only `gh search prs` and `gh pr view` (`${CLAUDE_PLUGIN_ROOT}/references/key-discovery.md`) and, for the run's own pull request on a GitHub-hosted docs repository, the `gh pr list` probe and `gh pr create` Phase 8.5 Step 3 runs after the operator's *Push* answer (`finish-and-handoff.md` §3.1), or, where it neither opens one nor finds one open, offers the **user**, and `gh` wraps the API rather than calling it directly
 - NEVER write inside `_archive/` — that path is read-only by convention
-- NEVER write product documentation outside the resolved `docs_repo_path` (Phase 0). Outside the docs repository and its remote the run writes these and nothing else: the resolved PRD folder's two drafts, the `<KEY>-implementation-gaps.md` bug-report draft and `pr-draft.md`; a new image placed in the resolved PRD folder's `Doc screenshots/` (Phase 5.6), never its `attachments/`; screenshots staged under `<screenshot_staging_dir>`, and, for each one staged under `$SPECS_PATH`, one line in that repository's local exclude file (Phase 6.3); its session bookkeeping under `$SPECS_PATH`, with the commits, pushes and branch moves `specs-preflight` and `commit-artifacts` make there (`workflows-core:specs-repo-git`), and the session-cost checkpoint Phase 11 advances under `~/.claude/dev-workflows/cost-state/` (`workflows-core:cost-emission` §3); its temporary files, each made by `mktemp` — the commit scan's JSON file (`key-discovery.md` §1), removed once the phase that ran the scan has taken what the run needs of it (Phase 3's *What every scan's result gives the run*), save the one Mode A Phase 0 step 3a keeps, which Phase 3 removes once it has taken its result, or unread where it runs the scan again over a base named at Phase 2's *Revise plan*, and which a run ending before Phase 3 removes as it ends (*Ending early*); Phase 6.3's handoff file and Phase 7's claims file, removed at the top of Phase 8, Phase 8's tree-read files, removed once its comparisons are read, and Phase 6.5's smoke logs, each removed as `render-verification.md` §2 step 5 removes one, save a log that step keeps because it could not show its server stopped, which the record naming it leaves in place; the refresh Phase 1 chose for the resolved code clones, in their own git state (Phase 5's `diff-summarizer`, its Refresh step); whatever the tools it invokes write of their own accord — the repository's own linter, build and server commands, which Phases 6.4 and 6.5 run, above all; and, only behind Phase 8.6's own consent, each accepted Agent 2 or Agent 3 proposal, written to the file that proposal names — which may lie outside every repository, `~/.claude/CLAUDE.md` or `~/.claude/memory/` among them.
+- NEVER write product documentation outside the resolved `docs_repo_path` (Phase 0). Outside the docs repository and its remote the run writes these and nothing else: the resolved PRD folder's two drafts, the `<KEY>-implementation-gaps.md` bug-report draft and `pr-draft.md`; a new image placed in the resolved PRD folder's `Doc screenshots/` (Phase 5.6), never its `attachments/`; screenshots staged under `<screenshot_staging_dir>`, and, for each one staged under `$SPECS_PATH`, one line in that repository's local exclude file (Phase 6.3); its session bookkeeping under `$SPECS_PATH`, with the commits, pushes and branch moves `specs-preflight` and `commit-artifacts` make there (`workflows-core:specs-repo-git`), and the session-cost checkpoint Phase 11 advances under `~/.claude/dev-workflows/cost-state/` (`workflows-core:cost-emission` §3); its temporary files, each made by `mktemp` — the commit scan's JSON file (`key-discovery.md` §1), removed once the phase that ran the scan has taken what the run needs of it (Phase 3's *What every scan's result gives the run*), save the one Mode A Phase 0 step 3a keeps, which Phase 3 removes once it has taken its result, or unread where it runs the scan again over a base named at Phase 2's *Revise plan*, and which a run ending before Phase 3 removes as it ends (*Ending early*); Phase 5.6's directories holding the images program's `paths.json` and the replacement program's `replace.json`, and `doc-writer`'s holding its `copies.json`, each removed once its call has returned; Phase 6.3's handoff file and Phase 7's claims file, removed at the top of Phase 8, Phase 8's tree-read files, removed once its comparisons are read, and Phase 6.5's smoke logs, each removed as `render-verification.md` §2 step 5 removes one, save a log that step keeps because it could not show its server stopped, which the record naming it leaves in place; the refresh Phase 1 chose for the resolved code clones, in their own git state (Phase 5's `diff-summarizer`, its Refresh step); whatever the tools it invokes write of their own accord — the repository's own linter, build and server commands, which Phases 6.4 and 6.5 run, above all; and, only behind Phase 8.6's own consent, each accepted Agent 2 or Agent 3 proposal, written to the file that proposal names — which may lie outside every repository, `~/.claude/CLAUDE.md` or `~/.claude/memory/` among them.
 - ALWAYS escalate missing repos before proceeding — never silent skip
 - ALWAYS invoke `docs-style-checker` (Phase 6.4) before `doc-reviewer` (Phase 7)
 - ALWAYS run `scaffold-tree.md` §4's **regenerate** where Phase 6.3 finds it applies, before that phase commits the pages, and again at the end of Phase 8 where the run has edited a page or a config since — NEVER place a page in a generated `nav:` block by hand, and NEVER hand a config it rewrote to a step that reads `files_written`
