@@ -106,19 +106,41 @@ def top(t):  # (where a folder the run reads stands, the machine's layout above 
     head, last = os.path.split(t)
     return (os.path.join(os.path.realpath(head), last) if last not in ("", ".", "..") else os.path.realpath(t),
             os.path.realpath(t))
+# top, ident, within, in_tree and link_on copy the images program's link rule (/document Phase 5.6), whose own comment
+# names this copy: change the two together
+def ident(st):
+    return st.st_dev, st.st_ino
 def within(p, d):
+    p, d = os.path.normcase(p), os.path.normcase(d)
     return p == d or p.startswith(d.rstrip(os.sep) + os.sep)
-def link_on(p):  # the images program's link rule (/document Phase 5.6), which this copies: change the two together.
-    here, parts = os.sep, [x for x in p.split(os.sep) if x]  # The first symbolic link p meets that is followed nowhere
-    for i, part in enumerate(parts):  # -- p itself where it is one, and one at or below the top of a folder the run
-        if part == ".":  # reads -- else None; any other link on the way is the machine's own layout, resolved as the
-            continue  # kernel resolves it
+def in_tree(step, here):  # step, a link standing in the resolved folder here, lies at or below a read folder's top: by
+    if any(within(step, d) for t in tops for d in t):  # its spelling, or by the device and inode of a read folder's top,
+        return True  # which a path spelled in another case on a case-insensitive file system still meets
+    try:
+        if ident(os.lstat(step)) in named_ids:
+            return True
+    except OSError:
+        pass
+    while True:
+        try:
+            if ident(os.stat(here)) in real_ids:
+                return True
+        except OSError:
+            pass
+        if here == os.sep:
+            return False
+        here = os.path.dirname(here)
+def link_on(p):  # the first symbolic link p meets that is followed nowhere -- p itself where it is one, and one at or
+    here, parts = os.sep, [x for x in p.split(os.sep) if x]  # below the top of a folder the run reads -- as (where it
+    for i, part in enumerate(parts):  # stands, where it leads, whether it is p itself), else None; any other link on
+        if part == ".":  # the way is the machine's own layout, resolved as the kernel resolves it
+            continue
         if part == "..":
             here = os.path.dirname(here)
             continue
         step = os.path.join(here, part)
         if os.path.islink(step):
-            if i == len(parts) - 1 or any(within(step, d) for t in tops for d in t):
+            if i == len(parts) - 1 or in_tree(step, here):
                 return step, os.path.realpath(step), i == len(parts) - 1
             here = os.path.realpath(step)
         else:
@@ -158,6 +180,19 @@ except (OSError, ValueError, KeyError, TypeError) as e:
                    + e.__class__.__name__})
     roots, folders, pairs = [], [], []
 tops = [top(t) for t in folders + roots[:1]]  # the folders the run reads: src_folders, and the documentation repository
+real_ids, named_ids = set(), set()  # each read folder's top where its contents are, and where it is named, by inode
+for named, real in tops:
+    for at, ids, look in ((real, real_ids, os.stat), (named, named_ids, os.lstat)):
+        try:
+            ids.add(ident(look(at)))
+        except OSError:
+            pass
+def opened(path):  # path opened for reading without following a link, and a regular file there
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError("src is no regular file now")
+    return fd
 checked = []
 for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
     src = pair.get("src") if isinstance(pair, dict) else None
@@ -167,7 +202,7 @@ for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
         if not (isinstance(src, str) and isinstance(dest, str) and os.path.isabs(src) and os.path.isabs(dest)):
             failed.append({"entry": n, "error": "each element is an object whose src and dest are absolute paths"})
             continue
-        src, dest = spell(src), spell(dest)
+        raw, src, dest = src, spell(src), spell(dest)  # the link rule reads the path as given, before its spelling
         root, reach = dest_root(dest)
         try:
             st = os.lstat(dest)
@@ -177,8 +212,8 @@ for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
             failed.append({"entry": n, "error": "in_place, where present, is a JSON true or false"})
         elif root is None:
             failed.append({"entry": n, "error": "dest lies under no root the file names: the documentation repository or the staging directory"})
-        elif link_on(src) is not None:
-            at, to, itself = link_on(src)
+        elif link_on(raw) is not None:
+            at, to, itself = link_on(raw)
             failed.append({"entry": n, "error": ("src is itself a symbolic link" if itself else "src meets a symbolic link at or "
                            "below the top of a folder the run reads") + ", which is followed nowhere: the link "
                            + json.dumps(at) + " leads to " + json.dumps(to)})  # escaped, so no path prints a control character
@@ -211,19 +246,25 @@ try:
     for n, src, dest, over in checked:
         try:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            if over:  # an in-place replacement: the bytes, over the one file standing at dest
-                shutil.copyfile(src, dest)
-            else:  # made where nothing stands, so a file put there since the check fails the pair, never replaced
-                w = os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666), "wb")
-                try:
-                    with w, open(src, "rb") as r:
+            with os.fdopen(opened(src), "rb") as r:  # src read without following a link a writer put there since
+                if over:  # an in-place replacement: the one file standing at dest, opened without following a link,
+                    with os.fdopen(os.open(dest, os.O_WRONLY | os.O_NOFOLLOW), "wb") as w:  # and written only where it
+                        st = os.fstat(w.fileno())  # is still a regular file with one link
+                        if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+                            raise OSError("dest is no regular file with one link now")
+                        w.truncate(0)
                         shutil.copyfileobj(r, w)
-                except BaseException:  # a copy that stopped part-way leaves no half of itself behind
-                    os.unlink(dest)
-                    raise
+                else:  # made where nothing stands, so a file put there since the check fails the pair, never replaced
+                    w = os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666), "wb")
+                    try:
+                        with w:
+                            shutil.copyfileobj(r, w)
+                    except BaseException:  # a copy that stopped part-way leaves no half of itself behind
+                        os.unlink(dest)
+                        raise
             done.append(dest)
         except (OSError, ValueError) as e:
-            failed.append({"entry": n, "error": getattr(e, "strerror", None) or e.__class__.__name__})
+            failed.append({"entry": n, "error": getattr(e, "strerror", None) or str(e) or e.__class__.__name__})
 finally:  # the report is printed whatever stops the loop
     sys.stdout.buffer.write(json.dumps({"copied": done, "failed": failed}, ensure_ascii=False).encode("utf-8") + b"\n")
 EOF
@@ -240,13 +281,16 @@ following it — an ancestor above that root, the machine's own layout, is resol
 (`/document` Phase 5.6, *Its link rule*), whether a folder it walked or a typed path gave it — a
 `src` that is itself a symbolic link, or meets one at or below the top of a folder the run reads,
 each of `src_folders` and the documentation repository, the first root, any other link on its way
-being the machine's own layout, resolved — named with the link it met and where that leads; a `src` that names no
+being the machine's own layout, resolved — the path tested as given, before it is spelled, so a link
+followed by `..` cannot carry it past the rule, and a folder's top met by its device and inode as well
+as by its spelling, so a path spelled in another case on a case-insensitive file system still meets it
+— named with the link it met and where that leads; a `src` that names no
 regular file; a `dest` where something stands that is no regular file, or a regular file with another
 hard link, which a copy would write through, on every pair; on an ordinary pair, a `dest` where
 anything stands, since a new copy never replaces a file — it makes `dest` where nothing stands, so a
 file put there after the check fails the pair rather than being replaced; and, on an `"in_place": true` pair, a
 `dest` outside the documentation repository, the first root, or where no regular file stands yet, or
-not `src`'s image format (`jpg` and `jpeg` one) — each failing that pair alone, a path it cannot read failing its own pair too — and prints one line of JSON whatever stops it: `copied`, each
+not `src`'s image format (`jpg` and `jpeg` one) — each failing that pair alone, a path it cannot read failing its own pair too. When it copies, it opens `src` without following a link, and reads it only where it is still a regular file; it makes an ordinary pair's `dest` exclusively, never through a link; and it opens an in-place pair's `dest` without following a link or creating it, writing it only where it is still a regular file with one link — so a link put at either path after the check fails the pair. It prints one line of JSON whatever stops it: `copied`, each
 destination written, and `failed`, each pair it could not copy, by its place in the file, with the
 reason, or the file itself where it holds no object of those three keys — name each in `notes`, and place no image
 reference for a pair that failed. Remove the directory once the call has returned, with
