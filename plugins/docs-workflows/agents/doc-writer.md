@@ -50,10 +50,10 @@ For each target in the confirmed write-target list:
 3. **Update other frontmatter** the planner flagged, per `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/frontmatter-guidelines.md`: on new pages set `title`, `description` (**120–160 chars**, SEO), and `meta.content-type` (**mandatory** — from the enum by the page's purpose; NEVER `overview`, and `release-notes` pages are not authored here); `published` (creation date, new pages); `meta.i18n-priority` (a number, when the planner set it); `meta.generation` (`latest`/`classic` array); `readtime` (estimate from word count); `tags` (merge — don't duplicate); `owners` (leave to the user).
 4. **Reuse snippets** per the checklist: for snippets listed under `snippets.reuse`, use the repo's include syntax rather than inlining content. For snippets listed under `snippets.extract`, create the new snippet file in the repo's idiomatic `_snippets/` location and reference it from the target page.
 5. **Place screenshots** per each target's `image_policy`:
-   - **`local`** → copy each user-provided `src` to the `dest` path the checklist records — where the docs profile governs placement, the one `/document` Phase 5.7's placement program set under the profile's `images.root`, or an internal page's internal tree, in a slot no file held; otherwise the planner's, typically `<page-dir>/img/` or the detected idiomatic directory — and to no other path. Reference it in markdown by its path relative to the page, in the repo's preferred syntax (match sibling pages — usually `![alt](./img/name.png)` or similar).
+   - **`local`** → copy each user-provided `src` to the `dest` path the checklist records, which `/document` Phase 5.7's placement program set in a slot no file held — under the profile's `images.root`, or an internal page's internal tree, where the docs profile governs placement, and otherwise in the folder the planner chose, typically `<page-dir>/img/` or the detected idiomatic directory — and to no other path; the copy program refuses a `dest` where a file stands. Reference it in markdown by its path relative to the page, in the repo's preferred syntax (match sibling pages — usually `![alt](./img/name.png)` or similar).
    - **`cdn_upload_required`** → **do NOT copy user-provided screenshots into the repo.** Branch on the handoff `cdn_handoff_decision`:
      - **`upload-now`** → reference the **real CDN URL** the user pasted in Phase 6.1 (`cdn_urls[<image>]`) directly in the markdown image reference — e.g. `![alt text](<pasted CDN URL>)`. Nothing is staged and this image is **not** listed in the Phase 9 "Screenshots to upload manually" section.
-     - **`defer`** → the existing async behavior. Stage the image at the planner's `staging` path, which lives under `screenshot_staging_dir` (from the handoff) (e.g. `…/<staging>/screenshots/`). It is persistent — the resolved PRD folder's screenshot subfolder by default, else a directory the operator named (`/document` Phase 1) — so the staged files survive a container restart (the docs repo and `/tmp` may not). Create the staging directory if it does not exist. If `screenshot_staging_dir` is absent/null, return `status: BLOCKED` (the orchestrator must resolve a persistent staging directory before dispatch). In the markdown, insert a placeholder reference with a clearly-marked TODO — e.g. `![alt text](TODO-upload-screenshot-to-image-manager)` or a commented-out block — so the reviewer sees the intent but the build does not silently ship a broken link. List every staged screenshot in the Phase 9 `### Screenshots to upload manually` section.
+     - **`defer`** → the existing async behavior. Stage the image at the `staging` path the checklist records, under `screenshot_staging_dir` (from the handoff) — a name `/document` Phase 5.7 gave it that no file there held. It is persistent — the resolved PRD folder's screenshot subfolder by default, else a directory the operator named (`/document` Phase 1) — so the staged files survive a container restart (the docs repo and `/tmp` may not). Create the staging directory if it does not exist. If `screenshot_staging_dir` is absent/null, return `status: BLOCKED` (the orchestrator must resolve a persistent staging directory before dispatch). In the markdown, insert a placeholder reference with a clearly-marked TODO — e.g. `![alt text](TODO-upload-screenshot-to-image-manager)` or a commented-out block — so the reviewer sees the intent but the build does not silently ship a broken link. List every staged screenshot in the Phase 9 `### Screenshots to upload manually` section.
    - **`ambiguous`** → reaches you only on a target with no screenshot planned for it (entry validation above; `/document` Phase 5.7, **Ambiguous image policy**), so place no screenshot on it.
    - **Apply an existing-image replacement** — each `existing_image_decisions` entry with `decision: accepted` is applied by its `form`, which `/document` Phase 5.6 set from the profile's `images.policy` (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`). A `decision: declined` entry, or any occurrence not listed, is not touched; it illustrates content this change does not affect.
      - **`url`** (`cdn`) — **swap the URL.** Edit `target` in place: locate the `occurrence`-th image reference in `target`, counted 1-based in **document order across all image references** — not filtered by `old_url` and not scoped to any `section`. `section` is context recorded for the Phase 5.6 review, not part of the locator. **Verify before swapping**: the reference found at that index must equal `old_url`; if it does not, the position has gone stale (the file changed between Phase 5.6 and Phase 6.3) — do NOT guess which occurrence was meant. Skip that entry, leave `target` untouched at that position, and record the mismatch in `notes` for the Phase 9 report. Otherwise replace that occurrence with `new_url`, leaving every other occurrence of the same URL — at any other index — untouched. A CDN URL is immutable: every new or replacing screenshot under `cdn` is a new URL, and the docs edit is always a URL swap.
@@ -198,18 +198,29 @@ for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
             elif kind(src) is None or kind(src) != kind(dest):
                 failed.append({"entry": n, "error": "src and dest are not one image format (jpg and jpeg are one)"})
             else:
-                checked.append((n, src, dest))
+                checked.append((n, src, dest, True))
+        elif st is not None:  # a new copy never replaces a file: only an in-place replacement overwrites one
+            failed.append({"entry": n, "error": "dest already holds a file, which only an in-place replacement overwrites"})
         else:
-            checked.append((n, src, dest))
+            checked.append((n, src, dest, False))
     except FileNotFoundError:
         failed.append({"entry": n, "error": "src names no regular file"})
     except (OSError, ValueError) as e:
         failed.append({"entry": n, "error": "a path that cannot be read: " + e.__class__.__name__})
 try:
-    for n, src, dest in checked:
+    for n, src, dest, over in checked:
         try:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.copyfile(src, dest)  # the bytes; a file already at dest is replaced, as a copy must
+            if over:  # an in-place replacement: the bytes, over the one file standing at dest
+                shutil.copyfile(src, dest)
+            else:  # made where nothing stands, so a file put there since the check fails the pair, never replaced
+                w = os.fdopen(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666), "wb")
+                try:
+                    with w, open(src, "rb") as r:
+                        shutil.copyfileobj(r, w)
+                except BaseException:  # a copy that stopped part-way leaves no half of itself behind
+                    os.unlink(dest)
+                    raise
             done.append(dest)
         except (OSError, ValueError) as e:
             failed.append({"entry": n, "error": getattr(e, "strerror", None) or e.__class__.__name__})
@@ -231,7 +242,9 @@ following it — an ancestor above that root, the machine's own layout, is resol
 each of `src_folders` and the documentation repository, the first root, any other link on its way
 being the machine's own layout, resolved — named with the link it met and where that leads; a `src` that names no
 regular file; a `dest` where something stands that is no regular file, or a regular file with another
-hard link, which a copy would write through, on every pair; and, on an `"in_place": true` pair, a
+hard link, which a copy would write through, on every pair; on an ordinary pair, a `dest` where
+anything stands, since a new copy never replaces a file — it makes `dest` where nothing stands, so a
+file put there after the check fails the pair rather than being replaced; and, on an `"in_place": true` pair, a
 `dest` outside the documentation repository, the first root, or where no regular file stands yet, or
 not `src`'s image format (`jpg` and `jpeg` one) — each failing that pair alone, a path it cannot read failing its own pair too — and prints one line of JSON whatever stops it: `copied`, each
 destination written, and `failed`, each pair it could not copy, by its place in the file, with the
