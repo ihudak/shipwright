@@ -1238,7 +1238,8 @@ RN_HTML_TAG_RE = re.compile(
 # counts in columns, so none applies " {0,3}" to the raw line: a thematic break and a setext underline, each matched
 # whole; a list item's ordered marker, 1 to 9 digits and then . or ); the rest of a line, spaces and tabs alone; an
 # HTML comment's end condition; and the characters a block other than a paragraph or indented code can open with. And
-# the line release-drafts writes between two drafts that would run together on a version's page (F9-D4).
+# the line release-drafts writes between two drafts that would run together on a version's page, and directly after
+# a draft that leaves a fence open in a list item, where another draft or another section follows it (F9-D4).
 RN_BREAK_RE = re.compile(r"(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})")
 RN_SETEXT_RE = re.compile(r"(?:=+|-+)[ \t]*")
 RN_ORDERED_RE = re.compile(r"([0-9]{1,9})([.)])")
