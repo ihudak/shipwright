@@ -239,6 +239,8 @@ These names are used here:
 python3 -I -c 'if 1:
     import json, posixpath, re, sys, urllib.parse
     X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+    # commands/document.md Phase 5.6, its replacement program, copies url() and the url mode prefix test below
+    # as its own url() and under(), whose comment names this copy: change the two together.
     def url(v):
         if not (isinstance(v, str) and len(v) <= 2048 and re.fullmatch(r"https://[^\s/]\S*", v) is not None and re.search(X, v) is None and not any(c in v for c in "()<>\"\x27`\\")): return False
         try: v.encode("utf-8")
