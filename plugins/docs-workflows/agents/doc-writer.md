@@ -21,7 +21,7 @@ The orchestrator writes a single **handoff file** (a temp file) and passes its a
 - `component_patterns` — the planner's recurring content-shape → dominant-component evidence, a list of `{shape, component, evidence, count}`, per `workflows-core:doc-structure-conventions` §3. Like `repo_authoring_guidance`, it is a top-level sibling of the planner's `checklist:` — it is carried as its own handoff field, not inside `doc_planner_checklist`. `[]` when the sibling sample showed no established pattern; step 9 below then invents nothing and simply follows §2.
 - `discrepancy_decisions[]` — Phase 5.8 `{number, claim, prd_phrasing, spec_phrasing, source_phrasing, source_location, decision, rationale}`
 - `recorded_decisions[]` — Phase 5.8 step 0's `{claim_number, entry, decision, status, applied_as}`, one per `discrepancy_decisions` entry whose decision was taken from a conformance record rather than asked (`workflows-core:source-truth` §7.8), matched to it by `claim_number` = `number`. `[]` where none was.
-- `cdn_handoff_decision` ∈ {upload-now, defer}, `cdn_urls{}`, `screenshot_staging_dir`, `screenshots[]`, and `image_folders[]` — the folders `/document` Phase 5.6 handed its images program, under which a screenshot it found there lies (*Output*, the copy program's `src_folders`)
+- `cdn_handoff_decision` ∈ {upload-now, defer}, `cdn_urls{}`, `screenshot_staging_dir`, `screenshots[]`, and `image_folders[]` — the folders the run reads images from, which `/document` Phase 5.6 hands its images program as `--tree` folders and whose links its link rule refuses (*Output*, the copy program's `src_folders`)
 - `profile`, `docs_repo_path`. When `profile.frontmatter.changelog_guidelines` is absent, the two inline changelog rules (customer-readable one-liner, no key) are the whole requirement.
 - `existing_image_decisions[]` — the Phase 5.6/6.1 stale-image-swap decisions, one entry per **reviewed occurrence** and each `{target, occurrence, old_url, new_url, section, decision}`, an accepted one also carrying `source`, the replacement's file, and its `form` — `url`, `in-place` or `upload-over` (step 5) — and an `in-place` one `dest`, the file it overwrites; a declined one may carry the `reason` the run could not replace it. `[]` when the per-item existing-image review did not run — the existing-image list was empty, or the user chose "Add-list only" / "Nothing to do" at the Phase 5.6 merged prompt. An all-declined review is NOT `[]`: every reviewed occurrence appends an entry, `decision: declined` included. A `decision: accepted` entry is applied by its `form` (step 5); a `decision: declined` entry is not applied — never normalise it away.
 - `bug_report_destination` (for `document-as-spec`/`skip-and-report` gaps, and for a qualifying `document-as-code` gap per `workflows-core:source-truth` §7.5 — never for a decision `recorded_decisions` names)
@@ -86,7 +86,7 @@ yet. **The copy is this program's, and no screenshot's name is typed into a comm
 keeps the name whoever saved it gave it, and one holding `$(`, a backtick or a `"` runs in a
 double-quoted shell word, a `'` ends a single-quoted one, and a leading `-` reads as an option. Write, with the Write tool, a JSON object of three keys: `dest_roots`, the
 handoff's `docs_repo_path` and, where it is set, its `screenshot_staging_dir`, in that order; `src_folders`, its
-`image_folders`; and `pairs`, an array of `{"src", "dest"}` objects, each an absolute path — an
+`image_folders`, the folders the run reads images from; and `pairs`, an array of `{"src", "dest"}` objects, each an absolute path — an
 `in-place` replacement's pair also carrying `"in_place": true` — to
 `copies.json` in a directory of its own — make it with `command mktemp -d -t dw-copies-XXXXXX`,
 `command` because the Bash tool's shell carries the user's aliases and shell functions — then run:
@@ -98,14 +98,32 @@ EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 def kind(name):  # the image extension, lowercased, jpeg read as jpg; None where it is none of EXT
     e = os.path.splitext(name)[1].lower()
     return None if e not in EXT else ".jpg" if e == ".jpeg" else e
-def linked(p):  # the images program's: p, or a folder on its way down from the root, is a symbolic link
-    here = os.sep
-    for part in p.split(os.sep):
-        if part:
-            here = os.path.join(here, part)
-            if os.path.islink(here):
-                return True
-    return False
+def spell(p):  # p as normpath spells it where that names what p names, else as realpath does: a link and a .. in p
+    n = os.path.normpath(p)  # can make the plain spelling name another place
+    return n if os.path.realpath(n) == os.path.realpath(p) else os.path.realpath(p)
+def top(t):  # (where a folder the run reads stands, the machine's layout above it resolved; where its contents are)
+    t = t.rstrip(os.sep) or os.sep  # a trailing / would follow a link at the folder itself
+    head, last = os.path.split(t)
+    return (os.path.join(os.path.realpath(head), last) if last not in ("", ".", "..") else os.path.realpath(t),
+            os.path.realpath(t))
+def within(p, d):
+    return p == d or p.startswith(d.rstrip(os.sep) + os.sep)
+def link_on(p):  # the images program's link rule (/document Phase 5.6), which this copies: change the two together.
+    here, parts = os.sep, [x for x in p.split(os.sep) if x]  # The first symbolic link p meets that is followed nowhere
+    for i, part in enumerate(parts):  # -- p itself where it is one, and one at or below the top of a folder the run
+        if part == ".":  # reads -- else None; any other link on the way is the machine's own layout, resolved as the
+            continue  # kernel resolves it
+        if part == "..":
+            here = os.path.dirname(here)
+            continue
+        step = os.path.join(here, part)
+        if os.path.islink(step):
+            if i == len(parts) - 1 or any(within(step, d) for t in tops for d in t):
+                return step, os.path.realpath(step), i == len(parts) - 1
+            here = os.path.realpath(step)
+        else:
+            here = step
+    return None
 def linked_below(base, rel):  # a component of rel, walked down from base, is a symbolic link
     here = base
     for part in rel.split(os.sep):
@@ -121,12 +139,6 @@ def below(p, root):  # p's path below root, read against root as realpath gives 
         if p.startswith(top + os.sep):
             return p[len(top) + 1:]
     return None
-def src_link(src):  # the images program's rule: below a folder it walked, that folder and what lies below it;
-    for f in folders:  # any other source, a typed one, every component from the root down
-        rel = below(src, f)
-        if rel is not None:
-            return os.path.islink(os.path.normpath(f)) or linked_below(os.path.realpath(f), rel)
-    return linked(src)
 def dest_root(dest):  # (the index of the root dest lies under, whether a link stands at or below its real top level,
     for i, r in enumerate(roots):  # each component tested without following it); an ancestor above it is resolved
         rel = below(dest, r)
@@ -145,6 +157,7 @@ except (OSError, ValueError, KeyError, TypeError) as e:
     failed.append({"entry": None, "error": "the file holds no object of dest_roots, src_folders and pairs in their shapes: "
                    + e.__class__.__name__})
     roots, folders, pairs = [], [], []
+tops = [top(t) for t in folders + roots[:1]]  # the folders the run reads: src_folders, and the documentation repository
 checked = []
 for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
     src = pair.get("src") if isinstance(pair, dict) else None
@@ -154,7 +167,7 @@ for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
         if not (isinstance(src, str) and isinstance(dest, str) and os.path.isabs(src) and os.path.isabs(dest)):
             failed.append({"entry": n, "error": "each element is an object whose src and dest are absolute paths"})
             continue
-        src, dest = os.path.normpath(src), os.path.normpath(dest)
+        src, dest = spell(src), spell(dest)
         root, reach = dest_root(dest)
         try:
             st = os.lstat(dest)
@@ -164,8 +177,13 @@ for n, pair in enumerate(pairs, 1):  # every pair checked before any is copied
             failed.append({"entry": n, "error": "in_place, where present, is a JSON true or false"})
         elif root is None:
             failed.append({"entry": n, "error": "dest lies under no root the file names: the documentation repository or the staging directory"})
-        elif src_link(src) or reach:
-            failed.append({"entry": n, "error": "a symbolic link, or a path through one, where the run reads or writes, which is followed nowhere"})
+        elif link_on(src) is not None:
+            at, to, itself = link_on(src)
+            failed.append({"entry": n, "error": ("src is itself a symbolic link" if itself else "src meets a symbolic link at or "
+                           "below the top of a folder the run reads") + ", which is followed nowhere: the link "
+                           + json.dumps(at) + " leads to " + json.dumps(to)})  # escaped, so no path prints a control character
+        elif reach:
+            failed.append({"entry": n, "error": "dest meets a symbolic link at or below the real top level of its root, which is followed nowhere"})
         elif not stat.S_ISREG(os.lstat(src).st_mode):
             failed.append({"entry": n, "error": "src names no regular file"})
         elif st is not None and not stat.S_ISREG(st.st_mode):
@@ -200,14 +218,18 @@ finally:  # the report is printed whatever stops the loop
 EOF
 ```
 
-It checks every pair before it copies any — an element that is not an object holding an absolute
+It reads each `src` and `dest` as the images program spells a path — as `normpath` gives it where
+that names what the path names, else as `realpath` gives it, a link followed by `..` able to make the
+plain spelling name another place — and checks every pair before it copies any — an element that is not an object holding an absolute
 `src` and `dest`; an `in_place` key that is present and no JSON `true` or `false`; a `dest` under no
 root of `dest_roots` — each root read as `realpath` gives it, and as given only where that spelling
 resolves to the same directory, never where a link and a `..` in it name another — or a symbolic
 link at or below the real top level of the root it lies under, each component there tested without
-following it — an ancestor above that root, the machine's own layout, is resolved, never refused; a `src` the images program's own link rule refuses — below a
-folder of `src_folders`, that folder a link or a link below it, and any other `src`, a typed one, a link
-on any component from the root down, as the images program tests a typed path; a `src` that names no
+following it — an ancestor above that root, the machine's own layout, is resolved, never refused; a `src` the images program's own link rule refuses
+(`/document` Phase 5.6, *Its link rule*), whether a folder it walked or a typed path gave it — a
+`src` that is itself a symbolic link, or meets one at or below the top of a folder the run reads,
+each of `src_folders` and the documentation repository, the first root, any other link on its way
+being the machine's own layout, resolved — named with the link it met and where that leads; a `src` that names no
 regular file; a `dest` where something stands that is no regular file, or a regular file with another
 hard link, which a copy would write through, on every pair; and, on an `"in_place": true` pair, a
 `dest` outside the documentation repository, the first root, or where no regular file stands yet, or

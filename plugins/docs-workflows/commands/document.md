@@ -819,10 +819,10 @@ When `new_images_wanted` is `true` and `image_placement` is not refused, build a
 3. **Recursive scan of `<project_dir>`** — when Phase 1 resolved a `<project_dir>` (the folder this run resolved), recursively scan it for image files. This surfaces images you keep in the project folder (custom diagrams, curated screenshots). When `<project_dir>` is null, this source contributes nothing.
 4. **Manual paths** — the paths the operator types after choosing *Use all auto-discovered + add manual paths* or *Provide screenshot paths manually only* (plain text, see the `choices` below), or at *The request where the folders hold none* (below).
 
-**The images program lists, checks and dedupes every source, and no image's name is typed into a command.** An image keeps the name whoever saved it gave it — a designer's export, a screenshot tool's default, a file the operator named — which may hold a space, `$(`, a backtick, a quote, a leading `-` or a line feed, which a shell command would run or split; so the three folders are walked, and each manual path checked, by this one program, which builds no command from a name. Hand it `--specs <specs_dir>`, `--project <project_dir>` and `--attachments <the resolved PRD folder's attachments/>`, each a folder the run resolved, held to `workflows-core:addressing` §2's class, and each **left out** where the run has none — `specs_dir` `none`, `<project_dir>` null, no `attachments/` — never passed empty. The first call carries no `--manual`. Once the operator types manual paths, write them with the Write tool, as a JSON array of strings, to `paths.json` in a directory of its own (`command mktemp -d -t dw-images-XXXXXX`), and run the program again with `--manual "<that directory>/paths.json"`, so a typed path reaches it as data too. After *Use all auto-discovered + add manual paths* that call carries the same folder flags, and its `candidates` are the add list: the folders' images and the typed paths deduped together. After *Provide screenshot paths manually only*, and at *The request where the folders hold none*, it carries no folder flag, and its `candidates` are the add list: the typed paths alone.
+**The images program lists, checks and dedupes every source, and no image's name is typed into a command.** An image keeps the name whoever saved it gave it — a designer's export, a screenshot tool's default, a file the operator named — which may hold a space, `$(`, a backtick, a quote, a leading `-` or a line feed, which a shell command would run or split; so the three folders are walked, and each manual path checked, by this one program, which builds no command from a name. Hand it `--specs <specs_dir>`, `--project <project_dir>` and `--attachments <the resolved PRD folder's attachments/>`, each a folder the run resolved, held to `workflows-core:addressing` §2's class, and each **left out** where the run has none — `specs_dir` `none`, `<project_dir>` null, no `attachments/` — never passed empty. **Every call also carries one `--tree` for each folder the run reads**: `<docs_repo_path>`, and `specs_dir`, `<project_dir>` and the PRD folder's `attachments/`, each where the run has one — the folders its link rule guards, below, which it walks only where a folder flag names one too; the run's `image_folders` (Phase 6.3) are the three besides `<docs_repo_path>`. The first call carries no `--manual`. Once the operator types manual paths, write them with the Write tool, as a JSON array of strings, to `paths.json` in a directory of its own (`command mktemp -d -t dw-images-XXXXXX`), and run the program again with `--manual "<that directory>/paths.json"`, so a typed path reaches it as data too. After *Use all auto-discovered + add manual paths* that call carries the same folder flags, and its `candidates` are the add list: the folders' images and the typed paths deduped together. After *Provide screenshot paths manually only*, and at *The request where the folders hold none*, it carries no folder flag, and its `candidates` are the add list: the typed paths alone.
 
 ```bash
-python3 -I - [--specs "<specs_dir>"] [--project "<project_dir>"] [--attachments "<attachments/>"] [--manual "<paths.json>"] <<'EOF'
+python3 -I - [--specs "<specs_dir>"] [--project "<project_dir>"] [--attachments "<attachments/>"] --tree "<docs_repo_path>" [--tree "<folder>"]… [--manual "<paths.json>"] <<'EOF'
 import json, os, stat, sys, unicodedata
 EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u2028\u2029")  # addressing section 3's printable value: no Cc, no U+2028 or U+2029, no bidirectional control
@@ -832,38 +832,67 @@ def printable(s):
     except UnicodeError:
         return False
     return not any(unicodedata.category(c) == "Cc" or c in BIDI for c in s)
-args, folders, manual = sys.argv[1:], [], None
-while args:  # --specs, --project, --attachments: a folder each, left out where the run has none; --manual: the file
-    flag, value = args[0], args[1] if len(args) > 1 else None
-    if flag not in ("--specs", "--project", "--attachments", "--manual") or value is None:
-        sys.stderr.write("usage: [--specs <folder>] [--project <folder>] [--attachments <folder>] [--manual <paths.json>]\n")
+args, folders, trees, manual = sys.argv[1:], [], [], None
+while args:  # --specs, --project, --attachments: a folder each to walk, left out where the run has none;
+    flag, value = args[0], args[1] if len(args) > 1 else None  # --tree: a folder the run reads; --manual: the file
+    if flag not in ("--specs", "--project", "--attachments", "--tree", "--manual") or value is None:
+        sys.stderr.write("usage: [--specs <folder>] [--project <folder>] [--attachments <folder>] [--tree <folder>]... [--manual <paths.json>]\n")
         sys.exit(2)
     if flag == "--manual":
         manual = value
+    elif flag == "--tree":
+        trees.append(value)
     else:
         folders.append((value, flag[2:]))
     args = args[2:]
 found, order, skipped, dropped = {}, [], [], []
+def shown(p):  # a path as the operator is shown it, or None where it is not a printable value
+    return p if printable(p) else None
+def spell(p):  # p as normpath spells it where that names what p names, else as realpath does: a link and a .. in p
+    n = os.path.normpath(os.path.abspath(p))  # can make the plain spelling name another place
+    return n if os.path.realpath(n) == os.path.realpath(p) else os.path.realpath(p)
+def top(t):  # (where a folder the run reads stands, the machine's layout above it resolved; where its contents are)
+    t = t.rstrip(os.sep) or os.sep  # a trailing / would follow a link at the folder itself
+    head, last = os.path.split(t)
+    return (os.path.join(os.path.realpath(head), last) if last not in ("", ".", "..") else os.path.realpath(t),
+            os.path.realpath(t))
+TOPS = [top(t) for t in trees + [f for f, _ in folders]]
+def within(p, d):
+    return p == d or p.startswith(d.rstrip(os.sep) + os.sep)
+def link_on(p):  # the first symbolic link p meets that is followed nowhere, as (where it stands, where it leads,
+    here, parts = os.sep, [x for x in p.split(os.sep) if x]  # whether it is p itself), else None: p itself where it
+    for i, part in enumerate(parts):  # is one, and one at or below the top of a folder the run reads; any other link
+        if part == ".":  # on the way is the machine's own layout, resolved as the kernel resolves it
+            continue
+        if part == "..":
+            here = os.path.dirname(here)
+            continue
+        step = os.path.join(here, part)
+        if os.path.islink(step):
+            if i == len(parts) - 1 or any(within(step, d) for t in TOPS for d in t):
+                return step, os.path.realpath(step), i == len(parts) - 1
+            here = os.path.realpath(step)
+        else:
+            here = step
+    return None
 def skip(entry):  # once, though two sources walk one folder
     if entry not in skipped:
         skipped.append(entry)
-def add(path, st, source):
-    key = (st.st_dev, st.st_ino)  # the file itself, read without following a link: two paths to one file are one image
-    if key not in found:
-        found[key] = (os.path.normpath(os.path.abspath(path)), [])
+def add(path, st, source):  # False, adding nothing, where the path it would print is not a printable value
+    key, p = (st.st_dev, st.st_ino), spell(path)  # the file itself, read without following a link: two paths to one
+    if key not in found:  # file are one image
+        if not printable(p):
+            return False
+        found[key] = (p, [])
         order.append(key)
     if source not in found[key][1]:
         found[key][1].append(source)
-def linked(p):  # p, or a folder on its way down from the root, is a symbolic link
-    here = os.sep
-    for part in p.split(os.sep):
-        if part:
-            here = os.path.join(here, part)
-            if os.path.islink(here):
-                return True
-    return False
-for top, source in folders:
-    stack = [(top, top)] if os.path.isdir(top) and not os.path.islink(top) else []
+    return True
+for t, source in folders:
+    t = t.rstrip(os.sep) or os.sep
+    if os.path.islink(t):  # a folder the run reads that is itself a link is never walked, and never in silence
+        skip({"folder": shown(spell(t)), "reason": "link", "to": shown(os.path.realpath(t))})
+    stack = [(t, t)] if os.path.isdir(t) and not os.path.islink(t) else []
     while stack:  # walked with a stack, never by recursion, following no symbolic link
         d, label = stack.pop()
         try:
@@ -875,17 +904,17 @@ for top, source in folders:
                 elif stat.S_ISREG(st.st_mode):
                     kinds["file"].append((name, st))
         except OSError:  # a folder it cannot list or enter is never an empty one
-            skip({"folder": label, "reason": "unreadable"})
+            skip({"folder": shown(spell(label)), "reason": "unreadable"})
             continue
         for kind in ("folder", "file"):
             for n, (name, st) in enumerate(sorted(kinds[kind], key=lambda e: os.fsencode(e[0])), 1):
                 p = os.path.join(d, name)
                 if not printable(name):
-                    skip({"folder": label, "kind": kind, "position": n, "reason": "name"})
+                    skip({"folder": shown(spell(label)), "kind": kind, "position": n, "reason": "name"})
                 elif kind == "folder":
                     stack.append((p, p))
-                elif name.lower().endswith(EXT):
-                    add(p, st, source)
+                elif name.lower().endswith(EXT) and not add(p, st, source):
+                    skip({"folder": shown(spell(label)), "kind": kind, "position": n, "reason": "name"})
 if manual is not None:
     try:
         with open(manual, encoding="utf-8") as fh:
@@ -903,8 +932,11 @@ if manual is not None:
             dropped.append({"entry": n, "reason": "not a printable value"})
         elif not os.path.isabs(p):
             dropped.append({"entry": n, "path": p, "reason": "not an absolute path"})
-        elif linked(p):
-            dropped.append({"entry": n, "path": p, "reason": "a symbolic link, or a path through one, which is followed nowhere"})
+        elif link_on(p) is not None:
+            at, to, itself = link_on(p)
+            dropped.append({"entry": n, "path": p, "link": shown(at), "to": shown(to), "reason":
+                            "the file is itself a symbolic link, which is followed nowhere" if itself else
+                            "a symbolic link at or below the top of a folder the run reads, which is followed nowhere"})
         else:
             try:
                 st = os.lstat(p)
@@ -914,14 +946,16 @@ if manual is not None:
                 dropped.append({"entry": n, "path": p, "reason": "no such file"})
             elif not p.lower().endswith(EXT):
                 dropped.append({"entry": n, "path": p, "reason": "not an image extension"})
-            else:
-                add(p, st, "manual")
+            elif not add(p, st, "manual"):
+                dropped.append({"entry": n, "path": p, "reason": "its path, its links resolved, is not a printable value"})
 sys.stdout.buffer.write(json.dumps({"candidates": [{"path": found[k][0], "sources": found[k][1]} for k in order],
     "skipped": skipped, "dropped": dropped}, ensure_ascii=False).encode("utf-8") + b"\n")
 EOF
 ```
 
-It prints one line of JSON: `candidates`, each image once — the dedupe, by the file itself, its device and inode read without following a link, so a file two paths reach, a hard link's among them, is one candidate — by the absolute path it was first found by, with every source it came from; `skipped`, each entry whose name is not a printable value (`workflows-core:addressing` §3, *A printable value*), named by its folder, its kind and its place among that folder's entries of its kind, as `workflows-core:addressing` §2's *A file refused by its name* counts them, and each folder it could not list or enter, which is never read as an empty one (§2, *A folder that cannot be listed is never an empty one*); and `dropped`, each manual path it refused, by its place in the file and why — a symbolic link, or a path through a folder that is one, among them, each component tested without following it, since a link is followed nowhere — or the file itself where it holds no JSON array of strings. Name every `skipped` and `dropped` entry to the operator with the candidates. A usage error exits 2; any exit other than 0 is reported, naming its stderr, and the add list then holds what an earlier call printed, or nothing — after *Provide screenshot paths manually only*, what an earlier call with `--manual` alone printed, or nothing, never the folders' images that answer set aside. Remove the directory holding `paths.json` once its call has returned, with `command rm -rf -- "<the path mktemp printed>"`.
+**Its link rule.** A link is followed nowhere the run reads: a path that is itself a symbolic link is refused wherever it stands, and so is one that meets a link at or below the top of a folder the run reads — each `--tree` folder and each folder it walks, the top tested where the machine's layout above it puts it. Any other link on a path's way — macOS's `/tmp` → `/private/tmp` and `/var` → `/private/var`, a home directory reached through a link — is the machine's own layout, resolved as the kernel resolves it, never refused: a typed path and a walked one below the same such link are read alike. A folder it is to walk that is itself a link is not walked. **Its spelling**: a path it prints is the absolute path `normpath` gives, where that names what the path names, and otherwise the one `realpath` gives — a link followed by `..` can make the plain spelling name another place.
+
+It prints one line of JSON: `candidates`, each image once — the dedupe, by the file itself, its device and inode read without following a link, so a file two paths reach, a hard link's among them, is one candidate — by the absolute path it was first found by, spelled as above, with every source it came from; `skipped`, each entry whose name is not a printable value (`workflows-core:addressing` §3, *A printable value*), or whose path, spelled as above, is not one, named by its folder, its kind and its place among that folder's entries of its kind, as `workflows-core:addressing` §2's *A file refused by its name* counts them, each folder it could not list or enter, which is never read as an empty one (§2, *A folder that cannot be listed is never an empty one*), and each folder it was to walk that is itself a link, `reason: link`, with the path it leads to, `to`; and `dropped`, each manual path it refused, by its place in the file and why — one the link rule refuses naming the link it met, `link`, and the path it leads to, `to`, either `null` where it is not a printable value — or the file itself where it holds no JSON array of strings. Name every `skipped` and `dropped` entry to the operator with the candidates, a link by its `link` and `to`, so that you can type the path it leads to, or move the file out from behind it. A usage error exits 2; any exit other than 0 is reported, naming its stderr, and the add list then holds what an earlier call printed, or nothing — after *Provide screenshot paths manually only*, what an earlier call with `--manual` alone printed, or nothing, never the folders' images that answer set aside. Remove the directory holding `paths.json` once its call has returned, with `command rm -rf -- "<the path mktemp printed>"`.
 
 **The request where the folders hold none.** Where `new_images_wanted` is `true`, `image_placement` is not refused, and the add list is empty once the first call has returned — no folder held an image, or the call failed — the sourcing question below has nothing to offer, and the operator's yes would go unanswered. So, before the merged prompt, ask in plain text for the absolute paths of the screenshots to add, or none, the question naming each folder the call was handed and saying that it found no image there — or, where the call failed, that the folders could not be listed, quoting the first line of its stderr. Hand any path given to the images program in its `paths.json`, with no folder flag, as *Provide screenshot paths manually only* does: that call's `candidates` are the add list, every one a path the operator named, so the sourcing question below is not put for them. Where the operator gives none, or the call takes none, the add list stays empty: print `No new screenshot to add: none was found in <each folder the call was handed, comma-separated, or "no folder" where it was handed none>, and none given was taken.` — or, where the first call failed, `No new screenshot to add: the folders could not be listed (<the first line of the call's stderr>), and none given was taken.` — which Phase 9 repeats, and go on to the merged prompt.
 
@@ -1244,7 +1278,7 @@ EOF
 
 It prints one line of JSON: the `policy` it applied and, for each screenshot, in the order given, its `form`, testing each screenshot alone. **`in-repo`** — with `dest`, the absolute path the copy writes, below the repository's real top level, and the screenshot's `bytes` against `max_bytes` and whether it is `over`; it refuses nothing for its size. **`url`**, under `object-store` and `cdn` — no file is copied into the repository: you upload the screenshot, and its reference is the URL you give at Phase 6.1, under `prefix` where it is not `null` — `images.internal_prefix` for an internal page under `object-store`, `images.public_prefix` otherwise — §11's *under the prefix* rule. **`refused`**, with its `reason`, for a screenshot the policy cannot place: a page outside the repository or under no content root the profile records, or one whose path below it holds a segment outside `UNIT_ID`; a screenshot whose name ends in no image extension; under `in-repo`, a folder holding a character no reference a page holds may carry (§11, *An image's reference*), lying in `.git`, or with a symbolic link or something that is no folder on its way — §11's place tests, each component tested without following it — or a path `git check-ignore` says git ignores, which no commit would hold; and, under `object-store`, an internal page's screenshot where the profile records no `images.internal_prefix`. A malformed `place.json` exits 2; any exit other than 0 is reported, naming its stderr. Remove the directory once the call has returned, with `command rm -rf -- "<the path mktemp printed>"`.
 
-For any **manual** free-text paths, accept any absolute filesystem path (`/tmp`, home, the docs repo) that is no symbolic link and passes through none — on macOS `/tmp` is itself one, and an image there is typed under `/private/tmp`; accept multiple (one per line or space-separated). Validate each path exists and has an image extension (`.png|.jpg|.jpeg|.gif|.svg|.webp`) — by the images program above, handed the paths in its `paths.json`, never by a command naming one — and drop and report any it drops.
+For any **manual** free-text paths, accept any absolute filesystem path (`/tmp`, home, the docs repo) the images program's link rule admits — the machine's own links on its way, macOS's `/tmp` among them, resolved, and a path that is itself a link, or meets one at or below the top of a folder the run reads, refused with the link it met and where that leads; accept multiple (one per line or space-separated). Validate each path exists and has an image extension (`.png|.jpg|.jpeg|.gif|.svg|.webp`) — by the images program above, handed the paths in its `paths.json`, never by a command naming one — and drop and report any it drops.
 
 When you need to **add a new image** for this feature (a screenshot the docs should have but no source yet holds — including a replacement source for an accepted existing-image entry), place it in the resolved PRD folder's `Doc screenshots/` subfolder — the one Phase 1 defaults `<screenshot_staging_dir>` to — where source 3's scan of `<project_dir>` finds it. **Never in the folder's `attachments/`**, which holds only the text and markdown sources a run vendored (`workflows-core:addressing` §2, *Reserved subdirectory names*); an image found there is still read, as source 2, and left where it is. There is one home for a feature's new images, and it is a subfolder of the folder the run already resolved.
 
@@ -1448,7 +1482,7 @@ No external CLI calls, and nothing is pushed or sent: step 1's reads of the remo
 
 The writing is delegated to the **`doc-writer`** subagent (pinned to the §2 Opus reasoning chain — see `workflows-core:model-routing/classification` §9.2). The orchestrator prepares a structured handoff and dispatches; it does not write pages itself.
 
-1. **Write the handoff file.** Create a temp file (`command mktemp`, e.g. `$(command mktemp -t dw-<KEY>-XXXXXX)` — never the specs tree, never the docs repo) containing the `doc-writer` input contract: `folder_read`, `diff_summaries`, `write_targets`, `doc_planner_checklist` (+ gap dispositions), `repo_authoring_guidance` (the planner's extracted repo-specific rules), `component_patterns` (the planner's recurring content-shape → dominant-component evidence, per `workflows-core:doc-structure-conventions` §3 — like `repo_authoring_guidance`, a top-level sibling of the planner's `checklist:`, so it must be carried explicitly; `[]` when the sibling sample showed no established pattern), `discrepancy_decisions` (Phase 5.8), `recorded_decisions` (Phase 5.8 step 0 — each decision taken from a conformance record, by `claim_number`, which writes no gap entry; `[]` where none was), `cdn_handoff_decision` + `cdn_urls` + `screenshot_staging_dir` + `screenshots` + `existing_image_decisions` (Phase 5.6 / 6.1), `image_folders` (Phase 5.6 — each folder it handed the images program, `specs_dir`, `<project_dir>` and the PRD folder's `attachments/`, as it handed them; `[]` where it handed none), `profile`, `docs_repo_path`, and `bug_report_destination`. Record its absolute path.
+1. **Write the handoff file.** Create a temp file (`command mktemp`, e.g. `$(command mktemp -t dw-<KEY>-XXXXXX)` — never the specs tree, never the docs repo) containing the `doc-writer` input contract: `folder_read`, `diff_summaries`, `write_targets`, `doc_planner_checklist` (+ gap dispositions), `repo_authoring_guidance` (the planner's extracted repo-specific rules), `component_patterns` (the planner's recurring content-shape → dominant-component evidence, per `workflows-core:doc-structure-conventions` §3 — like `repo_authoring_guidance`, a top-level sibling of the planner's `checklist:`, so it must be carried explicitly; `[]` when the sibling sample showed no established pattern), `discrepancy_decisions` (Phase 5.8), `recorded_decisions` (Phase 5.8 step 0 — each decision taken from a conformance record, by `claim_number`, which writes no gap entry; `[]` where none was), `cdn_handoff_decision` + `cdn_urls` + `screenshot_staging_dir` + `screenshots` + `existing_image_decisions` (Phase 5.6 / 6.1), `image_folders` (Phase 5.6 — the folders the run reads images from, `specs_dir`, `<project_dir>` and the PRD folder's `attachments/`, each where the run has one, as it hands them to the images program as `--tree` folders, whether or not a call walked them; `[]` where it has none), `profile`, `docs_repo_path`, and `bug_report_destination`. Record its absolute path.
 
 2. **Dispatch the writer:**
 
