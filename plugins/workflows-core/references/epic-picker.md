@@ -5,7 +5,7 @@ an Epic folder. Extracted from the retired tracker-input front-end, which owned 
 front-end happened to be where key classification lived; nothing about the pattern was ever
 tracker-specific.
 
-**Consumed for the Epic pick itself by** `/specify`, `/design` and `/implement`. **No PRD-level command
+**Consumed for the Epic pick itself by** `/specify`, `/design`, `/implement` and `/dev-workflows:fix`. **No PRD-level command
 makes that pick**: `/epics`, `/document` and `/release-notes` operate on the PRD as a whole and must keep
 working for a PRD with no Epics at all.
 
@@ -27,12 +27,19 @@ not only by the three above.
 Given a resolved `PRD-` folder (`references/addressing.md` §3) and no Epic in the address:
 
 1. **Enumerate the `EPIC-` folders directly under it.** A directory listing — the tree *is* the
-   hierarchy, so there is nothing to read and nothing to import. A command lists only the Epics it
+   hierarchy, so there is nothing to read and nothing to import. **Each name the listing prints is
+   held to `references/addressing.md` §2's class before any command is built from it** — checked as
+   text for a `'`, then with that section's program — and a folder outside it that may be an Epic
+   folder is named by its position, with its remedy, and left out of the picker, as §2's *A folder
+   refused by its name* says, `<P>` the PRD folder's path; the count below is of the folders in the
+   class. A command lists only the Epics it
    can act on where its own rule says so: `/design` those whose `specification.md` is on the default
    branch (in its folder, on a specs tree that is no git repository), counting the rest (`/design`
    Phase 0 step 4), and `/implement` those whose `specification.md` and `design.md` both are (in its
    folder, on a specs tree that is no git repository), counting the rest and naming each with what it needs
-   first (`/implement` Phase 0). The branches below count the Epics the command lists.
+   first (`/implement` Phase 0), and `/dev-workflows:fix` those whose `implementation.md` holds at least one
+   block (`references/implementation-format.md` §1), the only units it fixes (its Phase 0, which also says
+   when it puts one Epic or none to the operator, and stops where none holds one). The branches below count the Epics the command lists.
 2. Branch on how many there are:
 
 - **The address named an `EPIC-` folder** → no picker; proceed for that Epic.
@@ -63,12 +70,13 @@ folder** — never a status somebody declared:
 - **◐ in progress** — a resume file exists but the final artifact does not → selectable as a resume.
 - **● done** — the artifact exists → shown greyed and not default-selectable; selecting it does what
   the command's own ● rule says — `/specify` rewrites the specification behind an archive, and stops on a
-  published one. For `/implement` the artifact is a record — an `implementation.md` holding at least one
+  published one. For `/implement` and `/dev-workflows:fix` the artifact is a record — an `implementation.md` holding at least one
   block, never a file holding only its heading (`references/implementation-format.md` §1).
 
 `/implement` shows ○ and ● alone: it lists only Epics whose `specification.md` and `design.md` are on
 the default branch, and no file in an Epic's folder marks one of its runs under way, so it has no ◐
-(`/implement` Phase 0).
+(`/implement` Phase 0). `/dev-workflows:fix` shows ● alone: it lists only Epics holding an implementation
+record, and recommends none (its Phase 0).
 
 Default cursor on the first actionable row, in-progress before not-started.
 
@@ -76,7 +84,7 @@ Default cursor on the first actionable row, in-progress before not-started.
 
 `AskUserQuestion` renders at most four options (`${CLAUDE_PLUGIN_ROOT}/references/escalation-rules.md`
 §0), and this picker is built from a directory listing — so a PRD with five Epics overflows it, and a
-`/specify` or `/implement` run that appends its own option overflows at four. A picker that is one
+`/specify`, `/implement` or `/dev-workflows:fix` run that appends its own option overflows at four. A picker that is one
 row per Epic is a picker that stops working on a perfectly ordinary PRD, which is why this is part
 of the picker rather than advice beside it.
 
@@ -159,7 +167,7 @@ one-Epic branch above carries, so, where the Epics and that option do not fit in
 option is never the one the **cap** drops: it is the alternative to picking any Epic at all, and a
 picker that hides it to fit forces a choice the command means to leave open. `/implement`
 withholding it is a different thing and not an exception to that — where the PRD folder lacks either
-file on the default branch the slice is a unit its gate would stop on, and on a multi-component PRD the flat file is a requirements source its Epics are built from rather than a unit, so in neither case is there a choice to leave open.
+file on the default branch the slice is a unit its gate would stop on, and on a multi-component PRD the flat file is a requirements source its Epics are built from rather than a unit, so in neither case is there a choice to leave open. `/dev-workflows:fix` appends its PRD-level slice only where the PRD folder's own `implementation.md` holds a block (its Phase 0), counted against the four as `/implement`'s is, and recommends neither it nor any Epic row, every row it lists being ●.
 
 **Reading the artifact rather than a declared status is the point, not an accident of the rewrite.**
 A status is a human's claim about the work and can lag it — which is why the version of this picker
@@ -169,15 +177,15 @@ does not.
 **A command whose done-predicate artifact does not exist yet shows the markers it can support and
 says which it cannot.** Claiming ● on a signal the tree cannot supply is worse than a shorter legend.
 Every consumer's artifact exists today — `/specify`'s `specification.md`, `/design`'s
-`design.md`, `/implement`'s `implementation.md` — and each shows every marker its listing can reach:
-all three for `/specify` and `/design`, and ○ and ● for `/implement`, whose listing leaves no state
-for ◐ to mark (*The marker, and where it comes from*, above). So this is a rule for the next command
+`design.md`, `/implement`'s and `/dev-workflows:fix`'s `implementation.md` — and each shows every marker its listing can reach:
+all three for `/specify` and `/design`, ○ and ● for `/implement`, whose listing leaves no state
+for ◐ to mark, and ● for `/dev-workflows:fix`, whose listing holds only units already built (*The marker, and where it comes from*, above). So this is a rule for the next command
 that adopts the picker, not a live caveat.
 
 ## What the picker does not do
 
 **One Epic per invocation, with no "next Epic?" loop where the command's own work is heavy.**
-`/implement` is explicit about this — code-writing is branchy, so each run targets one Epic. A
+`/implement` and `/dev-workflows:fix` are explicit about this — code-writing is branchy, so each run targets one Epic. A
 lighter command may offer a next-Epic loop; that is the command's call, not this file's.
 
 **It never picks silently.** Auto-selection at one Epic emits a notice; a greyed ● row is selectable

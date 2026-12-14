@@ -3,7 +3,7 @@
 Add the marketplace, then install this plugin:
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install guideline-reviewers@shipwright
 ```
 
@@ -16,7 +16,7 @@ claude plugin update guideline-reviewers@shipwright
 
 **Both steps are needed, and the second is the one that changes what runs.** `marketplace update` refreshes the catalogue — what the marketplace advertises — while an already-installed plugin stays at the version you installed. `claude plugin update` upgrades it, and **requires restarting Claude Code to apply.** The interactive `/plugins` interface does the same with a picker. The first line alone is not enough, and the symptom is quiet — `claude plugins list` keeps reporting the old version while the catalogue advertises the new one.
 
-This plugin is standalone — it depends on no other plugin, consumes no workflow artifact, and produces none. It ships two commands, [`/api-guideline-reviewer`](commands/api-guideline-reviewer.md) and [`/guideline-reviewer`](commands/guideline-reviewer.md); neither needs any configuration before its first run, though `/api-guideline-reviewer`'s bundled Spectral ruleset pins five organization-wide values as placeholders you will want to replace before reviewing a real specification ([Before your first real run](commands/api-guideline-reviewer.md#before-your-first-real-run)). It runs in Claude Code only — no other agent runs it — and `/guideline-reviewer`'s automated checks need `python3` 3.11 on your `PATH`; the repo-root [Prerequisites](https://github.com/ihudak/ai-workflows#prerequisites) list what the rest of the marketplace needs.
+This plugin is standalone — it depends on no other plugin, consumes no workflow artifact, and produces none. It ships two commands, [`/api-guideline-reviewer`](commands/api-guideline-reviewer.md) and [`/guideline-reviewer`](commands/guideline-reviewer.md); neither needs any configuration before its first run, though `/api-guideline-reviewer`'s bundled Spectral ruleset pins five organization-wide values as placeholders you will want to replace before reviewing a real specification ([Before your first real run](commands/api-guideline-reviewer.md#before-your-first-real-run)). It runs in Claude Code only — no other agent runs it — and `/guideline-reviewer`'s automated checks need `python3` 3.11 on your `PATH`; the repo-root [Prerequisites](https://github.com/ihudak/shipwright#prerequisites) list what the rest of the marketplace needs.
 
 ## What you can set on your machine
 
@@ -34,7 +34,7 @@ See [Environment](reference/environment.md) for the exact resolution order, the 
 
 ### Claude Code's skill-listing budget
 
-**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 3,900 characters. Add this top-level key to the settings file:
+**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 4,300 characters. Add this top-level key to the settings file:
 
 ```json
 "skillListingBudgetFraction": 0.025

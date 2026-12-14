@@ -176,15 +176,16 @@ mechanical stands behind this allow-list, which is why it is written out rather 
 
 `commands/brd-package.md`'s plugin-free scan stops on a token of any of these classes, over the
 finished prompt, the finished delivery note and every document in the finished bundle — the only
-exemptions being the customer's own words and naming, which §6.3 defines, and a model id inside a
-prerequisite's package copied in, below:
+exemptions being the customer's own words and naming, and the two readings of a token the scan cannot
+tell from that naming, which §6.3 defines, and a model id inside a prerequisite's package copied in,
+below:
 
 | Class | Examples |
 |---|---|
 | A path rooted at the plugin's install directory | the plugin-root variable, in any form |
-| A reference-file citation | `references/…`, a bare `workflows-core:<name>` loader argument, the `Skill(skill: "workflows-core:reference", …)` call itself, `docs/superpowers/…` |
+| A reference-file citation | `references/…` in every reading §6.3 lists as certain, a bare `workflows-core:<name>` loader argument, the `Skill(skill: "workflows-core:reference", …)` call itself, `docs/superpowers/…` |
 | A numbered cross-reference in this plugin's notation | any `§` |
-| A slash command | `/brd-…`, `/dev-workflows:…`, `/workflows-core:…`, any leading-slash command name |
+| A slash command | `/brd-…`, `/dev-workflows:…`, `/workflows-core:…`, any of the family's command names after a leading slash |
 | An agent, subagent type or skill name | `subagent_type`, any `<plugin>:<name>` prefix (`dev-workflows:`, `workflows-core:`, and any namespace a later split adds), any agent filename |
 | A decision-row reference | `D12`, `D13`, `D18`, `D20`, or any other bare `D<n>` row id |
 | A model id | `claude-opus-5-5`, `claude-sonnet-4-6` — any `claude-<family>-<version>` id, with or without a suffix such as `[1m]` |
@@ -663,6 +664,7 @@ moment it does. Those that exist today:
 | Field | Authority | What that authority defines it to name |
 |---|---|---|
 | `conditional_on: <BRD-KEY>/<decision-id>` | `references/decision-register-format.md` §5 | one specific decision in a named prerequisite's own register |
+| `applied_from: <BRD-KEY>/<decision-id>` | `references/decision-register-format.md` §1 | the one decision of another BRD's register — a sibling slice's under the same parent, or a `depends-on:` BRD's — that a record taken `applied` follows. Its bare form names a decision of the record's own register, which relation 1 resolves as it resolves any bare id |
 | `blocked_on: <BRD-KEY>/<decision-id>` | `references/code-defect-log-format.md` §5 | one specific decision in a named prerequisite's own register — the decision that would settle a `conditional` `[CDF#n]`'s scope question. Its other spelling is prose naming no bracketed identifier, which no relation ever meets |
 | `prerequisite` | `workflows-core:grounding-format` §2, §5 | the prerequisite BRD's decision a `will-change` finding's horizon turns on |
 | `rejected: <SLICE-KEY>/[CD#n]` | `references/coverage-ledger-format.md` §3 | the customer decision that withdrew a requirement, in the named slice's own register. `/brd-reconcile` writes it only onto its own slice's ledger, so in that slice's bundle the key is its own partition's and relation 1 resolves it there (below), as it does `resolved-by: <this slice>/[CD#n]`; the key is carried because the row is also read from other folders (that reference's §6.1 hop, a sibling's interview) |
@@ -818,7 +820,7 @@ package:
   words only, never a `Reopened`, `Reverted`, `Withdrawn` or `Superseded` paragraph among them, which is the
   plugin's (`references/decision-register-format.md` §4) — and its `chosen` where that quotes an
   answer outside the options put — the answer only, not the fixed marker before it
-  (`references/decision-register-format.md` §1).
+  (`references/decision-register-format.md` §1) — and, on a `[CD#n]` taken `contract`, the first two members of its `contract_source`: the document's title as the customer's document gives it, or its file's name as the specs tree holds it, and its version or date, each quoted, never worded. Its third member, the place, is the operator's words and no such span: a hit there is the package's own, as anywhere else in the register, which is why the run that records the answer refuses a place carrying a token of §1.2's classes or a bracketed identifier (`references/decision-register-format.md` §1, §10).
 
 Each table span is read **decoded** (`references/brd-format.md` §2.3): a `\|` or a `<br>` in the
 file is the table's encoding, not the customer's words, so a token is sought, and a span's extent
@@ -831,8 +833,9 @@ stopping outright would make that BRD permanently unpackageable, since the only 
 falsify the record — an edit to an immutable file, a transcription saying something the image does
 not, or a quotation saying something the customer did not. So a relation 1 or relation 3 hit inside
 one is reported, grouped as rule 4 below fixes, and put to the operator on the one question *The
-operator's ruling* below fixes. Outside these spans, the customer-derived locators below and, for a
-model id alone, the naming a grounding block records (after them), every hit stays a hard stop, in
+operator's ruling* below fixes. Outside these spans, the customer-derived locators below, for a model id
+alone the naming a grounding block records (after them), and the uncertain readings after that, every
+hit stays a hard stop, in
 the figures file, the inventory, the ledger and the register as anywhere else: the rest of each is
 the plugin's own writing.
 
@@ -883,7 +886,7 @@ relation 3's (§6.2). Four rules follow, for the plugin-free scan and this check
    *Flow* is three lines, not four reports.
 
 **A model id in the customer's naming a grounding block records reports too — for that class
-alone.** In `grounding/code-grounding.md` and `grounding/design-grounding.md`, a block's `claim`,
+alone, of the readings the scan gives as certain.** In `grounding/code-grounding.md` and `grounding/design-grounding.md`, a block's `claim`,
 which quotes the requirement as the inventory gives it, and a value a field of the block quotes from
 the customer's code, configuration, frames or documents — beside the requirement id, or the path, it
 comes from, or as what a command run against the repository searches for — are the
@@ -895,8 +898,8 @@ renders it from there. **The span is recognised by where the model id sits, neve
 which reads the same in the customer's configuration and in a record of the model a run ran on — so
 the operator's ruling is the guard: a model id there that is not the customer's after all — the
 model a run of the operator's ran on, written into a quoted line — is one the operator holds, and
-removes by hand from the file it came from before the re-run. Every other class's hit in that naming
-stays a hard stop, as `commands/prd-ground.md` reports it, and so does a model id anywhere else in a
+removes by hand from the file it came from before the re-run. Every other certain reading's hit in that
+naming stays a hard stop, as `commands/prd-ground.md` reports it, and so does a model id anywhere else in a
 grounding file — its opening lines, a run's heading, a sentence's own words in a field — which is
 where the plugin's own record of a model sits, and where a writer that quoted the customer's loose
 left it; the stop says how each is repaired (`commands/brd-package.md`, *The plugin-free scan*). A
@@ -905,6 +908,41 @@ prerequisite's package is that phase's rule 7's, whatever span it sits in, this 
 spans above included: named in the run's Final report as left as packaged (§1.2), and never put to
 the ruling below, since that package is never rewritten (§5) and no answer could change it. The
 citation-resolution check never meets one: a model id is no identifier and no filename.
+
+**A token the scan reads as uncertain is put to the operator too, wherever it sits — for two
+shapes.** `scripts/bundle-scan.py tokens` reads a leading-slash name as uncertain where it is one of the
+family's one-word commands, `/ready` — any other leading-slash name, `/health` or `/login`, is no hit
+at all, and a family command namespaced or hyphenated is certain. It reads a `references/` as
+uncertain after any path segment but a family plugin's directory — or a version folder under one,
+the installed layout `<plugin>/<version>/references/` — whatever follows it, since a plugin
+citation never carries another segment there; and, with no segment before it — a `./` or `../`
+reading as none — where what follows names no family reference exactly — a file's path, extension
+included; a file's path with its extension dropped, where what follows carries no extension or a
+markdown one; or a directory's path — and either heads a path to a file of another extension, or
+sits in a grounding file's evidence path — a `path:` value, or an entry written as a bare
+`file:line`, under a finding's `evidence:`, a compact list's entries at the key's own indent among
+them — which names a file of the customer's repository. Those are the shapes the customer's
+own code takes: a route it serves that bears one of the family's command names, and a directory of
+it called `references` — `src/main/resources/references/Billing.java`, or `references/api-spec.md` in
+an evidence entry's `path`, or one whose rest only collides with a family name, `docs/references/terminology.md`
+or `references/accessibility.json`, which `workflows-core:grounding-format` §2.3 keeps as written. The token cannot tell either from the plugin's
+own vocabulary, and a stop on one could be repaired only by rewriting a route or a path a finding quotes from the customer's
+repository, which would falsify the record. So such a hit is reported, grouped as rule 4 fixes, and
+put to the operator on the question below, in any span and any file — save one whose line uses it as
+the family's own, a command named as one in a sentence the package wrote (`run /specify next`) or a
+pointer into the plugin's files, which stops as a certain reading does (`commands/brd-package.md`,
+*The plugin-free scan*). Where the line does not settle whose it is, the guard is the operator's
+ruling, as for a model id: one that is the plugin's own after all is one the operator holds, and
+removes by hand from the file it came from before the re-run. **Every reading the scan gives as certain stays a stop**: a family command namespaced or
+hyphenated; a `references/` that follows a family plugin's directory, or a version folder under one in the
+installed layout `<plugin>/<version>/references/`; one with no segment before it — a `./` or
+`../` reading as none — whose rest names a family reference exactly as above, `references/brd-format`
+or a family directory's path with or without its trailing `/`, an anchor or a link's title never
+part of it; and, outside an evidence path, one with no segment before it whose rest carries no
+extension or a markdown one, or stands alone — `references/<name>.md`, `references/<name>`,
+`references/` — its case aside; the plugin root,
+`docs/superpowers/` and a `Skill(` call. An agent's bare name, which the scan also reads as uncertain, is not this paragraph's: it is a
+hit only where it names an agent (`commands/brd-package.md`, *The plugin-free scan*).
 
 **The operator's ruling — one question per pass, never one per hit.** A pass that reports a hit this
 section covers — the plugin-free scan over the prompt, over the delivery note or over the finished
@@ -919,11 +957,11 @@ choices: ["Ship it — these are the customer's own words and naming, left exact
 ```
 
 The recommendation stands because every hit reported here is, by the definitions above, a token the
-customer wrote, and its only repair would falsify the record — save the guard case above, a model id
-in a grounding block's naming that records what the operator's tooling ran on, which the operator
-holds and removes by hand. *Ship it* continues the run. *Hold the package* stops it:
+customer wrote, and its only repair would falsify the record — save the two guard cases above, a model
+id in a grounding block's naming that records what the operator's tooling ran on, and an uncertain
+reading that is the plugin's own after all, each of which the operator holds and removes by hand. *Ship it* continues the run. *Hold the package* stops it:
 
-`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id that records what your own tooling ran on, and is never edited here: take it up with the customer, then re-run. Such a model id is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run.`
+`BRD_PACKAGE_CUSTOMER_CONTENT_HELD: you held <BRD-KEY>'s package over <n> hit(s) inside the customer's own words or naming — nothing was handed off. What the report names is the customer's, save a model id that records what your own tooling ran on, or a leading-slash name or a references/ path that a sentence of the package wrote, and is never edited here: take it up with the customer, then re-run. Such a model id or name is yours: remove it by hand from the file it came from, commit the edit to the specs repository's default branch, and re-run.`
 
 A free-text answer is read onto one of the two, or the question is asked again; it never becomes a
 third outcome. **A hit an earlier ruling in this run already covered is listed under that ruling and
@@ -1139,6 +1177,10 @@ because that is a read failure wearing the shape of a discrepancy.
   the closed list §7.1 opens with and does not name it, so a row left off that list, or named there
   that the ledger does not put out of scope, is review's to catch — as is a wrong id there, since
   §6's relation 1 discharges a qualified one rather than resolving it.
+- **The what-could-still-move part's list of positions that follow another BRD's decision**
+  (`commands/brd-package.md`'s part 8). It names records from the register the bundle carries, by
+  their `applied_from`, but relation 1's closed scope does not name it, so a position left off it,
+  or named there without such an `applied_from`, is review's to catch.
 - **A record a list mentions in an item's text rather than opening an item with.** Relation 1 reads
   members off item openers (§7.1), so a sentence inside an item that presents another record as
   listed — a withdrawn one among them — is not compared; review reads for it.

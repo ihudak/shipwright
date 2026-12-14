@@ -32,7 +32,8 @@ questions it held, are what this command gates on and packages.
   admissible as the value, so a slice depending on a source-owning BRD and a slice depending on a
   sibling express identically; the declarer is always the slice being packaged. Each resolved prerequisite's own files are copied into the bundle and marked *not
   for re-review*, and each one whose decisions are not yet customer-reviewed is named to the
-  customer under *what could still move*.
+  customer under *what could still move* — the test read off its register as the default branch
+  holds it, so a customer decision only your working tree holds does not count.
 
 There is **no `--no-docs` flag**, because this command does no documentation grounding at all — see
 [What it does not do](#what-it-does-not-do).
@@ -109,8 +110,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   on that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or
   switch to the default branch, where it does not. Where the `brd/` branch this run's handoff would
   reuse is open and has changed something under that folder, it asks first whether to switch to
-  that branch and continue there, or stop until its pull request is merged, or closed and the
-  branch deleted.
+  that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **No torn write in the folder.** An item stamped with a round whose `interview/round-<N>.md` does
   not exist or does not name it — what a [`/brd-interview`](brd-interview.md) run left when it
   stopped before writing that record — counts for nothing, and the bundle
@@ -124,16 +124,15 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   register — never lands a torn write first.
 - **`/brd-interview`'s register already merged to the specs repo's default branch.**
   `require-on-main` runs against `decisions.md` before any content is read; an unmerged pull
-  request stops the run naming the branch/PR state. Where the gate reports the register is on no ref
-  at all, the run **splits a state the gate cannot**, as [`/brd-reconcile`](brd-reconcile.md) does for
-  a file that is on no branch at all: no `decisions.md` in the folder means no interview has written one
+  request stops the run naming the branch/PR state. Where the gate reports the register is on no branch this plugin hands off, the run **splits a state the gate cannot**, as [`/brd-reconcile`](brd-reconcile.md) does for
+  a file that is on no branch this plugin hands off: no `decisions.md` in the folder means no interview has written one
   (`BRD_PACKAGE_NEEDS_INTERVIEW`, run [`/brd-interview`](brd-interview.md)). That run writes it for
   a BRD never interviewed, and for one whose rounds left none —
   resuming a round still open, or on its no-new-round path where every round is closed; for a BRD
   whose every row is delegated it stops instead, since that BRD kept nothing to package. A
   register in the folder means the run that wrote it — the interview, ordinarily, or
   [`/create-prd`](create-prd.md) or [`/brd-reconcile`](brd-reconcile.md) where either created it —
-  had its handoff declined (`BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`, land the files that are already
+  never handed it off, its handoff declined, say (`BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`, land the files that are already
   on disk: the stop prints the git commands that land the register and the round records and, where they are in the folder and not yet landed, the question set and the code-defect log — on a
   new `brd/` branch where none of them that the default branch lacks is committed; where they are committed, on a branch of your
   own or on your local default branch — any of them that branch does not hold committed onto it
@@ -156,7 +155,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder.** The bundle ships both whole, and the register being merged says nothing about either: a
   handoff declined and landed in part, or a later interview run that lands the register without a
   question set an earlier run left, merges `decisions.md` alone. Each is gated with
-  `require-on-main`, and one in the folder and on no ref stops the run with
+  `require-on-main`, and one in the folder and on no branch this plugin hands off stops the run with
   `BRD_PACKAGE_SHIPPED_NOT_HANDED_OFF`, whose commands land those files as
   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`'s land the register, in the same two forms. A file absent from the folder is not gated: a slice whose
   rounds held no `[C]` has no question set, and one whose decisions turned on no code defect has no
@@ -165,7 +164,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   BRD has are the distinct `round` values `decisions.md` records, together with the round of every
   held `[C]` question in **interview/customer-questions.md** — a round of held `[C]` questions puts
   no record in the register — and each one's **interview/round-`<N>`.md** is gated with
-  `require-on-main`; any on no ref stop the run together with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`,
+  `require-on-main`; any on no branch this plugin hands off stop the run together with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`,
   whose commands land those records as `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`'s land the register,
   in the same two forms —
   save a round whose record is on no branch the gate reads and not in the folder either, which only
@@ -175,7 +174,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   of your own, that branch to land. The
   set is derived from those two sources rather than from the **interview/** listing, which is what
   makes a partial merge visible — enumerating the directory finds the rounds that landed and never
-  learns a third was owed.
+  learns a third was owed. A round record outside that set, which no gate covers, is read only as
+  the default branch holds it, with a `Landed copy:` line for one your working tree holds alone or
+  differently; on a specs tree that is no git repository the folder's own records are read.
 - **No code-defect flag shipped unasked.** Where the folder holds **code-defect-log.md**, any
   [`/brd-reconcile`](brd-reconcile.md) record, of any date, of a slice under the parent or of a
   slice under another parent that this slice's `depends-on:` names — read as it
@@ -188,15 +189,28 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   stops with `BRD_PACKAGE_RECONCILIATION_UNREADABLE`. The round record whose answer clears a flag,
   unlike the reconciliation records, is gated on the default branch: a round that only answered flags
   is named by no register record and no held question, so this gate checks it itself, and one on no
-  ref stops with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`, whose commands land it as
+  branch this plugin hands off stops with `BRD_PACKAGE_ROUNDS_NOT_ON_MAIN`, whose commands land it as
   `BRD_PACKAGE_REGISTER_NOT_HANDED_OFF`'s land the register, in the same two forms.
-- **An interview that happened at all.** A BRD whose **interview/** holds no round record stops
+- **An interview that happened at all.** A BRD whose **interview/** holds no round record on the
+  specs repo's default branch — the only round records a package reads — stops
   with `BRD_PACKAGE_NOT_INTERVIEWED`, naming `/brd-interview`, whatever its register holds — an open
   `[AS#n]` that [`/create-prd`](create-prd.md) wrote included — rather than being reported as a
-  finished state it never reached.
+  finished state it never reached. Where the folder holds round records the default branch does not,
+  the BRD has been interviewed and its record has not landed, so the run stops instead with
+  `BRD_PACKAGE_ROUNDS_NOT_LANDED`, naming each such record, where it stands — uncommitted, or on
+  which branch — and the commands that land it, never a re-run of `/brd-interview`, which asking no
+  new round would land none of them. On a specs tree that is no git repository the folder's
+  own `interview/` is tested.
 - **Every interview question settled, or held for the customer.** Any question still *deferred*,
-  *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — see
-  [Gates](#gates) for why *held for the customer* is the one holding state this command admits.
+  *needs grounding* or *untagged* stops with `BRD_PACKAGE_ROUND_UNSETTLED` — save a delivery-team
+  `[V]` deferred only on questions held for the customer, which is admitted, never sent to the
+  customer, and named in the run's final report as waiting on their answers. The stop names
+  `/brd-interview <BRD-KEY> --round <N>` for each round holding such a question, lowest first, so
+  you see which run settles which round; a bare `/brd-interview` reaches the same rounds, one a run
+  and lowest first, passing over a round that holds only questions waiting on the customer, but may
+  first work a lower round owed a requirement-defect question, which this check does not read — see
+  [Gates](#gates) for why *held for the customer* is the one holding state this command admits,
+  with a `[V]` whose deferral waits on such questions alone.
 - **Something for the customer to decide.** No `[C]` question, no open `[AS#n]` and no `[VD#n]` at
   all stops with `BRD_PACKAGE_NOTHING_TO_REVIEW`: every question the rounds asked was settled from
   verified findings, so there is nothing in them to ask a customer. Whether that leaves the BRD
@@ -213,8 +227,8 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   clean by `/prd-ground`; the repo→SHA table is read from that run's `baselines.md`, and the three
   pin-verification commands are handed to the customer's reviewer to run rather than re-run here.
 - **`python3`** — for one bundled script, standard library only: `scripts/bundle-scan.py`, which runs
-  the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8. Without it none of the three runs, and the run stops
-  rather than read no output as a clean scan.
+  the plugin-free scan in Phases 6, 7 and 8 and the citation-resolution and set-resolution checks in Phase 8, and makes and names the bundle's copies in Phase 8 and lists its files for the handoff. Without it the run stops at its start, having written
+  nothing, before any of the three checks.
 
 ## What it produces
 
@@ -247,14 +261,23 @@ the transcription covers — one the latest intake did not capture only where a 
 anchors on it; and the manifest, which maps each captured file's path — the form a transcription,
 an anchor or a question names it by — to its bundled filename. The customer's own files go in byte
 for byte, unrendered. A document reaches the bundle only where a part of the prompt sends the
-reviewer to it — everything else in the folder is a working record and stays.
+reviewer to it — everything else in the folder is a working record and stays. The inventory, the
+coverage ledger, the three grounding files and the parent's defect log, which no gate of the run
+covers, are read and shipped as the default branch holds them: one the default branch does not hold is left out, and one whose
+working copy differs ships the default branch's copy, each named in a `Landed copy:` line; with
+neither grounding file on the default branch the run stops with `BRD_PACKAGE_GROUNDING_NOT_LANDED`,
+naming each grounding file your folder holds, its state — uncommitted, committed on a branch, or on a
+branch with a pull request open — and the commands that land it, or, where it holds none,
+`/prd-ground` as the run that writes them.
+On a specs tree that is no git repository there is no default branch, and the folder's own files
+are read and shipped, with no line and no stop.
 
 Behind a consent choice, these are committed, pushed, and a pull request opened against the specs
 repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix. The committed bundle
 serves both delivery routes, and the run settles which one at the delivery note — which is why the
 consent is asked there rather than at the handoff phase that acts on it: the note is one of the
 files the handoff commits, so its route cannot wait on the handoff's outcome. Where the specs repo
-passes the gate `handoff-to-main` opens with (an existing git repository whose `.git` is writable, on no detached HEAD and no branch whose name it will not write into a command, and a `$SPECS_PATH` the run has not found misplaced), has an `origin` remote to push to, and
+passes the gate `handoff-to-main` opens with (an existing git repository whose `.git` is writable, on no detached HEAD and no branch whose name it will not write into a command, and a `$SPECS_PATH` the run has not found misplaced), has an `origin` remote to push to — one the handoff's probe could reach, where the run's start could not fetch from it — and
 the operator consents, the run asks, recommending that
 the customer pull the bundle; where any of the three fails — declining the handoff among them, which
 declines only the handoff and ends nothing else — nothing this run does puts the bundle where a
@@ -281,8 +304,8 @@ Assembled from the package, never hand-written, in a fixed order that is not re-
 | 4 | Code baselines and the verification procedure | `baselines.md`, with the three pin commands written out |
 | 5 | The single most important claim to verify first | the finding the most decisions rest on, else the most-relied-on open assumption, else the finding the most held `[C]` questions bear on — or a statement that none rests on one |
 | 6 | Review scope | the ledger's dispositions — the rows this slice answers for, each orphan row (a claim the parent withdrew) as another BRD's, `<PARENT-KEY> [BR#n]`, not for review — plus every `in-scope` `[CDF#n]` |
-| 7 | The decisions the customer must make | the `[C]` question set, every open `[AS#n]`, every escalated `[SR#n]` |
-| 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, and every `conditional` `[CDF#n]` |
+| 7 | The decisions the customer must make | the rules for putting the questions; the `[C]` question set — strategic questions first, then proposals as a table, then the rest; every open `[AS#n]`; every escalated `[SR#n]` |
+| 8 | What could still move | prerequisites not yet customer-reviewed, every live `conditional_on` position and open `conditional_on` assumption, every position applied from another BRD's decision, every `conditional` `[CDF#n]` |
 | 9 | Where to attack us hardest | every open `[AS#n]`, and every `accepted-risk` `[SR#n]` |
 | 10 | The required output file, its exact name, and the inlined schema | the one-new-file rule, the `Package reviewed` line section 1 repeats, and the rendered schema |
 | 11 | What this session cannot settle | the ledger, the prerequisites, the review's own limits, and every `out-of-scope` `[CDF#n]` |
@@ -299,6 +322,36 @@ decide it — an assumption corrected while it is still an assumption is the che
 whole loop. Part 9 invites them to attack it. Removing either copy as redundant always loses the
 attack.
 
+**Part 7 opens with the rules for putting the questions, and puts the strategic questions first.**
+The customer's agent has nothing installed, so the rules your own sittings follow reach it as plain
+text: part 7 opens with the customer block of the `question-budget` reference (shipped in
+`workflows-core`), copied word for word — sittings of at most 25 questions, strategic questions
+first, each answer to a question applied forward to the questions it decides and recorded in the
+review's decision log as applied from the question whose answer it follows — never an answer to an
+assumption or a finding, whose bearing is asked about — the applied answers shown at the end of
+each sitting, and proposed answers to the questions that are not strategic, and confirmed
+requirement readings, put as tables. Then come the
+held `[C]` questions, each headed `Question <round>/<position>`, the address the review's decision
+log cites, under three sub-headings: the strategic questions, each with why it is asked, the
+questions its answer settles and the answer your team proposes; then the questions carrying a
+proposed answer, as one table to confirm or correct; then the rest. A question's proposal is read
+from its round's record, so one your answer made for a question an earlier package already carried
+— whose entry is never edited — reaches the customer in the next package. A proposal is shown only
+while the decision it follows reads decided and the interview has not withdrawn it: one whose
+decision was reopened, superseded or withdrawn since, or cannot be read, is left out, and one the
+interview marked `Proposal withdrawn` — because one of your answers re-decided its decision and
+proposed nothing again — is not shown either. Nor is one following a sibling's or a prerequisite's
+decision that was ever reopened: that slice's own interview may have re-decided it in place, which
+writes nothing into this slice, so the package leaves the proposal out whenever that decision
+carries a `Reopened` paragraph, even where your team proposed it again since. The question is then put without it, or, on a
+strategic question, with the answer its plan recommended; the final report names each, and where
+the bundled question set still shows the proposal, the prompt says it is withdrawn, and that the
+prompt governs wherever the two differ.
+
+**Part 8 also names every position applied from another BRD's decision** — a sibling slice's or a
+prerequisite's — because it moves if that decision moves. The customer is told so and asked for no
+mark on it.
+
 ## Gates
 
 - **Phase 0 — the root refusal, tested the moment the folder resolves.** A resolved `BRD-` root
@@ -307,10 +360,18 @@ attack.
   other gate runs.
 - **Phase 0 — the register merged, the rounds settled, something to review.** All three run before
   anything else is read. The rounds gate admits exactly one holding state, *held for the customer*,
-  and refuses the other three. That reading is forced: a round holding a `[C]` stays open **until the
+  and refuses the other three — save a `[V]` deferred only on questions held for the customer,
+  whose round record names them on a `- **Blocked-on:**` line under its deferral. That reading is
+  forced: a round holding a `[C]` stays open **until the
   answer comes back through the package**, or the question stops applying, and the package is what this command builds, so requiring
-  every round to be closed would deadlock the route. The other three holding states each name work
-  that is still the delivery team's.
+  every round to be closed would deadlock the route — and a `[V]` waiting only on those answers
+  would deadlock it the same way, so it is admitted too, goes to the customer in no form, and is
+  named in the final report; [`/brd-interview`](brd-interview.md) puts it again once the answers are
+  recorded. Two other ways out of a held `[C]` open no way around that. The interview's re-tag of it to `[V]`, where one of
+  your answers shows it was yours to decide all along, before any package carries it, corrects a
+  mis-tag and never closes a genuine customer question; and [`/brd-reconcile --contract`](brd-reconcile.md#an-answer-already-given-in-a-contract-document) closes only a question the customer has already answered in a contract document, so a question no such document answers still waits on the package. A `[V]`
+  deferred on a question since re-tagged waits on you for that one, not the customer: it is admitted
+  only while every question its line names is still held for the customer. The other three holding states each name work that is still the delivery team's.
 - **Phase 0 — a dated bundle is never rewritten.** A `bundle-<date>/` that already exists stops the
   run with `BRD_PACKAGE_BUNDLE_EXISTS`. Rewriting it destroys the only evidence of what the reviewer
   of that date was looking at, and the command cannot tell whether the existing directory was already
@@ -323,6 +384,22 @@ attack.
   once its last check passes, so a build that stops leaves no directory for this gate to refuse. The next run that day overwrites a stopped
   run's files whole, never reads its self-review as a prior review, and says the disposition walk
   starts again.
+- **Phase 0 — the customer block.** Part 7 opens with the `question-budget` reference's customer
+  block, read in Phase 0 from between its two markers and from nowhere else in that reference, and
+  the run stops there, before the self-review, with `BRD_PACKAGE_CUSTOMER_BLOCK_MISSING` where the
+  reference no longer carries both — most likely a `workflows-core` older than this plugin needs:
+  update it, restart, and re-run. Rules written from memory would put the customer's questions by
+  rules nothing verified. The prompt's plugin-free scan reads the copied block as it reads the rest.
+- **Phase 0 and Phase 6 — a proposal whose decision no longer stands.** Phase 0 reads the decision
+  each proposal follows — in this slice's register, or in a sibling's or prerequisite's, resolved
+  by its key there and read as the default branch holds it, with a `Landed copy:` line where your
+  working copy differs or the default branch holds none, so a key naming more than one folder, or a folder named outside the allowed
+  characters, stops the run before the self-review, while one naming no folder only leaves that
+  decision unread — and Phase 6 shows a proposal only where that decision reads decided and no
+  withdrawal line follows it, and, for a sibling's or prerequisite's decision, only where it
+  carries no `Reopened` paragraph. One left out is not a stop: the question is put without it, and
+  the final report names it with the status its decision reads, the `Reopened` paragraph, why that
+  decision could not be read, or its withdrawal.
 - **Phase 4 — the disposition gate.** No bundle is built while any `[SR#n]` is undisposed. The gate
   is keyed on **every finding carrying a non-`undisposed` value**, and on nothing else: the reviewer
   agent returns no severity and no PASS/BLOCK verdict by design, so the disposition is the only gate
@@ -379,6 +456,22 @@ attack.
   `[BR#n]`, because the prompt is a bundle document and the citation-resolution check would resolve
   an example number against this package's own records — to a requirement or finding nobody meant,
   or to nothing.
+- **Phase 8 — the copies, made by the script.** Every file the bundle carries byte for byte — the
+  customer's captured files, the frames its documents reference and each prerequisite's own files —
+  is listed, named and copied by `scripts/bundle-scan.py place`, and Phase 6 reads the same names
+  from it before writing the prompt, so no file's name is ever typed into a shell command: a name
+  holding a space, `$(`, a backtick, a quote or a leading `-` is copied, staged and committed as it
+  stands. Every copy and every name is decided before anything is copied, so the names the prompt
+  carries are the ones the bundle gets. Among the captured files, a name that is not a printable
+  value — one holding a control character such as a line feed — a symbolic link, an entry that is
+  neither a file nor a folder (a FIFO, a socket), a file that cannot be read and a folder that cannot
+  be listed or entered stop the run with `BRD_PACKAGE_NAME_REFUSED`, naming each by its position in
+  its folder, since the manifest could not name it — or naming the folder, where `brd/source-external/`
+  is itself a symbolic link or a folder cannot be entered — and saying how to remove it by hand,
+  with git commands that match each folder as the literal path it is: nothing
+  under the capture is ever removed by a command, `/brd-intake`'s re-runs included. Names that differ
+  only in case or Unicode normalisation are told apart as two, as a filesystem that folds them would
+  open them as one.
 - **Phases 6, 7 and 8 — the plugin-free scan.** Run over the finished prompt, the finished note and
   every bundle document, by `scripts/bundle-scan.py tokens`, so every run finds the same tokens: it
   reports each hit with its file, line and the span its position places it in — a captured file, an
@@ -405,13 +498,26 @@ attack.
   content (their captured files, and the parts of the transcription, the inventory, the coverage
   ledger and the register that quote them) or a locator naming their own files, headings and links,
   in the positions where the bundle-packaging rules recognise one — and a model id in their naming a
-  grounding finding quotes — does not stop the run by itself;
+  grounding finding quotes, and, wherever it sits, a route that bears one of this family's one-word
+  command names, such as a `/ready` route their code serves, or a `references/` path the scanner
+  cannot tell from this family's own: one after a folder of yours, such as
+  `src/main/resources/references/Billing.java`; one heading a file that is neither markdown nor,
+  exactly, one of this family's reference files, such as `references/api.json`; or, in a finding's
+  evidence path, one naming none of this family's reference files or directories exactly, such as
+  `references/api-spec.md` — does not stop the run by itself;
   those rules define these sets once. In that content a section-sign reference or a decision id is the customer's own and the only fix would falsify it, so the
   hit is reported, grouped by file and token with a count, and put to the operator on one question per pass —
   ship it as the customer's own (recommended), or hold the package, which stops with
   `BRD_PACKAGE_CUSTOMER_CONTENT_HELD` and hands nothing off — a model id the report shows there that
-  records what your own tooling ran on is yours: hold the package over it, and remove it by hand from
-  the file it came from before the re-run; a hit an earlier ruling in the run
+  records what your own tooling ran on is yours, and so is such a name or path that a sentence of the
+  package wrote: hold the package over it, and remove it by hand from the file it came from before the
+  re-run. A command of this family's written as one — namespaced, hyphenated like `/brd-split`, or a
+  one-word one a sentence of the package uses as a command, *run /specify next* — a `references/`
+  path naming one of this family's reference files or directories exactly with nothing before it, or
+  after one of this family's plugin folders or a version folder under one, as an installed copy lays
+  them out; a bare `references/<name>.md`, an extension-less
+  `references/<name>` or `references/` alone outside a finding's evidence path; and a path into one of this family's plugins still stop the run;
+  any other leading-slash name, such as a `/health` route, is no hit at all; a hit an earlier ruling in the run
   covered is not asked about again, and the report opens its list of them with a
   `Customer content:` line — or, where the bundle-packaging rules say so, it is no hit at all. The identifiers
   the package's own registers, logs and grounding files mint are **not** in the scan's classes and
@@ -501,7 +607,7 @@ attack.
   empty source side with `BRD_PACKAGE_SET_UNREADABLE`; and a note's commit abbreviated so far that
   it prefixes two different baseline commits with `BRD_PACKAGE_SET_AMBIGUOUS`.
 
-A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that stops — at any gate or check above, on a refusal under *What it needs*, or on an answer that ends the run, such as an aborted disposition walk — still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer. What it wrote before the stop, the self-review and the dispositions among it, stays in the folder uncommitted: only the handoff commits the package. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff at the delivery note is not a stop: the run goes on and the note takes the archive route. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## What it does not do
 
@@ -515,12 +621,14 @@ A run that stops — at any gate or check above, on a refusal under *What it nee
   note is printed for pasting. Delivery is the operator's.
 - **It writes no `[CD#n]`, and it ingests no returned review.**
   [`/brd-reconcile`](brd-reconcile.md) is what turns a returned answer into a confirmed customer
-  decision, so the round holding each `[C]` stays open until that run records it, or finds its
-  question has stopped applying.
+  decision, so the round holding each `[C]` this package carries stays open until that run records
+  it, or finds its question has stopped applying — or records, with `--contract`, an answer the customer already gave in a contract document; once a package has carried a question, no later
+  interview answer re-tags it.
 - **It changes no ledger disposition.** The final report's ledger line reports where allocation
   stands; allocation itself is `/brd-split`'s walk. Two other runs may move a row afterwards, and
   neither is this one: [`/brd-reconcile`](brd-reconcile.md) freezes a customer decision that settles
-  it differently, and a [`/brd-split`](brd-split.md) **re-cut** on the parent re-points a row this
+  it differently, or puts back a row a withdrawal it recorded rejected, once no answer that
+  withdrawal rested on still stands, and a [`/brd-split`](brd-split.md) **re-cut** on the parent re-points a row this
   BRD's own walk sent to `deferred-to: <itself>` onto a sibling that will build it — writing
   `covered-by` on this BRD's row for it. Being interviewed disqualifies a re-cut's *receiver* and
   never its *donor*, so a BRD that has reached this command is an ordinary donor.
@@ -566,5 +674,4 @@ Phase 10 first prints the delivery note in full and, right after it, the deliver
 - [Agents](../reference/agents.md) — `brd-package-reviewer`'s and `impl-maintenance`'s full
   contracts.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping
-  every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.

@@ -1,7 +1,7 @@
 # Session Cost Emission — Shared Reference
 
-Single source of truth for the plugin family's session-cost subsystem. Thirty of
-the thirty-two commands with an §7 row cite this file from their terminal
+Single source of truth for the plugin family's session-cost subsystem. Thirty-three of
+the thirty-five commands with an §7 row cite this file from their terminal
 "Session cost" phase and execute its steps inline through the single `emit-cost`
 entry point (§11). The other two — `/prompt-brainstorm` and `/prompt-grill-me` —
 cede the session before such a phase could run, call `emit-cost` never, and
@@ -52,7 +52,7 @@ worked by 23 teams) and **no dedup / no prose** (pure measurement, append-only).
 No dedup or cross-reference between the three. This subsystem does NOT use the
 `impl-maintenance` agent.
 
-**Cost runs unless the user skipped it.** Unlike feedback (which writes nothing when there is no plugin signal), the cost phase always computes and always advances the checkpoint (§3) — even when it can only report-only — except where §1 finds no transcript holding this run's invocation, which it names in one line and measures nothing, except under `--skip-costs`, where `workflows-core:run-flags` `skip-cost` advances the checkpoint without loading this file and writes no entry, and except where no run started at all — `/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, the one such stop (`workflows-core:specs-repo-git` §4). A silent write with no interaction is the norm; the sole interactive moment is pending reconciliation (§9), and only when pending files exist.
+**Cost runs unless the user skipped it.** Unlike feedback (which writes nothing when there is no plugin signal), the cost phase always computes and always advances the checkpoint (§3) — even when it can only report-only — except where §1 finds no transcript holding this run's invocation, which it names in one line and measures nothing, except under `--skip-costs`, where `workflows-core:run-flags` `skip-cost` advances the checkpoint without loading this file and writes no entry, except on a run resumed through its run folder that finds its cost step begun or made by an earlier session (§11, *Guarded*), and except on a stop `workflows-core:specs-repo-git` §4 names as taking no tail: `/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, the one stop where no run started at all; a start `python3` cannot run; a run whose run folder another session took over; and the others that section names. A silent write with no interaction is the norm; the sole interactive moment is pending reconciliation (§9), and only when pending files exist.
 
 ## 1. Session-artifact resolution
 
@@ -235,9 +235,9 @@ every rate explicitly for that reason; the transcript's `ephemeral_5m` / `epheme
 pricing be exact, and a message without the split prices
 `cache_creation_input_tokens` at the 5m rate.
 
-**Resolution order (first found wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
-a repo-local `cost-prices.yaml` -> the shipped
-`${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`. The shipped rates are the
+**Resolution order (the first that is a readable file wins):** `$DEV_WORKFLOWS_COST_PRICES` (a path) ->
+the shipped `${CLAUDE_PLUGIN_ROOT}/references/cost-prices.yaml`; there is no
+other place, and a `cost-prices.yaml` dropped into a repository is read by nothing. The shipped rates are the
 standard first-party Claude API prices (from Anthropic's pricing page) for every
 model the routing policy can reach — the Opus chain and the Sonnet chain —
 **plus the models no chain names but a session's own model or an `--enforce-model` (or `$WORKFLOWS_ENFORCE_MODEL`) value can be — Opus 4.5, Mythos, Fable and Haiku**; a maintainer refreshes them when
@@ -395,6 +395,7 @@ Fixed per-command labels, with nine inferred exceptions:
 | `/epics` | epic-refinement | pe |
 | `/design` | planning | dev |
 | `/implement` | implementation | dev |
+| `/fix` | implementation | dev |
 | `/ready` | readiness | dev |
 | `/document` | documenting | dev |
 | `/release-notes` | **inferred** | **inferred** |
@@ -422,6 +423,8 @@ Fixed per-command labels, with nine inferred exceptions:
 | `/docs-init` | docs-scaffold | dev |
 | `/docs-audit` | docs-audit | dev |
 | `/docs-write` | documenting | dev |
+| `/docs-verify` | documenting | dev |
+| `/docs-capture` | documenting | dev |
 
 **`/release-notes` inference (PM PRD-run vs. dev documenting-run).** The
 discriminator is the presence of **downstream engineering artifacts** — any
@@ -596,13 +599,13 @@ subdir. Walk top-down; stop at the first tier that applies:
 1. `$SPECS_PATH` writable **and** the PRD dir exists (the folder
    the run's own `resolve-address` found for `<KEY>` (`workflows-core:addressing` §3) — or,
    where the run resolved none, the one `resolve-key <KEY>` returns as `found`, its
-   kind-prefixed name or §5's legacy fallback alike; `absent` or `ambiguous` is no
+   kind-prefixed name or §5's legacy fallback alike; `absent`, `ambiguous` or `misnamed` is no
    match here, never a stop — placed by §4.1: a `PRD-` or `BRD-` folder is
    the PRD dir itself, an `EPIC-` folder's is the folder above it) ->
    `<PRD-dir>/dev-workflows/cost/<sid8>.md`. *[primary]*
 2. `$SPECS_PATH` writable but no PRD dir (or no key resolved) — three branches,
    and the documentation and security branches are tried first:
-   - **The run is `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-brand` on its standalone path, or `/document` in direct mode**, and it resolved the target it writes into (design D19) -> `$SPECS_PATH/documentation/<docs-repo-slug>/dev-workflows/cost/<sid8>.md`, where `<docs-repo-slug>` is the one-segment name `specs-repo-git.md` §2.1 defines for that repo — for direct mode, the write target its own Phase 0 step 3 resolved, which every direct-mode run holds from that step on — cited, never re-derived here, because the staging classifier admits exactly one segment there. **Per docs repo, not one flat bucket**, for the same reason the PRD-directory rung exists for the pipeline: a person documenting two products must still be able to answer what documenting each one cost. The inner `dev-workflows/` names the *family*, not the emitting plugin — `specs-repo-git.md` §2.1 says why — and that section's `<specs-root>/documentation/*/dev-workflows/**` shape is what stages it.
+   - **The run is `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture`, `/docs-brand` on its standalone path, or `/document` in direct mode**, and it resolved the target it writes into (design D19) -> `$SPECS_PATH/documentation/<docs-repo-slug>/dev-workflows/cost/<sid8>.md`, where `<docs-repo-slug>` is the one-segment name `specs-repo-git.md` §2.1 defines for that repo — for direct mode, the write target its own Phase 0 step 3 resolved, which every direct-mode run holds from that step on — cited, never re-derived here, because the staging classifier admits exactly one segment there. **Per docs repo, not one flat bucket**, for the same reason the PRD-directory rung exists for the pipeline: a person documenting two products must still be able to answer what documenting each one cost. The inner `dev-workflows/` names the *family*, not the emitting plugin — `specs-repo-git.md` §2.1 says why — and that section's `<specs-root>/documentation/*/dev-workflows/**` shape is what stages it.
    - **The run is `/security-workflows:scan` with no key** — one addressed by a repository path, whatever its mode. Where it resolved the repository's `<repo-slug>` -> `$SPECS_PATH/security/<repo-slug>/dev-workflows/cost/<sid8>.md`, where `<repo-slug>` is the one-segment name that repository's register lives under (`security-register-format.md` §1), cited, never re-derived here. Where it resolved none — a path that is no repository, or a repository `components.md` §1 derives no slug for, on a run that stops before resolving it — -> **report-only**, as in tier 4: never pending, which such an entry would never leave. **Per code repository, not one flat bucket**, as the documentation branch is per docs repo: a repository scan has no PRD and never will, and the register is the unit a Security Engineer's spend is asked about. The layout below `<repo-slug>/` is the documentation branch's, its inner `dev-workflows/` naming the *family*. It sits beside the register's `runs/` and `scans/`, the only directories `register.py` reads, so the register never sees it, and `specs-repo-git.md` §2.1's `<specs-root>/security/*/{runs/**|scans/**|dev-workflows/**|register.json|register.md}` shape stages it, through its `dev-workflows/**` member. A `/scan` run whose key resolved its folder is tier 1's.
    - **Otherwise** -> **pending** (§9).
 
@@ -615,9 +618,9 @@ subdir. Walk top-down; stop at the first tier that applies:
    will not.
 
    **The documentation branch names the runs it serves rather than testing "did the run resolve a
-   docs repo".** Each of the five works against a target it resolved — a repository,
+   docs repo".** Each of the seven works against a target it resolved — a repository,
    or a path that is not one (`specs-repo-git.md` §2.1 names the runs that meet
-   that case) — and resolves no PRD folder: `/docs-init`, `/docs-audit`, `/docs-write` and a standalone `/docs-brand` never resolve one, and
+   that case) — and resolves no PRD folder: `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture` and a standalone `/docs-brand` never resolve one, and
    `/document` direct mode is the mode with no address, so its key is ordinarily
    `null` — where one does resolve a PRD folder, tier 1 takes it first, as it
    would for any run. `/document` in keyed mode resolves a PRD folder and so is
@@ -646,9 +649,15 @@ $SPECS_PATH/dev-workflows-cost/pending-<date>-<sid8>.md
 
 (same `type: dev-workflows-cost` format; `prd: n/a`).
 
-**`/idea` is not an example of this tier and never reaches it.** The key is a mandatory
-argument — Phase 0 refuses the run without one (`IDEA_NEEDS_KEY`) — so an idea run always
-resolves a folder and always lands on §8 tier 1. What reaches pending is a run that resolved
+**`/idea` reaches this tier only on a stop taken while no folder resolves for its key.** The key is a
+mandatory argument, but a key resolves on §8's ladder only through its folder, and where Phase 0's
+resolution returns `absent` that folder is first created by Phase 4's write. So `IDEA_NEEDS_KEY`,
+taken with no key read, a stop at Phase 0's resolution on any outcome but `found`, and a stop
+before Phase 4's write on a key that resolved `absent` each resolve none, and §8 files each entry
+as it files any run's that resolved none — here, save where §8 reports the entry only. A run that
+wrote `idea.md`, or that stopped once Phase 0 resolved its folder `found`, is §8 tier 1's, save
+where §8 reports the entry only — as it does for a run carrying `specs_git: misrooted`, which
+`/idea` carries for the whole run once set. What reaches pending is a run that resolved
 no folder at all and that neither of §8 tier 2's named branches settles — among them `/feedback` or `/prompt` invoked outside any PRD, `/implement` in
 direct mode, and every `/diagnose-session`, which never resolves one. Derive the set from §8 tier 2's `Otherwise` branch rather than from any list,
 here or elsewhere.
@@ -685,7 +694,7 @@ and acceptable.
 ## 11. Caller contract — `emit-cost`
 
 One entry point, called by the
-thirty commands that measure themselves (§7) and by
+thirty-three commands that measure themselves (§7) and by
 whichever of them replays a §13 record (never by the two that defer — they call
 nothing). Every caller supplies `command`, `phase`, `role` (or the
 `inferred` marker — `/release-notes`, `/frames`, `/conformance`, `/scan`, the four feedback commands and
@@ -695,7 +704,13 @@ and `/prompt-grill-me` through the §13 record a replay reads it from — and `/
 into a docs/code repo or the current working directory, where it is not the specs repository, and NEVER fails the
 run. The cost entry is committed later, once, by the run's terminal
 `commit-artifacts` step (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md`
-§4). Cost runs unless the user skipped it — under `--skip-costs` the calling command runs `workflows-core:run-flags`' `skip-cost` in place of this entry point, and `emit-cost` is never called at all — or no run started (`/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4).
+§4). Cost runs unless the user skipped it — under `--skip-costs` the calling command runs `workflows-core:run-flags`' `skip-cost` in place of this entry point, and `emit-cost` is never called at all — or the run took a stop `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4 names as taking no tail (`/product-workflows:prd-ground`'s `PRD_GROUND_TYPED_ONLY`, where no run started, and a start `python3` cannot run among them), or an earlier session of a run that keeps a run folder already began it (*Guarded*, below).
+
+**Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — `emit-cost` is effect `tail-cost` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`), read before step 1. `done` — run no step below, and return the line fact `tail-cost` holds. `none` — `effect <folder> tail-cost start`; steps 1–8; `fact <folder> tail-cost --set '<step 8's return, or step 1's line where it stops there>'`; `effect <folder> tail-cost done`. `started` — an earlier session began it and never recorded its end, and nothing here is idempotent: the entry is appended, never deduped (§6), and whether that session moved the checkpoint (§3) is unknown, so measuring again could count the same spend twice. Run no step below; return this one line, and record it as fact `tail-cost` before `effect <folder> tail-cost done`:
+
+`NOTE: cost not measured — an earlier session of this run began its cost entry and never recorded its end, and measuring again could count the same spend twice. That entry may be missing. This session's cost checkpoint is not advanced either, so the next command's cost entry in this session also counts this run's spend since the last checkpoint.`
+
+Without a run folder, and on a stop, `emit-cost` runs as below, unguarded: a stopped run keeps its folder, and the session that resumes it measures its own spend at its own end.
 
 Inputs:
 - `command` — the exact slash-command name (e.g. `/implement`,
@@ -905,7 +920,7 @@ exists to catch.
 
 ### 13.3 The replay
 
-`emit-cost` step 2 (§11). **No deferred file ⇒ nothing changes**; the thirty
+`emit-cost` step 2 (§11). **No deferred file ⇒ nothing changes**; the thirty-three
 commands that measure themselves (§7) never take this path.
 
 Otherwise the run passes one `--claim <command>` per deferred record, oldest

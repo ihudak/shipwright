@@ -35,7 +35,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/brd-interview`](commands/brd-interview.md) — tag every open question `[G]`/`[V]`/`[C]` before it is asked, answer the `[G]`s from the findings, and record the delivery team's decisions.
 - [`/brd-package`](commands/brd-package.md) — attack the decided package, then render a plugin-free customer prompt and a de-Obsidianised bundle for a reviewer with nothing installed.
 - [`/brd-proposal`](commands/brd-proposal.md) — roll a BRD container's slice proposals into one programme umbrella: one row per included slice, the cross-slice effort that exists in no slice, and coverage computed from the root ledger.
-- [`/brd-reconcile`](commands/brd-reconcile.md) — freeze the customer's returned answers as `[CD#n]` once an operator confirms each one, then sweep every dependent BRD and every stale cross-reference.
+- [`/brd-reconcile`](commands/brd-reconcile.md) — freeze the customer's returned answers as `[CD#n]` once an operator confirms each one, then sweep every dependent BRD and every stale cross-reference; with `--contract`, record an answer the customer already gave in a contract document, with no package.
 - [`/brd-split`](commands/brd-split.md) — on a root, propose and key slices from a mandatory slicing instruction; on a slice, walk every ledger row to a recorded fate.
 - [`/create-ard`](commands/create-ard.md) — author an Architecture Requirements/Decision Document for a PRD, or for one Epic inside it, grounded on the mounted code.
 - [`/create-prd`](commands/create-prd.md) — turn a refined idea plus a key into a reviewed Product Requirements Document.
@@ -43,7 +43,7 @@ Four pages orient you before you touch a command: [Getting started](getting-star
 - [`/harvest-decisions`](commands/harvest-decisions.md) — harvest every merged ARD's decisions into the team architecture knowledge base `/create-ard`, `/specify` and `/dev-workflows:design` ground on.
 - [`/promote-decisions`](commands/promote-decisions.md) — rank the team's decisions and the ADRs teams depart from, draft the organisation ADRs the architect picks, and record the outcome on the records.
 - [`/idea`](commands/idea.md) — refine a raw prompt or a markdown file — a note, a saved community post, product feedback or an existing PRD — into a one-page idea brief.
-- [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on disk.
+- [`/prd-proposal`](commands/prd-proposal.md) — author an effort proposal for one PRD folder: work packages, hours by package and role, and a range whose width comes from per-package confidence, with every cost driver citing a record on the specs repository's default branch.
 - [`/specify`](commands/specify.md) — author an org-standard specification for one item through a relentless grill.
 - [`/update-prd`](commands/update-prd.md) — refresh an existing Product Requirements Document.
 - [`/update-spec`](commands/update-spec.md) — revise a merged specification in place: what moved upstream, what is wrong, and the notes other commands left, its IDs kept.

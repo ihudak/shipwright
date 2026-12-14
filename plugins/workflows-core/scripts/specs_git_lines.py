@@ -7,11 +7,18 @@ its source, so a reference's wording and the script's cannot drift apart; fill()
 and left_behind() renders addressing §3's left-behind line, whose repeated clause no single template holds. Python
 standard library only; loaded by specs-git.py only for the subcommands that need it.
 
+Each template in TAIL_T is, in the same way, the exact text of one line a tail call prints (specs_git_tail.py), of
+the reference its id's prefix names in TAIL_SOURCES -- save cost.lower-bound, the three lines of that reference's
+fenced block, which the call prints as three; tail_pins() finds each one there, and fill() takes an id TAIL_T holds
+where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
+
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
 
+import unicodedata
 import posixpath
 import re
+import shlex
 
 # specs-repo-git §5's notice blocks, compared line for line with its three fenced blocks.
 G0 = """⚠ SPECS REPO — THIS RUN'S ARTIFACTS WILL NOT BE COMMITTED
@@ -37,7 +44,7 @@ Not done: the preflight did not switch branches, and did not commit or push
           the end of the run — commit-artifacts stages only the §2.1 artifact
           paths.
 Fix:      git -C "<SPECS_PATH>" status
-          git -C "<SPECS_PATH>" add <path list> && git -C "<SPECS_PATH>" commit
+          git -C "<SPECS_PATH>" update-index --add --remove --replace -- <path list> && git -C "<SPECS_PATH>" commit -- <path list>
 If ignored: nothing is lost — your files stay uncommitted, and this run's
           artifacts are committed alongside them. But the preflight ends here
           on EVERY later run too, so the leftover flush and the branch
@@ -74,11 +81,11 @@ T = {
     "g0.unsafe.if_ignored": "the artifacts stay in your working tree, uncommitted and intact; the next run's preflight picks them up once HEAD is on a branch named inside that class — the one Fix creates, or an existing one you rejoin instead with git -C \"<SPECS_PATH>\" switch <branch>",
     # §5's G1 on a branch the run would have left (§4 step 1's landing), and under a run typed mid-run: each replaces
     # the text after its label ("Not done: ", "Fix:      ", "If ignored: ") in G1, rendered on its one line, unwrapped;
-    # <path list> on the Fix line is the plain block's second, shell-quoted one. The landing form's Not done by the
-    # stay's kind (STAY_KINDS, specs-git.py); g1.merged.fix and g1.merged.if_ignored where the stay's merged flag is
-    # set, else the plain Fix and g1.landing.if_ignored. Under a run typed mid-run, whatever the kind: the landing
-    # form's Not done, its third alternative, where the run stayed, else the plain one; an empty Fix;
-    # g1.midrun.if_ignored.
+    # <path list> on the Fix line is the plain block's: shell_paths() for update-index, pathspecs() for commit. The
+    # landing form's Not done by the stay's kind (STAY_KINDS, specs-git.py); g1.merged.fix and g1.merged.if_ignored
+    # where the stay's merged flag is set, else the plain Fix and g1.landing.if_ignored. Under a run typed mid-run,
+    # whatever the kind: the landing form's Not done, its third alternative, where the run stayed, else the plain one;
+    # an empty Fix; g1.midrun.if_ignored.
     "g1.landing.not_done": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts WILL be committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved.",
     "g1.landing.if_ignored": "nothing is lost — your files stay uncommitted, and nothing of this run's is committed with them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     # At the run's end, after a landing that did not land the run's whole change (held -- an index.lock at the
@@ -91,13 +98,32 @@ T = {
     # done in its place, by the same kind; its Fix and If ignored stand (specs-repo-git §5).
     "g1.landing.not_done.landed": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts were committed at the end of the run on <default>, not on <branch>, <which no key of this run names | which is merged into <default> | where <command>'s run in this session was open when this run started>, and your checkout is not moved; the Specs repo: line above this notice names that commit.",
     # The not-committed form (specs-repo-git §5): at the run's end where no stay stands, after a line that committed
-    # none of the run's files (nothing, locked, commit-failed, midrun-kept, no-identity, session-not-run) or the
-    # end.stopped line -- the plain block's Not done and If ignored in their place, the mid-run form's Not done where no
-    # stay stands; Fix stands.
+    # none of the run's files (nothing, locked, in-progress, commit-failed, midrun-kept, no-identity, session-not-run)
+    # or the end.stopped line -- the plain block's Not done and If ignored in their place, the mid-run form's Not done
+    # where no stay stands; Fix stands.
     "g1.not_done.uncommitted": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts were to be committed at the end of the run — commit-artifacts stages only the §2.1 artifact paths; the Specs repo: line above this notice says what came of them.",
     "g1.if_ignored.uncommitted": "nothing is lost — your files stay uncommitted, and the Specs repo: line above this notice says what came of this run's artifacts. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed. A deliverable whose handoff was declined — \"just write the files\" — is the usual cause, and it is a supported state — this is what it costs.",
     "g1.midrun.if_ignored": "nothing is lost — these may be <command>'s files in progress, and nothing is to be run here while that run is open: let it finish, or end it, first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it. Nothing of this run's is committed with them. Until these paths are committed or removed, the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped.",
-    "g1.merged.fix": "git -C \"<SPECS_PATH>\" switch <default> && git -C \"<SPECS_PATH>\" add <path list> && git -C \"<SPECS_PATH>\" commit",
+    "g1.merged.fix": "git -C \"<SPECS_PATH>\" switch <default> && git -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list> && git -C \"<SPECS_PATH>\" commit -- <path list>",
+    # §5: where no listed path is left for the commit -- each is one neither HEAD nor the working tree holds, a staged
+    # file since deleted -- the Fix line in G1's every form but the in-progress and mid-run ones, on its one line; and
+    # where every listed path is a repository of its own inside the specs repository, g1.by-hand.fix in its place.
+    "g1.index-only.fix": "git -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list>",
+    "g1.by-hand.fix": "git -C \"<SPECS_PATH>\" status",
+    # §5: where a listed path is a repository of its own inside the specs repository (status' ?? <dir>/): replaces the
+    # text after "Found:    " in G1, on its one line, <path> each such path, the in-progress form's Found taking
+    # precedence.
+    "g1.embedded.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a git repository of its own stands at <path>[, …], which this notice stages and commits nothing of, since a commit would record only a link to its commit: move it out of the specs repository, or name it in .git/info/exclude, and the preflight stops ending here for it",
+    # §5: where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout
+    # (session-branch.py's _in_progress, its path <path>): each replaces the text after its label ("Found:    ",
+    # "Fix:      ") in G1, whatever form G1 takes, save that the mid-run form's empty Fix stands; <path list> is the Found
+    # line's, as shown_list writes it.
+    "g1.in-progress.found": "<SPECS_PATH> has <N> uncommitted change(s) outside the plugin's artifact area: <path list>; a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress there (<path>), so this notice gives no commit until it is finished: finish it, or abort it, as git status says, and the next run's notice gives the commands for what is left",
+    "g1.in-progress.fix": "git -C \"<SPECS_PATH>\" status",
+    # §5: the in-progress form's Not done and If ignored, in the plain block (each on its one line); a stay's landing
+    # form and the mid-run form replace them as they replace the plain block's.
+    "g1.in-progress.not_done": "the preflight did not switch branches, and did not commit or push these files. Those files are yours, and switching branches would carry them along. This run's own artifacts are committed at the end of the run only where it is finished by then — commit-artifacts stages and commits nothing while one is in progress.",
+    "g1.in-progress.if_ignored": "nothing is lost — your files stay uncommitted, and so do this run's artifacts while it is in progress; the first run after it is finished commits them. But the preflight ends here on EVERY later run too, so the leftover flush and the branch settle (stages 2-3) stay skipped until these paths are committed or removed.",
     # §5 part 3: where refs/heads/<default> names no commit and <default-ref> names one, a Fix line that opens with the
     # switch to <default> -- G2's plain and session-branch-itself forms, g1.merged.fix -- has that switch replaced by
     # this, the rest of the line as it stands; judged each time the block is printed.
@@ -140,8 +166,12 @@ T = {
     # Appended to row.remote-deleted where <branch> is the default branch.
     "row.remote-deleted.default-tail": "; if origin renamed it, git -C \"<SPECS_PATH>\" remote set-head origin --auto names the new one",
     "row.origin-lacks": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin has no <branch>, and this plugin puts a branch of its own there only by handing off its deliverable; the commit stays on local <branch> until a later handoff of <branch> pushes the branch, or you run git -C \"<SPECS_PATH>\" push -u origin <branch>",
-    "row.refused-before": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin refused pushes to <branch> on <date> (<record>), and every commit since stays on local <branch>; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it — git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> — then, standing on <branch>, git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; once origin takes pushes to <branch> again, rm \"<record>\"",
-    "row.push-refused": "Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): a rule there takes no push of <branch>, so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it — git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> — then, standing on <branch>, git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; once origin takes pushes to <branch> again, rm \"<record>\"",
+    "row.refused-before": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: origin refused pushes to <branch> on <date> (<record>), and every commit since stays on local <branch>; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" switch <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already: clear the way, then run git -C \"<SPECS_PATH>\" switch <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch> on its own, not the whole line again; once origin takes pushes to <branch> again, rm \"<record>\"",
+    "row.push-refused": "Specs repo: committed <sha7> (<N> files) on <branch> — push REFUSED by origin (<the reason in parentheses>): a rule there takes no push of <branch>, so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \"<SPECS_PATH>\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \"<SPECS_PATH>\" push -u origin session-files-<YYYY-MM-DD> && git -C \"<SPECS_PATH>\" switch <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>; where git refuses the switch or the reset, a change in the working tree being in its way, the commits are on session-files-<YYYY-MM-DD> already: clear the way, then run git -C \"<SPECS_PATH>\" switch <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch> on its own, not the whole line again; once origin takes pushes to <branch> again, rm \"<record>\"",
+    # Replaces row.push-refused's and row.refused-before's remedy from its first "git -C \"<SPECS_PATH>\" switch <branch>"
+    # through "not the whole line again" where another worktree, <path>, has <branch> checked out and the checkout at
+    # <SPECS_PATH> does not; <path> as shell_path writes it, and never inside the echo's double quotes.
+    "remedy.refused.elsewhere": "{ test \"$(git -C <path> symbolic-ref -q --short HEAD)\" = <branch> || { echo \"<branch> is no longer checked out there, so the line stops here\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \"<SPECS_PATH>\" worktree list names, or, where none has, git -C \"<SPECS_PATH>\" switch <branch> && git -C \"<SPECS_PATH>\" reset --keep origin/<branch>",
     # <sha7> names two commits here: pass a list, the run's commit first.
     "row.scope": "Specs repo: committed <sha7> (<N> files) on <branch> — not pushed: the push would also publish commits that are not this plugin's session-file commits, the oldest <sha7> <subject>, which carries <path>; push <branch> once they are ready to go, and the artifacts go with them",
     # Each replaces "which carries <path>" in row.scope.
@@ -160,6 +190,9 @@ T = {
     "row.failed": "Specs repo: committed <sha7> (<N> files) on <branch> — push FAILED (<reason>); the commit is local and a later run retries it",
     "row.nothing": "Specs repo: no session artifacts to commit",
     "row.locked": "Specs repo: skipped — another session holds the repo (index.lock); the next run picks the artifacts up",
+    # §4 step 3 and §3.4's flush, where a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress
+    # in the checkout (session-branch.py's _in_progress, its marker or unmerged path <path>): nothing staged.
+    "row.in-progress": "Specs repo: NOT COMMITTED — a rebase, merge, cherry-pick or revert, or an unresolved conflict, is in progress in the checkout (<path>), and this plugin stages and commits nothing in it until that is finished; the session files stay in your working tree, and the first run after it is finished commits them",
     "row.commit-failed": "Specs repo: NOT COMMITTED — the commit failed (<the first line of git's error or the hook's output>); the artifacts stay staged, and a later run commits them once git accepts the commit (a merge concluded, a hook satisfied)",
     # Followed by the G0 block.
     "row.blocked": "Specs repo: NOT COMMITTED — see the notice below",
@@ -211,8 +244,9 @@ T = {
     "app.session.conflict-default": "; merging <default> into session/<identity> left <path>[, …] unsettled — settle them in its pull request",
     "app.session.conflict-origin": "; origin's copy of session/<identity>, pushed from another clone, was not merged in: on <path>[, …] one clone changed what the other clone's copy still holds unchanged (an entry edited or removed, the header edited, the file deleted) — make the two copies agree, by making the same change on the clone that still holds it (standing on <default> there; a pending cost file the other relocated is relocated there too, never deleted by hand) or by undoing it on the other; the next run on the clone you changed commits it, and once that is pushed, a later run here merges and pushes",
     "app.session.sync-error": "; the merge of <default> into session/<identity> could not run (<sync.error>), and the next run tries again",
-    # Once for each path unsettled names, then app.session.unsettled.close once after them.
-    "app.session.unsettled": "; <path> and session/<identity>'s version of it each hold a change the other lacks, so it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" show session/<identity>:<path> shows the branch's version",
+    # Once for each path unsettled names, then app.session.unsettled.close once after them; the show's operand is
+    # session/<identity>:<path> as shell_path writes it.
+    "app.session.unsettled": "; <path> and session/<identity>'s version of it each hold a change the other lacks, so it was left out of this commit and is as it was in your working tree — git -C \"<SPECS_PATH>\" show <session/<identity>:<path>, as one shell word> shows the branch's version",
     "app.session.unsettled.close": "; once a copy left out is the branch's version with your own entries added after it, in the line endings your checkout gives the file, the next run commits it, and an edit or removal of an entry the branch your specs checkout stands on holds can then be made again; until then lift will not discard it, so each move of the specs checkout is skipped",
     "app.session.stranded": "; your local <default> still holds <K> commit(s) origin refused, whose files are on session/<identity> now — to drop them, standing on <default>, run python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" lift --branch session/<identity> && git -C \"<SPECS_PATH>\" reset --keep origin/<default> && python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" put-back --branch session/<identity> --default-ref origin/<default>",
     "app.session.unsupported": "; session-branch mode is on for this clone, but this git's merge-tree cannot merge without a checkout (it needs --write-tree and -X), so these files stay on <branch> until git is upgraded",
@@ -224,6 +258,10 @@ T = {
     "app.mode-on.no-identity": "a session branch of your own, once GIT_USER_INITIALS names it",
     # D2: on either decline; <path> is artifacts() of the declared paths git status still lists.
     "app.declined": "; the deliverable at <path> remains uncommitted, as you asked",
+    # Before the line, once for each --declined-from file end could not read; the end goes on without its paths.
+    "end.declined-unreadable": "Specs repo: the declined paths in <file> could not be read (<reason>), so the line below does not name them",
+    # Before the line, once for each member of the stop's tail profile the run made no call for (end --profile, §6), in the profile's order.
+    "end.tail-missing": "NOTE: tail member <member> did not run — the <profile> tail runs it, and this run made no call for it.",
     # §6, after a landing: in this order after the row its commit on <default> takes -- app.landed, app.landed.unlisted
     # where the run's start could not list the uncommitted paths, app.start-dirty-kept where the guard left paths out,
     # the register clause, app.held.stuck where a path was held alone -- then app.declined.
@@ -280,11 +318,12 @@ T = {
     "reason.land.unfinished": "<branch> moved on without the commit this run was making on it when it was cut off, so that commit was dropped unfinished",
 
     # The push-rejected remedies, each replacing remedy.rejected in row.rejected (and its Specs preflight: form):
-    # not-standing on a branch the run is not standing on, checked-out for that reason, session-wrap around
-    # whichever applies in session-branch mode. checkout-moved names none: the line ends at its reason clause.
+    # not-standing on a branch the run is not standing on, checked-out for that reason, its <path> the worktree's as
+    # shell_path writes it, session-wrap around whichever applies in session-branch mode. checkout-moved names none:
+    # the line ends at its reason clause.
     "remedy.rejected": "run git -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin <branch>, then git -C \"<SPECS_PATH>\" push origin <branch>",
     "remedy.not-standing": "run git -C \"<SPECS_PATH>\" switch <branch>, git -C \"<SPECS_PATH>\" pull --rebase --no-autostash origin <branch> and git -C \"<SPECS_PATH>\" push origin <branch>, then switch back to <the branch the run stands on>",
-    "remedy.checked-out": "run git -C \"<path>\" pull --rebase --no-autostash origin <branch>, then git -C \"<path>\" push origin <branch>",
+    "remedy.checked-out": "run git -C <path> pull --rebase --no-autostash origin <branch>, then git -C <path> push origin <branch>",
     "remedy.session-wrap": "run python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" lift --branch session/<identity>, then <the remedy as it reads without this wrapping, from its first git on>, then python3 \"<the script's path>\" --specs \"<SPECS_PATH>\" put-back --branch session/<identity> --default-ref origin/<default>",
 
     # The preflight's own lines (§1 rule 5, §3.1, §3.4, §3.5, §4 step 6, §8).
@@ -292,6 +331,11 @@ T = {
     "pre.below-top": "Specs preflight: SPECS_PATH is <value>, below the top level of its repository (<top>) — a specs tree inside a larger repository is unsupported, because this plugin switches branches and commits in the repository SPECS_PATH belongs to, so this run switches and commits nothing there; set SPECS_PATH to a dedicated specs repository's top level.",
     # <git's first error line> reads text.pull-capped where the cap ended the pull.
     "pre.default-refused": "Specs preflight: origin's default branch has a name holding a character outside letters, digits and . _ / @ + -, or starting with one other than a letter, a digit or _, which this plugin never writes into a command; <default> stands in for it",
+    # §3.2's host-key line, once in the run: <host> and <port> as keyscan_target gives them, [-p <port> ] dropped where
+    # <port> is None, and <known-hosts name> the name known_hosts holds the key under (_host_key_line); each command
+    # in single quotes, so a full stop after it is never copied with it; the unnamed form where it gives no host.
+    "pre.host-key": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match <host>'s key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. To add the key, run 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && ssh-keyscan [-p <port> ]<host> > ~/.ssh/<host>.keyscan && ssh-keygen -lf ~/.ssh/<host>.keyscan', and check that each fingerprint it prints is one published for <host> before you trust it, since a key that changed can mean the connection is being intercepted; then, where known_hosts holds a key for <host> that changed, run 'ssh-keygen -R <known-hosts name>', and run 'cat ~/.ssh/<host>.keyscan >> ~/.ssh/known_hosts'. Where ssh reads this host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
+    "pre.host-key.unnamed": "Specs preflight: the fetch from origin failed host-key verification — ssh could not match its host's key to one this machine's known_hosts holds, so nothing can be fetched from origin or pushed to it here until it can, and this run tests merges against the ref it last fetched. That host is not named here, since origin's URL or ssh's configuration names it by no plain host name: run ssh-keyscan with that host into a file, print the fingerprint of each key it holds with ssh-keygen -lf, and check that each is one published for that host before you trust it; then, where known_hosts holds a key for it that changed, remove that key with ssh-keygen -R, and append the file to ~/.ssh/known_hosts, in a ~/.ssh of mode 700. Where ssh reads that host's keys from elsewhere — a HostKeyAlias or UserKnownHostsFile in its configuration, or an ssh command git runs from core.sshCommand or GIT_SSH_COMMAND — add the key where that setup reads it instead.",
     "pre.pull-failed": "Specs preflight: could not fast-forward <default> (<git's first error line>); the run goes on from it as it stands",
     "pre.leave-failed": "Specs preflight: could not switch from merged <branch> to <default> (<git's first error line>)",
     # In these three, <the first line of its stderr> is the line the entry point's CLI prints on stderr:
@@ -365,12 +409,67 @@ T = {
 ROWS = (
     "pushed-plugin", "pushed-default", "pushed-session", "no-identity", "session-not-run", "not-ours", "no-remote",
     "elsewhere", "remote-deleted", "origin-lacks", "refused-before", "push-refused", "scope", "replayed",
-    "already-there", "moved", "rejected", "failed", "nothing", "locked", "commit-failed", "blocked", "misrooted",
+    "already-there", "moved", "rejected", "failed", "nothing", "locked", "in-progress", "commit-failed", "blocked",
+    "misrooted",
     "superseded", "held", "held-stuck", "midrun-kept", "there", "here", "silent",
 )
 
 BLOCKS = ("g0", "g1", "g2")
 SOURCE_NAMES = {"srg": "specs-repo-git.md", "addressing": "addressing.md", "hygiene": "session-hygiene.md"}
+
+# The lines a tail call prints (specs_git_tail.py), each the exact text of one line of the reference its id's prefix
+# names in TAIL_SOURCES -- cost.lower-bound, of three -- its <…> placeholders and […] segments as that source writes
+# them; tail_pins() finds each one there. A call prints only these and T's env.changed; every other outcome is a field
+# of its JSON.
+TAIL_T = {
+    # feedback-emission §5 and §6 emit-auto: tail feedback's line for an emit-auto call with no entry to write.
+    "fb.no-signal": "no plugin-facing signal — nothing persisted",
+    # feedback-emission §2 tier 2's notice, printed where tail feedback wrote the unfiled file.
+    "fb.unfiled": "unfiled — move under the PRD dir if it belongs to one.",
+    # followup-emission §2's report-only notice where no folder resolved, printed by tail followups with the number of
+    # its items that have none. Its source writes that count as a bare N, which fill_count() renders.
+    "fu.no-folder": "⚠ No resolved folder — N follow-up(s) kept in this report only.",
+    # followup-emission §2's report-only notice under specs_git: misrooted, whether or not a folder resolved, printed by
+    # tail followups with the number of its items; its N rendered by fill_count(), as fu.no-folder's is.
+    "fu.misrooted": "⚠ SPECS_PATH is misplaced, or the run's environment changed (specs_git: misrooted) — N "
+                    "follow-up(s) kept in this report only.",
+    # followup-emission §5's report of a match, printed by tail followups once for each item it skipped as the repeat
+    # of an open line.
+    "fu.skip": "SKIP — already exists",
+    # followup-emission §8 Guarded's outcome for one file written; tail followups prints one line, each file's
+    # rendering joined by "; ", as §8 joins them.
+    "fu.written": "<N> follow-up(s) written to <file>",
+    # cost-emission §1's line where no transcript holds the run's invocation, printed by tail cost with the cwd's slug.
+    "cost.no-transcript": "cost not measured — no transcript under ~/.claude/projects/<cwd-slug>/ holds this run's "
+                          "invocation",
+    # cost-emission §6.1's warning, its three lines as the fenced block writes them; tail cost prints each as a line.
+    "cost.lower-bound": "⚠ Cost estimate is a lower bound — <model-id> is unpriced (<reason>) and\n"
+                        "accounts for the most tokens in this run; its cost is recorded as null and\n"
+                        "excluded from cost_computed_usd. See the maintainer checklist (§12) to price it.",
+    # §6.1's <reason>, the row's note in words, for each note it gives words to: pieces of cost.lower-bound, each put
+    # in its <reason>.
+    "cost.why-model": "absent from cost-prices.yaml",
+    "cost.why-fast": "no fast-mode rates for this model in cost-prices.yaml",
+    "cost.why-geo": "no multiplier for inference_geo <value> in cost-prices.yaml",
+    "cost.why-long": "no prompt-length threshold for this model in cost-prices.yaml",
+    # run-flags §5 step 1's line where no transcript holds the run's invocation, printed by tail skip-cost.
+    "flags.no-transcript": "cost checkpoint not advanced — no transcript holds this run's invocation",
+    # run-flags §5 step 3's line, printed by tail skip-cost once for each deferred record it drops, with the record's
+    # command.
+    "flags.dropped": "cost attribution for <command> dropped (--skip-costs)",
+    # run-flags §5 step 3's line where the deferred file cannot be read or is not cost-emission §13.1's record list,
+    # printed by tail skip-cost once.
+    "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
+    # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
+    # tail resume where SPECS_PATH is unset or not writable, or its write fails.
+    "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
+}
+
+TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
+                "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
+
+# A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
+_BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
 
 
 def source_of(tid):
@@ -382,20 +481,124 @@ def source_of(tid):
     return "srg"
 
 
+def tail_source_of(tid):
+    """The file name of the reference that holds TAIL_T template <tid>, by its id's prefix (TAIL_SOURCES); None where
+    no prefix there begins it."""
+    for prefix, name in TAIL_SOURCES.items():
+        if tid.startswith(prefix):
+            return name
+    return None
+
+
 def count_files(n):
     """specs-repo-git §6's file count, singular at one."""
     n = int(n)
     return "(1 file)" if n == 1 else "(%d files)" % n
 
 
+_UNPRINTABLE_EXTRA = set("\u2028\u2029\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+
+
+def _unprintable(c):
+    """Whether <c> keeps a path from being workflows-core:addressing §3's printable value: a control character (Cc),
+    U+2028 or U+2029, a bidirectional control, or a byte that is not UTF-8 (a surrogate)."""
+    return unicodedata.category(c) in ("Cc", "Cs") or c in _UNPRINTABLE_EXTRA
+
+
+def shown_path(path):
+    """A path as a line may hold it (phase-handoff §2.3): each backslash written as \\\\, a comma followed by a space as
+    \\, (the comma alone escaped), and each character that keeps it from being a printable value written as an escape
+    -- a line feed as \\n, any other as \\u and its four hex digits, a byte that is not UTF-8 as its \\udcXX -- so the
+    path can neither break the line nor show as another: a name holding a backslash and an n shows as \\\\n, never as
+    the \\n of a name holding a line feed, and a list of paths joined by ", " reads one way."""
+    out = []
+    for k, c in enumerate(path):
+        if c == "\\":
+            out.append("\\\\")
+        elif c == "," and path[k + 1:k + 2] == " ":
+            out.append("\\,")
+        elif c == "\n":
+            out.append("\\n")
+        elif _unprintable(c):  # every such character is in the BMP, so four hex digits name it
+            out.append("\\u%04x" % ord(c))
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+class AsIs(str):
+    """Text fill() writes as it stands, never through shown_path: a path value already shown, or shell words."""
+
+
+class Shown(AsIs):
+    """Paths already written as shown_path writes them, joined where a list: artifacts() and shown_list() give one, so
+    fill() never escapes their escapes again."""
+
+
+class ShellWords(AsIs):
+    """Text that is already shell words, each path in it written by shell_path, so every character it holds is
+    printable: fill() writes it as it stands, where shown_path would double its backslashes and name other files."""
+
+
+def shown_list(paths):
+    """<paths> as a line lists them: each written by shown_path, joined by ", ". A Shown."""
+    return Shown(", ".join(shown_path(p) for p in paths))
+
+
+def shell_path(path):
+    """A path as a line pastes it into a command (specs-repo-git §5): shell-quoted where it is a printable value;
+    otherwise in the $'…' quoting bash and zsh read, each character that keeps it from being one written as \\xHH for
+    each byte of its UTF-8 -- or for the byte it stands for, where it stands for a byte that is not UTF-8 -- so the
+    line can neither break nor show as another, and the shell reads back the path itself. A ShellWords."""
+    if not any(_unprintable(c) for c in path):
+        return ShellWords(shlex.quote(path))
+    out = []
+    for c in path:
+        if 0xDC80 <= ord(c) <= 0xDCFF:  # os.fsdecode's stand-in for a byte that is not UTF-8
+            out.append("\\x%02x" % (ord(c) - 0xDC00))
+        elif _unprintable(c):
+            out.append("".join("\\x%02x" % b for b in c.encode("utf-8", "surrogatepass")))
+        elif c in "\\'":
+            out.append("\\" + c)
+        else:
+            out.append(c)
+    return ShellWords("$'" + "".join(out) + "'")
+
+
+def shell_paths(paths):
+    """G1's <path list> for its Fix line's update-index (specs-repo-git §5): each path as it stands, written by
+    shell_path, space-separated, after the line's --, so git reads no name opening with - as an option and, update-index
+    reading no pattern, takes a name holding * or [ as itself. A ShellWords."""
+    return ShellWords(" ".join(shell_path(p) for p in paths))
+
+
+def pathspecs(paths):
+    """G1's <path list> for its Fix line's commit (specs-repo-git §5): each path as the literal pathspec
+    :(literal)<path>, written by shell_path, space-separated -- so git takes a name holding * or [ as itself, every
+    argument opens with : and none is read as an option, and the commit commits those paths alone. A ShellWords."""
+    return ShellWords(" ".join(shell_path(":(literal)" + p) for p in paths))
+
+
+# The placeholders that name a path: fill() writes each value given for one as shown_path writes it, save an AsIs.
+_PATH_SPANS = ("<path>", "<path list>", "<file>")
+
+
+def _shown(span, value):
+    """<value> as fill() writes it for <span>: an AsIs as it stands, else a path placeholder's by shown_path."""
+    if isinstance(value, AsIs):
+        return str(value)
+    return shown_path(str(value)) if span in _PATH_SPANS else str(value)
+
+
 def artifacts(paths):
     """phase-handoff §4.1's <artifacts>: the paths comma-separated where three or fewer, else '<n> files under
-    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level)."""
-    paths = list(paths)
+    <dir>', <dir> the nearest directory holding every path, repo-relative ('.' where that is the top level); each path
+    written by shown_path. A Shown, which fill() writes as it stands."""
+    paths = [shown_path(p) for p in paths]
     if len(paths) <= 3:
-        return ", ".join(paths)
+        return Shown(", ".join(paths))
     common = posixpath.commonpath([posixpath.dirname(p) for p in paths])
-    return "%d files under %s" % (len(paths), common or ".")
+    return Shown("%d files under %s" % (len(paths), common or "."))
 
 
 _COMMITTED = re.compile(r"Specs repo: committed \S+ \((?:1 file|\d+ files)\) on (\S+)")
@@ -478,10 +681,10 @@ def _spans(text):
 
 
 def placeholder(tid, start):
-    """The placeholder of T[tid] that is <start>, or the one placeholder it begins — any key fill() takes for that
-    template, an alternation's whole text and the placeholders inside its alternatives included. ValueError where
-    none, or more than one, matches."""
-    spans = _spans(T[tid])
+    """The placeholder of T[tid] -- or of TAIL_T[tid] where T holds no <tid> -- that is <start>, or the one placeholder
+    it begins — any key fill() takes for that template, an alternation's whole text and the placeholders inside its
+    alternatives included. ValueError where none, or more than one, matches."""
+    spans = _spans(T[tid] if tid in T else TAIL_T[tid])
     if start in spans:
         return start
     found = sorted({s for s in spans if s.startswith(start)})
@@ -506,13 +709,13 @@ def _value(span, values, used, joined, root):
         return _render(alternatives[value], values, used, root)
     if isinstance(value, (list, tuple)):
         if joined:
-            return ", ".join(str(v) for v in value)
+            return ", ".join(_shown(span, v) for v in value)
         k = used.get(span, 0)
         if k >= len(value):
             raise ValueError("fill: no value for occurrence %d of %s" % (k + 1, span))
         used[span] = k + 1
-        return str(value[k])
-    return str(value)
+        return _shown(span, value[k])
+    return _shown(span, value)
 
 
 def _render(t, values, used, root):
@@ -543,25 +746,44 @@ def _render(t, values, used, root):
 
 
 def fill(template_or_id, values):
-    """Render a template (or the template T names by that id) with <values>, keyed by placeholder as the template
-    writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or ", …"
-    straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
+    """Render a template (or the one T, else TAIL_T, names by that id) with <values>, keyed by placeholder as the
+    template writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or
+    ", …" straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
     not opening "[SEC#", kept without its brackets where every placeholder in it has a value that is not None and
     dropped whole otherwise; then every placeholder replaced by its value — a list value, with no list marker after
     it, one item per occurrence in order; an alternation (one holding " | " at its own level) by the alternative an
     int picks, itself filled from the same values — an alternative that names a placeholder of the same template
-    (root.one-line's "the value the walk found") taking that placeholder's value. A placeholder left with no value,
+    (root.one-line's "the value the walk found") taking that placeholder's value. A value of a path placeholder --
+    <path>, <path list>, <file> -- is written as shown_path writes it, save an AsIs, written as it stands: a Shown,
+    already escaped (artifacts, shown_list), or ShellWords, the shell words a command line pastes (shell_path,
+    shell_paths, pathspecs). A placeholder left with no value,
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
-    placeholder reaches a user. A template holding a repeated clause ("; …") is never filled whole: left_behind()
-    renders addressing §3's."""
-    t = T.get(template_or_id, template_or_id)
+    placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
+    template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
+    t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
+    if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
+        raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
     if "; …" in t:
-        raise ValueError("fill: %s repeats a clause; render its pieces" % (template_or_id if template_or_id in T else "the template"))
+        raise ValueError("fill: %s repeats a clause; render its pieces" % (
+            template_or_id if template_or_id in T or template_or_id in TAIL_T else "the template"))
     if "(<N> files)" in t:
         if values.get("<N>") is None:
             raise ValueError("fill: no value for <N>")
         t = t.replace("(<N> files)", count_files(values["<N>"]))
     return _render(t, values, {}, t)
+
+
+def fill_count(tid, n):
+    """TAIL_T template <tid> with its count -- the one capital N standing alone that its source writes where another
+    line would write <N> -- given as the int <n>. ValueError where <n> is no int, or where the template holds no such
+    N, more than one, or a placeholder fill() would need: none of those is a line this renders."""
+    t = TAIL_T[tid]
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise ValueError("fill_count: %s's count is an int, not %r" % (tid, n))
+    found = _BARE_N.findall(t)
+    if len(found) != 1 or _placeholders(t):
+        raise ValueError("fill_count: %s holds %d bare N and %d placeholders" % (tid, len(found), len(_placeholders(t))))
+    return _BARE_N.sub(str(n), t)
 
 
 # addressing §3's left-behind line names where each item belongs by an alternation its source leaves unbracketed:
@@ -642,4 +864,22 @@ def pins(srg, addressing, hygiene):
         src = source_of(tid)
         if _collapse(text) not in sources[src]:
             failures.append("%s: not found in %s" % (tid, SOURCE_NAMES[src]))
+    return failures
+
+
+def tail_pins(texts):
+    """One failure per TAIL_T template its source does not hold, each compared whitespace-collapsed on both sides, as
+    pins() compares T's: <texts> maps each reference's file name (TAIL_SOURCES) to its text, a file it lacks holding
+    no text. A template whose id no prefix of TAIL_SOURCES begins fails too, and so does one whose id T also holds,
+    since fill() takes T's."""
+    failures = []
+    sources = {name: _collapse(text) for name, text in texts.items()}
+    for tid, text in TAIL_T.items():
+        name = tail_source_of(tid)
+        if tid in T:
+            failures.append("%s: T holds this id too, and fill() takes T's" % tid)
+        elif name is None:
+            failures.append("%s: no prefix of TAIL_SOURCES begins this id" % tid)
+        elif _collapse(text) not in sources.get(name, ""):
+            failures.append("%s: not found in %s" % (tid, name))
     return failures

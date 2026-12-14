@@ -28,6 +28,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `PE — breakdown & specification` → `pe`
 - `Dev — build, verify & deliver` → `dev`
 - `` `/dev-workflows:implement` precondition `` → `dev`
+- `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
 - `Not pipeline nodes` → `not-pipeline`
@@ -53,7 +54,7 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 **Every `/product-workflows:epics` option the routing graph names is conditional on the folder it names
 holding an authored `prd.md`** (`kind: prd`): `/epics` accepts a PRD folder or an `EPIC-` folder
 under one and refuses everything else (`/product-workflows:epics` Phase 0 step 1b). `/epics` also
-stops while that `prd.md` is on no ref or only on an unmerged branch, and after a revision it stops
+stops while that `prd.md` is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops
 on the difference or reads the default branch's earlier copy, without the revision, until that
 revision is merged (its Phase 0, *Gate the PRD*), so an offer of it by a run that has just written
 or edited the PRD carries `<merge-clause>`. Where the
@@ -82,6 +83,11 @@ path; and, where the slice's `coverage-ledger.md` is missing or unreadable while
 rows, no option either, the file reported by path and `/product-workflows:prd-ground <PRD>` named
 beside the dropped option, in prose, never as an option or `(Recommended)`, as the run whose stop
 tells an interrupted carve from a lost file and names the repair, saying it stops there by design.
+Where the slice's folder holds its `brd-link.md` or its `coverage-ledger.md` and the default branch
+does not — that rung's *not landed* state, which reads no test — there is no option either: the offer
+names in its place each such file by path, its state and its landing, as that rung words them; and
+where a failing outcome is read past a working copy of either that differs from the default branch's,
+the offer prints, after what that outcome names, that rung's landing line and its landing.
 Where the caller's PRD folder holds a `prd.md` asserting no `kind: prd`
 — which `/epics` reads as no PRD and `/product-workflows:create-prd` counts as found, offering
 `/product-workflows:update-prd` or an overwrite — the offer names neither: in their place it says

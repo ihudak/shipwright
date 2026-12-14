@@ -45,6 +45,7 @@ flowchart TD
     ground -->|"verified [CG#n]/[DG#n] — required before the walk"| splitslice
     splitslice -->|allocated ledger| interview
     interview -->|"decisions.md + held [C] questions"| package
+    interview -.->|"held [C] questions a contract document already answers — --contract, no package"| reconcile
     package -->|bundle sent| review
     review -->|answers come back as one file| reconcile
     reconcile -.->|"a decision reopened, a question askable again, or a dependent slice to re-decide"| interview
@@ -138,7 +139,9 @@ recorded reason it does not. The route's re-entries from `/brd-reconcile` are di
 they are not capped, because a review can legitimately reopen a decision, leave a question the
 customer did not answer, or challenge a code claim, and each state is settled by running the
 command that owns it again. There are four: another `/brd-interview` round for a reopened
-decision, the next `/brd-package` for a question still held for the customer, a
+decision, or for a question a round still holds open for the delivery team — `--round <N>` naming
+the round where more than one is open — the next `/brd-package` for a question still held for the
+customer, one held again among them, a
 `/prd-ground --rebaseline` pass for a challenged code claim, and `/brd-reconcile` itself, again on
 the same review, where its run could only record a dependent's sweep. The diagram draws the first
 three as dashed edges; the fourth is the command offering itself, so it is not drawn.
@@ -146,7 +149,7 @@ three as dashed edges; the fourth is the command offering itself, so it is not d
 Where the round another `/brd-interview` run would resume holds a question that needs grounding,
 `/brd-reconcile` also names a plain `/prd-ground` run before it, drawn on the same edge as the
 `--rebaseline` pass. `/brd-interview` likewise offers another round, or a `/prd-ground` run — for a question no finding
-bears on yet, or a `--rebaseline` pass — and `/brd-reconcile` offers `/brd-interview` on a dependent slice its sweep reached.
+bears on yet, or a `--rebaseline` pass — and `/brd-reconcile` offers `/brd-interview` on a dependent slice its sweep reached, and names `/brd-reconcile` on a sibling slice whose withdrawal, or a dependent slice whose withdrawal or recorded supersession, its answers or its sweep moved.
 `/prd-ground` offers `/brd-interview` on a prerequisite slice whose frozen decisions this slice
 waits on, and `/brd-reconcile` names `/prd-proposal` wherever its run froze a customer decision —
 as pricing the slice once its `prd.md` is on the default branch, after `/create-prd` where the
@@ -222,14 +225,18 @@ become a PRD of its own.
 `/brd-interview` then works the BRD's open questions to recorded decisions, one round at a time,
 under a single rule: every question is tagged `[G]` / `[V]` / `[C]` before it is asked, and the tag
 decides who may answer it — a `[G]` from the grounding findings and never a human, a `[V]` from the
-delivery team with recorded argumentation, a `[C]` held for the customer. `/brd-package` takes the
+delivery team with recorded argumentation, a `[C]` held for the customer. It asks at most a budget
+of questions a sitting, and where more are open than one sitting holds, it asks a few strategic
+questions first, each answer closing every question it covers, and asks what is left one by one;
+where more questions held for the customer than one sitting holds are not grouped yet, it writes
+strategic questions for them too, which the package puts to the customer first. `/brd-package` takes the
 register and the held `[C]` questions, attacks the package before the customer does, refuses to
 build a bundle while any `[SR#n]` self-review finding is undisposed, refuses to ship one whose own
 identifier and filename citations do not resolve inside it, and renders the prompt, the delivery
 note, and the dated bundle. `/brd-reconcile` takes the file that comes back, freezes each
 confirmed answer as a `[CD#n]` only once an operator has confirmed it against the customer's own
 words, and then sweeps every dependent BRD and every artifact still asserting a position the answer
-overturned.
+overturned. A held question the customer has already answered in a contract document — a tender's conditions, a signed scope workbook — needs no package: `/brd-reconcile --contract` records that answer, quoted from the document and confirmed by you, closes the question as a package answer would, and the next package leaves it out.
 
 **A decision resting only on findings a prerequisite is about to make false is answered, not
 settled.** Both `/brd-interview` and `/brd-reconcile` write it `conditional_on` that prerequisite or
@@ -270,13 +277,19 @@ a superseded `[CD#n]`'s live successor and freezes nothing beside a withdrawn on
 question whichever way the operator takes the answer.
 
 **A decision reopened elsewhere is put again too.** `/brd-reconcile` reopens a decided `[VD#n]` or
-`[CD#n]` when a customer answer contradicts or constrains it without replacing it, and its
-propagation sweep reopens one in a dependent BRD when the prerequisite decision it rests on moves.
+`[CD#n]` when a customer answer contradicts or constrains it without replacing it, or moves the
+decision it was applied from, and its propagation sweep reopens one in a dependent BRD when the
+prerequisite decision it rests on moves — in a sibling slice too, where the decision there was
+applied from this slice's.
 The next `/brd-interview` round opened on that BRD puts the decision's question again, under its own
 tag and against the current findings, with each `Reopened` paragraph quoted as context, unless a
 question already putting it is still unanswered; the answer re-decides it in place, keeping its id.
 Every question that puts a decision again names it on a `- **Re-puts:**` line, and that line is how
-each command ties the answer back to the decision.
+each command ties the answer back to the decision. A decision applied from another BRD's decision is put again too where
+that decision was reopened and re-decided in place since it was applied — that BRD's own interview
+writes nothing into this slice, so the applied decision is dated, and a `Reopened` paragraph on the
+decision it follows, dated that day or later, says it moved. For the same reason, `/brd-package`
+never shows the customer a proposal following another BRD's decision that was ever reopened.
 
 **Where the route hands over is `/brd-reconcile`**: a BRD whose customer decisions are frozen and
 whose tree holds nothing the review made false is the state the PRD pipeline is entered from.
@@ -298,9 +311,9 @@ never reaches this phase at all: `/brd-reconcile` refuses a resolved root at its
 slice first — so the level question is already settled by the time this next-step phase runs.
 
 That phase then decides whether the slice can advance: a reopened decision, a `[C]` still held for the
-customer, a finding the review left to re-derive, or a dependent it could only record each drops the three advance options:
-a `reopened` record may not be consumed downstream and all three consume the register, and a
-dependent recorded-not-written still reads a position the customer has since settled. On an advancing slice run, each of the three carries two further conditions.
+customer, a finding the review left to re-derive, a dependent it could only record, or — on a `--contract` run that froze an answer — something left for [`/brd-package`](commands/brd-package.md) to send each drops the three advance options:
+a `reopened` record may not be consumed downstream and all three consume the register, a
+dependent recorded-not-written still reads a position the customer has since settled, and an answer recorded from a contract document reaches the customer only in the register a package carries. On an advancing slice run, each of the three carries two further conditions.
 **The first of them is the slice's ledger tests**: the reconciled ledger leaves no row the slice claims
 `unallocated` and at least one `covered-here` — the two tests each of the three applies in its own
 Phase 0, whatever the slice holds, stopping on a slice that fails them (`CREATE_PRD_BRD_UNALLOCATED`
@@ -341,12 +354,12 @@ each of those three also has a keyed form that this route never uses.
 
 | Command | Required | Optional | Notes |
 |---|---|---|---|
-| `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted. `<BRD-KEY>` names a folder, never a tracker ticket |
+| `/brd-intake` | `<BRD-KEY> @<brd-file>` | `--budget <N>`, `--sort-existing <dir>`, `--no-docs`, `--docs <path>` | Source must already be markdown — a PDF or similar is rejected, never converted. `<BRD-KEY>` names a folder, never a tracker ticket |
 | `/prd-ground` | `<BRD-KEY>` | `--repos <name>,…`, `--repos-path <dir>[:…]`, `--from-split <BRD-KEY>`, `--depends-on <BRD-KEY>…`, `--rebaseline`, `--[no-]derivation-matrix`, `--no-code`, `--no-design`, `--no-docs`, `--docs <path>` | A root BRD is never ground (`PRD_GROUND_ROOT_LEVEL`). No `--repos`: it lists clones, asks; *Ground now* passes `--from-split`, `--repos-path` if you typed one. Needs `$REPOS_PATH`; read-only on repos |
 | `/brd-split` | `<BRD-KEY> [<instruction>]` | — | No flags. Mandatory on a root still holding an unallocated row (`BRD_SPLIT_NEEDS_INSTRUCTION`), optional on a slice (allocate-only there), and on a fully allocated root it means the sibling re-cut |
-| `/brd-interview` | `<BRD-KEY>` | `--round N` | Only a slice is interviewed — a root stops with `BRD_INTERVIEW_ROOT_LEVEL`. No flag continues at the first open question; `--round N` resumes or re-opens one, cause recorded |
+| `/brd-interview` | `<BRD-KEY>` | `--round N`, `--budget <N>` | Only a slice is interviewed — a root stops with `BRD_INTERVIEW_ROOT_LEVEL`. No flag: lowest open round with something to move, else lowest open; `--round N` resumes or re-opens one, cause recorded |
 | `/brd-package` | `<BRD-KEY>` | `--depends-on <BRD-KEY>…` | Only a slice is packaged — a root stops with `BRD_PACKAGE_ROOT_LEVEL`. `--depends-on` is repeatable; a mistyped key is warned and dropped, never fatal |
-| `/brd-reconcile` | `<BRD-KEY> [@<review-file>]` | `--sent <path>…`, `--free-text` | Only a slice is reconciled — a root stops with `BRD_RECONCILE_ROOT_LEVEL`. The review is a path you give, or the one the customer committed beside the bundle, once you confirm it |
+| `/brd-reconcile` | `<BRD-KEY> [@<review-file>]` | `--sent <path>…`, `--free-text`, `--contract` | Only a slice is reconciled — a root stops with `BRD_RECONCILE_ROOT_LEVEL`. The review is a path you give, or the one committed beside the bundle, once you confirm it; `--contract` takes none |
 | `/create-prd` | `<SLICE-KEY>` | `--lean`/`--hybrid`/`--full`, `--no-docs`, `--docs <path>`, `@<path>` (extra grounding, never the seed) | A `BRD-` container is refused. Offered only where the slice's claimed rows leave none `unallocated` and one `covered-here`, and no `prd.md` is written. Defaults to `--full`. `--from-prd` is refused |
 | `/create-ard` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container and a slice failing its ledger tests. Offered where they pass and any `prd.md` is landed; goes on with none, stops on one unlanded. One address (`CREATE_ARD_ONE_ADDRESS`) |
 | `/specify` | `<SLICE-KEY>` | `--no-docs`, `--docs <path>` | Refuses a `BRD-` container, and a slice failing its ledger tests. Offered as `/create-ard` is. One address; a second token stops it (`SPECIFY_ONE_ADDRESS`) |
@@ -408,7 +421,7 @@ specifications/BRD-<BRD-KEY>-<slug>/
 │   ├── brd-inventory.md         # [BR#n] rows, /brd-intake
 │   ├── brd-link-log.md          # captured files' uncaptured links, with reasons, and the as-written map, /brd-intake
 │   ├── brd-figures.md           # each captured image's transcription and the rows it yields, /brd-intake; /brd-reconcile applies a customer's correction
-│   └── brd-defect-log.md        # confirmed [DEF#n] entries, /brd-intake; resolutions /brd-reconcile, and /brd-interview for an unsourced one
+│   └── brd-defect-log.md        # logged [DEF#n] entries, /brd-intake; resolutions /brd-reconcile, and /brd-interview for an unsourced one
 ├── coverage-ledger.md           # one row per [BR#n]; /brd-intake writes it, /brd-split resolves it
 ├── slices.md                    # slice rationale and deferral notes, /brd-split
 ├── design/                      # exported frame sets — one subdirectory each, images + an index; /frames indexes it, no grounding reads it (a root is never ground)
@@ -421,7 +434,7 @@ specifications/BRD-<BRD-KEY>-<slug>/
     │   ├── baselines.md         # one dated entry per pinned repository, /prd-ground
     │   ├── code-grounding.md    # [CG#n] findings, /prd-ground
     │   └── design-grounding.md  # [DG#n] + ## Frame sets covered, /prd-ground (always written)
-    ├── design/<frame-set>/      # what /prd-ground Phase 5 reads; no index means it is not read
+    ├── design/<frame-set>/      # what /prd-ground Phase 5 reads; no index, or a folder name outside the folder-name class, means it is not read
     ├── decisions.md             # the register: [VD#n] and [AS#n] from /brd-interview, [AS#n] also from /create-prd, [CD#n] from /brd-reconcile
     ├── code-defect-log.md       # [CDF#n] code defects a decision turns on, from /brd-interview
     ├── interview/
@@ -433,6 +446,7 @@ specifications/BRD-<BRD-KEY>-<slug>/
     ├── bundle-<date>/           # the de-Obsidianised bundle actually sent, /brd-package
     ├── customer-review-<date>.md # the returned review, copied in byte for byte, /brd-reconcile
     ├── customer-sent-<date>/    # what the customer was sent, --sent runs only, /brd-reconcile
+    ├── contract-answers-<date>.md # answers quoted from contract documents, --contract runs only, /brd-reconcile
     ├── reconciliation-<date>.md # what the review changed and what still needs a human, /brd-reconcile
     └── attachments/             # reserved at either level; no command writes it on this route (/idea, its one writer, refuses a slice)
 ```
@@ -441,8 +455,8 @@ A root may still hold `grounding/`, `decisions.md`, `interview/` and the packagi
 files at its own level, written there by an earlier version of the route that ran those steps at
 the root. No command creates them there — `/prd-ground`, `/brd-interview`, `/brd-package` and `/brd-reconcile` each refuse a
 resolved root — and they are left in place rather than moved. (A slice's `/brd-reconcile` can still
-edit one: its stale cross-reference sweep reads every markdown file under the parent, and may
-update the argumentation of a record in a leftover root `decisions.md`.)
+edit one: its stale cross-reference sweep reads every markdown file under the parent that its listing
+reads, and may update the argumentation of a record in a leftover root `decisions.md`.)
 
 Two of those entries are **reserved subdirectory names** rather than this route's own files, and both
 are shared with the idea route: `design/` holds exported frame sets, one immediate subdirectory each,

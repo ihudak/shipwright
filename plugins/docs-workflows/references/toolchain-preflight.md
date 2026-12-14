@@ -4,10 +4,10 @@
 
 These shared references load by part — `escalation-rules`, `finding-triage`, `next-phase-offer` and `session-hygiene`. A citation of one names a rule: before applying it, load the part that holds it, `Skill(skill: "workflows-core:reference", args: "<name> <part>")`, the part its rule index names, unless that part is already in this conversation word for word; never guess a part's name — until you hold the index (every part carries it), load it with `args: "<name> index"`. A citation that names no rule the index holds loads the whole reference, `args: "<name>"`. Never apply a rule of these references from memory.
 
-Single source of truth for verifying, before a run writes anything, that the tools its gates invoke
+Single source of truth for verifying, before a run writes its deliverables, that the tools its gates invoke
 are actually present.
 
-Consumed by `/document` (both modes) at Phase 0, by `/docs-write` at its Phase 0 — which derives the set from the profile's build and lint commands and the repository's own files, never from `dev_servers`, since none of its gates boots a server, and reads its prediction against `gate-ledger.md` §9's registry, where `build_check` has no fallback — and by `/docs-init` at Phase 2 step 3 — which **skips §2's derivation** (its Phase 7 still runs Vale in the form §2, source 2, gives) and hands §3 a fixed set of its own (`git`, `python3`/`pip` or `uv`, `mkdocs`, `vale`). All three of §2's sources are empty for it: there is no profile yet, because it is the run that writes the first one; an absent or empty scaffold target carries no config signals; and it documents no `Prerequisites` of its own until this run has written them. It is the one consumer of the preflight that derives nothing. `/docs-serve` runs no preflight, but its Mode dispatch tests its own tools as §3 tests a tool run through `bash -c` or as `command <name>`, its Phase 2 takes §2's set-aside of a leading `cd <dir> &&` and `VAR=value` words when it compares a recorded command with a process's command line, and its Phase 4 takes §2's definition of a command's tool, and §3's test for one, before it starts a server. Two agents cite it without running a preflight: `docs-style-checker` takes §2, source 2, for the names Vale reads its configuration from and §3 for its linter rung's tool test, and `docs-scaffold-reviewer` takes §2, source 2, for how it runs Vale over a scaffold. Pairs with
+Consumed by `/document` (both modes) at Phase 0, by `/docs-write` and `/docs-verify`, outside a prepare, at their Phase 0 — each of which derives the set from the profile's build and lint commands and the repository's own files, never from `dev_servers`, since none of its gates boots a server, and reads its prediction against its own registry, `gate-ledger.md` §9's or §10's, where `build_check` has no fallback — and by `/docs-init` at Phase 2 step 3 — which **skips §2's derivation** (its Phase 7 still runs Vale in the form §2, source 2, gives) and hands §3 a fixed set of its own (`git`, `python3`/`pip` or `uv`, `mkdocs`, `vale`). All three of §2's sources are empty for it: there is no profile yet, because it is the run that writes the first one; an absent or empty scaffold target carries no config signals; and it documents no `Prerequisites` of its own until this run has written them. It is the one consumer of the preflight that derives nothing. `/docs-serve` runs no preflight, but its Mode dispatch tests its own tools as §3 tests a tool run through `bash -c` or as `command <name>`, its Phase 2 takes §2's set-aside of a leading `cd <dir> &&` and `VAR=value` words when it compares a recorded command with a process's command line, and its Phase 4 takes §2's definition of a command's tool, and §3's test for one, before it starts a server. Two agents cite it without running a preflight: `docs-style-checker` takes §2, source 2, for the names Vale reads its configuration from and §3 for its linter rung's tool test, and `docs-scaffold-reviewer` takes §2, source 2, for how it runs Vale over a scaffold. Pairs with
 `${CLAUDE_PLUGIN_ROOT}/references/gate-ledger.md` — the preflight decides whether to start; the ledger
 records what actually happened. §2, source 2, is also where this plugin says how it runs Vale.
 
@@ -43,8 +43,8 @@ de-duplicate by binary name.
    check that boots those servers starts and stops them under `bash`, probes their ports with `curl`,
    and reads their process groups from `/proc` on Linux and with `ps` elsewhere, and cannot run
    without any of them (`docs-profiles/render-verification.md` §2, **Portability**). `/docs-write`
-   takes only the build and lint commands its Phase 0 holds, never a `dev_servers` command and none
-   of those three, since none of its gates boots a server. Add every entry in
+   and `/docs-verify` take only the build and lint commands their Phase 0 holds, never a `dev_servers`
+   command and none of those three, since none of their gates boots a server. Add every entry in
    `profile.prerequisites` as a named prerequisite (these are prose, not binaries — record them for
    reporting, and check them only when the prose names a checkable path or binary).
 2. **Repo config signals**, checked at `repo_root` — and, where the caller resolved the site to a
@@ -175,7 +175,8 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
     Phase 4 start inside an explicit `command bash -c`; and `vale`, which every Vale run in this
     plugin calls as `command vale` (§2, source 2) — is asked of a child `bash`, the shell an
     explicit `bash -c` start gets:
-    `command bash -c 'builtin cd "<dir>" >/dev/null && command -v "<tool>"'` — present when it
+    `command bash -c 'builtin cd -- "$1" >/dev/null && command -v -- "$2"' bash '<dir>' '<tool>'`,
+    the two values handed to it as its arguments, never written into its script — present when it
     exits 0. **`bash` takes this test first, whether or not §2 put it in the required set, and an
     absent `bash` ends the form.** The call runs
     *through* `bash`, so with none installed every tool asked this way exits 127 and reads missing
@@ -195,7 +196,7 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
     `docs-style-checker`'s lint rungs), the tools §2's other signals imply — a lockfile's package
     manager, `markdownlint`, `remark` — and `/docs-init`'s `git`, `python3`, `pip` or `uv`, and
     `mkdocs` — is tested in that same shell, from that same directory:
-    `( builtin cd "<dir>" >/dev/null && command -v "<tool>" )` — present when it exits 0. The
+    `( builtin cd -- '<dir>' >/dev/null && command -v -- '<tool>' )` — present when it exits 0. The
     user's aliases and functions then apply exactly as they will when the gate runs the command,
     and `command -v` reports each: a binary's path, a function's name, or an alias's definition,
     in bash and zsh alike. The subshell and the `builtin` are what keep it honest — the
@@ -212,6 +213,20 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
     repository (§6): a present path-valued tool then reads missing, and the preflight prompts on a
     healthy container (§7). A `<dir>` that does not exist reads the tool missing in both forms,
     which is what the command would meet there too.
+  - **Every value either form writes is held to a class first, then single-quoted**, each `'` it
+    holds written `'\''` — never inside double quotes, where a `$(…)` or a backtick in it would run
+    as the check runs, before any consent has shown the command. A tool §2 derived — from a profile
+    command or a repository file — is held to the `tool` class,
+    `^[A-Za-z0-9_./][A-Za-z0-9_./@+-]*$`, and a directory a leading `cd <dir>` names to `rel-path`
+    and to the containment test printing `equal` or `inside`, its `<root>` being `repo_root` and its
+    `<path>` `<repo_root>/<dir>` — never `<dir>` alone, which would resolve against the session's
+    directory, so that a directory present under `repo_root` reads outside it: the class test
+    and the containment test `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` gives,
+    as `/docs-workflows:docs-write`'s and `/docs-workflows:docs-verify`'s Phase 0 hold them. A value outside its class — or one whose
+    test gave no answer — is never written into a command: the
+    tool reads `missing` as a **refused value**, and its `toolchain` row and the report name the field
+    it came from in its place — `commands.build`, say — never the value; §5's prompt says why. `repo_root`, and a tool a
+    caller states rather than §2 derives, go single-quoted the same way.
   - **A tool that resolves to something that is not there still fails when the gate runs it**, and
     the gate records that as it records any other environmental failure: an alias whose value
     names a wrapper that is not installed passes the own-shell test, exactly as it passes in the
@@ -241,7 +256,11 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
   `command <name>` bypasses it and exits 127; a shadow on `command` itself, an alias or a shell
   function of that name, defeats the `command` prefix these forms rest on, as it defeats every
   other `command <name>` read in this plugin (measured in both shells); and macOS's zsh 5.9 is
-  unchecked.
+  unchecked. The forms' single-quoted shape, each value an argument, is `docs-workflows` 1.44.1's,
+  re-measured then with bash 5.3 alone — an alias-provided, a function-provided, an absent and a
+  path-valued tool, and a `<dir>` that does not exist, each answering in both forms as before, and a
+  tool token holding `$(…)` running nothing where the double-quoted forms ran it; zsh was not
+  re-measured.
 - Directory signals (`node_modules/`): `test -d`; a Yarn Plug'n'Play `.pnp.cjs`: `test -f`.
 - Never install anything. Never modify the repo. This step is read-only.
 
@@ -249,10 +268,10 @@ sources **2 and 3 only**. It anchored on cwd unconditionally until a live run sh
 
 ```yaml
 toolchain:
-  - tool: <binary name; for a tool containing "/", the path §3 tested; or a directory signal such as "node_modules">
+  - tool: <binary name; for a tool containing "/", the path §3 tested; or a directory signal such as "node_modules"; for a value outside its §3 class, the field it came from, e.g. "commands.build">
     status: present | missing
     source: <profile.commands | profile.prerequisites | .vale.ini | pnpm-lock.yaml | CONTRIBUTING.md Prerequisites | …>
-    required_by: [<gate ids from the caller's registry — gate-ledger.md §4, or §9 for /docs-write — whose primary mechanism runs this tool>]
+    required_by: [<gate ids from the caller's registry — gate-ledger.md §4, §9 for /docs-write or §10 for /docs-verify — whose primary mechanism runs this tool>]
     fallback_for: [<gate ids whose registered fallback runs it>]   # omitted when there are none
 ```
 
@@ -275,7 +294,7 @@ the tool of a command `build_check` runs — a `builds[].command`, `commands.bui
 `curl` and, off Linux, `ps`, which that check runs itself. **Those same tools also run `build_check`'s
 registered fallback** in `/document`'s registry — the Step 2 dev-server boot that stands in for a build
 that will not run (`gate-ledger.md` §4) — so each of them carries `fallback_for: [build_check]`;
-`/docs-write`'s registry (§9) registers none, and that run derives no dev-server tool. A tool with an empty
+`/docs-write`'s registry (§9) and `/docs-verify`'s (§10) register none, and neither run derives a dev-server tool. A tool with an empty
 `required_by` is reported but never blocks.
 
 A tool §3 tests both ways — one a build or lint command and a dev-server command both run — takes
@@ -301,9 +320,9 @@ way the Phase 6.4 gate died.
 
 When one or more required tools are **missing**, print the `toolchain` rows (missing first), then the
 consequence — each affected gate and the outcome it is predicted to record: `DEGRADED` where the gate's
-registered fallback (the caller's registry: `gate-ledger.md` §4, or §9 for `/docs-write`) still runs
+registered fallback (the caller's registry: `gate-ledger.md` §4, §9 for `/docs-write` or §10 for `/docs-verify`) still runs
 without the missing tool, and `UNAVAILABLE` where neither the primary nor the fallback can
-(`gate-ledger.md` §2). **`/docs-write` reads this section against §9's registry**, where `build_check`
+(`gate-ledger.md` §2). **`/docs-write` and `/docs-verify` read this section against their registries, §9's and §10's**, where `build_check`
 registers no fallback: a missing build tool predicts `UNAVAILABLE` for it, never `DEGRADED`, and a
 profile that records no build command for a page's space makes the gate `NOT_APPLICABLE` there — so
 this section's per-build fallback test, its paragraph on a profile that records no build command and
@@ -356,6 +375,12 @@ gate with the outcome it is predicted to record — since *Continue anyway* reco
 
 ```
 choices: ["Cancel — re-run in the docs container (Recommended)", "Continue anyway — record the degraded gates"]
+```
+
+**Where any missing row is a refused value** (§3) — a tool or a `cd` directory holding a character outside its class — the question's own text first names each such field, saying that its value was not checked because of the characters it holds, and never prints the value; and the array is this one, since running in another container changes nothing for such a value:
+
+```
+choices: ["Cancel — correct the refused value where it is recorded, then re-run (Recommended)", "Continue anyway — record the degraded gates"]
 ```
 
 Example consequence line:

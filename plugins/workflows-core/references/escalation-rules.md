@@ -88,16 +88,16 @@ to protect that by omitting the free-text option. **Under §0 they cannot** — 
 whatever the array says — so the protection moves from the array's shape to the run's handling of the
 answer:
 
-**A free-text answer on one of the eleven arrays below is normalised into that array's own vocabulary,
+**A free-text answer on one of the twelve arrays below is normalised into that array's own vocabulary,
 or the question is re-asked. It is never written through as a new value.** `/document`'s image
 disposition is the shipped worked example: its free text *"resolves to one of the three dispositions
 above … There is no fourth disposition and no 'skip on my own judgement' path here."*
 
-**The eleven:**
+**The twelve:**
 
 | Array | Its closed vocabulary | Owner |
 |---|---|---|
-| the candidate-confirmation picker, with its two-option form for an answer matching no question the package put | `confirm` / `correct` / `reject` / `ask-the-customer`; on that form, `record-for-a-human` / `reject`, or a re-point onto a question the package put, which re-asks the candidate on the four-option form — never a freeze | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
+| the candidate-confirmation picker, with its two-option form for an answer matching no question the package put, and its group form for an answer and the answers applied from it | `confirm` / `correct` / `reject` / `ask-the-customer`; on that form, `record-for-a-human` / `reject`, or a re-point onto a question the package put, which re-asks the candidate on the four-option form — never a freeze; on the group form — two fixed arrays, one recommending confirmation and one, where the group's root or any member carries the line saying the basis of a proposal the package showed has moved, or that no prompt says what was proposed, recommending nothing — confirm every member, or name the ones to correct, the second option marked `(you'll be prompted)` since it asks for their addresses, each named re-asked on the four-option form — never a freeze of a member not confirmed | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
 | the missing-reason picker | ask the customer, or freeze `status: open` | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
 | the propagation-sweep picker | `inherited-unchanged` / `reverted` / `reopened` / `withdrawn`; presented without `reopened` on an `[AS#n]` item or on any decision not `decided`, without `reverted` on an item whose prior position the record does not preserve or whose restored evidence the will-change rule fires on unresolved, and not presented at all on an item whose record is `superseded` or `withdrawn` | `/product-workflows:brd-reconcile`, *The propagation sweep* |
 | the will-change resolution picker | the exactly three resolutions of `product-workflows:decision-register-format` §6 | `/product-workflows:brd-interview` |
@@ -108,6 +108,7 @@ above … There is no fourth disposition and no 'skip on my own judgement' path 
 | the conflicting-answer picker | freeze this candidate / keep the earlier one / ask the customer — the one not frozen set aside as a conflicting answer, never a second freeze | `/product-workflows:brd-reconcile`, *Confirm every candidate* |
 | the `/conformance` decision picker, with its PRD-run confirm form, its stale-entry form, its cluster form and its mitigation forms | `fix-code` / `amend-document` / `accept`; on the stale-entry form, mark it resolved or keep Dev's decision; on the cluster form, one of the three for every item of the cluster, or *Split* into a question per item, or a typed `Cancel`, which ends the run as the array's *Cancel* does; on a mitigation's forms, the same less `accept`, on every form and from free text — an answer that would accept, keeping or confirming Dev's `accept` included, is normalised into no option and asked again — never a fourth decision | `/dev-workflows:conformance`, *The walk* |
 | the plan-conflict ruling picker | the finding governs and the plan is revised to it / the fix is applied and the plan text kept, the deviation logged — the two rulings a `review-fixer` `DEFERRED — plan-conflict` finding waits on; never a third | `/dev-workflows:implement`, Phase 3B step 7's review-fixer sub-step |
+| the contract-answer confirmation picker, with its two-option re-read form for an entry a `--contract @<record>` run takes from a record already on file | `confirm` / `correct` / `drop` — *Correct it* asks for the shown item to re-enter, and the entry is put again; on the re-read form, `confirm` / `leave`; on either, a typed `cancel`, which aborts the walk with nothing written, as the walk's preamble names it in each question's text; never a freeze of an entry not confirmed as shown, and never another outcome | `/product-workflows:brd-reconcile`, *Contract mode* |
 
 **The eighth is the one whose value is re-read as configuration by later runs of the same commands**,
 which is why it is here rather than left to the command: the answer is written to a committed
@@ -116,10 +117,10 @@ which of `product-workflows:proposal-format` §4's two section shapes to render 
 written through would be re-read indefinitely by two commands with no shape to render for it. It is
 never consumed once and closed.
 
-**Outliving its own run is not what distinguishes it, and seven other rows falsify that weaker
+**Outliving its own run is not what distinguishes it, and eight other rows falsify that weaker
 property** — it was claimed here once and was wrong. Row 5's `[SR#n]` disposition is read by a later
 run of a **different** command, as the defect-remediation sweep's third source
-(`product-workflows:proposal-format` §7). Rows 1, 2, 4 and 9 write into `decisions.md`, whose frozen
+(`product-workflows:proposal-format` §7). Rows 1, 2, 4, 9 and 12 write into `decisions.md`, whose frozen
 `[VD#n]`s and `[CD#n]`s are read on later runs by `/create-prd`, `/create-ard` and `/specify`, each
 filtering them by altitude. Row 3's disposition is written onto a dependent BRD's register row and
 read there the same way. Row 10's decisions are written into `_conformance.md` and read back by later runs of `/conformance` (`dev-workflows:conformance-format` §5). Every one of those is a **record** of what was decided, read back as evidence
@@ -134,7 +135,7 @@ the row is in the table.
 The eighth also has a **second route to the same field** — the proposal-profile confirmation
 picker's *Correct a field* option, in both commands — and that route is normalised the same way.
 
-**The first three, and the ninth, are load-bearing beyond tidiness, and the reason is worth carrying.** They are the
+**The first three, the ninth and the twelfth are load-bearing beyond tidiness, and the reason is worth carrying.** They are the
 pickers through which a customer's authority enters the decision register, and D14 exists because
 **normalising prose into a register row is inference, and promoting inference to customer authority
 silently is the one way that workflow could fabricate a mandate the customer never gave.** A free-text
@@ -147,7 +148,7 @@ to assert against a reference that overrules it.
 **No operator is trapped, and the reason is no longer `Cancel`.** Three of the first nine carried a
 trailing `Cancel` until the four-option cap was enforced, and it was dropped from each — a fifth slot
 the harness would not render. The escape that replaces it is the free-text option, which is always
-present and, on these eleven, is normalised rather than frozen. The tenth keeps its `Cancel` within the cap on every form but its cluster form, whose four slots hold the three decisions and *Split*: there the exit is the free-text answer, a typed `Cancel`, which the walk's preamble names above the first question and which ends the run as the other forms' *Cancel* does. The second keeps one too, labelled for what it does: it returns the candidate to the first's four options rather than aborting, so it adds no value to that picker's vocabulary. Where aborting has a consequence the
+present and, on these twelve, is normalised rather than frozen. The tenth keeps its `Cancel` within the cap on every form but its cluster form, whose four slots hold the three decisions and *Split*: there the exit is the free-text answer, a typed `Cancel`, which the walk's preamble names above the first question and which ends the run as the other forms' *Cancel* does. The second keeps one too, labelled for what it does: it returns the candidate to the first's four options rather than aborting, so it adds no value to that picker's vocabulary. The twelfth carries none on either form: its exit is a typed `cancel`, which every question of its walk names in its own text and which aborts the walk, freezing nothing. Where aborting has a consequence the
 operator must see before choosing, the command states it in the prose introducing the walk rather
 than in an option: `/brd-package`'s and `/brd-reconcile`'s walks both do.
 
@@ -255,7 +256,7 @@ ending the run), `/brd-interview` (Phase 0 step 3), `/brd-package`
 (Phase 0 step 3), `/brd-reconcile` (Phase 0 step 3), `/frames` (Phase 0 step 0), `/prd-proposal`
 (Phase 0 step 1), `/brd-proposal` (Phase 0 step 1), `/idea` (Phase 0 step 1),
 `/security-workflows:scan` (Phase 0 step 3, on every run), `/implement` (Phase 0
-*Address resolution*, on a `<KEY>` address only), `/document` (*Mode detection*, keyed mode on a
+*Address resolution*, on a `<KEY>` address only), `/fix` (Phase 0, on a `<KEY>` address only), `/document` (*Mode detection*, keyed mode on a
 `<KEY>` address only, and for `REPOS_PATH` keyed mode's Phase 0 step 3a on a run whose
 implementation record holds no block, its Phase 1 otherwise), `/release-notes` (Phase 0
 step 1, on a `<KEY>` address only, and for `REPOS_PATH` Phase 1, with diff grounding on),
@@ -364,25 +365,25 @@ outcome the command cannot deliver.
 
 Used when a diff-summarizer or code-scanner batch returns `REPO_MISSING` at
 Phase 5 after Phase 4 already checked, in `/idea` Phase 2.6, which has no
-earlier check, in `/implement` Phase 1.7, and in `/docs-workflows:docs-write` twice: at its Phase 1, before any scan, where a source repository resolves by neither its recorded path nor its origin, and at its Phase 4 on `REPO_MISSING`. `REPO_MISSING` means `repo_path`
-is not a directory, **or** the clone's `origin` slug does not match
+earlier check, in `/implement` Phase 1.7, and in `/docs-workflows:docs-write` twice: at its Phase 1, before any scan, where a source repository resolves by neither its recorded path nor its origin, and at its Phase 4 on `REPO_MISSING`; and in `/docs-workflows:docs-verify` at the same two points, at its Phase 2 and its Phase 5; and in `/docs-workflows:docs-capture` at the same two points, at its Phase 1 and its Phase 5. `REPO_MISSING` means `repo_path`
+is not a directory, **or** it holds no `.git` of its own, or the clone's `origin` slug does not match
 `repo_url_slug`, or it has no `origin` to compare — the agent's note says which,
-and in the last two the directory exists; *Specify a different absolute path for this repo* is the
-option that resolves those two, which the previous list had no answer
+and in the last three the directory exists; *Specify a different absolute path for this repo* is the
+option that resolves those three, which the previous list had no answer
 for at all. Present this choice per affected repo. No `(Recommended)` marker —
 which option is right depends entirely on why the repo is absent.
 
 ## Stashing the user's changes
 
-**Seven stash choices run this procedure**: the Stash choice of § *Dirty working tree*, and the
+**Nine stash choices run this procedure**: the Stash choice of § *Dirty working tree*, and the
 "Stash … and continue" choices of the documentation commands that branch a repository they write
-into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2.5, `/docs-brand` Phase 7 and `/docs-write` Phase 3, through `docs-workflows:finish-and-handoff` §6.2). `/implement` and `/upgrade` keep their own: each records a `stash_ref` that
-`dev-workflows:code-handoff` reads; `/vuln` never stashes.
+into (`/document` Phase 6.2's two, `/docs-profile` Phase 5, `/docs-init` Phase 2.5, `/docs-brand` Phase 7, `/docs-write` Phase 3, `/docs-verify` Phase 4 and `/docs-capture` Phase 4, through `docs-workflows:finish-and-handoff` §6.2). `/implement` and `/upgrade` keep their own: each records a `stash_ref` that
+`dev-workflows:code-handoff` reads; `/vuln` and `/fix` never stash, `/fix` stopping on a tracked change instead.
 
 1. **Stash under a name no other run shares**, reading the stash ref on both sides of it:
    `git -C "<repo>" rev-parse -q --verify refs/stash` (empty where there is none), then
    `git -C "<repo>" stash push -u -m "<command> <KEY>: <why> <UTC timestamp>"`, untracked files
-   included, since `status --porcelain` counts them, then the same `rev-parse` again. A caller that names a pathspec appends it to that push after `--`, so the stash takes only the paths it names: `/docs-workflows:docs-write` names `. ':(exclude).dev-workflows/unfinished'`, so that a stash never takes the files of a unit an earlier run did not commit.
+   included, since `status --porcelain` counts them, then the same `rev-parse` again. A caller that names a pathspec appends it to that push after `--`, so the stash takes only the paths it names: `/docs-workflows:docs-write`, `/docs-workflows:docs-verify` and `/docs-workflows:docs-capture` name `. ':(exclude).dev-workflows/unfinished'`, so that a stash never takes the files of a unit an earlier run did not commit. **Where the run's own redaction rewrote a docs profile in `<repo>`** (`docs-workflows`' `docs-profile-schema.md`, *Redact before reading*), the push also leaves it out, `':(exclude).dev-workflows/docs-profile.yml'` appended after the caller's pathspec, or after `-- .` where the caller names none, so that the profile keeps its redacted form and no stash holds it.
    `<KEY>` is the run's key, or its command name alone where it has none. Never a bare `git stash`. **Where the
    ref did not change, nothing was stashed** — git prints `No local changes to save` and exits 0 on
    a clean tree — so record nothing and say so. Where the choice was § *Dirty working tree*'s, present that choice again rather than re-dispatching: what stash cannot take (changed content inside a submodule) keeps the tree dirty, and a re-dispatch would only return `DIRTY_TREE` again. Anywhere else, go on as the choice says. **Where the push exits
@@ -415,9 +416,9 @@ line each, read by the run itself since `DIRTY_TREE` carries no paths: every cho
 Used in `/document` Phase 5 when a diff-summarizer returns `DIRTY_TREE`. `/create-ard`, `/design`,
 `/release-notes` and `/implement` (Phase 1.7) cite this rule by name without reproducing the list,
 so per the "Choice lists are presented verbatim" convention they use the list written under
-this heading; `/epics` (Phase 5) and `/specify` (Phase 4) reproduce the same list inline. **`/docs-audit`
-and `/docs-write` (Phase 4) reproduce a list without the second choice**, and each says why: a
-coverage denominator, or a page, is a claim about the product as it ships. A new citer that reproduces a list inline states which one it uses.
+this heading; `/epics` (Phase 5) and `/specify` (Phase 4) reproduce the same list inline. **`/docs-audit`,
+`/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `/docs-capture` (Phase 5) reproduce a list without the second choice**, and each says why: a
+coverage denominator, a page, or a process's skeleton is a claim about the product as it ships. A new citer that reproduces a list inline states which one it uses.
 
 **The uncommitted changes are the user's, in a repository the run only reads, so no choice commits,
 pushes or discards them.** Each choice does exactly this, and **the answer holds for the rest of the
@@ -445,7 +446,7 @@ left it, and asks nothing, save a Stash that stashed nothing (§ *Stashing the u
 
 `choices: ["Use `<fallback>` (default for this command)", "Use my initials (you'll be prompted for them)"]`
 
-Used by every branch-creating command (`/implement`, `/document` (keyed mode only — a direct-mode run creates no branch), `/docs-profile`, `/docs-init`, `/docs-brand` standalone, `/docs-write`, `/upgrade`, `/vuln`, and `/promote-decisions` for its branch in the architecture repository) when the `branch-naming.md` §2 identity ladder — `$GIT_USER_INITIALS`, `git config user.initials`, then inference from existing branches — yields nothing. `<fallback>` is that command's own default (`feat/`, `docs/`, `fix/`, `chore/`).
+Used by every branch-creating command (`/implement`, `/fix`, `/document` (keyed mode only — a direct-mode run creates no branch), `/docs-profile`, `/docs-init`, `/docs-brand` standalone, `/docs-write`, `/docs-verify`, `/docs-capture`, `/upgrade`, `/vuln`, and `/promote-decisions` for its branch in the architecture repository) when the `branch-naming.md` §2 identity ladder — `$GIT_USER_INITIALS`, `git config user.initials`, then inference from existing branches — yields nothing. `<fallback>` is that command's own default (`feat/`, `docs/`, `fix/`, `chore/`).
 
 **Identity variant.** When the value is filling an **identity** placeholder in a convention documented by the repo itself (`<your-name-or-initials>`, `<user>`, …), the fallback choice is omitted — a generic prefix is not a name, and the documented convention requires a real identity — and so is the picker: an answer that is text with no default is asked in plain text, its way out named in the question (§0, *A selection carries no text*), as `branch-naming.md` §2.5 asks it, in one prompt whose opening line names the convention:
 
@@ -460,10 +461,10 @@ A `cancel` answer — or a blank one, where the host sends it — ends the run b
 `choices: ["Continue with current local state", "Skip this repo", "Cancel"]`
 
 Used in `/document` Phase 5 when a diff-summarizer returns `REFRESH_BLOCKED`. `/create-ard`, `/design`,
-`/docs-audit`, `/docs-write`, `/release-notes` and `/implement` (Phase 1.7) cite this rule by name without
+`/docs-audit`, `/docs-write`, `/docs-verify`, `/docs-capture`, `/release-notes` and `/implement` (Phase 1.7) cite this rule by name without
 reproducing the list, so per the "Choice lists are presented verbatim" convention they use the
 list written under this heading; `/epics` (Phase 5) and `/specify` (Phase 4) reproduce the same list
-inline. **`/docs-audit` and `/docs-write` (Phase 4) reproduce a list without *Continue with current local state* after a read by ref of the session's own repository — `/docs-write` after one of the documentation repository it commits to, too**, and each says why: a coverage denominator, or a page, is a claim about the product as it ships, which that checkout's branch is not (`workflows-core:scan-refresh` §6 lets a fixed-policy caller leave it out). A new citer that reproduces a list inline states which one it uses.
+inline. **`/docs-audit`, `/docs-write` (Phase 4), `/docs-verify` (Phase 5) and `/docs-capture` (Phase 5) reproduce a list without *Continue with current local state* after a read by ref of the session's own repository — `/docs-write`, `/docs-verify` and `/docs-capture` after one of the documentation repository each commits to, too**, and each says why: a coverage denominator, a page, or a process's skeleton is a claim about the product as it ships, which that checkout's branch is not (`workflows-core:scan-refresh` §6 lets a fixed-policy caller leave it out). A new citer that reproduces a list inline states which one it uses.
 
 ## Read-only mount — ref stale or diverged
 
@@ -550,9 +551,10 @@ review still open beside its own, save one whose decision the user left open at 
 answer naming some of the findings applies those.
 
 - **Taken**, each edit is the orchestrator's own, read against what it overlaps (*An inline fix is
-  read against what it overlaps*, below) before anything follows — save in `/implement`, whose
-  orchestrator edits no source: there the edits are `review-fixer`'s, after the first review in that
-  review's one fixer pass and after the re-review in one pass more (its Phase 3B step 7). After the
+  read against what it overlaps*, below) before anything follows — save in `/implement` and `/fix`, whose
+  orchestrators edit no source: there the edits are `review-fixer`'s — in `/implement`, after the first review in that
+  review's one fixer pass and after the re-review in one pass more (its Phase 3B step 7); in `/fix`, in the fixer pass of the
+  review round that made the offer, its capped review loop deciding whether a review follows (its Phase 6), with no unspent re-review offer after it. After the
   first review the unspent re-review offer (*Edits after a verdict that is not BLOCK — the unspent
   re-review*, below) follows, after the asking set's decision questions (next paragraph) too, so a
   re-review taken there covers the decisions settled at them as well; after the re-review no review
@@ -573,14 +575,14 @@ otherwise lists it in the final report and the pull request.
 
 **It is not a fix cycle and raises no cap**, and neither are the asking set's decision questions:
 neither dispatches a review — `/implement`'s `review-fixer` pass after the re-review is no second fix
-cycle, since no review follows it — and what the cap allows after either is exactly what it allowed
+cycle, since no review follows it, and `/fix`'s offer joins a pass its capped review loop already allows — and what the cap allows after either is exactly what it allowed
 before. Used by the commands that fix inline —
 `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` (which acts on its verdict as
 `/specify` does), `/design`, `/prd-proposal` and `/brd-proposal` — by `/epics`, whose orchestrator applies the offer's edits itself after its first
 review and its one re-review, since `doc-fixer`, which takes its `MAJOR` findings whose fix is only
 an edit, takes no `NIT` —
 and by `/implement`, through `review-fixer`, after its first review and its one
-re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests.
+re-review, never after its review of the Phase 3.5 delta, whose edits would follow its tests — and by `/fix`, through `review-fixer`, in each review round whose verdict is not `BLOCK` or which its Phase 6 (*Fix the survivors*) counts as not `BLOCK` for the offer.
 
 ### A decision a finding needs — one question per finding
 
@@ -666,11 +668,11 @@ and nothing here offers another; a `BLOCK` the first settle prompt's **Proceed**
 fixer ran spent neither half, and is offered the re-review as above. **Which commands it reaches is a behavioural test, as above: a command whose cap
 allows a re-review, whose verdict that is not `BLOCK` leads to the handoff without one, and which can
 edit the reviewed artifact on the way.** The eight commands that fix inline edit it through the offer
-above, and the six of the asking set through their decision questions too; `/epics`, `/document` and `/docs-write` dispatch `doc-fixer` over the findings — `/epics` also folds a
+above, and the six of the asking set through their decision questions too; `/epics`, `/document`, `/docs-write` and `/docs-verify` dispatch `doc-fixer` over the findings — `/docs-verify` also `doc-writer`, over a finding on an answer's application, and `/epics` also folds a
 finding's rewording in itself, under any verdict, where the user takes it for text they chose, and splits, at its last count, an Epic an *Epic size* finding named —
 and `/implement` `review-fixer`, over the findings and over those the user applies at the offer above. The open questions `A finding left open that needs a decision is
 recorded in the artifact` writes answer no finding, and make no offer. `/vuln` and `/upgrade` re-run their review after the `PASS WITH RECOMMENDATIONS`
-fixer pass, spending the re-review there, so the offer never arises; `/docs-init`, `/docs-brand` and
+fixer pass, spending the re-review there, so the offer never arises; `/fix`'s capped review loop decides its own rounds, so it makes none; `/docs-init`, `/docs-brand` and
 `/docs-audit` cap at no re-review, so there is none to offer.
 
 ### The read after the last review
@@ -833,10 +835,10 @@ A free-text answer naming some of the findings folds those in, and leaves the re
 
 **It is not the offer to apply what a review leaves open** — it follows a `BLOCK`, never a verdict
 that is not — **and it raises no cap**: what it folds in is applied in the fix cycle the cap already
-allows and is checked by that cycle's one re-review. `/epics`, `/document` and `/implement` are
+allows and is checked by that cycle's one re-review. `/epics`, `/document`, `/implement` and `/fix` are
 outside it, since their `BLOCK` path dispatches a fixer: it takes the BLOCKERs with the `MAJOR`
-survivors — in `/epics` the `MAJOR`s whose fix is only an edit — and `/implement`'s `review-fixer` the `MINOR` ones too, and the rest go where each command
-says — to the re-review's offer in `/epics` and `/implement`, and to Phase 9's `### Deferred items`
+survivors — in `/epics` the `MAJOR`s whose fix is only an edit — and `/implement`'s and `/fix`'s `review-fixer` the `MINOR` ones too, and the rest go where each command
+says — to the re-review's offer in `/epics` and `/implement`, to the offer of the round that raised them in `/fix`, and to Phase 9's `### Deferred items`
 in `/document`.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — commands that fix inline
@@ -870,13 +872,13 @@ This picker is the prompt *Provide manual fix notes (you'll be prompted)* promis
 A free-text answer to the picker is that BLOCKER's notes.
 
 **A BLOCKER whose fix needs a decision the run does not have gets no draft** (as a BLOCKER
-`doc-fixer` deferred with `Stop condition flag: NEEDS HUMAN` in `/document`, `/epics` or `/docs-write` does), since a
+`doc-fixer` deferred with `Stop condition flag: NEEDS HUMAN` in `/document`, `/epics`, `/docs-write` or `/docs-verify` does), since a
 draft would take that decision for the user. The run drafts nothing and asks in plain text, as §0
 asks: the prompt's first line says that the run waits for the notes and does nothing until they
 arrive, and the prompt then names the decision the notes must settle and the options the finding
 names, recommending none.
 
-Everything after is unchanged: the notes are applied in one bounded pass, with no further re-review — read first per *An inline fix is read against what it overlaps* in a command that fixes inline, and once more, in a command that dispatches `overlap-reader`, as *The read after the last review* says; and applied through `doc-fixer` in `/epics`, `/document` and `/docs-write`, as their commands say.
+Everything after is unchanged: the notes are applied in one bounded pass, with no further re-review — read first per *An inline fix is read against what it overlaps* in a command that fixes inline, and once more, in a command that dispatches `overlap-reader`, as *The read after the last review* says; and applied through `doc-fixer` in `/epics`, `/document` and `/docs-write`, and in `/docs-verify` through the agent the finding belongs to — `doc-writer` for a finding on an answer's application, `doc-fixer` for any other — as their commands say.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — /document
 
@@ -886,7 +888,7 @@ Used in `/document` Phase 7 at either of two points: when `doc-fixer` returns `S
 Escalate per unresolved BLOCKER individually. "Manual fix notes" gets the BLOCKER's notes as
 *Manual fix notes — the run drafts them* says. "Override" asks for the rationale in plain text, which
 `/document` records with the finding in `### Deferred items`. `/docs-workflows:docs-write` escalates at
-the same two points (its Phase 8) with a list of its own, which its command holds, since this one's
+the same two points (its Phase 8), and `/docs-workflows:docs-verify` at them and wherever a finding needs more than a rewording, which no agent makes on a page being verified (its Phase 9), each with a list of its own, which its command holds, since this one's
 *Defer* names `/document`'s report and a unit deferred there is not committed.
 
 ## Review verdict BLOCK (unresolved after one fix cycle) — /epics

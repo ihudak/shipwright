@@ -1,16 +1,40 @@
 #!/usr/bin/env python3
-"""bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets).
+"""bundle-scan.py — /brd-package's plugin-free scan (tokens), citation check (citations) and set check (sets), and the
+bundle's copies (place) and the list of its files a handoff declares (declare).
 
   bundle-scan.py tokens <file-or-directory>... [--prereq-key KEY]... [--captured NAME]...
-                        [--captured-path PATH]...
+                        [--captured-path PATH]... [--record FILE]
   bundle-scan.py citations <bundle-dir> --key KEY [--prereq-key KEY]... [--copied-key KEY]...
                         [--prereq-source KEY=DIR]...
                         [--date YYYYMMDD] [--captured NAME]... [--captured-path PATH]...
                         [--source-basename NAME]... [--manifest NAME] [--known-key KEY]...
-                        [--prereq-aux NAME]...
+                        [--prereq-aux NAME]... [--record FILE]
   bundle-scan.py sets <bundle-dir> --key KEY --date YYYYMMDD --manifest NAME --note PATH
                         [--unreviewed-prereq KEY]...
+  bundle-scan.py place <working-dir> --key KEY --source-dir DIR --brd-dir DIR [--plan FILE] [--record FILE]
+                        [--prereq KEY=DIR]... [--reserve NAME]... [--dry-run]
+  bundle-scan.py declare <bundle-dir> --specs DIR --out FILE
   bundle-scan.py --selftest
+
+place: Assemble the bundle's rule 1 copies, made by this script, so that no name a customer or a designer gave a file
+reaches a shell. It lists <source-dir>/brd/source and source-external itself, following no symbolic link, and takes
+every markdown file there, every image the plan's captured_images names (paths relative to brd/), each image the plan's
+frames names (paths relative to <brd-dir>), and, for each --prereq KEY=DIR, every file of DIR whose name begins KEY-,
+save the prompt and manifest the plan's prereq_aux names for KEY. The plan is a JSON object written as data, never a
+shell word. It names each copy by rule 1 -- <KEY>- and the basename; images sharing a basename take the shortest run of
+their own trailing folder names that tells them apart; a name that coincides with a --reserve name (a document the run
+renders), a prerequisite's name or another copy's takes -2 before its extension, the copy whose path sorts later
+byte-wise taking it -- and copies each byte for byte into the empty working directory, refusing to overwrite. A name
+that is not a printable value (UTF-8, no control character, no U+2028 or U+2029, no bidirectional control), a symbolic
+link and a folder it cannot list are refused by position, never by name, and then nothing is copied; so is everything
+under --dry-run, which prints the names it would give. It prints one line of JSON, written to --record as well: copied
+(each name, kind, path, prerequisite and whether the manifest maps it), captured_not_bundled, captured_unselected,
+prereq_other, prereq_aux, refused, and what tokens and citations read through --record: captured (every customer's
+file copied byte for byte, a prerequisite's captured files the plan's prereq_captured names among them),
+captured_paths (every captured path relative to brd/, and each prereq_captured path) and source_basenames.
+
+declare: every regular file under <bundle-dir>, as its path relative to --specs, each ended by a NUL byte, written to
+--out -- the deliverable_paths_file workflows-core:phase-handoff stages, so no bundled name is typed into a command.
 
 citations: runs the bundle-packaging reference's section 6 over an assembled bundle. Documents
 partition on the key each bundled name begins with, resolved against --key and --prereq-key, never
@@ -81,20 +105,41 @@ omitted_locator_sections and reported nowhere else.
 
 The family's names are read from the plugins installed beside this one -- every sibling directory
 holding .claude-plugin/plugin.json, in the source tree (plugins/<name>/) and in the install cache
-(<marketplace>/<name>/<version>/) alike: each plugin's name, its commands and its agents. A slash
-command is certain where it is namespaced by a family plugin, or by any *workflows* name a later
-split adds, or names a hyphenated family command; any other leading-slash name, a one-word family
-command such as /ready among them, is uncertain, since its shape cannot tell a command from a route
-the customer's own code names. An agent's filename and a
+(<marketplace>/<name>/<version>/) alike: each plugin's name, its commands, its agents, and every
+file and directory under its references/, each by its path there. A
+slash command is certain where it is namespaced by a family plugin, or by any *workflows* name a
+later split adds, or names a hyphenated family command; a leading-slash name that is one of the
+family's one-word commands, /ready among them, is uncertain, since its shape cannot tell the command
+from a route the customer's own code serves; any other leading-slash name is no hit. An agent's filename and a
 namespaced name are certain; an agent's bare name is uncertain, since some read as ordinary words.
+A reference citation's references/ is read first by the path segment before it: after a family
+plugin's name, or after a version folder under one -- the installed layout,
+<plugin>/<version>/references/, the version digits and dots with an optional pre-release or build
+suffix -- it is certain, and after any other name it is uncertain, whatever follows --
+src/main/resources/references/Billing.java, docs/references/terminology.md -- since a plugin citation
+never carries another segment there. Where no segment stands before it, a . or .. segment counting
+as none, it is certain where what follows, an anchor or a link's title never part of it, names a
+family reference exactly -- a file's path, extension included (references/cost-prices.yaml); a
+file's path with its extension dropped, where what follows carries no extension or a markdown one
+(references/brd-format); or a directory's path, with or without its trailing slash
+(references/model-routing/) -- a leading directory alone naming nothing. Outside a grounding file's
+evidence path it is certain too where what follows carries no extension or a markdown one, or
+nothing -- references/<name>.md, references/<name>, references/ alone -- the comparison with the
+family made without regard to case. An evidence path is a path: value, or an entry written as a bare
+file:line, under a finding's evidence:, the compact list's "- " entries at the key's own indent
+among them; it names a file of the customer's repository. Everything else is uncertain -- a path
+heading a file of another extension the family does not hold, references/accessibility.json, or, in
+an evidence path, one the family does not name exactly -- since its shape cannot tell the plugin's
+references from a directory of the customer's own code.
 A path rooted at the install directory is the variable's name, any ".claude/plugins/" path, or the
 absolute path of the directory the family's plugins sit in. A namespace or a Skill( call that ends
 its line is a hit by itself, so a token wrapped onto the next line is still found. Every other class
 is certain.
 
 Prints one line of JSON: {"files": N, "omitted_locator_sections": N, "groups": [...]}. Each group is
-one file, token, span, prerequisite and image_row, with its class, whether it is certain, its count
-and its lines, in the order of its first hit -- the grouping bundle-packaging section 6.3 rule 4
+one file, token, span, prerequisite, image_row and certainty, with its class, its count and its
+lines, in the order of its first hit -- a certain and an uncertain reading of one token are two groups,
+so neither is read under the other's certainty -- the grouping bundle-packaging section 6.3 rule 4
 asks of every report. file is the path relative to the directory it was found under, or the file's
 own name where a file was given.
 
@@ -102,9 +147,10 @@ Tables split into cells on every delimiting "|" -- one that opens the row or has
 before it -- as the plugin's brd-format reference, section 2.3, fixes; a "|" with no space before it
 is inside a cell.
 
-Exit 0: it ran, with hits or without. Exit 2: an argument names no file or directory, or a file
-cannot be read as UTF-8; the cause is one line on stderr and nothing is printed on stdout. Python
-standard library only.
+Exit 0: it ran, with hits or without, and place with or without a refusal. Exit 2: an argument names no
+file or directory, a file cannot be read as UTF-8, or place or declare cannot take an input -- a plan
+naming what the tree does not hold, a working directory already holding a file, a copy that fails; the
+cause is one line on stderr and nothing is printed on stdout. Python standard library only.
 """
 
 import argparse
@@ -114,8 +160,10 @@ import io
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
@@ -144,8 +192,29 @@ def _stems(d, dirs=False):
     return [n[:-3] for n in names if n.endswith(".md")]
 
 
+def _drop_ext(path):
+    """A path with its last segment's extension dropped: model-routing/x.md -> model-routing/x."""
+    head, sep, last = path.rpartition("/")
+    if "." in last.lstrip("."):
+        last = last[:len(last) - len(last.rpartition(".")[2]) - 1]
+    return head + sep + last
+
+
+def _references(d):
+    """(files, directories) under a plugin's references/, each by its path there, a file's extension kept."""
+    base = os.path.join(d, "references")
+    files, folders = set(), set()
+    for r, dirs, names in os.walk(base):
+        dirs.sort()
+        for n in dirs:
+            folders.add(os.path.relpath(os.path.join(r, n), base).replace(os.sep, "/"))
+        for n in names:
+            files.add(os.path.relpath(os.path.join(r, n), base).replace(os.sep, "/"))
+    return files, folders
+
+
 def family(root=PLUGIN_ROOT):
-    """The plugins beside this one: {names, commands, agents, homes}."""
+    """The plugins beside this one: {names, commands, agents, reference_files, reference_dirs, homes}."""
     found = {}
     parent = os.path.dirname(root)
     candidates = []
@@ -158,7 +227,8 @@ def family(root=PLUGIN_ROOT):
         pj = os.path.join(d, ".claude-plugin", "plugin.json")
         if os.path.isfile(pj):
             found.setdefault(os.path.realpath(d), d)
-    fam = {"names": set(), "commands": set(), "agents": set(), "homes": set()}
+    fam = {"names": set(), "commands": set(), "agents": set(), "reference_files": set(), "reference_dirs": set(),
+           "homes": set()}
     for d in found.values():
         try:
             with open(os.path.join(d, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
@@ -169,6 +239,9 @@ def family(root=PLUGIN_ROOT):
             fam["names"].add(name)
         fam["commands"].update(_stems(os.path.join(d, "commands")))
         fam["agents"].update(_stems(os.path.join(d, "agents")))
+        files, folders = _references(d)
+        fam["reference_files"].update(files)
+        fam["reference_dirs"].update(folders)
         for home in (os.path.dirname(d), os.path.realpath(os.path.dirname(d))):
             if len(home) > 1:
                 fam["homes"].add(home)
@@ -179,8 +252,107 @@ def _alt(words):
     return "|".join(re.escape(w) for w in sorted(words, key=lambda w: (-len(w), w)))
 
 
+PATH_CHARS = r"[\w.@+~%-]"
+VERSION_SEGMENT_RE = re.compile(r"[0-9]+(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.+-]+)?")
+
+
+def _ext(rest):
+    """The extension of a path's last segment, lowercased, or "" where it carries none."""
+    last = rest.rpartition("/")[2].lstrip(".")
+    return last.rpartition(".")[2].lower() if "." in last else ""
+
+
+def _resolves(rest, files, stems, folders, fold=False):
+    """Whether the path after references/ names a family reference exactly: a file's path, extension
+    included; a file's path with its extension dropped, where the path carries no extension or a
+    markdown one, compared without regard to case where fold is set; or a directory's path, with or
+    without its trailing slash. A leading directory alone names nothing."""
+    if not rest.strip("/"):
+        return False
+    if rest.rstrip("/") in folders or rest in files:
+        return True
+    if _ext(rest) not in ("", "md", "markdown"):
+        return False
+    stem = _drop_ext(rest)
+    return stem.lower() in {x.lower() for x in stems} if fold else stem in stems
+
+
+def _reference_certain(fam):
+    """Whether a references/ match is certain: a test over (line, match, in an evidence path), resolved
+    against the family.
+
+        A path segment before it decides first: a family plugin's name (<plugin>/references/), or a version
+    folder under one, the installed layout (<plugin>/<version>/references/, the version a run of
+    digits and dots with an optional pre-release or build suffix), makes it certain, and any other
+    makes it uncertain, whatever follows, since a plugin citation never carries
+    another segment there. Where none stands before it -- a . or .. segment reads as none -- it is
+    certain where what follows names a family reference exactly (_resolves), an anchor or a link's
+    title never part of it; and, outside a grounding file's evidence path, which names a file of the
+    customer's repository, also where what follows carries no extension or a markdown one, or nothing,
+    the comparison against the family set made without regard to case. Everything else is uncertain --
+    a path heading a file of another extension the family does not hold, or, in an evidence path, one
+    it does not name exactly -- since its shape cannot tell the plugin's references from a directory
+    of the customer's own code."""
+    names = fam["names"]
+    files, folders = fam.get("reference_files", set()), fam.get("reference_dirs", set())
+    stems = {_drop_ext(f) for f in files}
+
+    def certain(line, m, in_evidence_path=False):
+        rest = re.match(r"[\w.@+~%/-]*", line[m.end():]).group(0).rstrip(".")
+        seg = None
+        if m.start() > 0 and line[m.start() - 1] == "/":
+            found = re.search(PATH_CHARS + "+$", line[:m.start() - 1])
+            seg = found.group(0) if found and found.group(0) not in (".", "..") else None
+        if seg is not None and VERSION_SEGMENT_RE.fullmatch(seg):
+            # the installed layout, <plugin>/<version>/references/: the version stands for its plugin
+            slash = found.start() > 0 and line[found.start() - 1] == "/"
+            above = re.search(PATH_CHARS + "+$", line[:found.start() - 1]) if slash else None
+            return bool(above) and above.group(0) in names
+        if seg is not None:
+            return seg in names
+        if _resolves(rest, files, stems, folders, fold=not in_evidence_path):
+            return True
+        if in_evidence_path:
+            return False
+        return _ext(rest) in ("", "md", "markdown")
+    return certain
+
+
+GROUNDING_FILES = ("code-grounding.md", "design-grounding.md")
+
+
+EVIDENCE_KEY_RE = re.compile(r"^(\s*(?:-\s+)?)evidence\s*:\s*$")
+PATH_VALUE_RE = re.compile(r"^\s*(?:-\s*)?path\s*:\s*(\S(?:.*\S)?)\s*$")
+BARE_ENTRY_RE = re.compile(r"^\s*-\s+(?![\w-]+\s*:(?:\s|$))(\S+)")
+
+
+def _evidence_path_spans(lines):
+    """{line index: [(start, end)]} for each path a grounding finding's evidence list records: a
+    path: value, and an entry written as a bare file:line (workflows-core grounding-format section 2).
+
+    The list is every line after an evidence: key indented deeper than the key, and every "- " entry
+    at the key's own indent, as a compact list writes one; it ends at the first other line indented no
+    deeper than the key. Indentation is read against the key's own, never as a fixed count."""
+    spans, key = {}, None
+    for i, line in enumerate(lines):
+        m = EVIDENCE_KEY_RE.match(line)
+        if m:
+            key = len(m.group(1))
+            continue
+        if key is None or not line.strip():
+            continue
+        lead = len(line) - len(line.lstrip())
+        entry = PATH_VALUE_RE.match(line) or BARE_ENTRY_RE.match(line)
+        if lead < key or (lead == key and not (line.lstrip().startswith("- ") and entry)):
+            key = None
+            continue
+        if entry:
+            spans.setdefault(i, []).append((entry.start(1), entry.end(1)))
+    return spans
+
+
 def _patterns(fam):
-    """Each class's patterns, as (class, regex, certain)."""
+    """Each class's patterns, as (class, regex, certain); certain is a bool or a test over (line, match)."""
     ns = r"[a-z0-9-]*workflows[a-z0-9-]*"
     if fam["names"]:
         ns = "(?:" + _alt(fam["names"]) + "|" + ns + ")"
@@ -188,7 +360,7 @@ def _patterns(fam):
     pats = [
         ("plugin-root-path", re.compile(r"CLAUDE_PLUGIN_ROOT"), True),
         ("plugin-root-path", re.compile(r"\.claude/plugins/"), True),
-        ("reference-citation", re.compile(r"(?<![\w-])references/"), True),
+        ("reference-citation", re.compile(r"(?<![\w-])references/"), _reference_certain(fam)),
         ("reference-citation", re.compile(r"docs/superpowers/"), True),
         ("reference-citation", re.compile(r"Skill\(\s*(?:skill\s*:|$)"), True),
         ("section-sign", re.compile(SECTION), True),
@@ -206,7 +378,10 @@ def _patterns(fam):
     if hyphenated:
         pats.append(("slash-command", re.compile(
             cmd_lb + "/(?:" + _alt(hyphenated) + r")(?![\w/-])(?!\.\w)"), True))
-    pats.append(("slash-command", re.compile(cmd_lb + r"/[a-z][a-z0-9-]*(?![\w/:-])(?!\.\w)"), False))
+    one_word = {c for c in fam["commands"] if "-" not in c}
+    if one_word:
+        pats.append(("slash-command", re.compile(
+            cmd_lb + "/(?:" + _alt(one_word) + r")(?![\w/:-])(?!\.\w)"), False))
     if fam["agents"]:
         alt = _alt(fam["agents"])
         pats.append(("agent-or-skill", re.compile(r"(?<![\w-])(?:" + alt + r")\.md(?![\w])"), True))
@@ -294,6 +469,7 @@ def scan_text(name, text, pats, prereq_keys, captured, paths):
     whole = base in captured
     prereq = any(base.startswith(k + "-") for k in prereq_keys)
     hits, omitted = [], 0
+    evidence = _evidence_path_spans(lines) if base.endswith(GROUNDING_FILES) else {}
     for i, line in enumerate(lines):
         row = rows.get(i)
         locs, tails, rule1 = _locators(line, captured, paths)
@@ -314,7 +490,8 @@ def scan_text(name, text, pats, prereq_keys, captured, paths):
                     omitted += 1
                     continue
                 seen.add((m.start(), m.end()))
-                found.append((m.start(), m.end(), cls, certain))
+                in_ev = any(s <= m.start() < e for s, e in evidence.get(i, ()))
+                found.append((m.start(), m.end(), cls, certain(line, m, in_ev) if callable(certain) else certain))
         # a certain reading of a token shadows an uncertain reading inside it
         sure = [(a, b) for a, b, c, k in found if k]
         found = [f for f in found if f[3] or not any(a <= f[0] < b for a, b in sure)]
@@ -371,7 +548,7 @@ def scan(paths, prereq_keys=(), captured=(), captured_paths=(), fam=None):
         omitted += o
     groups, index = [], {}
     for h in hits:
-        k = (h["file"], h["token"], h["span"], h["prerequisite"], h["image_row"])
+        k = (h["file"], h["token"], h["span"], h["prerequisite"], h["image_row"], h["certain"])
         if k not in index:
             index[k] = {"file": h["file"], "token": h["token"], "class": h["class"], "span": h["span"],
                         "prerequisite": h["prerequisite"], "image_row": h["image_row"],
@@ -409,6 +586,7 @@ TABLE_CORPORA = {"brd-inventory.md", "brd-defect-log.md"}
 GROUNDING = ("code-grounding.md", "design-grounding.md")
 RECORD_ID_RE = re.compile(r"^\s*-?\s*id\s*:\s*(\S.*?)\s*$")
 MARKER_RE = re.compile(r"^\s*(Reopened|Reverted|Withdrawn|Superseded) [0-9]{8}:")
+QUOTED_MEMBER_RE = re.compile(r'"(?:[^"\\]|\\.)*"')  # one double-quoted member of a contract_source list
 # Section 6.2's structured fields, one entry per row of its table: the marker the row's first cell
 # carries, the reading the script gives it, and, for a field written `<name>: <value>` on a line, its
 # name. FIELD_RE and FIELD_READING are built from this list, so a named field it gains is matched
@@ -416,7 +594,8 @@ MARKER_RE = re.compile(r"^\s*(Reopened|Reverted|Withdrawn|Superseded) [0-9]{8}:"
 # to the table's rows and every entry to a fixture of its own, so a field an authority adds stops CI
 # until it is read here and tested.
 STRUCTURED_FIELDS = [
-    ("conditional_on:", "slash", "conditional_on"), ("blocked_on:", "slash", "blocked_on"),
+    ("conditional_on:", "slash", "conditional_on"), ("applied_from:", "slash", "applied_from"),
+    ("blocked_on:", "slash", "blocked_on"),
     ("`prerequisite`", "keyed-else-report", "prerequisite"), ("rejected:", "slash", "rejected"),
     ("customer-amended", "no-id", None), ("resolved-by:", "slash-else-report", "resolved-by"),
     ("a defect entry is raised against", "defect-log-rows", None),
@@ -580,8 +759,10 @@ def _evidence_lines(text):
 def _quoted_spans(base, lines):
     """{line index: [(start, end)]} for the customer's words the figures file and the register quote:
     the figures file's Text, the Says column of its Annotations and its Flow; a [CD#n]'s argumentation,
-    its plugin-written Reopened, Reverted, Withdrawn and Superseded paragraphs aside, and its chosen
-    where that quotes an answer outside the options (section 6.3)."""
+    its plugin-written Reopened, Reverted, Withdrawn and Superseded paragraphs aside, its chosen
+    where that quotes an answer outside the options, and the first two members of its contract_source,
+    the quoted title or file name and version or date of the contract document an answer taken
+    contract was quoted from -- never its third, the place, which is the operator's words (section 6.3)."""
     spans = {}
     if base.endswith("brd-figures.md"):
         section, fence = None, None
@@ -624,6 +805,10 @@ def _quoted_spans(base, lines):
                 marker = False
                 if cd and f.group(2) == "chosen" and "outside the options:" in line:
                     spans.setdefault(i, []).append((line.index("outside the options:"), len(line)))
+                if cd and f.group(2) == "contract_source" and f.group(4).strip():
+                    members = list(QUOTED_MEMBER_RE.finditer(line, f.start(4)))
+                    end = members[1].end() if len(members) >= 3 else len(line)
+                    spans.setdefault(i, []).append((f.start(4), end))
                 if not cd:
                     block = None
                 continue
@@ -979,6 +1164,18 @@ def citations_selftest(check):
     check("a [VD#n]'s argumentation and a [CD#n]'s Reopened paragraph are the package's own; a [CD#n]'s quoted words are the customer's",
           sorted(h["token"] for h in r["dead"]) == ["[CG#55]", "[CG#57]"]
           and sorted(h["token"] for h in r["customer"]) == ["[BR#77]", "[CG#56]", "[CG#58]"])
+    creg = ("id: [CD#4]\ntaken: contract\ncontract_source: [\"Scope workbook [BR#78]\", \"v3 \\\"[BR#81]\\\"\", \"row [BR#80]\"]\n\n"
+            "id: [VD#8]\ncontract_source: [\"x\", \"y\", \"row [BR#79]\"]\n")
+    r = run({"K-1-decisions.md": creg})
+    check("a [CD#n]'s contract_source title and version are quoted names; its place, and the field on a [VD#n], are the package's own",
+          sorted(h["token"] for h in r["customer"]) == ["[BR#78]", "[BR#81]"]
+          and sorted(h["token"] for h in r["dead"]) == ["[BR#79]", "[BR#80]"])
+    areg = ("id: [VD#5]\ntaken: applied\napplied_from: S-2/[VD#4]\nargumentation: |\n  Applied from S-2 [VD#4]: x\n\n"
+            "id: [VD#6]\ntaken: applied\napplied_from: [VD#5]\n\nid: [VD#7]\ntaken: applied\napplied_from: K-1/[VD#99]\n")
+    r = run({"K-1-decisions.md": areg}, known_keys=["S-2"])
+    fixture("applied_from:", "applied_from: a sibling's decision is discharged, a bare one and its own key resolved",
+            r["discharged"] == 2 and [h["token"] for h in r["dead"]] == ["[VD#99]"]
+            and not r["unqualified"] and not r["unknown_key"])
     cdl = "id: [CDF#1]\nblocked_on: P-2/[VD#4]\n\nid: [CDF#2]\nblocked_on: K-1/[VD#9]\n"
     r = run({"K-1-code-defect-log.md": cdl}, prereq_keys=["P-2"])
     fixture("blocked_on:", "blocked_on: another key discharged, its own key resolved",
@@ -1712,6 +1909,624 @@ def sets_selftest(check):
           code == 0 and buf.getvalue().count("\n") == 1 and "relations" in json.loads(buf.getvalue()))
 
 
+# ---------------------------------------------------------------------------------------------------
+# place and declare: the bundle's copies, read from the tree and copied here, never in a shell
+# ---------------------------------------------------------------------------------------------------
+
+# A name the customer or a designer gave a file is read back from the tree and holds spaces as a rule, so no class can
+# be its test; it is held only to being a printable value -- UTF-8, holding no control character (category Cc), no
+# U+2028 or U+2029 and no bidirectional control -- so that it can neither break the line a manifest or a report writes
+# it on nor show as another, and it never reaches a shell: this script lists, names and copies itself.
+BIDI = set("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+PLAN_KEYS = ("captured_images", "frames", "prereq_aux", "prereq_captured")
+KEY_RE = re.compile(KEY_TOKEN + r"\Z")
+
+
+def printable(name):
+    """A printable value: UTF-8 (a name os.listdir decoded with surrogates is not), no Cc, no U+2028 or U+2029, no
+    bidirectional control."""
+    try:
+        name.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return not any(unicodedata.category(c) == "Cc" or c in "\u2028\u2029" or c in BIDI for c in name)
+
+
+def _bytewise(names):
+    return sorted(names, key=lambda n: os.fsencode(n))
+
+
+def _readable(path):
+    """Whether <path> opens for reading as a regular file, opened without blocking so a FIFO never hangs the read."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return False
+    try:
+        return stat.S_ISREG(os.fstat(fd).st_mode)
+    finally:
+        os.close(fd)
+
+
+def _entries(full):
+    """{kind: [names]} for the entries of folder <full>, each kind in byte-wise order -- file, folder, link, other --
+    as workflows-core:addressing section 2's checkout listings count a folder's files and its folders (find -type f,
+    -type d), links and anything else counted the same way; None where the folder cannot be listed or an entry in it
+    cannot be read (a folder that can be listed and not entered), which is never an empty folder."""
+    try:
+        names = os.listdir(full)
+    except OSError:
+        return None
+    kinds = {"file": [], "folder": [], "link": [], "other": []}
+    for name in names:
+        try:
+            mode = os.lstat(os.path.join(full, name)).st_mode
+        except OSError:
+            return None
+        kind = ("link" if stat.S_ISLNK(mode) else "folder" if stat.S_ISDIR(mode) else
+                "file" if stat.S_ISREG(mode) else "other")
+        kinds[kind].append(name)
+    return {k: _bytewise(v) for k, v in kinds.items()}
+
+
+def _captured(brd):
+    """(files, refused): every regular file under <brd>/source and <brd>/source-external, as its path relative to
+    <brd>, walked with a stack and following no symbolic link -- <brd> itself, source and source-external included.
+    Each refused entry is named by position, never by name -- its folder's path relative to <brd>, its kind and its
+    place, from 1, among that folder's entries of its kind in byte-wise order (workflows-core:addressing section 2's
+    *A file refused by its name*): a name that is not a printable value (section 3), a symbolic link, an entry that is
+    neither a file nor a folder, and a file that cannot be read; a folder that cannot be listed or entered is refused
+    whole, with no position, and never read as an empty one. A missing source-external is no capture; a missing
+    source, or a brd/ that is a symbolic link, is refused (exit 2)."""
+    if os.path.islink(brd):
+        raise Refused(brd + " is a symbolic link, which is never followed")
+    if not os.path.isdir(os.path.join(brd, "source")) or os.path.islink(os.path.join(brd, "source")):
+        raise Refused("no brd/source/ folder to read the capture from under " + os.path.dirname(brd))
+    files, refused = [], []
+    stack = [rel for rel in ("source-external", "source") if os.path.lexists(os.path.join(brd, rel))]
+    while stack:
+        rel = stack.pop()
+        full = os.path.join(brd, rel)
+        if os.path.islink(full):
+            refused.append({"folder": rel, "kind": "link", "position": None, "reason": "link"})
+            continue
+        kinds = _entries(full)
+        if kinds is None:
+            refused.append({"folder": rel, "kind": "folder", "position": None, "reason": "unreadable"})
+            continue
+        for n, name in enumerate(kinds["link"], 1):
+            refused.append({"folder": rel, "kind": "link", "position": n, "reason": "link"})
+        for n, name in enumerate(kinds["other"], 1):
+            refused.append({"folder": rel, "kind": "other", "position": n, "reason": "kind"})
+        subs = []
+        for n, name in enumerate(kinds["folder"], 1):
+            if printable(name):
+                subs.append(rel + "/" + name)
+            else:
+                refused.append({"folder": rel, "kind": "folder", "position": n, "reason": "name"})
+        for n, name in enumerate(kinds["file"], 1):
+            if not printable(name):
+                refused.append({"folder": rel, "kind": "file", "position": n, "reason": "name"})
+            elif not _readable(os.path.join(full, name)):
+                refused.append({"folder": rel, "kind": "file", "position": n, "reason": "unreadable"})
+            else:
+                files.append(rel + "/" + name)
+        stack.extend(reversed(subs))
+    return _bytewise(files), refused
+
+
+def _inside(root, rel, what):
+    """The path <rel> names under <root>, held there: relative, no empty, '.' or '..' segment, every segment a
+    printable value, no segment a symbolic link, and a regular file at its end. Anything else is refused (exit 2)."""
+    parts = rel.split("/")
+    if not rel or rel.startswith("/") or any(p in ("", ".", "..") for p in parts) or not all(printable(p) for p in parts):
+        raise Refused("the plan's %s entry %r is not a plain path below its folder" % (what, rel))
+    path = root
+    for part in parts:
+        path = os.path.join(path, part)
+        if os.path.islink(path):
+            raise Refused("the plan's %s entry %r passes through a symbolic link" % (what, rel))
+    if not os.path.isfile(path):
+        raise Refused("the plan's %s entry %r names no file" % (what, rel))
+    if not _readable(path):
+        raise Refused("the plan's %s entry %r names a file that cannot be read" % (what, rel))
+    return path
+
+
+def _read_plan(plan):
+    if plan is None:
+        return {}
+    try:
+        with open(plan, encoding="utf-8") as fh:
+            got = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        raise Refused("cannot read the plan " + plan + ": " + e.__class__.__name__)
+    if not isinstance(got, dict) or any(k not in PLAN_KEYS for k in got):
+        raise Refused("the plan is a JSON object whose keys are among " + ", ".join(PLAN_KEYS))
+    for k in ("captured_images", "frames"):
+        if not isinstance(got.get(k, []), list) or not all(isinstance(x, str) for x in got.get(k, [])):
+            raise Refused("the plan's %s is a list of paths" % k)
+        seen = set()
+        for x in got.get(k, []):
+            if x in seen:
+                raise Refused("the plan's %s names %r twice" % (k, x))
+            seen.add(x)
+    for k in ("prereq_aux", "prereq_captured"):
+        if not isinstance(got.get(k, {}), dict):
+            raise Refused("the plan's %s is an object keyed by a prerequisite's key" % k)
+    for k, v in got.get("prereq_aux", {}).items():
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v) or len(set(v)) != len(v):
+            raise Refused("the plan's prereq_aux for %s is a list of names, each once" % k)
+    for k, v in got.get("prereq_captured", {}).items():
+        if not isinstance(v, list) or not all(isinstance(e, dict) and isinstance(e.get("path"), str)
+                                              and isinstance(e.get("name"), str) for e in v):
+            raise Refused("the plan's prereq_captured for %s is a list of {\"path\", \"name\"} objects" % k)
+    return got
+
+
+def _fold(name):
+    """A name as a filesystem that folds case and Unicode normalisation -- macOS's, by default, and Windows' -- opens
+    it: two names equal here are one file once the bundle is unpacked there, so rule 1 counts them as coinciding."""
+    return unicodedata.normalize("NFC", name).casefold()
+
+
+def _suffixed(name):
+    stem, ext = os.path.splitext(name)
+    return stem + "-2" + ext
+
+
+def bundle_names(key, own, fixed):
+    """Rule 1's names (commands/brd-package.md, Assemble the bundle): own is [(path, folders, basename, image)] --
+    the file's path, its folder names from the nearest up, and whether it is an image; fixed is every name the bundle
+    carries that is never renamed, a document this run renders and a prerequisite's file. Each own file is
+    <key>-<basename>; images sharing a basename each take, between the key and the basename, the shortest run of their
+    own trailing folder names that tells them apart, joined by '-'; then, while two names coincide, or one coincides
+    with a fixed name, the one whose path sorts later byte-wise -- every own one, against a fixed name -- takes -2
+    before its extension. Returns {path: name}."""
+    names = {p: key + "-" + b for p, _, b, _ in own}
+    by_base = {}
+    for p, folders, b, image in own:
+        if image:
+            by_base.setdefault(b, []).append((p, folders))
+    for b, group in by_base.items():
+        if len(group) < 2:
+            continue
+        for p, folders in group:
+            others = [f for q, f in group if q != p]
+            run = folders
+            for k in range(1, len(folders) + 1):
+                if all(list(reversed(folders[:k])) != list(reversed(f[:k])) for f in others):
+                    run = folders[:k]
+                    break
+            names[p] = key + "-" + "-".join(reversed(run)) + "-" + b
+    order = sorted(names, key=os.fsencode)
+    folded = {_fold(n) for n in fixed}
+    while True:
+        holders = {}
+        for p in order:
+            holders.setdefault(_fold(names[p]), []).append(p)
+        moved = False
+        for name, ps in holders.items():
+            losers = ps if name in folded else ps[1:]
+            for p in losers:
+                names[p] = _suffixed(names[p])
+                moved = True
+        if not moved:
+            return names
+
+
+def place(bundle, key, source_dir, brd_dir, plan=None, prereqs=(), reserve=(), dry_run=False):
+    """The bundle's byte-for-byte copies, named by rule 1 and copied by this script: every markdown file and every
+    image the plan takes from <source_dir>/brd/source and source-external, each frame the plan names under <brd_dir>,
+    and each prerequisite's own files save the prompt and manifest the plan names for it. Everything is decided before
+    anything is copied, and nothing is copied where anything is refused or with <dry_run>; the working directory must
+    be empty. Returns the record tokens and citations read through --record."""
+    if not KEY_RE.match(key):
+        raise Refused("--key is no key: " + key)
+    got = _read_plan(plan)
+    brd = os.path.join(os.path.abspath(source_dir), "brd")  # absolute, so rule 1 compares paths in one tree
+    brd_dir = os.path.abspath(brd_dir)
+    files, refused = _captured(brd)
+    images = {f for f in files if f.lower().endswith(IMAGE_EXT)}
+    taken = []
+    for n, rel in enumerate(got.get("captured_images", []), 1):
+        if rel not in images:
+            raise Refused("the plan's captured_images entry %d, %r, names no captured image" % (n, rel))
+        taken.append(rel)
+    out = {"copied": [], "captured_not_bundled": [], "captured_unselected": [], "prereq_other": [], "prereq_aux": [],
+           "refused": refused, "captured": [], "captured_paths": list(files), "source_basenames": []}
+    own = []
+    for rel in files:
+        parts = rel.split("/")
+        if rel.lower().endswith(DOC_EXT):
+            own.append((os.path.join(brd, rel), list(reversed(parts[:-1])), parts[-1], False, "captured", rel))
+            if parts[-1] not in out["source_basenames"]:
+                out["source_basenames"].append(parts[-1])
+        elif rel in images:
+            if rel in taken:
+                own.append((os.path.join(brd, rel), list(reversed(parts[:-1])), parts[-1], True, "captured", rel))
+            else:
+                out["captured_unselected"].append(rel)
+        else:
+            out["captured_not_bundled"].append(rel)
+    for rel in got.get("frames", []):
+        if rel.split("/", 1)[0] == "brd" or not rel.lower().endswith(IMAGE_EXT):
+            raise Refused("the plan's frames entry %r is not an image outside brd/" % rel)
+        parts = rel.split("/")
+        own.append((_inside(brd_dir, rel, "frames"), list(reversed(parts[:-1])), parts[-1], True, "frame", rel))
+    aux_plan, cap_plan = got.get("prereq_aux", {}), got.get("prereq_captured", {})
+    pre_copies, pre_captured = [], []
+    keys = []
+    for v in prereqs:
+        pk, sep, d = v.partition("=")
+        if not sep or not KEY_RE.match(pk) or not d:
+            raise Refused("--prereq takes KEY=DIR, not " + v)
+        keys.append(pk)
+        aux = aux_plan.get(pk)
+        if not isinstance(aux, list) or not all(isinstance(x, str) for x in aux):
+            raise Refused("the plan names no prompt and manifest for %s (prereq_aux)" % pk)
+        kinds = None if os.path.islink(d) else _entries(d)
+        if kinds is None:
+            raise Refused("cannot list %s's bundle %s, or it is a symbolic link" % (pk, d))
+        mine = []
+        for kind in ("link", "folder", "other"):
+            for n, name in enumerate(kinds[kind], 1):
+                refused.append({"folder": pk, "kind": kind, "position": n, "reason": "link" if kind == "link" else "kind"})
+        for n, name in enumerate(kinds["file"], 1):
+            path = os.path.join(d, name)
+            if not printable(name):
+                refused.append({"folder": pk, "kind": "file", "position": n, "reason": "name"})
+            elif not _readable(path):
+                refused.append({"folder": pk, "kind": "file", "position": n, "reason": "unreadable"})
+            elif not name.startswith(pk + "-"):
+                out["prereq_other"].append({"key": pk, "name": name})
+            elif name in aux:
+                out["prereq_aux"].append(name)
+            else:
+                mine.append(name)
+                pre_copies.append((path, pk, name))
+        for name in aux:
+            if name not in out["prereq_aux"]:
+                raise Refused("the plan's prereq_aux for %s names %r, which its bundle does not hold" % (pk, name))
+        for entry in cap_plan.get(pk, []):
+            if not (isinstance(entry, dict) and isinstance(entry.get("path"), str)
+                    and isinstance(entry.get("name"), str) and entry["name"] in mine and printable(entry["path"])):
+                raise Refused("the plan's prereq_captured for %s holds an entry naming none of its copied files" % pk)
+            pre_captured.append(entry["name"])
+            out["captured_paths"].append(entry["path"])
+    for field, named in (("prereq_aux", aux_plan), ("prereq_captured", cap_plan)):
+        for pk in named:
+            if pk not in keys:
+                raise Refused("the plan's %s names %s, which no --prereq names" % (field, pk))
+    fixed = set(reserve) | {name for _, _, name in pre_copies}
+    names = bundle_names(key, [(p, f, b, img) for p, f, b, img, _, _ in own], fixed)
+    own_captured = []
+    for path, folders, base, image, kind, rel in own:
+        name = names[path]
+        out["copied"].append({"name": name, "kind": kind, "path": rel, "prerequisite": None,
+                              "map": kind == "captured" or name != key + "-" + base})
+        own_captured.append(name)  # a frame is the customer's own file too, copied byte for byte
+    out["captured"] = own_captured + pre_captured
+    for path, pk, name in pre_copies:
+        out["copied"].append({"name": name, "kind": "prerequisite", "path": name, "prerequisite": pk, "map": False})
+    if refused:
+        out["copied"], out["captured"] = [], []
+        return out
+    if dry_run:
+        return out
+    try:
+        if os.listdir(bundle):
+            raise Refused("the working directory " + bundle + " already holds a file; place runs first, on an empty one")
+    except OSError as e:
+        raise Refused("cannot list the working directory " + bundle + ": " + e.__class__.__name__)
+    sources = {names[p]: p for p, _, _, _, _, _ in own}
+    sources.update({name: path for path, _, name in pre_copies})
+    for c in out["copied"]:
+        try:
+            with open(sources[c["name"]], "rb") as a:
+                fd = os.open(os.path.join(bundle, c["name"]), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                with os.fdopen(fd, "wb") as b:
+                    while True:
+                        chunk = a.read(1 << 20)
+                        if not chunk:
+                            break
+                        b.write(chunk)
+        except OSError as e:
+            raise Refused("cannot copy %s into the bundle: %s" % (c["name"], e.strerror or e.__class__.__name__))
+    return out
+
+
+def declare(bundle, specs, out_path):
+    """Every regular file under <bundle>, as its path relative to <specs>, each ended by a NUL byte, written to
+    <out_path>: phase-handoff's deliverable_paths_file, so no name of the bundle is typed into a command."""
+    root = os.path.abspath(specs)
+    top = os.path.relpath(os.path.abspath(bundle), root)
+    if top == os.curdir or top == os.pardir or top.startswith(os.pardir + os.sep) or not os.path.isdir(bundle):
+        raise Refused(bundle + " is not below " + specs + ", or is no folder")
+    paths = []
+    for d, dirs, names in os.walk(bundle):
+        dirs.sort()
+        for n in _bytewise(names):
+            full = os.path.join(d, n)
+            if os.path.isfile(full) and not os.path.islink(full):
+                paths.append(os.path.relpath(os.path.abspath(full), root))
+    try:
+        with open(out_path, "wb") as fh:
+            fh.write(b"".join(os.fsencode(p) + b"\0" for p in paths))
+    except OSError as e:
+        raise Refused("cannot write " + out_path + ": " + e.__class__.__name__)
+    return {"declared": len(paths)}
+
+
+def _from_record(path):
+    """(captured, captured_paths, source_basenames, prereq_aux) from a place record."""
+    if path is None:
+        return [], [], [], []
+    try:
+        with open(path, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, UnicodeDecodeError, ValueError) as e:
+        raise Refused("cannot read the place record " + path + ": " + e.__class__.__name__)
+    return (list(rec.get("captured", [])), list(rec.get("captured_paths", [])),
+            list(rec.get("source_basenames", [])), list(rec.get("prereq_aux", [])))
+
+
+
+def place_selftest(check):
+    """place and declare: the bundle's copies and their names, read from the tree and copied by this script, every
+    name handed over as data -- never a shell word (FOLDER-NAME-CLASS (1))."""
+
+    def put(path, data=b"x\n"):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+
+    def call(argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(argv)
+            except SystemExit as e:  # a usage error
+                code = e.code
+        try:
+            got = json.loads(out.getvalue()) if out.getvalue().strip() else None
+        except ValueError:
+            got = None
+        return code, got, err.getvalue()
+
+    with tempfile.TemporaryDirectory() as t:
+        pwn = os.path.join(t, "PWN")  # where a shell run in t would leave it; the names carry the bare word
+        parent = os.path.join(t, "specs", "specifications", "BRD-K-1-x")
+        slice_ = os.path.join(parent, "PRD-K-1-1-s")
+        src = os.path.join(parent, "brd", "source")
+        ext = os.path.join(parent, "brd", "source-external")
+        odd = ["Customer BRD v2.md", "$(touch PWN).md", "`touch PWN`.md", '"q".md', "it's.md", "-lead.md",
+               "decisions.md"]
+        for n in odd:
+            put(os.path.join(src, n), n.encode("utf-8"))
+        put(os.path.join(src, "appendix", "notes.md"), b"appendix notes\n")
+        put(os.path.join(ext, "notes.md"), b"external notes\n")
+        put(os.path.join(src, "img", "Q3 report.png"), b"\x89PNG q3")
+        put(os.path.join(src, "img", "a.png"), b"\x89PNG img-a")
+        put(os.path.join(ext, "a.png"), b"\x89PNG ext-a")
+        put(os.path.join(src, "img", "unused.png"), b"\x89PNG unused")
+        put(os.path.join(src, "pricing.pdf"), b"%PDF")
+        put(os.path.join(slice_, "design", "login", "01.png"), b"\x89PNG login")
+        put(os.path.join(slice_, "design", "checkout", "01.png"), b"\x89PNG checkout")
+        put(os.path.join(slice_, "design", "x", "login-01.png"), b"\x89PNG x-login")
+        pre = os.path.join(t, "specs", "specifications", "BRD-P-2-y", "PRD-P-2-1-z", "bundle-20261001")
+        for n in ("P-2-customer-review-prompt-20261001.md", "P-2-manifest.md", "P-2-decisions.md",
+                  "P-2-it's brief.md", "Q-9-other.md"):
+            put(os.path.join(pre, n), n.encode("utf-8"))
+        plan = os.path.join(t, "plan.json")
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"captured_images": ["source/img/Q3 report.png", "source/img/a.png", "source-external/a.png"],
+                       "frames": ["design/login/01.png", "design/checkout/01.png", "design/x/login-01.png"],
+                       "prereq_aux": {"P-2": ["P-2-customer-review-prompt-20261001.md", "P-2-manifest.md"]},
+                       "prereq_captured": {"P-2": [{"path": "source/it's brief.md", "name": "P-2-it's brief.md"}]}},
+                      fh)
+        work = os.path.join(t, "work")
+        os.makedirs(work)
+        record = os.path.join(t, "record.json")
+        argv = ["place", work, "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_, "--plan", plan,
+                "--record", record, "--prereq", "P-2=" + pre, "--reserve", "K-1-decisions.md",
+                "--reserve", "K-1-brd-inventory.md"]
+        code, dry, err = call(argv + ["--dry-run"])
+        check("place --dry-run: names every copy and copies nothing (%r)" % err,
+              code == 0 and dry and os.listdir(work) == [] and dry["copied"])
+        code, got, err = call(argv)
+        names = {(c["kind"], c["path"]): c["name"] for c in (got or {}).get("copied", [])}
+        want = {("captured", "source/Customer BRD v2.md"): "K-1-Customer BRD v2.md",
+                ("captured", "source/$(touch PWN).md"): "K-1-$(touch PWN).md",
+                ("captured", "source/`touch PWN`.md"): "K-1-`touch PWN`.md",
+                ("captured", 'source/"q".md'): 'K-1-"q".md',
+                ("captured", "source/it's.md"): "K-1-it's.md",
+                ("captured", "source/-lead.md"): "K-1--lead.md",
+                ("captured", "source/decisions.md"): "K-1-decisions-2.md",
+                ("captured", "source-external/notes.md"): "K-1-notes.md",
+                ("captured", "source/appendix/notes.md"): "K-1-notes-2.md",
+                ("captured", "source/img/Q3 report.png"): "K-1-Q3 report.png",
+                ("captured", "source/img/a.png"): "K-1-img-a.png",
+                ("captured", "source-external/a.png"): "K-1-source-external-a.png",
+                ("frame", "design/login/01.png"): "K-1-login-01.png",
+                ("frame", "design/checkout/01.png"): "K-1-checkout-01.png",
+                ("frame", "design/x/login-01.png"): "K-1-login-01-2.png",
+                ("prerequisite", "P-2-decisions.md"): "P-2-decisions.md",
+                ("prerequisite", "P-2-it's brief.md"): "P-2-it's brief.md"}
+        check("place: rule 1's names -- the key, a folder run for images sharing a basename, -2 against a reserved "
+              "name, a prerequisite's name and each other, byte-wise by path (%r)" % (sorted(names.items()),),
+              code == 0 and names == want)
+        check("place --dry-run: the names it printed are the names place gives",
+              dry and {(c["kind"], c["path"]): c["name"] for c in dry["copied"]} == want)
+        same = code == 0
+        for (kind, rel), name in want.items():
+            if kind == "captured":
+                origin = os.path.join(parent, "brd", rel)
+            elif kind == "frame":
+                origin = os.path.join(slice_, rel)
+            else:
+                origin = os.path.join(pre, rel)
+            try:
+                with open(origin, "rb") as a, open(os.path.join(work, name), "rb") as b:
+                    same = same and a.read() == b.read()
+            except OSError:
+                same = False
+        check("place: every copy holds its source's bytes", same)
+        check("place: no name is run as a command",
+              not os.path.exists(pwn) and not os.path.exists(os.path.join(os.getcwd(), "PWN")))
+        check("place: the prerequisite's prompt and manifest are not copied, a file under another key is named",
+              got and not os.path.exists(os.path.join(work, "P-2-manifest.md"))
+              and got["prereq_other"] == [{"key": "P-2", "name": "Q-9-other.md"}]
+              and sorted(got["prereq_aux"]) == ["P-2-customer-review-prompt-20261001.md", "P-2-manifest.md"])
+        check("place: a captured file that is neither markdown nor an image, and an image the plan does not take, "
+              "are named and not copied (%r)" % (got and (got["captured_not_bundled"], got["captured_unselected"]),),
+              got and got["captured_not_bundled"] == ["source/pricing.pdf"]
+              and got["captured_unselected"] == ["source/img/unused.png"])
+        maps = {c["name"] for c in (got or {}).get("copied", []) if c["map"]}
+        check("place: every captured copy, and every other image whose name took a folder or a -2, is mapped",
+              maps == {n for (k, _), n in want.items() if k == "captured"}
+              | {"K-1-login-01.png", "K-1-checkout-01.png", "K-1-login-01-2.png"})
+        try:
+            with open(record, encoding="utf-8") as fh:
+                rec = json.load(fh)
+        except (OSError, ValueError):
+            rec = {}
+        check("place: the record carries what tokens and citations read, a prerequisite's captured file among them",
+              bool(got) and rec.get("copied") == got["copied"] and "P-2-it's brief.md" in rec.get("captured", [])
+              and "source/it's brief.md" in rec.get("captured_paths", [])
+              and "source/pricing.pdf" in rec.get("captured_paths", [])
+              and "K-1-login-01.png" in rec.get("captured", [])
+              and sorted(rec.get("source_basenames", [])) == sorted(
+                  [n for n in odd] + ["notes.md"]))
+        code, again, err = call(argv)
+        check("place: a working directory that already holds a file is refused (exit 2)", code == 2 and again is None)
+        # tokens and citations read the record
+        put(os.path.join(work, "K-1-brd-inventory.md"), "See source/it's.md › § 2 and K-1-it's.md.\n".encode("utf-8"))
+        put(os.path.join(work, "K-1-it's.md"), b"Their D3.\n")
+        code, scanned, err = call(["tokens", work, "--record", record, "--prereq-key", "P-2"])
+        spans = {(g["file"], g["span"]) for g in (scanned or {}).get("groups", [])}
+        check("tokens --record: a captured file is captured-file, and a captured path's tail section is omitted (%r)"
+              % (scanned,), code == 0 and ("K-1-it's.md", "captured-file") in spans
+              and (scanned or {}).get("omitted_locator_sections", 0) >= 1)
+        # declare: the bundle's files as a NUL-terminated list of paths relative to SPECS_PATH
+        out = os.path.join(t, "declared")
+        moved = os.path.join(slice_, "bundle-20261127")  # declare runs once the bundle is moved into place
+        os.makedirs(moved)
+        for n in os.listdir(work):
+            os.rename(os.path.join(work, n), os.path.join(moved, n))
+        work = moved
+        code, dec, err = call(["declare", work, "--specs", os.path.join(t, "specs"), "--out", out])
+        try:
+            with open(out, "rb") as fh:
+                listed = [x.decode("utf-8") for x in fh.read().split(b"\0") if x]
+        except OSError:
+            listed = []
+        rel = os.path.relpath(work, os.path.join(t, "specs"))
+        code2, _, err2 = call(["declare", os.path.join(t, "work"), "--specs", os.path.join(t, "specs"), "--out", out])
+        check("declare: a folder outside SPECS_PATH is refused (exit 2)", code2 == 2 and "not below" in err2)
+        check("declare: every file of the bundle, relative to SPECS_PATH, NUL-terminated (%r)" % (listed[:3],),
+              code == 0 and sorted(listed) == sorted(os.path.join(rel, n) for n in os.listdir(work))
+              and (dec or {}).get("declared") == len(listed))
+        # refusals: a name that is not a printable value, a symbolic link, a plan naming no captured image
+        bad = os.path.join(t, "bad")
+        put(os.path.join(bad, "brd", "source", "BRD.md"))
+        put(os.path.join(bad, "brd", "source", "line\nfeed.md"))
+        os.symlink(os.path.join(bad, "brd", "source", "BRD.md"), os.path.join(bad, "brd", "source", "link.md"))
+        work2 = os.path.join(t, "work2")
+        os.makedirs(work2)
+        code, got, err = call(["place", work2, "--key", "K-1", "--source-dir", bad, "--brd-dir", bad])
+        check("place: a captured name that is not a printable value, and a symbolic link, are refused by position "
+              "among their folder's files or links, as addressing section 2 counts them, and nothing is copied (%r)"
+              % (got,),
+              code == 0 and bool(got) and sorted((r["folder"], r.get("kind"), r["position"], r["reason"])
+                                                 for r in got["refused"])
+              == [("source", "file", 2, "name"), ("source", "link", 1, "link")]
+              and got["copied"] == [] and os.listdir(work2) == [])
+        # decided before anything is copied: an unreadable file, a FIFO, a folder that cannot be entered
+        und = os.path.join(t, "undecided")
+        put(os.path.join(und, "brd", "source", "BRD.md"))
+        put(os.path.join(und, "brd", "source", "locked.md"))
+        os.chmod(os.path.join(und, "brd", "source", "locked.md"), 0)
+        os.mkfifo(os.path.join(und, "brd", "source", "pipe.md"))
+        os.makedirs(os.path.join(und, "brd", "source", "shut"))
+        put(os.path.join(und, "brd", "source", "shut", "x.md"))
+        os.chmod(os.path.join(und, "brd", "source", "shut"), 0o600)
+        work3 = os.path.join(t, "work3")
+        os.makedirs(work3)
+        try:
+            code, dry, err = call(["place", "-", "--key", "K-1", "--source-dir", und, "--brd-dir", und, "--dry-run"])
+            code2, got, err2 = call(["place", work3, "--key", "K-1", "--source-dir", und, "--brd-dir", und])
+        finally:
+            os.chmod(os.path.join(und, "brd", "source", "locked.md"), 0o644)
+            os.chmod(os.path.join(und, "brd", "source", "shut"), 0o755)
+        want_ref = [("source", "file", 2, "unreadable"), ("source", "other", 1, "kind"),
+                    ("source/shut", "folder", None, "unreadable")]
+        check("place: an unreadable file, a FIFO and a folder it cannot enter are refused in the decision, by the dry "
+              "run as by the real run, which copies nothing (%r, %r)" % (dry, got),
+              code == 0 and code2 == 0 and bool(dry) and bool(got)
+              and sorted((r["folder"], r.get("kind"), r["position"], r["reason"]) for r in dry["refused"]) == want_ref
+              and sorted((r["folder"], r.get("kind"), r["position"], r["reason"]) for r in got["refused"]) == want_ref
+              and os.listdir(work3) == [])
+        # a brd/ that is a symbolic link is never followed
+        lnk = os.path.join(t, "linked")
+        os.makedirs(lnk)
+        os.symlink(os.path.join(und, "brd"), os.path.join(lnk, "brd"))
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", lnk, "--brd-dir", lnk, "--dry-run"])
+        check("place: a brd/ that is a symbolic link is refused (exit 2)", code == 2 and "symbolic link" in err)
+        # names equal under case folding or Unicode normalisation coincide, as a folding filesystem opens them
+        fold = os.path.join(t, "fold")
+        put(os.path.join(fold, "brd", "source", "Notes.md"), b"upper")
+        put(os.path.join(fold, "brd", "source", "notes.md"), b"lower")
+        put(os.path.join(fold, "brd", "source", "caf\u00e9.md".encode().decode()), b"nfc")
+        put(os.path.join(fold, "brd", "source", "cafe\u0301.md".encode().decode()), b"nfd")
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", fold, "--brd-dir", fold, "--dry-run"])
+        names = sorted(c["name"] for c in (got or {}).get("copied", []))
+        check("place: names equal under case folding or Unicode normalisation take rule 1's -2 (%r)" % (names,),
+              code == 0 and len(names) == 4
+              and len({unicodedata.normalize("NFC", n).casefold() for n in names}) == 4
+              and "K-1-Notes.md" in names and "K-1-notes-2.md" in names)
+        # duplicates in the plan, and a prereq_aux naming no --prereq
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"frames": ["design/login/01.png", "design/login/01.png"]}, fh)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan, "--dry-run"])
+        check("place --dry-run: a frame the plan names twice is refused, as the real run refuses it (exit 2)",
+              code == 2 and "twice" in err)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"captured_images": ["source/img/a.png", "source/img/a.png"]}, fh)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan, "--dry-run"])
+        check("place --dry-run: a captured image the plan names twice is refused (exit 2)", code == 2 and "twice" in err)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"prereq_aux": {"Q-9": ["Q-9-x.md"]}}, fh)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan, "--dry-run"])
+        check("place: a prereq_aux naming a key no --prereq names is refused, as prereq_captured is (exit 2)",
+              code == 2 and "Q-9" in err)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"frames": "design/login/01.png"}, fh)
+        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan, "--dry-run"])
+        check("place: a plan field of the wrong type is refused (exit 2)", code == 2)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"captured_images": ["source/img/nope.png"]}, fh)
+        code, got, err = call(["place", work2, "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan])
+        check("place: a plan naming no captured image is refused (exit 2)", code == 2 and "nope.png" in err)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"frames": ["design/../../BRD-K-1-x/brd/source/pricing.pdf"]}, fh)
+        code, got, err = call(["place", work2, "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan])
+        check("place: a frame path climbing out of the folder is refused (exit 2)", code == 2)
+        with open(plan, "w", encoding="utf-8") as fh:
+            json.dump({"prereq_aux": {}}, fh)
+        code, got, err = call(["place", work2, "--key", "K-1", "--source-dir", parent, "--brd-dir", slice_,
+                               "--plan", plan, "--prereq", "P-2=" + pre])
+        check("place: a prerequisite whose prompt and manifest the plan does not name is refused (exit 2)",
+              code == 2 and "P-2" in err)
+        check("place: no name is run as a command, in any case", not os.path.exists(pwn))
+
+
 def selftest():
     cases, failed = 0, 0
 
@@ -1724,6 +2539,10 @@ def selftest():
 
     fam = {"names": {"product-workflows", "workflows-core", "prose-style"},
            "commands": {"brd-package", "brd-intake", "design"}, "agents": {"brd-reader", "impl-maintenance"},
+           "reference_files": {"brd-format.md", "bundle-packaging.md", "handoff/test-writer.md",
+                               "model-routing/classification.md", "question-budget.md", "cost-prices.yaml",
+                               "components.md", "guidelines.md", "accessibility.md"},
+           "reference_dirs": {"handoff", "model-routing"},
            "homes": {"/opt/mkt/plugins"}}
 
     def run(text, name="K-1-doc.md", **kw):
@@ -1755,10 +2574,89 @@ def selftest():
     check("an agent's bare name is uncertain",
           got(r, "token", "certain") == [("brd-reader", False), ("impl-maintenance", False)])
     r = run("The /ratings endpoint, /home/u/x, /a.json, https://h/a/b, and/or 1/2, </details>; polls /config.\n")
-    check("an unknown leading-slash name is uncertain; paths, URLs, words and closing tags are not hits",
-          got(r, "token", "certain") == [("/ratings", False), ("/config", False)])
+    check("a leading-slash name no family command bears is no hit, nor are paths, URLs, words and closing tags",
+          r["groups"] == [])
+    r = run("- path: src/routes.ts\n  note: registers `GET /health`, `POST /login`, `GET /design` and logs to /tmp\n",
+            name="K-1-code-grounding.md")
+    check("a route named like a one-word family command is uncertain; any other route is no hit",
+          got(r, "token", "certain") == [("/design", False)])
     r = run("Then run /brd-intake.\n")
     check("a command at a sentence's end is certain", got(r, "token", "certain") == [("/brd-intake", True)])
+    r = run("- id: [CG#1]\n  evidence:\n    - path: src/main/resources/references/Billing.java\n      lines: [12]\n"
+            "      note: the `GET /design` route reads src/references/Rates.java:4 and references/Billing.java\n",
+            name="K-1-code-grounding.md")
+    check("a path through the customer's references/ directory and a route named like a one-word command are uncertain",
+          got(r, "token", "certain", "lines") == [("references/", False, [3, 5, 5]), ("/design", False, [5])])
+    r = run("Rules in references/brd-format, references/model-routing/classification, [rules](references/question-budget "
+            "\"x\"), references/question-budget#12, ./references/old-name.md, ../references/old-name.md, "
+            "references/model-routing/, references/handoff/ and references/cost-prices.yaml.\n")
+    check("a references/ pointer the family set resolves is certain: no extension, a link with a title, an anchor, "
+          "a ./ or ../ before it, a family directory, a file that is not markdown",
+          [(g["token"], g["certain"], g["count"]) for g in r["groups"]] == [("references/", True, 9)])
+    r = run("- id: [CG#1]\n  evidence:\n    - path: references/api-spec.md\n      lines: [3]\n"
+            "    - path: references/brd-format.md\n    - path: product-workflows/references/x.md\n"
+            "    - references/api-spec.md:7\n  notes: see references/api-spec.md\n", name="K-1-code-grounding.md")
+    check("in a grounding file's evidence path a references/ is certain only where the family resolves it or a "
+          "family plugin's segment stands before it; outside one the bare markdown form stays certain",
+          got(r, "token", "certain", "lines") == [("references/", False, [3, 7]), ("references/", True, [5, 6, 8])])
+    r = run("Code in src/main/resources/references/components/Foo.java, app/references/handoff/x.java, "
+            "references/guidelines.json and references/accessibility.json.\n")
+    check("a customer path a family name only collides with is uncertain: a leading directory alone, or a "
+          "family name under another extension, names no family reference",
+          got(r, "token", "certain", "count") == [("references/", False, 4)])
+    r = run("See references/model-routing/classification, references/model-routing/, references/model-routing, "
+            "references/cost-prices.yaml, references/brd-format, references/question-budget#12, "
+            "references/components.md and references/handoff/old-name.md.\n")
+    check("a family file exactly, with its extension or with a markdown one dropped, a family directory, and a "
+          "stale family path in markdown outside an evidence path are certain",
+          got(r, "token", "certain", "count") == [("references/", True, 8)])
+    r = run("- id: [CG#1]\n  evidence:\n    - path: references/handoff/old-name.md\n"
+            "    - path: references/handoff/test-writer.md\n", name="K-1-code-grounding.md")
+    check("in an evidence path a stale family path goes to the ruling, a family file exactly stops",
+          got(r, "token", "certain", "lines") == [("references/", False, [3]), ("references/", True, [4])])
+    r = run("    - path: references/api-spec.md\n", name="K-1-notes.md")
+    check("an evidence-shaped line outside a grounding file is read as prose", got(r, "certain") == [(True,)])
+    r = run("See src/references/Rates.java, then references/brd-format.md.\n")
+    check("a certain and an uncertain reading of one token in one file are two groups, never one",
+          got(r, "token", "certain") == [("references/", False), ("references/", True)])
+    r = run("See references/brd-format.md, references/old-name.md, the references/ folder, "
+            "references/handoff/test-writer.md, product-workflows/references/x.md, "
+            "${CLAUDE_PLUGIN_ROOT}/references/y.md, docs/superpowers/z.md, Skill(skill: \"x\"), /brd-package and "
+            "/product-workflows:brd-split.\n")
+    check("plugin leakage stays certain: a bare references/<name>.md or references/, a family plugin's or "
+          "reference's path, the plugin root, docs/superpowers/, Skill( and a family command written as one",
+          [(t, c) for t, c in got(r, "token", "certain")] == [
+              ("references/", True), ("CLAUDE_PLUGIN_ROOT", True), ("docs/superpowers/", True),
+              ("Skill(skill:", True), ("/brd-package", True), ("/product-workflows:brd-split", True)]
+          and [g["count"] for g in r["groups"]][0] == 6)
+    r = run("- id: [CG#1]\n  evidence:\n    - path: docs/references/terminology.md\n    - src/references/dependencies.md:3\n"
+            "    - path: web/references/handoff/\n    - app/references/upgrade:12\n  notes: src/references/brd-format.md\n",
+            name="K-1-code-grounding.md")
+    check("a segment that is no family plugin's before references/ is uncertain wherever it sits, though the rest "
+          "names a family reference",
+          got(r, "token", "certain", "lines") == [("references/", False, [3, 4, 5, 6, 7])])
+    r = run("Cached: /workspace/.claude/plugins/cache/shipwright/workflows-core/1.109.2/references/brd-format.md, "
+            "cache/m/product-workflows/3.95.0-rc.1/references/x.md and lib/1.2.0/references/x.java.\n")
+    check("a version folder under a family plugin, the installed layout, counts as that plugin's segment; under "
+          "another name it does not", got(r, "token", "certain", "count") == [
+              (".claude/plugins/", True, 1), ("references/", True, 2), ("references/", False, 1)])
+    r = run("Renamed: references/old-name, references/handoff/old-name, references/Brd-Format and "
+            "references/api-guidelines/rest-api-guidelines/API Versioning.md.\n")
+    check("outside an evidence path a bare references/ heading an extension-less path is certain, its case aside",
+          got(r, "token", "certain", "count") == [("references/", True, 4)])
+    r = run("Kept: references/cost-prices.yml, references/brd-format.txt, references/brd-format.md~ and "
+            "references/accessibility.json.\n")
+    check("a family name under another extension stays uncertain, as a customer's root file is",
+          got(r, "token", "certain", "count") == [("references/", False, 4)])
+    r = run("- id: [CG#1]\n  evidence:\n    - path: references/old-name\n    - path: references/Brd-Format\n",
+            name="K-1-code-grounding.md")
+    check("in an evidence path an extension-less name the family does not hold exactly, its case included, is "
+          "uncertain", got(r, "token", "certain", "lines") == [("references/", False, [3, 4])])
+    r = run("- id: [CG#1]\n  evidence:\n  - references/api-spec.md:7\n  - path: references/notes.md\n"
+            "  commit: abc\n  notes: see references/notes.md\n- id: [CG#2]\n  claim: x\n", name="K-1-code-grounding.md")
+    check("a compact evidence list -- entries at the key's own indent -- is read as the evidence path, and ends at "
+          "the next key", got(r, "token", "certain", "lines") == [("references/", False, [3, 4]),
+                                                                ("references/", True, [6])])
     r = run("Load it with workflows-core:\nreference, or Skill(\n  skill: x).\n")
     check("a namespace or a Skill( call ending its line is a hit",
           got(r, "token") == [("workflows-core:",), ("Skill(",)])
@@ -1866,6 +2764,7 @@ def selftest():
           and "brd-package" in fam_here["commands"] and "brd-reader" in fam_here["agents"])
     citations_selftest(check)
     sets_selftest(check)
+    place_selftest(check)
     print("SELFTEST " + ("PASS" if not failed else "FAIL") + " (%d cases, %d failed)" % (cases, failed))
     return 0 if not failed else 1
 
@@ -1879,6 +2778,7 @@ def main(argv=None):
     t.add_argument("--prereq-key", action="append", default=[])
     t.add_argument("--captured", action="append", default=[])
     t.add_argument("--captured-path", action="append", default=[])
+    t.add_argument("--record")
     c = sub.add_parser("citations")
     c.add_argument("bundle")
     c.add_argument("--key", required=True)
@@ -1892,6 +2792,21 @@ def main(argv=None):
     c.add_argument("--known-key", action="append", default=[])
     c.add_argument("--prereq-aux", action="append", default=[])
     c.add_argument("--prereq-source", action="append", default=[])
+    c.add_argument("--record")
+    pl = sub.add_parser("place")
+    pl.add_argument("bundle")
+    pl.add_argument("--key", required=True)
+    pl.add_argument("--source-dir", required=True)
+    pl.add_argument("--brd-dir", required=True)
+    pl.add_argument("--plan")
+    pl.add_argument("--record")
+    pl.add_argument("--prereq", action="append", default=[])
+    pl.add_argument("--reserve", action="append", default=[])
+    pl.add_argument("--dry-run", action="store_true")
+    de = sub.add_parser("declare")
+    de.add_argument("bundle")
+    de.add_argument("--specs", required=True)
+    de.add_argument("--out", required=True)
     s = sub.add_parser("sets")
     s.add_argument("bundle")
     s.add_argument("--key", required=True)
@@ -1902,11 +2817,21 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    if a.cmd not in ("tokens", "citations", "sets"):
+    if a.cmd not in ("tokens", "citations", "sets", "place", "declare"):
         ap.print_usage(sys.stderr)
         return 2
     try:
-        if a.cmd == "sets":
+        if a.cmd == "place":
+            result = place(a.bundle, a.key, a.source_dir, a.brd_dir, a.plan, a.prereq, a.reserve, a.dry_run)
+            if a.record:
+                try:
+                    with open(a.record, "w", encoding="utf-8") as fh:
+                        json.dump(result, fh, ensure_ascii=False)
+                except OSError as e:
+                    raise Refused("cannot write the record " + a.record + ": " + e.__class__.__name__)
+        elif a.cmd == "declare":
+            result = declare(a.bundle, a.specs, a.out)
+        elif a.cmd == "sets":
             result = sets(a.bundle, a.key, a.date, a.manifest, a.note, a.unreviewed_prereq)
         elif a.cmd == "citations":
             sources = []
@@ -1915,11 +2840,13 @@ def main(argv=None):
                 if not sep or not k or not d:
                     raise Refused("--prereq-source takes KEY=DIR, not " + v)
                 sources.append((k, d))
-            result = citations(a.bundle, a.key, a.prereq_key, a.copied_key, a.date, a.captured,
-                               a.captured_path, a.source_basename, a.manifest, a.known_key, a.prereq_aux,
-                               prereq_sources=sources)
+            cap, cap_paths, bases, aux = _from_record(a.record)
+            result = citations(a.bundle, a.key, a.prereq_key, a.copied_key, a.date, a.captured + cap,
+                               a.captured_path + cap_paths, a.source_basename + bases, a.manifest, a.known_key,
+                               a.prereq_aux + aux, prereq_sources=sources)
         else:
-            result = scan(a.paths, a.prereq_key, a.captured, a.captured_path)
+            cap, cap_paths, _, _ = _from_record(a.record)
+            result = scan(a.paths, a.prereq_key, a.captured + cap, a.captured_path + cap_paths)
     except Refused as e:
         print("bundle-scan.py: " + str(e), file=sys.stderr)
         return 2

@@ -5,6 +5,214 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.19] — 2026-12-13
+
+A comment in `register.py` says what its replay does to a finding's follow-up line. **What changes for you.** Nothing a run does.
+
+### Fixed
+
+- **`scripts/register.py`'s replay comment** says the follow-up line is built again from the structured fields, in today's `/dev-workflows:fix` form, so a line an earlier release built as a `/dev-workflows:implement` line comes back in `/fix` form; it said the line was built again as it was first built. No behaviour changes; the selftest passes.
+
+Released with `workflows-core` 1.114.1 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.18] — 2026-12-13
+
+`/security-workflows:scan` hands a finding you mark fix to `/dev-workflows:fix`. **What changes for you.** A finding's follow-up line reads `` Run `/dev-workflows:fix <KEY>` from repository `<repo-slug>`: … ``, and the report's *Next step* names `/dev-workflows:fix <KEY>` — or, after a scan of a path, `/dev-workflows:fix` with the prompt lines — where it named `/dev-workflows:implement`. `/dev-workflows:fix` continues on the Epic's branch while its pull request is open and starts from the scan's patch. Update `dev-workflows` to 4.73.0 with it, the first release that ships that command.
+
+### Changed
+
+- **`scripts/register.py`** builds each finding's follow-up line, and each prompt line on a path, for `/dev-workflows:fix`; its selftest pins the new line.
+- **`commands/scan.md`** names `/dev-workflows:fix` in its description, its patch step, its *Next step* and its NEVER bullets. Since `/fix` needs neither of the unit's documents, its *Next step* names it whether or not the unit's `specification.md` and `design.md` are on the default branch, and the missing-document form now stands as its own paragraph beside the PA's line.
+- **The plugin description, README and pages** say a fix goes to `/dev-workflows:fix`; `docs/getting-started.md` says to update `dev-workflows` to 4.73.0 with it.
+
+Released with `workflows-core` 1.114.0 and `dev-workflows` 4.73.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.17] — 2026-12-12
+
+`/security-workflows:scan` routes a finding's code fix to `/dev-workflows:implement` and never makes it in the session. **What changes for you.** Once a scan reports a finding you mark fix, or later confirm in conversation as a defect in the code, the session names the `/dev-workflows:implement` run its *Next step* gives — `<KEY>` from the repository on a key run, a direct run with the prompt lines on a path — for you to type, and edits no code itself, nor offers to.
+
+### Changed
+
+- **`commands/scan.md`** adds a NEVER bullet routing a finding marked fix, or one confirmed as a code defect after the report, to `/dev-workflows:implement` as the report's *Next step* names it, citing `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed* through the `dev` part it loads.
+- **`docs/commands/scan.md`** says the same under *No code fix in the session*.
+
+Released with `workflows-core` 1.113.0 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.16] — 2026-12-12
+
+B79: the start `python3` cannot run is excepted where `/security-workflows:scan` says every stop takes the tail. **What changes for you.** Nothing a run does. The command and its pages now say that a run whose start `python3` cannot run stops there, having written nothing. The page also says every run needs `python3`; only the 3.9 check skips `--triage`.
+
+### Fixed
+
+- **`commands/scan.md`.** *Ending early* says a start `python3` cannot run, or any other stop `workflows-core`'s `specs-repo-git` §4 names as taking no tail, takes none. The invariant "`commit-artifacts` as the run's last action" excepts it, with the run-folder takeover the next paragraph names.
+- **`docs/commands/scan.md`.** The `python3` entry under *What it needs* said "3.9 or newer, for every run but `--triage`". It now says:
+  - every run needs `python3`, for its start and end, `register.py` and the cost entry;
+  - a run whose start it cannot run stops there;
+  - the family's scripts want 3.11;
+  - only the 3.9 check, the floor Claude Security needs, skips `--triage`.
+- **Reference pages.**
+  - The *Session cost* page names the start stop.
+  - The *Environment* page no longer says every run commits its bookkeeping.
+  - The workflow page no longer says every run's cost step advances the checkpoint.
+  - The *Session feedback* page says the resume pointer is written and overwritten by each run that writes one.
+
+Released with `workflows-core` 1.110.3 — see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.15] — 2026-12-10
+
+B74, a self-test runner that missed `SystemExit` (`register.py`'s self-test runner, and `run-folder.py`). **What changes for you.** Nothing a command does. A `register.py --selftest` case that ends in an argparse exit (`register.py`'s own usage error exits 2) is now reported as that case failing, where it aborted the run with exit 2, no summary line and every later case unrun.
+
+### Fixed
+
+- **`scripts/register.py`, `selftest`** and **`scripts/run-folder.py`, `case`**: the per-case loop caught `Exception` only; it now catches `(Exception, SystemExit)`. `register.py` stays at 121/121 and `run-folder.py` at 71 `PASS`. `run-folder.py` is a copy and changes byte for byte with `workflows-core`'s.
+
+## [0.13.14] — 2026-12-08
+
+B73, fix pass 1. **What changes for you.** A resumed `/security-workflows:scan` whose `--skip-feedback` setting differs from the session that saved Agent 4's report — the flag typed, or `WORKFLOWS_SKIP_FEEDBACK` changed — no longer reads a Lessons Learned report as a Defects list, or the reverse. It dispatches Agent 4, or `defect-reporter`, again where the feedback is not yet written, and says so where it is.
+
+### Fixed
+
+- **`commands/scan.md` 7.6, the maintenance step's *Guarded* paragraph** (pre-existing since the step was guarded as `tail-maintenance`):
+  - **Recording.** It records `report.md`'s kind, `fact <run folder> tail-maintenance-kind`, before `done`.
+  - **The check.** Where it found the step `done`, or `started` with `report.md` standing, it reads that kind before anything reads the file. Where the kind is not the one its flag needs, it acts as `workflows-core` 1.109.15's `feedback-emission` *The report's kind* says.
+  - **Exceptions named.** Its `done` bullet names the exception, and the `emit-bugs` read is made once the kind is `defects`. Its `--skip-feedback` paragraph, which said a run whose `defect-reporter` returns no defect loads nothing, names the load of `workflows-core:feedback-emission` *Guarded* makes for the report's kind.
+- **Pages.** The `/scan` page's *Steps made once*, which said a resumed run skips the maintenance agents and feedback an earlier session finished, now says that the agent is dispatched again where a changed `--skip-feedback` setting, or a report whose agent the run does not know, needs the other report.
+
+Needs `workflows-core` 1.109.15 (`.claude/rules/plugin-updates-coupling.md`, its 1.109.15 bullet).
+
+## [0.13.13] — 2026-12-08
+
+B70. **What changes for you.** Where `/security-workflows:scan`'s report names, in place of `/dev-workflows:implement` or of the architect's `/product-workflows:create-ard`, what a BRD slice needs first, it now names the two states `workflows-core`'s `phase-handoff` §4.4 gave that rung in 1.109.11: a slice whose `brd-link.md` or coverage ledger is in its folder and not on the specs repository's default branch is named with each file's state and the commands that land it, where the report named the specification's or the ARD's command, whose run then stopped on the slice; and a failing ledger test read past a working copy that differs is followed by the landing line.
+
+### Fixed
+
+- **`commands/scan.md`, the report's *findings went to fix* and *7.2 kept a sentence for the PA* lines** (B70's fix pass 2 review): each restated the rung's no-`parent:` line and a failing outcome and nothing else, so a slice whose allocation was unmerged fell through to the run that stops on it. Both name the *not landed* state and the landing line, in `<specs-default-ref>`'s terms.
+
+Released with `workflows-core` 1.109.11, `product-workflows` 3.98.7 and `dev-workflows` 4.72.12; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [0.13.12] — 2026-12-07
+
+### Fixed
+
+- **`docs/README.md`** *Status* said this plugin ships two scripts, `register.py` and the capped-call helper. It ships three (`ls plugins/security-workflows/scripts/*.py`): the page now names its copy of `workflows-core`'s run-folder helper too, which its scan calls. Page only; nothing a run does or prints changes, and this release needs no other plugin's, nor any other plugin's it.
+
+## [0.13.11] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
+
+## [0.13.10] — 2026-12-04
+
+B59c, this plugin's part of the last B59b (ORIGIN-CREDENTIAL) fixes. **What changes for you.** `/security-workflows:scan`'s fetches no longer show git's output, which can print a credential origin's URL carries: a failed fetch is reported as `git exited <n>`, or as timed out.
+
+### Fixed
+
+- **`commands/scan.md`** Phase 0 steps 5 and 6 and Phase 7.1: every fetch discards git's output, this plugin shipping no redaction of git's text, and prints its exit status alone; the Epic branch's fetch reads git's output with a `case` test alone, printing `origin has no such branch` for its `couldn't find remote ref`. The `--verify-fixes` message quotes `git exited <n>` where it quoted git's error.
+
+## [0.13.9] — 2026-12-01
+
+A self-test that stopped passing on 2026-12-01. **What changes for you.** Nothing a run does changes; `scripts/run-folder.py --selftest` passes again, in this plugin's copy.
+
+### Fixed
+
+- **`scripts/run-folder.py`'s self-test** (this plugin's copy of `workflows-core` 1.108.1's, which every plugin ships byte for byte, as CI's copied-scripts check requires): two cases, `identity-earlier-raw` and `identity-earlier-newest`, wrote run folders stamped 2026-11-01 and 2026-11-20. `open` prunes a folder whose `run.json` was last updated more than `STALE_DAYS` (30) days before the run, so from 2026-12-01 the first case's folder was pruned before it was opened, `identity-earlier-raw` failed, and so did CI's "Self-test the run folder" step on every branch; the second case passed only because the folder it pruned was not the one it wanted, and would have failed from 2026-12-20. `identity-earlier-raw` now stamps its folder one day before the self-test runs, and `identity-earlier-newest` its two folders one and two days before. The script's own code is unchanged.
+
+## [0.13.8] — 2026-11-29
+
+B59b (ORIGIN-CREDENTIAL), this plugin's part. **What changes for you.** The register's directory, `security/<repo-slug>/`, which this command commits, takes what follows the code repository's `origin` URL's last `/`, `:` or `@`, so an origin with no path, `https://<user>:<token>@host`, names `security/host/` where it named `security/<token>@host/`: **if a code repository's `origin` had no path and held a credential, a register an earlier release committed holds it in its directory's name — rotate that credential, and remove it from the specs repository's history if it must not stay there.** Its copy of `scripts/run-folder.py` takes `workflows-core` 1.108.0's bytes, as CI requires, so a run folder is keyed, and its `run.json` records the specs repository, by `origin`'s URL with every credential stripped, and a folder an earlier release keyed on the URL whole is still found, with the credential line printed while its `run.json` still records that URL. The slug is now what one command prints, so the URL never reaches the run's output, and a repository whose `origin` URL holds a line break has no slug, and so no register.
+
+### Fixed
+
+- **`commands/scan.md` Phase 0**: `<repo-slug>` is what follows the origin URL's last `/`, `:` or `@`, so the committed directory never holds text from before its last `@`, and is what one command prints, `get-url` piped into `workflows-core:components` §1's `sed`, where the run read the URL first; its stop names a repository with no `origin` a slug can be read from. **The session branches' fetch** tests for an `origin` with a `test -n` that prints nothing, where it ran `get-url` and read the URL.
+- **`scripts/run-folder.py`**: `workflows-core` 1.108.0's copy, which every plugin ships byte for byte.
+- **`docs/reference/environment.md`**: the `Environment:` line's `<url>` is the specs repository's `origin` with every credential stripped, or `unknown` where the helper that strips it cannot run.
+- **`docs/reference/security-register.md`**: `<repo-slug>` is what follows the origin URL's last `/`, `:` or `@`, and a repository whose `origin` URL holds a line break has none.
+
+## [0.13.7] — 2026-11-29
+
+Fix batch B56b (KEEP-STALE-PROMPT). **What changes for you.** Nothing in how `/security-workflows:scan` runs: `/scan` does not offer to keep a changed agent's results. Its copy of `scripts/run-folder.py` takes `workflows-core` 1.107.2's bytes, as CI requires.
+
+### Changed
+
+- **`scripts/run-folder.py`'s selftest pins that a kept result dispatched again leaves the list `kept` reads**: the same selftest change as `workflows-core` 1.107.2's copy, which every plugin ships byte for byte. No call of the script behaves differently.
+
+## [0.13.6] — 2026-11-27
+
+Fix batch B51 (RECORDED-BRANCH-CLASS). **What changes for you.** A change scan tests the branch and the base an `implementation.md` block records before any command names them: a branch outside the safe class is read as naming no branch, and a base outside it gives way to the default branch, which the report says. Needs `workflows-core` 1.101.3 (`.claude/rules/plugin-updates-coupling.md`, its 1.101.3 bullet).
+
+### Fixed
+
+- **`/scan` Phase 0 step 5** takes `<branch>` only where `workflows-core:implementation-format` §5's *A recorded branch name* holds it in the class, before the fetch by refspec; **Phase 1**'s change scan takes `<default ref>` for a null `base` and says so in `### Scope`.
+- **`docs/commands/scan.md`** says so.
+
+### Fixed — the review pass
+
+- **`/scan`** reads a null `base` as the block recording none, or one outside the class, and says which; prints no command naming an out-of-class recorded branch; and names a null recorded commit as `a recorded commit outside a commit's shape` in its confirmation.
+
+## [0.13.5] — 2026-11-27
+
+**What changes for you.** `/scan`'s reservation of run records on other session branches no longer drops, or misreads, a session branch that shares its name with a tag. It stands alone: it needs no other plugin's release.
+
+### Fixed
+
+- **`/scan` Phase 0 step 6, the reservations.** The session branches are listed with `%(refname)`, the full ref, and each command names the full ref; `%(refname:short)` printed `heads/session/<name>` where a tag shared the name, so the branch the checkout stands on was not left out as the step says, and a bare name read as a revision could resolve to the tag. Each name tested against `workflows-core:specs-repo-git` §3.2's safe class is the ref with its `refs/heads/` or `refs/remotes/origin/` taken off.
+
+## [0.13.4] — 2026-11-27
+
+**What changes for you.** `docs/reference/environment.md` says that a path holding a bidirectional control — a character that reorders how text shows — stops a run at resolution, as a line break or another control character does, which `workflows-core` 1.101.1 now does. Update with `workflows-core` 1.101.1 (`.claude/rules/plugin-updates-coupling.md`, its 1.101.1 bullet).
+
+### Fixed
+
+- **`docs/reference/environment.md`** names a bidirectional control beside a line break and another control character among what stops a run on a path `ADDRESS_FOLDER_NAME` prints none of.
+
+## [0.13.3] — 2026-11-27
+
+**What changes for you.** `/scan` stops with `ADDRESS_FOLDER_NAME` where a unit's folder, or a folder above it, is named outside the folder-name class — letters, digits and combining marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..` — naming it by its place in a listing of the folder above it, never by its name, and for an `@<path>` before any command names it. Needs `workflows-core` 1.100.6 (`.claude/rules/plugin-updates-coupling.md`, its 1.100.6 bullet).
+
+### Fixed
+
+- **`/scan` Phase 0 steps 2 and 4** hold an `@<path>` unit folder's path to `workflows-core:addressing` §3's test before the directory test or the carrier read names it, and map `read-key`'s and `resolve-address`'s `misnamed` to its stop, beside `ambiguous` and `misrooted`.
+- **`docs/commands/scan.md`**'s *Other stops* and **`docs/reference/environment.md`** name it.
+
+## [0.13.2] — 2026-11-26
+
+**What changes for you.** `/scan`'s reservations test each run record's file name before they copy it from another branch, so a file name holding a command substitution no longer runs it. Needs `workflows-core` 1.100.2 (`.claude/rules/plugin-updates-coupling.md`, its 1.100.2 bullet).
+
+### Fixed
+
+- **`/scan` Phase 0 step 6, the reservations.** Its listing of a `session/*` branch's `security/<repo-slug>/runs/` pins `-c core.quotePath=false`, and each record's file name is held to `workflows-core:addressing` §2's class — checked for a `'`, then handed to that section's `python3 -I -c` program — before the test of its path or the `git show` that copies it; that `git show`'s object is now double-quoted. A name outside the class, or a line in git's quoted form, is not copied, and the report's `### Register` names it by its position in that branch's listing, never by its name.
+
+## [0.13.1] — 2026-11-26
+
+**What changes for you.** Nothing in a scan's behaviour: `/scan` reads its repository's slug with the command `workflows-core` 1.100.1's `components` §1 now gives, `git -c safe.bareRepository=explicit -C '<repo root>' remote get-url origin`, its path single-quoted. Update with `workflows-core` 1.100.1 (`.claude/rules/plugin-updates-coupling.md`, its 1.100.1 bullet).
+
+### Fixed
+
+- **`commands/scan.md` Phase 0 step 5.** The `<repo-slug>` line quoted `components` §1's command without the setting and the quoting that section now gives; it now carries both, and says that the top level `git rev-parse --show-toplevel` printed holds the `.git` §1 asks of a directory.
+
+## [0.13.0] — 2026-11-25
+
+`/scan` resumes a stopped run. **What changes for you.** `/scan` keeps its working state in a run folder outside every repository, and running it again on the same machine offers to continue it or start over. A resumed run records a scan report already written without scanning again, reuses your triage answers, and makes each later step once: the copy into the register, the patch request, the register commit, the unit note, the maintenance proposals, the follow-ups, the cost entry and the resume pointer. Needs `workflows-core` 1.100.0 (`.claude/rules/plugin-updates-coupling.md`, its 1.100.0 bullet). The page has a *Stopping and resuming* section.
+
+### Added
+
+- **Resuming.** The run writes down the commit, the effort and the moment the scan started before it calls Claude Security, and the report directory once it finds it; a resumed run that finds the report records it, whatever `--effort` you type then, and asks before scanning again where the scan left none. A change or codebase scan, `--verify-fixes`, a triage and an `--import` are each their own run, named by `--command`, so one key scanned in two modes resumes each separately.
+- **`scripts/run-folder.py`**, the copy of `workflows-core` 1.100.0's, held byte-identical by CI.
+
+### Changed
+
+- **`/scan`'s *Start over*** removes the run's copy of its report in the register only where every run record in the register reads and none names that copy, and a resume stops where the report and the register copy are both gone. The command's prerequisites are checked before the run folder opens, and a stop keeps the scan folder its resume records.
+- **`.claude/rules/security-workflows.md`** lists the third script and the command's order.
+- **Pages.** The scan page says what a resume reuses, redoes and asks.
+
+### Known limits
+
+- Claude Security's scan and its patches are its own runs, which no session resumes: work cut off inside either is done again.
+- A run you never resume keeps its copy of the report in the register, since the 30-day removal of old run folders never touches the specs repository; it stays there, unrecorded, until an `--import` of the same report records it, or you remove it.
+- On a resumed run the specs-repo preflight may name a maintenance proposal an earlier session applied in its dirty-tree notice, an advisory.
+- The command saves no agent result, its plugin shipping no agent.
+
 ## [0.12.8] — 2026-11-18
 
 A page LADDER-ORDER batch 4 left open, and a slice whose `brd-link.md` names no `parent:`. **What changes for you.** On such a slice — one on which `product-workflows` 3.86.0 stops every command that would read through that line — `/scan` no longer writes the architect's `/product-workflows:create-ard` follow-up into the slice, or names a run beside the report's sentence: it prints the line `workflows-core` 1.98.1's `phase-handoff` §4.4 prints there, saying the line is missing and to restore it or report it. Update with `workflows-core` 1.98.1 (`.claude/rules/plugin-updates-coupling.md`, its 1.98.1 bullet).

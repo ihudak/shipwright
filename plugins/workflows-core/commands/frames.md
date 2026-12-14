@@ -73,6 +73,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
    - `status: ambiguous` → §3 rule 5's hard stop, naming **every** match and `@<path>` as the way
      through it. Never choose between them.
    - `status: misrooted` → `specs-root-check`'s hard stop, with §3's `SPECS_PATH_INSIDE_TREE` message.
+   - `status: misnamed` → §3's hard stop on a folder's name outside §2's class, with its `ADDRESS_FOLDER_NAME` message.
    - `status: found` → carry `path`, `kind` and `key`. Report `legacy: true` once as deprecated when
      §5's fallback resolved it.
 
@@ -100,7 +101,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
    reachable one — is not this case and goes on to the kind test, whose message is the right one for
    it. Stop:
    `FRAMES_NO_CARRIER: <path> is a spec folder carrying no artifact that asserts its kind and key (it holds <the carrier files present>) — a folder written before workflows-core:addressing §4's rule, which /frames cannot index. Give it a carrier as addressing.md §5 says — add key: and its folder kind to one of those files — then re-run '/workflows-core:frames <KEY>'.`
-   — and where it holds an `idea.md` and no `prd.md`, add `Or run '/product-workflows:create-prd <KEY>', whose prd.md gives it one.` — **on an `@<path>` run, only where the folder's name carries no kind prefix**: `/create-prd <KEY>` resolves by key, and a prefixed folder asserting no key is dropped by §3 step 2 and never matched by §5's fallback, so that run would resolve `absent` and create a second folder. On a `<KEY>` run the folder came back through §5's fallback and is unprefixed by construction. On a `<KEY>` run `<KEY>` is the key it was addressed by; on an `@<path>` run, which holds no key, write `<KEY>` literally, as the key the operator supplies (§3 step 1). Addressing it by its key instead is not offered as a way on, as §3 step 1 offers it to a caller that needs only the key: §5's fallback resolves such a folder with its key and still with no kind, which this step stops on the same way.
+   — and where it holds an `idea.md` and no `prd.md`, add `Or run '/product-workflows:create-prd <KEY>', whose prd.md gives it one.` — **on an `@<path>` run, only where the folder's name carries no kind prefix**: `/create-prd <KEY>` resolves by key, and a prefixed folder asserting no key is dropped by §3 step 2 and never matched by §5's fallback, so that run would resolve `absent` and create a second folder. On a `<KEY>` run the folder came back through §5's fallback and is unprefixed by construction. On a `<KEY>` run `<KEY>` is the key it was addressed by; on an `@<path>` run, which holds no key, write `<KEY>` literally, as the key the operator supplies (§3 step 1). Addressing it by its key instead is not offered as a way on, as §3 step 1 offers it to a caller that needs only the key: §5's fallback resolves such a folder with its key and still with no kind, which this step stops on the same way. **Where the folder holds its PRD under its pre-rename file name and no `prd.md`** — a test a `<KEY>` run makes with the key it holds — the `Or run` sentence is not added, since `/create-prd` never reads that file: `workflows-core:addressing` §4.1's *The rename* stands in its place, its way on `re-run '/workflows-core:frames <KEY>'`, naming no run. An `@<path>` run, which holds no key to make that test with, adds the `Or run` sentence where the rules above add it, followed by *The rename*'s `@<path>` clause.
    **Where it holds none of those files** — reachable only on a `<KEY>` run, since the `@<path>` test above requires one; a folder whose PRD still carries its pre-rename name is one such — write `(it holds none of them)` in the parenthesis, and in place of `add key: and its folder kind to one of those files` write `where its PRD still carries a pre-rename name such as <KEY>_<slug>.md, rename it to prd.md and add kind: prd and key: <KEY> to it; otherwise add the carrier file its level takes, with key: and its folder kind`, which is §5's own advice for a folder written before the artifact filenames lost their keys.
 
    **Then test the kind, because passing no `<KIND>` removed the only guard the path branch had.**
@@ -152,7 +153,13 @@ aside — as `inputs_read`, as it reads it, for the handoff contract, which take
 
 1. **List the immediate subdirectories of `<folder>/design/`.** Each one is a frame set. Do not
    recurse: §6.1 fixes one set per *immediate* subdirectory, and a directory nested deeper is part of
-   whatever that set holds, not a set of its own.
+   whatever that set holds, not a set of its own. **Each subdirectory's name is held to
+   `${CLAUDE_PLUGIN_ROOT}/references/addressing.md` §2's class before any command is built from it**,
+   checked as text for a `'`, then with that section's program; one outside it is no set this run
+   indexes, reads or writes into, and is named by its position, with its remedy, in one line, as §2's
+   *A folder refused by its name* says, `<P>` the `design/` folder's path. Step 2 counts only the
+   sets in the class: where every subdirectory is outside it, its second form is printed after their
+   lines.
 
 2. **No `design/` at all, or a `design/` holding no subdirectory → report and stop, having created
    nothing.** This is a clean outcome, not a failure and not a stop worth a hard-stop token:
@@ -343,11 +350,17 @@ Test each index Phase 2 wrote, by its path relative to `$SPECS_PATH`, written wi
 that `phase-handoff`'s *Every `<ref>:` object name below is written `<ref>:./<path>`* rule requires
 (without it a specs tree inside a larger repository reads every index as absent, and the handoff
 would fire on an unchanged re-run): it is **absent** where
-`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>"` fails, and otherwise **differs** where
-`git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1 (the test
-`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §2.3 uses for *already on `<default>`*). Both are
-asked because `diff --quiet` alone cannot see an index that is new and untracked: it exits 0 for a
-path in neither the ref nor the index, which would read as already on the default branch. An index
+`git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>"` fails, and otherwise **differs** by the
+worktree test the consumer gate, `require-on-main`, makes: where
+`git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints nothing,
+`git -C "$SPECS_PATH" diff --quiet <default-ref> -- "./<path>"` exits 1, and where it prints the
+path `test -h "$SPECS_PATH/<path>"` exits 0 — a symbolic link, whatever it points at — or
+`git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+`git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints. `diff --quiet`
+alone cannot see an index that is untracked: it exits 0 for a path in neither the ref nor the
+index, which the absent test catches first and would otherwise read as already on the default
+branch, and 1 for an untracked copy of the ref's whatever its bytes, which the blob test reads
+instead and would otherwise fire the handoff on an unchanged re-run. An index
 committed on a plugin branch that was never pushed is absent from `<default-ref>`, so it still fires.
 
 A run that wrote no index at all — no `design/`, no set, every set empty — has no deliverable, offers
@@ -373,7 +386,7 @@ list is one that never reaches the default branch: the set stays `NO_INDEX` for 
 operator who ran this command, which is the exact state the run set out to repair. Pass the list
 Phase 2 held, unchanged.
 
-**Decline and the indexes are written but on no ref.** They are still on disk, and a grounding pass
+**Decline and the indexes are written but not committed.** They are still on disk, and a grounding pass
 reads a frame set from the working tree rather than off a ref, so a declined handoff is an unshared
 repair rather than a blocked one. Say that, and say one thing more, because it is not free: each
 index is an OTHER path under `design/**`, so on the next run of any command sharing this repo
@@ -446,7 +459,7 @@ gap** (a capability the run needed but the plugin lacked), `emit-block` (per
    resolved folder's own `kind`, which Phase 0 already read: `brd` attributes the run to
    `brd-to-prd`/`pm`, `prd` and `epic` to `prd-creation`/`pm`. A BRD-route slice is a `PRD-` folder
    asserting `brd`, so its frame set is `brd-to-prd`; an Epic folder under it asserts `epic`, and
-   is `prd-creation`. On every path that reached Phase 1 the key is present and the kind is one of those three — Phase 0's stops (`FRAMES_NEEDS_ADDRESS`, `FRAMES_EXTRA_ARGUMENT`, `FRAMES_NO_FOLDER`, `FRAMES_NO_CARRIER`, `FRAMES_NOT_A_SPEC_FOLDER`, an ambiguous key, an unset `SPECS_PATH`, a `SPECS_PATH` set inside the specs tree (`SPECS_PATH_INSIDE_TREE`)) all stop Phase 0 before it has a spec folder whose kind and key it can index — `FRAMES_NO_CARRIER` among them, taken on a folder asserting neither — so a run that reached Phase 1 files its entry on the keyed tier and never on the pending ladder (§9). Every one of those stops reaches this step and step 4 (*Ending early*), passing as `key` the one the resolution record carries, or `null` where the run resolved none or the folder asserts no key — an `@<path>` to such a folder, or an address stop — whose entry lands on the pending ladder, or is reported only where `$SPECS_PATH` is unset or misplaced; §7's inference attributes a refused run whose key names no folder of those three kinds by a branch of its own; a stop `branch-check` makes passes the resolved folder's key. Every such call **advances the chained checkpoint** (§3); surface the persisted
+   is `prd-creation`. On every path that reached Phase 1 the key is present and the kind is one of those three — Phase 0's stops (`FRAMES_NEEDS_ADDRESS`, `FRAMES_EXTRA_ARGUMENT`, `FRAMES_NO_FOLDER`, `FRAMES_NO_CARRIER`, `FRAMES_NOT_A_SPEC_FOLDER`, an ambiguous key, an unset `SPECS_PATH`, a `SPECS_PATH` set inside the specs tree (`SPECS_PATH_INSIDE_TREE`)) all stop Phase 0 before it has a spec folder whose kind and key it can index — `FRAMES_NO_CARRIER` among them, taken on a folder asserting neither — so a run that reached Phase 1 files its entry on the keyed tier, save where it carries `specs_git: misrooted`, which §8 reports only, and never on the pending ladder (§9). Every one of those stops reaches this step and step 4 (*Ending early*), passing as `key` the one the resolution record carries, or `null` where the run resolved none or the folder asserts no key — an `@<path>` to such a folder, or an address stop — whose entry lands on the pending ladder, or is reported only where `$SPECS_PATH` is unset or misplaced; §7's inference attributes a refused run whose key names no folder of those three kinds by a branch of its own; a stop `branch-check` makes passes the resolved folder's key. Every such call **advances the chained checkpoint** (§3); surface the persisted
    path (or the report-only notice).
 4. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "end")`, which runs the `commit-artifacts` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§4) by script, and follow it — the LAST action of the run.
    It stages ONLY the §2.1 bounded artifact paths inside `$SPECS_PATH`, commits `<KEY> Add dev-workflows session

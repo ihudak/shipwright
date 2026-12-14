@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code status line — multi-line, truecolor RGB gradient
+# Identity line (drawn first): edition and version, machine, container, account
+# Below it, four lines:
 # Line 1: session-name  version  agent  cwd  project_dir  added_dirs
 # Line 2: repo/dir  git-branch  context-bar  emoji%  tokens  cost  velocity  model
 # Line 3: effort  thinking  duration  context sizes
@@ -17,35 +19,65 @@ reset() { printf '\033[0m'; }
 dim()   { printf '\033[2m'; }
 PIPE="$(dim)$(rgb 80 80 80)|$(reset)"
 
-# ── JSON fields ──────────────────────────────────────────────────────────────
-cwd=$(echo "$input"            | jq -r '.workspace.current_dir // .cwd // ""')
-project_dir=$(echo "$input"    | jq -r '.workspace.project_dir // ""')
-added_dirs=$(echo "$input"     | jq -r '(.workspace.added_dirs // []) | join(" 📂 ")')
-git_branch=$(echo "$input"     | jq -r '.workspace.git_worktree // ""')
-model=$(echo "$input"          | jq -r '.model.display_name // ""')
-used_pct=$(echo "$input"       | jq -r '.context_window.used_percentage // ""')
-remaining_pct=$(echo "$input"  | jq -r '.context_window.remaining_percentage // ""')
-total_in_tok=$(echo "$input"   | jq -r '.context_window.total_input_tokens // ""')
-total_out_tok=$(echo "$input"  | jq -r '.context_window.total_output_tokens // ""')
-ctx_win_size=$(echo "$input"   | jq -r '.context_window.context_window_size // ""')
-session_id=$(echo "$input"     | jq -r '.session_id // ""')
-session_name=$(echo "$input"   | jq -r 'if (.session_name | type) == "string" and (.session_name | length) > 0 then .session_name else "" end')
-version=$(echo "$input"        | jq -r '.version // ""')
-transcript=$(echo "$input"     | jq -r '.transcript_path // ""')
-effort=$(echo "$input"         | jq -r '.effort.level // ""')
-thinking=$(echo "$input"       | jq -r '.thinking.enabled // ""')
-agent_name=$(echo "$input"     | jq -r '.agent.name // ""')
+# Without jq the four lines below the identity line read nothing and drop out. A silent
+# stand-in makes each of their jq calls fail quietly instead of printing
+# "jq: command not found" to stderr on every render. Tests for jq use type -P, which
+# finds only a file on the PATH, never this function.
+type -P jq >/dev/null 2>&1 || jq() { return 127; }
 
-five_pct=$(echo "$input"       | jq -r '.rate_limits.five_hour.used_percentage  // ""')
-five_reset=$(echo "$input"     | jq -r '.rate_limits.five_hour.resets_at        // ""')
-week_pct=$(echo "$input"       | jq -r '.rate_limits.seven_day.used_percentage  // ""')
-week_reset=$(echo "$input"     | jq -r '.rate_limits.seven_day.resets_at        // ""')
-# Claude apps gateway spend limit: the percentage arrives with every response,
-# the dollar figures and period separately and later, so each is optional
-spend_pct=$(echo "$input"      | jq -r '.rate_limits.spend_limit.used_percentage // ""')
-spend_reset=$(echo "$input"    | jq -r '.rate_limits.spend_limit.resets_at       // ""')
-spend_usd=$(echo "$input"      | jq -r '.rate_limits.spend_limit | if .used_usd != null and .limit_usd != null then "$\(.used_usd * 100 | round / 100) / $\(.limit_usd * 100 | round / 100)" else "" end' 2>/dev/null)
-spend_period=$(echo "$input"   | jq -r '.rate_limits.spend_limit.period          // ""')
+# ── JSON fields ──────────────────────────────────────────────────────────────
+# One jq process reads every field: a process per field cost about 3 ms each. Each
+# expression is the one it has always been, run under its own `try`, so a field that
+# fails (a string where an object was expected) is empty and no other field notices.
+# A value is printed as `jq -r` prints it (a string as it is, a number or boolean as its
+# text), loses its trailing line feeds as a command substitution took them, and loses
+# U+001F, the separator the fields are joined on, so no value can shift the fields. Every
+# field ends in the separator, so the last one's trailing line feeds are kept by
+# nothing the substitution strips. With no jq, or on input that is no JSON, the output
+# is empty and every field is empty. The fields are split by parameter expansion: a
+# here-string writes a temporary file on bash before 5.1.
+_json_fields=$(printf '%s' "$input" | jq -r '
+  def f(e): ([try (e) catch empty] | first // "")
+    | (if type == "string" then . else tostring end)
+    | gsub("\u001f"; "") | sub("\n+\\z"; "");
+  [ f(.workspace.current_dir // .cwd // ""),
+    f(.workspace.project_dir // ""),
+    f((.workspace.added_dirs // []) | join(" 📂 ")),
+    f(.workspace.git_worktree // ""),
+    f(.model.display_name // ""),
+    f(.context_window.used_percentage // ""),
+    f(.context_window.remaining_percentage // ""),
+    f(.context_window.total_input_tokens // ""),
+    f(.context_window.total_output_tokens // ""),
+    f(.context_window.context_window_size // ""),
+    f(.session_id // ""),
+    f(if (.session_name | type) == "string" and (.session_name | length) > 0 then .session_name else "" end),
+    f(.version // ""),
+    f(.transcript_path // ""),
+    f(.effort.level // ""),
+    f(.thinking.enabled // ""),
+    f(.agent.name // ""),
+    f(.rate_limits.five_hour.used_percentage  // ""),
+    f(.rate_limits.five_hour.resets_at        // ""),
+    f(.rate_limits.seven_day.used_percentage  // ""),
+    f(.rate_limits.seven_day.resets_at        // ""),
+    # Claude apps gateway spend limit: the percentage arrives with every response,
+    # the dollar figures and period separately and later, so each is optional
+    f(.rate_limits.spend_limit.used_percentage // ""),
+    f(.rate_limits.spend_limit.resets_at       // ""),
+    f(.rate_limits.spend_limit | if .used_usd != null and .limit_usd != null then "$\(.used_usd * 100 | round / 100) / $\(.limit_usd * 100 | round / 100)" else "" end),
+    f(.rate_limits.spend_limit.period          // ""),
+    f(.cost.total_cost_usd // .cost.session_cost_usd // .session.cost_usd // .costUSD // empty)
+  ] | map(. + "\u001f") | join("")')
+_us=$'\037'
+for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct total_in_tok \
+           total_out_tok ctx_win_size session_id session_name version transcript effort \
+           thinking agent_name five_pct five_reset week_pct week_reset spend_pct \
+           spend_reset spend_usd spend_period cost_direct; do
+  printf -v "$_jf" '%s' "${_json_fields%%"$_us"*}"
+  _json_fields="${_json_fields#*"$_us"}"
+done
+unset _json_fields _us _jf
 
 # ── repo name ────────────────────────────────────────────────────────────────
 repo_name=""
@@ -84,13 +116,8 @@ lines_added=""
 lines_removed=""
 session_start_ts=""
 
-# 1. Try reading cost directly from the JSON input (several candidate field names)
-cost_direct=$(echo "$input" | jq -r '
-  .cost.total_cost_usd //
-  .cost.session_cost_usd //
-  .session.cost_usd //
-  .costUSD //
-  empty' 2>/dev/null)
+# 1. Try reading cost directly from the JSON input (several candidate field names, read
+#    with the other fields above as cost_direct)
 if [ -n "$cost_direct" ] && [ "$cost_direct" != "null" ]; then
   session_cost=$(printf "%.4f" "$cost_direct")
 fi
@@ -305,6 +332,283 @@ rate_bar_segment() {
 
   printf '%s' "$(dim)$(rgb 140 140 140)${label}$(reset) ${bar} ${pct_color}${pct_int}%$(reset)${detail}${reset_in}"
 }
+
+# ══ IDENTITY LINE — edition and version, machine, container, account ═════════
+# Every value drawn here is untrusted (a record can be hand-edited, a profile is
+# whatever is on disk) and is cleaned first: the output goes through `printf '%b'`,
+# so a backslash in a value would become an escape. No network, no new git call.
+# WORKFLOWS_STATUSLINE_TEST_ROOT (empty by default, for the selftest only) is
+# prefixed to the container-detection paths.
+# _id_clean <name> <value>: sets the variable <name> to <value> without its C0
+# controls, DEL, backslashes and UTF-8 C1 controls (bytes C2 80 to C2 9F, which a
+# terminal reads as CSI and its kin); other UTF-8 (é, ©, emoji) is kept. Pure bash,
+# no fork, and the same in any caller locale: the patterns match bytes under C.
+_id_clean() {
+  local LC_ALL=C v="$2"
+  v="${v//[[:cntrl:]\\]/}"
+  v="${v//$'\xc2'[$'\x80'-$'\x9f']/}"
+  printf -v "$1" '%s' "$v"
+}
+
+# _id_older <a> <b>: 0 when both are dotted numbers and a is older than b
+_id_older() {
+  local re='^[0-9]+(\.[0-9]+)*$' i x y n IFS=.
+  local -a pa pb
+  [[ $1 =~ $re ]] && [[ $2 =~ $re ]] || return 1
+  # split on the dots; both are digits and dots, so no glob character can expand
+  pa=($1); pb=($2)
+  n=${#pa[@]}; [ "${#pb[@]}" -gt "$n" ] && n=${#pb[@]}
+  for (( i = 0; i < n; i++ )); do
+    x=${pa[i]:-0}; y=${pb[i]:-0}
+    [ $((10#$x)) -lt $((10#$y)) ] && return 0
+    [ $((10#$x)) -gt $((10#$y)) ] && return 1
+  done
+  return 1
+}
+
+_id_rec="$HOME/.claude/dev-workflows/statusline-identity"
+
+# ── self-refresh after a plugin update the session did not restart for ─────────
+# The refresh hook runs only at session start, and no hook fires on /reload-plugins or
+# `claude plugin update`. So where Claude Code's plugin registry is newer than the identity record
+# — a plugin was installed or updated since the hook last ran; a builtin test, no fork — the
+# registry's install path for this plugin is resolved, and where it is not the plugin root the
+# record names, that install's own refresh hook is run, which brings this script and the record up
+# to it. The key is resolved against the registry's own keys: the workflows-core@ key one of whose
+# entries is the recorded root, else the only workflows-core@ key; within it, the entry for this
+# project, else the user-scoped one. Anything else, a registry that does not parse, or no jq, and
+# nothing runs. The hook replaces this script by rename, so the run in progress reads on unharmed.
+_sr_reg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+if [ -f "$_sr_reg" ] && [ -f "$_id_rec" ] && [ "$_sr_reg" -nt "$_id_rec" ] && type -P jq >/dev/null 2>&1; then
+  _sr_root=""
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    [ "$_id_k" = plugin_root ] && _id_clean _sr_root "$_id_v"
+  done 2>/dev/null < "$_id_rec"
+  _sr_new=$(jq -r --arg root "$_sr_root" --arg proj "$project_dir" '
+    [(.plugins // {}) | to_entries[] | select((.key | startswith("workflows-core@")) and (.value | type) == "array")] as $k
+    | ([$k[] | select(any(.value[]; type == "object" and .installPath == $root))]) as $m
+    | (if ($m | length) == 1 then $m[0] elif ($k | length) == 1 then $k[0] else null end) as $e
+    | if $e == null then empty else
+        ([$e.value[] | select(type == "object" and $proj != "" and .projectPath == $proj)]
+         + [$e.value[] | select(type == "object" and .scope == "user")])[0].installPath // empty
+        | strings
+      end' "$_sr_reg" 2>/dev/null)
+  _sr_new="${_sr_new%%$'\n'*}"
+  case "$_sr_new" in
+    *[!A-Za-z0-9\ ._+@/-]*) ;;
+    /*)
+      if [ "$_sr_new" != "$_sr_root" ] && [ -f "$_sr_new/hooks/statusline-refresh.sh" ]; then
+        CLAUDE_PLUGIN_ROOT="$_sr_new" bash "$_sr_new/hooks/statusline-refresh.sh" </dev/null >/dev/null 2>&1
+      fi ;;
+  esac
+fi
+
+# the record the refresh hook writes: read line by line, never sourced
+_id_edition="" _id_pv="" _id_pd="" _id_ie="" _id_iv="" _id_id=""
+if [ -r "$_id_rec" ]; then
+  # stderr is closed before the open, so a file that cannot be opened after the -r test says nothing
+  while IFS='=' read -r _id_k _id_v || [ -n "$_id_k" ]; do
+    case "$_id_k" in
+      edition)           _id_clean _id_edition "$_id_v" ;;
+      plugin_version)    _id_clean _id_pv "$_id_v" ;;
+      plugin_date)       _id_clean _id_pd "$_id_v" ;;
+      installed_edition) _id_clean _id_ie "$_id_v" ;;
+      installed_version) _id_clean _id_iv "$_id_v" ;;
+      installed_date)    _id_clean _id_id "$_id_v" ;;
+    esac
+  done 2>/dev/null < "$_id_rec"
+fi
+
+_id_edition_seg=""
+if [ -n "$_id_edition" ] && [ -n "$_id_ie" ] && [ "$_id_ie" != "$_id_edition" ]; then
+  # the installed copy is another edition's: this edition's own version and date, no marker
+  _id_edition_seg="⚓ $(rgb 100 180 255)${_id_edition}$(reset)"
+  [ -n "$_id_pv" ] && _id_edition_seg="${_id_edition_seg} ${_id_pv}"
+  [ -n "$_id_pd" ] && _id_edition_seg="${_id_edition_seg} $(dim)$(rgb 140 140 140)(${_id_pd})$(reset)"
+elif [ -n "$_id_edition" ]; then
+  _id_edition_seg="⚓ $(rgb 100 180 255)${_id_edition}$(reset)"
+  [ -n "$_id_iv" ] && _id_edition_seg="${_id_edition_seg} ${_id_iv}"
+  _id_behind=0
+  if [ -z "$_id_iv" ] && [ -n "$_id_pv" ]; then
+    _id_behind=1
+  elif [ "$_id_ie" = "$_id_edition" ] && _id_older "$_id_iv" "$_id_pv"; then
+    _id_behind=1
+  fi
+  if [ "$_id_behind" = 1 ]; then
+    _id_edition_seg="${_id_edition_seg} $(rgb 220 200 0)⚠ ${_id_pv} available$(reset)"
+  elif [ -n "$_id_id" ]; then
+    _id_edition_seg="${_id_edition_seg} $(dim)$(rgb 140 140 140)(${_id_id})$(reset)"
+  fi
+fi
+
+# WORKFLOWS_STATUSLINE_TEST_ROOT is a selftest seam, empty in use: a prefix for the two container
+# markers and /sys/fs/cgroup.
+_sl_root="${WORKFLOWS_STATUSLINE_TEST_ROOT:-}"
+_id_kind="host"
+if [ -n "${AI_CONTAINER_NAME:-}" ] || [ -n "${DEV_CONTAINER_MODE:-}" ]; then _id_kind="ai"
+elif [ -e "${_sl_root}/.dockerenv" ] || [ -e "${_sl_root}/run/.containerenv" ]; then _id_kind="other"
+fi
+
+# _id_line1 <file>: the first line of a readable file, else nothing
+_id_line1() { [ -r "$1" ] && { IFS= read -r _id_l1 2>/dev/null < "$1" || true; printf '%s' "${_id_l1:-}"; }; _id_l1=""; return 0; }
+
+# _id_cpus: "1.5cpu" from cgroup v2 cpu.max, else v1 quota and period; nothing for no limit
+_id_cpus() {
+  local cg="${_sl_root}/sys/fs/cgroup" q="" p="" l
+  if [ -r "$cg/cpu.max" ]; then
+    l=$(_id_line1 "$cg/cpu.max"); q="${l%% *}"; p="${l#* }"; [ "$p" = "$l" ] && p=""
+  else
+    q=$(_id_line1 "$cg/cpu/cpu.cfs_quota_us"); p=$(_id_line1 "$cg/cpu/cpu.cfs_period_us")
+  fi
+  [[ "$q" =~ ^[0-9]+$ ]] && [[ "$p" =~ ^[0-9]+$ ]] || return 0
+  # LC_ALL=C: a locale with a decimal comma would print 1,5cpu
+  LC_ALL=C awk -v q="$q" -v p="$p" 'BEGIN { if (q > 0 && p > 0) { s = sprintf("%.1f", q / p); sub(/\.0$/, "", s); printf "%scpu", s } }' 2>/dev/null
+}
+
+# _id_mem: "8g" or "512m" from cgroup v2 memory.max, else v1 limit; nothing for no limit
+_id_mem() {
+  local cg="${_sl_root}/sys/fs/cgroup" m=""
+  if [ -r "$cg/memory.max" ]; then m=$(_id_line1 "$cg/memory.max")
+  else m=$(_id_line1 "$cg/memory/memory.limit_in_bytes"); fi
+  [[ "$m" =~ ^[0-9]+$ ]] || return 0
+  LC_ALL=C awk -v m="$m" 'BEGIN {
+    if (m <= 0 || m >= 1152921504606846976) exit
+    if (m >= 1073741824) { s = sprintf("%.1f", m / 1073741824); sub(/\.0$/, "", s); printf "%sg", s }
+    else printf "%dm", m / 1048576 }' 2>/dev/null
+}
+
+# _id_platform: "macOS 15.4 arm64", "Ubuntu 24.04 x86_64" — the OS and CPU architecture this
+# session runs on: the host's on the host, the container's own in a container. The OS comes
+# from the macOS version file or /etc/os-release, read without a fork, else from uname -s; the
+# architecture from uname -m, aarch64 drawn as arm64 and amd64 as x86_64. A value of any other
+# shape drops out, so does the whole part where neither is known.
+_id_platform() {
+  local os="" ver="" arch="" k v plist="${_sl_root}/System/Library/CoreServices/SystemVersion.plist"
+  local osr="${_sl_root}/etc/os-release" name="" vid="" want=0
+  if [ -r "$plist" ]; then
+    os="macOS"
+    while IFS= read -r v; do
+      if [ "$want" = 1 ]; then v="${v#*<string>}"; ver="${v%%</string>*}"; break; fi
+      case "$v" in *"<key>ProductVersion</key>"*) want=1 ;; esac
+    done 2>/dev/null < "$plist"
+  elif [ -r "$osr" ]; then
+    while IFS='=' read -r k v || [ -n "$k" ]; do
+      v="${v#\"}"; v="${v%\"}"; v="${v#\'}"; v="${v%\'}"
+      case "$k" in NAME) name="$v" ;; VERSION_ID) vid="$v" ;; esac
+    done 2>/dev/null < "$osr"
+    name="${name% GNU/Linux}"; name="${name% Linux}"
+    os="$name"; ver="$vid"
+  fi
+  if [ -z "$os" ]; then
+    v=$(uname -s 2>/dev/null)
+    case "$v" in Darwin) os="macOS" ;; *) [[ "$v" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]] && os="$v" ;; esac
+  fi
+  _id_clean os "$os"; _id_clean ver "$ver"
+  [[ "$os" =~ ^[A-Za-z0-9][A-Za-z0-9\ ._/-]{0,31}$ ]] || os=""
+  [[ "$ver" =~ ^[0-9A-Za-z][0-9A-Za-z._-]{0,15}$ ]] || ver=""
+  [ -n "$os" ] || ver=""
+  arch=$(uname -m 2>/dev/null)
+  case "$arch" in aarch64|arm64) arch="arm64" ;; amd64|x86_64) arch="x86_64" ;; esac
+  [[ "$arch" =~ ^[A-Za-z0-9_]{1,16}$ ]] || arch=""
+  v="${os}${ver:+ $ver}"; v="${v}${arch:+${v:+ }$arch}"
+  printf '%s' "$v"
+}
+_id_plat=$(_id_platform)
+_id_plat_part=""
+[ -n "$_id_plat" ] && _id_plat_part=" $(dim)$(rgb 140 140 140)· ${_id_plat}$(reset)"
+
+# machine: the host falls back from hostname to uname; a container knows only AI_MACHINE_NAME
+_id_clean _id_mname "${AI_MACHINE_NAME:-}"; _id_mname="${_id_mname%%.*}"
+if [ -z "$_id_mname" ] && [ "$_id_kind" = host ]; then
+  _id_mname=$(hostname -s 2>/dev/null); _id_clean _id_mname "${_id_mname%%.*}"
+  if [ -z "$_id_mname" ]; then _id_mname=$(uname -n 2>/dev/null); _id_clean _id_mname "${_id_mname%%.*}"; fi
+fi
+_id_machine_seg=""
+if [ -n "$_id_mname" ]; then
+  _id_machine_seg="🖥 ${_id_mname}"
+  [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)${_id_plat_part}"
+fi
+
+# container: name, engine version, mode, then the cgroup limits
+_id_container_seg=""
+if [ "$_id_kind" != host ]; then
+  _id_clean _id_cname "${AI_CONTAINER_NAME:-}"; _id_cname="${_id_cname%-ai-container}"
+  [ -z "$_id_cname" ] && _id_cname="container"
+  _id_container_seg="📦 ${_id_cname}"
+  _id_clean _id_cver "${AI_CONTAINER_VERSION:-}"
+  _id_cver_re='^(v?[0-9]+(\.[0-9]+)*)-([0-9]+)-g[0-9a-f]+$'
+  if [[ "$_id_cver" =~ $_id_cver_re ]]; then _id_cver="${BASH_REMATCH[1]}+${BASH_REMATCH[3]}"; fi
+  [ "$_id_cver" = "unknown" ] && _id_cver=""
+  [ -n "$_id_cver" ] && _id_container_seg="${_id_container_seg} ${_id_cver}"
+  _id_clean _id_cmode "${DEV_CONTAINER_MODE:-}"
+  case "$_id_cmode" in
+    "")         ;;
+    restricted) _id_container_seg="${_id_container_seg} $(rgb 0 200 80)🔒restricted$(reset)" ;;
+    discovery)  _id_container_seg="${_id_container_seg} $(rgb 220 200 0)🔍discovery$(reset)" ;;
+    open)       _id_container_seg="${_id_container_seg} $(rgb 220 40 20)🌐open$(reset)" ;;
+    *)          _id_container_seg="${_id_container_seg} $(dim)$(rgb 140 140 140)${_id_cmode}$(reset)" ;;
+  esac
+  _id_cpu=$(_id_cpus); [ -n "$_id_cpu" ] && _id_container_seg="${_id_container_seg} ${_id_cpu}"
+  _id_memv=$(_id_mem); [ -n "$_id_memv" ] && _id_container_seg="${_id_container_seg} ${_id_memv}"
+  _id_container_seg="${_id_container_seg}${_id_plat_part}"
+fi
+
+# account: a route variable overrides the profile, providers first
+_id_set() { [ -n "$1" ] && [ "$1" != "0" ] && [ "$1" != "false" ]; }
+_id_account_seg=""
+_id_route=""
+if   _id_set "${CLAUDE_CODE_USE_BEDROCK:-}"; then _id_route="Bedrock"
+elif _id_set "${CLAUDE_CODE_USE_VERTEX:-}";  then _id_route="Vertex"
+elif _id_set "${CLAUDE_CODE_USE_FOUNDRY:-}"; then _id_route="Foundry"
+elif [ -n "${ANTHROPIC_API_KEY:-}" ] || [ -n "${ANTHROPIC_AUTH_TOKEN:-}" ]; then _id_route="API key"
+fi
+if [ -n "$_id_route" ]; then
+  _id_account_seg="👤 $(rgb 180 140 255)${_id_route}$(reset)"
+else
+  _id_prof="$HOME/.claude.json"
+  [ -n "${CLAUDE_CONFIG_DIR:-}" ] && _id_prof="$CLAUDE_CONFIG_DIR/.claude.json"
+  if [ -f "$_id_prof" ] && type -P jq >/dev/null 2>&1; then
+    # each field loses its C0 controls and DEL inside jq, so a U+001F or a line feed
+    # in a name can neither shift the fields nor cut the line
+    _id_acct=$(jq -r '.oauthAccount | if type == "object"
+      then [(.displayName // ""), (.planDisplayName // ""), (.organizationType // "")]
+        | map(tostring | gsub("[\\x00-\\x1f\\x7f]"; "")) | join("\u001f")
+      else empty end' "$_id_prof" 2>/dev/null)
+    # split on the separator by parameter expansion: a here-string writes a temporary file
+    # on bash before 5.1. The first line only, as a file holding several JSON values prints several.
+    _id_us=$'\037' _id_name="" _id_plan="" _id_org=""
+    _id_acct="${_id_acct%%$'\n'*}"
+    case "$_id_acct" in
+      *"$_id_us"*"$_id_us"*)
+        _id_name="${_id_acct%%"$_id_us"*}"; _id_acct="${_id_acct#*"$_id_us"}"
+        _id_plan="${_id_acct%%"$_id_us"*}"; _id_org="${_id_acct#*"$_id_us"}" ;;
+    esac
+    if [ -z "$_id_plan" ]; then
+      case "$_id_org" in
+        claude_pro)        _id_plan="Pro" ;;
+        claude_max)        _id_plan="Max" ;;
+        claude_team)       _id_plan="Team" ;;
+        claude_enterprise) _id_plan="Enterprise" ;;
+        *)                 _id_plan="$_id_org" ;;
+      esac
+    fi
+    _id_clean _id_name "$_id_name"; _id_clean _id_plan "$_id_plan"
+    if [ -n "$_id_name" ] && [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset) · ${_id_plan}"
+    elif [ -n "$_id_name" ]; then
+      _id_account_seg="👤 $(rgb 180 140 255)${_id_name}$(reset)"
+    elif [ -n "$_id_plan" ]; then
+      _id_account_seg="👤 ${_id_plan}"
+    fi
+  fi
+fi
+
+id_line=""
+for _id_seg in "$_id_edition_seg" "$_id_machine_seg" "$_id_container_seg" "$_id_account_seg"; do
+  [ -z "$_id_seg" ] && continue
+  [ -n "$id_line" ] && id_line="${id_line} ${PIPE} "
+  id_line="${id_line}${_id_seg}"
+done
 
 # ══ LINE 1 — session identity + paths ════════════════════════════════════════
 line1=""
@@ -613,15 +917,9 @@ EOF
 fi
 
 # ══ output ════════════════════════════════════════════════════════════════════
-output=""
-[ -n "$line1" ] && output="${line1}"
-if [ -n "$line2" ]; then
-  [ -n "$output" ] && output="${output}\n${line2}" || output="${line2}"
-fi
-if [ -n "$line3" ]; then
-  [ -n "$output" ] && output="${output}\n${line3}" || output="${line3}"
-fi
-if [ -n "$line4" ]; then
-  [ -n "$output" ] && output="${output}\n${line4}" || output="${line4}"
-fi
+output="${id_line}"
+for _l in "$line1" "$line2" "$line3" "$line4"; do
+  [ -z "$_l" ] && continue
+  [ -n "$output" ] && output="${output}\n${_l}" || output="${_l}"
+done
 printf '%b' "${output}"

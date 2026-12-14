@@ -3,7 +3,7 @@
 Add the marketplace, then install this plugin:
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install prose-style@shipwright
 ```
 

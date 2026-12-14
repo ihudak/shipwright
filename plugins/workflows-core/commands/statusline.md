@@ -1,6 +1,6 @@
 ---
 name: statusline
-description: Install the plugin family's multi-line status line (session identity, git, context bar, cost, tokens, rate limits) into your Claude Code settings. Vendors the script to a stable per-user path, backs up anything it would overwrite, and — given jq — writes the cost snapshot behind session cost reporting's status-line cross-check.
+description: Install the plugin family's multi-line status line (edition, machine, container and account; session identity, git, context bar, cost, tokens, rate limits) into your Claude Code settings. Vendors the script to a stable per-user path, backs up anything it would overwrite, and — given jq — writes the cost snapshot behind session cost reporting's status-line cross-check.
 allowed-tools: Read Write Edit Bash Skill
 disable-model-invocation: true
 ---
@@ -57,17 +57,20 @@ non-empty and begins with a `#!` shebang.
 Then record its fingerprint: write the SHA-256 of the installed script
 (`shasum -a 256`, or `sha256sum` where that is absent) as one line to
 `~/.claude/dev-workflows/statusline-command.sh.sha256`. The plugin's
-`statusline-refresh` hook replaces the installed script at session start, after a
-plugin update, only while it still matches this fingerprint — so a copy the user
+`statusline-refresh` hook replaces the installed script after a plugin update — at
+session start, or, where the session did not restart, when the status line itself
+runs the new version's hook at its next render — only while it still matches this fingerprint — so a copy the user
 later edits by hand is never overwritten. Where neither tool is present, skip the
 record and say in Phase 5 that the status line will not follow plugin updates.
+
+Then write the status line's identity record by running the plugin's `statusline-refresh` hook once: `CLAUDE_PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT}" bash "${CLAUDE_PLUGIN_ROOT}/hooks/statusline-refresh.sh"`. It prints nothing and always exits 0. It writes `~/.claude/dev-workflows/statusline-identity`, from which the status line's first line reads the edition and version. Where it writes nothing, the next session start writes it.
 
 ## Phase 4 — Merge the settings block (confirm first)
 
 Show the user the exact change and ask to confirm
 (`choices: ["Install", "Cancel"]`) BEFORE writing settings. Where `jq_missing`
 is true, print this line above the choice, so it is read before the answer:
-`jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it renders empty and writes no cost snapshot. Install jq and it works from its next render, with nothing to re-run.`
+`jq is not on your PATH — the status line reads every field Claude Code hands it with jq, so until you install jq it draws only its first line — the edition, machine and container, and an account only where a route variable names one — none of the lines below, and no cost snapshot. Install jq and the rest works from its next render, with nothing to re-run.`
 Install still goes ahead on that answer: nothing about the install changes once
 `jq` arrives.
 On confirm, MERGE (never clobber sibling keys) so that:
@@ -87,12 +90,12 @@ place, so a failed merge never truncates `settings.json`. Preserve all other key
 
 ## Phase 5 — Report
 
-Confirm the install path, the settings change, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core` and a restart, the next session start installs the new script, until the user edits the installed copy. Where
+Confirm the install path, the settings change, any backups created, and that the status line now follows plugin updates: after a `claude plugin update` of `workflows-core`, the status line's next render installs the new script where `jq` is on its `PATH`, else the next session start does, until the user edits the installed copy. Where
 `jq_missing` is not set, tell the user the status line takes effect on the next
 render / new session, and that the per-session cost snapshot behind the status-line cross-check is now
 enabled — both given `jq` on the `PATH` the status line runs with, which is the
 one Claude Code started with and not necessarily the one Phase 2 found `jq` on,
 since this run's shell loads the user's profile. Where it is set, say neither: print Phase 4's `jq` line again, since
-neither the line nor the snapshot works until `jq` is installed, and both start on
-the first render after it is. This command NEVER commits
+until `jq` is installed the status line draws only its first line and no snapshot is
+written, and both work in full from the first render after it is. This command NEVER commits
 and writes only under `~/.claude/`.

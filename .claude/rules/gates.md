@@ -8,9 +8,9 @@ paths:
 
 Loaded when a file under `scripts/` or `.github/` is read. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`), `gates-branch-check.md` (its `check-branch-check`) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29).
+Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`), `gates-branch-check.md` (its `check-branch-check`) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
 
-**A gate widening or a scope change is measured before it is taken, and one that would fire only on correct content is refused.** Each refused widening below records that result; do not re-propose one without new evidence.
+**A gate widening or a scope change is measured before it is taken, and one that would fire only on correct content is refused.** Each refused widening below, and in `.claude/rules/gates-2.md`, records that result; do not re-propose one without new evidence.
 
 ## `scripts/check-docs.sh`
 
@@ -78,7 +78,7 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 
 ### Check 13
 
-**Check 13 gates vendor neutrality**, the rule in `CLAUDE.md` § Hard constraints. It runs where `VENDOR_NEUTRAL=1` — this edition; the internal ones name their tracker on purpose — and scans every text file under any plugin in `PLUGIN_RELS` (the script's config block lists them) plus the `INSTRUCTION_TIERS` files, `CLAUDE.md`, `.claude/rules/*.md` and `docs/maintainers/*.md`, which are scanned alongside each of them (binaries never reach it). The sanctioned markers are audited by kind in the check's own comment — **16 marked lines across 8 files** as this is written — and re-derived with `grep -rn --exclude=CHANGELOG.md 'vendor-token-ok:' plugins CLAUDE.md .claude/rules docs/maintainers`, never adjusted as a number. **Widen the scope, not the count, when the corpus moves.** It excludes the changelog by *filename*, never by a filter on line content.
+**Check 13 gates vendor neutrality**, the rule in `CLAUDE.md` § Hard constraints. It runs where `VENDOR_NEUTRAL=1` — this edition; the internal ones name their tracker on purpose — and scans every text file under any plugin in `PLUGIN_RELS` (the script's config block lists them) plus the `INSTRUCTION_TIERS` files, `CLAUDE.md`, `.claude/rules/*.md` and `docs/maintainers/*.md`, which are scanned alongside each of them (binaries never reach it). The sanctioned markers are audited by kind in the check's own comment and re-derived with `grep -rn --exclude=CHANGELOG.md 'vendor-token-ok:' plugins CLAUDE.md .claude/rules docs/maintainers`, never adjusted as a number. **Widen the scope, not the count, when the corpus moves.** It excludes the changelog by *filename*, never by a filter on line content.
 
 **The token set is tracker names only, and is not widened to the git-forge names**; do not re-propose the widening without new evidence. **The scope stops at `PLUGIN_RELS` and the repo-root instruction tiers**: `acli`, outside it, is a plugin whose *subject* is a tracker CLI, which the repo-root README documents, check 10's reason for leaving that file alone; adding `acli` to `PLUGIN_RELS` needs a decision on its tracker names first. **Its scope is every text file, not just markdown.** Two **paired** selftest cases per surface, red and green in one file: an implementation that widened the file set but dropped the marker logic outside markdown passes every red case and fails every green one. ([why](../../docs/maintainers/rationale.md#check-13))
 
@@ -99,31 +99,3 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 **The bracketed documentation placeholder is not an argument** — the preamble quotes `args: "<name>"` on scores of files, so a forward direction that resolves every `args:` string it meets reports one defect per file on correct content, and it is the placeholder that relation 3 looks for. **Scope is `commands/`, `agents/` and `references/`, measured rather than chosen**, and the check-16 figures live in `scripts/check-docs.sh`'s check-16 header and nowhere else, deliberately.
 
 **What check 16 cannot see:** the bare-basename class — an unqualified `<name>.md` inside core — which is undecidable by pattern, because `design.md`, `idea.md`, `epics.md` and `ready.md` are artifact filenames in the specs tree as well as command basenames; that is `CLAUDE.md`'s own *Resolve an identifier against a known set; never parse one out of free text* rule met in the wild, and it is left to review.
-
-### Check 17
-
-**Check 17 gates agent dispatch authority (PS15)**. What the check gates is the **structural precondition**, not the behaviour: every agent granted `Task` must also carry the rule, matched on the exact anchor sentence ("NEVER dispatch any subagent other than `<name>`. That one dispatch is your entire `Task` authority.") not on the bare word "dispatch", which ordinary prose would satisfy. It fires the moment another agent gains `Task` without the rule, which is the realistic way this decays; it cannot catch a dispatch outside the sanctioned set from an agent that already states the rule, because that is behaviour, not structure, and no static check reaches behaviour. ([why](../../docs/maintainers/rationale.md#check-17))
-
-**The reverse direction is asserted too**, the same call checks 8 and 11 already made for their own declared-vs-observed pairs: an agent carrying the rule but not `Task` declares a dispatch authority the harness would refuse, which is stale and misleading. **Its vacuity guard is check 11's shape**: no agent under `PLUGIN_RELS` carrying `Task` — quoted or as a bare list element, either case, the Copilot edition's `task` included — or no `agents/` directory at all means the scan stopped matching, not a tree with nothing left to dispatch, so it fails.
-
-### Check 18
-
-**Check 18 gates the one claim a changelog makes about itself**, enforcing `CLAUDE.md` § Hard constraints' dating rule for `— Unreleased` sections, and it is the only check in `check-docs.sh` that is off by default: `ASSERT_PUBLISHED=1` — which `.github/workflows/validate-catalog.yml` sets on a push to the default branch and nowhere else — is what arms it. **Off a publishing ref the same section is correct authoring state**, which is why the gate is conditional rather than universal and why its selftest carries a red case and a green twin over the *identical* mutation. ([why](../../docs/maintainers/rationale.md#check-18))
-
-**What it deliberately does not match**: the bare Keep-a-Changelog `## [Unreleased]` form, whose one instance is a labelled pre-split historical section — matching it would fire on correct content and nothing else; it is not widened to that form. What it does match is every heading ending in a dash and `Unreleased`, the version bracketed or bare — `acli` and `prose-style` write theirs bare. Its scope is every changelog `CHANGELOG_GLOB` matches (`plugins/*/CHANGELOG.md` here) rather than `PLUGIN_RELS`, because every plugin in the catalog publishes from the same ref.
-
-### Check 19
-
-**Check 19 gates the edition's own denylist**, and it is the one check whose subject is edition config rather than body: `EDITION_FORBIDDEN_B64`, in the script's config block, is base64 of one extended regex naming what this edition must never print — in this edition, the organisation the internal edition is written inside and that organisation's internal repositories. It cannot be body, as check 14's list is, because the script body is byte-identical across the three editions and the internal ones legitimately name exactly what this one forbids; so that edition sets the variable **empty**, and an empty value passes without opening a file. Every edition must still *define* it, empty where nothing is forbidden, because `set -u` aborts on a missing name. It is encoded, never in clear text, for check 14's reason ([why](../../docs/maintainers/rationale.md#check-14)), and it reads every text file under the root outside `.git` **except files named `CHANGELOG.md`**, the only exemption, because history keeps what it shipped with. At the work tree's top level it reads `git ls-files -co --exclude-standard` — an untracked page is read, an ignored `.worktrees/` copy is not — and elsewhere walks the directory. ([why](../../docs/maintainers/rationale.md#check-19))
-
-### Check 20
-
-**Check 20 gates the untrusted-content guard**: every agent in `GUARD_PLUGIN_RELS` — the docs-gated plugins, `prose-style` among them — carries `workflows-core`'s `references/untrusted-content.md` block byte for byte, every `Task`-granted agent its pass-on sentence with its sanctioned child, every dispatching command its relay sentence as its own paragraph, word for word, each also in reverse; a listed plugin that does not exist, or a plugin that ships agents without being listed, fails too. ([why](../../docs/maintainers/rationale.md#check-20))
-
-### Check 21
-
-**Check 21 gates install-time code**: every install command in `ITC_PLUGIN_REL`'s three install references, two agents and two commands — each code span and each command of a chained line on its own, prose included — carries its ecosystem's flag — npm, pnpm, yarn, pip, pipenv, uv and Composer, each named with its flag in check 21's header comment in `scripts/check-docs.sh` — and never `:all:` for no-binary; none at all fails as vacuous.
-
-### Checks 22 to 29
-
-In `gates-check-docs-late.md`.

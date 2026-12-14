@@ -128,12 +128,172 @@
     "fails": "l_literal_bracket:"
   },
   {
+    "id": "lines_l_shown_backslash",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "            out.append(\"\\\\\\\\\")",
+    "new": "            out.append(\"\\\\\")",
+    "fails": "l_shown_backslash:"
+  },
+  {
+    "id": "lines_l_fix_pathspecs",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "shell_path(\":(literal)\" + p)",
+    "new": "shell_path(p)",
+    "fails": "l_fix_pathspecs:"
+  },
+  {
+    "id": "lines_l_fix_pathspecs_shell_words",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    if isinstance(value, AsIs):",
+    "new": "    if False:",
+    "fails": "l_fix_pathspecs:"
+  },
+  {
+    "id": "lines_l_checked_out_remedy",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                v[\"<path>\"] = lines.shell_path(refused[\"path\"])",
+    "new": "                v[\"<path>\"] = refused[\"path\"]",
+    "fails": "l_checked_out_remedy:"
+  },
+  {
+    "id": "lines_l_unsettled_show",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "word: lines.shell_path(",
+    "new": "word: str(",
+    "fails": "l_unsettled_show:"
+  },
+  {
+    "id": "lines_l_shown_comma",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "        elif c == \",\" and path[k + 1:k + 2] == \" \":",
+    "new": "        elif False:",
+    "fails": "l_shown_comma:"
+  },
+  {
+    "id": "lines_l_fix_pathspecs_rename",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if \"R\" in record[:2] and original and not sb.classify(original):",
+    "new": "            if False:",
+    "fails": "l_fix_pathspecs:"
+  },
+  {
+    "id": "start_t_g1_in_progress",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            rec[\"guard_in_progress\"] = _g1_in_progress(specs)",
+    "new": "            rec[\"guard_in_progress\"] = None",
+    "fails": "t_g1_in_progress:"
+  },
+  {
+    "id": "end_e_declined_escaped",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "        return Shown(\", \".join(paths))",
+    "new": "        return \", \".join(paths)",
+    "fails": "e_declined_escaped:"
+  },
+  {
+    "id": "end_e_staged_removal",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *paths, check=False)  # literal paths",
+    "new": "    r = sb.git(root, \"add\", \"-A\", \"--\", *_literal(paths), check=False)",
+    "fails": "e_staged_removal:"
+  },
+  {
+    "id": "handoff_staged_removal",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *staged, check=False)  # literal",
+    "new": "        r = sb.git(root, \"add\", \"-A\", \"--\", *_literal(staged), check=False)",
+    "fails": "handoff-stage: a declared path whose removal is already staged"
+  },
+  {
+    "id": "handoff_swap",
+    "group": "handoff",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *staged, check=False)  # literal",
+    "new": "        r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--\", *staged, check=False)",
+    "fails": "handoff-stage: a folder and a file that swapped places"
+  },
+  {
+    "id": "end_e_staged_swap",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--replace\", \"--\", *paths, check=False)  # literal paths",
+    "new": "    r = sb.git(root, \"update-index\", \"--add\", \"--remove\", \"--\", *paths, check=False)",
+    "fails": "e_staged_swap:"
+  },
+  {
+    "id": "end_e_in_progress",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    held = _g1_in_progress(root)  # a merge's commit would carry what this stages, and a revert would be committed through",
+    "new": "    held = None",
+    "fails": "e_in_progress:"
+  },
+  {
+    "id": "lines_l_fix_states_replace",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "          git -C \"<SPECS_PATH>\" update-index --add --remove --replace -- <path list> && git -C \"<SPECS_PATH>\" commit -- <path list>",
+    "new": "          git -C \"<SPECS_PATH>\" update-index --add --remove -- <path list> && git -C \"<SPECS_PATH>\" commit -- <path list>",
+    "fails": "l_fix_states: dirfile"
+  },
+  {
+    "id": "lines_l_fix_states_drop",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if not folder and (os.path.lexists(full) or p in in_head):",
+    "new": "        if True:",
+    "fails": "l_fix_states: rd"
+  },
+  {
+    "id": "lines_l_fix_states_itarn",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if \"R\" in record[:2] and original and not sb.classify(original):",
+    "new": "            if record[0] == \"R\" and original and not sb.classify(original):",
+    "fails": "l_fix_states: itarn"
+  },
+  {
+    "id": "lines_l_fix_states_embedded",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    embedded = [p for p in paths if p.endswith(\"/\")]",
+    "new": "    embedded = []",
+    "fails": "l_fix_states: embedded"
+  },
+  {
     "id": "gate_g_file",
     "group": "gate",
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "if os.path.isdir(specs) else None",
     "new": "if os.path.exists(specs) else None",
     "fails": "g_file: a regular file"
+  },
+  {
+    "id": "gate_g_carrier_class",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                  if _in_class(n) and os.path.isfile(os.path.join(folder, n))]",
+    "new": "                  if os.path.isfile(os.path.join(folder, n))]",
+    "fails": "g_carrier_filters: a file named outside the class"
+  },
+  {
+    "id": "gate_g_carrier_key",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if _KEY.fullmatch(fm.get(\"key\", \"\")) and fm.get(\"kind\") in FOLDER_KINDS:",
+    "new": "        if fm.get(\"key\") and fm.get(\"kind\") in FOLDER_KINDS:",
+    "fails": "g_carrier_filters: a key: failing"
   },
   {
     "id": "land_l_land_absent",
@@ -168,6 +328,134 @@
     "fails": "k_skill_options: every option"
   },
   {
+    "id": "start_t_host_key_stderr",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if rec[\"offline\"] and fetched and host_key_failed(fetched[0].stderr):",
+    "new": "    if rec[\"offline\"] and fetched and host_key_failed(fetched[0].stdout):",
+    "fails": "t_host_key: the cause named"
+  },
+  {
+    "id": "start_t_host_key_class",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not _KEYSCAN_HOST.match(host):",
+    "new": "    if not host:",
+    "fails": "t_host_key: a host outside the class is not named"
+  },
+  {
+    "id": "owner_repo_keyscan_last_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        hostport = _SCHEME.sub(\"\", url, count=1).split(\"/\", 1)[0].rpartition(\"@\")[2]",
+    "new": "        hostport = _SCHEME.sub(\"\", url, count=1).split(\"/\", 1)[0].partition(\"@\")[2]",
+    "fails": "host-key: keyscan_target('ssh://a@b:c@specs.example.com/org/specs.git')"
+  },
+  {
+    "id": "start_t_host_key_line",
+    "group": "start",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return any(line.strip() == HOST_KEY_FAILED for line in (stderr or b\"\").splitlines())",
+    "new": "    return HOST_KEY_FAILED in (stderr or b\"\")",
+    "fails": "t_host_key: a remote error quoting ssh's message is not named"
+  },
+  {
+    "id": "owner_repo_keyscan_transport",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not url or _TRANSPORT.match(url):",
+    "new": "    if not url:",
+    "fails": "host-key: keyscan_target('hg::https://specs.example.com/org/specs')"
+  },
+  {
+    "id": "owner_repo_keyscan_first_class",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not host or not _KEYSCAN_HOST.match(host):",
+    "new": "    if not host:",
+    "fails": "host-key: keyscan_target('git@bad_alias:org/specs.git')"
+  },
+  {
+    "id": "owner_repo_last_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "_USER = re.compile(r\"^[^/]*@\")",
+    "new": "_USER = re.compile(r\"^[^/@]+@\")",
+    "fails": "owner-repo: a password holding an @ is stripped through the last @"
+  },
+  {
+    "id": "owner_repo_first_segment",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not local and \"@\" in rest.partition(\"/\")[2]:",
+    "new": "    if not local and \"@\" in rest.partition(\"/\")[2].partition(\"/\")[0]:",
+    "fails": "owner-repo: https://tok/ab/cd0123@git.example.com, an @ after its first /"
+  },
+  {
+    "id": "owner_repo_line_break",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not url or \"\\n\" in url or \"\\r\" in url:",
+    "new": "    if not url:",
+    "fails": "owner-repo: 'https://usr7:PA\\nSS@git.example.com/team/docs.git', holding a line break"
+  },
+  {
+    "id": "owner_repo_past_authority",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not local and \"@\" in rest.partition(\"/\")[2]:",
+    "new": "    if False:",
+    "fails": "owner-repo: https://tok/en0123@git.example.com, an @ after its first /"
+  },
+  {
+    "id": "owner_repo_host_class",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not local and host and not (_KEYSCAN_HOST if resolve_alias else _LABEL).match(host):",
+    "new": "    if False:",
+    "fails": "owner-repo: ssh://git@[::1]:2222/team/docs.git, a host outside the class"
+  },
+  {
+    "id": "owner_repo_label_class",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not local and host and not (_KEYSCAN_HOST if resolve_alias else _LABEL).match(host):",
+    "new": "    if not local and host and not _KEYSCAN_HOST.match(host):",
+    "fails": "owner-repo: git@gh_work:acme/docs.git, which carries no credential"
+  },
+  {
+    "id": "owner_repo_dns_class_alias",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not local and host and not (_KEYSCAN_HOST if resolve_alias else _LABEL).match(host):",
+    "new": "    if not local and host and not _LABEL.match(host):",
+    "fails": "owner-repo: git@bad_host:team/docs.git, a host outside the DNS class where the alias is resolved"
+  },
+  {
+    "id": "owner_repo_local",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    local = _local_url(url)",
+    "new": "    local = False",
+    "fails": "owner-repo: /home/jdoe@corp.example.com/repos/docs.git, which carries no credential"
+  },
+  {
+    "id": "owner_repo_local_no_colon",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return url.startswith((\"file://\", \"/\", \"./\", \"../\")) or (not _SCHEME.match(url) and \":\" not in url)",
+    "new": "    return url.startswith((\"file://\", \"/\", \"./\", \"../\"))",
+    "fails": "owner-repo: repos/jdoe@corp.example.com/docs.git, which carries no credential"
+  },
+  {
+    "id": "owner_repo_transport_grammar",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "_TRANSPORT = re.compile(r\"[A-Za-z0-9][A-Za-z0-9+.-]*::\", re.ASCII)",
+    "new": "_TRANSPORT = re.compile(r\"[A-Za-z0-9._~-]+::\", re.ASCII)",
+    "fails": "host-key: _TRANSPORT reads 'a+b::x' as git does"
+  },
+  {
     "id": "selftest_s_group_without_selftest",
     "group": "selftest",
     "file": "plugins/workflows-core/scripts/specs-git.py",
@@ -182,5 +470,1093 @@
     "old": "        return _run_selftest(a.group)",
     "new": "        return _run_selftest(a.group and a.group + [\"selftest\"])",
     "fails": "s_group_alone:"
+  },
+  {
+    "id": "redact_url_last_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return url[:scheme.end()] + rest.rpartition(\"@\")[2]",
+    "new": "        return url[:scheme.end()] + rest.partition(\"@\")[2]",
+    "fails": "redact-url: 'https://usr7:p@ss@git.example.com/org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_past_authority",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return url[:scheme.end()] + rest.rpartition(\"@\")[2]",
+    "new": "        return url[:scheme.end()] + rest.split(\"/\", 1)[0].rpartition(\"@\")[2] + \"/\" + rest.partition(\"/\")[2]",
+    "fails": "redact-url: 'https://tok/en0000@git.example.com/org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_file_kept",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if scheme and url[:8].lower() != \"file:///\":",
+    "new": "    if scheme:",
+    "fails": "redact-url: 'file:///home/jdoe@corp.example.com/repos/specs.git' gives"
+  },
+  {
+    "id": "redact_url_transport",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return url[:transport.end()] + redact_url(url[transport.end():])",
+    "new": "        return url",
+    "fails": "redact-url: 'fake::https://x-access-token:FAKE0000@git.example.com/r.git' gives"
+  },
+  {
+    "id": "redact_url_scp_user_kept",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if \"@\" not in tail and (not at or re.fullmatch(r\"[A-Za-z0-9._-]+\", user)):",
+    "new": "    if \"@\" not in url and (not at or re.fullmatch(r\"[A-Za-z0-9._-]+\", user)):",
+    "fails": "redact-url: 'git@github.com:acme/repo.git' gives"
+  },
+  {
+    "id": "redact_url_scp_credential",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return url.rpartition(\"@\")[2]",
+    "new": "    return url",
+    "fails": "redact-url: 'usr7:FAKE0000@git.example.com:org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_cli_none",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    sys.stdout.buffer.write(((redact_url(value) if value else \"none\") + \"\\n\").encode(\"utf-8\", \"surrogateescape\"))",
+    "new": "    sys.stdout.buffer.write((redact_url(value) + \"\\n\").encode(\"utf-8\", \"surrogateescape\"))",
+    "fails": "redact-url: stdin holding no value prints none"
+  },
+  {
+    "id": "redact_url_env_line",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return redact_text(path) + origin + redact_url(url) + mark + redact_text(tail)",
+    "new": "    return redact_text(path) + origin + url + mark + redact_text(tail)",
+    "fails": "redact-url: _redact_env_line redacts the origin value alone"
+  },
+  {
+    "id": "redact_url_first_line",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "             for line in redact_text((stream or b\"\").decode(\"utf-8\", \"replace\")).splitlines() if line.strip()]",
+    "new": "             for line in (stream or b\"\").decode(\"utf-8\", \"replace\").splitlines() if line.strip()]",
+    "fails": "redact-url: git's first error line comes back redacted"
+  },
+  {
+    "id": "redact_url_run_folder_copy",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/run-folder.py",
+    "old": "    scheme = re.match(r\"[A-Za-z][A-Za-z0-9+.-]*://\", url)",
+    "new": "    scheme = re.match(r\"[a-z][a-z0-9+.-]*://\", url)",
+    "fails": "redact-url: run-folder.py's redact_url is specs-git.py's, byte for byte"
+  },
+  {
+    "id": "gate_g_env_line_redacted",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "  \"$(if [ -n \"${SPECS_PATH-}\" ]; then git -C \"$SPECS_PATH\" remote get-url origin 2>/dev/null | python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py\" redact-url || printf unknown; else printf none; fi)\" \\",
+    "new": "  \"$(if [ -n \"${SPECS_PATH-}\" ]; then git -C \"$SPECS_PATH\" remote get-url origin 2>/dev/null || printf unknown; else printf none; fi)\" \\",
+    "fails": "g_env_line_redacted: origin's credential is never printed"
+  },
+  {
+    "id": "gate_g_env_line_plugin_root",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=os.path.dirname(HERE))",
+    "new": "    env = dict(os.environ)",
+    "fails": "g_env_line_redacted: origin's credential is never printed"
+  },
+  {
+    "id": "end_e_env_redacted_half",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return _redact_env_line(line).partition(\"), REPOS_PATH=\")[0]",
+    "new": "    return line.partition(\"), REPOS_PATH=\")[0]",
+    "fails": "e_env_redacted: a recorded line naming origin's URL whole matches its redacted form"
+  },
+  {
+    "id": "end_e_env_redacted_values",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    line = _redact_env_line(line)",
+    "new": "    line = line",
+    "fails": "e_env_redacted: the notice names both lines redacted"
+  },
+  {
+    "id": "end_e_env_redacted_notice",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        flag, notice = \"misrooted\", [redact_text(n) for n in misrooted_notice]",
+    "new": "        flag, notice = \"misrooted\", list(misrooted_notice)",
+    "fails": "e_env_redacted: a notice handed to end() is printed redacted"
+  },
+  {
+    "id": "redact_url_cli_line_break",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if \"\\n\" in value or \"\\r\" in value:",
+    "new": "    if False:",
+    "fails": "redact-url: a value holding a line break is refused, nothing printed"
+  },
+  {
+    "id": "redact_url_cli_text",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        sys.stdout.buffer.write(redact_text(data).encode(\"utf-8\", \"surrogateescape\"))",
+    "new": "        sys.stdout.buffer.write(data.encode(\"utf-8\", \"surrogateescape\"))",
+    "fails": "redact-url: --text redacts every URL of its stdin"
+  },
+  {
+    "id": "redact_url_ssh_login",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if url[:6].lower() == \"ssh://\" and at and \"@\" not in after and re.fullmatch(r\"[A-Za-z0-9._-]+\", user):",
+    "new": "        if False:",
+    "fails": "redact-url: 'ssh://git@[2001:db8::1]:2222/org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_ssh_login_class",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if url[:6].lower() == \"ssh://\" and at and \"@\" not in after and re.fullmatch(r\"[A-Za-z0-9._-]+\", user):",
+    "new": "        if url[:6].lower() == \"ssh://\" and at and \"@\" not in after and user:",
+    "fails": "redact-url: 'ssh://us%72@git.example.com/org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_ssh_one_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if url[:6].lower() == \"ssh://\" and at and \"@\" not in after and re.fullmatch(r\"[A-Za-z0-9._-]+\", user):",
+    "new": "        if url[:6].lower() == \"ssh://\" and at and re.fullmatch(r\"[A-Za-z0-9._-]+\", user):",
+    "fails": "redact-url: 'ssh://alice@git.example.com/org/repo@v2.git' gives"
+  },
+  {
+    "id": "redact_url_scp_login_class",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if \"@\" not in tail and (not at or re.fullmatch(r\"[A-Za-z0-9._-]+\", user)):",
+    "new": "    if \"@\" not in tail:",
+    "fails": "redact-url: 'us%72@git.example.com:org/repo.git' gives"
+  },
+  {
+    "id": "redact_url_file_authority",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if scheme and url[:8].lower() != \"file:///\":",
+    "new": "    if scheme and url[:7].lower() != \"file://\":",
+    "fails": "redact-url: 'file://FAKE0000@git.example.com/org/repo.git' gives"
+  },
+  {
+    "id": "redact_env_line_closed",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        return redact_text(line)",
+    "new": "        return line",
+    "fails": "redact-url: _redact_env_line fails closed on a line lacking its marks"
+  },
+  {
+    "id": "redact_text_next_url",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)",
+    "new": "            horizon = len(text)",
+    "fails": "redact-url: --text redacts every URL of its stdin"
+  },
+  {
+    "id": "redact_text_own_run",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)",
+    "new": "            horizon = runs[of_run[k]][0] + len(runs[of_run[k]][1])",
+    "fails": "redact-text: the re-check's \"fatal: unable to access 'https://alice:SEK/R IT@"
+  },
+  {
+    "id": "redact_text_unclean_prefix",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            begin = i + 3 if scheme_word.match(text, s0, i) else s0",
+    "new": "            begin = i + 3",
+    "fails": "redact-text: the re-check's 'fatal: \\'SEKUSER:)://"
+  },
+  {
+    "id": "redact_text_ssh_login",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):",
+    "new": "                if False:",
+    "fails": "redact-text: 'specs_origin: recorded ssh://alice@"
+  },
+  {
+    "id": "redact_text_ssh_one_at",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):",
+    "new": "                if more >= 0 or not cut:",
+    "fails": "redact-text: the re-check's 'ssh://alice@host/x alice:SEKRIT@y:z'"
+  },
+  {
+    "id": "redact_text_cap",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    cut = len(text) > cap",
+    "new": "    cut = False",
+    "fails": "redact-text: ://, 1600000 characters"
+  },
+  {
+    "id": "redact_text_cut_url",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                keep_end = begin",
+    "new": "                keep_end = len(text)",
+    "fails": "redact-text: text past the cut, 'RRRR"
+  },
+  {
+    "id": "redact_text_cut_scp",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                keep_end = runs[-1][0] if back is None else min(back, runs[-1][0])",
+    "new": "                keep_end = len(text)",
+    "fails": "redact-text: text past the cut, 'wwww"
+  },
+  {
+    "id": "redact_text_scp_password",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if not plain.match(seg[ld:at]):",
+    "new": "            if False:",
+    "fails": "redact-text: \"fatal: 'usr7:FAKE0000@git.example.com:org/repo.git' does not appear to be a git repository\" gives"
+  },
+  {
+    "id": "redact_text_scp_login_kept",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if not plain.match(seg[ld:at]):",
+    "new": "            if True:",
+    "fails": "redact-text: 'To git@github.com:o/r.git' holds no credential and is kept"
+  },
+  {
+    "id": "redact_text_scp_space",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            back = reach(k)",
+    "new": "            back = None",
+    "fails": "redact-text: the re-check's \"fatal: 'alice:SEK RIT@"
+  },
+  {
+    "id": "redact_text_further_runs",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                    j, first_step = j - 1, False",
+    "new": "                    return None",
+    "fails": "redact-text: the re-check's 'alice:S E K@host:x'"
+  },
+  {
+    "id": "redact_text_label_colon",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                colon = \":\" in pt if first_step else \":\" in pt[:-1]",
+    "new": "                colon = \":\" in pt",
+    "fails": "redact-text: 'error: failed to push some refs to git@github.com:o/r.git' holds"
+  },
+  {
+    "id": "redact_text_extension",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                while not lead(runs[j][1]) and j and plain.match(runs[j - 1][1][lead(runs[j - 1][1]):]):",
+    "new": "                while False:",
+    "fails": "redact-text: the re-check's 'To al ice:S EK@host:x'"
+  },
+  {
+    "id": "redact_text_later_runs",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if start >= end_p and \"://\" not in run:",
+    "new": "            if start >= end_p:",
+    "fails": "redact-text: the re-check's 'https://x/y alice:S EK@ssh://g@h/z'"
+  },
+  {
+    "id": "redact_text_fixed_point",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        again = once(out, False)",
+    "new": "        again = out",
+    "fails": "redact-text: \"://\\nq/r b:@x:y@h:z a@('SSH://b@\" redacted again is unchanged"
+  },
+  {
+    "id": "redact_lines_value",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            fixed = redact_url(core) if core else core",
+    "new": "            fixed = core",
+    "fails": "redact-url: --session-file writes every specs_origin over redacted"
+  },
+  {
+    "id": "redact_lines_backticks",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            core = value.strip().strip(\"`\").strip()",
+    "new": "            core = value.strip()",
+    "fails": "redact-url: --session-file redacts specs_origin laid out as '- specs_origin: `"
+  },
+  {
+    "id": "redact_lines_left",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        left = left or redact_text(outside) != outside",
+    "new": "        left = left",
+    "fails": "redact-url: --session-file fails closed on"
+  },
+  {
+    "id": "redact_lines_quoted",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                v0 += 1",
+    "new": "                v0 += 0",
+    "fails": "redact-url: --profile-file writes every recorded origin over redacted"
+  },
+  {
+    "id": "redact_undo_condition",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if now == head.stdout or now != _redact_lines(head.stdout, \"session\")[0]:",
+    "new": "    if now == head.stdout:",
+    "fails": "redact-url: --undo leaves a file carrying another change as it is"
+  },
+  {
+    "id": "redact_undo_write",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                fh.write(head.stdout)",
+    "new": "                fh.write(now)",
+    "fails": "redact-url: --undo writes back the file HEAD holds"
+  },
+  {
+    "id": "redact_undo_removed",
+    "group": "owner_repo",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not os.path.lexists(target):",
+    "new": "    if False:",
+    "fails": "redact-url: --undo leaves a session file the run removed"
+  },
+  {
+    "id": "gate_g_env_line_unknown",
+    "group": "gate",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "  \"$(if [ -n \"${SPECS_PATH-}\" ]; then git -C \"$SPECS_PATH\" remote get-url origin 2>/dev/null | python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py\" redact-url || printf unknown; else printf none; fi)\" \\",
+    "new": "  \"$(if [ -n \"${SPECS_PATH-}\" ]; then git -C \"$SPECS_PATH\" remote get-url origin 2>/dev/null | python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py\" redact-url || printf none; else printf none; fi)\" \\",
+    "fails": "g_sh7_pinned:"
+  },
+  {
+    "id": "end_e_env_line_of",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return _redact_env_line(line) if isinstance(line, str) and line else None",
+    "new": "    return line if isinstance(line, str) and line else None",
+    "fails": "e_env_line_of: the command's record's line is printed redacted"
+  },
+  {
+    "id": "end_e_misrooted_stdin_whole",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                notice = [line for line in redact_text(sys.stdin.buffer.read().decode(\"utf-8\", \"replace\")).splitlines()",
+    "new": "                notice = [line for line in (sys.stdin.buffer.read().decode(\"utf-8\", \"replace\")).splitlines()",
+    "fails": "e_env_redacted: a notice whose credential a line break splits is printed redacted"
+  },
+  {
+    "id": "end_g0_rescue_taken",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": rescue, \"<branch>\": rejoin or \"\"}",
+    "new": "    values = {\"<SPECS_PATH>\": specs, \"<sha7>\": sha[:7], \"<YYYY-MM-DD>\": day, \"<branch>\": rejoin or \"\"}",
+    "fails": "e_g0_rescue: rescue/<date> taken"
+  },
+  {
+    "id": "end_refused_name_taken",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            v[\"<YYYY-MM-DD>\"] = _session_files_day(f.get(\"specs\"))",
+    "new": "            v[\"<YYYY-MM-DD>\"] = _today()",
+    "fails": "e_refused_name: session-files-<date> taken, the remedy names session-files-<date>-2"
+  },
+  {
+    "id": "end_refused_name_remote",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "              for ref in (\"refs/heads/\", \"refs/remotes/origin/\")):",
+    "new": "              for ref in (\"refs/heads/\",)):",
+    "fails": "e_refused_name: session-files-<date> taken on origin alone"
+  },
+  {
+    "id": "end_refused_chain_unguarded",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
+    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
+  },
+  {
+    "id": "end_refused_elsewhere_ignored",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if elsewhere is not None:",
+    "new": "            if False:",
+    "fails": "e_refused_elsewhere: another worktree has the branch"
+  },
+  {
+    "id": "end_refused_elsewhere_self",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not where or any(os.path.realpath(w) == top for w in where):",
+    "new": "    if not where:",
+    "fails": "e_refused_elsewhere: standing on the branch"
+  },
+  {
+    "id": "end_refused_elsewhere_unguarded",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"remedy.refused.elsewhere\": \"{ test \\\"$(git -C <path> symbolic-ref -q --short HEAD)\\\" = <branch> || { echo \\\"<branch> is no longer checked out there, so the line stops here\\\" >&2; false; }; } && git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
+    "new": "    \"remedy.refused.elsewhere\": \"git -C <path> reset --keep origin/<branch>; another worktree, <path>, has <branch> checked out, so the reset runs there, and only while it still has it; where the line stops after its push, the commits are on session-files-<YYYY-MM-DD> already, so never run the whole line again: clear what is in the reset's way and run what follows the push on its own, or, where <path> has moved to another branch, run git reset --keep origin/<branch> in the worktree that has <branch> checked out now, which git -C \\\"<SPECS_PATH>\\\" worktree list names, or, where none has, git -C \\\"<SPECS_PATH>\\\" switch <branch> && git -C \\\"<SPECS_PATH>\\\" reset --keep origin/<branch>\",",
+    "fails": "e_refused_elsewhere_moved: the worktree it names on another branch now"
+  },
+  {
+    "id": "tl_env_changed",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if host.redact_env_line(now) != host.redact_env_line(recorded):",
+    "new": "            if False:",
+    "fails": "tl_env_changed: a changed Environment line"
+  },
+  {
+    "id": "tl_no_started",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        at = state.find(session, command, started)[0] if started is not None else None",
+    "new": "        at = state.find(session, command, started)[0] if started is not None else state.path(session, command)",
+    "fails": "tl_no_started: no --started records nothing"
+  },
+  {
+    "id": "tl_input_misrooted_record",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if data.get(\"misrooted\"):",
+    "new": "    if data.get(\"misrooted\") and _misrooted(ctx, []) is None:",
+    "fails": "tl_input_misrooted: with a record, the input's misrooted leaves the record"
+  },
+  {
+    "id": "tf_dedupe_auto",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if eid in ids:  # already logged, so this auto entry is skipped",
+    "new": "            if False:  # already logged, so this auto entry is skipped",
+    "fails": "tf_dedupe_auto:"
+  },
+  {
+    "id": "tf_epic_parent",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    return os.path.dirname(path) if level == \"epic\" else path",
+    "new": "    return path",
+    "fails": "tf_tier1_epic:"
+  },
+  {
+    "id": "tf_write_fails_falls",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            out[\"failed\"].append({\"path\": w[\"path\"], \"error\": w[\"error\"]})",
+    "new": "            return dict(out, failed=[{\"path\": w[\"path\"], \"error\": w[\"error\"]}])",
+    "fails": "tf_write_fails: a write that fails after its read"
+  },
+  {
+    "id": "tf_category_shape",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not (isinstance(item[\"category\"], str) and SLUG_RE.fullmatch(item[\"category\"])):",
+    "new": "        if item[\"category\"] not in CATEGORIES:",
+    "fails": "tf_vocab: a kebab-case category outside"
+  },
+  {
+    "id": "tf_held_ids",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            resolved = _resolve(stem, origin, items, found | held)",
+    "new": "            resolved = _resolve(stem, origin, items, found)",
+    "fails": "tf_write_fails: an auto entry a file the ladder read holds"
+  },
+  {
+    "id": "tf_slug_carrier_first",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    for k in ([carried[1]] if carried else []) + ([key] if not carried or carried[1] != key else []):",
+    "new": "    for k in [key] + ([carried[1]] if carried and carried[1] != key else []):",
+    "fails": "tf_tier1_epic: the slug is cut by the PRD folder's own key first"
+  },
+  {
+    "id": "tu_open_repeat",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith(OPEN)}",
+    "new": "    opens = {bare(row)[len(OPEN):] for row in rows if bare(row).startswith((OPEN, TICKED))}",
+    "fails": "tu_open_repeat: the same line ticked"
+  },
+  {
+    "id": "tu_before_notes",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        limit = next((i for i, row in enumerate(rows) if row.startswith(\"## \")), len(rows))",
+    "new": "        limit = len(rows)",
+    "fails": "tu_before_notes: the new line follows the second task line"
+  },
+  {
+    "id": "tu_withdraw_no_member",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if call == \"followups\" and data.get(\"withdrawals\") and not data.get(\"items\"):",
+    "new": "    if False:",
+    "fails": "tu_withdraw: a call with withdrawals and no items records no member"
+  },
+  {
+    "id": "tu_withdraw_open_only",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w[\"line\"]]",
+    "new": "        hits = [i for i, row in enumerate(rows) if bare(row) in (OPEN + w[\"line\"], TICKED + w[\"line\"])]",
+    "fails": "tu_withdraw: an open line is ticked in place"
+  },
+  {
+    "id": "tu_crlf_ends",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    eol = \"\\r\\n\" if \"\\r\\n\" in text else \"\\n\"",
+    "new": "    eol = \"\\n\"",
+    "fails": "tu_crlf: a file with CRLF ends"
+  },
+  {
+    "id": "tu_link_refused",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "               else \"a link, not a file: %s\" % path if os.path.islink(path) else None)",
+    "new": "               else None)",
+    "fails": "tu_link: a follow-ups.md that is a link inside"
+  },
+  {
+    "id": "tu_withdraw_exact",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        hits = [i for i, row in enumerate(rows) if bare(row) == OPEN + w[\"line\"]]",
+    "new": "        hits = [i for i, row in enumerate(rows) if bare(row).startswith(OPEN + w[\"line\"])]",
+    "fails": "tu_withdraw: a line the withdrawn one only begins is no match"
+  },
+  {
+    "id": "tu_trailing_space",
+    "group": "tail_followups",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return row.rstrip()",
+    "new": "        return row[:-1] if row.endswith(\"\\r\") else row",
+    "fails": "tu_open_repeat: an open line with trailing whitespace is a repeat"
+  },
+  {
+    "id": "tc_checkpoint_always",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        wrote = _checkpoint(home, found[\"session_id\"], result[\"new_checkpoint\"])",
+    "new": "        wrote = {\"ok\": True} if ctx[\"report_only\"] else _checkpoint(home, found[\"session_id\"], result[\"new_checkpoint\"])",
+    "fails": "tc_checkpoint_always: the checkpoint file is session-cost.py's new_checkpoint after a report-only run"
+  },
+  {
+    "id": "tc_infer_conformance",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "CONFORMANCE_ROLES = {\"epic\": \"dev\", \"prd\": \"pe\", \"brd\": \"pe\"}",
+    "new": "CONFORMANCE_ROLES = {\"epic\": \"pe\", \"prd\": \"pe\", \"brd\": \"pe\"}",
+    "fails": "tc_infer: /conformance at level epic"
+  },
+  {
+    "id": "tc_transcript_newest",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if at is not None and (best is None or at > best[0]):",
+    "new": "            if at is not None:",
+    "fails": "tc_transcript_newest: the file whose invoking record is newest"
+  },
+  {
+    "id": "tc_transcript_anchor",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not text.startswith((sc.MARKER_OPEN, sc.MARKER_MSG)):",
+    "new": "        if sc.MARKER_OPEN not in text:",
+    "fails": "tc_transcript_quoted: an envelope quoted inside prose"
+  },
+  {
+    "id": "tc_docs_never_pending",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        tiers.append((\"documentation\", \"documentation/%s/dev-workflows/cost/%s.md\" % (data[\"docs_repo_slug\"], sid8)))",
+    "new": "        tiers += [(\"documentation\", \"documentation/%s/dev-workflows/cost/%s.md\" % (data[\"docs_repo_slug\"], sid8)), (\"pending\", \"dev-workflows-cost/pending-%s-%s.md\" % (day, sid8))]",
+    "fails": "tc_write_fails: a documentation write that fails is report-only, never pending"
+  },
+  {
+    "id": "tc_link_refused",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            cur, why = (None, \"a link, not a file: %s\" % path) if os.path.islink(path) else _read(ctx, rel)",
+    "new": "            cur, why = _read(ctx, rel)",
+    "fails": "tc_write_fails: a cost file that is a link is refused"
+  },
+  {
+    "id": "tc_write_fails_falls",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            failed.append({\"path\": path, \"error\": why})",
+    "new": "            return placed, failed + [{\"path\": path, \"error\": why}], paths",
+    "fails": "tc_write_fails: a tier-1 write that fails drops to pending"
+  },
+  {
+    "id": "tc_report_only_input",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if data[\"report_only\"] and ctx[\"reason\"] != \"misrooted\":",
+    "new": "    if False:",
+    "fails": "tc_report_only: report_only true"
+  },
+  {
+    "id": "tc_transcript_bare",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            return args == \"\"",
+    "new": "            return False",
+    "fails": "tc_transcript_typed: an envelope with no <command-args>"
+  },
+  {
+    "id": "tc_cwd_any_record",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                if isinstance(given, str):",
+    "new": "                if isinstance(given, str) and not same:",
+    "fails": "tc_transcript_cwd_field: a cwd a later record names"
+  },
+  {
+    "id": "tc_ladder_row",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    elif row == \"/scan\" and data[\"key\"] is None:",
+    "new": "    elif ctx[\"command\"] == \"/scan\" and data[\"key\"] is None:",
+    "fails": "tc_ladder_row: the ladder takes the row"
+  },
+  {
+    "id": "tc_replay_skip",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if claim is None or rec[\"skip\"]:  # unmatched, or carved out and discarded (§13.1's skip)",
+    "new": "            if claim is None:  # unmatched, or carved out and discarded (§13.1's skip)",
+    "fails": "tc_replay_skip:"
+  },
+  {
+    "id": "tc_prices_readable",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if given and os.path.isfile(given) and os.access(given, os.R_OK):",
+    "new": "    if given and os.path.isfile(given):",
+    "fails": "tc_prices: where it names a file that is not readable"
+  },
+  {
+    "id": "tc_defer_unreadable",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if why is not None:  # never overwritten (cost-emission §13.1)",
+    "new": "    if False:  # never overwritten (cost-emission §13.1)",
+    "fails": "tc_defer_unreadable:"
+  },
+  {
+    "id": "tc_replay_order",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    records = sorted((_record(host, obj)[0] for obj in held or []), key=lambda rec: rec[\"ceded_at\"])",
+    "new": "    records = [_record(host, obj)[0] for obj in held or []]",
+    "fails": "tc_replay_order:"
+  },
+  {
+    "id": "tc_replay_deleted",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if held is not None:",
+    "new": "        if False:",
+    "fails": "tc_replay_matched: a deferred /prompt-grill-me record on target /specify"
+  },
+  {
+    "id": "tc_replay_folder_contained",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    usable = specs and folder is not None and level is not None and _contained(specs, folder, level)[1] is None",
+    "new": "    usable = specs and folder is not None and level is not None",
+    "fails": "tc_replay_no_folder: a record whose folder is not under specifications/"
+  },
+  {
+    "id": "tc_deferred_link",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(path):",
+    "new": "    if False:",
+    "fails": "tc_defer_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_drop",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    for obj in held or []:",
+    "new": "    for obj in (held or [])[:1]:",
+    "fails": "tc_skip_cost: the checkpoint advanced, the drop line once per record"
+  },
+  {
+    "id": "tc_relocate_dedupe",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                if eid is not None and eid in held:  # appended already, by a move whose delete failed",
+    "new": "                if False:  # appended already, by a move whose delete failed",
+    "fails": "tc_relocate: a pending file that could not be deleted is kept, and a retry"
+  },
+  {
+    "id": "tc_pair_by_name",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if j < len(rows) and rows[j][\"command\"] == name:",
+    "new": "        if j < len(rows):",
+    "fails": "tc_replay_unmatched: an unmatched record before a matched one"
+  },
+  {
+    "id": "tc_relocate_missing",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            if why is None and text is None:  # moved by an earlier call, or never there",
+    "new": "            if False:  # moved by an earlier call, or never there",
+    "fails": "tc_relocate: a chosen pending file that does not stand"
+  },
+  {
+    "id": "tc_replay_prd_stands",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    return {\"tiers\": _cost_tiers(ctx, rec[\"command\"], data, prd, sid8, rec[\"ceded_at\"][:10]), \"prd_key\": fields[\"prd\"],",
+    "new": "    return {\"tiers\": _cost_tiers(ctx, rec[\"command\"], data, prd_dir(specs, folder, level), sid8, rec[\"ceded_at\"][:10]), \"prd_key\": fields[\"prd\"],",
+    "fails": "tc_replay_no_folder: a record whose folder does not stand any more"
+  },
+  {
+    "id": "tc_defer_epic_derived",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"epic\": epic, \"skip\": skip}",
+    "new": "\"epic\": data.get(\"epic\"), \"skip\": skip}",
+    "fails": "tc_defer_append: a cost-defer at level epic that omits epic"
+  },
+  {
+    "id": "tc_skip_kept_tolerated",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
+    "new": "        if not gone[\"ok\"]:  # §5 step 3 tolerates it only where the file is not the list",
+    "fails": "tc_skip_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_kept_field",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        out[\"deferred_kept\"] = not gone[\"ok\"]",
+    "new": "        out[\"deferred_kept\"] = False",
+    "fails": "tc_skip_unreadable: a deferred file that is a link"
+  },
+  {
+    "id": "tc_skip_list_error",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
+    "new": "        if False:  # §5 step 3 tolerates it only where the file is not the list",
+    "fails": "tc_skip_unreadable: a deferred record list that cannot be deleted"
+  },
+  {
+    "id": "tr_redact",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    after = host.redact_text(body)",
+    "new": "    after = body",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_newline",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if not text.endswith(\"\\n\"):",
+    "new": "    if False:",
+    "fails": "tr_write:"
+  },
+  {
+    "id": "tr_link",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(out[\"path\"]):",
+    "new": "    if False:",
+    "fails": "tr_link:"
+  },
+  {
+    "id": "tr_epic_parent",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    where = prd_dir(ctx[\"specs\"], data[\"folder\"], data[\"level\"])",
+    "new": "    where = prd_dir(ctx[\"specs\"], data[\"folder\"], \"prd\")",
+    "fails": "tr_write:"
+  },
+  {
+    "id": "tr_notice_unset",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if ctx[\"reason\"] in (\"unset\", \"unwritable\"):",
+    "new": "        if False:",
+    "fails": "tr_unwritable:"
+  },
+  {
+    "id": "tr_isdir",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if where is None or not os.path.isdir(where):",
+    "new": "    if where is None:",
+    "fails": "tr_no_folder:"
+  },
+  {
+    "id": "tr_input_cap",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if len(body) > RESUME_CAP:",
+    "new": "    if False:",
+    "fails": "tr_input:"
+  },
+  {
+    "id": "tr_crlf_end",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        text += \"\\r\\n\" if first > 0 and data[\"body\"][first - 1] == \"\\r\" else \"\\n\"",
+    "new": "        text += \"\\n\"",
+    "fails": "tr_write:"
+  },
+  {
+    "id": "tr_link_print",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return _unwritten(ctx, out, \"a link, not a file: %s\" % out[\"path\"])",
+    "new": "        return dict(out, error=\"a link, not a file: %s\" % out[\"path\"])",
+    "fails": "tr_link:"
+  },
+  {
+    "id": "tr_no_echo",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    return type(value).__name__ + (\" of length %d\" % n if n is not None else \"\")",
+    "new": "    return repr(value)",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_not_built_guard",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if call not in BUILT:",
+    "new": "    if False:",
+    "fails": "tl_not_built:"
+  },
+  {
+    "id": "tl_seam_linked",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    link = _linked_dir(ctx[\"specs\"], target)",
+    "new": "    link = None",
+    "fails": "tl_seam_linked:"
+  },
+  {
+    "id": "tl_no_echo_call",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"tail takes one of: %s, got %s\" % (\", \".join(CALLS), _got(call))",
+    "new": "\"tail takes one of: %s, got %s\" % (\", \".join(CALLS), call)",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_command",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"--command is /<name>, got %s\" % _got(command)",
+    "new": "\"--command is /<name>, got %s\" % command",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_started",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"--started takes the started stamp start returned, got %s\" % _got(started)",
+    "new": "\"--started takes the started stamp start returned, got %s\" % started",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_folder",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            raise _usage(host, \"%s %s %s\" % (name, _got(folder), why))",
+    "new": "            raise _usage(host, \"%s %s %s\" % (name, folder, why))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_unit_folder",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"folder %s\" % (what, _got(folder)))",
+    "new": "\"folder %s\" % (what, folder))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tr_redact_per_line",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    after = host.redact_text(body)",
+    "new": "    after = \"\\n\".join(host.redact_text(l) for l in body.split(\"\\n\"))",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_diff_removed",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "            changed.extend(range(i1 + 1, i2 + 1) if i2 > i1 else [min(i1 + 1, len(before_lines))])",
+    "new": "            changed.extend(range(i1 + 1, i1 + 1 + (j2 - j1)) if i2 > i1 else [min(i1 + 1, len(before_lines))])",
+    "fails": "tr_redact:"
+  },
+  {
+    "id": "tr_cap_over",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
+    "new": "RESUME_CAP = 70000  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
+    "fails": "tr_cap:"
+  },
+  {
+    "id": "te_names_missing",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "if m != \"commit\" and m in scripted and m not in tail]",
+    "new": "if m != \"commit\" and m in scripted and m in tail]",
+    "fails": "te_names_missing:"
+  },
+  {
+    "id": "te_profile_unknown",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if profile not in tail.PROFILES:",
+    "new": "        if False:",
+    "fails": "te_unknown_profile:"
+  },
+  {
+    "id": "te_needs_started",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if (run[\"profile\"] is not None and run[\"started\"] and not no_preflight",
+    "new": "    if (run[\"profile\"] is not None and not no_preflight",
+    "fails": "te_quiet:"
+  },
+  {
+    "id": "te_commit_member",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "if m != \"commit\" and m in scripted",
+    "new": "if m in scripted",
+    "fails": "te_commit:"
+  },
+  {
+    "id": "te_record_none",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "and not no_preflight and rec is not None",
+    "new": "and not no_preflight",
+    "fails": "te_quiet:"
+  },
+  {
+    "id": "te_silent_prints",
+    "group": "tail_end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    printed = _pre(run) + list(printed) if printed else list(run.get(\"tail_pre\") or [])",
+    "new": "    printed = _pre(run) + list(printed) if printed else []",
+    "fails": "te_silent:"
+  },
+  {
+    "id": "tl_seam_final_link",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    if os.path.islink(target):  # the file's own place",
+    "new": "    if False:  # the file's own place",
+    "fails": "tl_seam_final_link:"
+  },
+  {
+    "id": "tf_link_read",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return None, \"a link, not a file: %s\" % target",
+    "new": "        pass",
+    "fails": "tf_link: a file read through a link"
+  },
+  {
+    "id": "tl_no_echo_key",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                                                                             _got(k)))",
+    "new": "                                                                             k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_entry_key",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "(n, \", \".join(keys), _got(k)))",
+    "new": "(n, \", \".join(keys), k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_keys",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "(what, \", \".join(required + optional), _got(k)))",
+    "new": "(what, \", \".join(required + optional), k))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tl_no_echo_rel",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"file %d of files names the same file as file %d\" % (n, kept.index(rel) + 1))",
+    "new": "\"file %d of files names %s again\" % (n, rel))",
+    "fails": "tl_no_echo:"
+  },
+  {
+    "id": "tc_transcript_age",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        return now - os.stat(path).st_mtime <= CWD_FALLBACK_AGE",
+    "new": "        return True",
+    "fails": "tc_transcript_age: a transcript last modified 25 hours ago"
+  },
+  {
+    "id": "tc_ceded_naive",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "        if at.utcoffset() is None:",
+    "new": "        if False:",
+    "fails": "tc_ceded_forms: an instant with no UTC offset"
+  },
+  {
+    "id": "tc_ceded_offset",
+    "group": "tail_cost",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "at.astimezone(datetime.timezone.utc).strftime(host.state.STAMP)",
+    "new": "at.strftime(host.state.STAMP)",
+    "fails": "tc_ceded_forms: a record ceded another offset"
+  },
+  {
+    "id": "tf_author_global",
+    "group": "tail_feedback",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        r = sb.git(os.sep, \"config\", \"--global\", name, check=False)",
+    "new": "        return None",
+    "fails": "tf_author_global:"
   }
 ]

@@ -28,6 +28,7 @@ Every rule name in `next-phase-offer`, with the part that holds it; `core` comes
 - `PE — breakdown & specification` → `pe`
 - `Dev — build, verify & deliver` → `dev`
 - `` `/dev-workflows:implement` precondition `` → `dev`
+- `A reported code defect's fix is routed` → `dev`
 - `` `/epics` precondition `` → `epics-precondition`
 - `overflow rule` → `overflow`
 - `Not pipeline nodes` → `not-pipeline`
@@ -94,16 +95,18 @@ commands so the routing graph and the offer rules live in ONE place (the same sh
 
 So the merge is named by every next-step offer that names a downstream gate its own run feeds. **An offer that names none does not**, and `/product-workflows:brd-proposal` is the case: it hands off an artifact no `require-on-main` gate targets — a later run of that same command reads it, which is a read and not a gate — and its own next-step options name no gate its run feeds, so it carries no clause anywhere — which is why the rule is stated against the gate the offer names rather than against membership of the `/product-workflows:brd-*` family, whose glob it matches. `/security-workflows:scan` is the same case: its register is bookkeeping, which no pull request hands off and no `require-on-main` gate targets, so none of its offers carries a clause. This reference ships in `workflows-core`, which prints no next-phase offer of its own: `/workflows-core:frames` makes only its handoff offer, `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.3's consent choice (*Not pipeline nodes*), and that offer carries no clause on purpose: nothing runs `require-on-main` on a frame-set index, so no downstream gate reads what it writes. `/product-workflows:create-ard`'s prose offer of `/product-workflows:harvest-decisions` carries the clause too, though that command runs no `require-on-main`: it reads only the default branch, so an ARD not yet there is not harvested, and the clause names that wait.
 
-**And an offer that names the merge must name it truthfully, which means the clause is never unconditional.** A run that staged nothing — save where `phase-handoff.md` §2.3 re-publishes a reused branch, whose push row is then the line — or whose handoff the user declined, opened no pull request — and "once the pull request above is merged" then parks the operator waiting for a merge that will never happen, on a run they could often start immediately. Worse, the failing outcomes differ from each other — of those two, only one has a branch to name, and they are not the only two §4.1 defines. So an offer carries the clause as the placeholder **`<merge-clause>`**, resolved from the `Phase handoff:` line `phase-handoff.md` §4.1 actually emitted. **Where a run emitted more than one — §4.1 names the producers that do: `/brd-reconcile`, and `/dev-workflows:design` and `/product-workflows:specify` where their *Next Epic* loop hands off more than one Epic — the clause resolves from the line reporting the handoff of the artifact the offered command's gate targets**, which is the run's own deliverable rather than any ancillary one it also landed — on a *Next Epic* loop, the line of the Epic the offer names; for `/brd-reconcile`, `/brd-package` and `/prd-ground` — and, through `decisions.md`, `/create-prd`, `/create-ard` and `/specify` — gate on what the reconciliation record's handoff carried, not on the canonicalised customer review:
+**And an offer that names the merge must name it truthfully, which means the clause is never unconditional.** A run that staged nothing — save where `phase-handoff.md` §2.3 re-publishes a reused branch, whose push row is then the line, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push, whose row is then the line — or whose handoff the user declined, opened no pull request — and "once the pull request above is merged" then parks the operator waiting for a merge that will never happen, on a run they could often start immediately. Worse, the failing outcomes differ from each other — of those two, only one has a branch to name, and they are not the only two §4.1 defines. So an offer carries the clause as the placeholder **`<merge-clause>`**, resolved from the `Phase handoff:` line `phase-handoff.md` §4.1 actually emitted. **Where a run emitted more than one — §4.1 names the producers that do: `/brd-reconcile`, and `/dev-workflows:design` and `/product-workflows:specify` where their *Next Epic* loop hands off more than one Epic — the clause resolves from the line reporting the handoff of the artifact the offered command's gate targets**, which is the run's own deliverable rather than any ancillary one it also landed — on a *Next Epic* loop, the line of the Epic the offer names; for `/brd-reconcile`, `/brd-package` and `/prd-ground` — and, through `decisions.md`, `/create-prd`, `/create-ard` and `/specify` — gate on what the reconciliation record's handoff carried, not on the canonicalised customer review:
 
 | §4.1 outcome | `<merge-clause>` resolves to |
 |---|---|
 | Committed, pushed, PR opened | `(once the pull request above is merged)` |
 | PR already existed | `(once the pull request above is merged)` |
 | PR not opened | `(once you open the pull request for <branch> and it is merged)` |
+| PR not opened, origin holding no `<default>` | `(once <default> is pushed to origin, the pull request for <branch> opened into it, and merged)` |
 | Push failed | `(once <branch> is pushed, its pull request opened, and merged)` |
 | Push refused for access | `(once <branch> is pushed — this identity may not push to origin — its pull request opened, and merged)` |
 | No remote | `(once <branch> is merged into the default branch — this specs repo has no remote, so no pull request will do it)` |
+| Origin unreachable | `(once origin can be reached and <branch> is pushed, its pull request opened, and merged)` |
 | Nothing to commit, the deliverable already on `<default>` | `(its inputs are already on the default branch — you can run it now)` |
 | Nothing to commit, the deliverable on `<current>`, unmerged | `(its inputs sit on <current>, unmerged — it waits until <current> reaches the default branch)` |
 | Nothing to commit, the deliverable changed on `<default>` after `<current>` was cut | `(the default branch changed its inputs after <current> was cut — merge the default branch into <current>, or run it from the default branch)` |
@@ -111,10 +114,10 @@ So the merge is named by every next-step offer that names a downstream gate its 
 | Commit failed | `(once the deliverable staged on <branch> is committed, pushed and its pull request merged)` |
 | Declined by the user | `(once this run's artifacts reach the default branch — they are written but not there)` |
 | Gate failed | `(once this run's artifacts reach the default branch — the handoff did not run)` |
-| Switch refused | `(once <branch>'s pull request is merged, or it is closed and <branch> deleted, and this run's artifacts reach the default branch)` |
+| Switch refused | `(once <branch>'s pull request, opened where it has none, is merged, or it is closed and <branch> deleted, and this run's artifacts reach the default branch)` |
 | Anything else, or unresolvable | `(once this phase's artifacts are on the default branch)` |
 
-`Branch name substituted`, `Stacked on another phase's branch`, `Declaration unaccounted for` and `Record unreadable` are appends to another line rather than outcomes of their own — whatever branch the emitted line ends up naming is the branch the clause names. A *Nothing to commit* line can name two — the branch this run cut, removed or kept, and `<current>`, the branch it stands on, where the deliverable sits — and its clauses name `<current>`, never the cut branch. **The table resolves every outcome row of §4.1 that is not an append, and the catch-all is for a line that could not be read at all** — never for an outcome §4.1 defines. Twice it fell short of that, and each omission dropped something the run was holding: at first *PR already existed* fell to a catch-all that never named the pull request the operator has to merge, and *No remote* to one that never named the local branch the artifacts are committed on; later *Commit failed*, added to §4.1 without a row here, fell to one that never named the branch its deliverable is staged on. **Which rows name a branch is the point**: §4.1's declined and gate-failed lines carry none, because on those paths `handoff-to-main` left nothing on a branch, so there is no branch to send anyone to — where *No remote* commits, on a branch that exists and that nothing in that repository will ever push, and *Commit failed* stages the deliverable on a branch it cut, so each is exactly a row that must name one. Count the branch-naming rows off the table rather than off this sentence, and check a row added to §4.1 against it: the property is *left something on a branch* — committed or staged — and a row added without a branch where the run left something on one is the defect this paragraph exists to catch.
+`Branch name substituted`, `Stacked on another phase's branch`, `Reused unfetched`, `Declaration unaccounted for`, `Record unreadable` and `Untracked default copy` are appends to another line rather than outcomes of their own — whatever branch the emitted line ends up naming is the branch the clause names. A *Nothing to commit* line can name two — the branch this run cut, removed or kept, and `<current>`, the branch it stands on, where the deliverable sits — and its clauses name `<current>`, never the cut branch. **The table resolves every outcome row of §4.1 that is not an append, and the catch-all is for a line that could not be read at all** — never for an outcome §4.1 defines. Twice it fell short of that, and each omission dropped something the run was holding: at first *PR already existed* fell to a catch-all that never named the pull request the operator has to merge, and *No remote* to one that never named the local branch the artifacts are committed on; later *Commit failed*, added to §4.1 without a row here, fell to one that never named the branch its deliverable is staged on. **Which rows name a branch is the point**: §4.1's declined and gate-failed lines carry none, because on those paths `handoff-to-main` left nothing on a branch, so there is no branch to send anyone to — where *No remote* commits, on a branch that exists and that nothing in that repository will ever push, and *Commit failed* stages the deliverable on a branch it cut, so each is exactly a row that must name one. Count the branch-naming rows off the table rather than off this sentence, and check a row added to §4.1 against it: the property is *left something on a branch* — committed or staged — and a row added without a branch where the run left something on one is the defect this paragraph exists to catch.
 
 **Where the placeholder sits in the text, which is a convention of its own and stood in one adopter rather than here.** It never goes inside the code span that carries the command. In prose it takes a span of its own, after the command's — `/product-workflows:specify` and `/dev-workflows:design` write it that way — and in a `choices:` option it is plain text, which is how `/product-workflows:update-prd` writes it in both its offer box and its array. **The reason is the table above**: every value the placeholder resolves to is a parenthesised English sentence, so a clause inside the command's span makes the one line an operator copies end in a positional token of prose — and on an offer that *is* that one line, nothing beside it marks where the command ends. Inside an option it follows the command, its address, and any role or `(Recommended)` label; a purpose clause may follow it in turn, as `/product-workflows:brd-reconcile`'s *Package again* option does, so "last token of the option" is the common shape and not the rule. **Re-derive it rather than trusting this paragraph** — `grep -rn '<merge-clause>' plugins/*/commands/*.md`, and read each hit for whether the token sits inside a span that also holds a command — a `choices:` array quoted whole in one span aside; today none does, in prose or in an array. The test is the placeholder's own span and never the option's: an option may legitimately carry a code span for something else, and a few do.
 
@@ -165,7 +168,7 @@ array carries every option.
   creates no further child → `/product-workflows:brd-interview <CHILD-KEY>` (PM).
 - `/product-workflows:brd-interview <BRD-KEY>` → `/product-workflows:brd-package <BRD-KEY>` (PM), offered
   only where this run's own state is one `/product-workflows:brd-package` would accept
-  (`/product-workflows:brd-package` Phase 0 owns that test); otherwise → another
+  (`/product-workflows:brd-package` Phase 0 owns that test), and beside it, where a question is held for the customer, `/product-workflows:brd-reconcile <BRD-KEY> --contract` (PM), which records first an answer a contract document the customer issued or signed already gives, so the package leaves that question out; otherwise → another
   `/product-workflows:brd-interview <BRD-KEY>` round (PM), or `/product-workflows:prd-ground <BRD-KEY>` (PM)
   for a question no finding bears on yet. Where nothing is left for the customer to review, the slice is
   decided and hands over from here, with no reconciliation: → `/product-workflows:create-prd <BRD-KEY>`
@@ -179,19 +182,22 @@ array carries every option.
   (`/product-workflows:brd-interview`'s next-step phase owns that list).
 - `/product-workflows:brd-package <BRD-KEY>` → *(the customer reviews it off-platform, and the round
   holding each customer question stays open until the answer comes back, or the question stops
-  applying)* →
+  applying, or `/product-workflows:brd-reconcile <BRD-KEY> --contract` records an answer the customer already gave in a contract document; a question that stopped applying because its requirement defects were withdrawn applies again, held for the customer and its round open again, where `/product-workflows:brd-reconcile` puts one of those defects back)* →
   `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]` (PM) — `@<review-file>` on the
   archive route, and on the repository route only where the customer sent a file back instead of
   committing the review beside the bundle, which `/product-workflows:brd-reconcile` finds without a
   path; `/product-workflows:brd-package`'s own offer writes this as its `<review-clause>`.
-- `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]` → the route's hand-over into the PRD
+- `/product-workflows:brd-reconcile <BRD-KEY> [@<review-file>]`, or `--contract [@<contract-answer record>]` → the route's hand-over into the PRD
   pipeline for a slice the customer reviewed (a slice needing no review hands over from
   `/product-workflows:brd-interview`, above), and its own re-entry. **Re-entry:** another `/product-workflows:brd-interview <BRD-KEY>`
   round where this run reopened a decision and no round stays open holding only questions held for the
-  customer — a round open on a *deferred*, *untagged* or *needs grounding* question is one that run
-  resumes — `/product-workflows:brd-package <BRD-KEY>` where questions
-  remain for the customer, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
-  challenged a code claim, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep. **Advance is offered off the slice key this run reconciled** —
+  customer, or where a round stays open on a question `/product-workflows:brd-package`'s rounds gate
+  refuses — a *deferred*, *untagged* or *needs grounding* question, a `[V]` whose wait on the customer
+  this run ended among them, save a `[V]` deferred only on questions held for the customer — which that
+  run resumes, with `--round <N>` naming that round where more than one round is open —
+  `/product-workflows:brd-package <BRD-KEY>` where questions
+  remain for the customer, or where a contract-mode run froze an answer and that command has something to send, `/product-workflows:prd-ground <BRD-KEY> --rebaseline` where the review
+  challenged a code claim, or `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on the same review where this run could only record a dependent's sweep — `--contract @<the contract-answer record>` after a contract-mode pass. **Advance is offered off the slice key this run reconciled** —
   `/product-workflows:brd-reconcile` itself never resolves a root, so there is no level of its own
   left to test here. The BRD route on `/product-workflows:create-prd`, `/product-workflows:create-ard`
   and `/product-workflows:specify` all ship, and that command's next-step phase offers all three off
@@ -201,25 +207,40 @@ array carries every option.
   the key it hands over is always the slice `/product-workflows:brd-reconcile` was given.
   **The three are offered only on a run that left nothing to re-enter for.** Advance and re-entry are
   separate arrays, not one: where that run reopened a
-  decision, left a `[C]` held for the customer, left a finding for a `--rebaseline` pass, or could
-  only record a dependent's sweep, all three advance options are dropped: a `reopened` record may not
+  decision, left a `[C]` held for the customer, left a finding for a `--rebaseline` pass, could
+  only record a dependent's sweep, or, in contract mode, froze an answer while `/product-workflows:brd-package` has something to send, all three advance options are dropped: a `reopened` record may not
   be consumed downstream (`product-workflows:decision-register-format` §3) and all three consume the
-  register, and a dependent recorded-not-written still reads a position the customer has since
-  settled. On an advancing slice run, each of the three carries two further conditions:
+  register, a dependent recorded-not-written still reads a position the customer has since
+  settled, and an answer recorded from the operator's reading of a contract document reaches the customer only in the register a package ships (`product-workflows:decision-register-format` §10). On an advancing slice run, each of the three carries two further conditions:
   - **The slice's ledger tests, for all three** — the reconciled ledger leaves no row the slice's
     `brd-link.md` `claims:` names `unallocated`, and at least one `covered-here`, read off the slice's
-    `coverage-ledger.md` as the offering run left it (`product-workflows:coverage-ledger-format` §5):
+    `coverage-ledger.md` (`product-workflows:coverage-ledger-format` §5):
     each of the three applies them in its own Phase 0, whatever the slice holds, and stops on a slice
     that fails them (`CREATE_PRD_BRD_UNALLOCATED`, `CREATE_PRD_BRD_NOT_ELIGIBLE`,
     `CREATE_ARD_BRD_UNALLOCATED`, `CREATE_ARD_BRD_NOT_ELIGIBLE`, `SPECIFY_BRD_UNALLOCATED`,
     `SPECIFY_BRD_NOT_ELIGIBLE`). Where they fail, or cannot be read, all three are dropped, and the
-    offering command says why in its own words.
+    offering command says why in its own words. **The two files are read as the three's stops will
+    read them** (`product-workflows:coverage-ledger-format` §5.2, *The tests are read as the default
+    branch holds the files*): one the offering run's own handoff carries — the one its
+    `<merge-clause>` resolves from — as that run left it, since it reaches the default branch with
+    that handoff, which the three already wait for, and every other as `<default-ref>` holds it, with
+    `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, never from the working tree. Where the slice's
+    folder holds such another that `<default-ref>` does not, no test is read and all three are
+    dropped, the offering command naming in their place that file, by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`; where
+    `<default-ref>` holds it and the working copy differs, by `phase-handoff.md` §3.2's *Worktree
+    matches the ref* test — load `phase-handoff` whole for it
+    (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`), as *The landed condition*
+    does — and the tests fail, the offering command prints §5.2's *landing line*
+    after saying why, since the working copy may already hold what the run it names would write. No
+    `Landed copy:` line is printed for them. On a specs tree that is no git repository, for a slice
+    folder outside the work tree of the repository `$SPECS_PATH` stands in, or where `<default-ref>`
+    does not exist, the files are read where they stand and neither applies.
   - ***The landed condition*, for all three** — the slice's `prd.md`, where one is written, is
     landed. `/product-workflows:create-ard` and `/product-workflows:specify` each run the PRD gate on
     every route (its Phase 0, *Gate the PRD*): on a slice that passed the tests and holds no
     `prd.md` the gate's `absent` branch proceeds — the ordinary state for both, since
     `/product-workflows:create-prd` is a prerequisite for neither on a slice — while a `prd.md` the
-    slice holds and never handed off, on an unmerged branch or in the folder and on no ref, stops
+    slice holds and never handed off, on an unmerged branch or in the folder and on no branch this plugin hands off, stops
     both, as it does on the idea route, naming its landing. `/product-workflows:create-prd`, which
     writes that file and gates no copy of it, does not stop on one, but counts it as found and opens
     on its existing-PRD question (`/product-workflows:create-prd` Phase 0 step 6, Phase 1 step 2),
@@ -250,13 +271,13 @@ array carries every option.
     `prd.md` by its state, as `phase-handoff.md` §4.4's *The first missing document* reads a
     document — with `phase-handoff.md` §3.2's read-only primitives and a look in the slice folder,
     one that is nowhere being no gap on a slice that passed the tests. Then:
-    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no ref — the
+    - **On the default branch, or nowhere** — on `<default-ref>`, or in no folder and on no branch this plugin hands off — the
       condition holds, and all three are named, save `/product-workflows:create-prd` where the file is
       on `<default-ref>`, in whose place the offering run names `/product-workflows:update-prd <SLICE-KEY>`
       in prose: that run counts the file as found and opens on its existing-PRD question, whose
       recommended answer stops for `/product-workflows:update-prd`, as it does beside an unlanded one.
     - **Not landed** — on a plugin branch and not on `<default-ref>` (`phase-handoff.md` §3.3's rows
-      D and E), or in the slice folder and on no ref (row F) — none of the three is named. In their
+      D and E), or in the slice folder and on no branch this plugin hands off (row F) — none of the three is named. In their
       place the offering run prints
       `<SLICE-KEY>'s prd.md is not on the specs repository's default branch yet, and /product-workflows:create-ard and /product-workflows:specify stop until it is — land it first:`,
       `<SLICE-KEY>` being the key the offer names, then its landing as that rule names it: the file

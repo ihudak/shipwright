@@ -2440,7 +2440,7 @@ def selftest():
                 try:
                     fn(tmp)
                     print("ok   " + name)
-                except Exception as e:  # any exception is that case failing, and it is named
+                except (Exception, SystemExit) as e:  # any exception, or an argparse exit, is that case failing, and it is named
                     failed += 1
                     print("FAIL %s: %s: %s" % (name, type(e).__name__, e))
     finally:

@@ -1,6 +1,6 @@
 # Resume and checkpoints
 
-A pipeline command ends by doing two separate things: in its report it suggests — never performs — the right context action for what comes next, `/compact`, `/clear` or a session `/rename`, and then, in its terminal cost phase, it writes a small pointer file recording where things stand. The mechanism is shared across the family and belongs to the companion `workflows-core` plugin's session-hygiene reference; this page says what this plugin's eight commands do with it, and names the other state a command here leaves between runs.
+A pipeline command ends by doing two separate things: in its report it suggests — never performs — the right context action for what comes next, `/compact`, `/clear` or a session `/rename`, and then, in its terminal cost phase, it writes a small pointer file recording where things stand. The mechanism is shared across the family and belongs to the companion `workflows-core` plugin's session-hygiene reference; this page says what this plugin's ten commands do with it, and names the other state a command here leaves between runs.
 
 ## Which commands write `resume.md`
 
@@ -8,7 +8,7 @@ Two, both on a PRD folder: [`/document`](../commands/document.md) in keyed mode 
 
 The others write none:
 
-- **`/docs-init`, `/docs-audit`, [`/docs-write`](../commands/docs-write.md) and a standalone `/docs-brand`** run the resume-pointer step, but resolve no PRD folder, so the shared rule's second rung applies: no file, and the printed `### Next step` is the record. An `--inline` `/docs-brand` has no tail of its own.
+- **`/docs-init`, `/docs-audit`, [`/docs-write`](../commands/docs-write.md), [`/docs-capture`](../commands/docs-capture.md), [`/docs-verify`](../commands/docs-verify.md) and a standalone `/docs-brand`** run the resume-pointer step, but resolve no PRD folder, so the shared rule's second rung applies: no file, and the printed `### Next step` is the record. An `--inline` `/docs-brand` has no tail of its own.
 - **`/document` in direct mode** takes no address, so it has no PRD folder to anchor a pointer to, and is on the shared skip list.
 - **`/docs-profile` and `/docs-serve`** have no resume step at all.
 
@@ -16,7 +16,7 @@ A run that found `$SPECS_PATH` misplaced, or found its environment changed since
 
 ## What it holds
 
-The pointer is a "last known position", overwritten on every run rather than appended to, and kept tiny:
+The pointer is a "last known position", overwritten by each run that writes it rather than appended to, and kept tiny:
 
 ```markdown
 # Resume — <KEY>[ / <EPIC-KEY>] (<role>)
@@ -28,7 +28,7 @@ The pointer is a "last known position", overwritten on every run rather than app
 - **Carry-forward decisions:** <0–N one-line items; 'none' if none>
 ```
 
-**Overwritten, but nothing open is dropped.** A PRD folder holds one pointer, written by every run of every Epic and every role under it, so before it writes, the run reads the pointer it is replacing. Each item that pointer carried, and each open item of its *Next step* that this run's *Next step* does not name, goes into the new *Carry-forward decisions* line unless it is settled — by this run, or by a check of what the item waits on that fetches and writes nothing: a merge, a push, a ticked follow-up or a later record of the command it asks for, among others. An item the check cannot settle is carried, never dropped. An item asking for a command keeps the `(waiting since <ISO datetime>)` it was first written with. Anything secret or personal that could land in that line is redacted before writing: a pointer records what to do next, never a sensitive value.
+**Overwritten, but nothing open is dropped.** A PRD folder holds one pointer, written by each run that writes one, of every Epic and every role under it, so before it writes, the run reads the pointer it is replacing. Each item that pointer carried, and each open item of its *Next step* that this run's *Next step* does not name, goes into the new *Carry-forward decisions* line unless it is settled — by this run, or by a check of what the item waits on that fetches and writes nothing: a merge, a push, a ticked follow-up or a later record of the command it asks for, among others. An item the check cannot settle is carried, never dropped. An item asking for a command keeps the `(waiting since <ISO datetime>)` it was first written with. Anything secret or personal that could land in that line is redacted before writing: a pointer records what to do next, never a sensitive value.
 
 In a fresh session, read the pointer to see what ran last, what it produced and what to run next, instead of scrolling back through a compacted or cleared transcript.
 
@@ -39,15 +39,17 @@ Both commands end their report with a `### Context hygiene` block — guidance o
 - **Keyed `/document`** suggests `/compact` before going on to `/release-notes` for the PRD, since that run is still the Dev's, and `/rename <PRD-ID>-<slug>-dev`.
 - **`/release-notes`** suggests nothing where the PRD is fully processed, `/clear` before switching roles where an architecture or Epic phase is still pending for the PRD, and `/rename <PRD-ID>-<slug>-<role>`, `<role>` being `pm` on the early run and `dev` on the late one ([Roles and phases](../roles-and-phases.md)).
 
-Direct-mode `/document`, `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-brand`, `/docs-profile` and `/docs-serve` print no such block.
+Direct-mode `/document`, `/docs-init`, `/docs-audit`, `/docs-write`, `/docs-capture`, `/docs-verify`, `/docs-brand`, `/docs-profile` and `/docs-serve` print no such block.
 
 ## Checkpoints
 
 - **The cost checkpoint.** Every cost-emitting run here advances a small local file, keyed by session id and never committed, that records where the last cost phase left off, so the next run's cost window starts there — `--skip-costs` included. [Session cost](session-cost.md) describes it.
 - **`/docs-serve`'s run state.** `/docs-serve` records each server it starts in `.dev-workflows/docs-serve.state.json` in the documentation repository, keyed by the port the server bound, with its process, process group and log. A later `/docs-serve` reads it to find a server already running, and `--status` and `--stop` read it to report or end one. It is local bookkeeping: never staged, never committed, and kept out of `git status` by an ignore line for the file alone, since `.dev-workflows/` also holds the committed profile.
-- **`/docs-write`'s unfinished units.** A unit that `/docs-write` did not commit leaves the files the run created for it under `.dev-workflows/unfinished/<unit-id>/` in the documentation repository, or the next free `-2`, `-3` directory. The next run names each such directory and reads nothing in it: they block nothing, and no run resumes from them.
+- **The backlog runs' unfinished units.** A unit that `/docs-write`, `/docs-capture` or `/docs-verify` did not commit leaves the files the run created for it — and, for `/docs-verify`, its page as the run left it, where that differs from the page you consented to — under `.dev-workflows/unfinished/<unit-id>/` in the documentation repository, or the next free `-2`, `-3` directory, where it can move them there safely. A file under a folder that is a symbolic link stays where it stands, and so does a `/docs-verify` page at whose path a symbolic link, or something that is no regular file, stands; a `/docs-verify` page that cannot be moved there for another reason is copied into the run's scratch directory instead. The report names each. The next run names each such directory and reads nothing in it: they block nothing, and no run resumes from them.
+- **A user page's walk.** [`/docs-verify`](../commands/docs-verify.md) writes each answer into the page's walkthrough, `.dev-workflows/walkthroughs/<id>.yml`, as you give it, and where the unit does not move once the walk has begun, commits the walkthrough with its answers wherever it can, naming it in its report where it cannot. The next `/docs-verify <unit-id>` asks whether to take those answers — where the walkthrough's stamp still names the page as it stands — and walks only the steps they leave open.
+- **A capture in the session.** [`/docs-capture`](../commands/docs-capture.md) writes each answer into the unit's record, `.dev-workflows/records/<id>.yml`, as you give it, and where the unit does not move once the walk has begun, commits the record wherever it can, naming it in its report where it cannot. The next `/docs-capture <unit-id>` on the branch that holds the record resumes it: it derives the steps from the code again, lines them up with the recorded answers, and asks only the steps left.
 
-None of this plugin's commands keeps a session file to resume a half-finished run from.
+None of this plugin's commands keeps a session file to resume a half-finished run from: a walk's answers live in the walkthrough, and a capture's in its record, each a file of the documentation repository.
 
 ## See also
 

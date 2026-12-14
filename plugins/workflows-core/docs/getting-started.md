@@ -3,7 +3,7 @@
 Add the marketplace, then install this plugin:
 
 ```bash
-claude plugin marketplace add ihudak/ai-workflows
+claude plugin marketplace add ihudak/shipwright
 claude plugin install workflows-core@shipwright
 ```
 
@@ -18,15 +18,15 @@ claude plugin update workflows-core@shipwright
 
 ## What this plugin is
 
-`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start and end, and eleven agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
+`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start and end, and thirteen agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
 
 It does ship seven commands of its own, and one of them is worth running first — see below. Type them: each is typed-only (`disable-model-invocation: true`), which keeps it out of the list of skills the model picks from and that list inside Claude Code's budget, so asking in prose does not start one. The same holds for every command of `dev-workflows`, for those of `product-workflows` save `/prd-ground`, for those of `docs-workflows` save `/docs-profile` and `/docs-brand` — the three that other commands run for you — and for `security-workflows`' one command. Every getting-started page's *Claude Code's skill-listing budget* section says what to set so the list fits.
 
-**What you also need, and it is not a plugin.** Claude Code itself — no other agent runs these plugins — with a session started on Opus 5.5 or later, on macOS, Linux or WSL2 rather than native Windows, and `git`, `bash` 5 and `python3` 3.11 on your `PATH`, plus `jq` for the status line and `/workflows-core:diagnose-session`; the repo-root [Prerequisites](https://github.com/ihudak/ai-workflows#prerequisites) give each one's minimum version and the reason for it.
+**What you also need, and it is not a plugin.** Claude Code itself — no other agent runs these plugins — with a session started on Opus 5.5 or later, on macOS, Linux or WSL2 rather than native Windows, and `git`, `bash` 5 and `python3` 3.11 on your `PATH`, plus `jq` for the status line and `/workflows-core:diagnose-session`; the repo-root [Prerequisites](https://github.com/ihudak/shipwright#prerequisites) give each one's minimum version and the reason for it.
 
 ## What you set on your machine
 
-`workflows-core` documents ten environment variables: it reads nine on behalf of every plugin in the family, and `/dev-workflows:implement` reads the tenth, `WORKFLOWS_FABLE_ESCALATION`, itself. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
+`workflows-core` documents eleven environment variables: it reads nine on behalf of every plugin in the family, `/dev-workflows:implement` reads the tenth, `WORKFLOWS_FABLE_ESCALATION`, itself, and the eleventh, `XDG_STATE_HOME`, says where a command that keeps a run folder keeps it. One is required for anything in the family to have somewhere to write (`SPECS_PATH`); the rest are optional. Most fall back to a documented default or are skipped silently, but three say so: an unset `ARCHITECTURE_REPO_PATH` turns architecture grounding off with a line naming the variable; where no entry of `REPOS_PATH`, or of its `/workspace` default, exists, a command that needs the code asks you to set it; and where `GIT_USER_INITIALS` is unset and neither `git config user.initials` nor the repository's existing branch names supply an identifier, a command creating a branch outside the specs repository asks you for a prefix or your initials before it creates the branch — where that repository's branch convention has a place for your name or initials, or it documents no convention at all — while a specs repository in session-branch mode commits nothing for the run, its `Specs repo:` line naming the variable to set. [Environment](reference/environment.md) has the exact defaults and failure behaviour.
 
 ### `SPECS_PATH`
 
@@ -50,11 +50,15 @@ Your branch identifier. Branch naming is repo-rule-first: where the target repo'
 
 ### `DEV_WORKFLOWS_COST_PRICES`
 
-An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the ten you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
+An optional path to your own price table, overriding the bundled `references/cost-prices.yaml` that session-cost reporting prices tokens against. It is the variable of the ten the family itself defines that you are least likely ever to set — the bundled defaults are used until you do. It keeps its original name so a setting already exported on a working machine is not silently ignored.
 
 ### `WORKFLOWS_FABLE_ESCALATION`
 
 Whether `/dev-workflows:implement` writes the code of a HIGH-RISK change on Fable rather than on the model it would otherwise use: `ask`, the default, asks you before the run's first HIGH-RISK coding step, stating how Fable's per-token price compares with that model's; `always` takes Fable and `never` keeps the other model, without asking. It does not apply to a run that fixes a security finding, or cannot rule one out, which is never escalated; to a run under `--enforce-model` or on a session already on Fable or Mythos, where the model is decided already; or where Fable is not reachable. It is no run flag and has no command-line form: for one run on Fable, `--enforce-model=fable` runs every subagent of that run on Fable, the planner, the reviewer and the scanners too. [Environment](reference/environment.md#workflows_fable_escalation) has the rest.
+
+### `XDG_STATE_HOME`
+
+Where a command that keeps a **run folder** keeps it: its working state for one run, so that a run stopped mid-way — a crash, a container restart, usage limits — continues when you run the same command again on the same machine. It is the XDG Base Directory specification's variable, not this family's own, and unset it is `~/.local/state`. In a container, keep that directory across restarts, or point this variable at one the container keeps. A run that cannot make or write its folder goes on without one, after a one-line note. [Environment](reference/environment.md#xdg_state_home) has the rest.
 
 ### `WORKFLOWS_SKIP_COSTS`
 
@@ -70,7 +74,7 @@ Persistent default for the `--enforce-model` run flag — pins every subagent an
 
 ### Claude Code's skill-listing budget
 
-**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 3,900 characters. Add this top-level key to the settings file:
+**Set this once, in `~/.claude/settings.json`, whichever plugins you install.** Claude Code shows the model one list of every installed plugin's skills and model-invocable commands, and gives that list 1% of the context window — 8,000 characters in a 200K-token session, and in every subagent on a 200K model. Past that it shortens every description in the list, and the model can no longer tell which skill fits a task. This marketplace's commands are nearly all typed-only and take no room in the list — the few another command runs for you, such as `/prd-ground`, do — and its skills do too, and so does every other plugin, Claude Code's own skills and your personal ones: every plugin of the `shipwright` marketplace, installed together, takes about 4,300 characters. Add this top-level key to the settings file:
 
 ```json
 "skillListingBudgetFraction": 0.025
@@ -82,7 +86,7 @@ That gives 20,000 characters at 200K and 100,000 at 1M; a session pays only for 
 
 **Worth doing before your first real run.** Two things come out of it.
 
-The visible half is a permanent multi-line status line at the bottom of your terminal — session identity, git state, context usage, running cost, tokens, and rate limits — so you can see a long command spending your budget while it spends it.
+The visible half is a permanent multi-line status line at the bottom of your terminal — edition, machine, container, account, session identity, git state, context usage, running cost, tokens, and rate limits — so you can see a long command spending your budget while it spends it.
 
 The half you don't see is the **status-line cross-check**: Claude Code's own reported cost, captured per render, which the cost phase differences into a per-invocation delta. Where that disagrees with the computed figure over a window with no compaction, the gap is the signal that the bundled price table has drifted; a compaction is billed but leaves no token usage in the transcript, so a window holding one — its entry says `compactions:` — runs Claude Code's figure ahead by what it cost. See [the status-line cross-check](reference/session-cost.md#status-line-cross-check).
 

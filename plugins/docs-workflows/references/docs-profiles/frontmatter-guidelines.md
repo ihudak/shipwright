@@ -11,8 +11,14 @@ pipeline (`doc-planner` plans, `doc-writer` writes, `doc-reviewer` checks) **onl
 under the example-docs profile** — a generic docs repo is unaffected by the
 `## Fields` below — and, where a repository's pages carry these fields, by
 `/docs-write`'s `doc-writer` and `doc-reviewer` to the page it drafts
-(`docs-iteration/unit-brief.md`). The one exception is the last section, *Reserved keys for the
-docs-workflow family*, which binds **any** docs repo the family writes into.
+(`docs-iteration/unit-brief.md`) — save a release version's *What's new* page,
+whose frontmatter a program of `/docs-write`'s writes, setting `published` and
+`meta.content-type` each only where a page of its directory — or, where git
+tracks none there, of the nearest directory above it, within its content root,
+that holds one — carries that field, and to which no `doc-writer` or
+`doc-reviewer` applies these fields.
+The one exception to that profile scope is the last section, *Reserved keys for
+the docs-workflow family*, which binds **any** docs repo the family writes into.
 
 ## Fields
 
@@ -43,7 +49,7 @@ Diátaxis content model extended with product-specific types. One of:
 | `best-practices` | Best-practices guide |
 | `app` | An app's documentation |
 | `extension` | An extension's documentation |
-| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note; listed for completeness only |
+| `release-notes` | Release-notes pages — **never authored by `/document`**: `/release-notes` drafts the note, and `/docs-write` sets this value on a release version's *What's new* page where a page of its directory — or, where git tracks none there, of the nearest directory above it, within its content root, that holds one — carries a `meta:` block holding `content-type:` |
 
 - **`overview` is deprecated — never set it on new content.**
 - A missing or invalid `content-type` on a **new** page is a **BLOCKER** at review.
@@ -86,7 +92,7 @@ replace.
 
 ## Reserved keys for the docs-workflow family
 
-Design authority: `docs/superpowers/specs/2026-08-29-docs-workflow-family-design.md` §8.6, D18 (removed from the tree 2026-09-23; `git show 62e791e8:docs/superpowers/specs/2026-08-29-docs-workflow-family-design.md` retrieves it); for `/docs-write`'s writes of these keys, `docs/superpowers/specs/2026-11-17-doc-d-g1-docs-iteration-design.md` D9. The docs-workflow family reserves four frontmatter keys — `type`, `audience`, `visibility`, `unit` — on **any** docs repo its commands scaffold or write into, not only one carrying the example-docs profile, and touches nothing else in this skill's territory; the reservation binds `/docs-audit`, which reads one of them — `unit`, to match a page back to its backlog unit (`### unit` below) — `/docs-write`, which writes all four on the page it drafts, and the family's later commands as they ship. What is unchanged: the fields above, and `docs-frontmatter`'s ownership of the schema as a whole, are unchanged by this section.
+Design authority: `docs/superpowers/specs/2026-08-29-docs-workflow-family-design.md` §8.6, D18 (removed from the tree 2026-09-23; `git show 62e791e8:docs/superpowers/specs/2026-08-29-docs-workflow-family-design.md` retrieves it); for `/docs-write`'s writes of these keys, `docs/superpowers/specs/2026-11-17-doc-d-g1-docs-iteration-design.md` D9. The docs-workflow family reserves four frontmatter keys — `type`, `audience`, `visibility`, `unit` — on **any** docs repo its commands scaffold or write into, not only one carrying the example-docs profile, and touches nothing else in this skill's territory; the reservation binds `/docs-audit`, which reads one of them — `unit`, to match a page back to its backlog unit (`### unit` below) — `/docs-write`, which writes all four on the page it drafts, `/docs-verify`, which reads `unit` and changes none of the four, `/docs-capture`, which reads `unit` and changes none of the four, and the family's later commands as they ship. What is unchanged: the fields above, and `docs-frontmatter`'s ownership of the schema as a whole, are unchanged by this section.
 
 ### `type` (RESERVED)
 
@@ -107,7 +113,7 @@ Diátaxis or engineering type; the same vocabulary as a backlog unit's `type`, w
 
 ### `unit` (RESERVED)
 
-The backlog unit id. **It has two readers and one automated writer.** `/docs-audit --refresh` reads it to match an existing page back to its unit and move that unit's `status` (`references/docs-audit/backlog-format.md` §3), and it never writes it — that command writes no documentation content at all. `/docs-write` reads it to refuse a unit a page already carries, and writes it, `unit: "<id>"`, as the last line of the frontmatter of the page it drafts, only in the commit that moves the unit to `drafted`, so a page that never reached that commit carries none. On a page written any other way, putting the id there is still a person's act, and drift (`/docs-drift`, a later spec) is to read it as well. Every stub `/docs-init` scaffolds leaves it absent, so a page acquires it when `/docs-write` drafts it or when somebody claims a backlog unit for it.
+The backlog unit id. **It has four readers and one automated writer.** `/docs-audit --refresh` reads it to match an existing page back to its unit and move that unit's `status` (`references/docs-audit/backlog-format.md` §3), and it never writes it — that command writes no documentation content at all. `/docs-write` reads it to refuse a unit a page already carries, and writes it, `unit: "<id>"`, as the last line of the frontmatter of the page it drafts, only in the commit that moves the unit to `drafted`, so a page that never reached that commit carries none. `/docs-verify` reads it to take the one page that carries its unit, and never writes it. `/docs-capture` reads it to refuse a unit a page already carries, and never writes it. On a page written any other way, putting the id there is still a person's act, and drift (`/docs-drift`, a later spec) is to read it as well. Every stub `/docs-init` scaffolds leaves it absent, so a page acquires it when `/docs-write` drafts it or when somebody claims a backlog unit for it.
 
 ### Related fields, none of them reserved
 

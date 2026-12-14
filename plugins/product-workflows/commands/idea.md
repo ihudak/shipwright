@@ -26,7 +26,7 @@ Flags: `--deep` switches the grill from bounded (≤10 questions) to relentless 
 
 Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--ground-code [<repo>[,<repo>…]]] [--skip-costs] [--skip-feedback] [--enforce-model=<model>]`
 
-**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — Phase 1's *Cancel* at a path that resolved to no file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and Phase 4's *Cancel* at an existing `idea.md` — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no `resume.md` on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
+**Ending early.** Every stop in this command — each `IDEA_*` stop, the `$SPECS_PATH` *Cancel*, Phase 0's address stops and a `branch-check` stop — and every run-ending answer — Phase 1's *Cancel* at a path that resolved to no file, Phase 1.5's *Stop*, Phase 2's *Cancel*, Phase 2.6's repository *Cancel* and Phase 4's *Cancel* at an existing `idea.md` — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 6's step 3, the cost entry (unless `--skip-costs`), and its step 4, `commit-artifacts`, which prints the run's `Specs repo:` line after the stop's own message, with no follow-ups and no maintenance phase (this command writes no `resume.md` on any run). A stop before step 1's preflight skips only the preflight (that reference's §3). `emit-block` fires at a halt only where Phase 6's capture-at-block invariant says it does. Where a stop says nothing is written, that means the run's own work: the cost entry is bookkeeping, written all the same. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. Phase 5's *Cancel* is not one of these: on the handoff's consent choice it declines the handoff, `idea.md` stays written, and the run goes on through Phase 6.
 
 ---
 
@@ -37,11 +37,11 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
    Parse the first token that is neither a flag, nor a flag's value, nor an `@<path>` address (below) — `--docs` always consumes the token after it, and `--ground-code` only as the Flags paragraph above conditions it, and a value skipped as "non-flag" would be read as the key and read it with `read-key`
-   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix (`PRD-<KEY>`) or a folder's whole name, and carries the bare key from then on — where resolution returns `absent`, a whole name, or a prefix other than `PRD-`, stops there as that entry point says, since this run creates a `PRD-` folder. `needs-tree` (`$SPECS_PATH` unset) → the `$SPECS_PATH` stop below, now; answered with a path, read the token again. Absent — with no `@<path>` address (below) either — or malformed → stop:
+   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix (`PRD-<KEY>`) or a folder's whole name, and carries the bare key from then on — a whole name, or a key behind a prefix other than `PRD-`, that resolution then finds `absent` takes the `absent` stop this step's resolution states (below), since this run creates a `PRD-` folder. `needs-tree` (`$SPECS_PATH` unset) → the `$SPECS_PATH` stop below, now; answered with a path, read the token again. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. Absent — with no `@<path>` address (below) either — or malformed → stop:
    `IDEA_NEEDS_KEY: /idea needs a PRD key (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-77) — it names the folder this idea will live in. Re-run '/product-workflows:idea <PRD-KEY> [<prompt>|@<file>]'.`
    Beneath it, print the lines `key-summary` returns (`Skill(skill: "workflows-core:reference", args: "addressing key-summary")`, §1), so the operator picking a key sees the keys this specs tree already holds; it proposes none.
 
-   **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §4 reads one — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key**: every bare token is the inline prompt, save the first bare token, where it is the first and `read-key` reads it as the key the carrier asserts, which is the same address typed twice and is dropped; a key inside the text is text, never dropped. A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away stops the run as §1 says of a whole name that then resolves `absent`. This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is the source (`@<file>`), as before — a file, `idea.md` inside a specs folder included, never a directory. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take the `$SPECS_PATH` stop below first, as on `needs-tree`, and read the tokens again from the top of this step.
+   **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §3's *An `@<path>` a caller reads before it resolves* says — its path held first to that section's *The path's class*, before any command names it, the test for an existing directory above among them, a path outside the class stopping the run with its `ADDRESS_FOLDER_NAME` message and nothing of the folder read — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key**: every bare token is the inline prompt, save the first bare token, where it is the first and `read-key` reads it as the key the carrier asserts, which is the same address typed twice and is dropped; a key inside the text is text, never dropped. A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away, which resolution then finds `absent`, takes the `absent` stop this step's resolution states (below). This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is the source (`@<file>`), as before — a file, `idea.md` inside a specs folder included, never a directory. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take the `$SPECS_PATH` stop below first, as on `needs-tree`, and read the tokens again from the top of this step.
 
 
    **The key is an argument because there is nowhere keyless to write.** `idea.md` lands in its final
@@ -49,13 +49,13 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    comes first:** if it is unset, stop naming it (`choices: ["Set SPECS_PATH (you'll be prompted for the path)", "Cancel"]`,
    `workflows-core:escalation-rules` *Required path environment variable unset*; *Cancel* ends the run) — resolution and Phase 4's
    write both need it, and an empty one would aim `idea.md` at `/specifications/` under the filesystem root.
-   **Then run the specs-repo preflight below**, its run key set the one key this step read (`workflows-core:specs-repo-git` §3.2), before the folder is resolved or anything in it is read. (A key typed as a folder's whole name is the one exception: `read-key` has read that folder's carrier already, and `workflows-core:addressing` §1 says what keeps it safe.) The preflight goes first because a
+   **Then run the specs-repo preflight below**, its run key set the one key this step read (`workflows-core:specs-repo-git` §3.2), before the folder is resolved or anything in it is read. (A key typed as a folder's whole name, and an `@<path>` address, are the two exceptions: step 1 has read that folder's carrier already, and the `absent` stop this step's resolution states (below) is what keeps each safe, as `workflows-core:addressing` §1 says of a whole name.) The preflight goes first because a
    stale plugin branch it switches away from would otherwise hide the `brd-link.md`, `prd.md` or
    coverage ledger the test below reads, and the run would refuse the folder with the wrong remedy,
    or take a folder as an idea-route one that is not.
    Resolve the folder here with `resolve-address` — handed the key step 1 read, or the `@<path>` address as typed where step 1 found one — (`Skill(skill: "workflows-core:reference", args: "addressing resolve-address")`,
    §3): `found` is the folder this run writes into — **where it is an idea-route PRD folder**, below
-   — and `ambiguous` and `misrooted` are §3's two hard stops. **On `absent` nothing is created here** — save that a key step 1 read as a whole name, or behind a prefix other than `PRD-`, stops here, at resolution, as `workflows-core:addressing` §1's `read-key` says — because Phase 0
+   — and `ambiguous`, `misrooted` and `misnamed` are §3's three hard stops. **On `absent` nothing is created here** — save that a key step 1 read as a whole name, or behind a prefix other than `PRD-`, or an `@<path>` address whose directory the preflight has since switched away, stops here, at resolution, as `workflows-core:addressing` §1's `read-key` says (of that address, as it says of a whole name that then resolves `absent`) — because Phase 0
    holds no slug to name a folder with: the folder is created by Phase 4's first write, as
    `PRD-<KEY>-<candidate_slug>/` (`workflows-core:addressing` §2), `candidate_slug` being the one
    Phase 2's digest returns. Creating it with `idea.md`, which carries its `kind` and `key`, is also
@@ -94,18 +94,28 @@ Usage: `/idea <KEY> [<prompt>|@<file>] [--deep] [--no-docs] [--docs <path>] [--g
    `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2 defines — this slice's own
    `coverage-ledger.md` rows narrowed by its `brd-link.md` `claims:`, read out of the ledger file
    and never off a `ledger:` line (§6.1) — exactly as `/product-workflows:update-prd` Phase 0 step 4
-   and `/product-workflows:epics` Phase 0 step 1b read it:
+   and `/product-workflows:epics` Phase 0 step 1b read it: the slice's `brd-link.md` and
+   `coverage-ledger.md`, and the parent's ledger the empty row reads, as `<default-ref>` holds each
+   (§5.2, *The tests are read as the default branch holds the files*), never from the working tree,
+   since that is the copy the stops of the runs the rows name read, and with no `Landed copy:` line.
+   Where `<default-ref>` holds one of the two and the folder's copy differs from it, by
+   `workflows-core:phase-handoff` §3.2's *Worktree matches the ref* test — load `phase-handoff` whole for it (`Skill(skill: "workflows-core:reference", args: "phase-handoff")`) — a slice row holding no
+   `prd.md` that names anything but `/create-prd` is followed by `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2's *landing line*, read in that
+   file and printed from that read; on a specs tree that is no git repository, or where
+   `<default-ref>` does not exist, the files are read where they stand, the *not landed* row never
+   matches and no landing line is printed:
 
    | The folder is | `<remedy>` |
    |---|---|
    | a BRD-route slice already holding a `prd.md` | `Its PRD is already authored: revise it with '/product-workflows:update-prd <KEY>'.` |
+   | a BRD-route slice holding no `prd.md`, whose folder holds a `brd-link.md` or a `coverage-ledger.md` that `<default-ref>` does not hold, on a specs tree that is a git repository — tested before every slice row below it | Not `/create-prd`, which stops on it in its *not landed* form (`CREATE_PRD_BRD_NOT_ELIGIBLE`) before reading either test: name each such file by path, as in the folder and not on the default branch, with its state and its landing, as `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5.2 names them — never a handoff assumed to have written it; no test is read, so no row below is named |
    | a BRD-route slice holding no `prd.md`, whose `coverage-ledger.md` is **absent**, or present and unreadable, while its `brd-link.md` claims rows | Report `<slice-dir>/coverage-ledger.md` by path, as missing or as unreadable with the read error, and name `/product-workflows:prd-ground <KEY>` as the run whose stop on this slice tells a carve interrupted before the ledger was written from a file lost or damaged after it, and names the repair for each — named in the stop's prose, saying that that run stops there by design. This is not an empty gate set — `claims:` names rows and the evidence for judging them is gone — so neither data refusal can be evaluated, and §5.2 forbids resolving it to the empty row's `/brd-split <PARENT-KEY>`, which writes nothing into a slice with a file missing (`/product-workflows:create-prd` Phase 0 step 7 names `/prd-ground` on it too) |
    | a BRD-route slice holding no `prd.md`, whose gate set leaves **no** row `unallocated` **and** at least one `covered-here` | `Its PRD is authored from its BRD: run '/product-workflows:create-prd <KEY>'.` |
    | a BRD-route slice holding no `prd.md`, a gate-set row still `unallocated` | Not `/create-prd`, which raises `CREATE_PRD_BRD_UNALLOCATED`: `Its rows are not all allocated yet: run '/product-workflows:brd-split <KEY>' (allocate-only on a slice; its own Phase 0 stops naming '/product-workflows:prd-ground <KEY>' where this slice's grounding findings do not each carry a verifier verdict), then '/product-workflows:create-prd <KEY>' where that walk leaves a claimed row covered-here.` |
    | a BRD-route slice holding no `prd.md`, no gate-set row `covered-here`, the gate set **empty** | Not `/create-prd`, which raises `CREATE_PRD_BRD_NOT_ELIGIBLE`: `This slice claims nothing: keep or remove it with '/product-workflows:brd-split <PARENT-KEY>'.`, `<PARENT-KEY>` read off the same `brd-link.md` the `claims:` list came from — in the form the **parent's** own ledger decides, exactly as `/product-workflows:create-prd` Phase 0 step 7's empty-gate-set row decides it: where that ledger still holds an `unallocated` row, name `'/product-workflows:brd-split <PARENT-KEY> "<how to cut it>"'` instead, since that run walks the row too and stops with `BRD_SPLIT_NEEDS_INSTRUCTION` without an instruction; where it holds none, the bare form above; where it cannot be read, report it by path and name neither form |
    | a BRD-route slice holding no `prd.md`, no gate-set row `covered-here` and none `unallocated`, the gate set **non-empty** | Name no command, and say why: this slice holds no PRD of its own, `/create-prd` would raise `CREATE_PRD_BRD_NOT_ELIGIBLE`, and nothing in this plugin moves a slice's terminal row back to `unallocated` — report what its gate-set rows resolved to |
-   | a BRD container | `A BRD holds no PRD of its own: it is authored in one of its PRD- slices.` Then name each slice under it — found by `/product-workflows:brd-split` Phase 0 step 9's positive test (an immediate subdirectory whose `brd-link.md` `parent:` names this BRD), never by a name match — with `'/product-workflows:create-prd <SLICE-KEY>'`, as the statement that a PRD belongs there rather than a promise that the slice is eligible; where it holds none, `'/product-workflows:brd-split <KEY> "<how to cut it>"'` carves one, and say beside it that that run is a no-op on a ledger with no `unallocated` row |
-   | an Epic folder whose parent holds a `prd.md` asserting `kind: prd` | `An Epic is refined from the PRD above it: revise that PRD with '/product-workflows:update-prd <PRD-KEY>'; re-refine this Epic with '/product-workflows:epics <KEY>' or specify it with '/product-workflows:specify <KEY>', either once that PRD, and any revision of it, is on the default branch.` — where this folder holds no `epic.md`, `/product-workflows:epics <KEY>` refuses it (`EPICS_NO_PRD`), so that clause names `'/product-workflows:epics <PRD-KEY>'` instead, which drafts the PRD's Epics in folders of its own. Each of the two gates that `prd.md` on the default branch in its own Phase 0: it stops while the file is on no ref or only on an unmerged branch, and after a revision it stops on the difference or reads the default branch's earlier copy, without the revision, until that revision is merged — so the closing clause binds both; on a specs tree that is no git repository (`git -C "$SPECS_PATH" rev-parse --git-dir` fails) there is no default branch to name, and the remedy ends `or specify it with '/product-workflows:specify <KEY>'.` Where the folder above carries a `brd-link.md` — a BRD-route slice — `/product-workflows:specify <KEY>` is named as it stands, since this stop reads no slice's ledger for it, and the remedy is followed by `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (coverage-ledger-format.md §5).` |
+   | a BRD container | `A BRD holds no PRD of its own: it is authored in one of its PRD- slices.` Then name each slice under it — found by `/product-workflows:brd-split` Phase 0 step 9's positive test (an immediate subdirectory whose `brd-link.md` `parent:` names this BRD), never by a name match — each subdirectory's name held to `workflows-core:addressing` §2's class before its `brd-link.md` is read, and one outside it that may be a slice named by its position, with its remedy, in place of a slice (`workflows-core:addressing` §4.1) — with `'/product-workflows:create-prd <SLICE-KEY>'`, as the statement that a PRD belongs there rather than a promise that the slice is eligible; where it holds none, `'/product-workflows:brd-split <KEY> "<how to cut it>"'` carves one, and say beside it that that run is a no-op on a ledger with no `unallocated` row |
+   | an Epic folder whose parent holds a `prd.md` asserting `kind: prd` | `An Epic is refined from the PRD above it: revise that PRD with '/product-workflows:update-prd <PRD-KEY>'; re-refine this Epic with '/product-workflows:epics <KEY>' or specify it with '/product-workflows:specify <KEY>', either once that PRD, and any revision of it, is on the default branch.` — where this folder holds no `epic.md`, `/product-workflows:epics <KEY>` refuses it (`EPICS_NO_PRD`), so that clause names `'/product-workflows:epics <PRD-KEY>'` instead, which drafts the PRD's Epics in folders of its own. Each of the two gates that `prd.md` on the default branch in its own Phase 0: it stops while the file is on no branch this plugin hands off or only on an unmerged branch, and after a revision it stops on the difference or reads the default branch's earlier copy, without the revision, until that revision is merged — so the closing clause binds both; on a specs tree that is no git repository (`git -C "$SPECS_PATH" rev-parse --git-dir` fails) there is no default branch to name, and the remedy ends `or specify it with '/product-workflows:specify <KEY>'.` Where the folder above carries a `brd-link.md` — a BRD-route slice — `/product-workflows:specify <KEY>` is named as it stands, since this stop reads no slice's ledger for it, and the remedy is followed by `On a BRD-route slice that run applies the slice's ledger tests and stops where they fail, naming the run its stop names — '/product-workflows:brd-split' in the form that applies, or '/product-workflows:prd-ground' — or no command (coverage-ledger-format.md §5).` |
    | an Epic folder whose parent holds no such `prd.md` | Not `/update-prd`, which stops `UPDATE_PRD_NO_PRD` there, nor `/epics <KEY>`, which stops `EPICS_EPIC_NOT_UNDER_PRD` or `EPICS_NO_PRD`: where the parent is a `PRD-` folder, `The PRD folder above it holds no PRD yet: author one there with '/product-workflows:create-prd <PARENT-KEY>'.`, `<PARENT-KEY>` being that folder's own `key`, subject to the slice rows above applied to *that* folder where it carries a `brd-link.md` — save that where that `brd-link.md` names no `parent:`, the run stops with `IDEA_BRD_LINK_NO_PARENT` on that folder in place of `IDEA_NOT_AN_IDEA_FOLDER`, as the paragraph above the stop words it; anywhere else, name no parent and say so |
 
    `<PRD-KEY>` is the key of the folder above the Epic folder, read off that folder's carrier
@@ -391,7 +401,7 @@ Runs only when `--ground-code` was given; otherwise take the OFF branch at the e
 
 **1. Resolve the repo set.** The token after `--ground-code` is its value **only** when it contains no whitespace and every comma-separated part matches a top-level directory basename under `${REPOS_PATH:-/workspace}`; otherwise the flag is bare and the token is idea text. Validate each resolved path is a directory; a repo that is not mounted is handled by the `Repo missing (after resolution)` rule in `workflows-core:escalation-rules` — never invented, never silently dropped. A repo the user drops is carried to Phase 5 by name, with the themes it would have grounded left unverified. With `--ground-code <repo>[,<repo>…]`, use exactly those repos and skip the derivation below. Bare, derive them:
 
-- **Cheap discovery.** List the top-level directories under each `${REPOS_PATH:-/workspace}` entry (may be colon-separated) with `ls`. Optionally attach each directory's one-line identity — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -C <dir> remote get-url origin 2>/dev/null` (`workflows-core:bounded-run`), as its `<repo-slug>` (`workflows-core:components` §1's derivation), or its README's first heading. Do **not** deep-scan to guess relevance.
+- **Cheap discovery.** List the top-level directories under each `${REPOS_PATH:-/workspace}` entry (may be colon-separated) with `ls`, keeping those where `test -e '<dir>/.git'` succeeds — tested before any git call names the directory, and `<dir>` single-quoted in both commands, each `'` it holds written `'\''` (`workflows-core:read-only-repos` §0). Optionally attach each directory's one-line identity — `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 5 git -c safe.bareRepository=explicit -C '<dir>' remote get-url origin 2>/dev/null | sed -E -n '$!q; s#/+$##; s#\.git$##; s#.*[/:@]##; p'` (`workflows-core:bounded-run`), one command, so origin's URL never reaches the run's output, which prints its `<repo-slug>` alone (`workflows-core:components` §1's derivation), or its README's first heading. Do **not** deep-scan to guess relevance.
 - **Propose** a candidate set from the capability themes Phase 2 named.
 - **Gate** — this list's answer varies every run, so it fires unconditionally:
   ```
@@ -520,8 +530,22 @@ repairs where `idea.md` points.
 2. **Copy each entry to its destination** — text and markdown to `<PRD-folder>/attachments/`, images
    to `<PRD-folder>/design/idea-sources/` — under the name
    `${CLAUDE_PLUGIN_ROOT}/references/idea-format.md` *The collision rule* gives it: all four of its
-   rules, executed from there and restated nowhere here, since a partial copy of them is a second
-   rule that disagrees with the first.
+   rules, with its program for the tests they make (*How names and bytes are compared*), executed
+   from there and restated nowhere here, since a partial copy of them is a second
+   rule that disagrees with the first. **Copy with that file's copy program** (*The copy is a
+   program too, and so is the hash*) — `new` at the name the tests gave, `reuse` for rule 1's
+   re-use, `refresh` for rule 4's — never with `cp` or any command built from a source's name, which
+   is its author's own and may hold a space, `$(`, a backtick, a quote, a leading `-` or a line feed.
+   Every call of either program takes the source file's own directory as its source root
+   (`idea-format.md`, *The source root*), so an entry that is a symbolic link, or that its link
+   reaches through a folder that is one, is read and copied nowhere: the programs' exit 3.
+   Its declared-paths file is one this phase makes before its first copy, `command mktemp -t
+   idea-declared-XXXXXX`: the program appends each copy and each re-use to it, and Phase 5 hands it
+   to the handoff as `deliverable_paths_file`. Keep it until this run's `commit-artifacts` has run —
+   the handoff, or the decline's record, reads it, and the end's fallback can take it as
+   `--declined-from` (`workflows-core:specs-git`) — and remove it then, or where the run ends earlier,
+   with `command rm -f -- "<the file mktemp printed>"`. A copy the program refuses or fails is
+   written and declared nowhere, and reported with the rest.
 3. **Rebuild `design/idea-sources/index.md` per `workflows-core:grounding-format`
    §6.2** — the one index format and reconciliation contract every writer of a frame-set index follows,
    executed inline and restated nowhere. That section owns the filename, the frontmatter, the table
@@ -608,8 +632,9 @@ repairs where `idea.md` points.
    indexed as `_no description on record_`, and every index row step 3 dropped because its image is gone.
 
 Hold the vendoring outcome — what landed in each destination, what was skipped and why, and any name
-substituted or refreshed by the collision rule — for the Final report, and carry into Phase 5's
-`deliverable_paths` the literal list of paths this phase **wrote or reused**. Reused belongs in it:
+substituted or refreshed by the collision rule — for the Final report, and carry into Phase 5 the
+paths this phase **wrote or reused**, which the copy program has written to the declared-paths file,
+`index.md` aside, which Phase 5 names in `deliverable_paths`. Reused belongs among them:
 a byte-identical copy was not written by this run, but `idea.md` links it and an earlier run may have
 left it on no ref, so omitting it is a link to a file that never lands.
 
@@ -635,7 +660,7 @@ the handoff gate fails on path, repo or permission grounds
 run whenever its own preflight returns `workflows-core:specs-repo-git` §3.3's G0, and
 `specs_git: misrooted`, which it carries whenever that preflight's §3.1 notice set it, or `workflows-core:session-hygiene` §7's `env-check` set it at the handoff's gate. The fourth
 needs only a specs repository whose `pre-commit` hook refuses the commit, a markdown linter for one. The handoff's other non-landing outcome lines are not
-further routes — *No remote*, *Push failed* and *Push refused for access* all committed on a branch first (the handoff commits
+further routes — *No remote*, *Origin unreachable*, *Push failed* and *Push refused for access* all committed on a branch first (the handoff commits
 before it pushes), and *Nothing to commit* changed nothing.
 
 On the next run of any command sharing that repo, §3.3's **G1** matches. Its consequences are three, not
@@ -673,10 +698,12 @@ the next phase — **adapted to status**:
   before the offer): a declined edit of a merged copy meets `/create-prd`'s gate at the C rows, a
   stop (`workflows-core:phase-handoff` §4.1, *Row F is the next phase's reading only where …*), so that run presents the
   **gated — stopping** array instead: `choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]`.
-  Then on the first option execute `handoff-to-main` (§2) with all six of its §2.9 inputs: `prefix: idea`;
+  Then on the first option execute `handoff-to-main` (§2) with all six of its required §2.9 inputs, and its optional `deliverable_paths_file` where Phase 4.5 copied or reused anything: `prefix: idea`;
   `feature_folder` = the folder Phase 4 wrote `idea.md` into; `deliverable_paths` = `idea.md`,
-  **plus every file Phase 4.5 wrote or reused** — each copy under `attachments/`, each image copy
-  under `design/idea-sources/`, and that frame set's `index.md`. **Reused counts**: a copy the
+  and `design/idea-sources/index.md` where Phase 4.5 wrote it; `deliverable_paths_file` = Phase 4.5's
+  declared-paths file, which holds **every file Phase 4.5 copied or reused** — each copy under
+  `attachments/` and each image copy under `design/idea-sources/`, by its path, never typed, since
+  each carries its author's name. **Reused counts**: a copy the
   collision rule matched byte-for-byte was not written by this run, but `idea.md`'s link points at it
   and an earlier run may have left it on no ref — naming a path whose content is unchanged stages
   nothing, while omitting one is a link to a file that never lands; `title: <KEY> Add idea brief`;
@@ -697,7 +724,8 @@ the next phase — **adapted to status**:
   phase existed — save one over a folder an earlier run had populated a frame set in, which passes
   that set's `index.md` beside it, Phase 4.5 step 6 having rewritten it.
   On option 2 or 3 `handoff-to-main` does not run; emit §4.1's *Declined by the user*
-  line (§4.3, *What each option means*), and the run's emitter tail still runs, as it does after
+  line (§4.3, *What each option means*), its `<artifacts>` the `deliverable_paths` above and the paths
+  the declared-paths file holds, and the run's emitter tail still runs, as it does after
   option 1. Then, **whichever option was taken**, recommend
   `/product-workflows:create-prd <KEY>` `<merge-clause>`, which finds `idea.md` in that folder —
   `<merge-clause>` resolved from the `Phase handoff:` line §4.1 just emitted, per
@@ -715,7 +743,7 @@ the next phase — **adapted to status**:
   `@<path>` route beside it** — the one the draft branch below names for the same on-disk state:
   `/product-workflows:create-prd <KEY> @<the absolute path of this idea.md>`. None of the four
   outcomes committed anything. Where this run wrote a new brief, `idea.md` is written and on no ref, exactly as
-  a draft is, and `/create-prd <KEY>` with no path then finds it on no ref (row F), names it without
+  a draft is, and `/create-prd <KEY>` with no path then finds it on no branch this plugin hands off (row F), names it without
   reading it, and goes on down its idea ladder — which comes back to this brief only through its
   same-session rung or a path the operator types, and otherwise grills the PRD from scratch. Where it
   refined a brief the default branch already carries, the working copy differs from the merged one,
@@ -732,7 +760,7 @@ the next phase — **adapted to status**:
 - **`status: draft`** (N open `[NEEDS CLARIFICATION]`) — **never hand off**, and do not ask. By the
   governing principle the phase is not finished, so there is nothing to hand over. **Offer a next
   step even so**, because an offer left empty here is what makes a draft disappear: the file is
-  written, on no branch, and the command that would read it does not. Two steps, in order:
+  written and not committed, and the command that would read it does not. Two steps, in order:
   1. **Recommended — `/product-workflows:idea <KEY> <the same source>`.** Re-running over the folder
      this run wrote into takes Phase 4's *Refine the existing `idea.md`* path, re-opens this file, and
      puts the N open markers one at a time. Closing all of them sets `status: refined`, and the
@@ -741,7 +769,7 @@ the next phase — **adapted to status**:
   2. **Only where the PRD is to be grilled from the draft as it stands —
      `/product-workflows:create-prd <KEY> @<the absolute path of this idea.md>`.** The `@<path>` is
      required, for the reason the refined branch gives on a decline. Nothing was handed off, so
-     `/create-prd`'s in-contract rung 1 runs `require-on-main` against this file, finds it on no ref
+     `/create-prd`'s in-contract rung 1 runs `require-on-main` against this file, finds it on no branch this plugin hands off
      and returns row F `absent` — which is a fall-through rather than a stop, and no later rung of
      that ladder looks in the folder again. Named as a path, the file is read where it sits on
      rung 2's terms — never relocated, never gated, reported once as out-of-contract — and its open
@@ -810,8 +838,8 @@ this run hands its brief off in the same run rather than being a phase a later r
    persisted").
 3. **Session cost (ALWAYS runs).** **Under `run_flags.skip_costs`**, do not call `emit-cost` and do not load `cost-emission`: execute `skip-cost` (`Skill(skill: "workflows-core:reference", args: "run-flags skip-cost")`) instead, which advances the checkpoint and drops any deferred record, and surface `Session cost: skipped (--skip-costs)` (or `(WORKFLOWS_SKIP_COSTS)`). The terminal `commit-artifacts` step below runs unchanged either way. Otherwise, invoke `Skill(skill: "workflows-core:reference", args: "cost-emission emit-cost")` and call its `emit-cost` entry point with `command: /idea`, `phase: prd-creation`, `role: pm`, `key` = the run's own key,
    the run's `source`, and `plugin_version`. On a run that wrote `idea.md` the key's folder exists —
-   `/idea` refuses to run without a key — so the entry lands on the keyed tier and never on the
-   pending ladder (§9); a run that ended early (*Ending early*) with no folder yet, or no key, files
+   `/idea` refuses to run without a key — so the entry lands on the keyed tier, save where the run
+   carries `specs_git: misrooted`, which §8 reports only, and never on the pending ladder (§9); a run that ended early (*Ending early*) with no folder yet, or no key, files
    it wherever §8 places it, pending included. Either way `emit-cost`
    **advances the chained checkpoint** (§3); surface the persisted path (or the report-only notice).
 4. **Commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:reference", args: "specs-repo-git commit-artifacts")` and execute its `commit-artifacts` entry point (§4) inline — the LAST action of the run. It stages
@@ -847,7 +875,7 @@ names which of the four states it was (the operator's *Only what the source link
 a copy the collision rule reused rather than wrote, a copy that failed at Phase 4.5 step 7, or a
 markdown source step 1 dropped as already inside the PRD folder) rather than asserting the relation;
 and of images copied into `design/idea-sources/`; **and beside both, every copy
-the collision rule *reused* rather than wrote** (its rule 1), which is in `deliverable_paths` and in
+the collision rule *reused* rather than wrote** (its rule 1), which is in the declared-paths file and in
 neither count and is otherwise reported nowhere — the one run state that rule exists to serve;
 whether that frame set's `index.md` was written and how many rows it now
 holds against how many this run added, every name the collision rule substituted or refreshed, the

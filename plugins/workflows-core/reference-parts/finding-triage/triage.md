@@ -28,10 +28,10 @@ Every rule name in `finding-triage`, with the part that holds it; `core` comes w
 ---
 
 The step between a reviewer's findings and a fixer's edits. Run by the **orchestrator**, never by the
-fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement`, run on the detection/Sonnet
+fixer: `doc-fixer`, and `review-fixer` on every caller but `/implement` and `/fix`, run on the detection/Sonnet
 chain while `code-review`, `doc-reviewer`, and `epic-reviewer` are Opus-pinned, and a dismissal
 decision must not sit at a weaker station than the one that produced the finding. `/implement`'s
-`review-fixer` runs on its `implementation_model` (`workflows-core:model-routing/classification` §4),
+and `/fix`'s `review-fixer` runs on their `implementation_model` (`workflows-core:model-routing/classification` §4),
 and the triage stays the orchestrator's there too: one rule for every fixer.
 
 ## When this runs
@@ -40,24 +40,25 @@ Wherever an **Opus reviewer's reasoned findings feed a fixer**:
 
 | Path | Triage |
 |---|---|
-| `code-review` → `review-fixer` (`/implement`, `/vuln`, `/upgrade`) | yes |
-| `doc-reviewer` → `doc-fixer` (`/document`, keyed mode; `/docs-write`) | yes |
+| `code-review` → `review-fixer` (`/implement`, `/fix`, `/vuln`, `/upgrade`) | yes |
+| `doc-reviewer` → `doc-fixer` (`/document`, keyed mode; `/docs-write`; `/docs-verify`) | yes |
+| `doc-reviewer` → `doc-writer` (`/docs-verify`, a finding on an answer's application) | yes |
 | `epic-reviewer` → `doc-fixer` (`/epics`) | yes |
 | `docs-scaffold-reviewer` → the orchestrator itself (`/docs-init`, and `/docs-brand` standalone) | yes |
 | `docs-audit-reviewer` → the orchestrator itself (`/docs-audit`) | yes |
 | `proposal-reviewer` → the orchestrator itself (`/prd-proposal`, `/brd-proposal`) | yes |
-| a style checker → `doc-fixer` (`/document` direct mode, and the style-fix cycles inside `/document` keyed mode, `/epics` and `/docs-write`) | **no** |
+| a style checker → `doc-fixer` (`/document` direct mode, and the style-fix cycles inside `/document` keyed mode, `/epics`, `/docs-write` and `/docs-verify`) | **no** |
 
 **Where there is no fixer, the orchestrator is the fixer, and triage still runs.** `docs-scaffold-reviewer`, `docs-audit-reviewer` and `proposal-reviewer` are Opus-pinned and their findings are reasoned claims, but none has a dedicated fixer agent behind it: `/docs-init` and a standalone `/docs-brand` apply the survivors themselves, by direct edit, because the scaffold diff has none (docs-workflows design D25); `/docs-audit` applies them to `docs-backlog.yml` itself, on the same design decision and for the same reason — the file it wrote is the artefact under review and a fixer would add nothing between the finding and the edit; and `/prd-proposal` and `/brd-proposal` fix surviving BLOCKERs inline, editing both proposal artifacts themselves, because a proposal has no delegated writer. **The three group two and one on re-review, so a new caller states which group it follows rather than leaving it to the nearest neighbour.** For `/docs-init`, a standalone `/docs-brand` and `/docs-audit`, which run no re-review at all, that makes the station argument above *stronger*, not moot — the dismissal and the edit sit in one place, so nothing downstream would catch a finding dropped without a reason. `/prd-proposal` and `/brd-proposal` do re-review once after their inline fix, and § On re-review carries forward, at its recorded outcome, a finding triage already dropped where the text it names is unchanged, rather than deciding it again — so that re-review is no second chance for a dismissal, which still has to carry its own reason. `/docs-init`, a standalone `/docs-brand` and `/docs-audit`, which run no re-review, settle an emptied set with a prompt that has no re-review arm (§ When triage empties the survivor set). Everything below applies unchanged with "the fixer" read as "the orchestrator's own edit": survivors only, the patch gate binds that edit, and an emptied survivor set is settled by the user rather than silently promoted. An `--inline` `/docs-brand` run dispatches no review of its own; its diff is triaged inside `/docs-init`'s.
 
 The seam is **reasoned-claim producer vs deterministic producer**, not code vs docs. A reviewer finding
 is a claim about consequence and can be checked against the thing it names. A linter violation is not —
-a rule matched or it did not, and there is nothing to trace. `/document`, `/epics` and `/docs-write`
+a rule matched or it did not, and there is nothing to trace. `/document`, `/epics`, `/docs-write` and `/docs-verify`
 each dispatch `doc-fixer` more than once; this step attaches to the **reviewer-fed dispatch only**.
 
 A review that returns the `Diff: unreadable at <path>` marker never reaches this step. That verdict
 reports a capture failure, not a finding about the change: there is no location to verify it at, and its
-own BLOCKER says so. The caller stops on the marker (`/implement`, `/vuln`, `/upgrade` each check the
+own BLOCKER says so. The caller stops on the marker (`/implement`, `/fix`, `/vuln`, `/upgrade` each check the
 review's first line before acting on the verdict), so no fixer is dispatched and nothing is triaged.
 
 ## The step
@@ -144,11 +145,12 @@ triage. The disposition, in order:
    **Never** promote a non-`PASS` verdict to `PASS` silently. The orchestrator's authority under this
    reference is over *findings*; a verdict its own findings no longer support is the user's to settle.
 
-A partly emptied set is not this case: where at least one finding survived that the caller's fixer takes, the verdict stands and the command's normal branch runs on the survivors. **A `BLOCK` whose survivors hold no `BLOCKER` and none the caller's fixer takes is this case**, whatever keeps each from the fixer — a grade it does not take, such as a `NIT`, or the caller's own rule, as for one whose fix lies in another code repository: dispatch no fixer and run no re-review on that account, and ask this section's first settle prompt, reporting every survivor in place of *nothing survived*, and saying so; its **Proceed** goes on as from a verdict that is not `BLOCK`. A `BLOCKER` among the survivors a caller's own rule keeps from the fixer leaves the review blocked: the review stayed blocked, as § On re-review rule 2 names that stop, and the caller takes its stop or escalation over that `BLOCKER`, as step 3's **Keep the verdict** does over the `BLOCKER`s the reviewer raised. So a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that review as one that stayed blocked, and says so. On a `PASS WITH RECOMMENDATIONS` whose survivors hold none its fixer takes, the caller continues without one.
+A partly emptied set is not this case: where at least one finding survived that the caller's fixer takes, the verdict stands and the command's normal branch runs on the survivors. **A `BLOCK` whose survivors hold no `BLOCKER` — save one a capped-loop caller's own text sets aside, which holds nothing open (§ On re-review, *A capped review loop*) — and none the caller's fixer takes is this case**, whatever keeps each from the fixer — a grade it does not take, such as a `NIT`, or the caller's own rule, as for one whose fix lies in another code repository: dispatch no fixer and run no re-review on that account, and ask this section's first settle prompt, reporting every survivor in place of *nothing survived*, and saying so; its **Proceed** goes on as from a verdict that is not `BLOCK`. A `BLOCKER` among the survivors a caller's own rule keeps from the fixer — save one a capped-loop caller's own text sets aside, which holds nothing open (§ On re-review, *A capped review loop*) — leaves the review blocked: the review stayed blocked, as § On re-review rule 2 names that stop, and the caller takes its stop or escalation over that `BLOCKER`, as step 3's **Keep the verdict** does over the `BLOCKER`s the reviewer raised. So a caller whose own rule keeps a first review's `BLOCKER` from the fixer, because its fix lies in another code repository, counts that review as one that stayed blocked, and says so. On a `PASS WITH RECOMMENDATIONS` whose survivors hold none its fixer takes, the caller continues without one.
 
 This section governs the first review. On a re-review, § On re-review settles the verdict instead —
 there, no survivor is handed to a fixer, save one the user applies at `escalation-rules`' offer to
-apply what a review leaves open, and its own prompt carries no re-review arm. The prompt
+apply what a review leaves open, or one a capped review loop hands its fixer, and its own prompt
+carries no re-review arm. The prompt
 above, in either form, is the **first settle prompt**, since it settles the first review; it and
 § On re-review's are this reference's **settle prompts**.
 
@@ -181,7 +183,7 @@ The orchestrator's run report carries one triage line per review pass, and the l
 - how many findings were reviewed, and how many **survived**, are **unverified** and were
   **dismissed** — the three always sum to the findings reviewed, and a finding in none of them is a
   triage failure; on a re-review, also how many were **carried**;
-- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open;
+- on a re-review, every survivor with its severity — none of them is handed to a fixer, save one the user applies at `escalation-rules`' offer to apply what a review leaves open, or one a capped review loop hands its fixer (§ On re-review);
 - **every dismissal with its reason** — a triage that reports only survivors is indistinguishable from
   a reviewer that found less;
 - every unverified finding with its grade if true and what would settle it;

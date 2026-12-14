@@ -5,7 +5,7 @@ paths:
 
 # Plugin authoring — the command, agent and skill taxonomy, the Karpathy notes, and adding a new plugin
 
-Loaded when any file is read (`paths: "**"`), as near to always-on as a rules file comes: it was always-on in `CLAUDE.md`, and moved out to keep that file under its 36,000-character warning, as `claim-sweep.md` and `plugin-updates.md` were; evidence is in `docs/maintainers/rationale.md`.
+Loaded when any file is read (`paths: "**"`); evidence is in `docs/maintainers/rationale.md`.
 
 ## Command, agent, and skill taxonomy
 
@@ -26,5 +26,5 @@ These notes add to the user-scope Claude guidance only the marketplace-specific 
 1. Create `plugins/<name>/` with `.claude-plugin/plugin.json`.
 2. Add content directories (`commands/`, `agents/`, `hooks/`, etc.).
 3. For hooks: create `hooks/hooks.json` using `${CLAUDE_PLUGIN_ROOT}` for all paths.
-4. Register in `.claude-plugin/marketplace.json` with `"source": "./plugins/<name>"`.
-5. Commit and push to `main`. Claude Code picks up the change on the next `claude plugin update` of that plugin, and a restart — before writing any such command for someone to run, Read `.claude/rules/plugin-updates.md`.
+4. Register in `.claude-plugin/marketplace.json` with `"source": "./plugins/<name>"`, add the plugin to every list of the marketplace's plugins, and correct every count of them — among these: `.claude/rules/plugin-updates.md`'s update block and family list, in their "where installed" form; the repo-root `README.md`'s *Plugins* table, install list (*2. Install plugins*) and update block (*6. Update after new releases*); `CLAUDE.md`'s *Active plugins*; and `docs/maintainers/rationale.md`'s count of the marketplace's plugins, in its paragraph on `PLUGIN_RELS`. A list of every plugin names `guideline-reviewers`, so, run from the repository's top level, `git grep -l guideline-reviewers -- '*.md' ':!*CHANGELOG.md' ':!docs/superpowers/'` returns every markdown file that may hold one; read each hit. A plugin that names `workflows-core` in its `dependencies` also goes into every list of the plugins that do, and every count of them is corrected; such a list names the four that do today, so `git grep -l --all-match -e dev-workflows -e product-workflows -e docs-workflows -e security-workflows -- '*.md' ':!*CHANGELOG.md' ':!docs/superpowers/'`, run from the top level too, returns the files that may hold either; read each hit.
+5. Commit and push to `main`. A machine that does not have the plugin yet gets it with `claude plugin marketplace update shipwright` (one without the marketplace runs `claude plugin marketplace add ihudak/shipwright` instead), then `claude plugin install <name>@shipwright`, and a restart; one that has it picks up later changes with `claude plugin update <plugin>@shipwright` for every family plugin installed there, this one included, and a restart — before writing any such command for someone to run, Read `.claude/rules/plugin-updates.md`.

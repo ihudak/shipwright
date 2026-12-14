@@ -2,9 +2,9 @@
 
 Single source of truth for **what `/docs-init` creates**. It is an executable template, not a description of one: a command reads it to know which directories and files to write, what goes in each, and what the two build configs and the linter config contain.
 
-Consumed by `/docs-init` (Phase 3 writes §1–§6, Phase 4 writes §7), by `/docs-brand`, which reads §5 and §6 to know which config carries the theme and which inherits it, §3.13 for the file a rebrand reconciles and §7 for its commit-time ignore test, by `/docs-serve`, which takes the two builds' site names from §5 and §6 and its state file's ignore line from §7, by `/docs-write`, which runs §4's **regenerate** over the tree each unit's commit will hold and, through `finish-and-handoff.md` §6.3, §7's commit-time ignore test, and by `docs-scaffold-reviewer`, whose checklist asserts relationships between the files this file specifies; four references, `visibility.md`, `docs-audit/backlog-format.md`, `docs-iteration/unit-brief.md` and `finish-and-handoff.md`, cite single sections of it. `grep -rl scaffold-tree plugins/docs-workflows/commands plugins/docs-workflows/agents plugins/docs-workflows/references` lists every reader, and this file besides.
+Consumed by `/docs-init` (Phase 3 writes §1–§6, Phase 4 writes §7), by `/docs-brand`, which reads §5 and §6 to know which config carries the theme and which inherits it, §3.13 for the file a rebrand reconciles and §7 for its commit-time ignore test, by `/docs-serve`, which takes the two builds' site names from §5 and §6 and its state file's ignore line from §7, by `/docs-write`, which runs §4's **regenerate** over the tree each unit's commit will hold and, through `finish-and-handoff.md` §6.3, §7's commit-time ignore test, by `/docs-verify`, which runs that ignore test through §6.3 too, by `/document`'s keyed mode, which runs **regenerate** over the pages its writer wrote, and by `docs-scaffold-reviewer`, whose checklist asserts relationships between the files this file specifies; four references, `visibility.md`, `docs-audit/backlog-format.md`, `docs-iteration/unit-brief.md` and `finish-and-handoff.md`, cite single sections of it. `grep -rl scaffold-tree plugins/docs-workflows/commands plugins/docs-workflows/agents plugins/docs-workflows/references` lists every reader but `/docs-verify`, which reads §7 through `finish-and-handoff.md`, and this file besides.
 
-Its entry points, so a command can say which part it is executing: **the tree** (§1), **the stubs** (§3), **nav generation** (§4), **regenerate** (§4's last paragraphs: the same rule, run again by a backlog run over a tree whose configs already hold their generated blocks), **the mkdocs configs** (§5 and §6), and **the vale config** (§7, which also carries `requirements-docs.txt`, `.gitignore` with its create-or-merge rule, and the Vale exit criterion both the scaffold's own verification and its CI apply).
+Its entry points, so a command can say which part it is executing: **the tree** (§1), **the stubs** (§3), **nav generation** (§4), **regenerate** (§4's last paragraphs: the same rule, run again by a command that adds a page — a backlog run, or `/document`'s keyed mode — over a tree whose configs already hold their generated blocks), **the mkdocs configs** (§5 and §6), and **the vale config** (§7, which also carries `requirements-docs.txt`, `.gitignore` with its create-or-merge rule, and the Vale exit criterion both the scaffold's own verification and its CI apply).
 
 The navigation is **product-shaped** (design D15). Diátaxis lives in each page's `type:` frontmatter, whose vocabulary is that of the page type `/docs-audit`'s coverage grid takes as its second axis from the backlog's units, so the tree looks like a documentation portal a reader recognises while the quadrant discipline stays fully intact.
 
@@ -52,7 +52,7 @@ docs/
   whats-new/
     index.md                           #   release-notes hub
     v<MAJOR>/
-      index.md                         #   the major release
+      index.md                         #   the major's hub, linking its version pages
       maintenance.md                   #   per-build fixes in that major
     deprecations.md                    #   end-of-life and end-of-support
   support.md
@@ -70,7 +70,7 @@ docs/
 
 Four flags or conditions vary this tree. `integrations/` is written when the run has integrations to document — the source-repo set resolved in Phase 2 is what answers that, not a flag. `pricing.md` is written under `--with-pricing`. `accessibility.md` and `security.md` are written under `--with-compliance`. `--public-only` omits `mkdocs.internal.yml` and the whole `docs/internal/` tree, and drops the internal build step and gate 2 from `docs.yml` (`/docs-init` Phase 3's *The flags that vary the tree*). Everything else is unconditional: a portal missing one of the §2 sections is missing it, not customised.
 
-**"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published — and pasting them here is how the pages are filled today. **Half of that is automated now, and it is the half that finds the work rather than the half that does it.** `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version whose page nobody has pasted yet shows up as a `missing` unit in the backlog instead of being noticed by somebody remembering. Rendering the page is still by hand: `/docs-write` refuses a `release` unit and names this paste instead. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
+**"What's new" is fed, not written from scratch.** Its entries come from the `/release-notes` drafts already sitting in `$SPECS_PATH`, which that command writes for its user to paste wherever release notes are published. `/docs-audit` enumerates a `release` surface per release version from those same drafts (`references/docs-audit/coverage-model.md` §2), so a version with no page shows up as a `missing` unit in the backlog, and `/docs-write` drafts that version's page from the drafts the specs default branch holds, their bytes unchanged — under `whats-new/v<MAJOR>/`, where the placement puts it there, which the generated `nav:` then lists (§4); the per-major page is the hub that links them, each link added by hand, since no command edits that page. `references/release-note-types.md` supplies the section split inside each page — breaking changes, feature updates, fixes — because that reference already owns the destination map and the per-destination prose shape. Nothing is re-derived here.
 
 ---
 
@@ -99,6 +99,10 @@ The sections a reader would predict need no defence. These nine do, and each is 
 This is not filler. The commonest failure of a documentation tree is contributors putting explanation into how-to guides — a guide that starts with four paragraphs of background, a reference page that becomes a tutorial, a concept page that grows numbered steps. The stub is where that is prevented, at the moment someone opens the directory to add a page. A convention stated only in a style guide nobody opens is not a convention; a convention stated in the file you are about to edit is.
 
 Every **directory** stub carries six frontmatter fields — `title`, `description`, `type`, `audience`, `visibility`, `order` — being the six that record where the page sits, who it is for, and which build it belongs to (the build itself is decided by path — `visibility.md` §1 — and each stub's `visibility` matches its path). The full page contract is larger (`references/docs-profiles/frontmatter-guidelines.md` and the `docs-frontmatter` skill own it), and the writer fills the rest when the page stops being a stub. **A leaf-page stub carries a lighter shape**, defined with its reason in §3.12.
+
+**Each directory stub's `order:` places its section among its siblings in §1's reading order**, the values tens apart — `discover/` at 10, then `get-started/`, `guides/`, `reference/`, `integrations/`, `administration/`, `troubleshooting/` and `whats-new/` up to 80, `support.md`'s 90 (§3.12) after them, and `internal/` at 100 — and each subsection's among its own siblings, so that §4's sort, which breaks a tie on `title`, never lists sections by their labels. Two stubs keep `order: 1`: the portal home, the content root's own `index.md`, which leads its section whatever its `order:`, and `whats-new/v<MAJOR>/`, which sorts before `deprecations.md`'s 90, the other entry of its section after that section's `index.md`. These are the values `/docs-init` writes; a scaffold that already exists keeps its own, and a section is moved by giving its `index.md` a distinct `order:` (§4).
+
+**No stub frontmatter value holds `: ` — a colon followed by a space — unquoted.** Every value is written as a plain YAML scalar, in which `: ` opens a mapping and makes the whole frontmatter block invalid (`mapping values are not allowed here`), which a strict build refuses. The rule binds every value a stub carries: those §3.1 to §3.11 show, each leaf's `title:` and `description:` (§3.12), whose *What belongs on it* column is worded without one for that reason, and every value once `<product>` and `<MAJOR>` are substituted — where the product name `/docs-init` confirmed holds `: `, each value it lands in is written double-quoted, each `"` and `\` in it written with a `\` before it. A stub value added here is worded without one.
 
 **Every file under `internal/` carries the visibility marker** as its first line after the frontmatter — see `visibility.md` §5. The stubs below show it. A stub written without it is the exact file the gate cannot see.
 
@@ -134,7 +138,7 @@ description: What <product> does, who it is for, and the model behind it.
 type: explanation
 audience: user
 visibility: public
-order: 1
+order: 10
 ---
 
 The concept layer. Pages here answer *what is this and why is it shaped like this* for someone who has not decided to use the product yet.
@@ -155,7 +159,7 @@ description: Install <product> and reach a first working result.
 type: tutorial
 audience: user
 visibility: public
-order: 1
+order: 20
 ---
 
 The one guaranteed path from nothing to a working result. A reader following this page in order arrives somewhere real, without deciding anything.
@@ -176,7 +180,7 @@ description: Task-oriented instructions for the things people do with <product>.
 type: how-to
 audience: user
 visibility: public
-order: 1
+order: 30
 ---
 
 One page per task, each named for the task in the reader's words—*Import a customer list*, not *The import subsystem*.
@@ -197,7 +201,7 @@ description: Exact values—configuration, CLI, data model, limits, errors.
 type: reference
 audience: user
 visibility: public
-order: 1
+order: 40
 ---
 
 The lookup layer. A reader arrives here knowing what they want and needing its exact name, type, default, or value.
@@ -239,7 +243,7 @@ description: How <product> connects to the other systems it works with.
 type: how-to
 audience: user
 visibility: public
-order: 1
+order: 50
 ---
 
 One page per integrated system, each covering what the connection does, what it needs, and how to set it up.
@@ -260,7 +264,7 @@ description: Managing users, roles, security, and billing for <product>.
 type: how-to
 audience: user
 visibility: public
-order: 1
+order: 60
 ---
 
 Tasks that require elevated permissions: user and role management, authentication and SSO, security settings, quotas, and billing.
@@ -281,7 +285,7 @@ description: Symptoms, causes, and fixes—plus the FAQ and known issues.
 type: how-to
 audience: user
 visibility: public
-order: 1
+order: 70
 ---
 
 Organised by **symptom**, in the words a reader would use before they know the cause: what they saw, what it means, what to do.
@@ -302,12 +306,12 @@ description: Releases, what changed in each, and what is being retired.
 type: reference
 audience: user
 visibility: public
-order: 1
+order: 80
 ---
 
 The release hub: one entry per major version, newest first, plus the deprecations page.
 
-**What belongs here:** links to the per-major pages and the deprecation schedule. Nothing that has to be edited when a release ships—the per-major pages carry that.
+**What belongs here:** links to the per-major pages and the deprecation schedule. Nothing that has to be edited when a release ships—each public version's page, under its major's page, carries that.
 
 **What does not:** release prose written from scratch. Each entry comes from the release-notes draft the pipeline already produced for that change; writing it again by hand creates a second source of truth that disagrees with the first by the following release.
 ```
@@ -324,11 +328,11 @@ visibility: public
 order: 1
 ---
 
-One major version. Sections follow `references/release-note-types.md`: breaking changes, feature updates, fixes.
+One major version's hub. Each public release version in this major has a page of its own here, drafted by `/docs-write` from that version's release-notes drafts, its sections following `references/release-note-types.md`: breaking changes, feature updates, fixes.
 
-**What belongs here:** the changes shipped in this major, in that section order, each one taken from its release-notes draft.
+**What belongs here:** links to this major's version pages, newest first, each added by hand when its page is drafted: the generated `nav:` lists every public version page under this section, and no command edits this page.
 
-**What does not:** migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
+**What does not:** the changes themselves, which each version's page carries, and migration tutorials. A breaking change names its remediation in a sentence and links a guide; the guide lives in `guides/`, where it can be found by someone who is not reading release notes.
 ```
 
 ### 3.11 `internal/`
@@ -342,7 +346,7 @@ description: Engineering documentation for the team that builds and runs <produc
 type: explanation
 audience: engineering
 visibility: internal
-order: 1
+order: 100
 ---
 <!-- docs-visibility: internal -->
 
@@ -362,7 +366,7 @@ description: How <product> is built—components, boundaries, and data flow.
 type: explanation
 audience: engineering
 visibility: internal
-order: 1
+order: 10
 ---
 <!-- docs-visibility: internal -->
 
@@ -382,7 +386,7 @@ description: Decisions taken about <product>, with their context and consequence
 type: explanation
 audience: engineering
 visibility: internal
-order: 1
+order: 20
 ---
 <!-- docs-visibility: internal -->
 
@@ -402,7 +406,7 @@ description: What to do when something breaks or has to be operated.
 type: how-to
 audience: engineering
 visibility: internal
-order: 1
+order: 30
 ---
 <!-- docs-visibility: internal -->
 
@@ -421,7 +425,7 @@ The tree names individual pages inside four sections. Each is created as a stub 
 
 | Page | `type:` | `order:` | What belongs on it |
 |---|---|---|---|
-| `discover/how-it-works.md` | explanation | 20 | The mental model: the pieces, how they relate, what the product does on your behalf. |
+| `discover/how-it-works.md` | explanation | 20 | How the pieces fit together, and what the product does on your behalf. |
 | `discover/use-cases.md` | explanation | 30 | The shapes of problem the product is for, each with who has it. |
 | `discover/roles.md` | explanation | 40 | Every role the product recognises and what each can do. |
 | `discover/glossary.md` | reference | 50 | Every term, role, integration and workflow name the portal uses, defined once. |
@@ -430,7 +434,7 @@ The tree names individual pages inside four sections. Each is created as a stub 
 | `discover/security.md` | explanation | 80 | The security posture statement. `--with-compliance` only. |
 | `get-started/requirements.md` | reference | 20 | Supported platforms, versions, and the resources a working install needs. |
 | `get-started/install.md` | how-to | 30 | Installation, per supported platform, ending in a verification step. |
-| `reference/configuration.md` | reference | 20 | Every setting: name, type, default, effect, and where it is set. |
+| `reference/configuration.md` | reference | 20 | Every setting, with its name, type, default, effect, and where it is set. |
 | `reference/cli.md` | reference | 30 | Every command, its flags, its arguments, and its exit codes. |
 | `reference/data-model.md` | reference | 40 | The entities, their fields, and the relationships between them. |
 | `reference/limits.md` | reference | 50 | Limits and quotas, with the value, the scope, and whether it can be raised. |
@@ -461,18 +465,18 @@ MkDocs takes navigation order from `mkdocs.yml`, not from frontmatter, so a page
 
 The rule: **sort each section's pages on frontmatter `order`, then on `title`.** Ties break on title so the result is stable rather than filesystem-ordered, and a page with no `order:` sorts after every page that has one.
 
-Regenerated by the family's writes that place a page by this rule: `/docs-init` when it scaffolds, and `/docs-write` whenever it adds a page, by **regenerate** below, which runs only where every build config holds its generated block. One source of truth, no extra plugin, and no state that can drift: the block is derived from the tree each time rather than edited.
+Regenerated by the family's writes that place a page by this rule: `/docs-init` when it scaffolds, and `/docs-write` and `/docs-workflows:document`'s keyed mode whenever they add a page, by **regenerate** below, which runs only where every build config holds its generated block. One source of truth, no extra plugin, and no state that can drift: the block is derived from the tree each time rather than edited.
 
-**A page added or renamed any other way is placed by hand, by this rule** — a page you write yourself on the documentation route (its step 4's *A page written any other way*), and a page `/docs-workflows:document` adds or renames, since `/document` maintains no `nav:` by this rule: direct mode never touches it, and keyed mode may add an index or sidebar entry with no regard to the sort, so after a keyed run check whether it added one and move it to where the sort places it. Put its entry into each `nav:` block that lists its section — a public page into both, a page under `internal/` into the internal one only — exactly where the sort above places it, and remove the old entry of a renamed page. That is regeneration by hand, not a hand-edit: the block stays what the rule derives from the tree, so the next generated write reproduces it rather than undoing it. **Leaving the page out is not the safe alternative**: `validation.nav.omitted_files: warn` under `strict: true` (§5) makes a page missing from the public `nav:` a failure of the public build, which is gate 1, locally and in CI.
+**A page added or renamed any other way is placed by hand, by this rule** — a page you write yourself on the documentation route (its step 4's *A page written any other way*), a page `/docs-workflows:document`'s direct mode adds or renames, since that mode never touches `nav:`, and a page its keyed mode adds where its Phase 6.3 finds regenerate does not apply, which its report then says. Put its entry into each `nav:` block that lists its section — a public page into both, a page under `internal/` into the internal one only — exactly where the sort above places it, and remove the old entry of a renamed page. That is regeneration by hand, not a hand-edit: the block stays what the rule derives from the tree, so the next generated write reproduces it rather than undoing it. **Leaving the page out is not the safe alternative**: `validation.nav.omitted_files: warn` under `strict: true` (§5) makes a page missing from the public `nav:` a failure of the public build, which is gate 1, locally and in CI.
 
 Both configs' `nav:` blocks are generated. The internal one is the public nav plus the `internal/` sections, in the same order by the same rule.
 
 A hand-edit to a generated `nav:` that departs from the rule — an entry out of its sorted place, a page grouped where its section is not — survives until the next write and then vanishes, which is worse than being rejected. The block therefore carries the comment shown in §5 and §6, so the next person to open the file is told before they edit rather than after.
 
-**Regenerate** is the entry point a backlog run executes — `/docs-workflows:docs-write`, before each build of a unit, once it has written the unit's page — and it is this section's rule run again over the tree as the unit's commit will hold it.
+**Regenerate** is the entry point a command that adds a page executes — a backlog run, `/docs-workflows:docs-write`, before each build of a unit, once it has written the unit's page, and `/docs-workflows:document`'s keyed mode, once `doc-writer` has written its pages and before it commits them — and it is this section's rule run again over the tree as the run's commit will hold it. `/docs-workflows:docs-verify`, a backlog run that places no page, never runs it.
 
 - **Where it applies.** Only where every config a `builds[]` entry of the profile names — `mkdocs.yml` and `mkdocs.internal.yml` as §5 and §6 write them, or `mkdocs.yml` alone under `/docs-init`'s `--public-only` — holds one top-level `nav:` line, `nav:` at column 0 with nothing after it but spaces, and directly under it a comment line whose text, after its leading spaces, begins `# generated:`. Where any config lacks that line, or the profile records no `builds[]`, regenerate writes nothing, into any config, and the run places the page by the repository's own convention instead, as its command says. It never reads the profile's `generator`: the configs' own text is the test.
-- **The pages** are those the commit will hold: the `.md` files `git -C '<top>' ls-files -z -- ':(literal)<content root>/'` lists, each as git holds it, plus the page the commit adds, less any under `<content root>/_snippets/` and, for a config whose `builds[]` entry has `visibility: public`, any under `<content root>/internal/`. `<top>` is the docs repository's work-tree top level and `<content root>` the `content_root` of the `spaces[]` entry that holds the unit's page, relative to `<top>`, each `'` either holds written `'\''` in that command; every path the block names is relative to `<content root>`, as `nav:` names a page. Each page's `order:` and `title:` are read, as data, from its frontmatter block as it stands in the working tree, each value with its surrounding quotes, its surrounding spaces, a trailing ` # …` comment and a CR removed. A value that is not a one-line scalar counts as absent, an `order:` that is then not an integer counts as none, and a page that cannot be read — one missing from the working tree among them — counts as having neither key.
+- **The pages** are those the commit will hold: the `.md` files `git -C '<top>' ls-files -z -- ':(literal)<content root>/'` lists, each as git holds it, plus each page the commit adds, less any under `<content root>/_snippets/` and, for a config whose `builds[]` entry has `visibility: public`, any under `<content root>/internal/`. `<top>` is the docs repository's work-tree top level and `<content root>` the `content_root` of the `spaces[]` entry that holds the page the commit adds — a backlog run's unit's page; `/document` runs this only where every page its writer wrote lies under one root — relative to `<top>`, each `'` either holds written `'\''` in that command; every path the block names is relative to `<content root>`, as `nav:` names a page. Each page's `order:` and `title:` are read, as data, from its frontmatter block as it stands in the working tree, each value with its surrounding quotes, its surrounding spaces, a trailing ` # …` comment and a CR removed. A value that is not a one-line scalar counts as absent, an `order:` that is then not an integer counts as none, and a page that cannot be read — one missing from the working tree among them — counts as having neither key.
 - **The block.** A *section* is a directory under the content root holding a page at any depth, the content root itself being the top one. A section's entries are its own `index.md` first, where it has one; then its other pages and its subsections, sorted on `order`, an entry with no `order:` after every entry that has one, and a subsection taking its `index.md`'s `order` — none where it has no `index.md`. Among entries of equal `order`, or of none, the pages come first, sorted on `title`, then on path, a page with no `title:` taking its path as its title; then each subsection the block already lists — one the block holds the entry for that gives it its label, below — keeping its position relative to the block's other listed subsections; then each subsection the block does not list, sorted on its label. So regenerate keeps a listed section's place only among sections of the same `order`, and always after that order's pages — a block that listed a subsection before a page of the same `order` has it moved after that page — and a section is moved by giving its `index.md` a distinct `order:`. A page's entry is its path alone, `- <path>`: MkDocs takes the page's own `title:`. A subsection's entry is `- '<label>':` with its own entries under it. The top section's entries stand at the indent of the comment lines under `nav:`, and each subsection's two spaces further in than its own `- `. A section's label is the one the block gives it — the key of the block's entry, `- <key>:` opening a list, whose list names, directly, a page lying directly in that directory — else its `index.md`'s `title`, else the directory's name. A label is written single-quoted, each `'` it holds doubled; a path is written bare where it matches `^[A-Za-z0-9_][A-Za-z0-9._/-]*$`, else single-quoted the same way. A page whose path holds a C0 or C1 control character (U+0085 among them), DEL, U+2028 or U+2029 — each a line break or an unprintable character to a YAML reader — is left out of the block, and the strict build then reports it; a label that would hold one falls back to the directory's name.
 - **The rewrite.** In each config, the comment lines directly under `nav:` stay as they stand, and the lines after them, up to the next top-level key — the first later line at column 0 that is not blank, not a comment and not an entry opening `- ` — or the end of the file, are replaced by the generated entries; blank or comment lines directly before that key stay where they are. Nothing else in the file changes. A config whose `builds[]` entry has `visibility: internal` takes the same rule over the larger page set, so its block is the public one with the `internal/` section where the sort places it.
 
@@ -573,7 +577,7 @@ Created or merged into first, before `vale sync` downloads anything and before e
 
 **Create or merge — never replace.** Where the resolved root has no `.gitignore`, write the block above as the whole file. Where it has one, **append only the lines of the block it does not already contain verbatim, at the end of the file and in the block's order — never removing, reordering or rewriting a line that is already there**, and starting on a new line: where the file does not end in a newline, terminate its last line first — a line terminator, not a change to that line's text, though git's diff will show the line as changed — or the first appended line fuses with it and rewrites it. The reason is the directory `/docs-init` accepts. Phase 0 takes any git work tree that carries no docs signal, and a common one is a repository created on a hosting service with a language template's `.gitignore` already committed — every line of which is the project's own decision: its virtualenv, its caches, its secrets file. Replacing the file would un-ignore all of them silently, in a diff that reads as a docs scaffold, and the next `git add` by anyone would commit what the project had deliberately kept out. An exact line already present is therefore skipped rather than duplicated, and an equivalent line spelled differently (`/site` against `/site/`) is appended beside it — two patterns matching the same build directory cost nothing.
 
-**A pre-existing line can still ignore a path the run writes, and it is reported, not rewritten.** The block's own lines never do — that is what its two narrow rules below are for — but a project line can: `styles/` — beneath which no line appended after it can re-include a file — or a template's `*.svg` or `*.css`. **The commit-time ignore test** is how a run finds out, and it runs **at commit time, immediately before staging**, over every path the run wrote — `/docs-init` Phase 8, where that includes whatever its `/docs-brand --inline` phase wrote, and a standalone `/docs-brand` run's Phase 10 — and `/docs-write`'s commit step for each unit, where any match instead ends the unit uncommitted (`finish-and-handoff.md` §6.3), so what follows for a matching path is the first two's alone. It cannot run earlier: the branding phase writes a logo and favicon under `docs/assets/` whose names nothing before it knows. Test each written path with `git -C <root> check-ignore -v <path>`; a line it prints whose pattern starts with `!` re-includes the path, and is no match. For each path that matches:
+**A pre-existing line can still ignore a path the run writes, and it is reported, not rewritten.** The block's own lines never do — that is what its two narrow rules below are for — but a project line can: `styles/` — beneath which no line appended after it can re-include a file — or a template's `*.svg` or `*.css`. **The commit-time ignore test** is how a run finds out, and it runs **at commit time, immediately before staging**, over every path the run wrote — `/docs-init` Phase 8, where that includes whatever its `/docs-brand --inline` phase wrote, and a standalone `/docs-brand` run's Phase 10 — and a backlog run's commit step for each unit, `/docs-write`'s and `/docs-verify`'s, where any match instead ends the unit uncommitted (`finish-and-handoff.md` §6.3), so what follows for a matching path is the first two's alone. It cannot run earlier: the branding phase writes a logo and favicon under `docs/assets/` whose names nothing before it knows. Test each written path with `git -C <root> check-ignore -v <path>`; a line it prints whose pattern starts with `!` re-includes the path, and is no match. For each path that matches:
 
 - **Leave it unstaged** — never force-added past the project's own rule. The line that matched is the project's, and it stays as it is.
 - **Remove every reference a committed config makes to it**, before staging, so that no committed config ever names a file the commit leaves out: a `theme.logo` or `theme.favicon` key, an `extra_css` entry, or — for a page — its `nav:` entry, by regenerating the block by §4's rule over the pages being committed. A logo the project's `.gitignore` keeps out would otherwise be a broken image on every page of the committed site.
@@ -632,14 +636,14 @@ After writing the file, run **`vale sync`** to download the packages named by `P
   ```
   # Product terms Vale should not flag as misspellings.
   # Add terms by hand — one per line, regex-escaped.
-  <product>
+  <product seed>
   [Ff]rontmatter
   [Hh]ostnames?
   [Rr]unbooks?
   [Ww]alkthroughs?
   ```
 
-  `<product>` is the product name `/docs-init` confirmed at its Phase 2, regex-escaped — a scaffold-time substitution like every other `<product>` in this file, and the entry that matters most, because every stub names the product and a name the dictionary lacks fails the gate on every page. The four patterns after it are the stubs' own technical vocabulary; each admits its capitalised form because a vocabulary entry also fixes a term's case — `Vale.Terms`, an error-level rule, reports `Runbooks` against a lowercase-only `runbooks?` — and a stub title starts with a capital.
+  `<product seed>` is the product name `/docs-init` confirmed at its Phase 2 — the `<product>` substituted everywhere else in this file — regex-escaped, with its first letter written as a bracket of its two cases: `[Aa]cme` for a product named `acme`, and `[Aa]cme` for one named `Acme` too. A multi-word name brackets only the first letter of its first word, `[Aa]cme cloud`, and a name whose first character is no letter is written as it stands. It is the entry that matters most, because every stub names the product and a name the dictionary lacks fails the gate on every page. The four patterns after it are the stubs' own technical vocabulary. The product seed and those four each admit their capitalised form because a vocabulary entry also fixes a term's case — `Vale.Terms`, an error-level rule, reports `Runbooks` against a lowercase-only `runbooks?`, and `Acme` against a lowercase-only `acme` — and a stub title, like any heading or sentence that opens with the term, starts with a capital.
 - **The domain seed — nobody's, and added by hand.** **No command of this family extracts a product's domain nouns, and nothing adds to this file after `/docs-init` writes the seed above**, `/docs-audit` included: that command enumerates documentation *surfaces* and writes a backlog, and it never opens `.vale.ini`, a `StylesPath` or a vocabulary. So the comment above is the whole instruction, and the scaffold seed's boundedness has nothing to do with waiting for one: **the scaffold has to pass the lint gate it installs on its own first run**, before anyone has written a page or audited anything, and the seed is exactly the words that run needs. A term added beyond it silences the linter over prose that does not exist yet, which is why `docs-scaffold-reviewer` dimension 4 reports one.
 
 The file is created on every `/docs-init` run. An absent `accept.txt` beside a `Vocab = Project` line is a configuration defect, and Vale's exit code does not reliably report it: where the `Project/` directory is gone too — as it always is on a fresh checkout, since git tracks no empty directory — Vale stops with a runtime error and exits 2, but an empty `Project/` directory left behind passes with exit 0 (both checked against Vale 3.21). So the file's presence is checked directly, by `docs-scaffold-reviewer` dimension 4, rather than left to the lint step.

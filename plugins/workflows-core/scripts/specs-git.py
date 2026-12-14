@@ -12,13 +12,19 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> push-scope --branch <name> [--session-default-ref <ref>]
   specs-git.py --specs <root> mode --default <name>
   specs-git.py owner-repo --repo <path> [--no-alias]
-  specs-git.py declined --command /<name> [--started <stamp>] --path <p> [--path <p>]...
+  specs-git.py redact-url [--text | --session-file <file> [--undo] | --profile-file <file>
+                          | --env-line-of /<name> [--started <stamp>]]
+  specs-git.py declined --command /<name> [--started <stamp>] [--path <p>]... [--paths-from <file>]...
+  specs-git.py --specs <root> handoff-stage [--path <p>]... [--paths-from <file>]...
+  specs-git.py --specs <root> handoff-commit --message-file <file> [--path <p>]... [--paths-from <file>]...
+  specs-git.py --specs <root> handoff-diff --base <ref> [--fork] [--path <p>]... [--paths-from <file>]...
   specs-git.py --specs "<value>" specs-root-check
   specs-git.py --specs "<value>" start --command /<name> [--key <K>]... [--commit-key <K>] [--register-rebuild <path>]
                [--rerun] [--resume] [--budget <seconds>] [--started <stamp>, with --rerun or --resume]
   specs-git.py --specs "<value>" end --command /<name> [--commit-key <K>] [--register-rebuild <path>] [--no-preflight]
-               [--misrooted-stdin] [--session-branch-created <sha7>] [--declined <p>]... [--resume] [--started <stamp>]
-               [--superseded]
+               [--misrooted-stdin] [--session-branch-created <sha7>] [--declined <p>]... [--declined-from <file>]...
+               [--resume] [--started <stamp>]
+               [--superseded] [--profile full|no-resume|refusal|none]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -26,10 +32,29 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> land --default-ref <ref> --retry-held [--register-rebuild <path>]
   specs-git.py --specs <root> land --default-ref <ref> --drop-held <sha7>
   specs-git.py --specs <root> snapshot
+  specs-git.py --specs "<value>" tail <call> --command /<name> [--started <stamp>] [--input <file> | --input -]
+  specs-git.py --specs "<value>" tail feedback --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail followups --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail skip-cost --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost-defer --command /<name> [--started <stamp>] (--input <file> | --input -)
+  specs-git.py --specs "<value>" tail cost-relocate --command /<name> [--started <stamp>] (--input <file> | --input -)
   specs-git.py --selftest [--group <name>]...
 
-declined appends paths to the run's state record (specs_git_state.py, one file per session and command, outside
-every repository), creating the record where the command's start never ran. specs-root-check runs addressing §3's
+redact-url is the one redaction rule a remote's URL takes (redact_url): stdin, one value, printed redacted, none where
+it is empty; --text, a whole text (redact_text); --session-file, every specs_origin a session file records written over
+redacted, or with --undo, that file written back as HEAD holds it where the redaction is its only change;
+--profile-file, every origin a docs profile records written over redacted; --env-line-of, the Environment: line a
+run's start recorded, redacted. declined appends paths to the run's state record (specs_git_state.py, one file per session and command, outside
+every repository), creating the record where the command's start never ran. handoff-stage, handoff-commit and
+handoff-diff are phase-handoff's path work over a handoff's declared paths: §2.3's staging and its account of every
+declared path, §2.4's commit by pathspec and its index restore, and the two-dot or three-dot diff §2.2 and §2.3 test.
+Every path command here takes its paths as data -- each --path=<path> (the = form, so a path opening with - is never
+read as an option), then each NUL-terminated entry of each --paths-from file -- and hands them to git as :(literal)
+pathspecs in an argument list, never in a shell word, so a name a customer or a designer gave a file, holding a space,
+$(, a backtick, a quote, a leading - or a line feed, is a path and nothing else; handoff-commit commits only the declared
+paths equal, whole, to a path the index lists as staged, and handoff-diff passes over a path outside the repository,
+naming it. A path that is not UTF-8 is stored in the run's record as its own bytes. specs-root-check runs addressing §3's
 entry point on SPECS_PATH as set, "" meaning unset. start is specs-repo-git §3's specs-preflight for the run of this
 session and command: it prints the Environment: line and what §3.1 reports, opens the run's record, then runs §3.2 to
 §3.5 in stages saved in that record -- each resumable from its start -- and prints what each does; a push rejected as
@@ -42,22 +67,62 @@ rejected as non-fast-forward, in a call of its own: it runs session-branch.py's 
 row it gives -- for end, end's object, the record removed; for start, the row in its Specs preflight: form and the
 next call. In session-branch mode (specs-repo-git §8) start and end run session-branch.py's commit, lift and put-back
 in process: start wraps each move of the checkout in lift and put-back and ends the preflight with put-back, end
-commits on the session branch and pushes it, and neither hands out a replay. The state and lines modules load only for
-the subcommands that need them, so a copy of this script without them still runs the primitives above.
+commits on the session branch and pushes it, and neither hands out a replay. The state, lines and tail modules load
+only for the subcommands that need them, so a copy of this script without them still runs the primitives above.
 
-land is specs-repo-git §4 step 1's landing, and loads both modules: the run's own session-file change -- from the
-snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now -- committed on the
-default branch without moving the checkout, by session-branch.py's move_branch, or by a refspec push where another
-worktree has the default branch checked out, then lifted out of the working tree; where --branch is the default
-branch, or with --here, committed on HEAD's branch instead, its index restored and no file written. A landing refused
-is kept as a held commit under refs/workflows/held/, listed in this worktree's held record (rev-parse --git-path
-workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits again, and
---drop-held <sha7> drops one, its files left as they stand.
+land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
+change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
+committed on the default branch without moving the checkout, by session-branch.py's move_branch, or by a refspec push
+where another worktree has the default branch checked out, then lifted out of the working tree; where --branch is the
+default branch, or with --here, committed on HEAD's branch instead, its index restored and no file written. A
+landing refused is kept as a held commit under refs/workflows/held/, listed in this worktree's held record (rev-parse
+--git-path workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits
+again, and --drop-held <sha7> drops one, its files left as they stand.
+
+tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, the tail module being specs_git_tail.py:
+<call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
+file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
+outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
+that names no record, it records nothing and runs all the same. It runs session-hygiene §7's environment check before
+any write into the specs repository, and makes every such write through that module's _write_entry. tail feedback is
+feedback-emission's writer for each of its five entry points, its input naming the entry point and the entries the run
+composed: it walks that reference's §2 ladder, a file it cannot read or write giving way to the next, skips or
+renumbers each entry by that reference's §3 id rule, and appends the rest, creating the file with that reference's §1
+frontmatter; for emit-block it records no member. tail followups is followup-emission's writer, its input the items
+the user approved at that reference's §7 preview and /conformance's withdrawals: it puts each item in follow-ups.md
+in the item's own folder, else unit_folder, else folder, after the last line that is not blank before the file's first
+"## " line, or after the file's last such line where it has none, and the item's note at the end, as a section of its
+own, skipping an item whose "- [ ] " line the file already holds open; ticks each withdrawal's open line in place; and
+writes each file once, a file it cannot read or write failing alone. Given withdrawals and no item, it records no
+member. tail cost is cost-emission's emit-cost, its --command a row of that reference's §7 table other than the two
+commands that defer: it resolves this run's transcript in the working directory by that reference's §1, printing one
+line and measuring nothing where none holds the run's invocation; else it reads that reference's §13.1 deferred file
+and runs session-cost.py on the transcript with one --claim per record, a run of it that fails being the error, with
+nothing written; and, once measured, builds this run's entry from the labels the run passes or that reference's §7
+inference, and one entry per claim that matched and whose record carries no skip from that record's own fields,
+walks that reference's §8 ladder with them, a file that is a link or that it cannot read or write giving way to the
+next and each file written once, and writes the cost checkpoint under ~/.claude/ in every tier, through the tail
+module's _write_local, then deletes the deferred file; a deferred file that is not §13.1's record list is left as it
+stands, and claims nothing. tail cost-defer writes that record, for one of the two commands that defer, appending it
+to the deferred file through _write_local and never writing over a file that is not the record list. tail skip-cost is
+run-flags' skip-cost: session-cost.py --advance-only advances the checkpoint, writing it itself, and the deferred
+records are dropped, one line printed for each (one for a file that is not the record list), and the file deleted where
+it can be -- a record list it cannot delete being the error; it writes nothing into the specs repository. tail
+cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
+each file deleted once its entries stand there; it records no member. tail resume is session-hygiene §1's Location for
+the resume pointer, its input the pointer's whole text, which the run composed: it is written, redacted by
+redact_text over the whole body, with a final line end where it has none, over the pointer standing in
+<PRD-dir>/dev-workflows/resume.md -- the parent PRD's directory for an Epic -- through the tail module's _write_entry,
+and a line diff names every line the redaction changed or removed, by number, in the result; where the run resolved no folder, or the folder is not
+a directory there, it writes and prints nothing, and where SPECS_PATH is unset or not writable, or the write fails or
+is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
-where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start and end take is
-never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay and land
-writes the working tree, the index or a ref. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
+where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
+take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay,
+land and tail writes the working tree, the index or a ref -- tail only files, through the tail module's _write_entry --
+save handoff-stage, which writes the index (update-index over the declared paths), and handoff-commit, which commits
+them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before it saves its record, its first write; after it, a failure is exit 0
@@ -71,7 +136,9 @@ or push of the default branch, or the update-ref of HEAD's branch. The remote-tr
 to verify a refspec landing's journal, is not one, and objects written before it do not count. After it, a failure is
 exit 0 with error set, --retry-held printing beside it what it had done; where a move was under way, the held record
 keeps its journal entry for end --resume or the next preflight's held stage, which finish it only where its move is
-verified. snapshot exits 2 only before it prints.
+verified. snapshot exits 2 only before it prints. tail exits 2 only before its first write: on a usage error, an
+input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
+it, a failure is exit 0 with error set.
 """
 
 import argparse
@@ -80,13 +147,17 @@ import importlib.util
 import json
 import math
 import os
+import posixpath
 import re
 import shlex
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
+import types
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SELFTEST_FILE = os.path.join(HERE, "..", "..", "..", "scripts", "selftests", "specs_git_selftest.py")
@@ -130,7 +201,10 @@ def _flow():
 def status(root):
     """specs-repo-git §2.1 staging steps 1-2: every path git status reports, sorted into the ARTIFACT
     paths the terminal commit may stage and every OTHER path. Read with -z, whose records are never
-    quoted; a rename or copy record carries its original path as a second field, consumed with it."""
+    quoted; a rename or copy record carries its original path as a second field, consumed with it --
+    and, where the record is a rename (R in either status column: the index's, or the working tree's for
+    an intent-to-add file) and that original is OTHER, listed in OTHER too, so G1 names, and its Fix line
+    commits, both halves of the user's rename."""
     fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
         "utf-8", "surrogateescape").split("\0")
     artifact, other = set(), set()
@@ -142,7 +216,10 @@ def status(root):
             continue
         path = record[3:]
         if "R" in record[:2] or "C" in record[:2]:
+            original = fields[i] if i < len(fields) else ""
             i += 1  # the original path, which is no record of its own
+            if "R" in record[:2] and original and not sb.classify(original):
+                other.add(original)  # its removal, staged or in the working tree, is the user's as much as the new path
         (artifact if sb.classify(path) else other).add(path)
     return {"artifact": sorted(artifact), "other": sorted(other)}
 
@@ -259,6 +336,135 @@ def push_scope(root, branch, session_default_ref=None):
     return {"base": base, "commits": commits, "in_scope": failed is None, "failed": failed}
 
 
+def _declared(paths, files=(), unread=None):
+    """The paths a caller hands over: each of <paths> (--path), then each NUL-terminated entry of each of <files>
+    (--paths-from), in that order, each once; an empty entry is no path. A file that cannot be read is NotRun -- or,
+    where <unread> is a list, appended to it as (file, reason) and passed over, as end's --declined-from is."""
+    out = []
+    for p in paths:
+        if p and p not in out:
+            out.append(p)
+    for f in files:
+        try:
+            with open(f, "rb") as fh:
+                data = fh.read()
+        except OSError as e:
+            if unread is None:
+                raise NotRun("cannot read %s: %s" % (f, e.strerror or e.__class__.__name__))
+            unread.append((f, e.strerror or e.__class__.__name__))
+            continue
+        for raw in data.split(b"\0"):
+            p = raw.decode("utf-8", "surrogateescape")
+            if p and p not in out:
+                out.append(p)
+    return out
+
+
+def handoff_stage(root, declared):
+    """phase-handoff §2.3 steps 1-4 over <declared>: status -z with every untracked file, each record's path classified
+    against the declared paths (a rename's or copy's original consumed with its record, as status() does), the
+    declared paths it reports staged with update-index --add --remove --replace, each path passed literally after --,
+    which takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder
+    become a file and a file become a folder, and every other declared path
+    accounted for only where HEAD holds it as a blob (cat-file -t). staged: what update-index was given; unaccounted:
+    the declared paths neither staged nor on HEAD as a blob -- one nothing wrote, one git ignores, a directory, an
+    absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it stands; error:
+    update-index's first line where it failed."""
+    if not declared:
+        raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
+    fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
+        "utf-8", "surrogateescape").split("\0")
+    reported, unreadable = set(), []
+    i = 0
+    while i < len(fields):
+        record = fields[i]
+        i += 1
+        if not record:
+            continue
+        if len(record) < 4 or record[2] != " ":
+            unreadable.append(record)
+            continue
+        reported.add(record[3:])
+        if record[0] in "RC" or record[1] in "RC":
+            i += 1  # the original path, consumed with its record
+    staged = [p for p in declared if p in reported]
+    out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "error": None}
+    if staged:
+        r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
+        if r.returncode != 0:
+            return dict(out, staged=[], error=_first_line(r, error=True))
+    for p in declared:
+        if p in reported:
+            continue
+        t = sb.git(root, "cat-file", "-t", "HEAD:" + p, check=False)
+        if t.returncode != 0 or sb.text(t) != "blob":
+            out["unaccounted"].append(p)
+    return out
+
+
+def _folder(root, path):
+    """Whether the working tree at <root> holds <path> as a folder (no link): a file that became one, whose staged removal
+    a commit by pathspec carries with the files under it, and which a pathspec naming it would make the commit read as a
+    repository of its own and refuse."""
+    full = os.path.join(os.fsencode(root), os.fsencode(path))
+    return os.path.isdir(full) and not os.path.islink(full)
+
+
+def handoff_commit(root, declared, message_file):
+    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 step 3 staged that git still lists as
+    staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
+    nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
+    (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
+    message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives: the paths the commit
+    carries whose index entry differs from the new HEAD, less a change somebody else had staged that the commit's
+    pathspecs do not name. status: committed, nothing, or failed with git's or the hook's first line."""
+    if not declared:
+        raise NotRun("usage: handoff-commit needs at least one --path or --paths-from entry")
+    if not os.path.isfile(message_file):
+        raise NotRun("usage: --message-file names no file: %s" % message_file)
+    out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
+    before = sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames"))
+    staged_now = set(before)
+    listed = [p for p in declared if p in staged_now and not _folder(root, p)]
+    if not listed:
+        return out
+    r = sb.git(root, "commit", "-q", "-F", message_file, "--", *_literal(listed), check=False)
+    if r.returncode != 0:
+        return dict(out, status="failed", error=_first_line(r))
+    sha = sb.text(sb.git(root, "rev-parse", "HEAD"))
+    carried = _commit_paths(root, "HEAD")
+    differ = set(sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames")))
+    theirs = set(before) - set(listed)
+    back = [p for p in carried if p in differ and p not in theirs]
+    if back:
+        sb.git(root, "restore", "--staged", "--", *_literal(back))
+    return dict(out, status="committed", sha=sha, paths=carried, hook_paths=[p for p in carried if p not in set(listed)])
+
+
+def handoff_diff(root, declared, base, fork=False):
+    """git diff --quiet over <declared> by :(literal) pathspec: <base> against the working tree, or, with <fork>,
+    <base>...HEAD -- what HEAD's branch changed since it forked from <base>. differ: true where git exits 1, false
+    where it exits 0; any other exit is NotRun. paths: the declared paths the same diff names (--name-only -z), the
+    first of which phase-handoff §4.1's stacked clause names. ignored: each declared path outside the repository --
+    absolute, or climbing out with .. -- which no diff can take and which §2.3 step 4 names as unaccounted; where
+    every path is one, the diff runs over none and nothing differs."""
+    if not declared:
+        raise NotRun("usage: handoff-diff needs at least one --path or --paths-from entry")
+    _commit(root, base)
+    inside, ignored = [], []
+    for p in declared:
+        norm = posixpath.normpath(p)
+        (ignored if p.startswith("/") or norm == ".." or norm.startswith("../") else inside).append(p)
+    if not inside:
+        return {"differ": False, "paths": [], "ignored": ignored}
+    rng = base + "...HEAD" if fork else base
+    r = sb.git(root, "diff", "--quiet", rng, "--", *_literal(inside), check=False)
+    if r.returncode not in (0, 1):
+        raise NotRun("git diff: %s" % _first_line(r))
+    named = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames", rng, "--", *_literal(inside)))
+    return {"differ": r.returncode == 1, "paths": named, "ignored": ignored}
+
+
 def declined(command, paths, started=None):
     """The paths the run's user declined to stage, appended (unique, in order) to the record of this session
     and <command> -- the one <started> names (state.find; specs-repo-git §7's declined --started), else
@@ -267,7 +473,7 @@ def declined(command, paths, started=None):
     unparsable) is overwritten and reported created: it serves no later call."""
     state, _ = _flow()
     if not paths:
-        raise NotRun("usage: declined needs at least one --path")
+        raise NotRun("usage: declined needs at least one --path or --paths-from entry")
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
     session = state.session_id()
@@ -288,7 +494,18 @@ def declined(command, paths, started=None):
 
 
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
-_USER = re.compile(r"^[^/@]+@")
+# The userinfo: the text through the last @ before the first / (greedy), so a password holding an @ leaves no part
+# of itself in the host.
+_USER = re.compile(r"^[^/]*@")
+# A label: letters, digits, dots, underscores and hyphens -- an unresolved ssh Host alias such as gh_work, which is
+# no DNS name.
+_LABEL = re.compile(r"[A-Za-z0-9._-]+\Z", re.ASCII)
+
+
+def _local_url(url):
+    """Whether remote URL <url> is a local path, which carries no credential: a file:// URL, or one with no scheme
+    that starts with /, ./ or ../, or holds no : at all."""
+    return url.startswith(("file://", "/", "./", "../")) or (not _SCHEME.match(url) and ":" not in url)
 
 
 def owner_repo(url, resolve_alias=True, ssh_config=None):
@@ -298,11 +515,23 @@ def owner_repo(url, resolve_alias=True, ssh_config=None):
     <resolve_alias> is false, as specs-repo-git §2.1's <docs-repo-slug> requires. A slug that is not
     OWNER/REPO gives owner_repo null; name is the same derivation unvalidated, null only where the
     slug is empty — specs-repo-git §2.1's <docs-repo-slug> source, which a gh-only check must not
-    change. <ssh_config> is passed to ssh as -F (the selftest's)."""
-    if not url:
-        return {"host": None, "slug": None, "name": None, "owner_repo": None}
-    host = re.sub(r"[:/].*$", "", _USER.sub("", _SCHEME.sub("", url, count=1), count=1), count=1)
-    slug = _USER.sub("", _SCHEME.sub("", url, count=1), count=1)
+    change. Every field is null, so no text of a credential is printed, where the URL, its scheme
+    stripped, holds an @ anywhere after its first / -- failing closed, since a userinfo holding a raw
+    /, however many, cannot be told from a path by its text, so an @ in a path, as in
+    https://host/acme/repo@v2.git, is refused too -- and where the host, as resolved, is not empty
+    and is outside a class: specs-repo-git §3.2's host class (_KEYSCAN_HOST) where the alias is
+    resolved, a label (_LABEL) where it is not. A local path (_local_url) takes neither refusal. Every
+    field is null too where the URL holds a line break, which the rule's sed reads line by line.
+    <ssh_config> is passed to ssh as -F (the selftest's)."""
+    nulls = {"host": None, "slug": None, "name": None, "owner_repo": None}
+    if not url or "\n" in url or "\r" in url:
+        return nulls
+    local = _local_url(url)
+    rest = _SCHEME.sub("", url, count=1)
+    if not local and "@" in rest.partition("/")[2]:
+        return nulls
+    host = re.sub(r"[:/].*$", "", _USER.sub("", rest, count=1), count=1)
+    slug = _USER.sub("", rest, count=1)
     slug = re.sub(r"^[^/:]+(:[0-9]+)?[/:]", "", slug, count=1)
     slug = re.sub(r"/+$", "", slug, count=1)
     slug = re.sub(r"\.git$", "", slug, count=1)
@@ -319,6 +548,8 @@ def owner_repo(url, resolve_alias=True, ssh_config=None):
             host = "github.com"
         elif real:
             host = real
+    if not local and host and not (_KEYSCAN_HOST if resolve_alias else _LABEL).match(host):
+        return nulls
     value = slug if host == "github.com" else "%s/%s" % (host, slug)
     # The URL itself is never returned: a remote can carry a credential in its userinfo, which
     # the host and slug expressions strip and an echoed URL would print into the transcript.
@@ -333,18 +564,473 @@ def owner_repo_of(repo, resolve_alias=True):
     return owner_repo(sb.text(r) if r.returncode == 0 else None, resolve_alias)
 
 
-# session-hygiene §7's The line., character for character; the selftest fails where they differ.
+# ssh's own message where it cannot match a host's key to known_hosts -- a key it holds none of, or one other than the
+# key the host presented -- which ssh, not git, prints, and never translates (specs-repo-git §3.2, the host-key line).
+HOST_KEY_FAILED = b"Host key verification failed."
+
+
+def host_key_failed(stderr):
+    """Whether a fetch's <stderr> holds ssh's HOST_KEY_FAILED as a line of its own, the whitespace around it, a
+    carriage return included, aside: never where another line quotes it, as a git:// server's remote error can."""
+    return any(line.strip() == HOST_KEY_FAILED for line in (stderr or b"").splitlines())
+# specs-repo-git §3.2's host class: DNS labels of letters, digits and inner hyphens, joined by dots, 253 at most.
+_KEYSCAN_HOST = re.compile(r"(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z", re.ASCII)
+# git's <transport>::<address> form, which hands the address to a remote helper: a letter or digit, then letters,
+# digits, + . and -, then "::", as git's transport_get reads it (is_urlschemechar). Its first word is a transport,
+# never a host.
+_TRANSPORT = re.compile(r"[A-Za-z0-9][A-Za-z0-9+.-]*::", re.ASCII)
+
+
+def keyscan_target(url, ssh_config=None):
+    """specs-repo-git §3.2's host and port for the host-key line, from origin's URL <url>: {host, port}, both null
+    where no host can be named. The host is the authority's text after its last @ -- from a <scheme>:// URL the text
+    between :// and the next /, a :<port> split off; from an scp-like [<user>@]<host>:<path> URL the text before its
+    first : -- then, where it is in the class, the hostname ssh -G prints for it (a Host alias's HostName; ssh -G
+    connects to nothing), which must be in the class too; the port is the URL's, else ssh -G's, null where it is 22.
+    A <transport>::<address> URL names no host (_TRANSPORT). Nothing before the last @ -- a user, a password, a
+    token -- is ever returned. <ssh_config> is passed to ssh as -F (the selftest's)."""
+    none = {"host": None, "port": None}
+    if not url or _TRANSPORT.match(url):
+        return none
+    host, port = None, None
+    if _SCHEME.match(url):
+        hostport = _SCHEME.sub("", url, count=1).split("/", 1)[0].rpartition("@")[2]
+        name, colon, digits = hostport.rpartition(":")
+        if not colon:
+            host = hostport
+        elif re.fullmatch(r"[0-9]{1,5}", digits, re.ASCII) and 0 < int(digits) < 65536:
+            host, port = name, int(digits)
+    elif ":" in url and "/" not in url.split(":", 1)[0]:
+        host = url.split(":", 1)[0].rpartition("@")[2]
+    if not host or not _KEYSCAN_HOST.match(host):
+        return none
+    if shutil.which("ssh"):
+        cmd = ["ssh"] + (["-F", ssh_config] if ssh_config else []) + ["-G", host]
+        try:
+            out = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            out = b""
+        conf = {}
+        for line in out.decode("utf-8", "replace").splitlines():
+            words = line.split()
+            if len(words) == 2 and words[0] in ("hostname", "port") and words[0] not in conf:
+                conf[words[0]] = words[1]
+        host = conf.get("hostname", host)
+        if port is None and re.fullmatch(r"[0-9]{1,5}", conf.get("port", ""), re.ASCII) \
+                and 0 < int(conf["port"]) < 65536:
+            port = int(conf["port"])
+    if not _KEYSCAN_HOST.match(host):
+        return none
+    return {"host": host, "port": None if port == 22 else port}
+
+
+def redact_url(url):
+    """<url>, a remote's URL, with every credential it can carry stripped: the one redaction rule. specs-git.py's
+    redact-url prints it; run-folder.py applies it to its identity and dev-workflows' run-state.py to what it keeps and
+    prints of origin's URL, each script holding this function byte for byte, as their selftests check. A <scheme>://
+    URL loses everything after :// through the last @ it holds: its userinfo, and, failing closed as owner-repo does,
+    everything before an @ that follows its first / too, since a userinfo holding a raw / cannot be told from a path by
+    its text (https://host/acme/repo@v2.git keeps https://v2.git, and so two repositories whose paths end in the same
+    text after an @ give one value, the accepted cost) -- save an ssh:// URL (ASCII case aside) whose one @ follows a
+    plain login name, letters, digits, ., _ and -, which keeps it, as an scp-like URL keeps its user, and a file:///
+    URL, whose authority is empty, kept whole. A path -- one opening with /, ./ or ../, one holding no :, or one with a
+    / before its first : -- carries no credential and is kept whole. A <transport>::<address> keeps its transport and
+    redacts its address. An scp-like [<user>@]<host>:<path> keeps its user, an SSH login name, which authenticates
+    nothing, where that is a plain login name and no @ follows its first :, and otherwise loses everything through its
+    last @. What it returns holds no text before the @ it stripped through, so redacting it again changes nothing: two
+    runs, and two releases, compare equal."""
+    scheme = re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", url)
+    if scheme and url[:8].lower() != "file:///":
+        rest = url[scheme.end():]
+        user, at, after = rest.partition("@")
+        if url[:6].lower() == "ssh://" and at and "@" not in after and re.fullmatch(r"[A-Za-z0-9._-]+", user):
+            return url
+        return url[:scheme.end()] + rest.rpartition("@")[2]
+    transport = re.match(r"[A-Za-z0-9][A-Za-z0-9+.-]*::", url)
+    if transport:
+        return url[:transport.end()] + redact_url(url[transport.end():])
+    head, colon, tail = url.partition(":")
+    if scheme or url.startswith(("/", "./", "../")) or not colon or "/" in head:
+        return url
+    user, at, _host = head.rpartition("@")
+    if "@" not in tail and (not at or re.fullmatch(r"[A-Za-z0-9._-]+", user)):
+        return url
+    return url.rpartition("@")[2]
+
+
+def redact_text(text):
+    """<text> -- git's output, which an older git, a transport helper or git's own message about a URL it cannot
+    parse can print with origin's URL whole, or a notice handed on -- with every credential a URL in it can carry
+    stripped, failing closed wherever its text cannot tell where a userinfo ends, since one can hold a quote, a
+    bracket, a /, whitespace, a control character, a line break or a :// of its own. A run, below, is a stretch of
+    characters other than a space: control characters and line breaks belong to it. Linear in the text's length.
+
+    A URL is found by its ://, whatever comes before it: a scheme of letters, digits, +, . and -, or none. Each ://,
+    from the first, loses everything after it through the last @ before the next run holding a :// -- or the text's
+    end -- whatever lies between, line breaks included; where the run's text before the :// is no such scheme, from
+    its first character that is no quote or opening bracket. An ssh:// URL (ASCII case aside) whose user is a plain
+    login name -- letters, digits, ., _ and - -- with no @ after it before the next ://, or the text's end, keeps it,
+    as redact_url does. So a line naming an https URL and then an scp-like one loses the text between, and a
+    userinfo holding a space and, after it, a run holding a :// keeps what lies before that run -- the costs of
+    reading each URL apart from the next.
+
+    Before the first :// that rule acts on, and in the text before the :// of every run holding one, each @ is a
+    user part's: everything from its run's first character that is no quote or opening bracket through the run's
+    last @ goes, unless what lies between is a plain login name, an scp-like URL's SSH login name, which authenticates
+    nothing and which redact_url keeps. A plain login name is kept unless the run before it holds a :, a / or an @,
+    or -- past runs that are plain words alone -- a run holding a / or an @, or a : before its last character, comes
+    before any other run: then everything from that run's first character that is no quote or opening bracket, and
+    from the plain words alone just before it, through the @ goes. So a password that opens with a space and holds
+    another, or that holds a space and, after it, a run of other characters holding none of :, / and @, keeps what
+    lies before its last space -- the cost of keeping an SSH login name readable, since git prints an scp-like URL
+    only as transport_anonymize_url gives it, stripped through its first @, and such a text reaches here only from a
+    remote helper or a notice.
+
+    A text above 65536 characters is read up to the length that leaves room for a fixed note, which stands for the
+    rest and quotes none of it; where that head holds a :// the rule acts on, it ends with the last one -- or before
+    its run, where the rule strips from the run's start -- and otherwise before the run its last run would be
+    stripped back to were an @ to follow, so no text past the cut decides what of the head is kept.
+
+    The rules are applied again to what they return until that changes nothing, at most four times in all, and
+    where it still would, everything through the last @ goes, so what this returns, redacted again, is unchanged."""
+    cap, note = 65536, "\n[the rest of this output, past 65536 characters, is not shown]\n"
+    cut = len(text) > cap
+    if cut:
+        text = text[:cap - len(note)]
+    plain = re.compile(r"[A-Za-z0-9._-]+\Z")
+    login = re.compile(r"[A-Za-z0-9._-]+@")
+    scheme_word = re.compile(r"[A-Za-z0-9+.-]*\Z")
+
+    def lead(t):
+        return len(t) - len(t.lstrip("'\"`<([{"))
+
+    def once(text, cut):
+        def scheme(i, name):
+            s = i - len(name)
+            return s >= 0 and text[s:i].lower() == name and (
+                s == 0 or not (text[s - 1].isascii() and (text[s - 1].isalnum() or text[s - 1] in "+.-")))
+
+        runs, s = [], 0
+        while s < len(text):
+            e = text.find(" ", s)
+            e = len(text) if e < 0 else e
+            if e > s:
+                runs.append((s, text[s:e]))
+            s = e + 1
+        occ, of_run, r = [], [], 0
+        i = text.find("://")
+        while i >= 0:
+            while runs[r][0] + len(runs[r][1]) <= i:
+                r += 1
+            occ.append(i)
+            of_run.append(r)
+            i = text.find("://", i + 3)
+        nxt = [len(occ)] * len(occ)
+        for k in range(len(occ) - 2, -1, -1):
+            nxt[k] = nxt[k + 1] if of_run[k + 1] == of_run[k] else k + 1
+        strips, first, keep_end, done = [], None, None, 0
+        at_from, at_next = -1, -1
+        k = 0
+        while k < len(occ):
+            i = occ[k]
+            if i < done:
+                k += 1
+                continue
+            m = login.match(text, i + 3) if scheme(i, "ssh") else None
+            if m:
+                if at_from < 0 or at_from > m.end() or 0 <= at_next < m.end():
+                    at_from, at_next = m.end(), text.find("@", m.end())
+                more = text.find("://", m.end())
+                if (more >= 0 and (at_next < 0 or more < at_next)) or (at_next < 0 and more < 0 and not cut):
+                    k += 1
+                    continue
+            if first is None:
+                first = i
+            start, run = runs[of_run[k]]
+            s0 = start + lead(run[:i - start])
+            begin = i + 3 if scheme_word.match(text, s0, i) else s0
+            if cut and nxt[k] >= len(occ):
+                keep_end = begin
+                break
+            horizon = runs[of_run[nxt[k]]][0] if nxt[k] < len(occ) else len(text)
+            last = text.rfind("@", begin, horizon)
+            if last >= 0:
+                strips.append((begin, last + 1))
+                done = last + 1
+            k = nxt[k]
+
+        def reach(k):
+            """Where the strip of a plain login name in run <k> starts, or None where it is kept."""
+            j, first_step = k - 1, True
+            while j >= 0:
+                pt = runs[j][1]
+                if plain.match(pt):
+                    j, first_step = j - 1, False
+                    continue
+                colon = ":" in pt if first_step else ":" in pt[:-1]
+                if not (colon or "/" in pt or "@" in pt):
+                    return None
+                while not lead(runs[j][1]) and j and plain.match(runs[j - 1][1][lead(runs[j - 1][1]):]):
+                    j -= 1
+                return runs[j][0] + lead(runs[j][1])
+            return None
+
+        end_p = len(text) if first is None else first
+        for k, (start, run) in enumerate(runs):
+            if start >= end_p and "://" not in run:
+                continue
+            seg = run.split("://", 1)[0]
+            at = seg.rfind("@")
+            if at < 0:
+                continue
+            ld = lead(seg[:at])
+            if not plain.match(seg[ld:at]):
+                strips.append((start + ld, start + at + 1))
+                continue
+            back = reach(k)
+            if back is not None:
+                strips.append((back, start + at + 1))
+
+        if cut and first is None:
+            if text.endswith(" ") or not runs:
+                keep_end = len(text)
+            else:
+                back = reach(len(runs) - 1)
+                keep_end = runs[-1][0] if back is None else min(back, runs[-1][0])
+        out, pos = [], 0
+        for a, b in sorted(strips):
+            if keep_end is not None and a >= keep_end:
+                break
+            if a > pos:
+                out.append(text[pos:a])
+            pos = max(pos, b)
+        stop = len(text) if keep_end is None else keep_end
+        if pos < stop:
+            out.append(text[pos:stop])
+        return "".join(out)
+
+    out = once(text, cut)
+    for _ in range(3):
+        again = once(out, False)
+        if again == out:
+            break
+        out = again
+    else:
+        out = out[out.rfind("@") + 1:]
+    return out + (note if cut else "")
+
+
+# The line a run prints where it finds origin's URL as an earlier release recorded it, user part and all
+# (session-hygiene §6's credential line, character for character; the selftest fails where they differ): <file> is the
+# file it was found in. run-folder.py and dev-workflows' run-state.py hold the same text.
+CREDENTIAL_LINE = ("Credential warning: an earlier release recorded origin's URL with its user part, which can be a "
+                   "credential, in <file>, and it may have been printed, committed and pushed: where it is a credential, "
+                   "rotate it, and remove it from the history of every repository it was pushed to.")
+
+
+def _redact_env_line(line):
+    """session-hygiene §7's Environment: line with its origin value as redact_url gives it -- the line an earlier
+    release printed named origin's URL whole -- every other character kept: the value between the last " (origin "
+    before the line's first "), REPOS_PATH=" and that mark, the text around it through redact_text. A line without both
+    marks comes back through redact_text, whole, failing closed."""
+    head, mark, tail = line.partition("), REPOS_PATH=")
+    path, origin, url = head.rpartition(" (origin ")
+    if not mark or not origin:
+        return redact_text(line)
+    return redact_text(path) + origin + redact_url(url) + mark + redact_text(tail)
+
+
+# The names a recorded origin is written under: a session file's specs_origin (session-hygiene §6) and a docs profile's
+# origin (docs-workflows' docs-profile-schema.md, source_repos[]), each as a key, ASCII case aside, with any bullet,
+# bold, quotes or spacing around it.
+_REDACT_KEYS = {"session": "specs_origin", "profile": "origin"}
+
+
+def _redact_lines(data, kind):
+    """<data>, a session file's or a docs profile's bytes (<kind> "session" or "profile"), with every value its key
+    names written over as redact_url gives it, every other byte kept: returns (the new bytes, whether a value
+    changed, whether a line naming the key still holds text redact_text strips once its values are set aside). A
+    session file's value runs to the line's end; a profile's is quoted, or runs to a , or } of a flow mapping, a #
+    after a space, or the line's end. Surrounding whitespace, and backticks, stay as they stood around the value."""
+    key = _REDACT_KEYS[kind]
+    at = re.compile(r"(?<![A-Za-z0-9_])(?:\*\*|__)?([\"']?)" + key + r"\1(?:\*\*|__)?[ \t]*:(?:\*\*|__)?[ \t]*",
+                    re.IGNORECASE)
+    lines, changed, left = data.split(b"\n"), False, False
+    for n, raw in enumerate(lines):
+        line = raw.decode("utf-8", "surrogateescape")
+        if key not in line.lower():
+            continue
+        out, rest, pos = [], [], 0
+        for m in at.finditer(line):
+            if m.start() < pos:
+                continue
+            v0 = m.end()
+            if kind == "profile" and line[v0:v0 + 1] in ("'", '"'):
+                close = line.find(line[v0], v0 + 1)
+                v1 = len(line) if close < 0 else close
+                v0 += 1
+            elif kind == "profile":
+                ends = [x for x in (line.find(",", v0), line.find("}", v0), line.find(" #", v0)) if x >= 0]
+                v1 = min(ends) if ends else len(line)
+            else:
+                v1 = len(line)
+            value = line[v0:v1]
+            core = value.strip().strip("`").strip()
+            c0 = value.find(core) if core else len(value)
+            fixed = redact_url(core) if core else core
+            changed = changed or fixed != core
+            out.append(line[pos:v0] + value[:c0] + fixed + value[c0 + len(core):])
+            rest.append(line[pos:m.end()])
+            pos = v1
+        out.append(line[pos:])
+        rest.append(line[pos:])
+        outside = " ".join(rest)
+        left = left or redact_text(outside) != outside
+        lines[n] = "".join(out).encode("utf-8", "surrogateescape")
+    return b"\n".join(lines), changed, left
+
+
+def _redact_file(path, kind):
+    """redact-url --session-file and --profile-file: <path> with every recorded origin written over redacted
+    (_redact_lines) -- in place, its mode kept -- and CREDENTIAL_LINE for <path> printed once, where a value changed
+    or a line naming the key still holds a user part; nothing printed where the file held none. The value it held is
+    never printed. NotRun where the file cannot be read or written, and, after the rewrite and the credential line,
+    where a line naming the key still holds text redact_text strips -- "could not be redacted", failing closed."""
+    what = "session file" if kind == "session" else "docs profile"
+    target = os.path.realpath(path)
+    try:
+        with open(target, "rb") as fh:
+            data = fh.read()
+    except OSError as e:
+        raise NotRun("the %s could not be read: %s: %s" % (what, path, e.strerror or e))
+    new, changed, left = _redact_lines(data, kind)
+    if changed:
+        try:
+            mode = os.stat(target).st_mode & 0o7777
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".redact-")
+            try:
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(new)
+                os.chmod(tmp, mode)
+                os.replace(tmp, target)
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+                raise
+        except OSError as e:
+            raise NotRun("the %s could not be written: %s: %s" % (what, path, e.strerror or e))
+    if changed or left:
+        sys.stdout.write(CREDENTIAL_LINE.replace("<file>", path) + "\n")
+        sys.stdout.flush()
+    if left:
+        raise NotRun("the %s could not be redacted: %s: a line naming %s still holds a user part this call does not "
+                     "rewrite" % (what, path, _REDACT_KEYS[kind]))
+    return 0
+
+
+def _undo_session_file(path):
+    """redact-url --session-file <path> --undo: where <path> is in a git work tree, HEAD holds it, and its bytes are
+    exactly what --session-file makes of HEAD's -- the redaction its only change -- write HEAD's bytes back, its mode
+    kept, so a run that stops leaves no modified file for specs-repo-git §3.3's G1; otherwise -- a file the run removed
+    included -- change nothing. Prints nothing; NotRun where the file is there and cannot be read or written."""
+    target = os.path.realpath(path)
+    if not os.path.lexists(target):
+        return 0
+    top = subprocess.run(["git", "-C", os.path.dirname(target), "rev-parse", "--show-toplevel"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if top.returncode != 0:
+        return 0
+    root = top.stdout.decode("utf-8", "surrogateescape").rstrip("\n")
+    rel = os.path.relpath(target, os.path.realpath(root))
+    head = subprocess.run(["git", "-C", root, "cat-file", "blob", "HEAD:" + rel.replace(os.sep, "/")],
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if head.returncode != 0:
+        return 0
+    try:
+        with open(target, "rb") as fh:
+            now = fh.read()
+    except OSError as e:
+        raise NotRun("the session file could not be read: %s: %s" % (path, e.strerror or e))
+    if now == head.stdout or now != _redact_lines(head.stdout, "session")[0]:
+        return 0
+    try:
+        mode = os.stat(target).st_mode & 0o7777
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".redact-")
+        try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(head.stdout)
+            os.chmod(tmp, mode)
+            os.replace(tmp, target)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+            raise
+    except OSError as e:
+        raise NotRun("the session file could not be written: %s: %s" % (path, e.strerror or e))
+    return 0
+
+
+def _record_env_line(command, started):
+    """redact-url --env-line-of: the Environment: line the start of <command>'s run recorded in its state record --
+    the record <started> names (specs_git_state.find), else <command>.json -- redacted (_redact_env_line); None where no
+    record holds one. NotRun where there is no session or <command> is not /<name>."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(command):
+        raise NotRun("usage: --env-line-of takes /<name>, got %s" % command)
+    session = state.session_id()
+    rec = state.find(session, command, started)[1] if started else state.load(session, command)
+    line = (rec or {}).get("env_line")
+    return _redact_env_line(line) if isinstance(line, str) and line else None
+
+
+def redact_url_cli(a):
+    """redact-url: stdin, one value with one trailing newline dropped, printed redacted (redact_url), or none where it
+    is empty -- exit 1, printing nothing, where the value still holds a line break, which no caller's URL does and
+    which puts a credential out of the rule's reach, so a caller's || printf unknown reads it; with --text, the whole of
+    stdin through redact_text, exit 0 whatever it holds; with --session-file, _redact_file over a session file, or,
+    with --undo too, _undo_session_file; with --profile-file, _redact_file over a docs profile; with --env-line-of,
+    _record_env_line, printed, exit 1 printing nothing where there is none. Bytes come back as they came."""
+    if a.undo and a.session_file is None:
+        raise NotRun("usage: --undo goes with --session-file")
+    if a.session_file is not None:
+        return _undo_session_file(a.session_file) if a.undo else _redact_file(a.session_file, "session")
+    if a.profile_file is not None:
+        return _redact_file(a.profile_file, "profile")
+    if a.env_line_of is not None:
+        line = _record_env_line(a.env_line_of, a.started)
+        if line is None:
+            return 1
+        sys.stdout.buffer.write((line + "\n").encode("utf-8", "surrogateescape"))
+        return 0
+    data = sys.stdin.buffer.read().decode("utf-8", "surrogateescape")
+    if a.text:
+        sys.stdout.buffer.write(redact_text(data).encode("utf-8", "surrogateescape"))
+        return 0
+    value = data[:-1] if data.endswith("\n") else data
+    if "\n" in value or "\r" in value:
+        print("specs-git: redact-url: the value holds a line break, so nothing is printed", file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(((redact_url(value) if value else "none") + "\n").encode("utf-8", "surrogateescape"))
+    return 0
+
+
+# session-hygiene §7's The line., character for character; the selftest fails where they differ. Its origin is what
+# redact-url prints of git remote get-url's output, so neither a credential in remote.origin.url nor one an insteadOf
+# injects is printed -- none where get-url prints nothing, unknown where the helper cannot run;
+# ${CLAUDE_PLUGIN_ROOT} is this plugin's root, which env_line sets.
 SH7_LINE = r'''printf 'Environment: SPECS_PATH=%s (origin %s), REPOS_PATH=%s\n' \
   "$(if [ -n "${SPECS_PATH-}" ]; then realpath -- "$SPECS_PATH" 2>/dev/null || printf '%s' "$SPECS_PATH"; else printf unset; fi)" \
-  "$(if [ -n "${SPECS_PATH-}" ]; then git -C "$SPECS_PATH" remote get-url origin 2>/dev/null || printf none; else printf none; fi)" \
+  "$(if [ -n "${SPECS_PATH-}" ]; then git -C "$SPECS_PATH" remote get-url origin 2>/dev/null | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" redact-url || printf unknown; else printf none; fi)" \
   "${REPOS_PATH-unset}"'''
 
 
 def env_line(specs):
     """session-hygiene §7's Environment: line, as its Bash call prints it in the run's own shell: SH7_LINE run by
-    bash with SPECS_PATH set to <specs>, or removed where <specs> is empty, and every other variable and the
-    working directory inherited. The line is returned without its newline."""
-    env = dict(os.environ)
+    bash with SPECS_PATH set to <specs>, or removed where <specs> is empty, CLAUDE_PLUGIN_ROOT set to this script's
+    plugin root, whatever the environment held, and every other variable and the working directory inherited. The
+    line is returned without its newline."""
+    env = dict(os.environ, CLAUDE_PLUGIN_ROOT=os.path.dirname(HERE))
     if specs:
         env["SPECS_PATH"] = specs
     else:
@@ -366,6 +1052,17 @@ RESERVED = re.compile(r"\A(?:brd|grounding|interview|dev-workflows|design|attach
                       r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)\Z")
 FOLDER_KINDS = {"brd": "BRD", "prd": "PRD", "epic": "EPIC"}
 _FIELD = re.compile(r"^(key|kind):\s*(.+?)\s*$")
+_KEY = re.compile(r"[A-Z][A-Z0-9_]*(-[0-9]+)+")  # addressing §1's grammar
+
+
+def _in_class(name):
+    """addressing §2's class of a folder's name, on <name>'s bytes read as UTF-8."""
+    try:
+        n = os.fsencode(name).decode("utf-8")
+    except UnicodeError:
+        return False
+    return n != "" and ".." not in n and (n[0] == "_" or n[0].isalnum()) and all(
+        c.isalnum() or c in "._@+-" or unicodedata.category(c).startswith("M") for c in n)
 
 
 def _frontmatter(path):
@@ -400,12 +1097,14 @@ def _names(directory):
 
 
 def _carrier(folder):
-    """addressing §4's carrier of <folder>: (kind, key) off the first of its top-level files, in byte-wise order,
-    whose frontmatter holds key: and a kind: of brd, prd or epic, else off brd/brd-inventory.md; None where none."""
-    candidates = [os.path.join(folder, n) for n in _names(folder) if os.path.isfile(os.path.join(folder, n))]
+    """addressing §4's carrier of <folder>: (kind, key) off the first of its top-level files named in §2's class, in
+    byte-wise order, whose frontmatter holds a key: §1's grammar holds and a kind: of brd, prd or epic, else off
+    brd/brd-inventory.md; None where none."""
+    candidates = [os.path.join(folder, n) for n in _names(folder)
+                  if _in_class(n) and os.path.isfile(os.path.join(folder, n))]
     for path in candidates + [os.path.join(folder, "brd", "brd-inventory.md")]:
         fm = _frontmatter(path)
-        if fm.get("key") and fm.get("kind") in FOLDER_KINDS:
+        if _KEY.fullmatch(fm.get("key", "")) and fm.get("kind") in FOLDER_KINDS:
             return fm["kind"], fm["key"]
     return None
 
@@ -602,9 +1301,11 @@ START_TIMEOUT_MS = 600000  # the Bash call the skill runs start and end in
 
 def _first_line(r, error=False):
     """The first non-empty line of a git call's stderr, else of its stdout; else how it exited. With <error>, the first
-    that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error."""
+    that opens fatal: or error: where one does, so a pull's or a push's progress lines never stand for its error. Each
+    stream is redacted whole (redact_text) before it is split into lines: an older git, or a transport helper, can quote
+    origin's URL whole, and a credential a line break splits is stripped only across the break."""
     found = [line.strip() for stream in (r.stderr, r.stdout)
-             for line in (stream or b"").decode("utf-8", "replace").splitlines() if line.strip()]
+             for line in redact_text((stream or b"").decode("utf-8", "replace")).splitlines() if line.strip()]
     if error:
         found = [line for line in found if line.startswith(("fatal:", "error:"))] or found
     return found[0] if found else "git exited %d" % r.returncode
@@ -634,6 +1335,37 @@ def _today():
     return time.strftime("%Y-%m-%d", time.gmtime())
 
 
+def _session_files_day(specs):
+    """specs-repo-git §6's *The remedy names a free branch*: the <YYYY-MM-DD> of the refused rows'
+    session-files-<YYYY-MM-DD> -- today's UTC date where neither refs/heads/ nor refs/remotes/origin/ holds that name,
+    else <date>-<m>, <m> the lowest from 2 that neither holds. branch refuses a name taken, and its && then stops the
+    chain before the reset, so a taken name would leave the commits on no branch of their own."""
+    day = name = _today()
+    m = 2
+    while any(sb.git(specs, "show-ref", "--verify", "--quiet", ref + "session-files-" + name, check=False).returncode == 0
+              for ref in ("refs/heads/", "refs/remotes/origin/")):
+        name, m = "%s-%d" % (day, m), m + 1
+    return name
+
+
+def _refused_elsewhere(specs, branch):
+    """specs-repo-git §6's *Where another worktree has the branch*: the worktree the refused rows' remedy resets
+    <branch> in -- the first worktree list --porcelain -z names with refs/heads/<branch> checked out, where the checkout
+    at <specs> is not one of them -- else None, and the remedy switches to <branch> in <specs> itself. git refuses to
+    switch to a branch another worktree has checked out, so a switch there would stop the line with no way to finish.
+    None too where git cannot list the worktrees or name <specs>' top level."""
+    if not specs or not branch:
+        return None
+    try:
+        where = sb.checked_out_at(specs, branch)
+        top = os.path.realpath(sb.text(sb.git(specs, "rev-parse", "--show-toplevel")))
+    except NotRun:
+        return None
+    if not where or any(os.path.realpath(w) == top for w in where):
+        return None
+    return where[0]
+
+
 def _swap(text, old, new):
     """<text> with its one <old> replaced by <new>: how a renderer puts a template's variant in (specs_git_lines'
     comments name each); ValueError where <old> is not there, so a reworded template never renders unchanged."""
@@ -642,13 +1374,14 @@ def _swap(text, old, new):
     return text.replace(old, new)
 
 
-def resolve_default(root, fetch):
+def resolve_default(root, fetch, fetched=None):
     """specs-repo-git §3.2: the default branch's name, the ref that represents it, and whether a fetch freshened it.
     The name is the one origin/HEAD names, where origin/<name> resolves and the name is in the safe class
     (safe_branch); else main, then master, where either is a local or an origin branch; else the branch HEAD stands
     on (None on a detached HEAD, or on a branch outside the class: _head_branch). <default-ref> is
     origin/<default> where `remote get-url origin` prints a URL, else refs/heads/<default>. With <fetch>, where that
-    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails."""
+    remote exists, origin's <default> is fetched, capped at 60 s; offline where the fetch fails. Where <fetched> is a
+    list, the fetch's CompletedProcess is appended to it, so start can read its stderr (_fetch, the host-key line)."""
     named = _origin_head(root)
     name = named if safe_branch(named) else None
     for candidate in ("main", "master"):
@@ -661,7 +1394,10 @@ def resolve_default(root, fetch):
     ref = None if name is None else ("origin/" + name if remote == "origin" else "refs/heads/" + name)
     offline = False
     if fetch and remote == "origin" and name is not None:
-        offline = sb.git_bounded(root, CAP, "fetch", "origin", name).returncode != 0
+        done = sb.git_bounded(root, CAP, "fetch", "origin", name)
+        offline = done.returncode != 0
+        if fetched is not None:
+            fetched.append(done)
     return {"default": name, "default_ref": ref, "remote": remote, "offline": offline}
 
 
@@ -922,12 +1658,16 @@ def session_subject(key, command):
 
 def commit_session_files(root, message, on_write=None, on_staged=None, exclude=()):
     """specs-repo-git §2.1 steps 1-3 and §4 step 4: stage the ARTIFACT paths status() lists, less <exclude> (the held
-    files §3.4's flush and §4 step 2 leave out: _held_unchanged), then commit, by pathspec,
+    files §3.4's flush and §4 step 2 leave out: _held_unchanged), with update-index --add --remove --replace, which
+    takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder become
+    a file and a file become a folder, then commit, by pathspec,
     those git still lists as staged, and bring the index back in step with the new HEAD where a pre-commit hook
     changed what the commit carries, leaving a change somebody else had staged as they staged it. locked where
     index.lock exists, tested before staging; failed where git or a hook refuses (error: the first line of git's error
     or the hook's output). paths: what the commit carries; hook_paths: those of them its pathspecs did not name.
-    <on_write> is called just before `git add`, the call's first write; <on_staged>, just before `git commit`, with
+    in-progress, naming the marker or unmerged path as error, where a rebase, merge, cherry-pick or revert, or an
+    unresolved conflict, stands (_g1_in_progress), tested before staging, so nothing is staged or committed in it.
+    <on_write> is called just before `git update-index`, the call's first write; <on_staged>, just before `git commit`, with
     {path: the blob the index holds for it, or None for a staged removal} over the paths the commit is about to name."""
     out = {"status": "nothing", "sha": None, "paths": [], "hook_paths": [], "error": None}
     lock = os.path.join(root, sb.text(sb.git(root, "rev-parse", "--git-path", "index.lock")))
@@ -937,12 +1677,16 @@ def commit_session_files(root, message, on_write=None, on_staged=None, exclude=(
     paths = [p for p in status(root)["artifact"] if p not in left_out]
     if not paths:
         return out
+    held = _g1_in_progress(root)  # a merge's commit would carry what this stages, and a revert would be committed through
+    if held:
+        return dict(out, status="in-progress", error=held)
     if on_write:
         on_write()
-    r = sb.git(root, "add", "-A", "--", *_literal(paths), check=False)
+    r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *paths, check=False)  # literal paths
     if r.returncode != 0:
         return dict(out, status="locked") if os.path.lexists(lock) else dict(out, status="failed", error=_first_line(r))
-    listed = sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--", *_literal(paths)))
+    listed = [p for p in sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--",
+                                            *_literal(paths))) if not _folder(root, p)]
     if not listed:
         return out
     before = sb.nul_list(sb.git(root, "diff", "--cached", "--name-only", "-z", "--no-renames"))
@@ -1080,7 +1824,8 @@ def _remote_refusal(summary):
 
 def _row_line(lines, row, f):
     """specs-repo-git §6's line for <row>, from the facts <f>: sha7, files, branch, default and specs (<SPECS_PATH> as
-    the run holds it), and as the row needs them -- remote; record, record_kind (file, config, or None for a refusal
+    the run holds it, and the checkout the refused rows' remedy reads its free session-files branch and its worktrees
+    in), and as the row needs them -- remote; record, record_kind (file, config, or None for a refusal
     step 6 could not record), record_error and date; reason; error (Commit failed, and session-not-run's stderr line);
     scope (push_check's), subject (its failed commit's) and hook (the paths a pre-commit hook added to this run's own
     commit, naming the hook variant). In session-branch mode (§8): session_branch, where <branch> is the session
@@ -1102,6 +1847,8 @@ def _row_line(lines, row, f):
         v["<reason>"] = f.get("reason")
     elif row == "commit-failed":
         v["<the first line of git's error or the hook's output>"] = f.get("error")
+    elif row == "in-progress":  # the marker or unmerged path commit_session_files names as its error
+        v["<path>"] = f.get("error")
     elif row == "session-not-run":
         v["<the first line of its stderr>"] = f.get("error")
     elif row == "pushed-session":
@@ -1126,6 +1873,15 @@ def _row_line(lines, row, f):
                 t, v["<identity>"] = t[:t.index("to land the commits")] + remedy, f.get("identity")
             if f.get("record_kind") == "config" and 'rm "<record>"' in t:
                 t = _swap(t, 'rm "<record>"', T["app.record-unset"]).replace("<record>", T["app.record-key"])
+        here = 'git -C "<SPECS_PATH>" switch <branch>'
+        if here in t:  # its last steps run in the worktree that has <branch> checked out, where that is another one
+            elsewhere = _refused_elsewhere(f.get("specs"), f.get("branch"))
+            if elsewhere is not None:
+                end = "not the whole line again"
+                i, j = t.index(here), t.index(end) + len(end)
+                t, v["<path>"] = t[:i] + T["remedy.refused.elsewhere"] + t[j:], lines.shell_path(elsewhere)
+        if "session-files-<YYYY-MM-DD>" in t:  # the remedy's own branch: the lowest free name, read before it prints
+            v["<YYYY-MM-DD>"] = _session_files_day(f.get("specs"))
     elif row == "scope":
         failed = f["scope"]["failed"]
         if failed["reason"] == "branch-path":  # §8.4: the session branch's whole change names <path>
@@ -1165,8 +1921,10 @@ def _appends(lines, f):
         out += _conflict_clause(lines, "app.session.conflict-origin", "origin/" + branch, sync, v)
         if sync.get("error"):
             out += lines.fill("app.session.sync-error", dict(v, **{"<sync.error>": " ".join(str(sync["error"]).split())}))
+        word = lines.placeholder("app.session.unsettled", "<session/")  # the show's operand, pasted as one shell word
         for path in f.get("unsettled") or []:
-            out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path}))
+            out += lines.fill("app.session.unsettled", dict(v, **{"<path>": path, word: lines.shell_path(
+                "%s:%s" % (branch, path))}))
         if f.get("unsettled"):
             out += T["app.session.unsettled.close"]
         if f.get("stranded"):
@@ -1203,25 +1961,35 @@ def _mode_on_facts(specs, mode, branch, default):
 
 
 def _specs_half(line):
-    """The SPECS_PATH half of session-hygiene §7's Environment: line: SPECS_PATH's real path and its origin."""
-    return line.partition("), REPOS_PATH=")[0]
+    """The SPECS_PATH half of session-hygiene §7's Environment: line: SPECS_PATH's real path and its origin, the origin
+    redacted (_redact_env_line) -- so a line an earlier release recorded, naming origin's URL whole, compares equal to
+    the one this release prints of the same origin, and two lines compare by their redacted forms alone."""
+    return _redact_env_line(line).partition("), REPOS_PATH=")[0]
 
 
 def _values(line):
-    """An Environment: line's values, as env.changed names them: the line without its label."""
+    """An Environment: line's values, as env.changed names them: the line without its label, its origin redacted
+    (_redact_env_line), so the notice never names a credential a recorded line held."""
+    line = _redact_env_line(line)
     return line[len("Environment: "):] if line.startswith("Environment: ") else line
 
 
 def _g0_block(lines, specs, default):
-    """specs-repo-git §5's G0 block for the checkout at <specs>: its HEAD's sha7, today's date for the rescue branch,
+    """specs-repo-git §5's G0 block for the checkout at <specs>: its HEAD's sha7, the lowest free rescue branch name,
     and the default branch to rejoin -- where there is none, the first local branch in the safe class; where there is
     neither, the If ignored part names none (g0.if_ignored.no-rejoin). Where HEAD is on a branch, which G0 holds only for
     a name outside §3.2's safe class (_head_branch), its Found, Not done and If ignored parts are the g0.unsafe ones,
     which name no branch."""
     sha = sb.text(sb.git(specs, "rev-parse", "HEAD"))
-    heads = sb.text(sb.git(specs, "for-each-ref", "--format=%(refname:short)", "refs/heads")).splitlines()
+    # lstrip=2, never :short -- which prints heads/<name> where a tag shares the name: the branch's own name
+    heads = sb.text(sb.git(specs, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")).splitlines()
     rejoin = default or next((b for b in heads if safe_branch(b)), None)
-    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": _today(), "<branch>": rejoin or ""}
+    # the Fix's rescue/<YYYY-MM-DD>, else the lowest free rescue/<YYYY-MM-DD>-<m> from 2: switch -c refuses a name taken
+    day = rescue = _today()
+    m = 2
+    while sb.git(specs, "show-ref", "--verify", "--quiet", "refs/heads/rescue/" + rescue, check=False).returncode == 0:
+        rescue, m = "%s-%d" % (day, m), m + 1
+    values = {"<SPECS_PATH>": specs, "<sha7>": sha[:7], "<YYYY-MM-DD>": rescue, "<branch>": rejoin or ""}
     block = lines.fill("g0", values)
     unsafe = sb.git(specs, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0
     if unsafe:
@@ -1295,7 +2063,7 @@ def _landed_session(root, rec):
 
 def _end_result(**kw):
     out = {"print": [], "line": None, "row": None, "sha7": None, "files": None, "branch": None, "pushed": False,
-           "next": None, "record": None, "error": None}
+           "next": None, "record": None, "error": None, "tail_missing": []}
     out.update(kw)
     return out
 
@@ -1338,9 +2106,18 @@ def _resume_next(command, args, budget=None, started=None):
 def _stop(run, row, printed, line):
     """An outcome of §4 step 1 -- superseded, misrooted, blocked or silent: what it prints, the record removed. A blocked row's
     <line> already carries §6's declined append where it takes one (_declined, _declined_checked); the misrooted row
-    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints nothing."""
+    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints nothing.
+    A line run["pre"] holds by then -- a --declined-from file end could not read -- comes first, save on the silent
+    no-op, which prints none of them; the end.tail-missing lines run["tail_pre"] holds (end --profile, specs-repo-git
+    §6) come after them and print on every outcome, the silent no-op's too, which then prints them alone."""
     _remove(run)
+    printed = _pre(run) + list(printed) if printed else list(run.get("tail_pre") or [])
     return _end_result(print=printed, line=line, row=row, record=run["record"])
+
+
+def _pre(run):
+    """The lines a run prints before its outcome line: run["pre"], then the end.tail-missing lines run["tail_pre"] holds."""
+    return list(run.get("pre") or []) + list(run.get("tail_pre") or [])
 
 
 def _put(run, rec):
@@ -1392,7 +2169,7 @@ def finish_end(run, row, line, view, commit=None, branch=None, pushed=False, hoo
     session, command, record, and pre (lines printed before the outcome line)."""
     lines = run["lines"]
     line += _declined(run, view)
-    printed = list(run.get("pre") or []) + [line]
+    printed = _pre(run) + [line]
     if view["guard_block"]:
         printed.append(view["guard_block"])
     swept = [p for p in hook if p in set(view["guard_paths"]) | set(view["declined"])]
@@ -1420,7 +2197,7 @@ def _end_view(lines, rec, view, default, specs, stay, committed):
         return view
     return dict(view, guard_block=_make_default_fix(lines, top, default, rec.get("default_ref"), _g1_landing(
         lines, view["guard_block"], (stay or {}).get("branch"), default, top, view["guard_paths"], stay,
-        rec.get("midrun"), committed)))
+        rec.get("midrun"), committed, rec.get("guard_in_progress"))))
 
 
 def _land_clause(lines, refused, default, onto=None):
@@ -1497,7 +2274,7 @@ def _push_step(run, rec, commit, default, view):
             rec["stage"] = "end-replay"
             _mark_held_shown(run, rec)
             _put(run, rec)
-            return _end_result(print=list(run.get("pre") or []), sha7=commit["sha7"], files=commit["files"], branch=branch,
+            return _end_result(print=_pre(run), sha7=commit["sha7"], files=commit["files"], branch=branch,
                                next=_replay_next(specs, run["command"], branch, check["set_upstream"],
                                                  started=run.get("started")),
                                record=run["record"])
@@ -1537,7 +2314,8 @@ def _record_at(state, session, command, started):
 
 
 def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=False, misrooted_notice=None,
-        session_branch_created=None, declined=(), resume=False, started=None, superseded=False):
+        session_branch_created=None, declined=(), resume=False, started=None, superseded=False, declined_unread=(),
+        profile=None):
     """specs-repo-git §4's commit-artifacts for the run of this session and <command>, steps 1-7, on <specs>
     (SPECS_PATH as set, "" meaning unset). <misrooted_notice>: the lines of a notice that set misrooted outside the
     script (--misrooted-stdin), [] for none. <declined>: paths a declined call could not record. <started>: the run's
@@ -1545,12 +2323,20 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     stamp that names no record names the run's own derived path (P35); without it, <command>.json -- save on a
     --no-preflight end that finds there a record a start of the script made, which saves and removes at a derived path
     under a stamp of its own instead, that stamp then its --started (P37). A failure before the
-    run's first write -- the catch-up's pull, else `git add`, or, before §4 step 1's landing, the record's save --
+    run's first write -- the catch-up's pull, else `git update-index`, or, before §4 step 1's landing, the record's save --
     raises, so the caller exits 2 with nothing done; after it, an exception (a signal sb.git_bounded turns into NotRun
     among them) returns error set and the end.stopped line, and the record stays for --resume: a later start replaces
     it, --no-preflight ignores it, and prune removes it after 7 days. <superseded> (--superseded): the run's state
     belongs to another session, which holds this repository's tree -- the end writes nothing in it, removes the run's
-    record (restoring one its start parked, by reads alone) and prints the superseded row (specs-repo-git §4 step 1)."""
+    record (restoring one its start parked, by reads alone) and prints the superseded row (specs-repo-git §4 step 1).
+    <profile> (--profile): the stop's tail profile, a key of specs_git_tail.PROFILES (an unknown one is a usage error,
+    before any write; the tail module is loaded only where --profile is given). Save on an end with <no_preflight> or
+    <superseded>, or without the <started> of a start the script made, which checks no profile and says nothing about
+    it (specs-repo-git §6), end prints before its outcome line one end.tail-missing line for each member
+    specs_git_tail.missing names -- a member the profile runs, that SCRIPTED lists for <command> and that the record's
+    tail holds no call for -- in the profile's order, on every outcome that prints a line (the silent no-op prints
+    them alone, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
+    lists them, [] where nothing was checked."""
     state, lines = _flow()
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
@@ -1558,17 +2344,25 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
         raise NotRun("usage: --commit-key %s does not match addressing §1's key grammar" % commit_key)
     if session_branch_created is not None and not SHA_RE.fullmatch(session_branch_created):
         raise NotRun("usage: --session-branch-created takes a commit's short sha, got %s" % session_branch_created)
+    if profile is not None:  # the tail module is loaded only where --profile is given, so a copy without it runs every primitive
+        tail = _load_module("specs_git_tail")
+        if profile not in tail.PROFILES:  # never the value: a usage line is printed unredacted (tail._got)
+            raise NotRun("usage: --profile takes one of %s, got %s" % (", ".join(tail.PROFILES), tail._got(profile)))
     session = state.session_id()
     run = {"state": state, "lines": lines, "specs": specs, "session": session, "command": command, "record": None,
-           "wrote": False, "pre": [], "commit": None, "started": started,
+           "wrote": False, "pre": [], "commit": None, "started": started, "profile": profile, "tail_missing": [],
+           "tail_pre": [],
            "record_path": _record_at(state, session, command, started)}
+    # a --declined-from file that cannot be read is named, fill escaping its path, and the end goes on
+    for f, why in declined_unread:
+        run["pre"].append(lines.fill("end.declined-unreadable", {"<file>": f, "<reason>": why}))
     if superseded:  # §4 step 1: the tree is another session's now -- nothing written in it, the record removed
         run["record"] = "missing" if state.load(session, command, at=run["record_path"]) is None else "found"
         line = lines.T["row.superseded"]
         return _stop(run, "superseded", [line], line)
     try:
-        return _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created,
-                    list(declined), resume)
+        return dict(_end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created,
+                         list(declined), resume), tail_missing=run["tail_missing"])
     except Exception as e:
         if not run["wrote"]:
             raise
@@ -1583,9 +2377,9 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
         except Exception:
             pass
         block = (run.get("view") or {}).get("guard_block")  # §6: a G1 or G2 block follows the outcome line, this one too
-        return _end_result(print=list(run["pre"]) + [line] + ([block] if block else []), line=line,
+        return _end_result(print=_pre(run) + [line] + ([block] if block else []), line=line,
                            sha7=commit.get("sha7"), files=commit.get("files"), branch=commit.get("branch"),
-                           record=run["record"], error=error)
+                           record=run["record"], error=error, tail_missing=run["tail_missing"])
 
 
 def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, session_branch_created, declined, resume):
@@ -1599,6 +2393,11 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     if apart:
         stamp = time.strftime(state.STAMP, time.gmtime())
         run["record_path"], run["started"] = state.stamped(session, command, stamp), stamp
+    if (run["profile"] is not None and run["started"] and not no_preflight and rec is not None
+            and rec.get("started_by_script")):  # the stop's tail profile (§6): the members the run made no call for
+        for member in _load_module("specs_git_tail").missing(rec, command, run["profile"]):
+            run["tail_missing"].append(member)
+            run["tail_pre"].append(lines.fill("end.tail-missing", {"<member>": member, "<profile>": run["profile"]}))
     if resume and not apart and rec is not None and rec.get("end_commit") and state.saved_within(rec):
         pending = rec["end_commit"]
         landing = pending.get("landing")
@@ -1664,13 +2463,14 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     view = run["view"] = _view(keep, declined)
 
     # Step 1: the flags, in order, the first that holds deciding; a flag's outcome comes before the gate's.
+    # A notice is printed redacted (redact_text): one handed on stdin, or recorded, can quote origin's URL whole.
     flag, notice = None, []
     if found and rec.get("specs_git") == "blocked":
         flag = "blocked"
     elif found and rec.get("specs_git") == "misrooted":
-        flag, notice = "misrooted", list(rec.get("misrooted_notice") or [])
+        flag, notice = "misrooted", [redact_text(n) for n in rec.get("misrooted_notice") or []]
     if flag is None and misrooted_notice is not None:
-        flag, notice = "misrooted", list(misrooted_notice)
+        flag, notice = "misrooted", [redact_text(n) for n in misrooted_notice]
     if flag is None and found and rec.get("env_line"):  # D4: the SPECS_PATH half of the line the run's start printed
         now = env_line(specs)
         if _specs_half(now) != _specs_half(rec["env_line"]):
@@ -1806,7 +2606,8 @@ def _end(run, commit_key, register_rebuild, no_preflight, misrooted_notice, sess
     exclude, changed = _end_held(specs, branch, d["default"], boundary)
     c = commit_session_files(specs, message, on_write=boundary, on_staged=about_to_commit, exclude=exclude)
     if c["status"] != "committed":
-        row = {"nothing": "nothing", "locked": "locked", "failed": "commit-failed"}[c["status"]]
+        row = {"nothing": "nothing", "locked": "locked", "failed": "commit-failed", "in-progress": "in-progress"}[
+            c["status"]]
         line = _row_line(lines, row, {"error": c["error"]}) + _appends(lines, _append_facts(specs, saved, branch))
         return finish_end(run, row, line, run["view"], branch=branch)
     commit = {"sha7": c["sha"][:7], "files": len(c["paths"]), "branch": branch, "paths": c["paths"],
@@ -1841,7 +2642,7 @@ def _midrun_kept(run, opened, branch, clause, view, facts, remove=True):
     if remove:
         return finish_end(run, "midrun-kept", line, view, branch=branch)
     line += _declined(run, view)
-    printed = list(run["pre"]) + [line] + ([view["guard_block"]] if view.get("guard_block") else [])
+    printed = _pre(run) + [line] + ([view["guard_block"]] if view.get("guard_block") else [])
     return _end_result(print=printed, line=line, row="midrun-kept", branch=branch, record=run["record"])
 
 
@@ -2327,9 +3128,9 @@ def _replay_line(lines, cls, result, f):
             t = t[:t.index("; " + remedy)]
         else:
             new = remedy
-            if cls["reason"] == "checked-out":  # run in that worktree, no switch
+            if cls["reason"] == "checked-out":  # run in that worktree, no switch; its path pasted as shell words
                 new = T["remedy.checked-out"]
-                v["<path>"] = refused["path"]
+                v["<path>"] = lines.shell_path(refused["path"])
             elif f.get("standing") != f["branch"]:
                 new = T["remedy.not-standing"]
                 v["<the branch the run stands on>"] = f.get("standing")
@@ -2564,14 +3365,80 @@ def _advance(run, stage):
     _save(run)
 
 
-def _g1_block(lines, specs, paths):
-    """specs-repo-git §5's G1 block for the OTHER <paths>: <path list> comma-separated on the Found line, shell-quoted
-    and space-separated on the Fix line, where it is pasted into a command."""
-    return lines.fill("g1", {"<SPECS_PATH>": specs, "<N>": len(paths),
-                             "<path list>": [", ".join(paths), " ".join(shlex.quote(p) for p in paths)]})
+def _g1_fix_lists(specs, paths):
+    """specs-repo-git §5's lists for G1's Fix line over the OTHER <paths>, in their order: (staged, committed, embedded).
+    embedded: each path status lists as a directory (?? <dir>/), which --untracked-files=all does only for a repository
+    of its own inside the specs repository -- staged and committed by no part of the line, since a commit would record
+    only a link to its commit. staged, for update-index: the rest, save a path the working tree holds as a folder and
+    the index does not hold, which update-index refuses and which holds nothing of its own to stage. committed: those
+    of them the working tree holds as a file, or holds nothing at and HEAD holds, so the commit's every pathspec matches
+    what the index or HEAD knows once update-index has run, and names no folder, which the commit would try to read as a
+    repository: a path neither holds -- the new name of a rename since deleted (RD), a staged file since deleted (AD) --
+    is left out, and so is a file that became a folder, whose removal the commit carries with the files under it. Where
+    HEAD or the index cannot be listed (no repository, say), every path but an embedded one is staged and committed."""
+    embedded = [p for p in paths if p.endswith("/")]
+    rest = [p for p in paths if not p.endswith("/")]
+    if not os.path.isdir(specs):
+        return rest, list(rest), embedded
+    head = sb.git(specs, "ls-tree", "-r", "-z", "--name-only", "HEAD", check=False)
+    index = sb.git(specs, "ls-files", "-z", check=False)
+    if head.returncode != 0 or index.returncode != 0:
+        return rest, list(rest), embedded
+    in_head = set(head.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    in_index = set(index.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    staged, committed = [], []
+    for p in rest:
+        full = os.path.join(os.fsencode(specs), os.fsencode(p))
+        folder = _folder(specs, p)
+        if not folder or p in in_index:
+            staged.append(p)
+        if not folder and (os.path.lexists(full) or p in in_head):
+            committed.append(p)
+    return staged, committed, embedded
 
 
-def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, committed=None):
+def _g1_block(lines, specs, paths, in_progress=None):
+    """specs-repo-git §5's G1 block for the OTHER <paths>: <path list> on the Found line each path escaped as shown_path
+    writes it, comma-separated (shown_list); on the Fix line's update-index each path _g1_fix_lists stages, as it
+    stands, shell-quoted (shell_paths), and on its commit each it commits as a :(literal) pathspec (pathspecs), a path
+    that is not a printable value in $'…' quoting. Where none is left to commit, the Fix is g1.index-only.fix; where
+    none is left to stage, every path a repository of its own, g1.by-hand.fix; where any is one, the Found is
+    g1.embedded.found, naming it. Where <in_progress> names a merge's, cherry-pick's or revert's marker, or an unmerged
+    path (session-branch.py's _in_progress), its Found, Not done, Fix and If ignored are the g1.in-progress.* texts, each
+    on its one line: git commits no paths of the user's choosing during one, so the block gives no commit."""
+    shown = lines.shown_list(paths)
+    staged, committed, embedded = _g1_fix_lists(specs, paths)
+    v = {"<SPECS_PATH>": specs, "<N>": len(paths)}
+    block = lines.fill("g1", dict(v, **{"<path list>": [shown, lines.shell_paths(staged), lines.pathspecs(committed)]}))
+    if in_progress:
+        block = _block_part(block, "Found:", lines.fill("g1.in-progress.found", dict(
+            v, **{"<path list>": shown, "<path>": in_progress})))
+        block = _block_part(block, "Not done:", lines.T["g1.in-progress.not_done"])
+        block = _block_part(block, "Fix:", lines.fill("g1.in-progress.fix", v))
+        return _block_part(block, "If ignored:", lines.T["g1.in-progress.if_ignored"])
+    if embedded:
+        block = _block_part(block, "Found:", lines.fill("g1.embedded.found", dict(
+            v, **{"<path list>": shown, "<path>": embedded})))
+    if not staged:
+        block = _block_part(block, "Fix:", lines.fill("g1.by-hand.fix", v))
+    elif not committed:
+        block = _block_part(block, "Fix:", lines.fill("g1.index-only.fix", dict(
+            v, **{"<path list>": lines.shell_paths(staged)})))
+    return block
+
+
+def _g1_in_progress(specs):
+    """The path session-branch.py's _in_progress names where a merge, cherry-pick or revert, a rebase, or an unmerged
+    index stands in the checkout at <specs> (specs-repo-git §5's in-progress form of G1); None where none does, where
+    only an index.lock stands, or where the test cannot run."""
+    try:
+        got = sb._in_progress(specs)
+    except Exception:  # a test that cannot run leaves G1 in its form with a commit, as before the test existed
+        return None
+    return got["path"] if got and got.get("reason") == "in-progress" else None
+
+
+def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, committed=None, in_progress=None):
     """specs-repo-git §5's form of G1's plain <block> -- as rendered for <specs> and the OTHER <paths> -- on a branch
     the run would have left, or under a run typed mid-run, each part replaced unwrapped on its one line, its Found line
     its own. Where <midrun> (the record's: the open run) is set, the mid-run form, whatever the stay's kind and flag
@@ -2586,10 +3453,14 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
     Not done is g1.landing.not_done.unlanded with a stay and g1.not_done.uncommitted without one, the mid-run form's
     included; with neither a stay nor a run typed mid-run, the If ignored is g1.if_ignored.uncommitted too (the
     not-committed form), and otherwise the Fix and If ignored are as they are; where True with a stay, the Not done is
-    g1.landing.not_done.landed, which says the artifacts were committed and leaves the commit to the outcome line."""
+    g1.landing.not_done.landed, which says the artifacts were committed and leaves the commit to the outcome line.
+    <in_progress>, the record's guard_in_progress: the plain block holds G1's in-progress Found and Fix, and the merged
+    form keeps that Fix, which gives no switch and no commit; so it keeps the plain block's Fix where _g1_fix_lists
+    leaves nothing to commit (g1.index-only.fix, g1.by-hand.fix), which commits on no branch."""
     kind = lines.placeholder("g1.landing.not_done", "<which no key")
+    staged, to_commit, _ = _g1_fix_lists(specs, paths)
     v = {"<branch>": branch, "<default>": default, "<SPECS_PATH>": specs,
-         "<path list>": " ".join(shlex.quote(p) for p in paths)}
+         "<path list>": [lines.shell_paths(staged), lines.pathspecs(to_commit)]}
     landing = {False: "g1.landing.not_done.unlanded", True: "g1.landing.not_done.landed"}.get(committed,
                                                                                           "g1.landing.not_done")
     if midrun:
@@ -2608,7 +3479,8 @@ def _g1_landing(lines, block, branch, default, specs, paths, stay, midrun, commi
     v["<command>"] = stay.get("command")
     block = _block_part(block, "Not done:", lines.fill(landing, dict(v, **{kind: STAY_KINDS.index(stay["kind"])})))
     if stay.get("merged"):
-        block = _block_part(block, "Fix:", lines.fill("g1.merged.fix", v))
+        if not in_progress and to_commit:
+            block = _block_part(block, "Fix:", lines.fill("g1.merged.fix", v))
         return _block_part(block, "If ignored:", lines.fill("g1.merged.if_ignored", v))
     return _block_part(block, "If ignored:", lines.T["g1.landing.if_ignored"])
 
@@ -3166,8 +4038,26 @@ def _b4(run, branch):
           + (lines.fill("pre.b4.count", {"<N>": n}) if n else ""))
 
 
+def _host_key_line(run):
+    """specs-repo-git §3.2's host-key line, once in the run: pre.host-key naming origin's host and port as
+    keyscan_target gives them, and <known-hosts name>, the name known_hosts holds the host's key under -- the host,
+    or "[<host>]:<port>" where a port is named, double-quoted for the shell since [ is a pattern character there,
+    and since the line single-quotes each command it names -- or pre.host-key.unnamed where it names none."""
+    url = sb.git(run["specs"], "remote", "get-url", "origin", check=False)
+    target = keyscan_target(sb.text(url) if url.returncode == 0 else None)
+    if target["host"]:
+        host, port = target["host"], target["port"]
+        _once(run, "pre.host-key", "pre.host-key", {
+            "<host>": host, "<port>": None if port is None else str(port),
+            "<known-hosts name>": host if port is None else '"[%s]:%d"' % (host, port)})
+    else:
+        _once(run, "pre.host-key", "pre.host-key.unnamed", {})
+
+
 def _fetch(run):
-    """Stage fetch, specs-repo-git §3.2: the default branch's name and ref, and the fetch that freshens it; the mode
+    """Stage fetch, specs-repo-git §3.2: the default branch's name and ref, and the fetch that freshens it -- a fetch
+    that fails host-key verification printing pre.host-key once in the run, or pre.host-key.unnamed where
+    keyscan_target names no host; the mode
     (§8.1, never under misrooted), with the session branch where it is on -- null with no identity -- and the second
     fetch, of the session branch alone, best-effort and silent where it fails; and, on a --rerun, §3.5's switch back to
     the branch the earlier start's B4 left, where a key of the new set names it, the commit key among them (_run_keys,
@@ -3182,7 +4072,10 @@ def _fetch(run):
     if rec["gate"] != "pass":
         return _advance(run, "done")
     run["budget"].check(FETCH_COST)
-    rec.update(resolve_default(specs, fetch=True))
+    fetched = []
+    rec.update(resolve_default(specs, fetch=True, fetched=fetched))
+    if rec["offline"] and fetched and host_key_failed(fetched[0].stderr):
+        _host_key_line(run)
     if rec["default"] and default_refused(specs):
         _once(run, "pre.default-refused", "pre.default-refused", {"<default>": rec["default"]})
     misrooted = rec["specs_git"] == "misrooted"
@@ -3327,7 +4220,8 @@ def _guards(run):
         listed = _status(run)
         other = listed["other"] if listed else []
         if other:
-            found = ("G1", _g1_block(lines, specs, other), other)
+            rec["guard_in_progress"] = _g1_in_progress(specs)
+            found = ("G1", _g1_block(lines, specs, other, rec["guard_in_progress"]), other)
         elif head != rec["default"] and not branch_key(head, [])["plugin_branch"]:
             values = None
             if rec["mode"] == "on" and rec["session_branch"]:
@@ -3345,7 +4239,8 @@ def _guards(run):
     if found[0] == "G1":  # after the block is in the record, so the stay's save holds both
         _ask_stay(run, head, "g1")
         shown = _g1_landing(lines, found[1], head, rec["default"], specs, found[2],
-                            rec["stay"] if _stayed_on(rec, head) else None, rec.get("midrun"))
+                            rec["stay"] if _stayed_on(rec, head) else None, rec.get("midrun"),
+                            in_progress=rec.get("guard_in_progress"))
     elif found[0] == "G2" and rec.get("midrun"):
         shown = _g2_midrun(lines, found[1], rec["midrun"])
     _emit(run, _make_default_fix(lines, specs, rec["default"], rec.get("default_ref"), shown or found[1]))
@@ -3404,6 +4299,8 @@ def _flush(run):
             _emit(run, lines.preflight_form(lines.T["row.locked"]))
         elif c["status"] == "failed":
             _emit(run, lines.preflight_form(_row_line(lines, "commit-failed", {"error": c["error"]})))
+        elif c["status"] == "in-progress":
+            _emit(run, lines.preflight_form(_row_line(lines, "in-progress", {"error": c["error"]})))
         if c["status"] != "committed":
             return _advance(run, "settle")
         for line in _held_committed(lines, specs, list(rec.get("held_changed") or []), c["paths"], default):
@@ -3576,24 +4473,26 @@ def _carry(rec, old):
     or the merged-branch leave reported (which §3.4's loop skips for the whole run), the branch B4 left, the declined
     paths, the session branch's creation by a call other than the flush, which the run carries to its end (§8.2), and
     the run's snapshot (§7), since a re-run takes none of its own and _close only narrows the one it carries, and the
-    open run the earlier start was typed under (midrun), which start then tests again (specs-repo-git §3.5), and the
-    run's earlier stamps (started_before, _earlier_stamps), so that any stamp its starts returned names the new record
-    (state.find). Never the stay: each preflight derives its own (§4 step 1), so a stay's reason is always one this preflight met -- an
-    early stop asks branch-merged afresh (_stop_stay) -- and none survives where this one would no longer leave the
-    branch or has left it."""
+    open run the earlier start was typed under (midrun), which start then tests again (specs-repo-git §3.5), the
+    members of the tail the run has called (tail, specs_git_tail.py), and the run's earlier stamps (started_before,
+    _earlier_stamps), so that any stamp its starts returned names the new record (state.find). Never the stay: each
+    preflight derives its own (§4 step 1), so a stay's reason is always one this preflight met -- an early stop asks
+    branch-merged afresh (_stop_stay) -- and none survives where this one would no longer leave the branch or has left
+    it."""
     if rec["specs_git"] is None and old.get("specs_git"):
         rec["specs_git"] = old["specs_git"]
         if old["specs_git"] == "misrooted":
             rec["misrooted_notice"] = old.get("misrooted_notice")
         else:
             rec.update(guard=old.get("guard"), guard_block=old.get("guard_block"),
-                       guard_paths=list(old.get("guard_paths") or []))
+                       guard_paths=list(old.get("guard_paths") or []), guard_in_progress=old.get("guard_in_progress"))
     snap = old.get("start_dirty")
     rec.update(advised_D=list(old.get("advised_D") or []), reported=list(old.get("reported") or []),
                b2_left=old.get("b2_left"), b4_left=old.get("b4_left"), declined=list(old.get("declined") or []),
                session_branch_created=old.get("session_branch_created"),
                start_dirty=dict(snap) if isinstance(snap, dict) else None,
                midrun=dict(old["midrun"]) if isinstance(old.get("midrun"), dict) else None,
+               tail=dict(old["tail"]) if isinstance(old.get("tail"), dict) else {},
                started_before=_earlier_stamps(old))
 
 
@@ -4988,6 +5887,57 @@ def land_cli(a):
                                                   "reason": stuck["refused"]["reason"], "path": stuck["refused"]["path"]})
 
 
+def _git_config(root, name):
+    """git -C <root> config <name>'s value, which git resolves through the repository's configuration and then the
+    user's global one, or None where it is unset, empty, or git fails there. Where <root> is no directory -- no
+    specs repository: SPECS_PATH is unset or names none -- the global configuration alone, git config --global, since
+    git -C "" would read the working directory's repository instead."""
+    if not root or not os.path.isdir(root):
+        r = sb.git(os.sep, "config", "--global", name, check=False)
+    else:
+        r = sb.git(root, "config", name, check=False)
+    return (sb.text(r) or None) if r.returncode == 0 else None
+
+
+def _tail_host():
+    """What specs_git_tail.member needs of this script (PD11), handed over so that the module imports nothing from it
+    and a test can pass a fake: the state and lines modules; env_line, gate, carrier (_carrier) and redact_text;
+    redact_env_line (_redact_env_line) and env_values (_values), the form two Environment: lines compare in and the
+    values env.changed names, as end builds them; today (_today); stamp, UTC now as the state module's STAMP writes it;
+    here (HERE); not_run (NotRun); key_re (KEY_RE); git_config (_git_config); folder_kinds, addressing §2's three
+    folder kind prefixes (FOLDER_KINDS); and session_cost, session-cost.py loaded as a module (_load_module), whose
+    envelope markers, timestamp parser and command-namespace manifest loader the tail module reads."""
+    state, lines = _flow()
+    return types.SimpleNamespace(state=state, lines=lines, env_line=env_line, gate=gate, carrier=_carrier,
+                                 redact_text=redact_text, redact_env_line=_redact_env_line, env_values=_values,
+                                 today=_today, stamp=lambda: time.strftime(state.STAMP, time.gmtime()), here=HERE,
+                                 not_run=NotRun, key_re=KEY_RE, git_config=_git_config,
+                                 folder_kinds=tuple(FOLDER_KINDS.values()),
+                                 session_cost=lambda: _load_module("session-cost"))
+
+
+def tail_cli(a):
+    """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
+    {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
+    returns. An input that cannot be read, is not UTF-8 or is not JSON is a usage error, before anything is written."""
+    tail = _load_module("specs_git_tail")
+    data = {}
+    if a.input is not None:
+        try:
+            if a.input == "-":
+                raw = sys.stdin.buffer.read()
+            else:
+                with open(a.input, "rb") as fh:
+                    raw = fh.read()
+        except OSError as e:
+            raise NotRun("usage: --input could not be read: %s" % " ".join(str(e).split()))
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except ValueError as e:  # UnicodeDecodeError among them
+            raise NotRun("usage: --input is not one JSON object in UTF-8: %s" % " ".join(str(e).split()))
+    return tail.member(_tail_host(), a.call, a.specs, a.command, a.started, data)
+
+
 class Parser(argparse.ArgumentParser):
     """A usage error is one "not run" line, as every exit 2 is."""
 
@@ -5015,12 +5965,30 @@ def main():
     p = sub.add_parser("owner-repo")
     p.add_argument("--repo", required=True)
     p.add_argument("--no-alias", action="store_true")
+    p = sub.add_parser("redact-url")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--text", action="store_true")
+    g.add_argument("--session-file")
+    g.add_argument("--profile-file")
+    g.add_argument("--env-line-of", metavar="COMMAND")
+    p.add_argument("--undo", action="store_true")
+    p.add_argument("--started")
     p = sub.add_parser("mode")
     p.add_argument("--default", required=True)
     p = sub.add_parser("declined")
     p.add_argument("--command", required=True)
     p.add_argument("--path", action="append", default=[])
+    p.add_argument("--paths-from", action="append", default=[])
     p.add_argument("--started")
+    for name in ("handoff-stage", "handoff-commit", "handoff-diff"):
+        p = sub.add_parser(name)
+        p.add_argument("--path", action="append", default=[])
+        p.add_argument("--paths-from", action="append", default=[])
+        if name == "handoff-commit":
+            p.add_argument("--message-file", required=True)
+        if name == "handoff-diff":
+            p.add_argument("--base", required=True)
+            p.add_argument("--fork", action="store_true")
     sub.add_parser("specs-root-check")
     p = sub.add_parser("end")
     p.add_argument("--command", required=True)
@@ -5031,8 +5999,10 @@ def main():
     p.add_argument("--superseded", action="store_true")
     p.add_argument("--session-branch-created")
     p.add_argument("--declined", action="append", default=[])
+    p.add_argument("--declined-from", action="append", default=[])
     p.add_argument("--resume", action="store_true")
     p.add_argument("--started")
+    p.add_argument("--profile")
     p = sub.add_parser("start")
     p.add_argument("--command", required=True)
     p.add_argument("--key", action="append", default=[])
@@ -5060,6 +6030,11 @@ def main():
     p.add_argument("--retry-held", action="store_true")
     p.add_argument("--drop-held")
     sub.add_parser("snapshot")
+    p = sub.add_parser("tail")
+    p.add_argument("call")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
+    p.add_argument("--input")
     a = ap.parse_args()
     try:  # a path comes back as git's -z record gave it, a byte that is no UTF-8 included
         sys.stdout.reconfigure(encoding="utf-8", errors="surrogateescape")
@@ -5076,8 +6051,13 @@ def main():
         if a.cmd == "owner-repo":
             print(json.dumps(owner_repo_of(a.repo, not a.no_alias), indent=2, ensure_ascii=False))
             return 0
+        if a.cmd == "redact-url":
+            if a.started is not None and a.env_line_of is None:
+                raise NotRun("usage: --started goes with --env-line-of")
+            return redact_url_cli(a)
         if a.cmd == "declined":
-            print(json.dumps(declined(a.command, a.path, a.started), indent=2, ensure_ascii=False))
+            print(json.dumps(declined(a.command, _declared(a.path, a.paths_from), a.started), indent=2,
+                             ensure_ascii=False))
             return 0
         if a.cmd == "specs-root-check":  # the --specs exception: SPECS_PATH as set, never checked first
             if a.specs is None:
@@ -5095,10 +6075,19 @@ def main():
                 raise NotRun("usage: end needs --specs, empty where SPECS_PATH is unset")
             notice = None
             if a.misrooted_stdin:
-                notice = [line for line in sys.stdin.buffer.read().decode("utf-8", "replace").splitlines() if line.strip()]
+                notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                          if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+            unread = []
+            declined_paths = _declared(a.declined, a.declined_from, unread)
             print(json.dumps(end(a.specs, a.command, a.commit_key, a.register_rebuild, a.no_preflight, notice,
-                                 a.session_branch_created, a.declined, a.resume, a.started, a.superseded), indent=2,
+                                 a.session_branch_created, declined_paths, a.resume, a.started,
+                                 a.superseded, unread, a.profile), indent=2,
                              ensure_ascii=False))
+            return 0
+        if a.cmd == "tail":  # the --specs exception, as start's and end's
+            if a.specs is None:
+                raise NotRun("usage: tail needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(tail_cli(a), indent=2, ensure_ascii=False))
             return 0
         if not a.specs:
             raise NotRun("--specs is required")
@@ -5139,6 +6128,12 @@ def dispatch(a):
         return land_cli(a)
     if a.cmd == "snapshot":
         return snapshot(a.specs)
+    if a.cmd == "handoff-stage":
+        return handoff_stage(a.specs, _declared(a.path, a.paths_from))
+    if a.cmd == "handoff-commit":
+        return handoff_commit(a.specs, _declared(a.path, a.paths_from), a.message_file)
+    if a.cmd == "handoff-diff":
+        return handoff_diff(a.specs, _declared(a.path, a.paths_from), a.base, a.fork)
     raise NotRun("unknown subcommand %s" % a.cmd)
 
 

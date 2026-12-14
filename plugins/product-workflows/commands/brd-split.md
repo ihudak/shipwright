@@ -19,7 +19,9 @@ in its own ledger to a recorded fate through the same four-way choice — with `
 in `covered-by`'s place: built here, deferred, rejected, or superseded. This is
 the only place either BRD's fate is decided **by allocation** — `/product-workflows:brd-reconcile`
 re-dispositions a row to `deferred-to`, `rejected` or `superseded-by` when a `decided` `[CD#n]` settles
-the requirement differently, and `rejected: <SLICE-KEY>/[CD#n]` is a spelling only it ever writes, so
+the requirement differently, and puts a row it rejected on a withdrawal it recorded back to the value
+it held before — `covered-here` among them, a fate this command's walk decided — once no answer that
+withdrawal rested on still stands, and `rejected: <SLICE-KEY>/[CD#n]` is a spelling only it ever writes, so
 *the only place a fate is ever decided* (which this sentence used to claim) is false of a slice
 (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md`
 §1) — without this command's gate, a long BRD split across several children could have every child
@@ -56,7 +58,7 @@ four-resolution one.
   (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5), which would make slicing
   pointless. The run announces the mode rather than quietly behaving differently.
 
-**Ending early.** Every stop this run takes — each `BRD_SPLIT_*` stop (`BRD_SPLIT_ON_SLICE` is a notice, not one), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 0 step 6's or step 7's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every *Cancel* that ends the run — in Phase 1.5, at Phase 2's proposal, mid-key-taking in Phase 3, and mid-walk in Phase 4 — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md` and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_SPLIT_MALFORMED_FINDING`'s, as Phase 8's capture-at-block rule says. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same; a *Cancel* mid-walk leaves every row it already wrote written and uncommitted, since the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Three later ends are not these stops: Phase 6's *Cancel* declines the handoff on its consent choice, and the run goes on through Phases 7 and 8; Phase 7's *Stop here* answers, and every *Cancel* its *Ground now* questions borrow, end the run through the whole of Phase 8, as *Ground each child later* does; and the *Ground now* continuation runs after Phase 8's `commit-artifacts` has already run (§4's cede-control case), so a stop there — its merge gate's *Stop here*, or a child run's — takes nothing more.
+**Ending early.** Every stop this run takes — each `BRD_SPLIT_*` stop (`BRD_SPLIT_ON_SLICE` is a notice, not one), a `RUN_FLAGS_*` stop, every stop a shared reference's return leads it to take (an address stop, `branch-check`'s, a stopping row of Phase 0 step 6's or step 7's `require-on-main` gate), the `$SPECS_PATH` *Cancel*, and every *Cancel* that ends the run — in Phase 1.5, at Phase 2's proposal, mid-key-taking in Phase 3, and mid-walk in Phase 4 — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase 8's step 3, the cost entry (unless `--skip-costs`), and its step 5, `commit-artifacts`, which prints the run's `Specs repo:` line — with no `resume.md` and no maintenance or feedback step. `emit-block` still fires wherever a stop's own text calls it, at the halt — `BRD_SPLIT_MALFORMED_FINDING`'s, as Phase 8's capture-at-block rule says. Where a stop says nothing was written, that means the run's own work: the cost entry is bookkeeping and is written all the same; a *Cancel* mid-walk leaves every row it already wrote written and uncommitted, since the tail commits only the bookkeeping paths. The stop message, then the cost and `Specs repo:` lines, end the run; the Final report is not printed. Three later ends are not these stops: Phase 6's *Cancel* declines the handoff on its consent choice, and the run goes on through Phases 7 and 8; Phase 7's *Stop here* answers, and every *Cancel* its *Ground now* questions borrow, end the run through the whole of Phase 8, as *Ground each child later* does; and the *Ground now* continuation runs after Phase 8's `commit-artifacts` has already run (§4's cede-control case), so a stop there — its merge gate's *Stop here*, or a child run's — takes nothing more. A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line.
 
 ---
 
@@ -67,10 +69,10 @@ four-resolution one.
    **Load the question rules.** Load `escalation-rules core` now, with `Skill(skill: "workflows-core:reference", args: "escalation-rules core")`, before this run asks the user anything: every question it asks follows them — two to four options, presented verbatim with the `(Recommended)` marker where one is recommended, and a selection that carries no text.
 
    Parse the first non-flag token that is not an `@<path>` address (below); read it with `read-key`
-   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 2's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. If absent — with no `@<path>` address (below) either — or invalid, stop:
+   (`workflows-core:addressing` §1), which also takes the key behind a typed folder prefix or a folder's whole name, and carries the bare key from then on. On `needs-tree` (`$SPECS_PATH` unset), take step 2's `$SPECS_PATH` stop now — answered with a path, read the token again from the top of this step. On `misnamed` — a token naming a folder whose path holds a name outside `workflows-core:addressing` §2's class — take that reference's §3 `ADDRESS_FOLDER_NAME` stop now, as its §1 says, never the key stop below. If absent — with no `@<path>` address (below) either — or invalid, stop:
    `BRD_SPLIT_NEEDS_KEY: /brd-split needs a BRD key (shape ^[A-Z][A-Z0-9_]*(-\d+)+$) — re-run '/product-workflows:brd-split <KEY>'.`
 
-   **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §4 reads one — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key**: every bare token is step 1a's instruction, save the first bare token, where it is the first and `read-key` reads it as the key the carrier asserts, which is the same address typed twice and is dropped; a key inside the text is text, never dropped. A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away stops the run as §1 says of a whole name that then resolves `absent`. This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is no address and is read as before. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take step 2's `$SPECS_PATH` stop first, as on `needs-tree`, and read the tokens again from the top of this step.
+   **An `@<path>` address.** A token beginning `@` that is not a flag's value and whose path — absolute, or relative to the working directory — names an existing directory under `$SPECS_PATH/specifications/` is the address, wherever it stands, and takes the place of the key token above: it is never read with `read-key`, which reads no path. Read the key its carrier asserts now, as `workflows-core:addressing` §3's *An `@<path>` a caller reads before it resolves* says — its path held first to that section's *The path's class*, before any command names it, the test for an existing directory above among them, a path outside the class stopping the run with its `ADDRESS_FOLDER_NAME` message and nothing of the folder read — that key is the run's from here on, in every later step and stop, the specs-repo preflight's run key set included (`workflows-core:specs-repo-git` §3.2) — and resolve the address by handing `resolve-address` the token as typed, through its `@<path>` branch (`workflows-core:addressing` §3 step 1), never the key. **Where an `@<path>` address was found, the paragraph above reads no token as the key**: every bare token is step 1a's instruction, save the first bare token, where it is the first and `read-key` reads it as the key the carrier asserts, which is the same address typed twice and is dropped; a key inside the text is text, never dropped. A folder with no carrier asserts no key, and this run needs one: stop as §3 step 1 says, naming the folder and its two ways on. A directory the preflight has since switched away stops the run as §1 says of a whole name that then resolves `absent`. This form is the way through `resolve-address`'s `ambiguous` stop, which names `@<path>`. Any other `@` token is no address and is read as before. With `$SPECS_PATH` unset an `@` token naming a directory cannot be placed yet: take step 2's `$SPECS_PATH` stop first, as on `needs-tree`, and read the tokens again from the top of this step.
 
 1a. **`<instruction>` (mandatory on a root that still has a row to place, optional on a slice).** Every token after
    the key — or, where step 1 found an `@<path>` address, every bare token save one step 1 dropped as the same address — joined verbatim, is a slicing instruction in the operator's own words — `cover orders and
@@ -146,7 +148,9 @@ four-resolution one.
      prefixes, which `workflows-core:addressing` §5 resolves on its name alone — the stop also names
      `/product-workflows:create-prd <KEY>`, as `BRD_SPLIT_NOT_A_BRD` does for a `PRD-` folder holding
      no `prd.md` yet: that command accepts the folder (its Phase 0 steps 5a and 5b refuse only a
-     container and an Epic folder) and writes the `prd.md` that brings a re-run to this bullet.
+     container and an Epic folder) and writes the `prd.md` that brings a re-run to this bullet —
+     save where the folder holds its PRD under its pre-rename file name, which `/create-prd` never
+     reads: there the stop prints `workflows-core:addressing` §4.1's *The rename* instead, naming no run.
      `BRD_SPLIT_NOT_A_BRD: <KEY> resolves to an idea-route PRD folder (<path> carries no brd-link.md), not a BRD or a slice carved from one — no gate was run and nothing was written. Splitting allocates a customer BRD's coverage ledger to slices, and this folder has no coverage ledger and no requirement inventory to allocate. The idea route goes on from its PRD: run '/product-workflows:create-ard <KEY>' or '/product-workflows:specify <KEY>' (after '/product-workflows:create-prd <KEY>', its handoff merged, where the folder holds no prd.md yet). If <KEY> was meant to name a BRD, check the key — a BRD with a source document of its own is created by /product-workflows:brd-intake <BRD-KEY> @<brd-file>. Re-running this command on this folder stops here again.`
    - **A `PRD-` folder whose `brd-link.md` names no `parent:`** → stop, before either mode is set —
      never `split_mode: full`, whose run would carve children inside a slice — with
@@ -178,21 +182,32 @@ four-resolution one.
    deliverable it did not write (`/prd-ground`'s findings, and — transitively — `/brd-intake`'s
    ledger), so per `workflows-core:phase-handoff` §5 rule 2 it executes `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here in Phase 0,
    before anything else reads a file. Execute it against the resolved BRD folder's
-   `grounding/code-grounding.md` — every deliverable a `handoff-to-main` run stages lands in one
-   commit, so this file's presence on `origin/<default>` implies `grounding/design-grounding.md`
-   and `brd-link.md` merged with it; **That implication holds for a full `/prd-ground` run and not for a `--no-code` one**, whose `deliverable_paths` is `grounding/design-grounding.md` alone and lands in its own later commit — so a BRD can legitimately have `code-grounding.md` merged and `design-grounding.md` on no ref at all. Anything reading the design findings gates them separately rather than inheriting this sentence. And since `/prd-ground` Phase 0 step 6 already required
-   `coverage-ledger.md` on `origin/<default>` before grounding itself would run, `code-grounding.md`'s presence also implies
-   `/brd-intake`'s ledger was on main before this BRD was ever grounded. Map the §3.7 return by
+   `grounding/code-grounding.md`. A `--no-code` `/prd-ground` run's `deliverable_paths` is
+   `grounding/design-grounding.md` alone, landing in its own later commit, so a BRD can legitimately
+   have `code-grounding.md` merged and `design-grounding.md` on no branch this plugin hands off at all. So this run infers nothing about the design findings from this gate: step 7 gates them in their own right — test b as a requirement where `design/` holds a frame set, and otherwise, where the folder holds the file, as the optional evidence tests c and d read (step 7, *Which copy of the design findings tests c and d read*). And `/prd-ground`'s own gate on the slice's `coverage-ledger.md` had already run before those findings existed at all. Map the §3.7 return by
    `stopped` first: any stopping row → stop, naming the concrete branch/PR state it reports;
    `pass` → proceed; `pass_amending` → proceed, printing the §3.3 row-B message; `absent` (row F —
    grounding findings are on no branch the commands cut) → **split it before stopping, on two tests row F cannot
    make**, the way `/brd-reconcile` splits its own row F. Row F covers four states here. **Test
    first whether `<BRD-dir>/grounding/code-grounding.md` is in the folder**: where it is, the
-   findings were written and never landed, the first bullet below; where it is not, read
-   `<BRD-dir>/brd/brd-inventory.md` from the worktree and count its `[BR#n]` rows, on which the
-   other three split. In the first only the landing is missing, which a `/prd-ground` re-run
-   reaches only through the same handoff, and in the last two it would stop rather than produce the
-   findings this gate wants, so none of those three messages may name it as the fix:
+   findings were written and never landed, the first bullet below; where it is not, count the
+   `[BR#n]` rows of `<BRD-dir>/brd/brd-inventory.md` as `<default-ref>` holds it —
+   `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`, `<path>` its path relative to
+   `$SPECS_PATH`, an inventory that ref does not hold counting as none — on which the other three
+   split. That is the copy `/product-workflows:prd-ground`'s own gate on the inventory reads
+   (`workflows-core:phase-handoff` §3.4), so the stop the count picks is the one that run's state
+   bears out. **Where the folder holds the inventory and `<default-ref>` does not**, what is missing
+   is the carve's own landing, which none of the three names: print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop with step 7a's `BRD_SPLIT_INVENTORY_NOT_LANDED`, worded as that step words it. **Where
+   `<default-ref>` holds one the working copy differs from**, by the test the first bullet below
+   writes out — the working copy missing from the folder among it — the bullet the default branch's
+   count picks prints, after its message,
+   `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`,
+   since the working copy may already hold what the run that bullet names would write. In the first
+   bullet only the landing is missing, which a `/prd-ground` re-run reaches only through the same
+   handoff, and in the last two it would stop rather than produce the findings this gate wants, so
+   none of those three messages may name it as the fix:
    - **`grounding/code-grounding.md` in the folder** — written and never handed off: the
      `/prd-ground` run that wrote it did not land it, its handoff declined or never reached. What is
      missing is the landing, so **name landing what is already on disk as the action**, and name
@@ -200,13 +215,20 @@ four-resolution one.
      `/product-workflows:prd-ground`'s handoff on the BRD route (its Phase 9, *`route: brd`*) that
      are in this folder and not as `<default-ref>` holds them —
      `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits non-zero, or
-     `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, `<path>` the file's
+     its copy differs from `<default-ref>`'s: where `git -C "$SPECS_PATH" ls-files --others -- "./<path>"`
+     prints nothing, `git -C "$SPECS_PATH" diff --quiet "<default-ref>" -- "./<path>"` exits 1, and
+     where it prints the path — an untracked copy, which `diff` reads as deleted whatever its bytes —
+     `test -h "$SPECS_PATH/<path>"` exits 0, a symbolic link whatever it points at, or
+     `git -C "$SPECS_PATH" hash-object -- "<path>"` prints other than
+     `git -C "$SPECS_PATH" rev-parse --verify --quiet "<default-ref>:./<path>"` prints; `<path>` the file's
      path relative to `$SPECS_PATH` — of `grounding/baselines.md`, `grounding/code-grounding.md`,
      `grounding/design-grounding.md`, `brd-link.md` and `coverage-ledger.md`, `<gated-file>`, the
      file the gate returned row F for, always among them. That handoff stages `brd-link.md` and `coverage-ledger.md` only where its run changed them, and
      this stop, which cannot read what that run did, lands each where its copy differs from
-     `<default-ref>`'s. **Save a file `<default-ref>` holds whose working copy is HEAD's** —
-     `git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exiting 0, the state a hand commit of
+     `<default-ref>`'s. **Save a file `<default-ref>` holds whose working copy is HEAD's** — HEAD
+     holds it (`git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null` exits 0, since `diff`
+     reads an untracked copy of a file HEAD lacks as no change) and
+     `git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exits 0, the state a hand commit of
      `brd-link.md` or `coverage-ledger.md` leaves, or a branch cut before `<default-ref>` changed it: the uncommitted form's `switch` puts
      `<default-ref>`'s copy in its place, so that form leaves the file out of `<files>` and its
      commands, and says, where `git -C "$SPECS_PATH" diff --quiet "$(git -C "$SPECS_PATH" merge-base HEAD "<default-ref>")" HEAD -- "./<path>"`
@@ -217,16 +239,16 @@ four-resolution one.
      print turns on the HEAD test, made before it prints as `workflows-core:phase-handoff` §4.4's
      row F makes it for a stop that lands several files: on each of those files that
      `<default-ref>` does not hold, `git -C "$SPECS_PATH" cat-file -e "HEAD:./<path>" 2>/dev/null`,
-     exit 0 where HEAD holds it. Where HEAD holds none of them — untracked, or staged and never
+     exit 0 where HEAD holds it, a file of them that `<default-ref>` holds counting as one HEAD holds where §4.4's row F counts it so — HEAD holding a copy of its own that `<default-ref>` does not hold, and the working copy not HEAD's. Where HEAD holds none of them — untracked, or staged and never
      committed — the uncommitted form:
-     `BRD_SPLIT_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s <gated-file> is written at <BRD-dir> but is on no branch — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, allocated nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-split <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-split run on this slice stops here until <gated-file> is on <default>.`
+     `BRD_SPLIT_GROUNDING_NOT_HANDED_OFF: <BRD-KEY>'s <gated-file> is written at <BRD-dir> but is on no branch this plugin hands off — the /product-workflows:prd-ground run that wrote it did not hand it off. This run read none of its findings, allocated nothing and wrote nothing. Commit and merge <files> to the specs repo's default branch with the commands printed beneath this message, then open a pull request from <new-branch> into <default>, merge it, and re-run '/product-workflows:brd-split <BRD-KEY>'. Do not re-run /product-workflows:prd-ground for this: the findings are written and verified, and only their landing is missing, which a re-run reaches only through the handoff the run that wrote them did not make. Ignored, every /brd-split run on this slice stops here until <gated-file> is on <default>.`
      ```
      git -C "<SPECS_PATH>" switch --no-track -c <new-branch> <default-ref>
      git -C "<SPECS_PATH>" add -f -- "<BRD-dir>/<file>" …
      git -C "<SPECS_PATH>" commit -m "<BRD-KEY> grounding findings" -- "<BRD-dir>/<file>" …
      git -C "<SPECS_PATH>" push -u origin <new-branch>
      ```
-     `<gated-file>` is `grounding/code-grounding.md` at this step, and `grounding/design-grounding.md` where step 7b takes this stop; there the *Ignored* clause reads `Ignored, every /brd-split run on this slice that passes step 7a stops here until grounding/design-grounding.md is on <default>.`, since step 7a's `BRD_SPLIT_NO_FINDINGS` is the one stop between the two gates. `<files>` is those files, folder-relative, and `"<BRD-dir>/<file>"` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
+     `<gated-file>` is `grounding/code-grounding.md` at this step, and `grounding/design-grounding.md` where step 7b takes this stop; there the *Ignored* clause reads `Ignored, every /brd-split run on this slice that passes step 7a stops here until grounding/design-grounding.md is on <default>.`, since step 7a's `BRD_SPLIT_NO_FINDINGS` is the one stop between the two gates. `<files>` is those files, folder-relative, and `"<BRD-dir>/<file>"` each of them, one quoted path each in place of the `…`. `<new-branch>` is `brd/` and the folder's `<KEY>-<slug>`, or, where that name is taken locally or on `origin`, the lowest free `-<n>` suffix on it: the run finds the first free name under the handoff's branch-naming rule before it prints the stop, and prints that name. `<default-ref>` is the ref the preflight resolved for `<default>`. **A file of `<files>` that `<default-ref>` holds and HEAD does not, its copy untracked or staged**, is one the `switch` line would meet: it is moved aside around the switch as `workflows-core:phase-handoff` §4.4's row F's *A copy the switch would meet* says, that row's one line, which lands every file of `<files>` too, and the line opening it printed in place of the commands above. `<BRD-dir>` is the folder this message names. A path is absolute or relative to `<SPECS_PATH>`, is quoted, and names a file, never a directory, whose ignored files `add -f` would force in. Where the specs repository has no `origin`, the push line and the pull request give way to `git -C "<SPECS_PATH>" switch <default>` then `git -C "<SPECS_PATH>" merge <new-branch>`. Print the commands on lines of their own with no `#` comment, since a person pastes them and zsh passes a `#` to the command as an argument; opening and merging the pull request is the forge's to do, so it is worded in prose.
 
      Where HEAD holds all of them, or some — committed on a branch no plugin prefix names, or on a
      local `<default>` that `origin` does not hold — the commands above do not apply, since the
@@ -236,10 +258,10 @@ four-resolution one.
      ```
      <the commands §4.4's row F gives for a file HEAD holds, as the slot rules below say>
      ```
-     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s <gated-file> at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where the reads row F names select no command — `<branch>` on `origin`, and the local branch holding no commit `origin` lacks, never on row F's *some*, whose `commit` those reads count among the commits `origin` lacks — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:prd-ground`. **Where HEAD holds some of the files and not the others** — row F's *some* — the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>` and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files HEAD lacks> onto <branch> and land that branch`; and the commands open with the `add -f` and `commit` row F gives for those files, `-m "<BRD-KEY> grounding findings"`. **A file of those that `<default-ref>` holds counts among the files HEAD lacks** wherever its working copy is not HEAD's — HEAD lacks it, or `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/<file>"` exits 1 — since landing `<branch>` carries only what is committed on it; where HEAD holds every one `<default-ref>` lacks, those three changes are made for such files alone, and the reads row F names count that `commit` too among the commits `origin` lacks, so the stop never prints no command there. `<gated-file>`, `<files>`, the paths, the *Ignored* clause at step 7b and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
+     In the committed form `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first reads `<BRD-KEY>'s <gated-file> at <BRD-dir> is committed on your local <default> and not pushed.`, and the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-split <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps its warning not to re-run `/product-workflows:prd-ground`. **Where HEAD holds some of the files and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<BRD-dir>/<file>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds as committed on `<branch>`, each that commit takes as `committed on <branch>, and changed in its folder since and not committed`, and says the others are not committed; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, `-m "<BRD-KEY> grounding findings"`. **A file of those that `<default-ref>` holds is one that commit takes** wherever its working copy is not HEAD's — HEAD lacks it, or that `diff` exits 1 — since landing `<branch>` carries only what is committed on it; where HEAD holds every one `<default-ref>` lacks, those three changes are made for such files alone, and the reads row F names count that `commit` too among the commits `origin` lacks, so the stop never prints no command there. `<gated-file>`, `<files>`, the paths, the *Ignored* clause at step 7b and the `#` rule are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
    - **One or more rows** — grounding simply has not run yet, and running it is the fix:
      `BRD_SPLIT_NEEDS_GROUNDING: no grounding findings on file for <BRD-KEY> — run /product-workflows:prd-ground <BRD-KEY> first.`
-   - **No `brd/brd-inventory.md` in the folder at all** — not an empty inventory, and not a slice
+   - **No `brd/brd-inventory.md` on the default branch, and none in the folder** — not an empty inventory, and not a slice
      that claims nothing. Two causes leave claims with no inventory beside them, and the remedy below
      tells them apart: a `/brd-split` run on the parent interrupted after it wrote this slice's
      `brd-link.md`, so the file was never written, or a file lost after it was written. `/prd-ground` stops on it with
@@ -249,7 +271,7 @@ four-resolution one.
      `PRD_GROUND_NO_INVENTORY` on a slice, read the same way and never restated here: it branches on
      this slice's `claims:` and on `<PARENT-KEY>`'s own ledger, and its first row, for a slice whose
      `claims:` names nothing, is the remedy of the stop below.
-   - **The inventory present with zero rows** — there is nothing to ground, so `/prd-ground` stops with
+   - **The default branch's inventory with zero rows** — there is nothing to ground, so `/prd-ground` stops with
      `PRD_GROUND_EMPTY_INVENTORY` rather than producing the findings this gate wants. Naming it here
      would be the loop, so name the upstream fix instead — this step now runs only in
      `split_mode: allocate-only`, so the fix is always the parent.
@@ -267,22 +289,52 @@ four-resolution one.
    comes up empty rather than passing.
 
    a. **There is code grounding.** Read `<BRD-dir>/grounding/code-grounding.md` from the worktree —
-      step 6 already proved it is on `origin/<default>` — and count its `[CG#n]` blocks, parsed per
-      `workflows-core:grounding-format` §2.1. Zero → stop. Step 6's row-F branch catches the file
-      being on no ref; nothing until now caught it being on main and holding nothing, which is the
-      same state one commit later:
-      `BRD_SPLIT_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md is on main but records no [CG#n] finding — re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before splitting.`
+      the copy step 6's gate let the run on with, which is, by that gate's result: on `pass`, the
+      default branch's copy; on `pass_amending`, this run's own branch's amendment of a file the
+      default branch holds, which may have removed it from the folder; on `unmanaged`, whatever the
+      folder holds, the specs tree being no git repository and no gate having looked — and count its
+      `[CG#n]` blocks, parsed per `workflows-core:grounding-format` §2.1, a file not in the folder
+      counting none. Zero → stop. Step 6's row-F branch catches the file being on no branch this plugin hands off; nothing
+      until now caught it passing that gate and holding nothing, which is the same state one commit
+      later:
+      `BRD_SPLIT_NO_FINDINGS: <BRD-KEY>'s grounding/code-grounding.md <state> — <remedy>`
+      `<state>` and `<remedy>` follow step 6's result on that file, and whether the folder holds it;
+      `<branch>` is what `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints:
+      - `pass` — `<state>` is `is on the default branch but records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' and merge its handoff before splitting.`
+      - `pass_amending`, the file in the folder — `<state>` is `records no [CG#n] finding as this run's own branch <branch> amends it, the copy this run reads`, and `<remedy>` is as on `pass`.
+      - `pass_amending`, the file not in the folder — `<state>` is `is on the default branch but missing from this working tree, on this run's own branch <branch>`, and `<remedy>` is `restore it from the default branch, then re-run '/product-workflows:brd-split <BRD-KEY>'.`
+      - `unmanaged`, the file in the folder — `<state>` is `records no [CG#n] finding`, and
+        `<remedy>` is `re-run '/product-workflows:prd-ground <BRD-KEY>' before splitting.`, there
+        being no handoff to merge on a specs tree that is no git repository.
+      - `unmanaged`, the file not in the folder — `<state>` is `is not in the folder`, and `<remedy>`
+        is as on `unmanaged` with the file in the folder.
 
    b. **Design grounding covers every frame set on disk, and is on main.** List every immediate
       subdirectory of `<BRD-dir>/design/` in the worktree — the reserved location
-      (`workflows-core:grounding-format` §6.1). **None, or no `design/` folder → this test is
+      (`workflows-core:grounding-format` §6.1) — as `workflows-core:addressing` §2's listing of a
+      folder's folders does, `<P>` the `design/` folder's path, **each name held to that section's
+      class before any command is built from it**, checked as text for a `'`, then with that
+      section's program — the listing run as §2's *A folder that cannot be listed is never an empty
+      one* says. **A `design/` that cannot be listed → stop**, first, since a folder this run cannot
+      read may hold sets no design grounding covers:
+      `BRD_SPLIT_DESIGN_UNREADABLE: <BRD-KEY>'s design/ folder could not be listed, so this run cannot tell which frame sets it holds or whether design grounding covers them, and allocated nothing and wrote nothing. Make it readable, then re-run.`
+      **None, or no `design/` folder → this test is
       satisfied**, and says so in the final report rather than passing silently. **That emptiness is
       the whole of the condition**: a BRD with no exported frame set has no design grounding to
       require, which is what keeps this test inside `workflows-core:phase-handoff` §5 rule 3 (a gate
       may not promote an optional input into a prerequisite) — see §3.4's conditional `/brd-split`
       row, which declares the promotion for the case where frame sets do exist.
 
-      One or more subdirectories → **execute `require-on-main`** (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
+      One or more subdirectories, **any of them named outside the class → stop**, before
+      `require-on-main`, with `BRD_SPLIT_DESIGN_NOT_GROUND` below, `<names>` naming each such set by
+      its position — §2's *A folder refused by its name* — never by its name: no run reads a set
+      named outside the class — `/workflows-core:frames` indexes none and
+      `/product-workflows:prd-ground` grounds none, recording it `refused: name` in its census by its
+      position — so no design grounding can cover it, whatever row the census holds, and this test
+      reads it as it reads `skipped: no index`, never matching it against a recorded name.
+
+      One or more subdirectories, every one in the class → **execute `require-on-main`** (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3)
       against `<BRD-dir>/grounding/design-grounding.md` before reading it. **Step 6's implication
       does not reach this file and must not be borrowed for it.** Step 6 gates `code-grounding.md`
       and infers its siblings from "every deliverable a `handoff-to-main` run stages lands in one
@@ -303,8 +355,10 @@ four-resolution one.
         below, which names that re-run.
       - **Not in the folder** → stop with the message below.
 
-      Then read that merged file's `## Frame sets covered` section (`/prd-ground` Phase 8 writes one
-      entry per subdirectory on disk, covered or not) and resolve each subdirectory against it:
+      Then read the `## Frame sets covered` section (`/prd-ground` Phase 8 writes one entry per
+      subdirectory on disk, covered or not) of the copy that gate let the run on with — on `pass`
+      the default branch's, on `pass_amending` this run's own branch's, on `unmanaged` the folder's
+      — and resolve each subdirectory against it:
       - **The file is absent, or `require-on-main` returned row F and the file is not in the
         folder** → stop. Designs on disk, and nothing reconciling them on main or written beside them.
       - **The file is present and carries no `## Frame sets covered` section at all** → this BRD was
@@ -320,6 +374,9 @@ four-resolution one.
       - **A subdirectory is absent from the recorded set, or recorded `skipped: no index` or
         `skipped: stale index`** → stop, naming each such set. The second and third are sets
         `/prd-ground` could not reconcile, which are unreconciled by a different route to the same place.
+        A `refused: name` row names its set by its position, never by a name, so it covers no
+        subdirectory here: every one this bullet reads is in the class, the test above having
+        stopped on any outside it.
       - **Recorded `ground`, or `skipped: --no-design`** → passes. The second is an operator decision
         taken per run, not an inability, so it is honoured — but it is carried into the final report
         and into `slices.md` as a recorded limit on what this split was able to check, because it is
@@ -327,7 +384,39 @@ four-resolution one.
         the pre-section pass above can let one through too, but unknown, which is why that pass is
         recorded as unchecked rather than as a limit.
 
-      `BRD_SPLIT_DESIGN_NOT_GROUND: <BRD-KEY> has frame sets on disk that no design grounding on main covers (<names>) — re-run '/product-workflows:prd-ground <BRD-KEY> --no-code' to ground them without re-deriving the code findings already on file, and accept its handoff. Where a set is listed as having no index, run '/workflows-core:frames <BRD-KEY>' first, which writes the index that lets the set be reconciled at all. Where a set is listed as having a stale index, restore its missing frames first — /workflows-core:frames writes nothing over a set whose frames are gone.`
+      `BRD_SPLIT_DESIGN_NOT_GROUND: <BRD-KEY> has frame sets on disk that no design grounding this run read covers (<names>) — re-run '/product-workflows:prd-ground <BRD-KEY> --no-code' to ground them without re-deriving the code findings already on file, and accept its handoff. Where a set is listed as having no index, run '/workflows-core:frames <BRD-KEY>' first, which writes the index that lets the set be reconciled at all. Where a set is listed as having a stale index, restore its missing frames first — /workflows-core:frames writes nothing over a set whose frames are gone. Where a set is listed by its position, it is named outside workflows-core:addressing §2's class and nothing reads it: rename it into that class — letters, digits and combining marks of any script and . _ @ + -, first a letter, a digit or _, no .. — or move it out of design/, then run '/workflows-core:frames <BRD-KEY>' before the re-run.`
+
+   **Which copy of the design findings tests c and d read.** Where test b gated
+   `grounding/design-grounding.md`, the copy that gate passed. Where it gated nothing — no frame set
+   under `design/` — and the folder holds that file, execute `require-on-main` against it here, as
+   `/product-workflows:brd-interview` Phase 0 step 6 gates its own design findings, so that both
+   grounding files come from the copy their gates' results pick: on a branch of the run's own that
+   amends both, the branch's copy of each. Map the §3.7 return by `stopped` first: any stopping row
+   → stop, naming this file and the concrete branch/PR state the gate reported; `pass`,
+   `pass_amending` (printing the §3.3 row-B message) and `unmanaged` → tests c and d read the file
+   where it stands; `absent` (row F — in the folder and on no branch this plugin hands off) → **read it nowhere**, printing
+   `grounding/design-grounding.md is in <BRD-dir> and on no branch this plugin hands off — not read; merge it first for
+   this run to read it`, and go on: with no frame set on disk the design findings are optional
+   evidence, which no consumer makes a prerequisite of its own accord
+   (`workflows-core:phase-handoff` §5 rule 3), so a `[DG#n]` on no branch this plugin hands off is tested nowhere. A folder
+   holding no design-grounding file has nothing to gate or read.
+
+   **Every other folder's deliverable this command does not write is read as landed** (Phase 4's
+   Step 1 and Step 2R; step 9a's receiver test reads the working tree beside it, either copy
+   disqualifying): as `<default-ref>` holds it, `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s standard output
+   where `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>`
+   its path relative to `$SPECS_PATH`; printing `Landed copy: <path> is not on the default branch —
+   not read; merge it first for this run to read it` where the folder holds it and `<default-ref>`
+   does not, and `Landed copy: <path> differs from the default branch's copy — the default branch's
+   copy is read; merge the working copy first for this run to read it` where the working copy differs,
+   by the test step 6's row-F stop writes out; one `<default-ref>` does not hold read as absent; and,
+   on a specs tree that is no git repository, the file where it stands. **Round records read so are
+   those `<default-ref>` holds**, listed by
+   `git -C "$SPECS_PATH" ls-tree -z -r --name-only "<default-ref>" -- "<dir>/interview/"`, `<dir>`
+   that folder's path relative to `$SPECS_PATH`, each name held to `workflows-core:addressing` §2's
+   class before anything is read through it — or, on a specs tree that is no git repository, those
+   its folder holds — so a register's torn-write test (`decision-register-format.md` §8) is made on
+   the copy the register is read from.
 
    c. **Every finding carries a verifier outcome.** Every `[CG#n]`/`[DG#n]` finding carries one (of
    the four in `workflows-core:grounding-format` §8 — `agree`, `extend`,
@@ -352,6 +441,38 @@ four-resolution one.
    shape as the design-presence test above. Name every offending finding and key, and name the
    repair as the hand edit it is:
    stop: `BRD_SPLIT_MALFORMED_FINDING: N finding blocks carry a key workflows-core:grounding-format §2.1 does not define (<finding-id>: <key>, …) — the record's field set is closed to §2's fields plus outcome and notes. A block carrying own_verdict beside verdict states two verdicts at once, and nothing downstream can tell which one is the finding's. Remove the offending key from each block by hand in <path>, leaving every other key untouched, and re-run. Do not re-run '/product-workflows:prd-ground <BRD-KEY> --rebaseline' for this: it re-grounds every claim against current commits to delete a line no command should have written, and supersedes the verified corpus in the process.`
+7a. **Make the landed copy of the slice's inventory — `split_mode: allocate-only` only.** A slice's
+   `brd/brd-inventory.md` is the carve's deliverable — `/product-workflows:brd-split <PARENT-KEY>`
+   writes it, and a re-cut on that parent run adds to it — and this run, which takes its claim list
+   from it, writes nothing into it; steps 6 and 7 gate the grounding, never the inventory. **Every
+   read of it from here on — the row script's and *Mark superseded*'s — is of its landed
+   copy, which this step settles, never of the working copy.** Step 6's row-F split, which ran before
+   this step, counts the rows of the copy `<default-ref>` holds to choose a stop, and stops with
+   `BRD_SPLIT_INVENTORY_NOT_LANDED` where only the folder holds one. The ledger is not copied:
+   this run writes it, and reads it where it stands (*The row script*).
+   **On a specs tree that is no git repository**, or where `<default-ref>` does not exist, there is
+   no other copy: the folder's own file is its landed copy, read where it stands, and nothing else
+   in this step runs — no directory, no line printed, no stop.
+   **Where this step runs again in the same run**, first remove the directory its earlier pass made,
+   `command rm -rf -- "<the path mktemp printed then>"`.
+   **On a git tree**, make a directory with `command mktemp -d -t brd-split-landed-XXXXXX` and, where
+   `git -C "$SPECS_PATH" cat-file -e "<default-ref>:./<path>" 2>/dev/null` exits 0, `<path>` the
+   inventory's path relative to `$SPECS_PATH`, write `git -C "$SPECS_PATH" show "<default-ref>:./<path>"`'s
+   standard output to `brd-inventory.md` in that directory: that file is the landed copy, and every
+   `rows` call on `<BRD-dir>` from here on passes `--inventory "<that directory>/brd-inventory.md"`.
+   Then, where the folder holds the inventory: where `<default-ref>` holds none, print
+   `Landed copy: <path> is not on the default branch — not read; merge it first for this run to read it`
+   and stop, removing the directory first:
+   `BRD_SPLIT_INVENTORY_NOT_LANDED (split_mode: allocate-only): <BRD-KEY>'s brd/brd-inventory.md is in its folder and not on the default branch, so this run has no landed claim list to allocate against. It is <its state>; land it — the work of a /product-workflows:brd-split <PARENT-KEY> run, or an edit of your own — then re-run '/product-workflows:brd-split <BRD-KEY>'. Nothing was written.`,
+   followed by its landing, each command on a line of its own — `<its state>` and the landing as `workflows-core:phase-handoff` §4.4's *Naming a landing* names them, a `<new-branch>` under `brd/`, never a handoff assumed to have written the file;
+   — where it holds one the working copy differs from, by `workflows-core:phase-handoff` §3.2's
+   *Worktree matches the ref* test, print `Landed copy: <path> differs from the default branch's copy — the default branch's copy is read; merge the working copy first for this run to read it`
+   and go on. Where the folder holds none, a copy `<default-ref>` holds is the landed copy, read
+   with no line; where neither holds one, the first `rows` call refuses, exit 2, and *The row
+   script*'s `BRD_SPLIT_ROWS_SCRIPT` stops the run — save where the grounding is on no branch this plugin hands off, where step 6's row-F branch has already
+   stopped it with `BRD_SPLIT_NO_INVENTORY`. The directory is
+   removed, `command rm -rf -- "<the path mktemp printed>"`, before every stop this run takes after
+   this step, and once the Final report is printed.
 8. **Read the ledger; check for the no-op case.** **On a `full` run, first check the inventory
    itself is non-empty** — step 6 no longer reaches a root, so this is where a root whose intake
    produced zero `[BR#n]` rows is caught. Read `<BRD-dir>/brd/brd-inventory.md` and count its
@@ -364,10 +485,9 @@ four-resolution one.
    `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full): <BRD-KEY>'s inventory holds no [BR#n] row, so there is nothing to ground and nothing to allocate — do not run /product-workflows:prd-ground, which refuses a root outright. Re-run '/product-workflows:brd-intake <BRD-KEY> @<brd-file>' over this same folder with a source whose requirements brd-reader can identify, and merge that pull request; if the source genuinely states no requirement, this BRD has nothing for the route to carry.`
    Any other folder — an unprefixed one carrying neither BRD file, the shape the idea-route bullet
    in step 5 leaves undecided — `<what it carries>` being its top-level files and subdirectories, as read:
-   `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full): <BRD-KEY> resolves to <path>, which carries <what it carries> and no [BR#n] row in any brd/brd-inventory.md — it is not a BRD container, so there is nothing to allocate, and /product-workflows:brd-intake would refuse to re-run over it. Nothing was written. Do not run /product-workflows:prd-ground, which refuses this folder too. To intake a customer's BRD, run '/product-workflows:brd-intake <NEW-KEY> @<brd-file>' with a key no folder under $SPECS_PATH/specifications/ asserts; this folder is left exactly as it stands.<where the folder holds an idea.md and no prd.md, append:> It holds an idea.md and no prd.md, so the idea route goes on from it: run '/product-workflows:create-prd <BRD-KEY>', merge its handoff, then '/product-workflows:create-ard <BRD-KEY>' or '/product-workflows:specify <BRD-KEY>'.`
+   `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full): <BRD-KEY> resolves to <path>, which carries <what it carries> and no [BR#n] row in any brd/brd-inventory.md — it is not a BRD container, so there is nothing to allocate, and /product-workflows:brd-intake would refuse to re-run over it. Nothing was written. Do not run /product-workflows:prd-ground, which refuses this folder too. To intake a customer's BRD, run '/product-workflows:brd-intake <NEW-KEY> @<brd-file>' with a key no folder under $SPECS_PATH/specifications/ asserts; this folder is left exactly as it stands.<where the folder holds its PRD under its pre-rename file name and no prd.md, append workflows-core:addressing §4.1's The rename, its way on run '/product-workflows:create-ard <BRD-KEY>' or '/product-workflows:specify <BRD-KEY>'; otherwise, where the folder holds an idea.md and no prd.md, append:> It holds an idea.md and no prd.md, so the idea route goes on from it: run '/product-workflows:create-prd <BRD-KEY>', merge its handoff, then '/product-workflows:create-ard <BRD-KEY>' or '/product-workflows:specify <BRD-KEY>'.`
    **On a slice this check is not made, and nothing here stops an empty inventory.** Step 6's row-F
-   branch stops a slice whose inventory is absent or holds no row only where its grounding is on no
-   ref. A slice whose grounding is on main while its inventory holds no row — the parent's walk
+   branch stops a slice whose inventory is absent or holds no row only where its grounding is on no branch this plugin hands off. A slice whose grounding is on main while its inventory holds no row — the parent's walk
    having withdrawn every claim after the slice was ground — passes steps 6 and 7 and reaches this
    step, which reads its ledger exactly as on any other slice: each withdrawn claim left an orphan
    row there (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2), which is never left
@@ -407,7 +527,16 @@ four-resolution one.
    are written by the parent's run — its walk, or Phase 4.5's removal repair — never chosen here
    (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3); this step never looks for
    them and never needs to, because they are terminal already. In `full` mode: list every immediate subdirectory of `<BRD-dir>` that
-   **contains a `brd-link.md` carrying a `parent:` field naming this BRD**. Each match is a child a
+   **contains a `brd-link.md` carrying a `parent:` field naming this BRD** — **each subdirectory's name
+   held to `workflows-core:addressing` §2's class before its `brd-link.md` is read**, checked as text for
+   a `'`, then with that section's program, §2's reserved names passed over untested. One outside it
+   that may be a slice — one a listing of the BRD folder's files shows holding a `brd-link.md`, read as
+   §2's *A folder refused by its name* reads it, its name entering no command — may be a child this run
+   cannot read, whose rows the walk would then treat as no child's, so it stops
+   the run here, before the walk: `BRD_SPLIT_CHILD_NAME: a folder directly under <BRD-KEY>'s folder is named outside workflows-core:addressing §2's class — <its position>; <the remedy> — and may be a slice of it, so this run allocated nothing and wrote nothing. Re-run once it is renamed.`,
+   `<its position>` and `<the remedy>` as §2's *A folder refused by its name* gives them, `<P>` the BRD
+   folder's path. One outside the class that may not be a slice is passed over, as a folder holding no
+   `brd-link.md` is. Each match is a child a
    previous `/brd-split` run already created, nested per `workflows-core:addressing` §6, and remains a valid
    `covered-by` target in Phase 4 even when this run proposes no new slice of its own — save one this
    step marks **unreconcilable** below, which no target list of this run offers.
@@ -422,7 +551,15 @@ four-resolution one.
    silently fall out of. **Read each one's `brd-link.md`
    `claims:` list**, and mark every match whose list is empty as a **standing empty child**, noting
    whether it carries a `reason:` field — Phase 4.5 resolves exactly this set, and it is the set the
-   no-op test in step 10 needs. **Then test each match against this BRD's ledger — the reconciliation
+   no-op test in step 10 needs. **Hold each match's files to the row script first** (*The row script*, after Phase 1):
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<the child's folder>" >/dev/null`,
+   which reads its ledger and its inventory, and
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" claim --child "<the child's folder>" --key <its key> --parent-key <BRD-KEY>`
+   with `[]` on its standard input, which reads its `brd-link.md` `claims:` list whole and, adding
+   nothing, writes nothing; each exit is read. An exit 2 from either — its ledger missing, its ledger
+   or inventory holding rows the script cannot split, or its `claims:` list in a form the script does
+   not read whole — marks the match **unreconcilable** below, named with the line the script printed in
+   place of a file it is missing or cannot read; every other exit is met as *The row script* says. **Then test each match against this BRD's ledger — the reconciliation
    test.** Read three sets of `[BR#n]` ids, each off a structured field and never out of prose: the
    child's `brd-link.md` `claims:`, read id by id as `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md`
    §2.1 fixes; the `id` of every row of its `brd/brd-inventory.md`; and the `id` of every row of this
@@ -430,14 +567,14 @@ four-resolution one.
    the whole value, never a prefix of it, so a sibling whose key merely begins with this one's is not
    counted. Mark every match where the three are not all equal as **out of step**, noting each id by
    the set that lacks it. A match whose `brd/brd-inventory.md` or `coverage-ledger.md` is missing or
-   cannot be read is marked **unreconcilable** instead, and reported in the Final Report whatever
+   cannot be read, or whose files the row script refused above, is marked **unreconcilable** instead —
+   the extent `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2 defines — and reported in the Final Report whatever
    path the run takes: Phase 4's Step 3 leaves such a child untouched, and says why. This is the
    test `/product-workflows:prd-ground` step 6a runs, and a completed run of this command leaves it
    passing for every child it leaves standing with both files. **An unreconcilable child is never a
    target, nor a donor**: every list this run offers a row from or to leaves it out — Phase 4's
    Step 1 bulk set and its firing count, Step 2's *Assign to a named slice*, Phase 2's *allocate to
-   the existing children* answer, and step 9a's donor and receiver sets — and names it beside that
-   list with the file it is missing or cannot read, as Step 2 names a child it bars for an orphan row. A row moved
+   the existing children* answer, and step 9a's donor and receiver sets — and names it beside that list with the file it is missing or cannot read, or the line the row script printed for it, as Step 2 names a child it bars for an orphan row. A row moved
    to or from it would need that child's files reconciled, which Step 3 will not do: the run would
    write `covered-by: <that child>` onto this ledger and a `claims:` entry into a slice that can
    never hold the row, and a slice left that way has no stop on this route whose remedy works. **Carry the marked sets — standing empty, out of step
@@ -453,9 +590,9 @@ four-resolution one.
 
    **Read the `disposition` column at both levels — never `claims:`, and never either inventory.** §3.1 names that trap from the other side, for the interview's scope test, and it is the same trap here: a child still `claims:` a row it has deferred, and a source-owning BRD's inventory holds every `[BR#n]` whatever its fate, so either would put rows in the candidate set that neither ledger says are movable.
 
-   **A child whose `coverage-ledger.md` cannot be read is not a donor, and that is reported rather than skipped silently.** An unreadable ledger is `unresolved`, never `covered` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6.2). Name the child and the read failure here and again in the final report; never infer an empty `deferred-to` set from a read that failed. **Nor is any other child step 9 marked unreconcilable** — one whose ledger reads but whose `brd/brd-inventory.md` is missing or unreadable: a donor's `claims:` entry and inventory row are withdrawn by Step 3, which writes nothing into that child, so re-pointing its row would leave it claiming a `[BR#n]` its own ledger gives to somebody else. Name it, and the file it is missing or cannot read, beside the other.
+   **A child whose `coverage-ledger.md` cannot be read is not a donor, and that is reported rather than skipped silently.** An unreadable ledger is `unresolved`, never `covered` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6.2). Name the child and the read failure here and again in the final report; never infer an empty `deferred-to` set from a read that failed. **Nor is any other child step 9 marked unreconcilable** — one whose ledger reads but whose `brd/brd-inventory.md` is missing or unreadable, or one whose files the row script refused: a donor's `claims:` entry and inventory row are withdrawn by Step 3, which writes nothing into that child, so re-pointing its row would leave it claiming a `[BR#n]` its own ledger gives to somebody else. Name it, and the file it is missing or cannot read or the line the row script printed, beside the other.
 
-   **Then compute the eligible receiver set**, executing §3.2's **two-part** receiver test rather than restating it. A child from step 9 is **ineligible** where its folder holds a `decisions.md` carrying at least one `[VD#n]` or `[CD#n]` record that is not a torn write (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8), **or** where any `interview/round-*.md` exists in it, **or** where step 9 marked it unreconcilable — Step 3 writes nothing into such a child, so the receiver's `claims:` entry, inventory row and `unallocated` ledger row would never be written, and its missing file is named in the report below. Every other child is eligible, and so is every child Phase 3 keys on this run, which has none of the three by construction. **The rest of §3.2's test is per row and therefore travels as a clause on this set, never as a membership rule, and there are two such clauses — the first is that a row's own donor is never among that row's receivers.** §3.2's receiver is *a sibling under the same parent — never a child of A, and never A itself*; the first of those is satisfied by construction, since the one-level nesting cap means no child of A can exist (`workflows-core:addressing` §6), and the second cannot be taken out of the set, because the set is shared by every candidate row while the donor differs per row. **This is the ordinary case, not an edge.** A slice defers rows in its own `allocate-only` walk, which runs **before** `/brd-interview`, so an uninterviewed A holding `deferred-to: <A>` is exactly the state the re-cut exists for; A therefore passes the interview half, and a walk handed the set without this clause could propose re-pointing a row from A onto A — leaving this BRD's row unchanged and writing A's own row `covered-by: <A>`, a self-naming `covered-by` §3's orphan table has no row for. **Read the worktree, not a ref** — an interview that happened is an interview that happened whether or not its record has merged, and a receiver cleared against a ref that has not caught up is one whose customer conversation has already started. **Being interviewed disqualifies a receiver, never a donor**: A holding a `[VD#n]` about deferring the row is the ordinary case, and that decision records A's refusal to build it, which the re-cut leaves standing.
+   **Then compute the eligible receiver set**, executing §3.2's **two-part** receiver test rather than restating it. A child from step 9 is **ineligible** where its folder holds a `decisions.md` carrying at least one `[VD#n]` or `[CD#n]` record that is not a torn write (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8), **or** where any `interview/round-*.md` exists in it, **or** where step 9 marked it unreconcilable — Step 3 writes nothing into such a child, so the receiver's `claims:` entry, inventory row and `unallocated` ledger row would never be written, and its missing file, or the row script's line, is named in the report below. Every other child is eligible, and so is every child Phase 3 keys on this run, which has none of the three by construction. **The rest of §3.2's test is per row and therefore travels as a clause on this set, never as a membership rule, and there are two such clauses — the first is that a row's own donor is never among that row's receivers.** §3.2's receiver is *a sibling under the same parent — never a child of A, and never A itself*; the first of those is satisfied by construction, since the one-level nesting cap means no child of A can exist (`workflows-core:addressing` §6), and the second cannot be taken out of the set, because the set is shared by every candidate row while the donor differs per row. **This is the ordinary case, not an edge.** A slice defers rows in its own `allocate-only` walk, which runs **before** `/brd-interview`, so an uninterviewed A holding `deferred-to: <A>` is exactly the state the re-cut exists for; A therefore passes the interview half, and a walk handed the set without this clause could propose re-pointing a row from A onto A — leaving this BRD's row unchanged and writing A's own row `covered-by: <A>`, a self-naming `covered-by` §3's orphan table has no row for. **Read the worktree and `<default-ref>` both, and let either disqualify** — an interview that happened is an interview that happened whether or not its record has merged, and a receiver cleared against a ref that has not caught up is one whose customer conversation has already started; and one cleared against a checkout cut before an interview's record merged is one whose conversation has started too. So run the two parts on the child's files as the worktree holds them and again as `<default-ref>` holds them — its rounds by `git -C "$SPECS_PATH" ls-tree -r --name-only "<default-ref>" -- "<child-dir>/interview/"`, and its register read as landed (step 7) with the round records `<default-ref>` holds for the torn-write test, `<child-dir>` relative to `$SPECS_PATH` — and a child either copy shows interviewed is ineligible; on a specs tree that is no git repository, the worktree alone. This read keeps the working tree beside the ref by design: it can only disqualify a receiver, never clear one. **Being interviewed disqualifies a receiver, never a donor**: A holding a `[VD#n]` about deferring the row is the ordinary case, and that decision records A's refusal to build it, which the re-cut leaves standing.
 
    **A second per-row clause sits beside that one, and it is what keeps a receiver's seeded row a new row: a child already holding a ledger row for that `[BR#n]` is not a receiver for that row** (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). It is per row for the same reason the donor clause is — the set is shared by every candidate while the row differs — and it is not a membership rule: such a child stays a perfectly good receiver for a different `[BR#n]` it holds no row for, and is named as excluded per row rather than struck from the set. **The reason is the invariant the whole re-cut rests on.** A receiver's row for the moved `[BR#n]` reads `unallocated` because it is a **new** row born in the initial state (Phase 3 step 3, Phase 4 Step 3), and where a row for that id already exists there is no new row to be born: writing `unallocated` onto the row it has would return a terminal row to the initial state, which no command may ever do (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3), and leaving that row as it stands strands the requirement — the child would `claims:` a `[BR#n]` whose own ledger row names somebody else, and its `allocate-only` walk visits only `unallocated` rows, so that row could never reach `covered-here`. Every §4 gate in the tree would read satisfied with nobody building the requirement, which is `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §1's own named failure arriving inside the mechanism built to prevent it, and it falsifies two of that file's guarantees outright — §5's *`claims:` names none of them* over a slice's `covered-by` rows, and §6.1's classification of such a row as malformed and permanently `unresolved`. **The state is ordinary, which is why this is a clause and not a remark**: a child B whose provisional claim on that same `[BR#n]` an earlier run's walk withdrew holds exactly one orphan row for it (Phase 4 Step 3's table) and stays standing on its other claims, so a later re-cut of that `[BR#n]` off its donor would name B as the natural receiver — the child the operator wanted it in first. **Say where the requirement goes instead, rather than leaving the operator with nowhere.** Two routes already work and neither needs anything new: where B is standing empty, Phase 4.5's removal repair is the exit — removing B re-points every row naming it, this BRD's own and every other child's, onto this BRD, so the requirement returns to this BRD as its own live obligation instead of sitting behind a key nobody builds; and where the requirement is to be built now, the receiver is a **new sibling** Phase 3 keys on this run, which holds no ledger row for anything and is therefore eligible for every candidate by construction. That second one is the answer Phase 2 already owes an operator whose preferred target is missing from the target list.
 
@@ -534,6 +671,29 @@ model made it. If
 `current_model` is not an Opus-tier model (`workflows-core:model-routing/classification` §4: Opus, Fable or Mythos), go on, on the session's model, and record the degradation in `notes` and the final report —
 never hard-block. Under `run_flags.enforced_model` (`workflows-core:model-routing/classification` §10) no degradation is recorded; dispatched steps (`impl-maintenance`, or `defect-reporter` under `--skip-feedback`) use the enforced model, while Phase 1.5's reading and grill and Phase 4's walk still run on `current_model`.
 
+**Last, on every path but step 10's no-op, run the row script once** (*The row script*, below): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" rows --brd "<BRD-dir>" >/dev/null` — with `--inventory` in `split_mode: allocate-only`, as every `rows` call on `<BRD-dir>` there takes it (Phase 0 step 7a) — its output discarded and its exit read. A run that cannot run it — a ledger or an inventory whose rows the script cannot split — then stops here, before any proposal or walk, rather than after the operator has answered one.
+
+---
+
+## The row script
+
+**Every table row and `claims:` entry this run writes goes through `${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py`, never through an edit of the run's own, and so, from Phase 1.5 on, does every row whose cells it shows the operator or reads to place a row** — Phase 0 runs it only to hold each child's files to it (step 9); its reads of dispositions, claims and ids (steps 8, 9 and 9a) are its own. A row split by hand on ` | ` merges an empty cell with its neighbour, so one mis-split cell corrupts a ledger row, and a `claims:` entry written without its quotes reads as no claim at all (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1). The script splits every row by the one rule the plugin's `scripts/ledger-evidence.py` splits a ledger by (`brd-format.md` §2.3), copies a cell as it stands and decodes one it shows, writes each file whole through a temporary file beside it, so a write that fails leaves the file as it was, and names no path in what it prints. Each step below names the verb it runs and its arguments; the script's docstring is the whole contract:
+
+- `rows` — a folder's ledger rows, chosen by disposition and by id, each with its inventory cells decoded and its first line cut by Phase 4 Step 1's rule: Phase 0 step 9, Phase 1's last step, Phase 1.5 Step A, Phase 4 Steps 1, 2 and 2R, Phase 4.5 — every call on `<BRD-dir>` in `split_mode: allocate-only` passing `--inventory` with the slice's landed inventory (Phase 0 step 7a), which it reads in place of the folder's, a file it cannot read refused;
+- `select` — what the operator typed to hold back, resolved against the set: Phase 4 Step 1;
+- `ranges` — a set of `[BR#n]` lists as counts and ranges: Phase 4 Step 1;
+- `seed` — a new slice's `brd-link.md`, inventory and ledger: Phase 3 steps 3–5;
+- `claim` — ids added to a slice's `claims:` list, the list written whole: Phase 0 step 9, with an empty list that writes nothing, and Phase 4 Steps 1 and 2;
+- `disposition` — `disposition` cells written by id, a row not reading the disposition the run expects refused: Phase 4 Steps 1, 2 and 2R, Phase 4.5;
+- `reconcile` — a standing child's three files brought into step with this BRD's ledger: Phase 4 Step 3;
+- `check` — this BRD's ledger verified against every child, writing nothing: after Phase 4.5.
+
+**What each exit means, wherever the script runs.** **Exit 0**: it ran — read the whole line of JSON it printed, and where the tool shows only a preview, read the file it saved the output to. **Exit 3** refused the run's own input. Where its line names a malformed input — not JSON, a value that is not a disposition, a key or an id mistyped, an argument missing or unknown — rebuild the input from what the run holds and run the script once more. Where it names a row that does not read the disposition the run expected, the file is not what the run read: never run it again with another `--expect`; stop, as below, naming the row and what it reads. **Exit 2** — a file missing, unreadable or not in the layout its owner fixes, a seed over a slice that already has its files, a write that failed — a second exit 3, and any other exit — 1, where a traceback cut the script short, or 128 or more, where a signal killed `python3` — stop the run, save where a step reads an exit itself, as Phase 0 step 9 reads exit 2. On exit 1, a defect of the plugin's own script, `emit-block` fires first (Phase 8's capture-at-block invariant):
+
+`BRD_SPLIT_ROWS_SCRIPT: <the phase and step> stopped — the row script <exited <n>, printing: <its line> | was killed: <the shell's line>>. Every write this run already took stays written, uncommitted, and nothing was handed off. <Where it exited 1: the row script itself failed, a defect this run has recorded for the plugin's maintainers. Where a file was refused: bring what the line names back to the layout its owner fixes (references/brd-format.md §2.3, references/coverage-ledger-format.md §2) by hand. Where a row did not read what this run expected: compare it with what this run showed — the file changed under the run, or the run misread it.> Then re-run '/product-workflows:brd-split <BRD-KEY>' with the same arguments: it reads the ledger and every child as they now stand.`
+
+It is a `BRD_SPLIT_*` stop, so it takes *Ending early*'s refusal tail.
+
 ---
 
 ## Phase 1.5 — Read the slicing instruction
@@ -555,13 +715,15 @@ This phase produces one thing: a **placement** — for each `[BR#n]` in the set 
 ### Step A — resolve what the instruction determines, asking nothing
 
 Read each unallocated row's `text` and `source_anchor` from `brd/brd-inventory.md`, each cell
-decoded (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), and place every row the instruction
+decoded (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3) — with the row script's
+`rows --brd "<BRD-dir>" --disposition unallocated`, which prints both, decoded, for every row this
+BRD's ledger reads `unallocated` (*The row script*) — and place every row the instruction
 plainly determines. **This step raises no prompt of any kind.** It is
 `workflows-core:grilling-technique`'s fact-vs-decision split applied before the
 grill rather than inside it: a question answerable from the artifact is not a question, and a row
 whose text names what the instruction names is placed, not asked about.
 
-**On the re-cut path the same read serves, over the re-cut candidate set**: each candidate's `text` and `source_anchor` come from this BRD's own `brd/brd-inventory.md`, the same file and the same two fields. A BRD that owns its source document holds **every** `[BR#n]` in that inventory whatever fate its own walk gave it, delegated rows included (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1), so a delegated row is already in the file this step has open and no new read is needed. **Never read the donor's copied inventory for this** — that is the obvious wrong implementation, and it is wrong twice: what it would find is a subset of what is already open, and Phase 4's reconcile is about to withdraw the very row it would be read from.
+**On the re-cut path the same read serves, over the re-cut candidate set**: each candidate's `text` and `source_anchor` come from this BRD's own `brd/brd-inventory.md`, the same file and the same two fields — `rows --brd "<BRD-dir>"` with one `--id` per candidate and no `--disposition`. A BRD that owns its source document holds **every** `[BR#n]` in that inventory whatever fate its own walk gave it, delegated rows included (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1), so a delegated row is already in the file this step has open and no new read is needed. **Never read the donor's copied inventory for this** — that is the obvious wrong implementation, and it is wrong twice: what it would find is a subset of what is already open, and Phase 4's reconcile is about to withdraw the very row it would be read from.
 
 An instruction that is a **set operation over the ledger** — *everything no child covers*, *the rest*,
 *what is left* — resolves entirely here, against `coverage-ledger.md`'s `disposition` column, and
@@ -653,7 +815,7 @@ without that answer, and the answer means less than it did** — on an ordinary 
 single slice carrying the rows still to place, nothing more, and on the re-cut path, where there are
 no rows to place at all, it is read as a decline (above).
 
-**On the re-cut path that exception carries the receiving half of the proposal, and the target list is not every standing child.** The **eligible receiver set** Phase 0 step 9a computed is exactly which of them may be **proposed as a group's target** here — this phase makes that choice and its confirmation fixes it, and Phase 4 offers what was fixed rather than picking again — and that set travels with **two** per-row clauses this phase applies rather than restates: a row's own donor is never a receiver for that row, and neither is a child that already holds a ledger row for that row's `[BR#n]` — so a standing child cannot be a group's target where it donates any row in the group or already holds a row for one. **Name the children the set excludes, with the reason, and the reasons are not one reason** — a child excluded from the set has been interviewed, so the customer conversation about it has started and a register that exists and holds decisions is closed to added scope, or it is one Phase 0 step 9 marked unreconcilable, named with the file it is missing or cannot read, which this run's reconcile step will not write; a child excluded by either per-row clause is excluded **for those rows only** and is still a target for a group of others, which is a different thing to be told and a different thing to do about it (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2, `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4). An operator who expected to send a row to a slice that no longer accepts it is owed that reason; a target list that is silently short reads as a bug in the enumeration, and the answer to it — carve a new sibling, which is eligible by construction — is one they can only reach if they know why the one they wanted is missing.
+**On the re-cut path that exception carries the receiving half of the proposal, and the target list is not every standing child.** The **eligible receiver set** Phase 0 step 9a computed is exactly which of them may be **proposed as a group's target** here — this phase makes that choice and its confirmation fixes it, and Phase 4 offers what was fixed rather than picking again — and that set travels with **two** per-row clauses this phase applies rather than restates: a row's own donor is never a receiver for that row, and neither is a child that already holds a ledger row for that row's `[BR#n]` — so a standing child cannot be a group's target where it donates any row in the group or already holds a row for one. **Name the children the set excludes, with the reason, and the reasons are not one reason** — a child excluded from the set has been interviewed, so the customer conversation about it has started and a register that exists and holds decisions is closed to added scope, or it is one Phase 0 step 9 marked unreconcilable, named with the file it is missing or cannot read, or the line the row script printed for it, which this run's reconcile step will not write; a child excluded by either per-row clause is excluded **for those rows only** and is still a target for a group of others, which is a different thing to be told and a different thing to do about it (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2, `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4). An operator who expected to send a row to a slice that no longer accepts it is owed that reason; a target list that is silently short reads as a bug in the enumeration, and the answer to it — carve a new sibling, which is eligible by construction — is one they can only reach if they know why the one they wanted is missing.
 
 **Why a container, rather than letting a BRD hold its own PRD** — the namespace argument now lives
 in `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §5, the authority every PRD-eligibility
@@ -728,11 +890,12 @@ For every slice Phase 2 confirmed:
 
    **On the re-cut path all of that is unchanged and still exactly true.** Phase 4's walk is still the step that actually moves a row's disposition — there it is Step 2R — so a slice this run keys as a receiver holds a provisional `claims:` entry until that walk writes the row, exactly as any other confirmed slice does. **The seeding does not change either, and this is the sentence a reader will get wrong.** Step 5 still writes one `unallocated` ledger row per claimed `[BR#n]`, and that row is `unallocated` because it is **a new row born in the initial state — never an existing row returned to it**, which no command may write on a slice's ledger (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3). **State it in that general form and not as "a new row on a new ledger"**, because the receiver need not be a slice this phase keys: where the confirmed target is a **standing** child, this phase writes nothing for it at all and the new `unallocated` row is written onto that child's **existing** ledger by Phase 4's reconcile step instead. Both are rows that did not exist before, and neither is a row moved backwards, which is the whole reason the re-cut leaves §4's gate intact: the donor's row moves from one terminal disposition to another, and the receiver's row is born in the state every ledger row is born in. **That first half is a guarantee bought in Phase 0 and not an assumption made here**, which is worth saying because a standing child's ledger is exactly where a row for that `[BR#n]` could already be: step 9a's second per-row clause makes a child already holding a ledger row for a candidate's `[BR#n]` ineligible as that row's receiver, so the row this step or Step 3 seeds onto a standing receiver is always the first row that ledger has ever held for that id (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). Without that clause the sentence above would be false on an ordinary tree, and the alternatives are the two the clause exists to forbid — `unallocated` written over a terminal row, or a claim added to a row that names somebody else.
 4. **Write the child's `brd/brd-inventory.md`** — the subset of *this* BRD's inventory rows the
-   `claims:` list above names, copied row-for-row (`id`, `text`, `source_anchor`, `defects`
-   verbatim, each cell exactly as it stands in this BRD's file — or, where that file predates the
-   layout, as it gives the cell, encoded by `brd-format.md` §2.3 as it is written), in the layout
-   `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2 fixes, under the frontmatter §2.1 fixes for a
-   slice — `kind: brd`, the child's `key:`, and the `parent:`/`source:` pair, `source:` naming the
+   `claims:` list above names, copying the table's rows only, row for row (`id`, `text`,
+   `source_anchor`, `defects` verbatim, each cell exactly as it stands in this BRD's file — or,
+   where that file predates the layout, as it gives the cell, encoded by `brd-format.md` §2.3 as it
+   is written), in the layout `${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2 fixes, under the
+   frontmatter §2.1 fixes for a slice — `kind: brd`, the child's `key:`, and the
+   `parent:`/`source:` pair, `source:` naming the
    document this BRD's inventory records in its `document:`, the one its rows were last reconciled
    against — never the one `brd/brd-link-log.md` opens with, which a rename run that stopped before
    its Phase 3 leaves naming a document no row was read from. On an inventory carrying no
@@ -740,7 +903,12 @@ For every slice Phase 2 confirmed:
    one — read the log's opening line instead (`brd-format.md` §1.1). **Write it on the base
    `brd-format.md` §2.1 fixes, relative to this BRD's folder** — `brd/source/<basename>`, `brd/`
    put before a `document:` value, which is relative to `brd/` — never the `document:` value as it
-   stands.
+   stands. **Then copy the notes `brd-format.md` §2.1 lets the child carry**: each `restates` line
+   of this BRD's `## Inventory notes` whose two `[BR#n]` the `claims:` list both names, as it
+   stands and in this BRD's order, under that heading after the child's table; none, and no
+   heading, where no line qualifies. A note naming a row the child does not claim is never copied —
+   it would name a requirement outside the child's own files — and neither is a `split from` line,
+   which §2.1 keeps on this BRD alone.
    **Copy; never re-extract.** Ids are
    the parent's and stay the parent's, and every `source_anchor` copied here keeps resolving
    against the parent's files — its `brd/source/`, `brd/source-external/` or `brd/brd-figures.md`,
@@ -757,6 +925,22 @@ For every slice Phase 2 confirmed:
    mirror the copied inventory row, cell for cell; `evidence`
    is empty — the child has not been ground yet, and this BRD's `[CG#n]`/`[DG#n]` findings were
    derived against this BRD's claim list, not the child's.
+
+**Steps 3 to 5 are one run of the row script, never a write of this run's own** (*The row script*):
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" seed --parent "<BRD-dir>" --child "<the folder step 2 created>" --key <CHILD-KEY> --parent-key <BRD-KEY>`,
+the slice's `[BR#n]` rows on its standard input as one JSON list — `["[BR#1]", "[BR#4]"]`. It writes the
+three files in steps 3–5's order, each by the rule its step states: the `claims:` list in §2.1's
+spelling, in id order; each claimed row copied from this BRD's inventory as its whole line stands, in id
+order, under the slice's frontmatter, its `source:` the `brd/` base before this BRD's inventory's
+`document:`; each `restates` note whose two rows the slice claims, as it stands and in this BRD's order,
+under its heading, and no `split from` note; and one `unallocated` ledger row per claim, its `text` and
+`defects` cells as the copied row's stand, its `evidence` empty. **Two things stay this command's.**
+The folder: `--child` names the one step 2 has just created, and the script refuses (exit 2) a folder
+that does not exist or already holds any of the three files, since a slice is seeded once and
+reconciled after. And the document on an inventory carrying no `document:`: step 4 reads it off the
+link log's opening line, and this run passes it as `--document "source/<basename>"`, relative to
+`brd/` as `document:` would be — the script refuses (exit 3) such an inventory where none is passed,
+and one is passed where the inventory carries its own. It prints `{"written": true, "claims": N, "notes": N}`.
 
 Steps 4 and 5 are what let the child **re-enter the route** at Phase 7's recommendation:
 `/prd-ground`'s own Phase 0 gates on the child's `coverage-ledger.md` and reads the child's
@@ -864,15 +1048,31 @@ instruction placed each on, rather than absorbing them.
 **What the offer states before anything is written**, in the prose beside the list:
 
 1. the disposition it will write, spelled out — `covered-by: <CHILD-KEY>` with the key filled in
-   (on the several-slice row, once per row, each with its own key), `covered-here`, or, on the re-cut path, `covered-by: <B-KEY>` with the receiver filled in;
-2. the count, and every `[BR#n]` in the set with the first line of its `text`, decoded
-   (`brd-format.md` §2.3), and on the several-slice row the key it goes to, so a row that does not
-   belong is visible without opening the ledger;
+   (on the several-slice row, each row's own key — beside the row at or below 50 rows, and once per key, with that key's rows, above 50, as item 2 gives them), `covered-here`, or, on the re-cut path, `covered-by: <B-KEY>` with the receiver filled in;
+2. the count, and the rows of the set, so a row that does not belong is visible without opening the
+   ledger — **one line per row at or below 50 rows, and counts and ranges above 50**:
+   - **At or below 50 rows**, every `[BR#n]` in the set with the first line of its `text`, decoded
+     (`brd-format.md` §2.3), and on the several-slice row the key it goes to.
+   - **Above 50 rows**, the count for each target — each `<CHILD-KEY>` on the several-slice row, and
+     the one key, `covered-here` or the one `<B-KEY>` on the other three — with that target's rows as
+     `[BR#n]` ranges: a run of two or more consecutive numbers written as its first and last joined
+     by an en dash, `[BR#3]–[BR#41]`, runs and single ids separated by `, `. Take them from the row
+     script's `ranges`, every target's rows on its standard input as one JSON object of the target to
+     its list (*The row script*). The one-line-per-row form stays one answer away: the list above 50
+     rows carries a fourth option that prints it (*The list*, below).
+   - **Every first line shown is cut by one rule.** The first line is stripped of its leading and
+     trailing whitespace first. Then a first line of 110 characters or fewer is shown whole. A longer
+     one is cut to the longest part of it that ends before a space and is 110 characters or fewer, its
+     trailing spaces dropped, then `…`; where no space falls within its first 110 characters, or none
+     follows them directly, the cut is hard, after its 110th character, then `…`. The full text stays in the inventory
+     and the ledger, which the offer changes nothing of. The row script's `rows --brd "<BRD-dir>"`,
+     with one `--id` per row, prints each row's `first_line` cut by exactly this rule: show that
+     field, never one cut by hand;
 3. in `full` mode with `recut_mode` false, that it also adds each of those `[BR#n]` to its `<CHILD-KEY>`'s `brd-link.md`
    `claims:` list — the same second write Step 2's **Assign to a named slice** bullet performs, not
    an extra one. **On the re-cut path the writes after the parent's are different ones and are stated as such**: the *donor's* ledger row takes `covered-by: <B-KEY>` second, and any *other* standing child's row naming the donor for the same `[BR#n]` takes it third, in that order (Step 2R) — and no `claims:` list is touched here at all — the donor's entry is withdrawn and the receiver's added by Step 3's reconcile, on this path exactly as on any other;
 4. every row it will **not** write, and why — each row Phase 1.5 placed elsewhere, named with its
-   placement; **on the re-cut path that is instead every candidate the placement left unplaced**, named with the donor it stays with and the fact that nothing will walk it;
+   placement; **on the re-cut path that is instead every candidate the placement left unplaced**, named with the donor it stays with and the fact that nothing will walk it. Above 50 such rows, give them as item 2 gives a set that size: a count for each placement, or for each donor on the re-cut path, with that group's rows as ranges;
 5. that Step 3's reconcile, Phase 4.5 and Phase 6 all run exactly as they would after a
    one-at-a-time walk, over the same files;
 6. that it settles nothing beyond those N rows: a bulk write is the per-row write of the walk this
@@ -881,17 +1081,21 @@ instruction placed each on, rather than absorbing them.
    (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3, and §3.2 for the re-point's
    writes) and the same gate (§4), with no
    row reaching a terminal disposition by a route that file does not already own;
-7. **on the re-cut path only, for each row in the set: its donor's key, and every decision in that donor's `decisions.md` whose `evidence` touches the row** — the same report Step 2R makes per row, made once here instead, because a bulk answer is the operator's one chance to see it. **Resolving "touches" is two hops and neither is a guess**: a decision's `evidence` list holds `[CG#n]`/`[DG#n]` ids (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and a finding's `claim` is the `[BR#n]` premise it was derived against (`workflows-core:grounding-format` §2), so a decision touches this row where any finding in its `evidence` list carries this `[BR#n]` as its claim — resolved against the donor's own grounding files. Report each by `id` and `statement`. **It is advisory, and nothing here edits a decision**: those decisions record the donor's refusal to build the row, which the move leaves standing (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). A donor with no such decision is named as having none, rather than omitted — an operator who cannot tell "nothing was decided about this row" from "the report skipped it" is not being shown anything.
+7. **on the re-cut path only, for each row in the set: its donor's key, and every decision in that donor's `decisions.md` whose `evidence` touches the row** — the same report Step 2R makes per row, made once here instead, because a bulk answer is the operator's one chance to see it. **Resolving "touches" is two hops and neither is a guess**: a decision's `evidence` list holds `[CG#n]`/`[DG#n]` ids (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and a finding's `claim` is the `[BR#n]` premise it was derived against (`workflows-core:grounding-format` §2), so a decision touches this row where any finding in its `evidence` list carries this `[BR#n]` as its claim — resolved against the donor's own grounding files. The donor's `decisions.md`, its round records — those `<default-ref>` holds, listed at that ref — and its grounding files are each read as landed (Phase 0 step 7), so the operator decides the move on what the donor has landed. Report each by `id` and `statement`. Above 50 rows in the set, give it once per donor rather than once per row: the donor's key, its rows as item 2's ranges, and each decision touching any of them, by `id` and `statement` and with the `[BR#n]` it touches. **It is advisory, and nothing here edits a decision**: those decisions record the donor's refusal to build the row, which the move leaves standing (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). A donor with no such decision is named as having none, rather than omitted — an operator who cannot tell "nothing was decided about this row" from "the report skipped it" is not being shown anything.
 
 **The list.** `<N>`, `<CHILD-KEY>`, `<B-KEY>` and the disposition are substituted exactly as `<BRD-KEY>` and
 `<recommended>` are substituted elsewhere in this phase; the array is otherwise presented verbatim
-(`workflows-core:escalation-rules`, *Choice lists are presented verbatim*), and each of the four below is three options, inside §0's
-two-to-four cap, with the free-text answer the harness supplies handled below.
+(`workflows-core:escalation-rules`, *Choice lists are presented verbatim*), and each of the four below has two forms, inside §0's
+two-to-four cap, with the free-text answer the harness supplies handled below: **three options where the set holds 50 rows or fewer**, which item 2 lists one line per row, and **four where it holds more than 50**, the three and, after them, a fourth that prints that one-line-per-row listing. Put the form the set's size selects; each is presented verbatim.
 
 **`split_mode: full`, `recut_mode` false, one slice:**
 
 ```
 choices: ["Write covered-by: <CHILD-KEY> on all <N> rows now", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row"]
+```
+
+```
+choices: ["Write covered-by: <CHILD-KEY> on all <N> rows now", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row", "List every row of the set first, each with its first line — then this question again"]
 ```
 
 **`split_mode: full`, `recut_mode` false, several slices:**
@@ -900,10 +1104,18 @@ choices: ["Write covered-by: <CHILD-KEY> on all <N> rows now", "Write it on all 
 choices: ["Write covered-by on all <N> rows now — each to the slice its placement names", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row"]
 ```
 
+```
+choices: ["Write covered-by on all <N> rows now — each to the slice its placement names", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row", "List every row of the set first, each with its first line and its slice — then this question again"]
+```
+
 **`split_mode: allocate-only`:**
 
 ```
 choices: ["Write covered-here on all <N> rows now (Recommended — every row this walk stands on is a row the parent allocated here, which is the marker the per-row picker carries on each of them, made once)", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row"]
+```
+
+```
+choices: ["Write covered-here on all <N> rows now (Recommended — every row this walk stands on is a row the parent allocated here, which is the marker the per-row picker carries on each of them, made once)", "Write it on all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every remaining row one at a time — decide each row", "List every row of the set first, each with its first line — then this question again"]
 ```
 
 **`split_mode: full`, `recut_mode: true`:**
@@ -912,7 +1124,11 @@ choices: ["Write covered-here on all <N> rows now (Recommended — every row thi
 choices: ["Re-point all <N> rows to <B-KEY> now — each was deferred by the slice that holds it", "Re-point all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every candidate one at a time — decide each row"]
 ```
 
-In each of the four, the first two options carry a `description` naming every row of the set by its `[BR#n]` — on the several-slice list, each with the key it goes to — in the order the prose lists them, so the rows are named in the dialog whether or not the list was printed (`workflows-core:epic-picker` *The cap*); a row typed for the second is resolved against those, never parsed out of the answer.
+```
+choices: ["Re-point all <N> rows to <B-KEY> now — each was deferred by the slice that holds it", "Re-point all but some rows — those are walked one at a time (you'll be prompted for them)", "Walk every candidate one at a time — decide each row", "List every candidate first, each with its first line and its donor — then this question again"]
+```
+
+In each of the four, in either form, the first two options carry a `description` naming every row of the set — by its `[BR#n]` at or below 50 rows, on the several-slice list each with the key it goes to, and by item 2's ranges above 50, per target — in the order the prose lists them, so the rows are named in the dialog whether or not the list was printed (`workflows-core:epic-picker` *The cap*); a row typed for the second is resolved against those, never parsed out of the answer.
 
 **Why one list carries a marker and the other three do not** — the same rule every time, applied to what
 each picker already says. The `allocate-only` picker recommends `covered-here` on every row it
@@ -938,35 +1154,57 @@ placed it where the instruction did, and the key question after it still offers 
 - **Option 1** — write the whole set (below), then continue into Step 2 with only the excluded rows
   left to walk, if there are any.
 - **Option 2** — **one** further prompt, free text, not one per row: ask which `[BR#n]` ids to hold
-  back, restating in that prompt the disposition every row *not* named will receive — on the
-  several-slice offer, each row's with its own key. Validate each
-  id against the set: one that is not in it — unknown, already terminal, or already excluded — is
+  back, saying in that prompt that a range is accepted — `[BR#3]–[BR#41]`, its two ids joined by an en
+  dash, a hyphen or `..` — and restating the disposition every row *not* named will receive — on the
+  several-slice offer, each row's with its own key. **Resolve the answer against the set with the row
+  script's `select`**, `{"set": [<every [BR#n] of the set>], "answer": "<the answer as typed>"}` on its
+  standard input (*The row script*): an id stands for itself where the set holds it, and a range for
+  every id of the set from its lower number to its higher, inclusive — never for an id the set does
+  not hold. Each entry it returns as `unresolved` — an id not in the set, being unknown, already
+  terminal or already excluded, a range holding none of the set's ids, or words that are no id — is
   named back and the prompt repeated **once**, never silently dropped and never written. **Every
   answer this prompt cannot use falls the same way — to option 3, the walk.** An **empty** answer
   falls there, and so does a **second** unusable answer after that one re-prompt: an operator who
   opened option 2 to name exceptions and then named none this step could read has given the least
   determinate answer there is, which is the furthest thing from a mandate to write every row. A
   stray Enter is the input nearest to unparseable, and it must not be the one input that takes the
-  maximal write. Otherwise write the reduced set and walk the named rows in Step 2. **This is what
+  maximal write. Otherwise, **before writing, print what will be held back** — `select`'s `count` and
+  `ranges`, and, at 50 rows or fewer, one line per row held back in item 2's form — so the operator
+  sees exactly which rows the walk will take; then write the reduced set and walk the named rows in
+  Step 2. **This is what
   keeps a partial answer cheap**: three exceptions out of forty cost one offer, one naming prompt
   and three row prompts, not forty.
 - **Option 3** — write nothing here. Step 2 runs over every row exactly as it does on a run where
   this step never fired.
-- **A free-text answer** naming `[BR#n]` ids is read as option 2's answer and validated the same
-  way; anything else falls through to option 3. **The fall-through direction is the walk, uniformly
+- **Option 4**, on a list above 50 rows only — write nothing and walk nothing: print every row of the
+  set in item 2's form for 50 rows or fewer, one line per row with its first line cut by item 2's
+  rule (with its key on the several-slice list, with its donor on the re-cut path), and each row item
+  4 names in the same form, then put the same four-option question again, verbatim.
+- **A free-text answer** naming `[BR#n]` ids or ranges is read as option 2's answer and resolved,
+  re-asked and echoed the same way; anything else falls through to option 3. **The fall-through direction is the walk, uniformly
   and at both prompts** — this one and option 2's naming prompt — which is what stops an answer this
   step could not read from writing a row nobody answered for. No answer to any prompt of this step
   resolves to option 1 except option 1 itself.
 
 **Writing the set.** For each row in it, write exactly what Step 2's bullet for that disposition
 writes — `disposition: covered-by: <CHILD-KEY>` plus the `claims:` entry in that child's
-`brd-link.md` (on the several-slice offer, each row's own child), or `disposition: covered-here` — row by row in the file, so an interrupted run leaves every row either
-`unallocated` or terminal and none half-written. Ids are the parent's throughout, and nothing else
-about a row changes. Then report the rows written, under the one disposition — on the several-slice offer, grouped by the
-key each went to — and the rows held back
-with why each was held back — named by the operator, or placed elsewhere by the instruction.
+`brd-link.md` (on the several-slice offer, each row's own child), or `disposition: covered-here` —
+with the row script (*The row script*): **first one `disposition` run over the whole set**,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger "<BRD-dir>/coverage-ledger.md"`,
+one JSON object of each `[BR#n]` to the disposition it takes on its standard input and `--expect`
+left at its default, `unallocated`; **then, in `full` mode, one `claim` run per child the set names**,
+`claim --child "<that child's folder>" --key <CHILD-KEY> --parent-key <BRD-KEY>`, that child's rows on
+its standard input as one JSON list. The script writes the ledger whole in one replace, so an
+interrupted run leaves every row either `unallocated` or terminal and none half-written; a row whose
+`claims:` entry an interruption kept from being added leaves its child out of step, which Step 3's
+reconcile, or the next run's (Phase 0 step 10's reconcile path), brings back. Ids are the parent's
+throughout, and nothing else about a row changes. Then report the rows written, under the one
+disposition — on the several-slice offer, grouped by the key each went to — and the rows held back
+with why each was held back — named by the operator, or placed elsewhere by the instruction. Above 50
+rows written or held back, report each as item 2 gives a set that size: a count and ranges per key,
+or per reason a row was held back.
 
-**On the re-cut path, write exactly what Step 2R writes, in Step 2R's order, one row at a time.** That is the parent's ledger row first, the donor's second, and the sweep of every *other* standing child's row naming the donor for that `[BR#n]` third, per `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2 — and the order carries the same reasons under a bulk answer that it carries under the walk, so it is not the offer's to simplify: an interruption between the first two must leave the parent pointing one hop at the receiver, never a second hop through the donor, and the sweep is last because until the donor's row has moved there is nothing for another child's row to point at that is not a claim about the receiver made before it was true. **Take all three writes for one row before starting the next**, which is what makes "row by row in the file" mean the same thing here as above: an interrupted bulk answer then leaves each row either wholly re-pointed or wholly untouched. Report the rows re-pointed, the receiver they went to, each row's donor, every other child's row the sweep re-pointed with it — or that the sweep found none — and every candidate not written, held back by the operator or left unplaced by the placement and therefore never in the set.
+**On the re-cut path, write exactly what Step 2R writes, in Step 2R's order, one row at a time.** That is the parent's ledger row first, the donor's second, and the sweep of every *other* standing child's row naming the donor for that `[BR#n]` third, per `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2 — and the order carries the same reasons under a bulk answer that it carries under the walk, so it is not the offer's to simplify: an interruption between the first two must leave the parent pointing one hop at the receiver, never a second hop through the donor, and the sweep is last because until the donor's row has moved there is nothing for another child's row to point at that is not a claim about the receiver made before it was true. **Take all three writes for one row before starting the next** — each one `disposition` run of the row script on its ledger, with the `--expect` Step 2R gives it — so that an interrupted bulk answer leaves each row either wholly re-pointed or wholly untouched, as an interrupted ordinary bulk write leaves each row either `unallocated` or terminal. Report the rows re-pointed, the receiver they went to, each row's donor, every other child's row the sweep re-pointed with it — or that the sweep found none — and every candidate not written, held back by the operator or left unplaced by the placement and therefore never in the set; above 50 rows re-pointed or not written, as item 2 gives a set that size, a count and ranges per donor.
 
 **A row held back is walked, not dropped.** It is still `unallocated`, and §4's gate still blocks
 this command until Step 2 gives it a terminal disposition. A `Cancel` during that walk stops the run
@@ -981,8 +1219,13 @@ For every row in `coverage-ledger.md` still `disposition: unallocated` when this
 row on a run where Step 1 did not fire or was declined, and only the rows Step 1 held back on a run
 where it wrote — present it **one at a time, never batched**, via `AskUserQuestion` — quoting its
 `id`, `text`, `defects`, and `evidence`, each cell decoded
-(`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), so the operator has everything needed
-without opening the file. **This is the default, and Step 1 does not displace it**: per-row
+(`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3), as the row script's
+`rows --brd "<BRD-dir>" --id <[BR#n]>` prints them (*The row script*), and, on a `full` run, each `restates` note
+in this BRD's `## Inventory notes` naming the row, beside it (`brd-format.md` §2, *The inventory's
+notes*) — the other row of the pair by its `id` and `text`, and the disposition this ledger records
+for it — so the operator has everything needed without opening the file. Such a pair repeats one
+obligation, so the key question below recommends the slice that already covers the other row,
+keeping both in one slice. **This is the default, and Step 1 does not displace it**: per-row
 judgement is what this walk is for, and no row is ever written in bulk without an offer that named
 it being shown and answered.
 
@@ -1102,6 +1345,15 @@ and `coverage-ledger.md` stay provisional until a run of this command reaches St
 them against this BRD's ledger, and `/product-workflows:prd-ground` refuses such a slice until then
 (`PRD_GROUND_CARVE_UNFINISHED`, `PRD_GROUND_SLICE_UNRECONCILED`).
 
+**Every write the bullets below name is a run of the row script, never an edit of this run's own**
+(*The row script*). A `disposition: <value>` is one `disposition` run,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" disposition --ledger "<BRD-dir>/coverage-ledger.md"`,
+`{"<[BR#n]>": "<value>"}` on its standard input and `--expect` left at its default, `unallocated`, so
+a row this walk did not find `unallocated` is refused rather than overwritten. *Assign to a named
+slice*'s `claims:` entry is one `claim` run after it,
+`claim --child "<that child's folder>" --key <CHILD-KEY> --parent-key <BRD-KEY>`, the `[BR#n]` on its
+standard input as a one-element JSON list; it writes nothing where the list already names the row.
+
 - **Build here** → `disposition: covered-here`. **`split_mode: allocate-only` only** — it is what
   makes a slice PRD-eligible (`coverage-ledger-format.md` §5), and it is the ordinary landing for
   every row a slice's walk stands on, because the parent allocated those rows *here*.
@@ -1121,9 +1373,15 @@ them against this BRD's ledger, and `/product-workflows:prd-ground` refuses such
     labelled `<SLICE-KEY> (Recommended — <what in the instruction placed it>)`, the reason this row's picker carried.
     Where the operator moved the row into that group in Phase 2, the instruction placed nothing there: the child still
     comes first, but with no marker, as this row's picker carries none — never the instruction text of a group it left. The other keys follow, unmarked: the children
-    Phase 3 keyed, in the order it keyed them, then the children that already stood, by key. Where no placement names a
-    child, no key carries a marker, and say so beside the question (`workflows-core:escalation-rules`' *When no option
-    is safe to recommend*).
+    Phase 3 keyed, in the order it keyed them, then the children that already stood, by key. **A restatement pair
+    goes to one slice**: where a `restates` note joins this row to another row this ledger already reads
+    `covered-by: <CHILD>` for, and that child is not barred for this row, that child is the one to recommend wherever
+    no placement names a child — it comes first, labelled `<CHILD> (Recommended — keeps this row in one slice with
+    [BR#m], which a restates note pairs it with)`; where a placement names a different child, that child keeps the
+    first place and whatever marker it carries, and the pair's child is named beside the question with the note, so
+    the operator sees the two rows would be split. Where neither a placement nor such a pair names a child, no key carries a
+    marker, and say so beside the question (`workflows-core:escalation-rules`' *When no option is safe to
+    recommend*).
   - **Size.** Print every key offered as prose above the question, in that order. Where one child is eligible, put no
     question: `covered-by` has one legal argument, so take that key, and say so in one line naming the key taken —
     and, where the child the row's confirmed group was keyed into is barred for this row, naming that child and what
@@ -1137,7 +1395,7 @@ them against this BRD's ledger, and `/product-workflows:prd-ground` refuses such
 
   **The children barred for a row are these, and a typed key naming one is rejected too. Reject, and name beside
   the picker before the first row, every child Phase 0 step 9 marked unreconcilable**, with the file
-  it is missing: this run's reconcile step writes nothing into it, so the claim this answer adds
+  it is missing or the line the row script printed for it: this run's reconcile step writes nothing into it, so the claim this answer adds
   would never gain the inventory and ledger rows it needs, and the slice would be left claiming a
   row it can never hold (Phase 0 step 9). **Reject, too, a child
   whose own `coverage-ledger.md` holds an orphan row for this `[BR#n]`** — a row for a `[BR#n]` its
@@ -1197,7 +1455,7 @@ them against this BRD's ledger, and `/product-workflows:prd-ground` refuses such
   none, or a mistyped one — puts this row's picker again. Write
   `disposition: rejected: [DEF#n]`.
 - **Mark superseded** → prompt for the replacing `[BR#n]`; it must already exist in
-  `brd/brd-inventory.md`. Where that inventory holds no `[BR#n]` but this row's, say so beside the
+  `brd/brd-inventory.md` — in `split_mode: allocate-only`, in its landed copy (Phase 0 step 7a). Where that inventory holds no `[BR#n]` but this row's, say so beside the
   picker before it is put; an answer naming no other `[BR#n]` it holds puts this row's picker again.
   Write `disposition: superseded-by: [BR#n]`.
 
@@ -1215,10 +1473,10 @@ them against this BRD's ledger, and `/product-workflows:prd-ground` refuses such
 
 **Per row, one `AskUserQuestion`, never batched**, quoting the following, each cell decoded (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.3) as every read of the route's tables is:
 
-- the row's `id` and `text` from **this BRD's own** `brd/brd-inventory.md` — the file that holds every `[BR#n]` whatever fate this BRD's walk gave it (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1), never the donor's copied inventory, which Step 3 is about to withdraw the row from;
-- **the donor's key**, and the two dispositions that make the row movable at all, **quoted from the two ledgers rather than asserted**: this BRD's row reads `covered-by: <A-KEY>`, and A's own row for that `[BR#n]` reads `deferred-to: <A-KEY>`. Phase 0 step 9a read both to build the candidate set; showing them is what lets the operator see the refusal the move is made against (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2);
+- the row's `id` and `text` from **this BRD's own** `brd/brd-inventory.md` — the file that holds every `[BR#n]` whatever fate this BRD's walk gave it (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.1), never the donor's copied inventory, which Step 3 is about to withdraw the row from — as `rows --brd "<BRD-dir>" --id <[BR#n]>` prints them (*The row script*);
+- **the donor's key**, and the two dispositions that make the row movable at all, **quoted from the two ledgers rather than asserted** — `rows --brd "<the folder>" --ledger-only --id <[BR#n]>` over this BRD's folder and over A's: this BRD's row reads `covered-by: <A-KEY>`, and A's own row for that `[BR#n]` reads `deferred-to: <A-KEY>`. Phase 0 step 9a read both to build the candidate set; showing them is what lets the operator see the refusal the move is made against (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2);
 - **the receiver `<B-KEY>`** the Phase 2 confirmation fixed for this row's group, and whether it is a slice this run keyed or a child that already stood;
-- **every decision in the donor's `decisions.md` whose `evidence` list touches this row**, by `id` and `statement`, a torn write (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8) never among them. **"Touches" resolves in two hops and neither is a guess**: a decision's `evidence` holds `[CG#n]`/`[DG#n]` ids (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and a finding's `claim` is the `[BR#n]` premise it was derived against (`workflows-core:grounding-format` §2), so a decision touches this row where any finding in its `evidence` list carries this `[BR#n]` as its claim — resolved against the donor's own grounding files. **In the shape Phase 0 step 9a calls ordinary the donor has not been interviewed, so its `decisions.md` does not exist at all** — `/product-workflows:brd-interview` is what writes one — and an **absent** register is the same outcome as a present one matching nothing: report the donor as holding no decision touching this row. It is **not** a read failure of the kind step 9a requires reporting for an unreadable ledger, and must not be reported as one. A donor holding no such decision either way is reported as holding none, never omitted.
+- **every decision in the donor's `decisions.md` whose `evidence` list touches this row**, by `id` and `statement`, a torn write (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §8) never among them. **"Touches" resolves in two hops and neither is a guess**: a decision's `evidence` holds `[CG#n]`/`[DG#n]` ids (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §1), and a finding's `claim` is the `[BR#n]` premise it was derived against (`workflows-core:grounding-format` §2), so a decision touches this row where any finding in its `evidence` list carries this `[BR#n]` as its claim — resolved against the donor's own grounding files. The register, the round records its torn-write test reads — those `<default-ref>` holds, listed at that ref — and the grounding files are each read as landed (Phase 0 step 7), as Step 1 reads them. **In the shape Phase 0 step 9a calls ordinary the donor has not been interviewed, so its `decisions.md` does not exist at all** — `/product-workflows:brd-interview` is what writes one — and an **absent** register is the same outcome as a present one matching nothing: report the donor as holding no decision touching this row. It is **not** a read failure of the kind step 9a requires reporting for an unreadable ledger, and must not be reported as one. A donor holding no such decision either way is reported as holding none, never omitted.
 
 **That report is advisory, and nothing in this step edits a decision.** The decisions it surfaces record the donor's refusal to build this row, and the move does not disturb that refusal — it acts on it. `${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §4 admits exactly two causes for reopening a decision, a new grounding finding or an incoming customer decision, and a re-cut is neither; `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2 fixes that the donor's register and its grounding files are untouched by all of this. What the report buys is the operator's judgement: they see what the donor said about a row it is giving up and decide whether the move is still right.
 
@@ -1238,9 +1496,11 @@ choices: ["Re-point to <B-KEY> — <A-KEY> deferred it and <B-KEY> will build it
 2. **The donor's ledger row** (A's `coverage-ledger.md`) → `disposition: covered-by: <B-KEY>`.
 3. **Every *other* standing child's ledger row for this same `[BR#n]` whose `disposition` names the donor** → `disposition: covered-by: <B-KEY>`.
 
+**Each write is one `disposition` run of the row script on its own ledger** (*The row script*), the one row on its standard input — `{"<[BR#n]>": "covered-by: <B-KEY>"}` — and `--expect` naming what Phase 0 step 9a, or the sweep's read below, found there: `--expect "covered-by: <A-KEY>"` on this BRD's ledger and on each other child's, `--expect "deferred-to: <A-KEY>"` on the donor's. A row that no longer reads it is refused rather than overwritten.
+
 `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2 is the authority for the first two writes and for the precondition behind them, which is not restated here; it also fixes the outcome the third write exists for — that no ledger is left naming the donor for a row the donor no longer holds — and leaves which ledgers are read, in what order, and how the sweep is reported to this step. **The order of the first two is stated at the point of use because it is not a tidiness question and a later edit will otherwise swap them as a clean-up.** Parent-first leaves a run interrupted between them with the parent pointing **one hop** at the receiver and the donor exactly as it stood — two accurate readings, neither hiding a requirement. **Nothing completes the donor's write later**: the next run's Step 3 withdraws the donor's claim and leaves its row reading `deferred-to`, which is an orphan row §6.1 counts through this BRD's row, and reports it (Step 3's case list). Donor-first leaves the parent naming A while A names B, a **second hop** under a roll-up §6.1 requires to terminate in one, which falsifies that section's own argument for as long as the run stays interrupted. Nothing else about either row changes, and ids are the parent's throughout.
 
-**The third write is a sweep, and it is the sweep Phase 4.5 already specifies rather than a new one.** A single `[BR#n]` can be named by `covered-by` on **more than one** child's ledger: a child D whose provisional claim on that row an earlier run's walk withdrew holds an orphan row `covered-by: <A-KEY>` for it (Step 3's table), so the donor is named by D as well as by this BRD. Re-pointing only the two rows above leaves D naming A while A names B — a **second hop** under a roll-up §6.1 requires to terminate in one, landing on a row that no longer claims the requirement, which is the reading that section counts `unresolved` rather than follows. So read **every other standing child's** `coverage-ledger.md` for a row whose `disposition` is `covered-by: <A-KEY>` for this same `[BR#n]` and write `covered-by: <B-KEY>` on it. **That is the same read Phase 4.5 performs before a removal, over the same set of ledgers and for the same reason — a `covered-by` key about to go stale**, and it is reused rather than restated: read the `disposition` column, never a `claims:` list or an inventory, because the row that would dangle is an orphan row and a `claims:` list by definition does not name one. Where the read finds no such row anywhere, nothing extra is written — which is every re-cut of a row no earlier walk ever withdrew a provisional claim on, and it is reported as a sweep that re-pointed no row rather than left unsaid.
+**The third write is a sweep, and it is the sweep Phase 4.5 already specifies rather than a new one.** A single `[BR#n]` can be named by `covered-by` on **more than one** child's ledger: a child D whose provisional claim on that row an earlier run's walk withdrew holds an orphan row `covered-by: <A-KEY>` for it (Step 3's table), so the donor is named by D as well as by this BRD. Re-pointing only the two rows above leaves D naming A while A names B — a **second hop** under a roll-up §6.1 requires to terminate in one, landing on a row that no longer claims the requirement, which is the reading that section counts `unresolved` rather than follows. So read **every other standing child's** `coverage-ledger.md` for a row whose `disposition` is `covered-by: <A-KEY>` for this same `[BR#n]` — `rows --brd "<that child's folder>" --ledger-only --disposition "covered-by: <A-KEY>" --id <[BR#n]>`, which prints the row where there is one — and write `covered-by: <B-KEY>` on it. **That is the same read Phase 4.5 performs before a removal, over the same set of ledgers and for the same reason — a `covered-by` key about to go stale**, and it is reused rather than restated: read the `disposition` column, never a `claims:` list or an inventory, because the row that would dangle is an orphan row and a `claims:` list by definition does not name one. Where the read finds no such row anywhere, nothing extra is written — which is every re-cut of a row no earlier walk ever withdrew a provisional claim on, and it is reported as a sweep that re-pointed no row rather than left unsaid.
 
 **The receiver is excluded from that sweep by construction, not by an exclusion rule** — and this is where the two Phase 0 clauses pay for each other. Step 9a's second per-row clause makes a child already holding a ledger row for this `[BR#n]` ineligible as its receiver, so B holds no row for it at all and the sweep can never write a self-naming `covered-by: <B-KEY>` onto B's own ledger — the mirror of the self-naming write the donor clause prevents. Nor can it reach the donor's row twice: that row is written by the second write above and is not *another* child's.
 
@@ -1260,15 +1520,17 @@ walk is what actually allocates, so a child's `claims:` list, its `brd/brd-inven
 this run in Phase 3, or found already nested by Phase 0 step 9's positive test, **whatever this walk
 did or did not do to it** —
 re-derive all three from the rows this BRD's ledger reads `covered-by: <that child>` when this step
-opens: the `claims:` list, the copied inventory rows (`brd-format.md` §2.1), and one `unallocated`
-ledger row per claim. **"Re-derive" means reconcile, not rebuild from scratch, and a child already
+opens: the `claims:` list, the copied inventory rows with the notes that go with them
+(`brd-format.md` §2.1 — each `restates` note of this BRD's whose two rows the child then claims,
+so one is withdrawn with a row it names, and gained where a row added completes its pair), and one
+`unallocated` ledger row per claim. **"Re-derive" means reconcile, not rebuild from scratch, and a child already
 in step is written nothing** — Phase 0 step 9's reconciliation test, taken again here over the
 ledger as the walk left it. This walk visits **two** kinds of row and no others: rows that were `unallocated` when Phase 0 step 8 read the ledger, and — on the re-cut path — the candidate rows Step 2R re-pointed, which were never `unallocated` this run and reach this step already carrying `covered-by: <B-KEY>` at both levels. Everything else a pre-existing child was given by an earlier run is not revisited by the walk and must not be dropped here: the set each child
 ends with is every row this ledger reads `covered-by: <that child>` — the rows it already claimed that
 are still delegated to it, and the rows this walk newly resolved to it — and no row this ledger now
 settles anywhere else. A rebuild
 from this walk's resolutions alone would silently strip every earlier claim. **That conclusion is unchanged by the re-cut's widening and is what that widening is for**: a re-pointed row is one this walk newly resolved to the receiver and one it moved off `covered-by: <the donor>`, so both halves of the union reach it — the receiver gains the claim and the donor loses it — where a set defined by `unallocated` alone would have left the receiver claiming nothing it was given and the donor claiming a row it no longer holds. A row added to a child
-here gains its inventory and ledger rows here, written as Phase 3 steps 4 and 5 write them, the receiver on the re-cut path included, whether that receiver is a slice Phase 3 keyed this run or a child that already stood (Phase 3 step 3).
+here gains its inventory and ledger rows here, and the notes that come with its inventory row, written as Phase 3 steps 4 and 5 write them, the receiver on the re-cut path included, whether that receiver is a slice Phase 3 keyed this run or a child that already stood (Phase 3 step 3).
 
 **The selector reaches every standing child, and two states show why a narrower one fails.** The re-cut's **donor** is a pre-existing child this walk took a row *from* and gave none *to*, so a selector reading only *"given a row by this walk"* skips it — and the withdrawal below would then never run against the one child that most needs it, leaving a `claims:` entry and a copied inventory row for a `[BR#n]` whose own ledger row reads `covered-by: <B-KEY>`. **A child an earlier carve left out of step** is the second: a run stopped between its walk and this step leaves a provisional claim the next run's walk may settle elsewhere, or a row its walk gave the child that its inventory never received, and the next run's walk need not touch that child at all — so a selector keyed on *this walk's* moves never visits it, in either direction. In both, a slice's inventory is defined as the subset its `claims:` list names (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1), so the two stale files agree with each other and disagree only with this ledger — which is why the tests that catch the state, Phase 0 step 9's here and `/product-workflows:prd-ground` step 6a's, read this ledger rather than the two files. Left alone it surfaces later as a slice claiming work it does not own. Reconciling every standing child against this ledger covers both, and costs nothing on a child already in step.
 
@@ -1278,11 +1540,11 @@ here gains its inventory and ledger rows here, written as Phase 3 steps 4 and 5 
 - **A child still claiming a row this ledger delegates to it, whatever its own row for it reads save `covered-by`** — in step for that row, so nothing is written, and its own row stands. That is every settled slice's ordinary state, and after a `/product-workflows:brd-intake` re-run over this BRD it is how a slice takes back each claimed row this walk gives it again: nothing it had settled is stripped.
 - **A child still claiming a row its own ledger reads `covered-by` for, where this ledger does not delegate that row to it** — a withdrawal an earlier run of this step never finished (Step 2's *Assign to a named slice* says how it arises). This step finishes it rather than leaving it half-done: withdraw the `claims:` entry and the copied inventory row, and leave the ledger row as it stands, which is exactly the donor's share of a re-cut this step performs on any run. The row is then an orphan row by §2's own test (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2), the second route's, with nothing moved back to `unallocated` (§3), and §6.1 counts it through this ledger's current disposition for that `[BR#n]`, so a `covered-by: <B-KEY>` an intake reset has since overtaken is counted by what this ledger now says. Where this ledger itself delegates the row to that child — reachable only by a hand edit, or on a ledger written before this exclusion, since every walk bars it — write nothing: the two ledgers disagree about who owns the requirement, and only the operator can say which is right. **Where this step runs, report the row in the Final Report; it may not run.** In this state the child's `claims:`, its inventory and this ledger's `covered-by: <that child>` rows agree, so Phase 0 step 9's reconciliation test finds it in step, and a bare run with nothing else to do is the no-op. The row is not hidden for that: this ledger's line, which every run of this command that reaches its Final Report prints — the no-op included, though not a run Phase 0 stops — resolves `covered-by: <that child>` one hop, lands on a child row reading `covered-by` for a row its parent delegated to it, and counts it `unresolved` as malformed (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §6.1).
 - **A child whose own ledger already settled a row this step would change** — a terminal disposition on a row this ledger no longer delegates to it, or an orphan row for one this ledger now delegates to it. The first is reached only where this BRD's allocation moved after the child settled the row, and three states do that: the re-cut, whose donor row Step 2R has already written (below); a re-cut **interrupted between Step 2R's first write and its second**, which leaves this BRD's row reading `covered-by: <B-KEY>` and the donor's own row still reading `deferred-to: <the donor>`, the donor's claim standing, for the next run's Step 3 to meet; and a `/product-workflows:brd-intake` re-run over this BRD, which resets every row here to `unallocated` for this walk to re-allocate (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3). **In the interrupted re-cut the donor's row stays `deferred-to` too, and this step does not complete Step 2R's second write**: from this ledger and the donor's it cannot tell that state from an intake re-run whose walk gave the row to B, and in either the row it would overwrite records a decision the donor's own walk wrote. Nothing is hidden by leaving it: once the claim is withdrawn the row is an orphan row, which §6.1 counts through this ledger's current disposition — `covered-by: <B-KEY>`, resolved one hop into B — whatever the row reads. A child row that named the donor, which Step 2R's third write would have re-pointed, is an orphan row counted the same way. **The second is written by no walk**: Step 2's *Assign to a named slice* and Step 1's bulk set refuse a child holding an orphan row, or a claimed row reading `covered-by`, for that `[BR#n]`, and Step 2R refuses a receiver holding any row for it, so only a ledger edited by hand, or one written before that exclusion, can bring it here. Reconcile its `claims:` list and inventory as for any other child, and **leave that ledger row exactly as it stands** — this step never rewrites a disposition another run recorded and never writes `unallocated` over a terminal row — and report each such row in the Final Report by child, `[BR#n]` and the disposition left standing: the child's own ledger records a decision about a row whose allocation changed under it, and only the operator can say what that decision is now worth.
-- **A child Phase 0 step 9 marked unreconcilable** — its `brd/brd-inventory.md` or `coverage-ledger.md` missing or unreadable. Write nothing into it and report it by name, with the file it is missing or cannot read. A missing file was either never written or lost after it was written, and re-seeding a lost ledger would write `unallocated` over whatever that child's own walk had settled. No walk of this run gave it a row, since it is no target and no donor (Phase 0 step 9); a row it claims that this walk settled elsewhere keeps its `claims:` entry here, a state `/product-workflows:prd-ground` reads off this ledger rather than off that list. Name `/product-workflows:prd-ground <CHILD-KEY>` as the command whose stops tell those states apart and name the repair — `PRD_GROUND_NO_INVENTORY`, `PRD_GROUND_NEEDS_SPLIT`, `PRD_GROUND_RESTORE_FROM_DEFAULT` and `PRD_GROUND_SLICE_FILE_UNREADABLE` among them.
+- **A child Phase 0 step 9 marked unreconcilable** (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2) — its `brd/brd-inventory.md` or `coverage-ledger.md` missing or unreadable, or a ledger, an inventory or a `claims:` list the row script refused. Write nothing into it and report it by name, with the file it is missing or cannot read, or the line the row script printed. A missing file was either never written or lost after it was written, and re-seeding a lost ledger would write `unallocated` over whatever that child's own walk had settled; a file the row script refuses is one it can write nothing into either, until it is brought back to its owner's layout by hand. No walk of this run gave it a row, since it is no target and no donor (Phase 0 step 9); a row it claims that this walk settled elsewhere keeps its `claims:` entry here, a state `/product-workflows:prd-ground` reads off this ledger rather than off that list. Name `/product-workflows:prd-ground <CHILD-KEY>` as the command whose stops tell those states apart and name the repair — `PRD_GROUND_NO_INVENTORY`, `PRD_GROUND_NEEDS_SPLIT`, `PRD_GROUND_RESTORE_FROM_DEFAULT` and `PRD_GROUND_SLICE_FILE_UNREADABLE` among them.
 
 **A row proposed for a child in Phase 3 but resolved elsewhere loses two of the three, never all
-three.** Its `claims:` entry and its copied inventory row are withdrawn together — a slice's
-inventory is the subset `claims:` names
+three.** Its `claims:` entry and its copied inventory row are withdrawn together, with every copied
+note naming that row — a slice's inventory is the subset `claims:` names
 (`${CLAUDE_PLUGIN_ROOT}/references/brd-format.md` §2.1) — and **its ledger row stays**, because a
 ledger row is never deleted (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2). It
 stays as an **orphan row**, and this step writes it the terminal disposition this BRD's ledger now
@@ -1318,6 +1580,8 @@ stands, per the case list above.
 **On the re-cut path this step writes one further row, and it collides with neither rule either — but only because Phase 0 bought that.** Where the receiver is a **standing** child, the `unallocated` ledger row for the re-pointed `[BR#n]` is written **here**, onto a ledger that already existed, since Phase 3 wrote nothing for a child it did not key (Phase 3 step 3). That is a **new** row on an old ledger, not a row moved backwards: step 9a's second per-row clause makes a child already holding a ledger row for a candidate's `[BR#n]` ineligible as that row's receiver, so this write can never land on an existing row and can never return one to `unallocated` (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2, §3). **The rule above is therefore left-alone-as-it-stands and not leave-every-pre-existing-row-alone**, and the difference is exactly where the strandable state used to be: a receiver holding a terminal row for the moved `[BR#n]` would gain a `claims:` entry here while its own row named somebody else, its `allocate-only` walk would never visit that row, and nothing anywhere would fail. It is unreachable because the receiver set excludes it, never because this step declines to write.
 
 **On the re-cut path the donor's ledger row is the row a reader will expect this step to write, and it does not: Step 2R already wrote it, so this step leaves it alone.** The withdrawal Step 2R described is still performed here — the donor's `claims:` entry and its copied inventory row go, together, exactly as for any row this walk moved off `covered-by: <that child>` — but its **ledger row is not written a second time**. It already reads `covered-by: <B-KEY>`, which is what the orphan table's first row above prescribes for a row this walk resolved to another child of this BRD, so nothing here would change it and nothing disagrees. **That is also what keeps "never rewrites a disposition another run recorded" intact**: the disposition on that row was written by *this* run, one step earlier, and this step declining to touch it is the reason no earlier run's record is ever at stake. So on this path the donor's work in this step is the `claims:` entry and the copied inventory row only.
+
+**Every child's reconcile above is one `reconcile` run of the row script, never a write of this run's own** (*The row script*): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" reconcile --parent "<BRD-dir>" --child "<the child's folder>" --key <CHILD-KEY> --parent-key <BRD-KEY>`, run for every child standing **save one Phase 0 step 9 marked unreconcilable**, which this step writes nothing into and the script would refuse. It takes the child's claims from this ledger's rows reading `covered-by: <CHILD-KEY>`, the whole value; writes nothing for a child already in step by Phase 0 step 9's test; and otherwise writes, in this order, the child's ledger — a new `unallocated` row for each claim it holds no row for, the orphan table's disposition above on each withdrawn claim's row still `unallocated`, every row already terminal left as it stands — then its inventory, by Phase 3 step 4's rule for rows and notes, then its `claims:` list, whole. That order means an interruption never leaves a claim with no ledger row, nor a withdrawn claim's row `unallocated` once its claim is gone. It prints what it `added`, `withdrawn`, `seeded` and `orphaned`, `left_standing` — each added claim whose own row already read a terminal disposition — and `conflicts` — each claimed row whose own row reads `covered-by` — whether or not it wrote; report those two as the case list above has this step report them. It refuses (exit 2), writing nothing, where this ledger reads, for a withdrawn claim's row still `unallocated`, a disposition the orphan table has no entry for.
 
 ---
 
@@ -1380,11 +1644,11 @@ it does not contradict `coverage-ledger-format.md` §2.
 
 **The second route reaches this BRD's own ledger, and it is stated because the obvious reading says it cannot be reached.** That reading is that Step 3 keeps a child's `claims:` list in step with the rows this BRD's ledger allocates to it, so a child claiming nothing implies no row of this ledger names it — and it holds only for a run that **reaches Step 3**. The re-cut moved the receiver's `claims:` write out of the walk and into that step, and a `Cancel` mid-walk is sanctioned between the two (Step 2, Step 2R): a run can re-point one candidate onto an uninterviewed standing empty child B, write `covered-by: <B>` on this BRD's row and on the donor's, and then be cancelled on the next candidate before Step 3 ever gives B its `claims:` entry. **The rows Step 2R already wrote stay written**, which is that Cancel's own stated behaviour. B still claims nothing, and this BRD's ledger now names it. **Step 3 now closes this route on every path that reaches this phase**: the next bare run finds a fully-allocated ledger and B out of step, takes the reconcile path, and Step 3 gives B the `claims:` entry, inventory row and ledger row the cancelled run never wrote, so B is not in this phase's set and is never offered for removal with **this BRD's own row pointing at it**. The one child Step 3 does not reconcile is one Phase 0 step 9 marked unreconcilable, and that is the only way this BRD's own row can still name a child this phase offers to remove — where it does, removing it without the write below would leave that row `unresolved` on this BRD's own ledger line, which is the same failure the other-child repair exists to prevent, one level up.
 
-**So read before removing, at both levels — the other children's always live, this BRD's own reached now only through an unreconcilable child.** Before deleting the folder, read this BRD's own `coverage-ledger.md` for rows whose `disposition` is `covered-by: <that child's key>`, and read **every other standing child's** `coverage-ledger.md` for rows carrying the same key. Read the `disposition` column, never a `claims:` list or an inventory — the row that dangles is a row, and on another child it is an orphan row its `claims:` list by definition does not name.
+**So read before removing, at both levels — the other children's always live, this BRD's own reached now only through an unreconcilable child.** Before deleting the folder, read this BRD's own `coverage-ledger.md` for rows whose `disposition` is `covered-by: <that child's key>`, and read **every other standing child's** `coverage-ledger.md` for rows carrying the same key — each a `rows --brd "<the folder>" --ledger-only --disposition "covered-by: <that child's key>"` run of the row script (*The row script*). Read the `disposition` column, never a `claims:` list or an inventory — the row that dangles is a row, and on another child it is an orphan row its `claims:` list by definition does not name.
 
 **Where any such row exists, name it in the removal confirmation before the removal is taken**, with its `[BR#n]`, the ledger it sits on, and what that row will be rewritten to. The two pickers above are unchanged and no option is added: this is prose beside the list, printed exactly where a recorded `reason:` is already printed, because the operator answering *remove* is being told that removing this folder rewrites rows on ledgers other than its own — which nothing in either list implies.
 
-**On removal, write, and take both mappings from `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3's orphan table rather than restating them here** (§3.2 quotes that table for exactly this edge): each such row of **this BRD's own** ledger takes `deferred-to: <PARENT-KEY>` — this BRD's own key, which on its own ledger is §3's `deferred-to: <this BRD>`, a live obligation kept and not built now — and each such row of **another child's** ledger takes `covered-by: <PARENT-KEY>`. **Not back to the child that donated the row**, which recorded that it will not build it, and **not `unallocated`**, which this command never writes onto a row already carrying a fate (§3), so §4's gate is never reopened by a removal. Nothing else on any ledger changes and no ledger row is deleted.
+**On removal, write, and take both mappings from `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3's orphan table rather than restating them here** (§3.2 quotes that table for exactly this edge): each such row of **this BRD's own** ledger takes `deferred-to: <PARENT-KEY>` — this BRD's own key, which on its own ledger is §3's `deferred-to: <this BRD>`, a live obligation kept and not built now — and each such row of **another child's** ledger takes `covered-by: <PARENT-KEY>` — each ledger's rows one `disposition` run of the row script on that ledger, `--expect "covered-by: <that child's key>"`. **Not back to the child that donated the row**, which recorded that it will not build it, and **not `unallocated`**, which this command never writes onto a row already carrying a fate (§3), so §4's gate is never reopened by a removal. Nothing else on any ledger changes and no ledger row is deleted.
 
 **Every one of those writes lands before the folder is deleted, and the order is stated at the point of use for the same reason Step 2R states its own: an interrupted run must not be left hiding a requirement, and a later edit will otherwise reorder these as a clean-up.** Delete-first, interrupted before the writes, leaves exactly the dangling state this repair exists to remove — a key naming a folder that is not there, with nothing left on the tree to say which folder it was. **Writes-first, interrupted before the deletion**, leaves every affected row already re-pointed at this BRD and an empty child folder still on disk: every reading is accurate, nothing is hidden, and the next run enumerates that folder in Phase 0 step 9, finds it claiming nothing, and offers the removal again — with the read above now finding no row to re-point, which is the "nothing found, nothing written" case below. That run is self-healing where the other order's is not.
 
@@ -1399,6 +1663,8 @@ offers to ground a child still claiming nothing.
 **What this phase cannot do, said plainly so no stop promises it — and the boundary is narrower than it once was.** **This phase gives no child a row.** `covered-by: <child>` is written by Phase 4's walk and by nothing else, in one of two places: **Step 2**, against a row that is `unallocated` on this BRD's ledger, and — since the re-cut — **Step 2R**, against a row the child holding it has recorded `deferred-to` against in its own ledger (`${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §3.2). Both are the walk's, both run before this phase opens, and neither is reachable from a picker here.
 
 **What that changes is the sentence about a fully-allocated parent, and it is a claim about this phase rather than about the run.** Removal, or keeping the child knowingly, is the whole of what **this phase** offers — that is unchanged and is what the stops elsewhere on this route are asking for. It is **no longer** the whole of what a **run** on a fully-allocated parent can do: an instruction typed on that run selects the re-cut (Phase 0 step 9a, step 10), and a row moved there can land on a standing child this phase would otherwise have offered to remove — which is why the set above is recomputed after the walk rather than taken from step 9. A stop that promises a slice only removal-or-keep is promising less than the command does; a stop that promises the re-cut owes the two conditions it depends on, that such a row exists and that this slice has never been interviewed. This command's own such stop (Phase 0 step 6) says both.
+
+**Then check the tree, on every path that reaches this phase**, once its last removal or keep is taken: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/split-rows.py" check --brd "<BRD-dir>" --key <BRD-KEY>` (*The row script*). It writes nothing, and reads this BRD's ledger against every child folder whose `brd-link.md` names this BRD: each `covered-by` key naming exactly one such child, each row this ledger delegates landing in that child's `claims:` and in no other's, each child's `claims:`, inventory and rows here agreeing, each claim holding a row in the child's own ledger, and no row a child no longer claims left `unallocated`. It prints `in_step` and every mismatch, naming each child by its key. **Report every mismatch, and stop on none**: a child Phase 0 step 9 marked unreconcilable is one of them by design, reported already by Step 3; any other names a state this run's writes should not have left, so print it before Phase 6's handoff question, where the operator can decline the handoff, as well as in the Final report.
 
 ---
 
@@ -1499,8 +1765,8 @@ failure is reported rather than silent, but nothing it names lands. On a removal
 --porcelain -z` reports three ` D` records, a folder-shaped declaration matches none of them, so `slices.md`
 and the parent ledger land on the default branch while the removal does not — and the next run's
 Phase 0 step 9 re-enumerates the child as still standing. —
-§2.3's `-A` staging is what stages a removal, exactly as it does for `/idea`'s or `/update-prd`'s
-own deletions — and it stages a Phase 4.5 removal on the reconcile path the same way), `title:` — `<BRD-KEY> Split into slices and allocate coverage` in `full` mode,
+§2.3 step 3's `update-index --add --remove --replace` staging is what stages a removal, its
+`--remove` exactly as it does for `/idea`'s or `/update-prd`'s own deletions — and it stages a Phase 4.5 removal on the reconcile path the same way), `title:` — `<BRD-KEY> Split into slices and allocate coverage` in `full` mode,
 `<BRD-KEY> Allocate slice coverage` in `allocate-only`, because a pull request titled "split" that
 created nothing would misdescribe itself — `inputs_read` = the files Phase 0 step 3's *Record what
 the run reads* noted, and `body_facts` = the run mode,
@@ -1514,7 +1780,7 @@ donors, how many were re-pointed and to which receivers, how many were left with
 how many other children's ledger rows the sweep re-pointed with them**, and whether this run
 was the no-op; emit its §4.1 outcome
 line in the final report. The no-op path reaches this phase with nothing staged, so it reports the
-`nothing to commit` line rather than opening a pull request — save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch; its push row is then the line.
+`nothing to commit` line rather than opening a pull request — save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push; the row that push or that pull request reaches is then the line.
 
 **Why the re-cut facts are in that list, when `slices.md` already carries the same record.** The two are not alternatives. `slices.md` is inside the diff this pull request proposes, and the body is what a specs-repo reviewer reads *before* opening it — a re-cut moves requirements between siblings and rewrites `disposition` rows on ledgers the title does not name, so a body enumerating the offer that fired, the empty children resolved and the instruction's reading while saying nothing about a transfer between two BRDs describes the smallest change in the diff and omits the largest. It is also the only path on which a standing child's `coverage-ledger.md` appears in `deliverable_paths` because a row that child had **committed** to — its own ledger reading `deferred-to` against it — was taken **off** it. Writes on the other paths take a row off a standing child too, and none is that: Step 3 can withdraw a claim that was only ever provisional (a slice keyed by a run cancelled mid-walk, whose still-`unallocated` row the next run's walk gives to a sibling), and Phase 4.5's removal repair rewrites another standing child's orphan row on the ordinary and reconcile paths — but the first moves a row the child never settled, and the second always accompanies a folder this run is deleting and the removal block reports it, whereas here a donor's ledger changes with nothing added to it and no folder gone — which reads as a stray edit to anyone who has not been told a requirement moved.
 
@@ -1523,7 +1789,7 @@ path**: a removal there stages a folder deletion and the rewritten `slices.md`, 
 the files Step 3 rewrote for each child and the rewritten `slices.md`, and a "keep" that
 wrote or updated a `reason:` stages that child's `brd-link.md`, so it opens a pull request like any
 other run. A run on it that reconciled nothing and kept every empty child unchanged stages nothing
-and reports the same `nothing to commit` line, save where `workflows-core:phase-handoff` §2.3 re-publishes the reused branch, as on the no-op.
+and reports the same `nothing to commit` line, save where `workflows-core:phase-handoff` §2.3 re-publishes the reused branch, or §2.6 opens a pull request for it where none was opened for its push, as on the no-op.
 
 ---
 
@@ -1587,7 +1853,8 @@ run's pull request has merged (*Ground now — the operator-elected continuation
 report). **It is offered only where Phase 6's §4.1 outcome reaches the default branch by the
 operator's merge alone** — `PR opened` or `PR already existed` — or is there already — `nothing to
 commit` where its line says the deliverable is already on the default branch; on any other
-outcome (a declined handoff, no remote, a failed push, a pull request not opened, or `nothing to
+outcome (a declined handoff, a failed gate, a refused switch, a failed commit, no remote, an origin
+that could not be reached, a push that failed or was refused, a pull request not opened, or `nothing to
 commit` where its line says the deliverable sits on a branch, unmerged, or changed on the default
 branch after that branch was cut or beyond a local default branch that is behind) the children's files are not known to be on their way to main, so
 it is dropped from the array and the run says what must happen first — that outcome line's own
@@ -1630,7 +1897,8 @@ On *Ground now*, record the commit Phase 6's handoff pushed — `git -C "$SPECS_
    through *Specify a different absolute path for this repo* is carried as that absolute path, which
    `--repos` takes as it takes a slug. Then print that phase's cost
    statement once per chosen child — its N that child's inventory claims, its M that child's
-   findings on file, K the count just named.
+   findings on file, K the count just named, and its F, and whether its frame-set clause stands,
+   from that child's `design/`, read as that phase reads its folder's.
 3. **Confirm.**
    ```
    choices: ["Ground now — <S> slice(s) against <K> repositories (Recommended)", "Stop here — ground later by hand"]
@@ -1651,7 +1919,7 @@ command must also name the merge* rule — in the part loaded at the top of this
 the §4.1 outcome map and is not restated here.
 The rule governs **every** mention of the merge in this phase — both choice arrays and the prose
 below — because this command reaches three outcomes that open no pull request: the no-op, the
-reconcile path where Step 3 wrote nothing and every standing empty child was kept unchanged — each save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch — and a declined handoff. It is a
+reconcile path where Step 3 wrote nothing and every standing empty child was kept unchanged — each save where `workflows-core:phase-handoff` §2.3 re-publishes a reused branch carrying a deliverable an earlier handoff could not push, or the operator's merge of the default branch, or §2.6 opens a pull request for a reused branch already on `origin`, holding the deliverable unmerged, where none was opened for that push — and a declined handoff. It is a
 placeholder and not an instruction to reword an option, so the arrays are still presented verbatim
 per `workflows-core:escalation-rules`' *Choice lists are presented verbatim*.
 
@@ -1706,11 +1974,14 @@ no-op path step 10 decides exactly as on any other, in either run mode, and on t
 
 **Capture-at-block invariant.** If an EARLIER phase halts on a plugin / skill / command / reference
 gap, `emit-block` (`workflows-core:feedback-emission`) fires at that halt before escalating. **One
-of this command's stops qualifies, and the test is a rule rather than this list.**
+of this command's stops qualifies, one more by its cause, and the test is a rule rather than this list.**
 `BRD_SPLIT_MALFORMED_FINDING` is a record-integrity gap of the plugin's own making — the keys it
 finds in practice are `grounding-verifier`'s return fields, which reach a finding block only through
 a plugin command transcribing a return into the record — so it fires `emit-block`, exactly as
-`/product-workflows:brd-interview`'s `BRD_INTERVIEW_MALFORMED_FINDING` does. Every other stop
+`/product-workflows:brd-interview`'s `BRD_INTERVIEW_MALFORMED_FINDING` does. **`BRD_SPLIT_ROWS_SCRIPT`
+qualifies only by its cause**: on the row script's exit 1, a traceback in the plugin's own script, it
+is a plugin defect and fires `emit-block`; on any other exit it reports the tree, the environment or
+the run's own input, as the stops below do. Every other stop
 reports the state of the operator's own argument, the tree or the environment, never a capability,
 reference or command path this plugin lacks, so it is classified by that test, never by a list, and
 a stop added later is classified by the same test. Among them: a missing or malformed key
@@ -1720,10 +1991,11 @@ not a BRD container and holds no `[BR#n]` row (`BRD_SPLIT_EMPTY_INVENTORY`'s sec
 are argument or environment halts; a missing instruction on a root with a row still `unallocated`
 (`BRD_SPLIT_NEEDS_INSTRUCTION`) is the operator's own argument left out; a missing grounding
 deliverable (`BRD_SPLIT_NEEDS_GROUNDING`) or one written and never handed off
-(`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file on main recording no finding
-(`BRD_SPLIT_NO_FINDINGS`), frame sets no design grounding on main covers
+(`BRD_SPLIT_GROUNDING_NOT_HANDED_OFF`), a grounding file the code findings' gate let through
+recording no finding (`BRD_SPLIT_NO_FINDINGS`), frame sets no design grounding the run read covers
 (`BRD_SPLIT_DESIGN_NOT_GROUND`) and unverified findings (`BRD_SPLIT_UNVERIFIED`) are sequencing
-halts, each naming what clears it — a run, or the landing of what is already written; and an inventory carrying no claim at all
+halts, each naming what clears it — a run, the landing of what is already written, or the restore
+of a file the run's own branch removed; and an inventory carrying no claim at all
 (`BRD_SPLIT_EMPTY_INVENTORY` — step 8's container form on a root, step 6's row-F branch on a slice) is a
 fact about the customer's document or about what the parent allocated, never about this plugin;
 nor is a slice with no inventory in its folder (`BRD_SPLIT_NO_INVENTORY`, step 6's row-F branch),
@@ -1778,14 +2050,14 @@ ignored — and on a `full` run naming the path is not the whole answer, since t
 `BRD_SPLIT_ON_SLICE` notice repeated in full** — a notice shown once at Phase 0 of a long
 interactive walk is one the operator has scrolled past by the end; whether Phase 0 found this
 run a no-op (fully allocated already) or
-whether it actually split and/or walked the ledger — **a fully-allocated ledger is not on its own the no-op**, since the re-cut path and the reconcile path both start from one, so name the branch step 10 took rather than the ledger state it read; **every child Step 3 reconciled although no walk of this run touched it**, with each `[BR#n]` added or withdrawn, every ledger row Step 3 left standing (its case list), and every child Phase 0 step 9 marked unreconcilable, by name, with the file it is missing or cannot read and every target list this run left it out of; the classification and model routing (+ any
+whether it actually split and/or walked the ledger — **a fully-allocated ledger is not on its own the no-op**, since the re-cut path and the reconcile path both start from one, so name the branch step 10 took rather than the ledger state it read; **every child Step 3 reconciled although no walk of this run touched it**, with each `[BR#n]` added or withdrawn, every ledger row Step 3 left standing (its case list), and every child Phase 0 step 9 marked unreconcilable, by name, with the file it is missing or cannot read, or the line the row script printed for it, and every target list this run left it out of; the classification and model routing (+ any
 Opus degradation, or `Model routing: bypassed — enforced <id> (flag|env)` in its place wherever `run_flags.enforced_model` is set, per `workflows-core:model-routing/classification` §10); the `Run flags: …` line, repeated, whenever Phase 0 printed one during this run (`workflows-core:run-flags` §6); every slice proposed, keyed, and its folder (or that none were proposed and
 why — in `allocate-only` that reason is the cap, not an operator choice); any child removed or
 kept-with-reason for claiming nothing (Phase 4.5) — including any an earlier run left standing and this run resolved — and which, **and for a removal, every row it re-pointed onto this BRD** — by `[BR#n]` and by the ledger it sits on, **this BRD's own ledger included, not only another child's** — or that the removal re-pointed none; the ledger
 walk's resolution tally by disposition, with every new `covered-by` key and every
 `rejected`/`superseded-by` citation named; **every claim this run withdrew, named by the route it was withdrawn on** — `${CLAUDE_PLUGIN_ROOT}/references/coverage-ledger-format.md` §2 distinguishes the two and this report does not collapse them: a **provisional** claim, one Phase 3 wrote and this walk settled somewhere else, whose orphan row Phase 4's **reconcile step** wrote the terminal disposition onto; or a **committed** claim, one an earlier run gave the child and the child's own walk then recorded `deferred-to` against, which this run's re-cut moved — and whose orphan row reads `covered-by: <B-KEY>` because **Step 2R** wrote it one step earlier, the reconcile step deliberately leaving it alone. Report each with its
 `[BR#n]`, the child it was withdrawn from, and the disposition its orphan row now carries, so a withdrawal is reported rather than only visible by re-reading two
-files, and so that a re-cut withdrawal is never reported as a provisional claim the walk happened to settle elsewhere; **on the re-cut path (`recut_mode: true`) the whole of that path's own record**: how many rows were re-cuttable and from which donors (Phase 0 step 9a), how many were re-pointed and to which receivers, how many were left with their donor **and why each**, over the same five reasons `slices.md` records — declined at Step 2R's picker, held back from Step 1's bulk offer and then declined, left unplaced by Phase 1.5's reading, placed into a group whose target Phase 3 dropped, or placed into a group Phase 2 confirmed nothing of, which is an answer rather than a failure and is reported as one — every decision the run reported out of a donor's register, **by `id`**, with the note that they were reported and **not touched**, and **any child whose `coverage-ledger.md` step 9a could not read**, named with the read failure, since an unreadable ledger is `unresolved` and never an empty `deferred-to` set (§6.2); **and where step 9a found no candidate at all on a `full` run that was given an instruction, which of its two causes applied** — no child holding a `deferred-to` row of its own, or every such row being one this BRD did not delegate to that child. That last sentence is the one an operator who typed an instruction and got a no-op needs, and without it "nothing to re-cut" is indistinguishable from an instruction the command failed to parse; the `slices.md` path (or that it was skipped on the
+files, and so that a re-cut withdrawal is never reported as a provisional claim the walk happened to settle elsewhere; **on the re-cut path (`recut_mode: true`) the whole of that path's own record**: how many rows were re-cuttable and from which donors (Phase 0 step 9a), how many were re-pointed and to which receivers, how many were left with their donor **and why each**, over the same five reasons `slices.md` records — declined at Step 2R's picker, held back from Step 1's bulk offer and then declined, left unplaced by Phase 1.5's reading, placed into a group whose target Phase 3 dropped, or placed into a group Phase 2 confirmed nothing of, which is an answer rather than a failure and is reported as one — every decision the run reported out of a donor's register, **by `id`**, with the note that they were reported and **not touched**, and **any child whose `coverage-ledger.md` step 9a could not read**, named with the read failure, since an unreadable ledger is `unresolved` and never an empty `deferred-to` set (§6.2); **and where step 9a found no candidate at all on a `full` run that was given an instruction, which of its two causes applied** — no child holding a `deferred-to` row of its own, or every such row being one this BRD did not delegate to that child. That last sentence is the one an operator who typed an instruction and got a no-op needs, and without it "nothing to re-cut" is indistinguishable from an instruction the command failed to parse; on a run that reached Phase 4.5, **the row script's `check`**: `Slices in step: yes`, or `no` and every mismatch it printed, under the child it names; the `slices.md` path (or that it was skipped on the
 no-op path); the feedback path (or, under `--skip-feedback`, the `Session feedback: …` line) and cost path (or, under `--skip-costs`, the `Session cost: …` line); the `Phase handoff:` outcome line from `handoff-to-main`
 (`workflows-core:phase-handoff` §4.1); the `Specs repo:` outcome line from `commit-artifacts`
 (`workflows-core:specs-repo-git` §6); the next-step recommendation; and end with the ledger line, exactly per
@@ -1845,7 +2117,7 @@ this section waits for the operator's merge and checks it.
    - **`nothing to commit`, its line saying the deliverable is already on the default branch** —
      nothing of this run's waits on a merge: go to step 2.
    - **`PR opened` or `PR already existed`** — **Test before asking.** Run
-     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 30 git -C "$SPECS_PATH" fetch --quiet origin` (`workflows-core:bounded-run`) and the merge test
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bounded.py" 30 git -C "$SPECS_PATH" fetch --quiet origin >/dev/null 2>&1` (`workflows-core:bounded-run`), its output discarded (`workflows-core:session-hygiene` §7: where the server refuses a credential that origin's URL carries in its user part, git prints that credential whole, and this plugin ships no redaction of git's text), and the merge test
      below: an operator may already have merged it while this run finished. Merged → step 2.
      Otherwise say that the children's files reach the default branch only when that pull request
      merges, name it by its URL, and say this plugin never merges it. Then ask:

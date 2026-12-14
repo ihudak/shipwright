@@ -63,8 +63,8 @@
 # Fable 5 id (claude-fable-5-20260115) off claude-fable-5, never off claude-fable-5-2,
 # which is a raw prefix of it.
 #
-# Override without editing this file: set $DEV_WORKFLOWS_COST_PRICES to a path, or
-# drop a repo-local cost-prices.yaml. Cache multipliers follow Anthropic's model
+# Override without editing this file: set $DEV_WORKFLOWS_COST_PRICES to a path (a
+# cost-prices.yaml dropped into a repository is read by nothing). Cache multipliers follow Anthropic's model
 # (cache_read = input * 0.1, cache_write_5m = input * 1.25, cache_write_1h = input * 2.0),
 # except Opus 5.5 and Sonnet 5.5, whose cache reads bill at input * 0.05, and Fable 5.2,
 # Mythos 5.2, Fable 5.1 and Mythos 5.1, whose bill at input * 0.025 -- which is why every

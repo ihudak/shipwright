@@ -1,6 +1,6 @@
 # /docs-init
 
-Scaffolds a documentation repository for a project that has none — one that builds, serves, lints, and carries the profile [`/document`](document.md), `/docs-serve`, `/docs-brand`, [`/docs-audit`](docs-audit.md) and `/docs-write` read, and whose content paths the commit scan of [`/release-notes`](release-notes.md) takes.
+Scaffolds a documentation repository for a project that has none — one that builds, serves, lints, and carries the profile [`/document`](document.md), `/docs-serve`, `/docs-brand`, [`/docs-audit`](docs-audit.md), `/docs-write`, [`/docs-capture`](docs-capture.md) and [`/docs-verify`](docs-verify.md) read, and whose content paths the commit scan of [`/release-notes`](release-notes.md) takes.
 
 ## Who runs it
 
@@ -20,10 +20,10 @@ All three run flags apply to this command. `--skip-costs` (or `WORKFLOWS_SKIP_CO
 
 ## What it needs
 
-- **Somewhere to scaffold into** — resolved by the **inverted** form of the ladder `/docs-profile`, `/docs-brand`, `/docs-serve`, `/docs-audit` and [`/docs-write`](docs-write.md) use (`/document` has a ladder of its own): the given path, else `$DOCS_PATH` *when it is absent or carries no documentation signal*, else the working directory. Every other command here that resolves a documentation repository — those five, and `/document` on its own ladder — accepts a directory because it already looks like one; this one accepts it because it does not. The rung that answered is always reported.
+- **Somewhere to scaffold into** — resolved by the **inverted** form of the ladder `/docs-profile`, `/docs-brand`, `/docs-serve`, `/docs-audit`, [`/docs-write`](docs-write.md), `/docs-capture` and `/docs-verify` use (`/document` has a ladder of its own): the given path, else `$DOCS_PATH` *when it is absent or carries no documentation signal*, else the working directory. Every other command here that resolves a documentation repository — those seven, and `/document` on its own ladder — accepts a directory because it already looks like one; this one accepts it because it does not. The rung that answered is always reported.
 - **A git work tree's top level, or an empty or absent directory outside every git work tree** — the second is offered a `git init` before anything is written. A non-empty directory that is not a git work tree stops the run, and so does a target below a work tree's top level, whether it exists yet or not: an absent one is tested through the nearest directory up its path that does exist, since a `git init` there would nest a second repository inside the first. A work tree that already has a `.gitignore` — a repository created from a template, say — keeps it: the scaffold appends only the lines it needs and never removes, reorders or rewrites one. Just before committing, every file the run wrote — the logo and stylesheet branding added included — is tested against it: a file one of the project's own lines ignores is left uncommitted rather than forced in, any config line naming it is removed so the committed site never points at a missing file, and both are named in the pull-request draft and the report.
 - **A directory carrying no documentation signal.** One signal is enough to refuse: scaffolding is for cold start, and describing a repository that already exists is `/docs-profile`'s job.
-- **The toolchain the scaffold's own gates invoke** — `git`, `python3` and `pip` (or `uv`), `mkdocs`, and `vale`. Checked at Phase 2, and the run prompts only when something is missing.
+- **The toolchain the scaffold's own gates invoke** — `git`, `python3` and `pip` (or `uv`), `mkdocs`, and `vale`. Checked at Phase 2, and the run prompts only when something is missing — save `python3`, without which the run stops at its start, before Phase 2, having written nothing.
 - **`$SPECS_PATH`**, for its own session bookkeeping only. Nothing about the scaffold is read from there.
 
 ## Phases
@@ -38,8 +38,8 @@ flowchart TD
     p0 --> p1["Phase 1 — Model routing: MODERATE, review pinned to Opus"]
     p1 --> p2["Phase 2 — Source repos, product and major version, toolchain preflight"]
     p2 -.->|"Cancel at the toolchain prompt — DOCS_INIT_TOOLCHAIN_INCOMPLETE"| p85
-    p2 --> p25{"Phase 2.5 — Branch, before any write"}
-    p25 -.->|"Cancel — nothing written"| p85
+    p2 --> p25{"Phase 2.5 — Branch, before the scaffold writes anything"}
+    p25 -.->|"Cancel — no scaffold written"| p85
     p25 -->|"branch created"| p34["Phase 3 — Scaffold / 4 — Vale"]
     p34 --> d5{"--no-brand?"}
     d5 -->|"no"| p5["Phase 5 — /docs-brand --inline"]
@@ -48,7 +48,7 @@ flowchart TD
     p6 --> p7["Phase 7 — Verify: public build, internal build, Vale, visibility gate — a failure is reported, never worked around"]
     p7 --> p75["Phase 7.5 — Review gate: docs-scaffold-reviewer @Opus → triage → the orchestrator applies survivors"]
     p75 -.->|"Cancel, verdict kept, or DOCS_INIT_UNRESOLVED_BLOCKER — scaffold left uncommitted"| p85
-    p75 -->|"cleared"| p8["Phase 8 — Finish: ignore test, commit, draft the PR — never pushed"]
+    p75 -->|"cleared"| p8["Phase 8 — Finish: ignore test, commit, draft the PR, then one question: push and, on GitHub, open the PR — never merged"]
     p8 --> p85["Phase 8.5 — Report"]
     p85 --> tail["Phases 9–11 — Maintenance & feedback, follow-ups, session cost, resume pointer, commit-artifacts"]
 ```
@@ -57,17 +57,19 @@ flowchart TD
 |---|---|
 | 0 — Resolve and validate | Strip flags; resolve the target and report the rung; run the specs-repo preflight; establish a writable git work tree or offer to create one; refuse a directory carrying a docs signal. |
 | 1 — Model routing | Classify MODERATE and record the routing block. The review model is pinned to the Opus chain regardless (unless `--enforce-model` pins another). |
-| 2 — Source repos and toolchain preflight | Confirm the code repositories the portal documents — recorded at Phase 6 as `source_repos[]`, which `/docs-audit`, `/docs-brand` and `/docs-write` read — plus product name, version and toolchain. |
-| 2.5 — Branch | Create the branch, **before anything is written**, behind a clean-tree check that is only meaningful ahead of the first write. |
+| 2 — Source repos and toolchain preflight | Confirm the portal's code repositories — recorded at Phase 6 as `source_repos[]`, read by `/docs-audit`, `/docs-brand` and the three backlog runs — plus product name, version and toolchain. |
+| 2.5 — Branch | Create the branch, **before the scaffold writes anything**, behind a clean-tree check that is only meaningful ahead of the first write. |
 | 3 — Scaffold | Write the tree, the stubs, the generated navigation, both build configs, the visibility markers, and the CI workflow, resolving every substitution including the pinned Vale release. |
 | 4 — Vale | Create `.gitignore` or append the lines an existing one lacks; write `requirements-docs.txt` and `.vale.ini`, run `vale sync`, and seed the vocabulary with the product name and stub words. |
 | 5 — Branding | Run `/docs-brand --inline` on the new repo unless `--no-brand`. Its diff and contrast finding join this run's review and PR; if it cannot brand, the run continues as if `--no-brand` and says why. |
 | 6 — Profile | Write `.dev-workflows/docs-profile.yml`: the generator, both builds, both dev servers (each command carrying the `{port}` token), the commands, and the structured images block. |
 | 7 — Verify the scaffold | Public build strict, internal build strict, `vale docs/` on the repository's configuration alone, then the visibility gate against the **public build output** — in that order. |
 | 7.5 — Review gate | Dispatch `docs-scaffold-reviewer` at Opus over the written diff, triage its findings, and apply the survivors in the orchestrator. |
-| 8 — Finish | Commit on the branch and draft a pull-request message. Never pushes, never merges. |
+| 8 — Finish | Commit on the branch, draft a pull-request message, and ask once whether to push the branch and open the pull request. Never merges. |
 | 8.5 — Report | The consolidated report, including every verification outcome and the next step. |
 | 9–11 — Emitter tail | Session maintenance and feedback, follow-ups, then cost, the resume pointer, and the terminal bookkeeping commit. |
+
+Phase 2 asks for the repositories' paths directly where no directory under `$REPOS_PATH` is a clone to list. Phase 2.5 names the branch by the repository's branch convention and announces it in one line, `Branch: <name>`, without asking you to confirm it. Phase 4 brackets the product name's first letter in the vocabulary so that a sentence or heading opening with it passes Vale's case check. Phase 8's question pushes the branch and, on a GitHub-hosted repository, opens the pull request through `gh`; on any other host it pushes and prints the draft, and a repository the run `git init`ed has no remote, so there it prints the draft and asks nothing.
 
 ## Gates
 
@@ -83,13 +85,13 @@ Findings are triaged by the orchestrator before anything is applied: each is ver
 
 ## Outputs
 
-- **The scaffolded repository**, on a branch with one commit and a drafted pull-request message. Nothing is pushed and nothing is merged.
-- **`.dev-workflows/docs-profile.yml`** — the output the family's other docs-repo commands read: `/docs-serve` reads its `dev_servers` block — whose two commands carry `{port}` where a port would go, so `/docs-serve` can serve either build on another port after a collision or under `--port`, and every consumer substitutes the port it serves on — `/document` reads its content roots and commands, a standalone `/docs-brand` reads its branch-naming pattern, `/docs-write` reads its content roots, its build and lint commands, its build configs and its `source_repos[]`, `/docs-audit` reads its `source_repos[]` and content roots — and writes `source_repos[]` back where it confirmed a set the profile did not record — and the CI workflow's conditional image step is written against its `images.policy`. `/release-notes`, with diff grounding on, reads only the paths it records the documentation under, which its commit scan, as `/document`'s does, takes as documentation rather than as code.
+- **The scaffolded repository**, on a branch with one commit and a drafted pull-request message — pushed, its pull request opened on a GitHub-hosted repository, only on your *Push* answer to Phase 8's question. Nothing is merged.
+- **`.dev-workflows/docs-profile.yml`** — the output the family's other docs-repo commands read: `/docs-serve` reads its `dev_servers` block — whose two commands carry `{port}` where a port would go, so `/docs-serve` can serve either build on another port after a collision or under `--port`, and every consumer substitutes the port it serves on — `/document` reads its content roots and commands, a standalone `/docs-brand` reads its branch-naming pattern, `/docs-write` and `/docs-verify` read its content roots, its build and lint commands, its build configs and its `source_repos[]`, `/docs-capture` its content roots, its `images` block and its `source_repos[]`, `/docs-audit` reads its `source_repos[]` and content roots — and writes `source_repos[]` back where it confirmed a set the profile did not record — and the CI workflow's conditional image step is written against its `images.policy`. `/release-notes`, with diff grounding on, reads only the paths it records the documentation under, which its commit scan, as `/document`'s does, takes as documentation rather than as code.
 - **A session cost entry and any feedback**, filed under `$SPECS_PATH/documentation/<docs-repo-slug>/` — per documentation repository rather than in the pending queue, because a documentation run frequently has no PRD and never will — unless the run found `$SPECS_PATH` misplaced or its environment changed since its preflight, when the entry stays in the run's output. See [Session cost](../reference/session-cost.md).
 
 ## Failure modes
 
-Every stop below except `DOCS_INIT_UNKNOWN_GENERATOR` still ends with the report — naming the stop — and the session bookkeeping: the cost entry is recorded and the terminal bookkeeping commit runs. `DOCS_INIT_UNKNOWN_GENERATOR`, like an `--enforce-model` value that names no model or one this session cannot use, ends the run before a target is resolved, with nothing to report against.
+Every stop below except `DOCS_INIT_UNKNOWN_GENERATOR` still ends with the report — naming the stop — and the session bookkeeping: the cost entry is recorded and the terminal bookkeeping commit runs. `DOCS_INIT_UNKNOWN_GENERATOR`, like an `--enforce-model` value that names no model or one this session cannot use, ends the run before a target is resolved, with nothing to report against. A stop at the run's start where `python3` cannot run the specs-repository script records nothing either.
 
 - `DOCS_INIT_UNKNOWN_GENERATOR` — `--generator` named something other than `mkdocs-material`. A second generator is a new template, not a flag value.
 - `DOCS_INIT_TARGET_NOT_WRITEABLE` — the resolved repository root is not writable.
@@ -99,7 +101,7 @@ Every stop below except `DOCS_INIT_UNKNOWN_GENERATOR` still ends with the report
 - `DOCS_INIT_TOOLCHAIN_INCOMPLETE` — a required tool is missing and the operator cancelled at the preflight prompt. Proceeding anyway is allowed; Phase 7 then reports the affected step as unrun rather than as passed.
 - `DOCS_INIT_UNRESOLVED_BLOCKER` — a BLOCKER finding from `docs-scaffold-reviewer` was neither fixed nor explicitly overridden. The scaffold stays uncommitted on its branch, as at a stop at the review gate below.
 - A Cancel at the review gate, or keeping the review's verdict after triage left no finding behind it standing (every one dismissed or unverified), stops the run there: the scaffold stays uncommitted on its branch, no pull request is drafted, and the cost entry is still recorded. Settle the findings, check each written path with `git check-ignore <path>` and leave any it prints unstaged, after removing every config reference to it, then commit by hand — a re-run would refuse the scaffolded tree.
-- A cancelled Phase 2.5 is not a failure: nothing is written, no branch is created, and the report says so. The cost entry is still recorded.
+- A cancelled Phase 2.5 is not a failure: no file of the scaffold is written and the run's branch is not cut, and the report says so — naming too a repository the run created and initialised, and a stash it made, with its restore commands, or a switch to the default branch, with the way back. The cost entry is still recorded.
 - A branding phase that cannot brand is not a failure either. Whatever stopped `/docs-brand` — no MkDocs Material config, no code repository, nothing to apply (routine for an API or CLI product with no frontend), or a Cancel at one of its prompts — comes back as `no branding applied: <reason>`, and the scaffold carries on as if `--no-brand` had been passed, with the reason in the pull-request draft and the report.
 
 ## Example
@@ -108,7 +110,7 @@ Every stop below except `DOCS_INIT_UNKNOWN_GENERATOR` still ends with the report
 /docs-workflows:docs-init /workspace/docs
 ```
 
-Resolves `/workspace/docs`, finds it empty, offers to `git init` it, confirms the code repositories under `$REPOS_PATH` that the portal will document, branches, and writes the portal: `discover/`, `get-started/`, `guides/`, `reference/`, `administration/`, `troubleshooting/`, `whats-new/`, `internal/`, the snippet and asset directories, both MkDocs configs, `.vale.ini` with its vocabulary, and `.github/workflows/docs.yml`. It brands the site from the product's own code, writes the profile, builds both sites strictly, lints, greps the public output for internal markers, gates the diff on an Opus review, and hands back a branch with a drafted pull request.
+Resolves `/workspace/docs`, finds it empty, offers to `git init` it, confirms the code repositories under `$REPOS_PATH` that the portal will document, branches, and writes the portal: `discover/`, `get-started/`, `guides/`, `reference/`, `administration/`, `troubleshooting/`, `whats-new/`, `internal/`, the snippet and asset directories, both MkDocs configs, `.vale.ini` with its vocabulary, and `.github/workflows/docs.yml`. It brands the site from the product's own code, writes the profile, builds both sites strictly, lints, greps the public output for internal markers, gates the diff on an Opus review, commits it on a branch with a drafted pull request, and — since a repository it just `git init`ed has no remote — prints the draft rather than asking to push.
 
 ```
 /docs-workflows:docs-init /workspace/docs --public-only --with-compliance

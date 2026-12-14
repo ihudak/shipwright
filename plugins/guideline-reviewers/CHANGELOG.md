@@ -5,6 +5,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.2.13] — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line and its links to the repository's README; nothing a run does or prints changes.
+
+## [1.2.12] — 2026-11-29
+
+Docs only: the skill-listing figure counts workflows-core 1.108.0's new skill. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **Getting started.** The page now gives the skill listing's current size: "about 4,300" characters for every plugin of the marketplace installed together, where it said "about 4,100". That is 4,100 plus 209 for `workflows-core`'s new `origin-url` skill (25 for `workflows-core:origin-url`, 179 for its description and 5), re-derived by the recipe in the repository's `docs/maintainers/rationale.md`, section `skill-listing-figure`.
+
+## [1.2.11] — 2026-11-25
+
+Docs only: the skill-listing figure counts workflows-core 1.100.0's new skill. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **Getting started.** The page now gives the skill listing's current size: "about 4,100" characters for every plugin of the marketplace installed together, where it said "about 3,900". That is 3,918 plus 182 for `workflows-core`'s new `agent-file` skill (25 for `workflows-core:agent-file`, 152 for its description and 5), re-derived by the recipe in the repository's `docs/maintainers/rationale.md`, section `skill-listing-figure`.
+
 ## [1.2.10] — 2026-11-14
 
 Docs only: SEC-G1. The skill-listing figure counts `workflows-core` 1.87.0's new skill. Needs nothing from the other plugins' releases.

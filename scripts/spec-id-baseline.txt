@@ -79,6 +79,16 @@
 # file, per-file counts differ in doc-planner.md alone, by exactly those four placeholders, and
 # no other placeholder or concrete ID moved.
 #
+# 2026-12-13 (/dev-workflows:fix): regenerated at +1 [ACxx], +1 [TCxx] and +1 [Uxx], from one
+# file: plugins/dev-workflows/commands/fix.md, added by ffeb01908, whose Phase 5 paragraph
+# *Keyed review context, read-only* takes a unit's in-scope `[Uxx]`/`[ACxx]`/`[TCxx]` ids
+# from its specification and design for the fix and the review. The same branch's 1f9b17ca9 moved the
+# bug-diagnosis authority paragraph, which names the three placeholders once each, from
+# .claude/rules/dev-workflows.md to .claude/rules/dev-workflows-authorities.md -- a move,
+# net 0. Verified before regenerating: the census at the branch's merge base, 14f3d15c4,
+# matched this file, per-file counts differ in those three files alone, and no other
+# placeholder or concrete ID moved.
+#
 # Regenerate, preserving this header:
 #   ( grep '^#' scripts/spec-id-baseline.txt; \
 #     grep -rhoE '\[U0[0-9]+\]|\[AC0[0-9]+\]|\[TC0[0-9]+\]|\[Uxx\]|\[ACxx\]|\[TCxx\]' \
@@ -95,11 +105,11 @@
       2 [AC02]
       2 [AC03]
       2 [AC04]
-     38 [ACxx]
+     39 [ACxx]
       2 [TC01]
       1 [TC03]
       1 [TC07]
-     31 [TCxx]
+     32 [TCxx]
       6 [U01]
       3 [U02]
-     39 [Uxx]
+     40 [Uxx]

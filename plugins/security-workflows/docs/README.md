@@ -19,7 +19,7 @@ Three pages orient you before you run the command: [Getting started](getting-sta
 
 ## Commands
 
-- [`/security-workflows:scan`](commands/scan.md) — audit an Epic's branch before its pull request merges, or a whole repository, with Claude Security; record what it finds in the specs repository's findings register for that code repository; triage every finding in one batch; and hand each fix to `/dev-workflows:implement`. `--verify-fixes` closes fixes on evidence, `--triage` reviews decisions, and `--import` records a report you made yourself.
+- [`/security-workflows:scan`](commands/scan.md) — audit an Epic's branch before its pull request merges, or a whole repository, with Claude Security; record what it finds in the specs repository's findings register for that code repository; triage every finding in one batch; and hand each fix to `/dev-workflows:fix`. `--verify-fixes` closes fixes on evidence, `--triage` reviews decisions, and `--import` records a report you made yourself.
 
 ## Reference
 
@@ -34,9 +34,9 @@ This plugin is the security audit of a family. Four plugins matter to it — two
 
 - **`workflows-core`** — the shared reference corpus the command loads through the `reference` skill: the addressing grammar, the specs-repo git entry points, escalation, the Epic-branch lookup, cost, feedback and follow-up emission, and the format of the findings register itself, which is the authority on everything the [Security register](reference/security-register.md) page describes; and the `weakness-classes` skill, which hands the command a register's weakness classes as checked fields, for the triage of a review-due risk and the line for the product architect ([What the registers feed](reference/security-register.md#what-the-registers-feed)). It is a declared dependency, so installing this plugin installs it.
 - **Claude Security** — Anthropic's `claude-security` plugin, from its official marketplace, which does every scan and every patch. Also a declared dependency.
-- **`dev-workflows`** — the build half of the pipeline: `/dev-workflows:implement` writes the `implementation.md` a change scan finds the Epic's branch in, offers the scan, and takes each fix back on the Epic's branch, and `/dev-workflows:conformance` runs before the scan. Neither plugin depends on the other: a scan of a repository path needs no other family plugin.
+- **`dev-workflows`** — the build half of the pipeline: `/dev-workflows:implement` writes the `implementation.md` a change scan finds the Epic's branch in, offers the scan, and `/dev-workflows:conformance` runs before the scan; `/dev-workflows:fix` takes each fix back on the Epic's branch. Neither plugin depends on the other: a scan of a repository path needs no other family plugin.
 - **`product-workflows`** — the product-definition half: `/product-workflows:harvest-decisions` writes the team decision records the weakness classes read to tell whether a decision prevents a class, and `/product-workflows:create-ard` is the command the line for the product architect asks for. Neither plugin depends on the other: without its records, no class reads as prevented.
 
 ## Status
 
-This plugin ships one command, `/security-workflows:scan`, and two scripts: `register.py`, the register's only writer, and the capped-call helper every family plugin carries. It ships 0 bundled skills, no agents, no hooks and no reference files of its own: the register's format is a `workflows-core` reference, since a reference does not cross a plugin boundary and any family plugin can load one from there.
+This plugin ships one command, `/security-workflows:scan`, and three scripts: `register.py`, the register's only writer, and its copies of two `workflows-core` scripts, the capped-call helper every family plugin carries and the run-folder helper its scan calls. It ships 0 bundled skills, no agents, no hooks and no reference files of its own: the register's format is a `workflows-core` reference, since a reference does not cross a plugin boundary and any family plugin can load one from there.

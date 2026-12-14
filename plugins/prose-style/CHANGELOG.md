@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.6 — 2026-12-06
+
+### Changed — the repository is now `ihudak/shipwright`
+
+The repository moved from `ihudak/ai-workflows` to `ihudak/shipwright`. The marketplace's name, `shipwright`, is unchanged, and so is every install key (`<plugin>@shipwright`). GitHub redirects the old repository URL, so a marketplace added from `ihudak/ai-workflows` keeps working, and nothing needs reinstalling. A new install adds it as `claude plugin marketplace add ihudak/shipwright`. This release changes the manifest's `homepage` and `repository` and the getting-started page's install line; nothing a run does or prints changes.
+
+## 0.8.5 — 2026-11-27
+
+### Changed
+- **`prose-style-checker`'s *When to invoke* names `docs-workflows` 1.45.0's `/docs-verify` Phase 7** among the style checks `docs-workflows`' `docs-style-checker` runs, beside `/document` keyed mode Phase 6.4 and direct mode Phase 3.5 and `/docs-write` Phase 6, in each of the same three roles (DOC-D-G1, sub-project 2, batch 2). Guidance only: the checker's inputs and output are unchanged, and it needs no other plugin's release.
+
 ## 0.8.4 — 2026-11-17
 
 ### Changed

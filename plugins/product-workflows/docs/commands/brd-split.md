@@ -114,8 +114,9 @@ does not read `covered-by: <A>` here to begin with. That is what makes this the 
 (Phase 4.5).
 
 **The receiver has not been interviewed.** An eligible receiver is a child of this same parent holding no
-`decisions.md` with a `[VD#n]` or `[CD#n]` record in it and no `interview/round-*.md` on disk, and
-missing neither its inventory nor its ledger — or a slice this same run carves, which has none of these
+`decisions.md` with a `[VD#n]` or `[CD#n]` record in it and no `interview/round-*.md`, in your
+working tree or on the specs repo's default branch — either one showing an interview disqualifies
+it — and missing neither its inventory nor its ledger — or a slice this same run carves, which has none of these
 by construction. A register that exists and holds decisions is closed to added scope, since adding
 scope is neither of the two causes that may reopen a decision; and a child missing
 a file is never reconciled, so it could never take the row. Being interviewed disqualifies a
@@ -150,7 +151,9 @@ a `[VD#n]` or a frozen `[CD#n]` about deferring the row records *the donor's ref
 move acts on rather than reverses. The run **reports** every decision in the donor's register whose
 `evidence` touches the moved row, by `id` and `statement`, resolved in two hops — a decision's `evidence`
 names findings, and a finding's `claim` names the `[BR#n]` it was derived against — and a donor holding none
-is reported as holding none rather than omitted. Nothing here edits a decision, a register or a grounding
+is reported as holding none rather than omitted. The donor's register, its round records — those the default
+branch holds — and its grounding files are read as the default branch holds them, with a `Landed copy:` line for one your
+working tree holds differently or alone. Nothing here edits a decision, a register or a grounding
 file.
 
 **On the re-cut path an unplaced candidate is not walked at all**, and that is a resolution of a
@@ -228,13 +231,15 @@ allocated ledger satisfies the front of two of them and only one is the run the 
 - **The no-op** — no row `unallocated`, no child standing empty, no child out of step with the
   parent's ledger, and no re-cuttable row: the run skips straight from Phase 0 to Phase 6, which
   reports nothing to commit — unless its branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which
-  it pushes then. A child is **in step** where its `brd-link.md` `claims:`, the rows of
+  it pushes then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when Phase 6 opens one. A child is **in step** where its `brd-link.md` `claims:`, the rows of
   its `brd/brd-inventory.md`, and the parent's rows reading `covered-by: <that child>` name the same
   `[BR#n]` ids — the same test [`/prd-ground`](prd-ground.md) applies before grounding a slice. A
-  child missing its inventory or ledger is not out of step: it is reported, never reconciled, since
-  re-seeding a lost ledger would overwrite what that child's own walk settled — and never offered a
-  row either, by any walk or re-cut of the run, which names it beside each list it is left out of,
-  with the file it is missing or cannot read; [`/prd-ground`](prd-ground.md) on that child names the repair. A
+  child missing its inventory or ledger, or holding a ledger, an inventory or a `claims:` list the
+  bundled row script refuses — the extent the coverage-ledger-format reference defines as
+  unreconcilable — is not out of step: it is reported, never reconciled, since re-seeding a lost ledger would overwrite
+  what that child's own walk settled — and never offered a row either, by any walk or re-cut of the
+  run, which names it beside each list it is left out of, with the file it is missing or cannot read,
+  or what the script said of it; [`/prd-ground`](prd-ground.md) on that child names the repair. A
   **bare** re-run builds no candidate set at all, so on a fully allocated parent it is this path
   **where no child is standing empty or out of step** — where one is, it takes the third path below,
   which is exactly what keeps a bare run the reachable fix the stops naming it promise.
@@ -288,6 +293,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   `/brd-split <SLICE-KEY>` on the slice above the Epic where it sits in one — or, where that slice's
   `brd-link.md` names no `parent:`, stopping with `BRD_SPLIT_BRD_LINK_NO_PARENT` on that slice instead —
   and no command where it does not.
+- **Every folder directly under the BRD folder named in the folder-name class.** Before a full run reads any existing child's `brd-link.md`, it holds each subdirectory's name to the class every folder name the family reads is held to — letters, digits and combining marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..`. A folder outside it may be a child the run cannot read, so the run stops with `BRD_SPLIT_CHILD_NAME`, naming that folder by its position in a listing of the BRD folder's folders and saying to rename it or move it out, having allocated and written nothing. The reserved subdirectories, such as `brd/` and `grounding/`, are passed over untested.
 - **A slice whose `brd-link.md` names its `parent:`.** A `PRD-` folder carrying a `brd-link.md` is a slice whatever its `parent:` says — its prefix decides, and only an unprefixed folder is placed by its `parent:` — so the run never takes one naming none for a root and carves children inside it. [`/brd-split`](brd-split.md) writes a `parent:` into every slice's `brd-link.md`; one a hand edit left with none stops the run with `BRD_SPLIT_BRD_LINK_NO_PARENT` in Phase 0, before anything is read through it and before the run mode is set. The stop names the file, prints `git log -p` on it to find the commit that carried the line, and says to restore the line and land it — or, where no commit carried it, to write it by hand as the key of the BRD folder the slice sits in, or to report it. A legacy folder with no kind prefix whose `brd-link.md` names no `parent:` beside its ledger or inventory is read as a BRD container instead, as before (the [`coverage-ledger-format`](../reference/references.md) reference states the stop once).
 - **Nothing more, at either level.** A key that resolves to a **slice** does not stop the run; it
   sets `allocate-only` (see "Two modes" above) and emits the `BRD_SPLIT_ON_SLICE` notice. What the
@@ -304,8 +310,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   that branch — its own `brd/` branch, or an earlier phase's open branch it stacks on — or switch
   to the default branch, where it does not. Where the `brd/` branch this run's handoff would reuse
   is open and has changed something under that folder, it asks first whether to switch to that
-  branch and continue there, or stop until its pull request is merged, or closed and the branch
-  deleted.
+  branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **On a slice: `/prd-ground`'s findings already merged to the specs repo's default branch.**
   `split_mode: allocate-only` only — a root is never ground, so this gate and the next two do not
   run there at all; a root's own inventory-only check is stated separately below. Phase 0 gates
@@ -322,11 +327,11 @@ reads was already independently verified by `/prd-ground`'s own agents.
   branch is protected, a new `brd/` branch and a pull request — and it names `/prd-ground` only to
   warn against it, since only the landing of the findings written is missing, which a re-run
   reaches only through the same handoff. Where your branch committed a change to the slice's `brd-link.md` or `coverage-ledger.md` that the default branch does not hold, while the grounding files are uncommitted, the new `brd/` branch starts from the default branch's copy of that file, so the stop leaves it out of what it lands and says to land your branch too where that change is wanted. A BRD that has never been grounded at all — no `code-grounding.md` in the slice's folder
-  either — stops naming the fix — but which fix depends on why no findings exist. With at least one `[BR#n]` row in the inventory, grounding simply has
+  either — stops naming the fix — but which fix depends on why no findings exist, and the inventory that decides it is the copy on the default branch, the one `/prd-ground` reads: an inventory in the slice's folder that the default branch does not hold stops the run with `BRD_SPLIT_INVENTORY_NOT_LANDED`, naming the parent run's handoff to land, and a working copy that differs from the default branch's gets a `Landed copy:` line beside the stop the default branch's copy picks. With at least one `[BR#n]` row in the inventory, grounding simply has
   not run: `BRD_SPLIT_NEEDS_GROUNDING`, naming `/prd-ground`. With **no** row, there is nothing to
   ground and `/prd-ground` would stop on the same emptiness (`PRD_GROUND_EMPTY_INVENTORY`), so
   naming it would be a loop: `BRD_SPLIT_EMPTY_INVENTORY (split_mode: allocate-only)` instead, naming
-  `/brd-split` on the parent, or no form of it where the parent's ledger cannot be read. With **no inventory file** at all — never written, by a `/brd-split` run on
+  `/brd-split` on the parent, or no form of it where the parent's ledger cannot be read. With **no inventory file** at all, in the folder or on the default branch — never written, by a `/brd-split` run on
   the parent interrupted after it wrote this slice's `brd-link.md`, or lost after it was written —
   `/prd-ground` stops with
   `PRD_GROUND_NO_INVENTORY`, so this run stops with `BRD_SPLIT_NO_INVENTORY (split_mode:
@@ -336,8 +341,11 @@ reads was already independently verified by `/prd-ground`'s own agents.
 - **On a slice: there is grounding to verify.** Two presence tests run before the count below,
   because a count is vacuously satisfied by an empty set — a BRD with two indexed frame sets and no
   design grounding at all would pass it, and its
-  slices could reach build with their designs never reconciled. A `code-grounding.md` that is on
-  main but records no `[CG#n]` stops with `BRD_SPLIT_NO_FINDINGS`. Where the folder's **design/**
+  slices could reach build with their designs never reconciled. A `code-grounding.md` that the
+  code gate let through but that records no `[CG#n]` stops with `BRD_SPLIT_NO_FINDINGS`, whose
+  message says which copy that was — the default branch's, your own branch's amendment of it, or,
+  on a specs tree that is no git repository, the folder's — and, where your own branch removed the
+  file, says to restore it from the default branch. Where the folder's **design/**
   holds any frame set, `design-grounding.md` must itself be on the default branch — the run
   executes `require-on-main` against it rather than trusting the code gate's single-commit
   implication, which `/prd-ground --no-code` breaks by design. A `design-grounding.md` written in
@@ -346,9 +354,24 @@ reads was already independently verified by `/prd-ground`'s own agents.
   missing. A **design/** subdirectory that no
   entry in `design-grounding.md`'s frame-set list covers — absent from it, or listed as having no
   index or a stale one (an index whose frames are all gone) — stops with `BRD_SPLIT_DESIGN_NOT_GROUND`, which names `/prd-ground <KEY> --no-code` as
-  the repair so the missing design pass can be added without re-deriving verified code findings. A
+  the repair so the missing design pass can be added without re-deriving verified code findings.
+  A subdirectory named outside the folder-name class — letters, digits and combining marks of any
+  script and `. _ @ + -`, first a letter, a digit or `_`, no `..` — stops the same way first, before
+  `design-grounding.md` is gated, whatever its list records: nothing indexes or grounds such a set,
+  so the stop names it by its position in a listing of **design/**'s folders and says to rename it
+  and run `/workflows-core:frames` before the re-run. A **design/** folder that cannot be listed
+  stops the run before either, with `BRD_SPLIT_DESIGN_UNREADABLE`, since it may hold sets no
+  grounding covers. A
   set the operator explicitly skipped with `--no-design` passes, and is recorded in `slices.md` as
   a limit on what the split could check.
+- **On a slice: which design findings the next two gates read.** Where the design-grounding gate
+  above ran, the copy it passed. Where it did not — no frame set under `design/` — the run gates a
+  `design-grounding.md` your folder holds in its own right, as `/brd-interview` gates its design
+  findings, so both grounding files come from the copy their gates pick — on a branch of your own
+  that amends both, that branch's copy of each. One the gate stops on — a copy on a branch not yet
+  merged, say, or one your working tree changed outside a branch of your own — stops the run,
+  naming the file and its state; one on no branch this plugin hands off is read nowhere, with a line saying so, and the
+  run goes on: with no frame set on disk the design findings are optional evidence.
 - **On a slice: every finding verified.** A finding with no recorded verifier outcome (`agree` /
   `extend` / `contradict` / `unprovable`) is not evidence this command may act on. Any such finding
   on file stops the run with `BRD_SPLIT_UNVERIFIED: N findings have no verifier verdict — run
@@ -360,6 +383,15 @@ reads was already independently verified by `/prd-ground`'s own agents.
   leaves a block that carries it stating two verdicts at once while `verdict` is the one every
   consumer reads. The verified-outcome test above cannot catch it, because such a block does carry
   an outcome; the repair is to remove the offending key by hand, not to re-derive the corpus.
+- **On a slice: the inventory has landed.** The slice's `brd/brd-inventory.md`, which the carve on
+  its parent wrote and this run only reads, is read from here on as the default branch holds it — a
+  copy made in a temporary directory, which every row-script call passes as `--inventory`. A working
+  copy that differs gets a `Landed copy:` line and the default branch's is read; one the default
+  branch does not hold stops the run with `BRD_SPLIT_INVENTORY_NOT_LANDED`, naming the file's state —
+  uncommitted, committed on a branch, or on a branch with a pull request open — and the commands that
+  land it, since a declined handoff, a repository that cannot be written to or a hand edit leaves no
+  handoff to name. The ledger, which this run writes, is read where it stands. On a specs tree that
+  is no git repository the folder's own inventory is read.
 - **On a root: the inventory is non-empty.** A root is never ground, so there is no grounding gate
   here at all — `/brd-intake`'s inventory is what this mode reads. Zero `[BR#n]` rows stops with
   `BRD_SPLIT_EMPTY_INVENTORY (split_mode: full)`, naming a corrected `/brd-intake` re-run over the
@@ -370,8 +402,23 @@ reads was already independently verified by `/prd-ground`'s own agents.
   it, so its stop names a fresh intake under a new key instead — and, where the folder holds an
   `idea.md` and no `prd.md` (an idea in a legacy, unprefixed folder), also
   [`/create-prd`](create-prd.md) on the same key, which accepts the folder and writes the `prd.md`
-  that turns a re-run into the idea-route refusal above.
+  that turns a re-run into the idea-route refusal above. Where that folder holds its PRD under its
+  file name from before the artifact filenames lost their keys, the stop prints the rename of that file to `prd.md` — the commands, and the frontmatter fields it then takes, with the ARD's own rename where that file is under its old name too — in place of `/create-prd`, which reads `prd.md` alone and would write a second PRD.
 - **`$SPECS_PATH`** (required) — if unset, the run stops naming `SPECS_PATH`.
+- **`python3`** — for two bundled scripts, standard library only. `scripts/split-rows.py` makes
+  every table row and `claims:` entry the run writes and, after its opening checks, every read of a
+  ledger or inventory row it shows you or works from — those checks' reads of dispositions, claims
+  and ids are the run's own: a new slice's three files, each ledger `disposition` it sets — refusing a
+  row that does not read what the run expected, and `unallocated` always — a child's reconcile, the
+  bulk offer's cut first lines and ranges, and a closing check of this BRD's ledger against every
+  child. It splits each row by the one rule `scripts/ledger-evidence.py` splits a ledger by, so an
+  empty cell keeps its column, and writes each file whole through a temporary file, so a failed write
+  leaves the file as it was. `scripts/bounded.py` caps the specs-repo fetch *Ground now* makes. The
+  run holds each existing child's ledger, inventory and `claims:` list to the first while it
+  enumerates the children, marking a
+  child whose files it refuses unreconcilable, and proves the script can run before any proposal or
+  walk, on every path but the no-op, stopping with `BRD_SPLIT_ROWS_SCRIPT` where it cannot — or where the script refuses a file, or refuses its
+  input a second time — every write already taken staying written and nothing handed off.
 - **`$REPOS_PATH`** (*Ground now* only) — resolved as [`/prd-ground`](prd-ground.md) resolves it,
   to list the clones once for every child; where no entry resolves, the run asks for it, passes the path you type to each child run as `--repos-path` — each entry's real path; a path containing whitespace is refused and asked for again, since it cannot pass to a child run — so no child asks again, and *Cancel* there
   drops the continuation, not the split.
@@ -423,7 +470,8 @@ In `allocate-only` mode the run writes exactly the two files above, `coverage-le
   (`split_mode: full` only),
   `BRD-<KEY>-<slug>/PRD-<CHILD-KEY>-<child-slug>/`, each holding three files: `brd-link.md` naming its
   parent and its claimed `[BR#n]` rows; `brd/brd-inventory.md`, the claimed rows copied verbatim
-  from this BRD's inventory under a header naming the parent's source document, every
+  from this BRD's inventory under a header naming the parent's source document — with each of its
+  restatement notes whose two rows the child both claims — every
   `source_anchor` in it still resolving against the parent's files — its `brd/source/`,
   `brd/source-external/` or `brd/brd-figures.md`, by the anchor's form; and its own `coverage-ledger.md` with
   every row `unallocated`. The claim list is **provisional** until the walk ends and Phase 4's Step 3
@@ -451,7 +499,7 @@ In `allocate-only` mode the run writes exactly the two files above, `coverage-le
 
 Behind Phase 6's consent choice, these are committed, pushed, and a pull request opened against
 the specs repo's default branch under the shared `brd/<BRD-KEY>-<slug>` branch prefix — skipped
-with a "nothing to commit" report on the no-op path, and on a reconcile-path run that reconciled nothing and kept every empty child unchanged — unless the branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which is pushed then.
+with a "nothing to commit" report on the no-op path, and on a reconcile-path run that reconciled nothing and kept every empty child unchanged — unless the branch holds a deliverable commit an earlier run could not push, or a merge of the default branch you made and have not pushed, which is pushed then, or unless that branch is already on `origin`, holding the run's files unmerged, and no pull request was ever opened for that push, when one is opened.
 
 ## Gates
 
@@ -479,7 +527,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   superseded by another `[BR#n]`. *Assign to a named slice* then asks for the slice's key as a
   question of its own, never folded into the row's picker: a picker of the children this run keyed
   or found nested, less any barred for the row, with the child the row's confirmed group was keyed into
-  first, marked recommended where the instruction placed the row there; where more than four are eligible it shows three and names the rest
+  first, marked recommended where the instruction placed the row there. A row the inventory notes as a restatement is shown with the other row of the pair, and where no placement names a child, the slice that already covers that other row comes first, recommended, so the pair stays in one slice. Where more than four are eligible it shows three and names the rest
   in its last option, a typed key reaches any of them and is checked against them, and where only one
   is eligible it is taken without asking. A child whose own ledger holds an **orphan row** for that `[BR#n]`
   — a row for a requirement it no longer claims, recording a claim a walk withdrew from it — is never
@@ -512,12 +560,18 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   opposite of the ordinary case.
 
   Three things keep it an offer rather than a mode. It **states what it will write** before you
-  answer — the disposition spelled out, the count, every `[BR#n]` with the first line of its text
-  (and, with several slices standing, the slice each goes to), and, on an ordinary run, the `brd-link.md` `claims:` entries it adds alongside. On the re-cut path
+  answer — the disposition spelled out, the count, and, at 50 rows or fewer, every `[BR#n]` with the
+  first line of its text (and, with several slices standing, the slice each goes to); above 50, a
+  count per slice with its rows as ranges, `[BR#3]–[BR#41]`, and a fourth option that lists every row
+  first and then asks again. A first line, its leading and trailing whitespace stripped, longer
+  than 110 characters is cut at the last word that fits, with an ellipsis, by the bundled script, the full text staying in the inventory and the
+  ledger. On an ordinary run it also states the `brd-link.md` `claims:` entries it adds alongside. On the re-cut path
   it states a different second write and touches no `claims:` list at all: the donor's ledger row,
   taking `covered-by: <B-KEY>` after the parent's — the `claims:` entries are the reconcile's there,
   withdrawn from the donor and added to the receiver a step later. It is **refusable per row**: the second
-  option takes a list of `[BR#n]` ids to hold back and walks exactly those one at a time, so three
+  option takes a list of `[BR#n]` ids or ranges to hold back — each resolved against the rows the
+  offer named, never read as a row it did not — prints what it will hold back, and walks exactly those
+  one at a time, so three
   exceptions out of forty cost one offer, one naming prompt and three row prompts — **5**, not 40.
   And the **third option is the ordinary walk** — with several slices standing, each row's picker
   still recommending the slice the instruction placed it on, where it did — which is where *every* answer the run cannot use
@@ -592,7 +646,7 @@ with a "nothing to commit" report on the no-op path, and on a reconcile-path run
   row, in which case it is the sibling re-cut. A **bare** re-run builds no candidate set at all,
   so with no child standing empty or out of step it reports the ledger line and stops.
 
-A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
+A run that refuses — at a gate above or under *What it needs* — or ends on a *Cancel* before its handoff still writes the session-cost entry and ends with the terminal commit of the specs repository and its `Specs repo:` line, with no session maintenance, feedback or resume pointer; rows a cancelled walk already wrote stay written, uncommitted. A stop at the run's start where `python3` cannot run the specs-repository script writes nothing. Cancelling the handoff is not a stop: the files stay written and the run goes on to its next-step offer. A stop inside *Ground now* comes after the split's own session commit, and adds nothing to it. Where `SPECS_PATH` is unset or misplaced, the cost entry stays in the run's printed output and nothing is committed.
 
 ## Example
 
@@ -657,7 +711,7 @@ and rebase included, and asks again if it finds none. Then it runs
 [`/prd-ground`](prd-ground.md) once per chosen child, one after another, each a complete run with
 its own pull request in that child's folder and its own cost entry under that child's key. Each grounding run asks its own questions — the repository it cannot find, its handoff, its next step — and a *Stop here* or *Cancel* there, its handoff's *Cancel* included, ends the children not yet ground, while *Just write the files* at its handoff lets the next child run; the split tells you so before the first run. *Ground
 each child later* names the command and runs nothing; on an outcome that
-is neither an open pull request nor nothing to commit with the children's files already on the default branch — a declined handoff, no remote, a failed push, a pull request not opened, or nothing to commit while those files are not on the default branch yet — *Ground now* is not offered,
+is neither an open pull request nor nothing to commit with the children's files already on the default branch — a declined handoff, a failed gate, a refused switch, a failed commit, no remote, an origin that could not be reached, a push that failed or was refused, a pull request not opened, or nothing to commit while those files are not on the default branch yet — *Ground now* is not offered,
 and the run says what has to happen first.
 
 ## What it offers next
@@ -689,5 +743,4 @@ Phase 7's offer depends on the mode. An offer marked *after the merge* says what
   which this command's Phase 0 gate depends on.
 - [Agents](../reference/agents.md) — `impl-maintenance`'s full contract.
 - [Session cost](../reference/session-cost.md), [Session feedback](../reference/session-feedback.md),
-  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8
-  bookkeeping every run emits.
+  and [Resume and checkpoints](../reference/resume-and-checkpoints.md) — the terminal Phase 8 bookkeeping a finished run emits, of which a stopped one writes the cost entry alone, and one stopped at its start where `python3` cannot run the specs-repository script, nothing.
