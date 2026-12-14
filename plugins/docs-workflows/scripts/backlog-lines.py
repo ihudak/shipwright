@@ -19,7 +19,8 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py walk-record --repo <top> --id <id> (--n <n> | --attestation <n>) --answer <file>
   backlog-lines.py walk-new    --repo <top> --id <id> --from <file> [--record --answer <file>]
   backlog-lines.py walk-append --repo <top> --id <id> --from <file> [--record --answer <file> [--after <n>]]
-backlog-lines.py walk-retarget --repo <top> --id <id> backlog-lines.py walk-remove --repo <top> --id <id> --n <n>
+  backlog-lines.py walk-retarget --repo <top> --id <id>
+  backlog-lines.py walk-remove   --repo <top> --id <id> --n <n>
   backlog-lines.py walk-restore  --repo <top> --id <id> --from <file> --blob <oid> --was <oid>
   backlog-lines.py walk-attest   --repo <top> --id <id> (--from <file> | --prune --keep <file>)
   backlog-lines.py align --repo <top> --right <file> (--left <file> [--id <id>] | --left-record <id>)
@@ -310,34 +311,37 @@ reads it, is in the image-path class, ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.(png|jpg|jp
 2,048 characters, holding no whitespace, no lone surrogate and no character backlog-run.md section 3's class test's X
 names; and none otherwise, an empty value among them -- and the object gains "images_outside_class": <n> after
 slots_outside_class, the captures whose image is none, one whose slot is outside its class among them. Where no capture
-holds image, neither key is printed. Then the object holds five keys a walkthrough's shape gives, never a record's
+holds image, neither key is printed. Then the object holds six keys a walkthrough's shape gives, never a record's
 (--record, below), from the one test of a step's retarget and removal, which walk-record, walk-retarget and walk-remove
-read too and never derive again: "renamed": [<n>...], "renamed_no_name": [<n>...], "gone": [<n>...], "retargetable":
-[<n>...], "gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by": <n>|null}...]: retargetable each
-step whose target names a control or a route -- a mapping holding label once, a one-level flow mapping of scalars on
-target's line or a block mapping of scalars under it, or a navigate step's scalar -- that name's text as YAML reads a
-string, not blank (as differs_no_observed reads blank) and not in the digest class; renamed each of those whose result,
-differs, holds a renamed that passes walk-retarget's name test -- its text as YAML reads a string, one line of at most
-500 characters, not blank and not in the digest class -- and renamed_no_name, as differs_no_observed lists an observed
-that reads as no text, each whose result holds one that fails it, which walk-retarget refuses, name, and which renamed
-never lists; gone each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first
-that holds of first (it is the first step), before (the step before it is not answered differs), capture (a capture's
+read too and never derive again: "renamed": [<n>...], "renamed_no_name": [<n>...], "renamed_untargetable": [<n>...],
+"gone": [<n>...], "retargetable": [<n>...], "gone_kept": [{"n": <n>, "why": "first"|"before"|"capture"|"expect", "by":
+<n>|null}...]: retargetable each step whose target names a control or a route -- a mapping holding label once, a
+one-level flow mapping of scalars on target's line or a block mapping of scalars under it, or a navigate step's scalar
+-- that name's text as YAML reads a string, not blank (as differs_no_observed reads blank) and not in the digest class;
+renamed each of those whose result, differs, holds a renamed that passes walk-retarget's name test -- its text as YAML
+reads a string, one line of at most 500 characters, not blank and not in the digest class -- and renamed_no_name, as
+differs_no_observed lists an observed that reads as no text, each whose result holds one that fails it, which
+walk-retarget refuses, name, and which renamed never lists; renamed_untargetable each step whose result holds a renamed
+and which is not retargetable -- a renamed recorded by hand on such a step, which no verb writes and no retarget takes
+--; gone each whose result is blocked holding gone: true; gone_kept each gone step that is kept, why the first that
+holds of first (it is the first step), before (the step before it is not answered differs), capture (a capture's
 after_step names it, or is neither a step number nor null, empty or absent, which walk-check takes to name every step;
 or, where it is the last step, a capture's after_step is null, empty or absent, or names no step of the walkthrough,
 which places that capture after it) and expect (another step's expect names its target in more than a bare reach
 expectation: its values' texts, kind aside, each normalised as a target's value is (--record, below), hold the name
-normalised at alphanumeric boundaries -- the character before it and the character after it each the text's edge or one
-str.isalnum does not take, so OK is named in Click OK. and not in Booking saved or /books -- and it is not kind and
-label alone, kind's text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a
-value, holding no name and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it
-too; or that expect cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the
-first in file order, and null otherwise. Last, a walkthrough's alone too, four keys of its attestation entries
-(walk-attest, below): "attestations": [<n>...], "attestation_outcomes": {"attested": [<n>...], "differs": [<n>...],
-"blocked": [<n>...], "none": [<n>...]}, "attested_no_basis": [<n>...], "attestation_differs_no_observed": [<n>...]:
-attestations each entry's n, in file order; attestation_outcomes each entry by its result's outcome, none an entry with
-no result:; attested_no_basis each attested entry whose basis is absent or reads as no text, as differs_no_observed
-reads an observed; and attestation_differs_no_observed each differs entry whose observed is. With --claims <file>, in
-the absolute-path class, absent by lstat, in a parent that is a real directory by lstat, it also writes {"attestations":
+normalised as a word where words are set apart -- no Latin, Greek or Cyrillic letter or ASCII digit directly before it
+where its first character is one, nor after it where its last is one, so OK is named in Click OK. and in OK保存 and not in
+Booking saved or /books, and in any other script any occurrence names it -- and it is not kind and label alone, kind's
+text visible and label's the name, whole -- a plain null, Null, NULL or ~, the whole expect or a value, holding no name
+and making no bare reach expectation, since it names no text, as walk-retarget, below, reads it too; or that expect
+cannot be read as a scalar or a mapping of scalars), and by that other step's number for expect, the first in file
+order, and null otherwise. Last, a walkthrough's alone too, four keys of its attestation entries (walk-attest, below):
+"attestations": [<n>...], "attestation_outcomes": {"attested": [<n>...], "differs": [<n>...], "blocked": [<n>...],
+"none": [<n>...]}, "attested_no_basis": [<n>...], "attestation_differs_no_observed": [<n>...]: attestations each entry's
+n, in file order; attestation_outcomes each entry by its result's outcome, none an entry with no result:;
+attested_no_basis each attested entry whose basis is absent or reads as no text, as differs_no_observed reads an
+observed; and attestation_differs_no_observed each differs entry whose observed is. With --claims <file>, in the
+absolute-path class, absent by lstat, in a parent that is a real directory by lstat, it also writes {"attestations":
 [{"n": <n>, "claim": <text>|null, "line": <line>}...]} to that new file, one JSON object in ASCII, one object per entry
 in entry order, each entry's claim as YAML reads it -- null where it names no text: empty, a plain null, Null, NULL or
 ~, or a double-quoted value holding an escape YAML does not define -- and its line, a JSON integer; the file is created
@@ -377,20 +381,20 @@ tested before the walkthrough's shape; then it refuses, exit 3, nothing written:
 <n>, a step of that number or none).
 
 walk-new creates the walkthrough from --from, a JSON object the caller wrote, at most 1 MiB, holding unit, in
---walkthrough's class since it is written plain, role and environment, preconditions, a list, and steps, 1 to 200
-objects, each holding action -- one of navigate, click, type, select and wait --, target -- a string or an object -- and
-expect -- an object holding kind --, and no other key. A target's or an expect's keys are in ^[a-z_][a-z0-9_]{0,31}$,
-less the words YAML reads as no string (null, true, false, yes, no, on, off, y, n), and every other string -- a value,
-or a list's item -- is at most 500 characters and holds no \n, \r, U+0085, U+2028 or U+2029. Without --record, --from
-may also hold captures, a list -- [] the same as none -- each entry holding slot, in the unit-id class and no slot
-twice, after_step, a JSON integer, never a boolean, from 1 to the number of steps, shows, a string as above that is not
-blank, and image, in the image-path class or a URL by shape (walk-check, above), and no other key; attestations, a
-list -- [] the same as none -- of at most 200 entries, each holding claim and why, strings as above that are not blank,
-line, the claim's page line, a JSON integer, never a boolean, from 1 to 999,999,999, and class, one of rationale,
-off-screen and timing, and no other key, with which steps may be [], a walkthrough of no step, where it holds at least
-one entry, and only there; "from_record": true, in place of role, environment and preconditions; and, as a step,
-{"record_step": <n>}, that key alone, <n> a JSON integer, never a boolean, in the step-number class. from_record and
-a record_step take from the record
+--walkthrough's class since it is written plain, role and environment, the environment not blank (walk-check, above),
+preconditions, a list, and steps, 1 to 200 objects, each holding action -- one of navigate, click, type, select and wait
+--, target -- a string or an object -- and expect -- an object holding kind --, and no other key. A target's or an
+expect's keys are in ^[a-z_][a-z0-9_]{0,31}$, less the words YAML reads as no string (null, true, false, yes, no, on,
+off, y, n), and every other string -- a value, or a list's item -- is at most 500 characters and holds no \n, \r,
+U+0085, U+2028 or U+2029. Without --record, --from may also hold captures, a list -- [] the same as none -- each entry
+holding slot, in the unit-id class and no slot twice, after_step, a JSON integer, never a boolean, from 1 to the number
+of steps, shows, a string as above that is not blank, and image, in the image-path class or a URL by shape (walk-check,
+above), and no other key; attestations, a list -- [] the same as none -- of at most 200 entries, each holding claim and
+why, strings as above that are not blank, line, the claim's page line, a JSON integer, never a boolean, from 1 to
+999,999,999, and class, one of rationale, off-screen and timing, and no other key, with which steps may be [], a
+walkthrough of no step, where it holds at least one entry, and only there; "from_record": true, in place of role,
+environment and preconditions; and, as a step, {"record_step": <n>}, that key alone, <n> a JSON integer, never a
+boolean, in the step-number class. from_record and a record_step take from the record
 <top>/.dev-workflows/records/<id>.yml, --id's, which walk-new reads as walk-check --record does and never writes:
 from_record its role, environment and preconditions, and a record_step its step <n>'s action, target and expect, its
 result dropped, <n> a confirmed step -- each value decoded from the record's lines by the form's own read (--record,
@@ -434,20 +438,21 @@ stands and listed in ambiguous, since no one of them is the value's. A plain nul
 value and names no text, is never such a value: it stands, and nothing lists it. A step answered confirmed whose expect
 holds an old name so is left as it stands and listed in that retarget's conflicts, since its walker saw the old name; a
 blocked or unanswered step is left as it stands. A step whose renamed equals the name its target holds already -- a
-second run among them -- changes nothing, and its entry lists nothing, though that name counts among its old name's new
+second run among them -- changes nothing and has no retargets entry, though that name counts among its old name's new
 names: a value equal to an old name it shares with a step renamed otherwise stands, in ambiguous. It prints
 {"retargets": [{"n": <n>, "lines": [<n>...], "expect_retargeted": [<n>...], "conflicts": [<n>...]}...], "ambiguous":
 [{"n": <n>, "field": <key>|null, "steps": [<n>...]}...], "blob": <oid>}: one retargets entry per step it retargeted, in
-file order, its lines each line holding a change it made for that step -- its target's, and each holding a value it gave
-that step's new name -- its expect_retargeted the steps whose expect took that step's new name, in step order, the
-step's own where its expect did, and its conflicts the confirmed steps it left holding that step's old name; one
-ambiguous entry per value left, in file order, n the step whose expect holds it, field its key in that expect, or null
-for a scalar expect, and steps the retargeted steps whose old name it equals; and blob the walkthrough's blob after the
-write. Where nothing changes -- each step's renamed the name its target holds -- nothing is written, and blob is the
-walkthrough's as it stands. It refuses, exit 3, nothing written for any step, in this order: renamed (no step is in
-renamed or renamed_no_name: none whose target names a control or a route holds a renamed, which a renamed on any other
-target never makes it) and name (a step in renamed_no_name, its renamed failing the name test -- the first in file order
-named by "n" in the refusal's object, besides: one such step refuses the call).
+file order -- each listed step but one whose renamed is its own name -- its lines each line holding a change it made for
+that step -- its target's, and each holding a value it gave that step's new name -- its expect_retargeted the steps
+whose expect took that step's new name, in step order, the step's own where its expect did, and its conflicts the
+confirmed steps it left holding that step's old name; one ambiguous entry per value left, in file order, n the step
+whose expect holds it, field its key in that expect, or null for a scalar expect, and steps the listed steps whose old
+name it equals, one renamed its own name among them; and blob the walkthrough's blob after the write. Where nothing
+changes -- each step's renamed the name its target holds -- nothing is written, and blob is the walkthrough's as it
+stands. It refuses, exit 3, nothing written for any step, in this order: renamed (no step is in renamed or
+renamed_no_name: none whose target names a control or a route holds a renamed, which a renamed on any other target never
+makes it) and name (a step in renamed_no_name, its renamed failing the name test -- the first in file order named by "n"
+in the refusal's object, besides: one such step refuses the call).
 
 walk-remove removes step --n, its lines from its dash to its last line that is neither blank nor a comment, where
 walk-check lists it in gone and in no gone_kept entry, and renumbers nothing: each step after it keeps its number. In
@@ -509,37 +514,38 @@ give the line's bytes, every line ending in the file's line ending, its first li
 form -- its action, a target that is sha256: and the lowercase hexadecimal SHA-256 of its normalised action and target,
 no expect, and its result -- and no other step is in it. The form is out at its first line not so, with one reason:
 rewrite (a line those verbs would write otherwise: another indent, quoting or spacing -- a mapping key quoted, a list
-written in flow, a mapping as a block under target: or expect: among them --, a trailing comment, a raw format
-character, Unicode category Cf, a bidirectional control among them, an escape YAML does not define, a line ending not
-the file's, or none), line (a comment, a blank line, a key the record does not take or one out of its place -- line 0
-where the file ends before a line the form needs), class (a value outside its class -- no string where a string goes:
-empty, a collection, a block under a string's key, or a plain token YAML reads as no string, such as null, ~, true or
-12; a key or a mapping walk-new does not take -- or a target in the digest class on a step that is not blocked and holds
-an expect, or a result holding renamed or gone), result (a step with no result, or a result in block form), digest (a
-blocked step not in the digest form, or a step with no expect on another outcome) and number (step numbers not 1 to k, k
-at most 200, in file order). The normalisation is this script's alone: the action as it stands; a string target, or each
-value of a mapping target but its value key, made NFKC, case-folded, NFKC again, and each run of whitespace one space
-with none at either end; the bytes hashed the UTF-8 of the compact JSON list [action, target], keys sorted and nothing
-escaped to ASCII. walk-check --record prints walk-check's object for the record's shape, less renamed, renamed_no_name,
-gone, retargetable and gone_kept and the attestations' four, and where it is in shape adds "form": {"state":
-"written"|"out", "line": <n>|null, "reason": "<word>"|null}; where the form is written, --roles <file>, a JSON list of 1
-to 64 strings each at most 500 characters on one line, adds "role_in_roles": <bool>, whether the record's role is one of
-them, whole, as text; and --covers <file>, {"steps": [<a full step walk-new takes, never a record_step>...], at most
-200, "coverage": [{"line": <n>, "steps": [<k>...]} | {"line": <n>, "uncoverable": "<why>"}...]}, <k> 1-based indexes
-into steps, at least one, <why> a text of at most 2,000 characters on one line, adds "covers": {"state": "ok"|"fail",
-"entries": [<k>...], "differs_without_entry": [<n>...]}: entries each 1-based coverage entry whose line is no differs
-step's result: line, or one of whose steps is no step of the file, or holds a target or expect value, kind aside, that
-stands in none of that differs step's own target values, expect values (kind aside) or decoded observed text, each
-compared whole as its own string; differs_without_entry each differs step whose result: line no entry names; and ok
-where both are empty. Where the pairs it compares would count more than 64 MiB of text -- each pair its recorded step's
-values joined, times the composed step's values -- it refuses, exit 2, before comparing past that. walk-new --record and
-walk-append --record take --from holding exactly one full step, never a record_step, whose string target is not in the
-digest class, and --answer <file>, required, held as walk-record holds one, less renamed and gone, and write that step
-with its result in one write, a blocked one in the digest form. walk-new --record, once --from and --answer are each in
-their class, refuses a --from whose unit is not --id, exit 2, nothing written, since a record's unit is the id that
-names it; it makes records where it is absent, as walk-new makes walkthroughs, and prints {"created": true, "steps":
-[1]}. walk-append --record refuses a record out of its form, exit 3, record-form, with the form's line and reason, then
-one whose unit is not --id, record-form, line null and reason unit, both before step-absent and no-steps, and prints
+written in flow, a mapping as a block under target: or expect: among them --, a trailing comment, a raw bidirectional
+control -- a raw format character of any other kind, Unicode category Cf, being a layout a release before 1.55.0 wrote,
+which the form takes too --, an escape YAML does not define, a line ending not the file's, or none), line (a comment, a
+blank line, a key the record does not take or one out of its place -- line 0 where the file ends before a line the form
+needs), class (a value outside its class -- no string where a string goes: empty, a collection, a block under a string's
+key, or a plain token YAML reads as no string, such as null, ~, true or 12; a key or a mapping walk-new does not take --
+or a target in the digest class on a step that is not blocked and holds an expect, or a result holding renamed or gone),
+result (a step with no result, or a result in block form), digest (a blocked step not in the digest form, or a step with
+no expect on another outcome) and number (step numbers not 1 to k, k at most 200, in file order). The normalisation is
+this script's alone: the action as it stands; a string target, or each value of a mapping target but its value key, made
+NFKC, case-folded, NFKC again, and each run of whitespace one space with none at either end; the bytes hashed the UTF-8
+of the compact JSON list [action, target], keys sorted and nothing escaped to ASCII. walk-check --record prints
+walk-check's object for the record's shape, less renamed, renamed_no_name, renamed_untargetable, gone, retargetable and
+gone_kept and the attestations' four, and where it is in shape adds "form": {"state": "written"|"out", "line": <n>|null,
+"reason": "<word>"|null}; where the form is written, --roles <file>, a JSON list of 1 to 64 strings each at most 500
+characters on one line, adds "role_in_roles": <bool>, whether the record's role is one of them, whole, as text; and
+--covers <file>, {"steps": [<a full step walk-new takes, never a record_step>...], at most 200, "coverage": [{"line":
+<n>, "steps": [<k>...]} | {"line": <n>, "uncoverable": "<why>"}...]}, <k> 1-based indexes into steps, at least one,
+<why> a text of at most 2,000 characters on one line, adds "covers": {"state": "ok"|"fail", "entries": [<k>...],
+"differs_without_entry": [<n>...]}: entries each 1-based coverage entry whose line is no differs step's result: line, or
+one of whose steps is no step of the file, or holds a target or expect value, kind aside, that stands in none of that
+differs step's own target values, expect values (kind aside) or decoded observed text, each compared whole as its own
+string; differs_without_entry each differs step whose result: line no entry names; and ok where both are empty. Where
+the pairs it compares would count more than 64 MiB of text -- each pair its recorded step's values joined, times the
+composed step's values -- it refuses, exit 2, before comparing past that. walk-new --record and walk-append --record
+take --from holding exactly one full step, never a record_step, whose string target is not in the digest class, and
+--answer <file>, required, held as walk-record holds one, less renamed and gone, and write that step with its result in
+one write, a blocked one in the digest form. walk-new --record, once --from and --answer are each in their class,
+refuses a --from whose unit is not --id, exit 2, nothing written, since a record's unit is the id that names it; it
+makes records where it is absent, as walk-new makes walkthroughs, and prints {"created": true, "steps": [1]}.
+walk-append --record refuses a record out of its form, exit 3, record-form, with the form's line and reason, then one
+whose unit is not --id, record-form, line null and reason unit, both before step-absent and no-steps, and prints
 {"appended": [<n>]}; with --after <n>, a step number, it writes the step after recorded step <n>, numbered <n> + 1,
 drops every step after <n>, and prints {"appended": [<n> + 1], "dropped": [<n>...]}. A record whose steps: holds no step
 is in its form; walk-append --record refuses it, exit 3, no-steps, or step-absent under --after. On walk-check, walk-new
@@ -1364,10 +1370,13 @@ STAMP_AT_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}
 STEP_N_RE = re.compile(r"[1-9][0-9]{0,8}", re.ASCII)  # a step number: a walkthrough's `- n:`, --n and --after
 JSON_KEY_RE = re.compile(r"[a-z_][a-z0-9_]{0,31}", re.ASCII)  # a key of a target or an expect walk-new writes
 DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}", re.ASCII)  # a not-done step's target in a record: _digest's
-# F7-D3's expect test's words: a run of alphanumeric characters as str.isalnum reads one -- \w less _ -- and any
-# other character; --selftest holds [^\W_] to str.isalnum over every code point.
+# F7-D3's expect test's words (_word_char): ASCII digits, and the letters of the scripts named here. The word
+# characters are found among the runs of alphanumeric characters, str.isalnum's -- \w less _ -- which --selftest
+# holds to str.isalnum, and to every word character, over every code point; an ASCII text's runs are its words whole.
+WORD_SCRIPTS = ("LATIN ", "GREEK ", "CYRILLIC ")
 WORD_RUN_RE = re.compile(r"[^\W_]+")
-NON_WORD_RE = re.compile(r"[\W_]")
+ASCII_RUN_RE = re.compile(r"[A-Za-z0-9]+")
+WORD_CHARS = {}  # _word_char's answers, each character's read once
 SHA256_RE = re.compile(r"[0-9a-f]{64}", re.ASCII)  # release-page's --sha256, a SHA-256 in lowercase hexadecimal
 DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", re.ASCII)  # --review-by and --today, a calendar date besides
 # IMAGE_PATH: a capture's image as a path, with no empty, . or .. segment and at most IMAGE_PATH_CAP bytes besides.
@@ -4119,7 +4128,9 @@ def _blank(text):
     """Whether `text` reads as no text: every character whitespace (str.isspace) or a format character, Unicode
     category Cf -- U+200B, U+2060, U+FEFF, U+00AD and the bidirectional controls among them, each shown as nothing --
     the empty text among them. The one test of "more than whitespace" a walk verb makes of a text it writes or
-    reads: an invisible text is no text."""
+    reads -- an observed text, a note, a basis, a name, an environment, a capture's shows, an attestation entry's
+    claim and why, and a coverage entry's why -- so an invisible text is no text. The commands' programs that hold a
+    person's or an agent's text to it carry a copy, blank_text, which names this function."""
     return all(ch.isspace() or unicodedata.category(ch) == "Cf" for ch in text)
 
 
@@ -4336,10 +4347,23 @@ def _after_step(value):
     return int(text) if text is not None and STEP_N_RE.fullmatch(text) else True
 
 
+def _word_char(ch):
+    """Whether `ch` joins a word for F7-D3's expect test: an ASCII digit, or a letter (str.isalpha) whose Unicode name
+    opens LATIN, GREEK or CYRILLIC -- the scripts that set words apart with spaces and marks. Every other character, a
+    letter of any other script among them, stands beside a name as an edge would, so in Chinese, Japanese, Korean,
+    Thai or any other script a name is named wherever it stands: the test fails closed. Read through WORD_CHARS, each
+    character's answer computed once."""
+    got = WORD_CHARS.get(ch)
+    if got is None:
+        got = ch in "0123456789" or (ch.isalpha() and unicodedata.name(ch, "").startswith(WORD_SCRIPTS))
+        WORD_CHARS[ch] = got
+    return got
+
+
 def _word_marks(text):
-    """Four characters `text` does not hold, the first four from U+E000 up: the marks _word_marked writes."""
+    """Two characters `text` does not hold, the first two from U+E000 up: the marks _word_marked writes."""
     present, marks, cp = set(text), [], 0xE000
-    while len(marks) < 4:
+    while len(marks) < 2:
         if chr(cp) not in present:
             marks.append(chr(cp))
         cp += 1
@@ -4347,17 +4371,29 @@ def _word_marks(text):
 
 
 def _word_marked(text, marks):
-    """`text` with its word edges marked by `marks` (_word_marks'): each run of alphanumeric characters between the
-    first and the second, and each other character after the third where the character before it is another such
-    character or none, and before the fourth where the character after it is. A text holds a name at alphanumeric
-    boundaries -- the character before it and the character after it each the text's edge or no character str.isalnum
-    takes -- exactly where its marked form holds the name's, the name marked as though it stood alone: each character's
-    marks say what stands on either side of it, so a name marked at its own edges matches only where the text has no
-    alphanumeric character beside it. The marks are none of the text's characters, so a match never takes one for a
-    character of the text."""
-    t = NON_WORD_RE.sub(marks[2] + r"\g<0>" + marks[3], text)
-    t = WORD_RUN_RE.sub(marks[0] + r"\g<0>" + marks[1], t)
-    return t.replace(marks[1] + marks[2], marks[1]).replace(marks[3] + marks[0], marks[0])
+    """`text` with each run of word characters (_word_char) between the first mark and the second, every other
+    character as it stands. A text holds a name as F7-D3's expect test reads it -- no edge where a word character of
+    the text meets a word character at the name's own edge -- exactly where its marked form holds the name's, the name
+    marked as though it stood alone: a name whose edge character is a word character opens or closes a run there, so
+    its marked form matches only where the text's run opens or closes there too, and a name whose edge character is
+    none matches whatever stands beside it. The marks are none of the text's characters, so a match never takes one
+    for a character of the text. Runs are found among the alphanumeric runs (WORD_RUN_RE), every word character being
+    alphanumeric, a text in ASCII alone marked whole by one C-speed substitution (ASCII_RUN_RE)."""
+    if text.isascii():
+        return ASCII_RUN_RE.sub(marks[0] + r"\g<0>" + marks[1], text)
+
+    def run(m):
+        out, inside = [], False
+        for ch in m.group(0):
+            word = _word_char(ch)
+            if word != inside:
+                out.append(marks[0] if word else marks[1])
+                inside = word
+            out.append(ch)
+        if inside:
+            out.append(marks[1])
+        return "".join(out)
+    return WORD_RUN_RE.sub(run, text)
 
 
 class _ExpectIndex:
@@ -4365,9 +4401,10 @@ class _ExpectIndex:
     the readable ones joined into one text searched at C speed -- one C-speed scan of the joined text per distinct
     gone name, and no Python pass over the steps per gone step. first(name, k) is the index of the first step in file
     order, the k-th aside, whose expect names the target `name`: one that cannot be read, or one whose texts hold the
-    name normalised at alphanumeric boundaries -- the character before it and the character after it each the text's
-    edge or no character str.isalnum takes, so OK is named in "Click OK." and not in "Booking saved" or "/books" --
-    and that is not a bare reach expectation naming it, whole; None where no step's does."""
+    name normalised as a whole word where words are set apart -- no Latin, Greek or Cyrillic letter or ASCII digit
+    (_word_char) directly before it where its first character is one, nor after it where its last is one, so OK is
+    named in "Click OK." and in "OK保存" and not in "Booking saved" or "/books", and in any other script any occurrence
+    names it -- and that is not a bare reach expectation naming it, whole; None where no step's does."""
 
     def __init__(self, steps):
         self.unread, self.reach, self.at, texts = [], [], [], []
@@ -4380,8 +4417,8 @@ class _ExpectIndex:
                 self.reach.append(got[1])
                 self.at.append(k)
                 texts.append(got[0])
-        # Each step's text marked at its word edges (_word_marked), so a name at alphanumeric boundaries is one C-speed
-        # find; a normalised name holds no line feed, so no match spans two steps' texts, nor two values of one.
+        # Each step's text marked at its word edges (_word_marked), so a name standing as a word is one C-speed find; a
+        # normalised name holds no line feed, so no match spans two steps' texts, nor two values of one.
         self.marks = _word_marks("\n".join(texts))
         marked = [_word_marked(t, self.marks) for t in texts]
         self.starts, self.ends, pos = [], [], 0
@@ -4393,8 +4430,9 @@ class _ExpectIndex:
         self.firsts = {}  # each name's first two steps, read once
 
     def _two(self, name):
-        """The indexes of the first two steps, in file order, whose readable expect names `name`, at alphanumeric
-        boundaries (_word_marked) -- none where the name holds a mark, a character no step's text holds."""
+        """The indexes of the first two steps, in file order, whose readable expect names `name`, as a word where its
+        edge is a word character (_word_marked) -- none where the name holds a mark, a character no step's text
+        holds."""
         got = self.firsts.get(name)
         if got is None:
             plain, got, pos = _norm(name), [], 0
@@ -4430,21 +4468,24 @@ def _step_moves(w):
     prints it, walk-record reads retargetable from it, walk-retarget renamed and renamed_no_name, and walk-remove gone
     and gone_kept. retargetable is each step _target_name names a control or a route for; renamed each of those
     whose result holds a renamed that passes the name test (_new_name), and renamed_no_name each whose result holds
-    one that fails it, renamed standing on differs alone; gone each of those answered blocked holding gone: true; and
+    one that fails it, renamed standing on differs alone; renamed_untargetable each step not retargetable whose result
+    holds a renamed, which no retarget takes; gone each of those answered blocked holding gone: true; and
     gone_kept one entry per gone step
     kept blocked, its why the first of the four that holds -- first (it is the first step), before (the step before it
     is not answered differs), capture (a capture's after_step names it, or is neither a step number nor null, empty or
     absent, _after_step's True; or, for the last step, a capture's after_step is null, empty or absent, or names no
     step of the walkthrough) and expect (another step's expect names its target in more than a bare reach
     expectation: its texts, kind aside, as _expect_texts reads them, a plain null word giving none (R-g), hold the
-    name normalised at alphanumeric boundaries (_ExpectIndex), and it is not kind and label alone with kind visible
-    and label the name, whole; or it cannot be read) -- and by that other step's number for expect, the first in file
-    order, None otherwise."""
+    name normalised as a word where words are set apart (_ExpectIndex), and it is not kind and label alone with kind
+    visible and label the name, whole; or it cannot be read) -- and by that other step's number for expect, the first
+    in file order, None otherwise."""
     names = {s.n: _target_name(s) for s in w.steps}
     ret = [s.n for s in w.steps if names[s.n] is not None]
     held = [s for s in w.steps if names[s.n] is not None and s.result is not None and s.result.renamed is not None]
     renamed = [s.n for s in held if _new_name(s.result.renamed) is not None]
     no_name = [s.n for s in held if _new_name(s.result.renamed) is None]
+    untargetable = [s.n for s in w.steps
+                    if names[s.n] is None and s.result is not None and s.result.renamed is not None]
     gone = [s.n for s in w.steps if names[s.n] is not None and s.result is not None and s.result.gone is not None]
     gone_set = set(gone)
     afters = [_after_step(c.get("after_step")) for c in w.captures]
@@ -4472,7 +4513,8 @@ def _step_moves(w):
                 why, by = "expect", w.steps[j].n
         if why is not None:
             kept.append({"n": s.n, "why": why, "by": by})
-    return {"renamed": renamed, "renamed_no_name": no_name, "gone": gone, "retargetable": ret, "gone_kept": kept}
+    return {"renamed": renamed, "renamed_no_name": no_name, "renamed_untargetable": untargetable, "gone": gone,
+            "retargetable": ret, "gone_kept": kept}
 
 
 # ---- the walkthroughs: the escape ----
@@ -4632,9 +4674,28 @@ class _Form:
             raise _FormOut(self.k + 1, "line")
 
 
+# Unicode's Bidi_Control characters, which every release's walk verbs have written escaped.
+BIDI_CONTROLS = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
+DQ_ESCAPE_RE = re.compile(r"\\(?:\\|u([0-9A-F]{4})|U([0-9A-F]{8}))")
+
+
+def _older_rendering(written):
+    """`written`, a line as the walk verbs write it, as a release before 1.55.0 wrote it: each format character but a
+    bidirectional control, which _dq writes escaped, raw -- those releases escaped only the bidirectional controls
+    among the format characters. Every other byte as it stands, a \\\\ among them."""
+    def raw(m):
+        if m.group(0) == "\\\\":
+            return m.group(0)
+        ch = chr(int(m.group(1) or m.group(2), 16))
+        return ch if unicodedata.category(ch) == "Cf" and ch not in BIDI_CONTROLS else m.group(0)
+    return DQ_ESCAPE_RE.sub(raw, written)
+
+
 def _form_line(n, text, written):
-    """_FormOut(rewrite) unless the line is what the walk verbs would write for its values."""
-    if text != written:
+    """_FormOut(rewrite) unless the line is what the walk verbs would write for its values -- as this release writes
+    it, or as a release before 1.55.0 wrote it (_older_rendering), with a format character other than a bidirectional
+    control raw: both are layouts a walk verb wrote, so a capture an earlier release recorded is read in its form."""
+    if text != written and text != _older_rendering(written):
         raise _FormOut(n, "rewrite")
 
 
@@ -4748,9 +4809,9 @@ def _record_form(w, values=None):
             if value.kind != "plain" or not _walkthrough(value.text):
                 raise _FormOut(n, "class")
             _form_line(n, text, "  %s: %s" % (name, value.text))
-        for name in ("role", "environment"):
+        for name in ("role", "environment"):  # the environment walk-new's class: one line, not blank
             n, text, _, value = f.take(name)
-            got[name] = _form_text(n, value, STEP_TEXT_CAP)
+            got[name] = _form_text(n, value, STEP_TEXT_CAP, name == "role")
             _form_line(n, text, "  %s: %s" % (name, _dq(got[name])))
         n, text, _, value = f.take("preconditions")
         got["preconditions"] = []
@@ -5105,9 +5166,10 @@ def _steps_class(steps, record_step=False):
 
 
 def _head_class(head):
-    """Whether walk-new's role, environment and preconditions are in its class: two strings it writes and a list of
-    them."""
-    return (_one_line(head["role"], STEP_TEXT_CAP) and _one_line(head["environment"], STEP_TEXT_CAP)
+    """Whether walk-new's role, environment and preconditions are in its class: two strings it writes, the environment
+    not blank (_blank), and a list of strings it writes."""
+    return (_one_line(head["role"], STEP_TEXT_CAP) and _one_line(head["environment"], STEP_TEXT_CAP, False)
+            and not _blank(head["environment"])
             and isinstance(head["preconditions"], list)
             and all(_one_line(p, STEP_TEXT_CAP) for p in head["preconditions"]))
 
@@ -5115,7 +5177,7 @@ def _head_class(head):
 def _captures_class(captures, count):
     """Whether --from's captures are in walk-new's class: a list, each entry an object holding CAPTURE_KEYS alone --
     slot in the unit-id class, each slot once; after_step a JSON integer, never a boolean, from 1 to `count`, the
-    steps the file will hold; shows a string walk-new writes that is not blank; image in one of _image_class's
+    steps the file will hold; shows a string walk-new writes that is not blank (_blank); image in one of _image_class's
     classes."""
     if not isinstance(captures, list):
         return False
@@ -5124,7 +5186,7 @@ def _captures_class(captures, count):
         if not (isinstance(c, dict) and set(c) == set(CAPTURE_KEYS)
                 and isinstance(c["slot"], str) and _unit_id(c["slot"]) and c["slot"] not in slots
                 and type(c["after_step"]) is int and 1 <= c["after_step"] <= count
-                and _one_line(c["shows"], STEP_TEXT_CAP, False) and c["shows"].strip()
+                and _one_line(c["shows"], STEP_TEXT_CAP, False) and not _blank(c["shows"])
                 and _image_class(c["image"]) is not None):
             return False
         slots.add(c["slot"])
@@ -5138,7 +5200,7 @@ def _attestation_class(e):
     is the caller's to test: walk-attest refuses another, exit 3 class, and walk-new holds its --from to them."""
     return (isinstance(e, dict) and set(e) == set(ATT_HELD) and isinstance(e["class"], str)
             and _line_number(e["line"])
-            and all(_one_line(e[k], STEP_TEXT_CAP, False) and e[k].strip() for k in ("claim", "why")))
+            and all(_one_line(e[k], STEP_TEXT_CAP, False) and not _blank(e[k]) for k in ("claim", "why")))
 
 
 def _attestations_class(entries):
@@ -5206,13 +5268,13 @@ def _line_number(v):
 
 def _cover_entry(e):
     """Whether `e` is a coverage entry: {"line", "steps"}, the steps 1-based indices, at least one; or {"line",
-    "uncoverable"}, the why a text on one line, at most 2,000 characters, more than whitespace."""
+    "uncoverable"}, the why a text on one line, at most 2,000 characters, not blank (_blank)."""
     if not isinstance(e, dict) or "line" not in e or not _line_number(e["line"]):
         return False
     if set(e) == {"line", "steps"}:
         return isinstance(e["steps"], list) and len(e["steps"]) >= 1 and all(_line_number(k) for k in e["steps"])
     return (set(e) == {"line", "uncoverable"} and _one_line(e["uncoverable"], ANSWER_TEXT_CAP, False)
-            and bool(e["uncoverable"].strip()))
+            and not _blank(e["uncoverable"]))
 
 
 def _covers_spec(path):
@@ -6016,7 +6078,7 @@ def cmd_walk_retarget(top, wid):
                       before=lambda d: blob.update(oid=_hash_blob(top, d)))
     if isinstance(got[0], int):
         return got
-    return 0, {"retargets": [dict(per[s.n], lines=sorted(per[s.n]["lines"])) for s, *_ in pairs],
+    return 0, {"retargets": [dict(per[s.n], lines=sorted(per[s.n]["lines"])) for s, *_ in pairs if s.n not in still],
                "ambiguous": ambiguous, "blob": blob["oid"]}
 
 
@@ -11522,7 +11584,7 @@ NO_ATTEST_TAIL = ('  "gone_kept": [],\n  "attestations": [],\n  "attestation_out
 
 def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None, slots=(), outside=0,
          wid="W-001", unit="U-001", ret=(), renamed=(), gone=(), kept=(), atts=(), attested=(), adiffers=(),
-         ablocked=(), anb=(), adno=(), rnn=()):
+         ablocked=(), anb=(), adno=(), rnn=(), run=()):
     answered = set(confirmed) | set(differs) | set(blocked)
     attested_set = set(attested) | set(adiffers) | set(ablocked)
     return {"shape": "ok", "id": wid, "unit": unit, "steps": list(steps),
@@ -11530,7 +11592,7 @@ def _wok(steps, confirmed=(), differs=(), blocked=(), dno=(), bnn=(), stamp=None
                          "none": [n for n in steps if n not in answered]},
             "differs_no_observed": list(dno), "blocked_no_note": list(bnn), "stamp": stamp or NO_STAMP,
             "slots": list(slots), "slots_outside_class": outside, "renamed": list(renamed),
-            "renamed_no_name": list(rnn), "gone": list(gone),
+            "renamed_no_name": list(rnn), "renamed_untargetable": list(run), "gone": list(gone),
             "retargetable": list(ret), "gone_kept": list(kept), "attestations": list(atts),
             "attestation_outcomes": {"attested": list(attested), "differs": list(adiffers), "blocked": list(ablocked),
                                      "none": [n for n in atts if n not in attested_set]},
@@ -12708,11 +12770,11 @@ def _rcheck(top, *args, wid="U-001"):
 
 
 def _rok(steps, confirmed=(), differs=(), blocked=(), form=None):
-    """walk-check --record's object for U-001's record in its shape: today's, less the five keys of a step's retarget
+    """walk-check --record's object for U-001's record in its shape: today's, less the six keys of a step's retarget
     and removal and the four of the attestations, and form."""
     got = dict(_wok(steps, confirmed, differs, blocked, wid="U-001"), form=form or WRITTEN)
-    for key in ("renamed", "renamed_no_name", "gone", "retargetable", "gone_kept", "attestations",
-                "attestation_outcomes", "attested_no_basis", "attestation_differs_no_observed"):
+    for key in ("renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable", "gone_kept",
+                "attestations", "attestation_outcomes", "attested_no_basis", "attestation_differs_no_observed"):
         del got[key]
     return got
 
@@ -13230,7 +13292,7 @@ def case_record_form_paragraph_pinned(tmp):
 
 def case_walk_unchanged_without_record(tmp):
     """Without --record, walk-new, walk-append and walk-check print and write what they did before the record: each
-    stdout and the file's bytes equal literals taken from the script before it, walk-check's with the five keys of a
+    stdout and the file's bytes equal literals taken from the script before it, walk-check's with the six keys of a
     step's retarget and removal after them, and the four of the attestations after those, which came later."""
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, BACKLOG_DIR))
@@ -13246,7 +13308,8 @@ def case_walk_unchanged_without_record(tmp):
                               '  "differs_no_observed": [],\n  "blocked_no_note": [],\n  "stamp": {\n    "state": '
                               '"none",\n    "page": null,\n    "blob": null,\n    "reason": null\n  },\n  "slots": '
                               '[],\n  "slots_outside_class": 0,\n  "renamed": [],\n  "renamed_no_name": [],\n'
-                              '  "gone": [],\n  "retargetable": [\n    1,\n    2,\n    4\n  ],\n' + NO_ATTEST_TAIL, ""),
+                              '  "renamed_untargetable": [],\n  "gone": [],\n  "retargetable": [\n    1,\n'
+                              '    2,\n    4\n  ],\n' + NO_ATTEST_TAIL, ""),
         "walk-check")
     _eq(_wget(top, "U-001"),
         b'walkthrough:\n  id: U-001\n  unit: U-001\n  role: "customer \\"admin\\""\n  environment: "staging \\u202E"\n'
@@ -13407,9 +13470,9 @@ def case_walk_retarget_label(tmp):
                                renamed=[2, 3]), name)
         before = _wstat(top)
         code, out, err = _wcall("walk-retarget", top)
-        _eq((code, err, _obj(out)), (0, "", {"retargets": [_rt(2), _rt(3)], "ambiguous": [],
+        _eq((code, err, _obj(out)), (0, "", {"retargets": [], "ambiguous": [],
                                              "blob": _blob_of(want.replace("\n", eol).encode("utf-8"))}),
-            name + ": again")
+            name + ": again, each step renamed its own name, no entry")
         _eq((_wget(top), _wstat(top), _IO["writes"]), (want.replace("\n", eol).encode("utf-8"), before, 0),
             name + ": again, nothing written")
     same = (F7_HEAD
@@ -13422,8 +13485,9 @@ def case_walk_retarget_label(tmp):
     _wput(top, same)
     before = _wstat(top)
     code, out, err = _wcall("walk-retarget", top)
-    _eq((code, err, _obj(out)), (0, "", {"retargets": [_rt(1)], "ambiguous": [],
-                                         "blob": _blob_of(same.encode("utf-8"))}), "renamed the name it holds")
+    _eq((code, err, _obj(out)), (0, "", {"retargets": [], "ambiguous": [],
+                                         "blob": _blob_of(same.encode("utf-8"))}),
+        "renamed the name it holds: no entry")
     _eq((_wget(top), _wstat(top), _IO["writes"]), (same.encode("utf-8"), before, 0),
         "renamed the name it holds: nothing written, its single quotes kept")
 
@@ -13543,9 +13607,9 @@ def case_walk_retarget_at_once(tmp):
     take different new names each take their own, and a differs step's value equal to that old name is kept and listed
     in ambiguous, with its field -- null for a scalar expect -- and the two steps, while a confirmed step's is listed in
     both retargets' conflicts; two that take one new name both give it to the value, each listing the step. A step
-    renamed the name its target holds changes nothing and lists nothing, but its name counts: beside a step that
-    takes the same old name elsewhere, a differs step's value stands, ambiguous, and only the other lists the confirmed
-    one."""
+    renamed the name its target holds changes nothing and has no retargets entry, so the report prints no line for it,
+    but its name counts: beside a step that takes the same old name elsewhere, a differs step's value stands,
+    ambiguous, its steps both, and only the other lists the confirmed one."""
     btn = lambda label: "{ role: button, label: \"%s\" }" % label
     vis = lambda label: "{ kind: \"visible\", label: \"%s\" }" % label
     ren = lambda name: "{ outcome: differs, observed: \"o\", renamed: \"%s\" }" % name
@@ -13587,7 +13651,7 @@ def case_walk_retarget_at_once(tmp):
              lambda w: [_rt(1, [_line_of(w, "  - n: 1") + 2, _line_of(w, "  - n: 3") + 3], [3]),
                         _rt(2, [_line_of(w, "  - n: 2") + 2, _line_of(w, "  - n: 3") + 3], [3])], []),
             ("still", still, ((btn("Next") + "\n    result", btn("Finish") + "\n    result"),),
-             lambda w: [_rt(1), _rt(2, [_line_of(w, "  - n: 2") + 2], [], [4])],
+             lambda w: [_rt(2, [_line_of(w, "  - n: 2") + 2], [], [4])],
              [{"n": 3, "field": "label", "steps": [1, 2]}])):
         want = data
         for old, new in swaps:
@@ -13870,10 +13934,11 @@ def case_walk_check_renamed_gone(tmp):
         got = _obj(out)
         _eq(got["slots"], [{"slot": "s3", "after_step": 3}] + [{"slot": "s9", "after_step": a} for a in after],
             name + ": the slots")
-        _eq(list(got)[-9:-4], ["renamed", "renamed_no_name", "gone", "retargetable", "gone_kept"],
-            name + ": after today's keys, the attestations' four after them")
-        _eq({k: got[k] for k in ("renamed", "renamed_no_name", "gone", "retargetable", "gone_kept")},
-            {"renamed": [2], "renamed_no_name": [], "gone": [1, 3, 5, 7, 9, 11, 15],
+        _eq(list(got)[-10:-4], ["renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable",
+                                "gone_kept"], name + ": after today's keys, the attestations' four after them")
+        _eq({k: got[k] for k in ("renamed", "renamed_no_name", "renamed_untargetable", "gone", "retargetable",
+                                 "gone_kept")},
+            {"renamed": [2], "renamed_no_name": [], "renamed_untargetable": [], "gone": [1, 3, 5, 7, 9, 11, 15],
              "retargetable": [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 15], "gone_kept": want}, name)
         _eq(_wcheck(top)["outcomes"]["blocked"], [1, 3, 5, 7, 9, 11, 13, 15], name + ": every blocked step")
 
@@ -13932,27 +13997,43 @@ def case_walk_check_renamed_no_name(tmp):
 
 
 def case_walk_check_gone_word_edge(tmp):
-    """M2: the gone test's expect condition finds the gone control's name, normalised, only at alphanumeric
-    boundaries -- the character before it and the character after it each the text's edge or one str.isalnum does not
-    take -- so OK is not named in "Booking saved" or in a path /books, the gone step removable; it is named in "Click
-    OK." and in a scalar "ok", the step kept, expect, by that step; and a name holding punctuation, Save & close, is
-    named by its whole, in "Then Save & close shows" and in "Save & Close", and not in "Save & closet". WORD_RUN_RE's
-    class, [^\\W_], is str.isalnum, code point by code point, and NON_WORD_RE's its complement; and a marked text
-    holds a marked name exactly where the name stands in the text at alphanumeric boundaries, over every text of up to
-    four characters and every name of one or two, from letters, digits, _, a space, a stop, a combining mark and
-    U+E000, the first mark."""
-    _eq((WORD_RUN_RE.pattern, NON_WORD_RE.pattern), (r"[^\W_]+", r"[\W_]"), "the classes")
+    """M2, and the re-review's I-B: the gone test's expect condition finds the gone control's name, normalised, as a
+    word where words are set apart -- no edge where a word character of the text meets one at the name's own edge,
+    a word character an ASCII digit or a Latin, Greek or Cyrillic letter (_word_char) -- and anywhere else. So OK is
+    not named in "Booking saved" or in a path /books, the gone step removable; it is named in "Click OK.", in a scalar
+    "ok" and in "OK保存", the step kept, expect, by that step; a name holding punctuation, Save & close, is named by
+    its whole, in "Then Save & close shows" and in "Save & Close", and not in "Save & closet"; a Greek and a Cyrillic
+    name inside a longer word are not named; and in Japanese, Chinese, Korean and Thai, written with no space round
+    the name, the name is named wherever it stands, so the gone step is kept, as before M2. _word_char is the rule,
+    read from each character's category and name, over every code point; every word character is alphanumeric, so
+    the runs WORD_RUN_RE finds hold them all, and [^\\W_] is str.isalnum; and a marked text holds a marked name
+    exactly where the rule finds the name, over every text of up to four characters and every name of one or two,
+    from a Latin letter, a digit, _, a space, a stop, a combining mark, a Han and a Cyrillic letter, and U+E000, the
+    first mark."""
+    _eq((WORD_SCRIPTS, WORD_RUN_RE.pattern, ASCII_RUN_RE.pattern), (("LATIN ", "GREEK ", "CYRILLIC "), r"[^\W_]+",
+                                                                   r"[A-Za-z0-9]+"), "the classes")
     alnum = re.compile(r"[^\W_]")
-    odd = [c for c in range(0x110000) if not 0xD800 <= c <= 0xDFFF
-           and ((alnum.fullmatch(chr(c)) is not None) != chr(c).isalnum()
-                or (NON_WORD_RE.fullmatch(chr(c)) is not None) == chr(c).isalnum())]
-    _eq(odd, [], "[^\\W_] is str.isalnum, [\\W_] its complement")
+    odd = []
+    for c in range(0x110000):
+        if 0xD800 <= c <= 0xDFFF:
+            continue
+        ch = chr(c)
+        word = ch in "0123456789" or (ch.isalpha() and unicodedata.name(ch, "").split(" ")[0] in ("LATIN", "GREEK",
+                                                                                                  "CYRILLIC"))
+        if _word_char(ch) != word or (word and not ch.isalnum()) or (alnum.fullmatch(ch) is not None) != ch.isalnum():
+            odd.append(c)
+    _eq(odd, [], "_word_char is the rule, every word character alphanumeric, [^\\W_] str.isalnum")
+    _eq([_word_char(ch) for ch in "aZ09\u00e9\u00df\u03a9\u0436"], [True] * 8, "word characters")
+    _eq([_word_char(ch) for ch in "\u4fdd\u30dc\uc800\u0e1a\u0663_- \u0301\u2163\uff21"], [False] * 11,
+        "edges: Han, kana, Hangul, Thai, an Arabic-Indic digit, _, -, a space, a combining mark, a Roman numeral and a "
+        "fullwidth A")
 
     def edged(text, name):  # the rule, read directly
-        return any(text.startswith(name, p) and (p == 0 or not text[p - 1].isalnum())
-                   and (p + len(name) == len(text) or not text[p + len(name)].isalnum())
+        return any(text.startswith(name, p)
+                   and (p == 0 or not (_word_char(text[p - 1]) and _word_char(name[0])))
+                   and (p + len(name) == len(text) or not (_word_char(name[-1]) and _word_char(text[p + len(name)])))
                    for p in range(len(text) - len(name) + 1))
-    chars = ("a", "1", "_", " ", ".", "\u0301", "\ue000")
+    chars = ("a", "1", "_", " ", ".", "\u0301", "\u4fdd", "\u0436", "\ue000")
     texts = [""]
     for size in range(4):
         texts += ["".join(t) + c for t in texts if len(t) == size for c in chars]
@@ -13964,15 +14045,27 @@ def case_walk_check_gone_word_edge(tmp):
             got = not any(m in name for m in marks) and _word_marked(name, marks) in _word_marked(text, marks)
             if got != edged(text, name):
                 wrong.append((text, name))
-    _eq((len(texts), wrong[:3]), (2801, []), "the marked find is the rule")
+    _eq((len(texts), wrong[:3]), (7381, []), "the marked find is the rule")
+    def text(t):
+        return "{ kind: \"text\", text: \"%s\" }" % t
+    save, ja = "\u4fdd\u5b58", "\u30dc\u30bf\u30f3\u304c\u8868\u793a\u3055\u308c\u308b"
+    thai = "\u0e1a\u0e31\u0e19\u0e17\u0e36\u0e01"
     for k, (name, expect, kept) in enumerate((
-            ("OK", "{ kind: \"text\", text: \"Booking saved\" }", False),
+            ("OK", text("Booking saved"), False),
             ("OK", "{ kind: \"url\", path: \"/books\" }", False),
-            ("OK", "{ kind: \"text\", text: \"Click OK.\" }", True),
+            ("OK", text("Click OK."), True),
             ("OK", "\"ok\"", True),
-            ("Save & close", "{ kind: \"text\", text: \"Then Save & close shows\" }", True),
-            ("Save & close", "{ kind: \"text\", text: \"Save & Close\" }", True),
-            ("Save & close", "{ kind: \"text\", text: \"Save & closet\" }", False))):
+            ("OK", text("OK" + save), True),
+            ("Save & close", text("Then Save & close shows"), True),
+            ("Save & close", text("Save & Close"), True),
+            ("Save & close", text("Save & closet"), False),
+            ("\u03bb\u03bf\u03b3\u03bf\u03c3", text("\u03b4\u03b9\u03b1\u03bb\u03bf\u03b3\u03bf\u03c3"), False),
+            ("\u043a\u043d\u043e\u043f\u043a\u0430", text("\u043a\u043d\u043e\u043f\u043a\u0430\u043c\u0438"), False),
+            (save, text(save + ja), True),
+            (save, text(save + "\u3092\u30af\u30ea\u30c3\u30af\u3059\u308b\u3068\u5b8c\u4e86"), True),
+            (save, text("\u70b9\u51fb" + save + "\u6309\u94ae"), True),
+            ("\uc800\uc7a5", text("\uc800\uc7a5\uc744 \ub204\ub974\uba74 \uc644\ub8cc"), True),
+            (thai, text("\u0e01\u0e14\u0e1b\u0e38\u0e48\u0e21" + thai + "\u0e41\u0e25\u0e49\u0e27"), True))):
         data = (F7_HEAD + _step(1, "click", "{ label: \"Open\" }", None, "{ outcome: differs, observed: \"o\" }")
                 + _step(2, "click", "{ label: \"%s\" }" % name, None, "{ outcome: blocked, note: \"n\", gone: true }")
                 + _step(3, "wait", "\"\"", expect, "{ outcome: confirmed }"))
@@ -13988,7 +14081,10 @@ def case_walk_invisible_text(tmp):
     note, a renamed and a basis of only U+200B, only U+FEFF or only U+00AD are each the answer outside its class,
     exit 2, nothing written; and walk-check reads a recorded observed, note or basis of such characters alone as no
     text. A text holding a format character among others is written with each one escaped, \\uXXXX, or \\UXXXXXXXX
-    above U+FFFF, never raw, and read back equal, by walk-record for a step's and an entry's answer alike."""
+    above U+FFFF, never raw, and read back equal, by walk-record for a step's and an entry's answer alike. And, the
+    re-review's M-c, every other text a walk verb holds to "more than whitespace" is held so too: walk-new refuses an
+    environment, a capture's shows and an attestation entry's claim or why of format characters alone, exit 2,
+    nothing made, and walk-check --record refuses a --covers entry whose uncoverable why is one, exit 2."""
     for k, ch in enumerate(("\u200b", "\ufeff", "\u00ad")):
         for key, answer in (("observed", {"outcome": "differs", "observed": ch * 3}),
                             ("note", {"outcome": "blocked", "note": ch}),
@@ -14029,6 +14125,105 @@ def case_walk_invisible_text(tmp):
     _true(not any(unicodedata.category(c) == "Cf" for c in raw), "basis: no format character raw in the file")
     r = read_walk(_wget(top)).attestations[0].result
     _eq(_yaml_text(r.basis.kind, r.basis.text), text, "basis: read back equal")
+    top = os.path.join(tmp, "new")
+    os.makedirs(os.path.join(top, BACKLOG_DIR))
+    shows = {"slot": "s1", "after_step": 1, "shows": "\u200b\u200b", "image": "docs/a.png"}
+    for name, spec in (("environment", dict(NEW_SPEC, environment="\u200b")),
+                       ("shows", dict(NEW_SPEC, captures=[shows])),
+                       ("claim", dict(NEW_SPEC, attestations=[_att("\u200b")])),
+                       ("why", dict(NEW_SPEC, attestations=[_att("c", why="\ufeff\u00ad")]))):
+        code, out, err = _wnew(top, tmp, spec, "blank-" + name)
+        _refused(code, out, err, WHY_STEPS_FILE)
+        _true(not os.path.lexists(os.path.join(top, BACKLOG_DIR, WALK_DIR)),
+              "walk-new, a blank %s: nothing made" % name)
+    top = os.path.join(tmp, "covers")
+    _rput(top, _ec_record())
+    covers = _json_file(tmp, {"steps": [REC_SPEC["steps"][0]], "coverage": [{"line": 1, "uncoverable": "\u2060"}]},
+                        "covers.json")
+    code, out, err = _rcall("walk-check", top, "--covers", covers)
+    _refused(code, out, err, WHY_COVERS)
+
+
+def case_walk_check_renamed_untargetable(tmp):
+    """The re-review's N-c: walk-check lists in renamed_untargetable each step whose result holds a renamed and which
+    is not retargetable -- a select step's string target, a mapping holding no label -- a renamed recorded by hand,
+    which no verb writes; renamed never lists such a step, and walk-retarget, called for another step's rename,
+    leaves it as it stands and gives it no entry."""
+    data = (F7_HEAD
+            + _step(1, "select", "\"#size\"", "{ kind: \"selected\" }",
+                    "{ outcome: differs, observed: \"o\", renamed: \"#s\" }")
+            + _step(2, "click", "{ name: \"Add\" }", "{ kind: \"visible\" }",
+                    "{ outcome: differs, observed: \"o\", renamed: \"Add it\" }")
+            + _step(3, "navigate", "\"/a\"", "{ kind: \"visible\" }",
+                    "{ outcome: differs, observed: \"o\", renamed: \"/b\" }"))
+    top = os.path.join(tmp, "top")
+    _wput(top, data)
+    _eq(_wcheck(top), _wok([1, 2, 3], differs=[1, 2, 3], ret=[3], renamed=[3], run=[1, 2]))
+    want = data.replace("    target: \"/a\"\n", "    target: \"/b\"\n")
+    code, out, err = _wcall("walk-retarget", top)
+    _eq((code, err, _obj(out)), (0, "", {"retargets": [_rt(3, [_line_of(want, "    target: \"/b\"")])],
+                                         "ambiguous": [], "blob": _blob_of(want.encode("utf-8"))}))
+    _eq(_wget(top).decode("utf-8"), want, "the two untargetable steps as they stand")
+
+
+def case_record_older_format_characters(tmp):
+    """The re-review's M-b: an interactive capture's record that a release before 1.55.0 wrote, holding a format
+    character other than a bidirectional control raw inside a typed text -- U+200B in an observed text, U+00AD in the
+    environment -- is in its form, that being the older layout of the line a walk verb writes, as the escaped one is;
+    the same record holding a text of U+200B alone, an observed text or the environment, is out of its form at that
+    line, class, an invisible text being no text; and one holding U+202E raw is still out of its form, rewrite."""
+    rec = _ec_record()
+    obs = "    result: { outcome: differs, observed: \"the panel is titled Line item details\" }"
+    env = "  environment: \"staging\""
+    _eq((rec.count(obs + "\n"), rec.count(env + "\n")), (1, 1), "the fixture")
+    for name, old, new, form, dno in (
+            ("among", obs, obs.replace("is titled", "is ti\u200btled"), None, ()),
+            ("among-env", env, "  environment: \"stag\u00ading\"", None, ()),
+            ("escaped", obs, obs.replace("is titled", "is ti\\u200Btled"), None, ()),
+            ("only", obs, "    result: { outcome: differs, observed: \"\u200b\" }", "class", (2,)),
+            ("env-only", env, "  environment: \"\u200b\"", "class", ()),
+            ("bidi", obs, obs.replace("is titled", "is ti\u202etled"), "rewrite", ())):
+        data = rec.replace(old + "\n", new + "\n")
+        top = os.path.join(tmp, name)
+        _rput(top, data)
+        want = _rok([1, 2, 3], confirmed=[1], differs=[2], blocked=[3],
+                    form=form and {"state": "out", "line": _line_of(data, new), "reason": form})
+        want["differs_no_observed"] = list(dno)
+        _eq(_rcheck(top), want, name)
+
+
+# The one line every program of the commands that holds a person's or an agent's text to "more than whitespace"
+# defines its blank test by: _blank's rule, copied, which case_blank_text_copies_pinned holds to _blank.
+BLANK_TEXT_DEF = ('def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)'
+                  '   # the blank test of backlog-lines.py, _blank')
+
+
+def case_blank_text_copies_pinned(tmp):
+    """The re-review's M-c: each program of docs-verify.md and docs-capture.md that tests a person's or an agent's
+    text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the roles,
+    environment and capture-line tests, the notes forms -- defines blank_text by one line, BLANK_TEXT_DEF, stripped of
+    its indent: three in docs-verify.md and ten in docs-capture.md, each its program's own, inside a python3 -I -c
+    program, each program importing unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF,
+    U+00AD, U+202E, U+E0001, an empty text, and text among them. So no copy drifts from the rule."""
+    for path, want in ((DV_PATH, 3), (DC_PATH, 10)):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        lines = [ln.strip() for ln in text.split("\n")]
+        _eq(lines.count(BLANK_TEXT_DEF), want, "%s defines blank_text %d times" % (os.path.basename(path), want))
+        _eq(text.count("def blank_text("), want, "%s: no other definition" % os.path.basename(path))
+        lead, pos = "python3 -I -c '", 0
+        for _ in range(want):
+            at = text.index(BLANK_TEXT_DEF, pos)
+            start = text.rfind(lead, 0, at)
+            program = text[start + len(lead):text.index("'", at)]
+            _true("'" not in text[start + len(lead):at], "blank_text stands inside a python3 -I -c program")
+            _true(re.search(r"^\s*import [a-z, ]*\bunicodedata\b", program, re.M) is not None,
+                  "its program imports unicodedata")
+            pos = at + 1
+    space = {"unicodedata": unicodedata}
+    exec(BLANK_TEXT_DEF, space)
+    for text in ("", " \t", "​", "⁠﻿", "­ ", "‮", "\U000e0001", "a", "a​", " x "):
+        _eq(space["blank_text"](text), _blank(text), "blank_text is _blank on %r" % text)
 
 
 def case_walk_rename_name_text(tmp):
@@ -14775,8 +14970,9 @@ EC_CHECK_OUT = ('{\n  "shape": "ok",\n  "id": "W-001",\n  "unit": "U-001",\n  "s
                 '      1,\n      2\n    ]\n  },\n  "differs_no_observed": [],\n  "blocked_no_note": [],\n'
                 '  "stamp": {\n    "state": "none",\n    "page": null,\n    "blob": null,\n    "reason": null\n'
                 '  },\n  "slots": [\n    {\n      "slot": "img-order-form",\n      "after_step": 2\n    }\n  ],\n'
-                '  "slots_outside_class": 0,\n  "renamed": [],\n  "renamed_no_name": [],\n  "gone": [],\n'
-                '  "retargetable": [\n    1,\n    2\n  ],\n' + NO_ATTEST_TAIL)
+                '  "slots_outside_class": 0,\n  "renamed": [],\n  "renamed_no_name": [],\n'
+                '  "renamed_untargetable": [],\n  "gone": [],\n  "retargetable": [\n    1,\n    2\n  ],\n'
+                + NO_ATTEST_TAIL)
 CAP = {"slot": "step-2", "after_step": 2, "shows": "the item panel, \"open\"", "image": "docs/assets/U-1/step-2.png"}
 CAP_SPEC = dict(REC_SPEC, unit="U-1", steps=[REC_SPEC["steps"][0], REC_STEP2],
                 captures=[CAP, {"slot": "step-2-2", "after_step": 2, "shows": "the panel's footer",
@@ -14848,9 +15044,9 @@ def case_walk_new_captures(tmp):
         "walk-check")
     _eq([list(e) for e in got["slots"]], [["slot", "after_step", "image", "image_kind"],
                                            ["slot", "after_step", "image_kind"]], "a slot's keys, in order")
-    _eq(list(got)[-11:-4], ["slots_outside_class", "images_outside_class", "renamed", "renamed_no_name", "gone",
-                            "retargetable", "gone_kept"],
-        "images_outside_class after slots_outside_class, and the five keys of a "
+    _eq(list(got)[-12:-4], ["slots_outside_class", "images_outside_class", "renamed", "renamed_no_name",
+                            "renamed_untargetable", "gone", "retargetable", "gone_kept"],
+        "images_outside_class after slots_outside_class, and the six keys of a "
         "step's retarget and removal after it, the attestations' four after those")
     _true("cdn.example" not in out, "a URL is never printed")
     prefix = "https://cdn.example/"
@@ -14983,7 +15179,7 @@ def case_walk_check_image_outside_class(tmp):
 
 def case_walk_check_no_image_unchanged(tmp):
     """Where no capture holds image, walk-check prints neither image key: on EC section 4's first example, a literal
-    taken from the script before the key, byte for byte, the five keys of a step's retarget and removal after it and
+    taken from the script before the key, byte for byte, the six keys of a step's retarget and removal after it and
     the four of the attestations after those; on captures: [], a block capture, and one whose slot is outside its
     class, no image key at all."""
     top = os.path.join(tmp, "top")
@@ -20393,7 +20589,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_walk_unchanged_without_record, case_walk_record_renamed, case_walk_record_gone,
          case_walk_retarget_label, case_walk_retarget_route, case_walk_retarget_expect_rule,
          case_walk_retarget_at_once, case_walk_retarget_refused, case_walk_check_renamed_no_name,
-         case_walk_check_gone_word_edge, case_walk_invisible_text, case_walk_remove_step, case_walk_restore_blob_guard,
+         case_walk_check_gone_word_edge, case_walk_invisible_text, case_walk_check_renamed_untargetable,
+         case_record_older_format_characters, case_blank_text_copies_pinned, case_walk_remove_step, case_walk_restore_blob_guard,
          case_walk_check_renamed_gone, case_walk_check_record_refuses_rename, case_walk_rename_name_text,
          case_walk_attest_append, case_walk_attest_never_rewrites, case_walk_attest_prune,
          case_walk_record_attestation, case_walk_record_attestation_refused, case_walk_stamp_clears_attestations,
