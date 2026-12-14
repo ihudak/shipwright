@@ -41,7 +41,7 @@ DOC-D-G1's to-fix batch, batch 4 of four: three entries of `docs/superpowers/to-
 
 ### Known limits that ship with this release
 
-Each is a risk the design accepted for this release (F7 and F8, *Risks*), or a limit the `/docs-verify` page states — in its *Limits*, save the two claims in the same words on one line, which its account of the prepare states.
+Each is a risk the design accepted for this release (F7, F8 and F9, *Risks*), or a limit the `/docs-verify` page states — in its *Limits*, save the two claims in the same words on one line, which its account of the prepare states.
 
 - **`verified` asserts less for an attested claim than for an observed one**: an attested claim is a person's statement about the product, not a step's observation. The walkthrough records which claims were attested, and how each was known, so a reader can weigh them; before this release such a page was verified by hand with no record at all.
 - **A careless or forged basis.** Anyone who can commit can write an answer, a basis among them, behind a stamp. The question that takes recorded answers shows each basis and names the last commit to touch the file, as it does for a step's answers.
@@ -53,6 +53,7 @@ Each is a risk the design accepted for this release (F7 and F8, *Risks*), or a l
 - **A walked step changes only on your answer**: any other step you answered `differs` or `blocked` keeps what it had, so a later walk answers it the same until you edit it by hand.
 - **Two claims in the same words on one line** — two cells of one table row — are never matched to a recorded answer, so both are asked on every run.
 - **A user page holding a claim only another role can observe**, or one needing a precondition the walkthrough does not hold, still cannot be verified by `/docs-verify`: edit the page so that none remains, or add the precondition where a walkthrough being extended can hold it beside its others, and clear the token; or verify the page by hand.
+- **The `<!-- -->` line a version's page can hold between two drafts.** A site that compiles its pages as MDX rejects an HTML comment, so its build fails, visibly, and only on a version's page where two drafts would have run together, or where a draft's bullet ends inside a code sample it leaves unclosed: the two places the page holds the line. The plugin already writes `<!-- docs-visibility: internal -->` on every internal page, so the exposure is the same; a site `/docs-workflows:docs-init` scaffolds builds with MkDocs, not MDX. A person or a formatter that removes the line rejoins the two drafts on the page, or gives an open fence the blank line after it; the `/docs-write` page says what the line is for. No MDX or formatter toolchain was run.
 
 Released with `workflows-core` 1.114.4, whose family map names the attestation; neither relies on the other's newer text — see `.claude/rules/plugin-updates-coupling.md`, which also names the machines to update together.
 
