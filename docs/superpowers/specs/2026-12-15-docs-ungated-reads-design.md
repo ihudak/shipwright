@@ -1,6 +1,6 @@
 # The small docs-workflows batch — DOCS-UNGATED-READS, NO-REF-WORDING, the profile's untracked copy — design
 
-Date: 2026-12-15. Status: **draft, revision 3** — for the maintainer's approval (a hard gate: nothing is built before it). Every `file:line` is at `origin/main` `26616f10c` (`docs-workflows` 1.55.0, `workflows-core` 1.114.4, `product-workflows` 3.99.10, `dev-workflows` 4.73.3), re-found by phrase.
+Date: 2026-12-15. Status: **draft, revision 4** — for the maintainer's approval (a hard gate: nothing is built before it). Every `file:line` is at `origin/main` `26616f10c` (`docs-workflows` 1.55.0, `workflows-core` 1.114.4, `product-workflows` 3.99.10, `dev-workflows` 4.73.3), re-found by phrase.
 
 **Revision 2** answers the Fable review of revision 1 (`f04482b9c`; `.superpowers/sdd/2026-12-15-docs-ungated-reads/design-review.md`, verdict *Revise*) under the controller's rulings (`design-rev2-brief.md`, same directory):
 - **C1.** Q3's exception is now defined by what the handoff carries: HEAD's committed copy on any unmerged `prd/` branch of the PRD folder, suffix included, with those paths in `inputs_read`. Row B is dropped as its precedent. The suffix state is added to the measured states and the tests.
@@ -30,6 +30,15 @@ Date: 2026-12-15. Status: **draft, revision 3** — for the maintainer's approva
   - The coupling bullet gains its missing direction.
   - Q9 and D1.2 are reconciled.
 - **The `-2` revision HEAD is not on** stays a risk, with a TF lead for GIT-G1's owner (section 8).
+
+**Revision 4** answers the scoped re-check of revision 3 (`27124c99c`; `design-rereview2.md`: all 14 issues addressed, Q13's reach holds, five Minors and two Nits) under the controller's rulings (`design-rev4-brief.md`):
+- **A.** UPRD's judgement marker stays on Q4's second-array rows, beside the clause.
+- **B.** The Q3 branch's landing stops at the commit. The re-run's own handoff pushes and opens the pull request.
+- **C.** That landing is scoped to row F; a `prd.md` on another plugin branch, or nowhere, takes its ordinary stop.
+- **D.** Q13 lists every PH:752 sentence it re-words, with the new text.
+- **E.** New Q14: the backlog runs on a read-only specs mount, measured (*Q14's population*).
+- **F.** Q13's approximation bullet names the shared prefixes.
+- **G.** Q3 says where its landing departure is written.
 
 **Abbreviations.** Paths are under `plugins/docs-workflows/` unless named.
 
@@ -191,9 +200,13 @@ A null `default_ref` therefore means the start resolved nothing because its gate
   - **What it reads.** Each file is read as **HEAD** holds it, `git show "HEAD:./<path>"`, **only where HEAD's branch holds a copy of its own** (PH:700's read: `cat-file -e "HEAD:./<path>"` exits 0 and HEAD's copy differs from `<default-ref>`'s). **Those paths are passed in `inputs_read`.** Where HEAD's copy is `<default-ref>`'s, the two reads are one, and the run reads it as D1.1 does.
   - **Where HEAD holds no `prd.md`.**
     - Where `<default-ref>` holds one, the branch was cut before the PRD landed, and §6.1 stops the run as behind before the read is reached: with Q13, by the merge remedy on a suffixed branch too.
-    - Where `<default-ref>` holds none either, it is `RELEASE_NOTES_PRD_NOT_LANDED`. The stop's landing on the Q3 branch takes row F's **form for a file HEAD holds**: its opening `add -f` and `commit` onto HEAD's branch (PH:698), then rows D and E's push and pull request.
+    - Where `<default-ref>` holds none either, the state read decides, as everywhere else. Only its row-F case changes on the Q3 branch.
+      - **In the folder** (row F: untracked, or staged and never committed): `RELEASE_NOTES_PRD_NOT_LANDED`, and its landing **stops at the commit**. It prints row F's opening `add -f` and `commit` onto HEAD's branch (PH:698's form for a file HEAD holds), then *re-run `/release-notes`*. That run reads HEAD's copy, and its own handoff reuses the branch (rule 3), or stacks on it, pushes it, and opens or finds the pull request. Rows D and E are not printed: their tail, "merge it, and re-run", would make the PM merge the PRD before drafting, and the note would no longer ride that pull request.
+      - **On another plugin branch**: `RELEASE_NOTES_PRD_NOT_LANDED`, with rows D and E for that branch, as the state read gives them.
+      - **Nowhere**: `RELEASE_NOTES_NO_PRD`.
     - **This departs from *Naming a landing*.** Where HEAD holds no copy of its own, that rule takes the files form, which cuts a new `prd/…-<n>` at `<default-ref>`. The re-run would then meet §6.2's *Switch to `<name>`* and, after it, rows D and E on the new branch: a loop.
-    - The departure is part of **Q3** and approved with it, since it exists only on the Q3 branch.
+    - **The departure is part of Q3** and approved with it, since it exists only on the Q3 branch.
+    - **Where it is written (G).** Recommended: one PH §4.4 sentence under *Naming a landing*. On the branch a caller's handoff reuses or stacks on, under §5 rule 2's `/release-notes` exception, a file the folder holds that HEAD and `<default-ref>` both lack is landed by row F's opening commit alone, and the caller's re-run hands it off. `/release-notes`' stop cites that sentence. PH stays the one authority on landing forms, and PH §5 rule 4 forbids a restatement that cites nothing. The alternative is `/release-notes`' own stop text, citing row F and stating the departure: legal under rule 4, but the rule would then live outside its authority.
   - **What then lands it with the note.** Where HEAD is `<name>`, rule 3 reuses it. Where HEAD is a suffixed branch, rule 3 finds `<name>` merged and rule 4 cuts the next suffix. §2.2's stack test then finds a path of `inputs_read` that HEAD's branch changed, and cuts the new branch at HEAD. Either way the note lands beside the copy it was drafted from.
   - **A working copy differing from HEAD's** gets a line naming it as uncommitted and not read.
   - **The mechanism is not new.** §5 rule 2's grounding exception already names it (PH:719: "§2.2's stack test, which reads those reads in `inputs_read`, is how such a run builds on an unmerged grounding branch").
@@ -207,12 +220,15 @@ A null `default_ref` therefore means the start resolved nothing because its gate
 **D1.3 `/docs-audit` reads the specs tree at `<default-ref>` (R11).**
 - **The ref.** Phase 2.5 step 2's `ref` becomes the commit `<default-ref>` names. `<default-ref>` is read from the last `start` JSON's `default_ref`, as `/docs-write` reads it, and resolved by `rev-parse --verify --quiet '<default-ref>^{commit}'` held to the object-id class (BR §8).
 - **On a read-only specs mount** — the start JSON's `gate` is `read-only`, and its `default_ref` is `null` (section 3.5). Here `<default-ref>` is resolved by `specs-repo-git` §3.2 with no fetch, as PH §3.6 reads a read-only mount: the ref exists. No row-G line is printed.
+  - **Today the backlog runs refuse these units on that mount.** BR §5 step 3 needs the start JSON to give a `default_ref`, so `/docs-write` and `/docs-verify` refuse the units the audit counts there.
+  - **Q14 recommends that they resolve the ref as this bullet does.** Where Q14 is declined, D1.3 still enumerates on the mount, and says so as a limitation: the audit's coverage counts those units while `/docs-write` refuses them on that mount. A TF lead records it.
+  - **Why not skip here, as under `blocked`.** On a read-only mount the operator has nothing to fix (`specs-repo-git.md`:331), so a skip would hide two kinds for good. The detached checkout `blocked` names is a state the operator leaves.
 - **The listing.** Steps 3–4 list `ard.md` and `release-notes.md` at that commit with `ls-tree -r`, each path held to `addressing` §2's class as step 5's paragraph already requires. Titles and version headings are read there.
 - **The lines.** A file the working tree holds that the commit lacks gets a `Specs:` line, and is not enumerated. Each line is worded for an audit and ends "not enumerated", never BR §8's "left out of this page".
 - **Its states.**
   - **Under `specs_git: blocked` or `misrooted`** the inventory is `SKIPPED` with that reason, a skip and not a failure, as BR §5 step 3 refuses artifact evidence on each. That is a chosen match with the backlog runs, not forced: the ref is there (section 3.5).
     - **What it costs.** An audit on a detached checkout loses both the `decision` and the `release` kinds, which today it enumerates at HEAD.
-    - The backlog it writes names them skipped. `/docs-write` would refuse their units in that state anyway.
+    - The backlog it writes names them skipped. `/docs-write` would refuse their units in that state anyway (BR §5 step 3's `blocked` and `misrooted`, which Q14 leaves as they are).
   - **A specs tree that is no git repository** keeps today's third state (AUD:158, `ref: null`).
   - **A `default_ref` that does not resolve** (row G) is Q11: `SKIPPED`, as BR §8 stops on it.
 - **The release kind moves too (Q5).** `release-notes.md` is advisory (PH:488), so §5 rule 2 does not require its move. But AUD step 5 records the specs tree as one `sources[]` entry with one `ref`, and `/docs-write` reads both kinds at `<default-ref>` alone, refusing a release surface whose drafts are not there.
@@ -292,7 +308,7 @@ Step 4's text claims for an untracked copy what cannot be: the rewrite *may be w
 | **Q1** (GIT-G1) | Name in §5 rule 2 (PH:719) `/document`'s and `/release-notes`' Phase 3 reads, `/document`'s agents' copies, their `workitem_key` reads (if Q10 *move*) and their two `*_PRD_NOT_LANDED` stops, as reads of `<default-ref>` alone, as B70 and B71 named each moved read | **Approve** | No: the reads still ship and are correct, but §5 rule 2's catalogue of `<default-ref>` readers omits them |
 | **Q1b** (GIT-G1) | Name `/document` Phase 3 and `/release-notes` Phase 3 among the `<default-ref>` readers in §4.0's `epic.md` row (PH:492), beside T2 | **Approve** | No: §4.0's row stays true but incomplete |
 | **Q2** (GIT-G1) | In §5 rule 2, replace *`DOCUMENT_NO_PRD` … still read the two from the working tree … that plugin's to move* by adding both tables to the closed list *the readers that only name what those tests name … and no others* | **Approve** | No: deleting that sentence (a truth edit) would leave the closed list excluding two readers that now read so — two live contradictory sentences |
-| **Q3** (GIT-G1) | Add a §5 rule 2 exception, defined as D1.2 defines it: on an unmerged `prd/` branch of the PRD folder, suffix included, `/release-notes` reads HEAD's committed copy where HEAD holds one of its own, and passes those paths in `inputs_read`, so its handoff reuses the branch or stacks on it — the mechanism the grounding exception names. It includes the landing for a `prd.md` neither HEAD nor `<default-ref>` holds: commit it onto HEAD's branch (row F's form for a file HEAD holds), a departure from *Naming a landing*, whose files form would loop | **Approve** | No: D1.2 reads `<default-ref>` always. The PM's recommended run after `/create-prd`, and the re-draft after `/update-prd`, stop or draft from the old PRD until the revision merges, and the note no longer rides the PRD's pull request |
+| **Q3** (GIT-G1) | Add a §5 rule 2 exception, defined as D1.2 defines it: on an unmerged `prd/` branch of the PRD folder, suffix included, `/release-notes` reads HEAD's committed copy where HEAD holds one of its own, and passes those paths in `inputs_read`, so its handoff reuses the branch or stacks on it — the mechanism the grounding exception names. It includes the landing for a `prd.md` that is in the folder while neither HEAD nor `<default-ref>` holds it (row F): commit it onto HEAD's branch, then re-run `/release-notes`, whose own handoff pushes and opens the pull request. That is a departure from *Naming a landing*, whose files form would loop. It is written as one PH §4.4 sentence, which the stop cites | **Approve** | No: D1.2 reads `<default-ref>` always. The PM's recommended run after `/create-prd`, and the re-draft after `/update-prd`, stop or draft from the old PRD until the revision merges, and the note no longer rides the PRD's pull request |
 | **Q4** | The PRD producers' release-note offer, CPRD:973 and UPRD Phase 6, after a handoff whose outcome committed no `prd.md`: *Declined by the user*, *Gate failed*, *Commit failed*, *Switch refused*. There `/release-notes` stops (`RELEASE_NOTES_PRD_NOT_LANDED`, or §6.2's refused switch on *Switch refused*), or, over a merged PRD, drafts from the pre-update copy | **`<merge-clause>` on those four outcomes**, resolved from NPO's table, whose rows for those four outcomes each name a wait that is true there (*Declined by the user*: "they are written but not there"). On every outcome that committed the PRD on a Q3 branch, the option carries none: the note rides or stacks on that branch, so "once the pull request above is merged" would be an over-wait the family's truthfulness rule forbids (NPO:110). Its mechanism is *Q4's mechanism*, below the table, and UPRD:278, its page :97, CPRD:988–993 and NPO:206–208 (with its `pm` part) are re-reasoned to match | A sentence in place of the clause, on the same outcomes; or log to TF as a product-workflows item. Either way the decline's own option already warns *the next phase will stop until this is on main* (PH §4.3) |
 | **Q5** | Move `/docs-audit`'s `release` kind to `<default-ref>` with the `decision` kind | **Yes**. `release-notes.md` is advisory (PH:488), so rule 2 does not require it, but there is one ref per `sources[]` entry, and `/docs-write` refuses the rest anyway. Adds T3 and T3b | No: two refs for one source (a backlog-format change), or the ARD alone moves and `sources[]` misstates one kind's ref |
 | **Q6** | `/release-notes`' `run_phase` presence glob (R10) | **Move it** to the copy Phase 3 reads — `<default-ref>`'s tree, or HEAD's on the Q3 branch. RN Phase 0's *the same inference `emit-cost` applies in Phase 11* is rewritten to say the two can differ where a specification or design is only in the working tree. Phase 11 and `cost-emission` (TAIL-G1's) are untouched | Leave it, and name it in §5 rule 2 as a read that only picks the stage — a further GIT-G1 approval. It still lets an uncommitted spec write `stage: dev`, which `/ready` counts toward *Release Preparation* |
@@ -302,13 +318,29 @@ Step 4's text claims for an untracked copy what cannot be: the rewrite *may be w
 | **Q10** (new; GIT-G1 only on the alternative) | The `workitem_key` tokens (D1.7), which steer which commits are documented | **Move** the read to the copy the run reads (`<default-ref>`'s, or HEAD's on the Q3 branch), as B70/B71 did | Exempt it by name in §5 rule 2 with its reason (a GIT-G1 approval). Its cost is a scan steered by a `workitem_key` no landed document carries |
 | **Q11** (new) | A `<default-ref>` that does not resolve (row G). A null `default_ref` on a read-only mount is not this case: there `/docs-audit` resolves by §3.2, with no fetch, and prints no row-G line (D1.3) | **Split by command.** `/document` and `/release-notes` read each document where it stands, with one line saying the specs default branch could not be read and naming row G's commands, as DOC:291 already words row G (PH:708; `/ready`; `/implement` 1.7). `/docs-audit` is `SKIPPED`, as BR §8 stops on it, since its backlog's units would be refused by `/docs-write` there | A stop in `/document` and `/release-notes` (new stops in step 1's family). Or `ref: null` in `/docs-audit`, which enumerates units `/docs-write` then refuses |
 | **Q12** (new) | RN:865's folder state, unreachable after D1.2, since every state that would reach it — a `prd.md` neither HEAD on the Q3 branch nor `<default-ref>` holds — is now `RELEASE_NOTES_PRD_NOT_LANDED` | **Delete it**, keeping the plugin-branch state | Reword it as B72 did (`in its folder and on no branch this plugin hands off`): harmless, but text no run reaches |
-| **Q13** (new; GIT-G1, by name) | Widen PH §6.1's *It does* clause (PH:749) so that a branch counts as the run's own where HEAD is the name §2.2 gives the prefix and folder **with rule 4's `-<n>` suffix too**, where its branch changed a file of the chain since it forked. Its other-prefix clause already allows the suffix | **Approve.** Every caller it reaches still reads true (*The Q13 widening's reach*, below) | No: a behind `/release-notes` run on `-2` is told it builds nothing there, and following the stop drafts the note from the pre-update PRD. The state is then recorded as a risk with a TF lead |
+| **Q13** (new; GIT-G1, by name) | Widen PH §6.1's *It does* clause (PH:749) so that a branch counts as the run's own where HEAD is the name §2.2 gives the prefix and folder **with rule 4's `-<n>` suffix too**, where its branch changed a file of the chain since it forked. Its other-prefix clause already allows the suffix. The PH:752 sentences it falsifies are re-worded with it, each listed with its new text under *The Q13 widening's reach* | **Approve.** Every caller it reaches still reads true (*The Q13 widening's reach*, below) | No: a behind `/release-notes` run on `-2` is told it builds nothing there, and following the stop drafts the note from the pre-update PRD. The state is then recorded as a risk with a TF lead |
+| **Q14** (new; not GIT-G1: BR is `docs-workflows`' own) | On a read-only specs mount (`gate: read-only`, `default_ref: null`), should BR §5 step 3, and BR §8 wherever it needs a ref, resolve `<default-ref>` by `specs-repo-git` §3.2 with no fetch, as D1.3 now does for `/docs-audit`? Today `/docs-write` and `/docs-verify` refuse every unit with artifact evidence on that mount, and name a cause that is false there ("the specs default branch did not resolve"). `specs-repo-git.md`:331 calls the mount "a normal state in this container setup" | **Yes, in this batch** — three sites, measured in *Q14's population* | No: D1.3 states the limitation (the audit counts those units; `/docs-write` refuses them on that mount), and a TF lead records it. Every decision, release and ARD-citing unit stays unworkable in such a container |
+
+**Q14's population** (measured at `26616f10c`):
+- **Commands.** Three backlog runs read `<default-ref>` from the start JSON's `default_ref`: DW:44, DV:98 and `/docs-capture` (DC:70).
+  - `/docs-capture` is not affected. It reads no specs document (DC:456), and `<default-ref>` occurs there once, at that read (`grep -c '<default-ref>'`: 1).
+  - **Two commands refuse on a null `default_ref`:** `/docs-write` and `/docs-verify`. The refusal is BR §5 step 3 (BR:151): *the start JSON gave a `default_ref`*; otherwise `<RUN>_ARTIFACT`.
+- **Evidence.** Two kinds of artifact entry:
+  - `ard.md`, in any non-release unit of `/docs-write` and in an engineering unit of `/docs-verify`;
+  - `release-notes.md`, in `/docs-write`'s `release` units alone.
+- **Sites to change: three.**
+  - BR:151, step 3's condition: a `default_ref`, or, where `gate` is `read-only`, the ref §3.2 resolves with no fetch.
+  - DW:44 and DV:98, where `<default-ref>` is read: the same resolution.
+- **Sites re-read and left: four.**
+  - DW:166 and DV:223, the refusals' cause lists. *the specs default branch did not resolve* stays, for row G alone.
+  - BR:185, §8's read, which needs no change once `<default-ref>` resolves.
+  - DC:70, which reads the value and never uses it.
 
 **Q4's mechanism.**
 - CPRD:973 is a literal `choices:` array presented verbatim, so CPRD gains a **second array**: the release-note option with `<merge-clause>` and without `(Recommended)`, the other options as they stand.
 - A stated rule for this route says which array is presented. NPO's table still resolves `<merge-clause>` on every outcome, but this route takes it only in the second array.
 - **The second array** is presented on the four outcomes Q4 names, on *Nothing to commit … on `<current>`, unmerged* where `<current>` is not a Q3 branch, on the two *Nothing to commit* rows where the default branch changed the PRD, and on the catch-all. **The first array** is presented on every other outcome.
-- UPRD composes its release-note option (UPRD:245) and marks it nothing, so it gains the clause on the same rows.
+- UPRD composes its release-note option (UPRD:245) and marks it by its own judgement (UPRD:246–261): *(Recommended — <artifact> asserts something this update reversed)* where the update reversed something the note asserts, the case UPRD:127 was written for. **That marker stays on the second-array rows.** The clause beside it says when to run the note: once the PRD's pull request merges, in the words its row gives. UPRD gains the clause on the same rows CPRD's second array covers.
 
 **The Q13 widening's reach.** The widening is family-wide text, so it reaches every `branch-check` caller that passes a `prefix`. That is 19 commands, found by `grep -l 'phase-handoff branch-check' plugins/*/commands/*.md`, each call read for a `prefix:`:
 - `/conformance`, `/design` and `/ready` (`dev-workflows`);
@@ -321,8 +353,16 @@ The six callers that pass no `prefix` are not reached: `/fix`, `/implement`, `/v
 Each reached caller still reads true:
 - **Where it stands on such a branch.** A caller stands on `<name>-<n>` of its own prefix and folder only where rule 4 once cut it, `<name>` being taken. Its next handoff then finds `<name>` merged or gone, and cuts a new branch. §2.2's stack test cuts that new branch at HEAD wherever HEAD's branch changed a path the run declares or read. So "this run builds on `<branch>`" holds for it as it holds for the other-prefix branch the clause already counts.
 - **A branch that changed only other chain files.** Where the branch changed a chain file that the run neither declares nor reads, the merge remedy costs one merge more than needed: the same approximation the existing clause makes.
+  - **This includes the shared prefixes, `prd` and `brd` (PH:256).** There `<name>-<n>` can be another command's branch: `/create-prd` on `/prd-proposal`'s `prd/…-2`, or `/brd-reconcile` on `/brd-package`'s `brd/…-2`.
+  - The stack test then fires only where that branch changed a path the run declares or read.
+  - Otherwise "It does" is this approximation, never a false stop: the merge remedy is harmless there, and today's switch remedy would also serve.
 - **`/ready`.** It reads §6.1's stop without stopping (PH §6.3), so for it only the recorded finding's wording changes.
-- **The neighbouring sentence.** *The name test reads only the branch this run's handoff names as its own* (PH:752) is re-worded with the widening, since a suffixed branch is one the handoff stacks on, not one it names.
+- **The PH:752 paragraph.** Each sentence the widening falsifies is re-worded in the same edit, with this text:
+  - **Its lead** *Neither test is row B's, on purpose* no longer counts the cases. It becomes ***No test here is row B's, on purpose.***
+  - ***The name test reads only the branch this run's handoff names as its own*** becomes: *The name test reads the branch this run's handoff names as its own, and that name with rule 4's `-<n>` suffix where its branch changed a file of the chain since it forked: a branch the handoff stacks on, since rule 4 then cuts the next suffix at HEAD.*
+  - ***…where every stack §2.2 names lies…*** is false for the very stack C1 adds, `-3` cut at a same-prefix `-2`. It becomes *where every stack §2.2 names lies, save the one on the run's own suffixed branch, which the name test reads*.
+  - ***…while an earlier phase's branch of the run's own chain that changed it is one the run builds on…*** becomes *while an earlier phase's branch of the run's own chain that changed it, or the run's own earlier suffixed branch, is one the run builds on*.
+  - *Row B owns …* and *A run that passes no `prefix` stacks on nothing, and a switch serves it* were re-read and stay true.
 
 **No *Ending early* clause is needed.**
 - `DOCUMENT_PRD_NOT_LANDED` and the moved `DOCUMENT_NO_PRD` stay in DOC Phase 0 step 1, which holds the `branch-check` paragraph, so DOC:60's *step 1's `DOCUMENT_*` stops* covers both.
@@ -341,15 +381,15 @@ Each reached caller still reads true:
 
 **Edits needing approval by name:**
 - Q1, Q1b and Q2.
-- Q3, which includes its landing form for a `prd.md` that HEAD lacks on the Q3 branch: row F's form for a file HEAD holds, a departure from PH §4.4's *Naming a landing* (D1.2).
-- Q13, the PH §6.1 widening.
+- Q3, which includes its landing for a `prd.md` in the folder that HEAD lacks on the Q3 branch: row F's opening commit alone, then a re-run. That is a departure from PH §4.4's *Naming a landing*, written as one PH §4.4 sentence (D1.2).
+- Q13, the PH §6.1 widening, with the PH:752 sentences it re-words.
 - The naming that Q6's or Q10's alternative would add. Each is in this design's open-questions table with its recommendation.
 
 ## 7. Release shape and coupling
 
 | Plugin | From → to | What |
 |---|---|---|
-| `docs-workflows` | 1.55.0 → **1.55.1** | DOC, RN, AUD, PS; `agents/doc-planner.md`, `agents/doc-reviewer.md`; the command pages, `docs/docs-workflow.md`, `docs/reference/docs-coverage-model.md`; CHANGELOG |
+| `docs-workflows` | 1.55.0 → **1.55.1** | DOC, RN, AUD, PS; BR, DW, DV (Q14); `agents/doc-planner.md`, `agents/doc-reviewer.md`; the command pages, `docs/docs-workflow.md`, `docs/reference/docs-coverage-model.md`; CHANGELOG |
 | `workflows-core` | 1.114.4 → **1.114.5** | PH (T1–T5, Q1–Q3, Q1b, and §6.1 for Q13), CMP:56, LIN (Q7), NPO (Q4), the regenerated parts, `docs/reference/references.md`; CHANGELOG |
 | `product-workflows` | 3.99.10 → **3.99.11** | CLF §5.2's closed list; CPRD Phase 6's second array and :988–993, UPRD Phase 6 and :278 (Q4), their pages; CHANGELOG |
 | `dev-workflows` | 4.73.3 → **4.73.4** | CONF:926–931 (Q9), and its page where it restates the clause rule; CHANGELOG |
@@ -362,6 +402,7 @@ Patch bumps, as B70 to B72 released the same class of change. The versions are f
 - **The newer `product-workflows` or `dev-workflows` beside the older `docs-workflows`.** Their clauses name a wait the older commands do not have: an over-wait, nothing breaks.
 - **The older ones beside the newer `docs-workflows`.** Their offers carry no clause where `/release-notes` now stops or `/document` reads the pre-annotation copy: a missed warning, nothing breaks.
 - **`workflows-core` 1.114.5 beside `product-workflows` 3.99.10.** NPO's PM lane names a clause on the release-note route that the old `/create-prd` array lacks: a missed warning, nothing breaks.
+- **`docs-workflows` 1.55.1 beside 1.55.0 on another machine** (Q14). On a read-only specs mount the older one still refuses the units the newer one drafts or verifies. The backlog itself is unchanged, so nothing breaks.
 
 No run breaks in any direction. The wrong report is why the bullet says **update all four together**, and that is the recommended order. Read `plugin-updates.md` before writing the update commands, and name every plugin the bullet couples.
 
@@ -391,7 +432,10 @@ No run breaks in any direction. The wrong report is why the bullet says **update
    - **Q13's variant.** Make the default branch change a path under the root after `-2` was cut. `branch-check` then stops with row B′'s merge remedy, not with "this run builds nothing on `<branch>`".
    - **The same variant for one other caller**: `/specify` on `spec/<KEY>-<slug>-2`.
    - **Without Q13** the stop names the switch to the default branch.
-3a. **The Q3 branch holding no `prd.md`.** `/prd-ground` hands off on `prd/<KEY>-<slug>`, then `/create-prd`'s handoff is declined. `/release-notes` stops with `RELEASE_NOTES_PRD_NOT_LANDED`, whose landing commits `prd.md` onto that branch and pushes it: no new `prd/…-<n>`, and no loop on re-run.
+3a. **The Q3 branch holding no `prd.md`.** `/prd-ground` hands off on `prd/<KEY>-<slug>`, then `/create-prd`'s handoff is declined.
+    - `/release-notes` stops with `RELEASE_NOTES_PRD_NOT_LANDED`. Its landing is the `add -f` and `commit` onto that branch and a re-run, and it prints no push, no pull request and no merge.
+    - The re-run reads HEAD's copy. Its handoff reuses `prd/<KEY>-<slug>` (rule 3), pushes it, and opens or finds the pull request: no new `prd/…-<n>`, and no loop.
+    - **The variants.** A `prd.md` only on another plugin branch gets rows D and E for that branch. One nowhere gets `RELEASE_NOTES_NO_PRD`.
 4. **`/release-notes` after a declined `/create-prd` handoff** stops with `RELEASE_NOTES_PRD_NOT_LANDED`, landing under `prd/`, never naming `/create-prd`. CPRD's option carries the clause and no `(Recommended)` (Q4).
 5. **`/update-prd` declined over a merged PRD.** `/release-notes` drafts from the default branch's copy with `Landed copy: … differs`. UPRD's offer carries the clause (Q4).
 6. **`/document` after `/conformance`'s unmerged handoff** reads `<default-ref>`'s `prd.md` and prints `Landed copy: … differs`. `doc-planner` and `doc-reviewer` read the copies, and the directory is gone after each returns. CONF's offer carries the clause (Q9).
@@ -402,6 +446,11 @@ No run breaks in any direction. The wrong report is why the bullet says **update
     - Under `misrooted` or a detached HEAD (`blocked`), `SKIPPED`.
     - On a read-only `.git` (`gate: read-only`, `default_ref: null`), the inventory is read at the ref §3.2 resolves, with no fetch and no row-G line.
     - Under row G, `SKIPPED`, while `/document` and `/release-notes` read where the file stands with the row-G line (Q11).
+10a. **Q14, on a read-only `.git`** (`gate: read-only`).
+    - `/docs-write` drafts a `decision` unit and a `release` unit, reading the ARD and the drafts at the ref §3.2 resolves, with no fetch.
+    - `/docs-verify` verifies an engineering unit that cites an ARD.
+    - Under row G, `blocked` or `misrooted`, both still refuse with `<RUN>_ARTIFACT`, each with its own cause.
+    - `/docs-capture` is unchanged.
 11. **The `workitem_key` token** (Q10). An `epic.md` whose working copy changes `workitem_key`: the scan greps the value of the copy the run reads — the default branch's, or HEAD's on the Q3 branch.
 12. **The counts.**
     - `in its folder and on no ref`: 2 → 0 outside the CHANGELOGs.
