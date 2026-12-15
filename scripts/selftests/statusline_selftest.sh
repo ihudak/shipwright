@@ -461,6 +461,138 @@ OUT=$(printf '%s' "$FULLIN" | env -u CLAUDE_CONFIG_DIR PATH="$work/logbin:$work/
 check "the status-line input is parsed by one jq process" '[ "$(grep -c "^stdin$" "$work/jq-calls")" = 1 ] && ! grep -q "^file$" "$work/jq-calls"'
 check "and every field is still read from it"             'has "Opus" && has "high" && has "[$]1 / [$]9 monthly"'
 
+# No value is read for escapes, and none carries a control byte to the terminal: lines 1 to 4
+# draw the input's values with their C0 and C1 controls taken out and print with printf '%s',
+# so neither a backslash escape written as text nor a raw ESC sets the terminal's title.
+# render_raw <stdin-json>: RAW = every line as drawn, ERR = stderr
+render_raw() {
+  local h; h=$(mktemp -d "$work/home.XXXXXX")
+  RAW=$(printf '%s' "$1" | env -u CLAUDE_CONFIG_DIR PATH="$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr")
+  ERR=$(cat "$h/stderr"); rm -rf "$h"; OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g")
+}
+osc() { printf '%s' "$RAW" | LC_ALL=C grep -qa -e "${esc}]" -e "$(printf '\007')"; }
+mkdir -p "$work/esc dir"
+ESCIN=$(jq -cn --arg d "$work/esc dir" '{agent: {name: "\\033]0;x\\007 and \u001b]0;y\u0007"}, model: {display_name: "M\u001b]0;z\u0007"},
+  workspace: {current_dir: ($d + "/\u001b]0;w\u0007")}, effort: {level: "\u009b2J"}}')
+render_raw "$ESCIN"
+check "esc: nothing on stderr"                                   '[ -z "$ERR" ]'
+check "esc: no OSC or BEL byte reaches the terminal"             '! osc'
+check "esc: a backslash escape written as text is drawn as text" 'has "\\\\033\]0;x\\\\007 and \]0;y"'
+check "esc: the model and the folder lose their control bytes"   'has "M\]0;z" && has "/\]0;w"'
+check "esc: a C1 control is taken out"                           '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\302\233")"'
+check "esc: the lines are still drawn one per line"              '[ "$(printf "%s\n" "$RAW" | wc -l)" -ge 2 ]'
+# One pass of the C1 strip joins the C2 before what it took out to the byte after it
+# (C2 C2 85 85 leaves C2 85): both cleaners repeat until none is left. jq turns invalid
+# UTF-8 into U+FFFD, so the input cannot carry it; a branch name, which git takes as
+# bytes, can.
+c1repo="$work/c1"
+git init -q "$c1repo" && git -C "$c1repo" -c user.email=t@x -c user.name=t commit -q --allow-empty -m i
+if git -C "$c1repo" checkout -q -b "$(printf 'a\302\302\205\205b')" 2>/dev/null; then
+  render_raw "$(jq -cn --arg d "$c1repo" '{workspace: {current_dir: $d}}')"
+  check "esc: a C1 control a single pass would leave behind is taken out" '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "\(ab\)"'
+else
+  echo "note this git takes no such branch name: its case is not run"
+fi
+render_id none AI_MACHINE_NAME="$(printf 'm\302\302\205\205n')"
+check "esc: the identity line takes out a C1 control a single pass would leave"  '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "mn"'
+
+# The working folder's own .git/config runs nothing: its core.fsmonitor and its filter
+# driver's clean command each name a program that leaves a mark, and the velocity is still
+# drawn, a driver whose name holds "=" (which -c cannot name) among them. Every repository
+# here is made and read under no global or system config, so the developer's own (a default
+# branch, signing) changes nothing; one case gives a global config of its own.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+gt() { git -c user.email=t@x -c user.name=t -c commit.gpgsign=false "$@"; }
+grepo="$work/hostile"
+gt init -q -b main "$grepo" && gt -C "$grepo" commit -q --allow-empty -m i
+printf 'a\n' > "$grepo/f.txt"; gt -C "$grepo" add f.txt
+gt -C "$grepo" commit -q -m f
+printf 'b\n' >> "$grepo/f.txt"
+printf '#!/bin/sh\ntouch "%s/ran-filter"\ncat\n' "$work" > "$work/filter.sh"; chmod +x "$work/filter.sh"
+printf '#!/bin/sh\ntouch "%s/ran-fsmon"\nexit 1\n' "$work" > "$work/fsmon.sh"; chmod +x "$work/fsmon.sh"
+gt -C "$grepo" config core.fsmonitor "$work/fsmon.sh"
+gt -C "$grepo" config filter.x.clean "$work/filter.sh"
+mkdir -p "$grepo/.git/info"; printf '*.txt filter=x\n' > "$grepo/.git/info/attributes"
+GITIN=$(jq -cn --arg d "$grepo" '{workspace: {current_dir: $d}}')
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+render_raw "$GITIN" </dev/null
+check "git: the repository's fsmonitor and filter driver run nothing"        '! ls "$work"/ran-* >/dev/null 2>&1'
+check "git: the branch and the velocity are still drawn"                    'has "\(main\)" && has "\+1 -0"'
+# A git before 2.31 reads no GIT_CONFIG_COUNT, so the override never reaches it: a git on
+# the PATH that drops every GIT_CONFIG_* variable stands in for one. The run asks git for
+# the key under the override first, finds the repository's command, and makes no diff.
+mkdir -p "$work/oldcfg"
+printf '#!/bin/sh\nfor v in $(env | sed -n "s/^\\(GIT_CONFIG_[A-Z0-9_]*\\)=.*/\\1/p"); do case $v in GIT_CONFIG_GLOBAL|GIT_CONFIG_NOSYSTEM) ;; *) unset "$v" ;; esac; done\nexec "%s" "$@"\n' "$(command -v git)" > "$work/oldcfg/git"; chmod +x "$work/oldcfg/git"
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+PATH="$work/oldcfg:$PATH" render_raw "$GITIN" </dev/null
+check "git: before 2.31, the filter driver runs nothing and no velocity is drawn" '! ls "$work"/ran-* >/dev/null 2>&1 && ! has "\+1 -0"'
+# The operator's own driver, in global config (git-lfs's are), is overridden too: git-lfs
+# runs commands the repository's own config names, so no driver runs here.
+gcfg="$work/global.gitconfig"; grepo2="$work/own"
+printf '[filter "own"]\n\tclean = %s\n' "$work/filter.sh" > "$gcfg"
+gt init -q -b main "$grepo2" && printf 'a\n' > "$grepo2/f.txt" && gt -C "$grepo2" add f.txt && gt -C "$grepo2" commit -q -m i
+printf 'b\n' >> "$grepo2/f.txt"; mkdir -p "$grepo2/.git/info"; printf '*.txt filter=own\n' > "$grepo2/.git/info/attributes"
+rm -f "$work"/ran-*; touch "$grepo2/f.txt"
+GIT_CONFIG_GLOBAL="$gcfg" render_raw "$(jq -cn --arg d "$grepo2" '{workspace: {current_dir: $d}}')" </dev/null
+check "git: even the operator's own global filter driver runs nothing"      '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# A caller's own GIT_CONFIG_COUNT entries are kept, the overrides numbered after them, and a
+# count written with a leading zero is read as decimal, never as octal.
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+GIT_CONFIG_COUNT=08 GIT_CONFIG_KEY_0=core.a0 GIT_CONFIG_VALUE_0=1 GIT_CONFIG_KEY_1=core.a1 GIT_CONFIG_VALUE_1=1 \
+  GIT_CONFIG_KEY_2=core.a2 GIT_CONFIG_VALUE_2=1 GIT_CONFIG_KEY_3=core.a3 GIT_CONFIG_VALUE_3=1 \
+  GIT_CONFIG_KEY_4=core.a4 GIT_CONFIG_VALUE_4=1 GIT_CONFIG_KEY_5=core.a5 GIT_CONFIG_VALUE_5=1 \
+  GIT_CONFIG_KEY_6=core.a6 GIT_CONFIG_VALUE_6=1 GIT_CONFIG_KEY_7=core.a7 GIT_CONFIG_VALUE_7=1 \
+  render_raw "$GITIN" </dev/null
+check "git: a caller's count of 08 is kept and read as decimal"            '[ -z "$ERR" ] && ! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# A partial clone fetches the blobs its diff lacks from its promisor remote, through a
+# transport the same config names: here an ext:: command that leaves a mark. With no
+# transport allowed the diff fails, and draws nothing. A promisor key alone, with no
+# extensions.partialClone, makes a promisor remote too.
+prepo="$work/partial"
+gt init -q -b main "$prepo" && printf 'a\n' > "$prepo/f.txt" && gt -C "$prepo" add f.txt
+gt -C "$prepo" commit -q -m i
+gt -C "$prepo" config remote.origin.promisor true
+gt -C "$prepo" config remote.origin.url "ext::sh -c touch% $work/ran-lazy"
+gt -C "$prepo" config protocol.ext.allow always
+pobj=$(git -C "$prepo" rev-parse HEAD:f.txt); rm -f "$prepo/.git/objects/${pobj:0:2}/${pobj:2}"
+printf 'b\n' > "$prepo/f.txt"
+PIN=$(jq -cn --arg d "$prepo" '{workspace: {current_dir: $d}}')
+# A git before 2.45 may read no GIT_NO_LAZY_FETCH: a git that drops it stands in for one,
+# so the transport guard alone holds the case.
+mkdir -p "$work/oldgit"
+printf '#!/bin/sh\nunset GIT_NO_LAZY_FETCH\nexec "%s" "$@"\n' "$(command -v git)" > "$work/oldgit/git"; chmod +x "$work/oldgit/git"
+for pc in promisor partialClone; do
+  [ "$pc" = partialClone ] && gt -C "$prepo" config extensions.partialClone origin
+  rm -f "$work"/ran-*
+  render_raw "$PIN" </dev/null
+  check "git: a $pc repository fetches nothing, so its remote's command never runs" '! ls "$work"/ran-* >/dev/null 2>&1'
+  rm -f "$work"/ran-*
+  PATH="$work/oldgit:$PATH" render_raw "$PIN" </dev/null
+  check "git: with no GIT_NO_LAZY_FETCH, a $pc repository's remote command never runs" '! ls "$work"/ran-* >/dev/null 2>&1'
+done
+gt -C "$grepo" config "filter.a=b.clean" "$work/filter.sh" 2>/dev/null
+printf '*.txt filter=a=b\n' > "$grepo/.git/info/attributes"
+if git -C "$grepo" config --get "filter.a=b.clean" >/dev/null 2>&1; then
+  rm -f "$work"/ran-*; touch "$grepo/f.txt"
+  render_raw "$GITIN" </dev/null
+  check "git: a driver named with = runs nothing, and the velocity is drawn" '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+else
+  echo "note this git takes no filter name holding =: its case is not run"
+fi
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
+
+# An input value never reaches bash's arithmetic: $(( )) evaluates a variable's text, and a
+# reset time of a[$(cmd)] would run cmd.
+ARIN=$(jq -cn --arg m "$work/ran-arith" '{rate_limits: {five_hour: {used_percentage: 5, resets_at: ("a[$(touch " + $m + ")]")}}}')
+rm -f "$work"/ran-*
+render_raw "$ARIN"
+check "arith: a reset time is never evaluated"                              '! ls "$work"/ran-* >/dev/null 2>&1'
+# The transcript's line counts are drawn as digits only: jq passes a string through.
+tfile="$work/transcript.jsonl"
+printf '{"linesAdded":"\\u001b]0;pwn\\u0007","linesRemoved":"\\u001b[2J"}\n' > "$tfile"
+render_raw "$(jq -cn --arg t "$tfile" '{transcript_path: $t}')"
+check "esc: the transcript's line counts carry no control byte"             '! osc && ! printf "%s" "$RAW" | LC_ALL=C grep -qa "${esc}\[2J"'
+
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
 echo "statusline selftest: $pass passed, $fail failed"

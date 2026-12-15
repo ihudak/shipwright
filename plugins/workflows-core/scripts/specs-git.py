@@ -4997,7 +4997,8 @@ def _held_info(e):
 def snapshot(root):
     """P11, P24: the snapshot a run's start takes -- every ARTIFACT path status() lists, mapped to its working copy's
     blob (written, so a later land reads it), None for a path absent from the working tree. NotRun where status cannot
-    run."""
+    run, or where a folder on an artifact path is a symbolic link (session-branch.py's worktree_blob reads nothing
+    through one)."""
     return {p: sb.worktree_blob(root, p, write=True) for p in status(root)["artifact"]}
 
 
