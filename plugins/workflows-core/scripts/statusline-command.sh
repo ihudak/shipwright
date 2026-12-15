@@ -119,15 +119,16 @@ _dsp_clean repo_name "$repo_name"
 #   would run its command; with no transport allowed, such a diff fails and draws nothing;
 # - the diff takes no external diff and no textconv, and leaves submodules out, since a
 #   submodule's diff runs a git of its own under the submodule's config;
-# - a worktree read runs a filter driver's clean command whatever fsmonitor says, so each
-#   clean, process and required key the repository's own config (scope local or worktree,
-#   includes there among it) names is set to nothing, required to false, for the diff, as
-#   backlog-lines.py's _filter_overrides sets them: through GIT_CONFIG_COUNT, which carries a
-#   key whole where -c cannot (a driver's name holding `=` or a space), numbered after any
-#   entries the caller already set. The operator's own drivers, in global or system scope
-#   (git-lfs's among them), are left to run. A git before 2.31 reads no GIT_CONFIG_COUNT, so
-#   where a key is overridden the run first asks git for it under the override, and makes
-#   no diff unless git answers with nothing.
+# - a worktree read runs a filter driver's clean command whatever fsmonitor says, so every
+#   filter driver's clean, process and required key the config names, in any scope, is set to
+#   nothing, required to false, for the diff, as backlog-lines.py's _filter_overrides sets
+#   them. That includes the operator's own drivers: git-lfs, which `git lfs install` puts in
+#   global config, runs commands the repository's own config names (its lfs.extension.*), so
+#   a driver the operator trusts is no safer to run here than one the repository names. The
+#   keys go through GIT_CONFIG_COUNT, which carries a key whole where -c cannot (a driver's
+#   name holding `=` or a space), numbered after any entries the caller already set. A git
+#   before 2.31 reads no GIT_CONFIG_COUNT, so where a key is overridden the run first asks git
+#   for it under the override, and makes no diff unless git answers with nothing.
 # Where the keys cannot be read, no diff is made either, and no diff draws no velocity.
 # Optional locks are skipped, so nothing here writes the index.
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
@@ -150,20 +151,19 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   _git_env=() _git_ok=1 _git_check=""
   _git_n=${GIT_CONFIG_COUNT:-0}
   case $_git_n in ''|*[!0-9]*) _git_n=0 ;; esac
-  # each filter driver's clean, process and required key, as its scope and its name, one a
-  # line; git config exits 1 where none is set
+  _git_n=$((10#$_git_n))  # a leading zero would read as octal
+  # each filter driver's clean, process and required key, one a line; git config exits 1
+  # where none is set
   _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" \
-                config --show-scope -z --name-only --get-regexp '^filter\..*\.(clean|process|required)$' \
+                config -z --name-only --get-regexp '^filter\..*\.(clean|process|required)$' \
                 2>/dev/null | tr '\0' '\n'; exit "${PIPESTATUS[0]}")
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
   # split by parameter expansion: a here-document is a temporary file on bash before 5.1
   _git_rest=$_git_keys
   while [ -n "$_git_rest" ]; do
-    _git_s=${_git_rest%%$'\n'*}
-    if [ "$_git_s" = "$_git_rest" ]; then _git_rest=""; else _git_rest=${_git_rest#*$'\n'}; fi
     _git_k=${_git_rest%%$'\n'*}
     if [ "$_git_k" = "$_git_rest" ]; then _git_rest=""; else _git_rest=${_git_rest#*$'\n'}; fi
-    case "$_git_s" in local|worktree) ;; *) continue ;; esac
+    [ -z "$_git_k" ] && continue
     case "$_git_k" in filter.*.required) _git_v=false ;; filter.*) _git_v=""; _git_check=$_git_k ;; *) _git_ok=0; break ;; esac
     _git_env+=( "GIT_CONFIG_KEY_${_git_n}=${_git_k}" "GIT_CONFIG_VALUE_${_git_n}=${_git_v}" )
     _git_n=$((_git_n + 1))
@@ -177,7 +177,7 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   diff_stat=""
   [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 \
     git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
-  unset _git_env _git_n _git_ok _git_k _git_v _git_keys _git_rest _git_s _git_check _git_got
+  unset _git_env _git_n _git_ok _git_k _git_v _git_keys _git_rest _git_check _git_got
   if [ -n "$diff_stat" ]; then
     ins=$(echo "$diff_stat" | grep -oE '[0-9]+ insertion' | grep -oE '[0-9]+')
     del=$(echo "$diff_stat" | grep -oE '[0-9]+ deletion'  | grep -oE '[0-9]+')

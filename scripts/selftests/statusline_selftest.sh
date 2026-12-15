@@ -526,15 +526,24 @@ printf '#!/bin/sh\nfor v in $(env | sed -n "s/^\\(GIT_CONFIG_[A-Z0-9_]*\\)=.*/\\
 rm -f "$work"/ran-*; touch "$grepo/f.txt"
 PATH="$work/oldcfg:$PATH" render_raw "$GITIN" </dev/null
 check "git: before 2.31, the filter driver runs nothing and no velocity is drawn" '! ls "$work"/ran-* >/dev/null 2>&1 && ! has "\+1 -0"'
-# The operator's own driver, in global config (git-lfs's are), is left to run, so its
-# figures stay as they were; only the repository's own config is overridden.
+# The operator's own driver, in global config (git-lfs's are), is overridden too: git-lfs
+# runs commands the repository's own config names, so no driver runs here.
 gcfg="$work/global.gitconfig"; grepo2="$work/own"
 printf '[filter "own"]\n\tclean = %s\n' "$work/filter.sh" > "$gcfg"
 gt init -q -b main "$grepo2" && printf 'a\n' > "$grepo2/f.txt" && gt -C "$grepo2" add f.txt && gt -C "$grepo2" commit -q -m i
 printf 'b\n' >> "$grepo2/f.txt"; mkdir -p "$grepo2/.git/info"; printf '*.txt filter=own\n' > "$grepo2/.git/info/attributes"
 rm -f "$work"/ran-*; touch "$grepo2/f.txt"
 GIT_CONFIG_GLOBAL="$gcfg" render_raw "$(jq -cn --arg d "$grepo2" '{workspace: {current_dir: $d}}')" </dev/null
-check "git: the operator's own global filter driver still runs"             'ls "$work"/ran-filter >/dev/null 2>&1 && has "\+1 -0"'
+check "git: even the operator's own global filter driver runs nothing"      '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# A caller's own GIT_CONFIG_COUNT entries are kept, the overrides numbered after them, and a
+# count written with a leading zero is read as decimal, never as octal.
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+GIT_CONFIG_COUNT=08 GIT_CONFIG_KEY_0=core.a0 GIT_CONFIG_VALUE_0=1 GIT_CONFIG_KEY_1=core.a1 GIT_CONFIG_VALUE_1=1 \
+  GIT_CONFIG_KEY_2=core.a2 GIT_CONFIG_VALUE_2=1 GIT_CONFIG_KEY_3=core.a3 GIT_CONFIG_VALUE_3=1 \
+  GIT_CONFIG_KEY_4=core.a4 GIT_CONFIG_VALUE_4=1 GIT_CONFIG_KEY_5=core.a5 GIT_CONFIG_VALUE_5=1 \
+  GIT_CONFIG_KEY_6=core.a6 GIT_CONFIG_VALUE_6=1 GIT_CONFIG_KEY_7=core.a7 GIT_CONFIG_VALUE_7=1 \
+  render_raw "$GITIN" </dev/null
+check "git: a caller's count of 08 is kept and read as decimal"            '[ -z "$ERR" ] && ! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
 # A partial clone fetches the blobs its diff lacks from its promisor remote, through a
 # transport the same config names: here an ext:: command that leaves a mark. With no
 # transport allowed the diff fails, and draws nothing. A promisor key alone, with no
