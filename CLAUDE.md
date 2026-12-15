@@ -75,11 +75,11 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `product-workflows.md` | `product-workflows/**`; `dev-workflows/commands/`: `design.md`, `ready.md`, `implement.md`; `docs-workflows/commands/release-notes.md`; `workflows-core/references/`: `addressing.md`, `grilling-technique.md`, `prd-format.md` | plugin facts, map, callers |
 | `product-workflows-prd-flow.md` | as `product-workflows.md` | the PRD-creation flow's invariants |
 | `brd-route.md` | `product-workflows/**`; `dev-workflows/commands/`: `design.md`, `ready.md`, `implement.md`, `conformance.md`, `fix.md`; `workflows-core/references/`: `addressing.md`, `cost-emission.md`; `workflows-core/commands/frames.md`; `docs-workflows/commands/`: `document.md`, `release-notes.md`; `security-workflows/commands/scan.md` | BRD-route map lines, folder-kind invariants |
-| `brd-route-recut.md`, `-detection.md`, `-interview.md`, `-reconcile.md` | as `brd-route.md` | the sibling re-cut; BRD-route detection; `/brd-interview`'s map line and round-choice invariant; `/brd-reconcile`'s map line |
+| `brd-route-recut.md`, `-detection.md`, `-interview.md` | as `brd-route.md` | the sibling re-cut; BRD-route detection; `/brd-interview`'s round-choice invariant |
 | `prd-ground-verification.md` | as `brd-route.md` | `/prd-ground` blind verification, evidence check |
 | `docs-workflows.md` | `docs-workflows/**`; `product-workflows/`: `commands/epics.md`, `agents/epic-*.md`, `docs/commands/epics.md` | invariants, map, callers |
 | `docs-workflows-gates.md` | as `docs-workflows.md` | three gate authorities |
-| `docs-workflows-backlog.md`, `-backlog-map.md`, `-backlog-map-2.md` | as `docs-workflows.md` | the docs backlog: invariants; map |
+| `docs-workflows-backlog.md`, `-backlog-map.md` | as `docs-workflows.md` | the docs backlog: invariants; map |
 | `docs-serve.md` | `docs-workflows/`: `commands/docs-serve.md`, `docs/commands/docs-serve.md`, `references/docs-profiles/render-verification.md`, `references/toolchain-preflight.md` | `/docs-serve` |
 | `release-notes.md` | `docs-workflows/`: `commands/release-notes.md`, `agents/release-notes-writer.md`, `references/release-note-types.md`, `docs/commands/release-notes.md` | `/release-notes` and its authority |
 | `security-workflows.md` | `security-workflows/**`; `workflows-core/`: `references/security-register-format.md`, `scripts/weakness-classes.py`, `docs/family-map.md` | plugin facts, map, register invariants |
@@ -93,7 +93,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
 | `workflows-core-git.md` | `workflows-core/scripts/`: `session-branch.py`, `specs-git.py`, `specs_git_*.py`; `workflows-core/skills/specs-git/**`; `*/commands/*.md`, `*/references/**` (the git references among them), `*/agents/*.md` | git authorities and invariants |
 | `workflows-core-read-only.md`, `-handoff.md` | as `workflows-core-git.md` | the read-only-repos and `phase-handoff` authorities |
-| `workflows-core-tail.md`, `-tail-calls.md` | `workflows-core/scripts/`: `specs_git_tail.py`, `specs-git.py`; `scripts/selftests/specs_git_selftest.py` (repo root) | the end-of-run tail and its calls |
+| `workflows-core-tail.md` | `workflows-core/scripts/`: `specs_git_tail.py`, `specs-git.py`; `scripts/selftests/specs_git_selftest.py` (repo root) | the end-of-run tail and its calls |
 | `claim-sweep.md` | `**` (any file) | the claim-expiry sweep's refinements |
 | `plugin-updates.md` | `**` (any file) | updating installed plugins after editing |
 | `plugin-authoring.md` | `**` (any file) | the command, agent and skill taxonomy; the Karpathy notes; adding a new plugin |
