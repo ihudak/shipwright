@@ -69,10 +69,13 @@ clone), or a merge base's backlog unreadable -- the lifecycle order tells: missi
 published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
 which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
 its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since only one shipped command moves a unit back along it, and a hand edit the rest; and so is that one command's move,
-/docs-capture --discard's captured to missing, which that table holds: a unit missing in the base's backlog and
-captured in the working one. The base names either in presumed, never in moved. One whose status there is otherwise
-earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
+since no shipped command moves a unit back along it but one, and a hand edit the rest. A unit missing in the base's
+backlog and captured in the working one is presumed too, as that one command's move, /docs-capture --discard's
+captured to missing, which that table holds -- though without a merge base it reads alike with a capture the working
+branch made and the base never had, which the order cannot tell from it, and takes as the move, failing closed. The
+base names either in presumed, never in moved. One whose status there is otherwise earlier, or, its status there
+being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is
+a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -1333,7 +1336,8 @@ VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
 # BF section 3's one row back along LIFECYCLE, /docs-capture --discard's captured -> missing, as (from, to): where no
 # merge base can be read, a base holding a unit at `to` that the working backlog holds at `from` is presumed that move,
-# as a later status is presumed a forward one. --selftest holds it to BF's table.
+# as a later status is presumed a forward one -- which also takes a capture the working branch made, and the base
+# never had, for a discard, failing closed. --selftest holds it to BF's table.
 BACKWARD = (("captured", "missing"),)
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
