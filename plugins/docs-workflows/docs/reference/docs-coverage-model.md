@@ -6,7 +6,7 @@ The runnable version of everything here lives in the plugin's own coverage-model
 
 ## Surfaces: what the audit counts
 
-A **surface** is a thing in the product that documentation can be about, found by scanning the code — or, for two of the seven kinds, `decision` and `release`, by reading the committed documents in the specs tree. Each kind is derived from a different place:
+A **surface** is a thing in the product that documentation can be about, found by scanning the code — or, for two of the seven kinds, `decision` and `release`, by reading the documents on the specs repository's default branch. Each kind is derived from a different place:
 
 | Surface kind | Found as | What it earns |
 |---|---|---|
