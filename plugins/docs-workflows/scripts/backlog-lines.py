@@ -9846,18 +9846,19 @@ def case_page_path_hidden_segment(tmp):
 
 
 # DOTSLASH-CONTENT-ROOT: backlog-run.md section 3's root form, each root with what the program prints, None where it
-# refuses the root -- exactly where the class test's rel-path does.
+# refuses the root -- where the class test's rel-path does, and where its form opens with - (./-x).
 ROOT_FORM_ROWS = (("./docs/", "docs"), ("./", "."), (".", "."), ("docs", "docs"), ("docs/", "docs"),
                   ("docs//a/./b", "docs/a/b"), ("./docs/./guides/", "docs/guides"), ("site/docs", "site/docs"),
                   ("../x", None), ("a/../b", None), ("/docs", None), ("-x", None), ("", None), ("docs\n", None),
-                  ("docs\u202e", None))
+                  ("docs\u202e", None), ("./-x", None))
 
 
 def case_root_form_program(tmp):
     """backlog-run.md section 3's root form, run from its own bytes as each backlog run's Phase 0 step 7 runs it on a
     spaces[].content_root: it prints the root with every empty and . segment dropped, . where none is left -- ./docs/
     as docs, ./ as ., docs//a/./b as docs/a/b -- exiting 0, and refuses, printing nothing and exiting 1, a root outside
-    the class test's rel-path, ../x among them; it admits a root exactly where the class test's rel-path does. So a
+    the class test's rel-path, ../x among them, and one whose form opens with -, ./-x, which rel-path admits: so where
+    it admits a root, rel-path admits the root and its form both, and where rel-path refuses a root, so does it. So a
     page path a root of ./docs/ holds, docs/x.md, opens with the root in that form and a /."""
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
@@ -9866,14 +9867,19 @@ def case_root_form_program(tmp):
     program = sec.split("' '<content root>'", 1)[0].rsplit("python3 -I -c '", 1)[1]
     classes = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii() and "'" not in program, "the root form is ASCII, and one single-quoted program")
+
+    def rel(v):  # the class test's rel-path, run from section 3's bytes: its exit
+        return subprocess.run([sys.executable, "-I", "-c", classes, "rel-path", v], capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=60).returncode
     for value, want in ROOT_FORM_ROWS:
         ran = subprocess.run([sys.executable, "-I", "-c", program, value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         printed = (1, b"", b"") if want is None else (0, (want + "\n").encode(), b"")
         _eq((ran.returncode, ran.stdout, ran.stderr), printed, "the root form of %r" % value)
-        rel = subprocess.run([sys.executable, "-I", "-c", classes, "rel-path", value], capture_output=True,
-                             stdin=subprocess.DEVNULL, timeout=60)
-        _eq(rel.returncode, ran.returncode, "the root form admits %r as the class test's rel-path does" % value)
+        if ran.returncode == 0:
+            _eq((rel(value), rel(want)), (0, 0), "rel-path admits %r and its form %r" % (value, want))
+        elif rel(value) != 0:
+            _eq(ran.returncode, 1, "rel-path refuses %r, and so does the root form" % value)
     _true("docs/x.md".startswith(dict(ROOT_FORM_ROWS)["./docs/"] + "/"), "./docs/ holds docs/x.md in the root form")
 
 
