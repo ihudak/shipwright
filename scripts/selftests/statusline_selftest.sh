@@ -529,6 +529,24 @@ printf 'b\n' > "$prepo/f.txt"
 rm -f "$work"/ran-*
 render_raw "$(jq -cn --arg d "$prepo" '{workspace: {current_dir: $d}}')" </dev/null
 check "git: a partial clone fetches nothing, so its remote's command never runs" '! ls "$work"/ran-* >/dev/null 2>&1'
+# A promisor key alone, with no extensions.partialClone, makes a promisor remote too.
+git -C "$prepo" config --unset extensions.partialClone
+rm -f "$work"/ran-*
+render_raw "$(jq -cn --arg d "$prepo" '{workspace: {current_dir: $d}}')" </dev/null
+check "git: a promisor key alone fetches nothing either"                       '! ls "$work"/ran-* >/dev/null 2>&1'
+# A git before 2.44 reads no GIT_NO_LAZY_FETCH: a git on the PATH that drops it stands in
+# for one, so these two cases hold without it, on the transport guard and the skip alone.
+mkdir -p "$work/oldgit"
+printf '#!/bin/sh
+unset GIT_NO_LAZY_FETCH
+exec "%s" "$@"
+' "$(command -v git)" > "$work/oldgit/git"; chmod +x "$work/oldgit/git"
+for pc in promisor partialClone; do
+  [ "$pc" = partialClone ] && git -C "$prepo" config extensions.partialClone origin
+  rm -f "$work"/ran-*
+  PATH="$work/oldgit:$PATH" render_raw "$(jq -cn --arg d "$prepo" '{workspace: {current_dir: $d}}')" </dev/null
+  check "git: before 2.44, a $pc repository's remote command never runs"      '! ls "$work"/ran-* >/dev/null 2>&1'
+done
 git -C "$grepo" config "filter.a=b.clean" "$work/filter.sh" 2>/dev/null
 printf '*.txt filter=a=b\n' > "$grepo/.git/info/attributes"
 if git -C "$grepo" config --get "filter.a=b.clean" >/dev/null 2>&1; then

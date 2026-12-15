@@ -118,19 +118,21 @@ _dsp_clean repo_name "$repo_name"
 # _filter_overrides sets them, since a worktree read runs a driver's clean command
 # whatever fsmonitor says. Those keys go through GIT_CONFIG_COUNT, which carries a key
 # whole where -c cannot, a driver's name holding `=` or a space. Where the keys cannot
-# be read, no diff is made and no velocity is drawn. Every call runs with
+# be read, no diff is made and no velocity is drawn. A partial clone's diff fetches the
+# blobs it lacks from a promisor remote, through a transport the same config names (an
+# ext:: remote runs its command): so every call runs with GIT_ALLOW_PROTOCOL=none, which
+# allows no transport whatever the config says (git 2.6.1 and later), and
 # GIT_NO_LAZY_FETCH=1 (git 2.44 and later), and no diff is made where the config names
-# extensions.partialClone, since a partial clone's diff fetches the blobs it lacks from
-# a remote, and the transport that fetch runs is named by the same config. Optional
-# locks are skipped, so nothing here writes the index.
+# extensions.partialClone or any remote's promisor key. Optional locks are skipped, so
+# nothing here writes the index.
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 
 # ── git branch (live) ─────────────────────────────────────────────────────────
 branch=""
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  branch=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
+  branch=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
   if [ -z "$branch" ]; then
-    branch=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
+    branch=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
   fi
 fi
 [ -z "$branch" ] && branch="$git_branch"
@@ -142,12 +144,13 @@ git_removed=0
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   _git_env=() _git_n=0 _git_ok=1
   # each filter driver's clean, process and required key, one a line; exit 1 where none is set
-  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
+  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
                 --get-regexp '^filter\..*\.(clean|process|required)$' 2>/dev/null | tr '\0' '\n'
               exit "${PIPESTATUS[0]}")
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
-  # a partial clone: exit 0 where extensions.partialClone is set, 1 where it is not
-  GIT_NO_LAZY_FETCH=1 git -C "$cwd" "${_git_ro[@]}" config --get extensions.partialClone >/dev/null 2>&1
+  # a partial clone: exit 0 where extensions.partialClone or a remote's promisor key is set, 1 where none is
+  GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none git -C "$cwd" "${_git_ro[@]}" config \
+    --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null 2>&1
   case $? in 1) ;; *) _git_ok=0 ;; esac
   while IFS= read -r _git_k; do
     [ -z "$_git_k" ] && continue
@@ -158,7 +161,7 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
 $_git_keys
 GITKEYS
   diff_stat=""
-  [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 \
+  [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 \
     git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
   unset _git_env _git_n _git_ok _git_k _git_v _git_keys
   if [ -n "$diff_stat" ]; then
