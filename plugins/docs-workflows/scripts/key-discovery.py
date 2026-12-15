@@ -114,8 +114,11 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/mkdocs.*.yml"),
     ("glob", "**/docusaurus.config.[jt]s"),
     ("glob", "**/docusaurus.config.[cm]js"),
+    ("glob", "**/docusaurus.config.[cm]ts"),
     ("glob", "**/sidebars.[jt]s"),
     ("glob", "**/sidebars.[cm]js"),
+    ("glob", "**/sidebars.[cm]ts"),
+    ("glob", "**/.vitepress/config.*"),
     ("glob", "**/_category_.json"),
     ("glob", "**/_category_.yml"),
     ("glob", "**/antora.yml"),
@@ -1132,6 +1135,23 @@ def case_docs_navigation_at_any_depth(tmp):
     assert docs["rule"] == "paths" and docs["content_paths"] == ["website/docs", "website/mkdocs.yml"], docs
     assert [d["sha"] for d in docs["docs_only"]] == [config, sidebar], docs["docs_only"]
     assert [c["sha"] for c in out["commits"]] == [component], out["commits"]
+
+
+def case_docs_code_forms(tmp):
+    """The code forms /docs-write names as holding a site's navigation are documentation, save astro.config.*: a commit
+    naming the key that touches website/sidebars.mts and a page, one touching website/docusaurus.config.cts and one
+    touching site/.vitepress/config.mts are each read as documentation; one touching astro.config.mjs is code."""
+    r = _repo(tmp, "mono")
+    _commit(r, "base", ("src/app.py", "website/docs/a.md"))
+    sidebar = _commit(r, "ACME-7 sidebar entry", ("website/sidebars.mts", "website/docs/a.md"))
+    config = _commit(r, "ACME-7 navbar link", "website/docusaurus.config.cts")
+    vitepress = _commit(r, "ACME-7 vitepress nav", "site/.vitepress/config.mts")
+    astro = _commit(r, "ACME-7 astro nav", "astro.config.mjs")
+    out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=["website/docs"])
+    docs = out["docs"]
+    assert docs["rule"] == "paths" and docs["content_paths"] == ["website/docs"], docs
+    assert [d["sha"] for d in docs["docs_only"]] == [vitepress, config, sidebar], docs["docs_only"]
+    assert [c["sha"] for c in out["commits"]] == [astro], out["commits"]
 
 
 def case_docs_named_repository_is_read_whole(tmp):
