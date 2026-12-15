@@ -69,10 +69,13 @@ clone), or a merge base's backlog unreadable -- the lifecycle order tells: missi
 published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
 which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
 its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since only one shipped command moves a unit back along it, and a hand edit the rest; and so is that one command's move,
-/docs-capture --discard's captured to missing, which that table holds: a unit missing in the base's backlog and
-captured in the working one. The base names either in presumed, never in moved. One whose status there is otherwise
-earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
+since no shipped command moves a unit back along it but one, and a hand edit the rest. A unit missing in the base's
+backlog and captured in the working one is presumed too, as that one command's move, /docs-capture --discard's
+captured to missing, which that table holds -- though without a merge base it reads alike with a capture the working
+branch made and the base never had, which the order cannot tell from it, and takes as the move, failing closed. The
+base names either in presumed, never in moved. One whose status there is otherwise earlier, or, its status there
+being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is
+a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -1343,7 +1346,8 @@ VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
 # BF section 3's one row back along LIFECYCLE, /docs-capture --discard's captured -> missing, as (from, to): where no
 # merge base can be read, a base holding a unit at `to` that the working backlog holds at `from` is presumed that move,
-# as a later status is presumed a forward one. --selftest holds it to BF's table.
+# as a later status is presumed a forward one -- which also takes a capture the working branch made, and the base
+# never had, for a discard, failing closed. --selftest holds it to BF's table.
 BACKWARD = (("captured", "missing"),)
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
@@ -11080,6 +11084,28 @@ def case_edit_walkthrough_cleared(tmp):
     top = _repo(tmp, data, "moved")
     _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "missing",
                   frm="captured", walkthrough="null")
+
+
+def case_edit_readback_pinned(tmp):
+    """edit's read-back of what it is about to write catches a walkthrough value written wrong: with _replace wrapped
+    so that the walkthrough line takes U-002 in place of null -- --walkthrough null, /docs-capture --discard's move
+    back -- or in place of the id asked for, edit exits 2, WHY_INTERNAL, the backlog's bytes, inode and mtime as they
+    were. Unwrapped, each writes (edit_walkthrough_cleared, edit_walkthrough_unset)."""
+    real = _replace
+
+    def wrong(line, value, new):
+        return real(line, value, "U-002" if new in ("null", "U-001") else new)
+    refused = (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL)
+    for name, data, status, frm, walkthrough in (
+            ("clear", MINI_W.replace("status: missing", "status: captured").replace(WALK8, "    walkthrough: U-001\n"),
+             "missing", "captured", "null"),
+            ("set", MINI_W, "captured", "missing", "U-001")):
+        top = _repo(tmp, data, name)
+        before = _stat(top)
+        got = _with("_replace", wrong, lambda: _edit(top, "U-001", status, frm=frm, walkthrough=walkthrough))
+        _eq(got, refused, "--walkthrough %s written wrong: exit 2" % walkthrough)
+        _eq((_IO["writes"], _get(top), _stat(top)), (0, data.encode("utf-8"), before),
+            "--walkthrough %s written wrong: nothing written" % walkthrough)
 
 
 def case_edit_no_walkthrough_key(tmp):
@@ -21269,7 +21295,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_readback_pinned,
+         case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
