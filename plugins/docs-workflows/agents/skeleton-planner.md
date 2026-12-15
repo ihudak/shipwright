@@ -23,10 +23,10 @@ surfaces:                                 # the unit's surface, or, for a tutori
       - {repo: <its name in the backlog's sources>, path: <repository path>}
 clones:                                   # one per source repository the run exported
   - repo: <its name in the backlog's sources>
-    export: <export root>/c<k>            # the clone's tree at today's commit, at its repository paths — the documentation's own repository's without the documentation (below)
+    export: <export root>/c<k>            # the clone's tree at today's commit, at its repository paths — the documentation's own repository's without the documentation, save as below
     manifest: <export root>/c<k>.files    # the list of files the export wrote
     partial: false | true                 # true: the export holds this clone's evidence paths alone
-scanner_returns:                          # hints only: the scan of each clone, the documentation's own repository's with each path under the documentation removed
+scanner_returns:                          # hints only: the scan of each clone, the documentation's own repository's filtered as below
   - {repo: <a clones[].repo>, return: <that clone's code-scanner return>}
 canary: {token: <a line the run made>, count: 2}
 walkthrough_spec: <plugin reference text> # what a walkthrough step is
@@ -38,7 +38,7 @@ walkthrough_spec: <plugin reference text> # what a walkthrough step is
 - **`clones`** holds the clones your caller read: a surface's evidence entry whose `repo` is no `clones[].repo` names a repository whose code is not in your view.
 - **`manifest`** lists each file the export wrote, its written path and its repository path; your caller maps each `source.file` you return through it. You need not read it.
 - **`partial: true`** means the clone was too large to export whole, so the export holds that clone's evidence paths and nothing else: a route, a form or a guard whose code lies outside them is not in your view.
-- **The documentation's own repository**, where the documentation lies beside the code and that repository is one of `clones`, is exported without the documentation — its content roots and the paths its profile names as documentation — and its scanner return carries no path under the documentation: a page is no evidence of itself, so no step stands on one, and an evidence path there is not in your view.
+- **The documentation's own repository**, where the documentation lies beside the code and that repository is one of `clones`, is exported without the documentation — its content roots and the paths its profile names as documentation — and its scanner return carries no path under the documentation: a page is no evidence of itself, so no step stands on one, and an evidence path there is not in your view. **Save where the documentation's content root is the repository itself**: then only the paths its profile names as documentation are left out, the other pages and files of the documentation stand in the export beside the code, and its scanner return is filtered by those paths alone, or, where its profile names none, not at all; nothing in this handoff says which case holds, and no step stands on a page either way.
 
 A file under an export holds the bytes of the repository's file at that commit, at its repository path under the export — with one exception: a path segment named, in any case, `.gitignore`, `.ignore` or `.rgignore`, which a search tool would read as rules hiding other files, or `.svn`, `.hg`, `.bzr`, `.jj` or `.sl`, which the Grep tool passes over wherever they stand, is written with `.exported` appended. A repository path `src/.gitignore` is `<export>/src/.gitignore.exported`, and `.hg/hgrc` is `<export>/.hg.exported/hgrc`: a path under an export is always by its written segments.
 
