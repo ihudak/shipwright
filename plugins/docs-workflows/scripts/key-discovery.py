@@ -59,29 +59,72 @@ outside the same documentation set -- a renamed file as its old path and its new
 --docs-named and --exclude as scan does, and [] where "docs" is null or its "rule" is "left-out"
 or "whole".
 
-It runs in Python's UTF-8 mode, so it decodes every argument as UTF-8 whatever the locale
-(ARGV-LOCALE): its callers run it without -X utf8, so where UTF-8 mode is off and the file system
-encoding is not UTF-8 -- a Python older than 3.15 under a locale that is neither UTF-8 nor C or
-POSIX -- it starts itself again before anything else, under -X utf8, keeping every flag it ran
-with and handing on each argument as the bytes it came in (_utf8_restart_argv). --selftest calls
-main in this process and starts nothing again.
+It decodes every argument as UTF-8 whatever the locale (ARGV-LOCALE). Python before 3.15 decodes
+its arguments by the locale's codec unless its UTF-8 mode is on, and its callers run it without
+-X utf8. So where UTF-8 mode is off and the file system encoding is not UTF-8 -- a locale that is
+neither UTF-8 nor C or POSIX -- it starts itself again in UTF-8 mode, under -X utf8, first thing,
+before the rest of the script runs, keeping every flag it ran with and handing on each argument as
+the bytes it came in (_utf8_restart_argv); the new process compiles the script again, since Python
+compiles a script whole before it runs a line of it. Under a UTF-8 locale it does not start again:
+its arguments are decoded as UTF-8 already, UTF-8 mode on or off. -X utf8 given in any form keeps
+it as it is, -X utf8=0 among them; PYTHONUTF8=0 in the environment does not, since the command-line
+-X utf8 the start adds overrides it. --selftest calls main in this process and starts nothing again.
 
 Exit 0: it ran -- a clone or a search it could not reach is a field of the result. Exit 2: it
 could not run; the cause is on stderr. Python standard library only.
 """
 
-import argparse
 import codecs
+import os
+import sys
+
+
+def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
+    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
+
+    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the callers run
+    this script with no -X utf8: under a locale that is neither UTF-8 nor C or POSIX, a non-ASCII path given as an
+    argument and the same path read as UTF-8 from git are two strings. So the script starts itself again, first
+    thing, under -X utf8: the interpreter it ran on, -X utf8, then every word orig_argv gives after the interpreter --
+    each flag it ran with, the script and its arguments --
+    each as the bytes it came in: encoded by fs_encoding with surrogateescape, os.fsencode's own encoding in a real
+    run, which undoes the decoding the arguments took (case_utf8_restart holds it under ISO-8859-15, where a UTF-8
+    encoding would hand on other bytes). None where UTF-8 mode is on, as it is by default from 3.15; where the file
+    system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so
+    a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments;
+    and where the interpreter cannot be named, or orig_argv does not end in argv, the words this script was given --
+    it was not run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing
+    again (case_utf8_restart). backlog-lines.py holds the same function."""
+    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
+        return None
+    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
+        return None
+    try:
+        if codecs.lookup(fs_encoding).name == "utf-8":
+            return None
+        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
+    except (LookupError, TypeError, UnicodeError):
+        return None
+
+
+if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of the rest of the script twice
+    _restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
+                                  getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
+    if _restart is not None:
+        try:
+            os.execv(_restart[0], _restart)
+        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
+            pass
+
+import argparse
 import contextlib
 import itertools
 import io
 import json
-import os
 import posixpath
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -2349,42 +2392,7 @@ def main(argv):
     return 0
 
 
-def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
-    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
-
-    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the callers run
-    this script with no -X utf8: under a locale that is neither UTF-8 nor C or POSIX, a non-ASCII path given as an
-    argument and the same path read as UTF-8 from git are two strings. So the script starts itself again, before
-    main, under -X utf8: the interpreter it ran on, -X utf8, then every word orig_argv gives after the interpreter --
-    each flag it ran with, the script and its arguments -- each as the bytes it came in: encoded by fs_encoding with
-    surrogateescape, os.fsencode's own encoding in a real run, which undoes the decoding the arguments took
-    (case_utf8_restart holds it under ISO-8859-15, where a UTF-8 encoding would hand on other bytes). None where UTF-8
-    mode is on, as it is by default from 3.15; where the file system encoding is
-    UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so a start never
-    repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments; and where the
-    interpreter cannot be named, or orig_argv does not end in argv, the words this script was given -- it was not
-    run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing again
-    (case_utf8_restart). backlog-lines.py holds the same function."""
-    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
-        return None
-    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
-        return None
-    try:
-        if codecs.lookup(fs_encoding).name == "utf-8":
-            return None
-        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
-    except (LookupError, TypeError, UnicodeError):
-        return None
-
-
 if __name__ == "__main__":
-    restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
-                                 getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
-    if restart is not None:
-        try:
-            os.execv(restart[0], restart)
-        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
-            pass
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))
