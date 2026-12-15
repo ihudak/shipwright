@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.114.4] — 2026-12-14
+## [1.114.4] — 2026-12-15
 
 DOC-D-G1's to-fix batch, batch 4, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: the family map now says what `docs-workflows` 1.55.0's `/docs-workflows:docs-verify` does with a claim on a user page that no walk can observe.
 
