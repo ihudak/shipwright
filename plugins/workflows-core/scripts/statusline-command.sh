@@ -25,6 +25,20 @@ PIPE="$(dim)$(rgb 80 80 80)|$(reset)"
 # finds only a file on the PATH, never this function.
 type -P jq >/dev/null 2>&1 || jq() { return 127; }
 
+# _dsp_clean <name> <value>: sets the variable <name> to <value> without its C0
+# controls, DEL and UTF-8 C1 controls (bytes C2 80 to C2 9F), so no value drawn on
+# a line can carry a byte a terminal acts on: an input value whose text holds ESC
+# `]0;x` BEL would otherwise retitle the terminal. Backslashes are kept, since the
+# output is printed with `printf '%s'` and no value is read for escapes. Pure bash,
+# no fork, the same in any caller locale. A value used as a path (the working folder,
+# the project folder, the transcript) is kept as it came and cleaned where drawn.
+_dsp_clean() {
+  local LC_ALL=C v="$2"
+  v="${v//[[:cntrl:]]/}"
+  v="${v//$'\xc2'[$'\x80'-$'\x9f']/}"
+  printf -v "$1" '%s' "$v"
+}
+
 # ── JSON fields ──────────────────────────────────────────────────────────────
 # One jq process reads every field: a process per field cost about 3 ms each. Each
 # expression is the one it has always been, run under its own `try`, so a field that
@@ -76,6 +90,10 @@ for _jf in cwd project_dir added_dirs git_branch model used_pct remaining_pct to
            spend_reset spend_usd spend_period cost_direct; do
   printf -v "$_jf" '%s' "${_json_fields%%"$_us"*}"
   _json_fields="${_json_fields#*"$_us"}"
+  case "$_jf" in
+    cwd|project_dir|transcript) ;;
+    *) _dsp_clean "$_jf" "${!_jf}" ;;
+  esac
 done
 unset _json_fields _us _jf
 
@@ -86,22 +104,56 @@ if [ -n "$project_dir" ] && [ "$project_dir" != "null" ]; then
 elif [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   repo_name=$(basename "$cwd")
 fi
+_dsp_clean repo_name "$repo_name"
 
-# ── git branch (live, skipping optional locks) ───────────────────────────────
+# ── git, read without running what the repository's config names ──────────────
+# The working folder is any folder the session opened, and its .git/config may not be
+# the operator's: an unpacked archive or a shared folder can carry one. So every git
+# call here runs no program that config names: core.fsmonitor, which a refresh of the
+# index runs, and the hooks are switched off; the diff below takes no external diff and
+# no textconv, leaves submodules out, since their diff runs a git of their own under
+# their own config, and runs with every filter driver's clean, process and required key
+# the config names set to nothing (required to false), as backlog-lines.py's
+# _filter_overrides sets them, since a worktree read runs a driver's clean command
+# whatever fsmonitor says. Those keys go through GIT_CONFIG_COUNT, which carries a key
+# whole where -c cannot, a driver's name holding `=` or a space. Where the keys cannot
+# be read, no diff is made and no velocity is drawn. Optional locks are skipped, so
+# nothing here writes the index.
+_git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
+
+# ── git branch (live) ─────────────────────────────────────────────────────────
 branch=""
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" symbolic-ref --short HEAD 2>/dev/null)
+  branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
   if [ -z "$branch" ]; then
-    branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" rev-parse --short HEAD 2>/dev/null)
+    branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
   fi
 fi
 [ -z "$branch" ] && branch="$git_branch"
+_dsp_clean branch "$branch"
 
 # ── git diff stats (code velocity) ───────────────────────────────────────────
 git_added=0
 git_removed=0
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  diff_stat=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" diff --shortstat HEAD 2>/dev/null)
+  _git_env=() _git_n=0 _git_ok=1
+  # each filter driver's clean, process and required key, one a line; exit 1 where none is set
+  _git_keys=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
+                --get-regexp '^filter\..*\.(clean|process|required)$' 2>/dev/null | tr '\0' '\n'
+              exit "${PIPESTATUS[0]}")
+  case $? in 0|1) ;; *) _git_ok=0 ;; esac
+  while IFS= read -r _git_k; do
+    [ -z "$_git_k" ] && continue
+    case "$_git_k" in *.required) _git_v=false ;; *) _git_v="" ;; esac
+    _git_env+=( "GIT_CONFIG_KEY_${_git_n}=${_git_k}" "GIT_CONFIG_VALUE_${_git_n}=${_git_v}" )
+    _git_n=$((_git_n + 1))
+  done <<GITKEYS
+$_git_keys
+GITKEYS
+  diff_stat=""
+  [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_OPTIONAL_LOCKS=0 \
+    git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
+  unset _git_env _git_n _git_ok _git_k _git_v _git_keys
   if [ -n "$diff_stat" ]; then
     ins=$(echo "$diff_stat" | grep -oE '[0-9]+ insertion' | grep -oE '[0-9]+')
     del=$(echo "$diff_stat" | grep -oE '[0-9]+ deletion'  | grep -oE '[0-9]+')
@@ -335,8 +387,9 @@ rate_bar_segment() {
 
 # ══ IDENTITY LINE — edition and version, machine, container, account ═════════
 # Every value drawn here is untrusted (a record can be hand-edited, a profile is
-# whatever is on disk) and is cleaned first: the output goes through `printf '%b'`,
-# so a backslash in a value would become an escape. No network, no new git call.
+# whatever is on disk) and is cleaned first by `_id_clean`, which drops a backslash
+# too: a rule kept from when the output went through `printf '%b'`. No network, no
+# new git call.
 # WORKFLOWS_STATUSLINE_TEST_ROOT (empty by default, for the selftest only) is
 # prefixed to the container-detection paths.
 # _id_clean <name> <value>: sets the variable <name> to <value> without its C0
@@ -647,6 +700,7 @@ tilde="~"
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   [ -n "$line1" ] && line1="${line1} ${PIPE} "
   cwd_display="${cwd/#$HOME/$tilde}"
+  _dsp_clean cwd_display "$cwd_display"
   line1="${line1}📁 $(rgb 80 180 255)${cwd_display}$(reset)"
 fi
 
@@ -654,6 +708,7 @@ fi
 if [ -n "$project_dir" ] && [ "$project_dir" != "null" ] && [ "$project_dir" != "$cwd" ]; then
   [ -n "$line1" ] && line1="${line1} ${PIPE} "
   project_dir_display="${project_dir/#$HOME/$tilde}"
+  _dsp_clean project_dir_display "$project_dir_display"
   line1="${line1}🗂️  $(dim)$(rgb 100 160 220)${project_dir_display}$(reset)"
 fi
 
@@ -906,6 +961,7 @@ fi
 if [ -n "$plan_usage_lines" ]; then
   while IFS="$(printf '\037')" read -r pu_label pu_pct pu_reset pu_detail; do
     [ -z "$pu_label" ] && continue
+    _dsp_clean pu_label "$pu_label"; _dsp_clean pu_detail "$pu_detail"
     [ "$pu_label" = "5h" ] && [ -n "$five_pct" ] && [ "$five_pct" != "null" ] && continue
     [ "$pu_label" = "7d" ] && [ -n "$week_pct" ] && [ "$week_pct" != "null" ] && continue
     [ -n "$line4" ] && line4="${line4} ${PIPE} "
@@ -920,6 +976,8 @@ fi
 output="${id_line}"
 for _l in "$line1" "$line2" "$line3" "$line4"; do
   [ -z "$_l" ] && continue
-  [ -n "$output" ] && output="${output}\n${_l}" || output="${_l}"
+  [ -n "$output" ] && output="${output}"$'\n'"${_l}" || output="${_l}"
 done
-printf '%b' "${output}"
+# Printed as it stands: every escape the lines carry is a byte the colour helpers
+# made, and no value is read for backslash escapes.
+printf '%s' "${output}"

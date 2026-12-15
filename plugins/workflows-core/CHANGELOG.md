@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.114.5] — 2026-12-15
+
+Three security fixes from an automated review, two in the status line and one in `session-branch.py`. **What changes for you.** The status line no longer lets a value it draws send a control sequence to your terminal, and it no longer runs a program the working folder's own `.git/config` names. In session-branch mode, a session file is never written or removed through a folder that is a symbolic link. The status line is a copy in `~/.claude`; the `statusline-refresh` hook puts the new one in place at the first session start after this update.
+
+### Security
+
+- **`scripts/statusline-command.sh` prints its lines with `printf '%s'`, not `printf '%b'`,** so no value is read for backslash escapes. It also takes C0 and C1 control bytes out of every value it draws on lines 1 to 4: the input's fields, the folder names, the repository name and branch, and the plan-usage labels. Until now, an agent name or a folder name holding `\033]0;x\007`, written as text or as the bytes themselves, set the terminal's title, and any other escape a terminal acts on did what it does.
+- **The status line's git calls run no program the repository's config names.** Each passes `-c core.fsmonitor=false -c core.hooksPath=/dev/null`. The diff also passes `--no-ext-diff --no-textconv --ignore-submodules=all`, and runs with every filter driver's `clean`, `process` and `required` key set to nothing through `GIT_CONFIG_COUNT`, as `docs-workflows`' `backlog-lines.py` sets them. A worktree read runs a driver's `clean` command whatever `core.fsmonitor` says, and the status line renders without a command being typed. One change you may see: a submodule's own changes no longer count in the line's `+`/`-` figures.
+- **`scripts/session-branch.py` writes, removes and links session files one folder at a time, without following a symbolic link.** A folder on a session file's path that is a link (one an operator made, or one a tip put at that path) stops the call with a `not run` line, and nothing outside the specs repository is touched. A link at the file's own path is replaced, never written through. This covers `write_from`, `write_bytes`, the lift's removals and `_put_back`. Until now each of them followed such a link, writing or removing files outside the repository.
+
 ## [1.114.4] — 2026-12-15
 
 DOC-D-G1's to-fix batch, batch 4, its share in this plugin (`docs/superpowers/specs/2026-12-06-doc-d-g1-to-fix-design.md`). **What changes for you.** Nothing a run does: the family map now says what `docs-workflows` 1.55.0's `/docs-workflows:docs-verify` does with a claim on a user page that no walk can observe.

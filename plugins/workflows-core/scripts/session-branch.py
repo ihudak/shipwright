@@ -42,6 +42,7 @@ caller can say what stands.
 
 import argparse
 import contextlib
+import errno
 import io
 import json
 import os
@@ -522,17 +523,110 @@ def unpreserved(root, tip):
     return out
 
 
-def write_from(root, commit, path):
-    """Write <path> as <commit> holds it (smudge filters applied), or remove it where the commit lacks it."""
-    full = os.path.join(root, path)
+_DIR_FLAGS = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+_NOLINK = getattr(os, "O_NOFOLLOW", 0)
+
+
+def _parent_fd(root, path, create):
+    """A file descriptor on <path>'s folder under <root>, reached one segment at a time without
+    following a symbolic link, so a session file is never written, removed or linked through a
+    folder that is a link -- one an operator made, or one a tip put at that folder's path, which a
+    checkout writes -- and nothing outside the repository is touched. A folder missing on the way is
+    made where <create>; else None. A folder that is a link, or is no folder, raises NotRun. The caller
+    closes the descriptor. Where os.open takes no dir_fd, each segment is tested with lstat instead."""
+    segs = path.split("/")[:-1]
+    if os.open not in os.supports_dir_fd or not _NOLINK:
+        here = root
+        for seg in segs:
+            here = os.path.join(here, seg)
+            try:
+                st = os.lstat(here)
+            except FileNotFoundError:
+                if not create:
+                    return None
+                os.mkdir(here)
+                continue
+            if not stat.S_ISDIR(st.st_mode):
+                raise NotRun("%s: %s is %s, so nothing is written or removed through it"
+                             % (path, here[len(root) + 1:], "a symbolic link" if stat.S_ISLNK(st.st_mode) else "no folder"))
+        return os.open(here, _DIR_FLAGS)
+    fd = os.open(root, _DIR_FLAGS)
+    try:
+        done = []
+        for seg in segs:
+            done.append(seg)
+            try:
+                nfd = os.open(seg, _DIR_FLAGS | _NOLINK, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    os.close(fd)
+                    return None
+                os.mkdir(seg, dir_fd=fd)
+                nfd = os.open(seg, _DIR_FLAGS | _NOLINK, dir_fd=fd)
+            except OSError as e:
+                if e.errno not in (errno.ELOOP, errno.ENOTDIR):
+                    raise
+                # Linux gives ENOTDIR for a link to a folder under O_DIRECTORY: the kind is read, never the errno
+                link = stat.S_ISLNK(os.stat(seg, dir_fd=fd, follow_symlinks=False).st_mode)
+                raise NotRun("%s: %s is %s, so nothing is written or removed through it"
+                             % (path, "/".join(done), "a symbolic link" if link else "no folder"))
+            os.close(fd)
+            fd = nfd
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _remove_file(root, path):
+    """Remove the working copy of <path> where it stands -- a symbolic link at <path> itself is removed,
+    never what it points at -- and never through a folder that is a link (_parent_fd)."""
+    fd = _parent_fd(root, path, create=False)
+    if fd is None:
+        return
+    try:
+        os.unlink(path.rsplit("/", 1)[-1], dir_fd=fd) if os.unlink in os.supports_dir_fd \
+            else os.unlink(os.path.join(root, path))
+    except FileNotFoundError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def _write_file(root, path, data, executable=None):
+    """Write <data> as the working copy of <path>, never through a symbolic link: a folder on the path
+    that is a link raises NotRun (_parent_fd), and a link at <path> itself is removed first, so the
+    file written is a new one in its place. <executable> True or False sets or clears the execute bits
+    where read is set, as git checks a file out; None leaves the mode the file had, or the default."""
+    fd = _parent_fd(root, path, create=True)
+    try:
+        name = path.rsplit("/", 1)[-1]
+        dirfd = os.open in os.supports_dir_fd and _NOLINK
+        target = name if dirfd else os.path.join(root, path)
+        kw = {"dir_fd": fd} if dirfd else {}
+        try:
+            if stat.S_ISLNK(os.stat(target, follow_symlinks=False, **kw).st_mode):
+                os.unlink(target, **kw)
+        except FileNotFoundError:
+            pass
+        wfd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | _NOLINK, 0o666, **kw)
+        with os.fdopen(wfd, "wb") as fh:
+            fh.write(data)
+            if executable is not None:
+                bits = os.fstat(fh.fileno()).st_mode & 0o7777
+                os.fchmod(fh.fileno(), bits | (bits & 0o444) >> 2 if executable else bits & ~0o111)
+    finally:
+        os.close(fd)
+
+
+def write_from(root, commit, path, executable=None):
+    """Write <path> as <commit> holds it (smudge filters applied), or remove it where the commit lacks it,
+    never through a symbolic link (_write_file, _remove_file). <executable>: _write_file's."""
     if blob(root, commit, path) is None:
-        if os.path.lexists(full):
-            os.remove(full)
+        _remove_file(root, path)
         return
     data = git(root, "cat-file", "--filters", "%s:%s" % (commit, path)).stdout
-    os.makedirs(os.path.dirname(full) or root, exist_ok=True)
-    with open(full, "wb") as fh:
-        fh.write(data)
+    _write_file(root, path, data, executable)
 
 
 SETTLED = ("block", "lines")  # the classes settle() merges; any other is one side's version whole
@@ -684,8 +778,8 @@ def settle_merge(root, tree, tip, c, conflicted):
 
 
 def write_bytes(root, path, data):
-    with open(os.path.join(root, path), "wb") as fh:
-        fh.write(data)
+    """Write <data> as the working copy of <path>, never through a symbolic link (_write_file)."""
+    _write_file(root, path, data)
 
 
 def align(root, old_tip, new_tip):
@@ -942,7 +1036,7 @@ def lift(root, branch):
         git(root, "restore", "--source=HEAD", "--staged", "--worktree", "--", ":(literal)" + p)
     for p in remove:
         mark(root, drop=[p])
-        os.remove(os.path.join(root, p))
+        _remove_file(root, p)
     mark(root, clear=True)
     return {"lifted": dirty, "unpreserved": []}
 
@@ -1665,24 +1759,39 @@ def _put_back(root, old, path, mode):
     file executable exactly where its mode is 100755 -- write_from writes the default mode, and an
     executable put back without its bit reads as the user's change. <mode> None: <old> lacks the path,
     so it is removed, and with it each folder <old> lacks that it leaves empty."""
-    full = os.path.join(root, path)
-    if mode in (None, "120000") or os.path.islink(full):  # never write through a link the tip made
-        if os.path.lexists(full):
-            os.remove(full)
+    if mode in (None, "120000"):  # never write through a link the tip made: _remove_file removes a link
+        _remove_file(root, path)
     if mode is None:
         d = os.path.dirname(path)
-        while d and blob(root, old, d) is None and os.path.isdir(os.path.join(root, d)) \
-                and not os.path.islink(os.path.join(root, d)) and not os.listdir(os.path.join(root, d)):
+        while d and blob(root, old, d) is None and _real_dir(root, d) and not os.listdir(os.path.join(root, d)):
             os.rmdir(os.path.join(root, d))
             d = os.path.dirname(d)
         return
     if mode == "120000":
-        os.makedirs(os.path.dirname(full) or root, exist_ok=True)
-        os.symlink(os.fsdecode(git(root, "cat-file", "blob", "%s:%s" % (old, path)).stdout), full)
+        fd = _parent_fd(root, path, create=True)
+        try:
+            target = os.fsdecode(git(root, "cat-file", "blob", "%s:%s" % (old, path)).stdout)
+            if os.symlink in os.supports_dir_fd:
+                os.symlink(target, path.rsplit("/", 1)[-1], dir_fd=fd)
+            else:
+                os.symlink(target, os.path.join(root, path))
+        finally:
+            os.close(fd)
         return
-    write_from(root, old, path)
-    bits = os.stat(full).st_mode
-    os.chmod(full, bits | (bits & 0o444) >> 2 if mode == "100755" else bits & ~0o111)
+    write_from(root, old, path, executable=(mode == "100755"))
+
+
+def _real_dir(root, path):
+    """True where <path> and every folder above it under <root> is a folder and none is a symbolic link."""
+    here = root
+    for seg in path.split("/"):
+        here = os.path.join(here, seg)
+        try:
+            if not stat.S_ISDIR(os.lstat(here).st_mode):
+                return False
+        except OSError:
+            return False
+    return True
 
 
 def move_branch(root, branch, old, tip, here, message=None):
@@ -5559,6 +5668,69 @@ def selftest():
 
         if can_replay:
             move_cases()
+
+        # ---- no session file is written, removed or linked through a symbolic link ---------------
+        with tempfile.TemporaryDirectory() as tmp:
+            r = Repo(os.path.join(tmp, "r"))
+            subprocess.run(["git", "init", "-q", "-b", "main", r.path], check=True, stdout=devnull)
+            r.configure()
+            r.write("dev-workflows-cost/2026-12.md", "cost\n")
+            r.commit_all("base")
+            head = r.git("rev-parse", "HEAD")
+            outside = os.path.join(tmp, "outside")
+            os.makedirs(outside)
+            victim, aimed = os.path.join(outside, "victim.md"), os.path.join(outside, "2026-12.md")
+            with open(victim, "w", encoding="utf-8") as fh:
+                fh.write("victim\n")
+            folder = os.path.join(r.path, "dev-workflows-cost")
+            shutil.rmtree(folder)
+            os.symlink(outside, folder)
+
+            def refused(fn):
+                try:
+                    fn()
+                except NotRun as e:
+                    return str(e)
+                return None
+            msg = refused(lambda: write_from(r.path, head, "dev-workflows-cost/2026-12.md"))
+            check(msg and "symbolic link" in msg and not os.path.lexists(aimed),
+                  "[link] write_from writes nothing through a folder that is a link (%r)" % msg)
+            msg = refused(lambda: write_from(r.path, head, "dev-workflows-cost/victim.md"))
+            check(msg and "symbolic link" in msg and os.path.exists(victim),
+                  "[link] write_from removes nothing through a folder that is a link (%r)" % msg)
+            msg = refused(lambda: write_bytes(r.path, "dev-workflows-cost/2026-12.md", b"x\n"))
+            check(msg and "symbolic link" in msg and not os.path.lexists(aimed),
+                  "[link] write_bytes writes nothing through a folder that is a link (%r)" % msg)
+            msg = refused(lambda: _remove_file(r.path, "dev-workflows-cost/victim.md"))
+            check(msg and os.path.exists(victim), "[link] _remove_file removes nothing through a folder that is a link (%r)" % msg)
+            msg = refused(lambda: _put_back(r.path, head, "dev-workflows-cost/2026-12.md", "120000"))
+            check(msg and not os.path.lexists(aimed), "[link] _put_back makes no link through a folder that is a link (%r)" % msg)
+            msg = refused(lambda: _put_back(r.path, head, "dev-workflows-cost/2026-12.md", "100644"))
+            check(msg and not os.path.lexists(aimed), "[link] _put_back writes nothing through a folder that is a link (%r)" % msg)
+            check(not _real_dir(r.path, "dev-workflows-cost"), "[link] _real_dir: a folder that is a link is no real folder")
+            # a link at the file's own path is replaced by the file, and what it pointed at is left as it was
+            os.remove(folder)
+            os.makedirs(folder)
+            full = os.path.join(folder, "2026-12.md")
+            os.symlink(victim, full)
+            write_from(r.path, head, "dev-workflows-cost/2026-12.md")
+            with open(victim, encoding="utf-8") as fh:
+                kept = fh.read()
+            check(not os.path.islink(full) and r.read("dev-workflows-cost/2026-12.md") == "cost\n" and kept == "victim\n",
+                  "[link] a link at the file's own path is replaced, never written through (%r)" % kept)
+            os.symlink(victim, os.path.join(folder, "gone.md"))
+            write_from(r.path, head, "dev-workflows-cost/gone.md")
+            check(not os.path.lexists(os.path.join(folder, "gone.md")) and os.path.exists(victim),
+                  "[link] removing a path that is a link removes the link, not what it points at")
+            # a missing folder is made, and the execute bits follow <executable>
+            shutil.rmtree(folder)
+            write_from(r.path, head, "dev-workflows-cost/2026-12.md", executable=True)
+            mode = os.stat(full).st_mode
+            check(r.read("dev-workflows-cost/2026-12.md") == "cost\n" and mode & 0o100,
+                  "[link] write_from makes a missing folder and sets the execute bits (%o)" % mode)
+            write_from(r.path, head, "dev-workflows-cost/2026-12.md", executable=False)
+            check(not os.stat(full).st_mode & 0o111, "[link] write_from clears the execute bits")
+            check(_real_dir(r.path, "dev-workflows-cost"), "[link] _real_dir: a real folder is one")
 
         # ---- a signal is never raised inside subprocess's wait (D46): git_bounded in a forked child whose
         # Popen is patched, so the signal lands where a handler that raised did harm, or where git_bounded

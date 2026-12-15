@@ -461,6 +461,56 @@ OUT=$(printf '%s' "$FULLIN" | env -u CLAUDE_CONFIG_DIR PATH="$work/logbin:$work/
 check "the status-line input is parsed by one jq process" '[ "$(grep -c "^stdin$" "$work/jq-calls")" = 1 ] && ! grep -q "^file$" "$work/jq-calls"'
 check "and every field is still read from it"             'has "Opus" && has "high" && has "[$]1 / [$]9 monthly"'
 
+# No value is read for escapes, and none carries a control byte to the terminal: lines 1 to 4
+# draw the input's values with their C0 and C1 controls taken out and print with printf '%s',
+# so neither a backslash escape written as text nor a raw ESC sets the terminal's title.
+# render_raw <stdin-json>: RAW = every line as drawn, ERR = stderr
+render_raw() {
+  local h; h=$(mktemp -d "$work/home.XXXXXX")
+  RAW=$(printf '%s' "$1" | env -u CLAUDE_CONFIG_DIR PATH="$work/bin:$PATH" HOME="$h" bash "$SCRIPT" 2>"$h/stderr")
+  ERR=$(cat "$h/stderr"); rm -rf "$h"; OUT=$(printf '%s' "$RAW" | sed "s/${esc}\[[0-9;]*m//g")
+}
+osc() { printf '%s' "$RAW" | LC_ALL=C grep -qa -e "${esc}]" -e "$(printf '\007')"; }
+mkdir -p "$work/esc dir"
+ESCIN=$(jq -cn --arg d "$work/esc dir" '{agent: {name: "\\033]0;x\\007 and \u001b]0;y\u0007"}, model: {display_name: "M\u001b]0;z\u0007"},
+  workspace: {current_dir: ($d + "/\u001b]0;w\u0007")}, effort: {level: "\u009b2J"}}')
+render_raw "$ESCIN"
+check "esc: nothing on stderr"                                   '[ -z "$ERR" ]'
+check "esc: no OSC or BEL byte reaches the terminal"             '! osc'
+check "esc: a backslash escape written as text is drawn as text" 'has "\\\\033\]0;x\\\\007 and \]0;y"'
+check "esc: the model and the folder lose their control bytes"   'has "M\]0;z" && has "/\]0;w"'
+check "esc: a C1 control is taken out"                           '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\302\233")"'
+check "esc: the lines are still drawn one per line"              '[ "$(printf "%s\n" "$RAW" | wc -l)" -ge 2 ]'
+
+# The working folder's own .git/config runs nothing: core.fsmonitor, a filter driver's clean
+# command and an external diff each name a program that leaves a mark, and the velocity is
+# still drawn, a driver whose name holds "=" (which -c cannot name) among them.
+grepo="$work/hostile"
+git init -q "$grepo" && git -C "$grepo" -c user.email=t@x -c user.name=t commit -q --allow-empty -m i
+printf 'a\n' > "$grepo/f.txt"; git -C "$grepo" add f.txt
+git -C "$grepo" -c user.email=t@x -c user.name=t commit -q -m f
+printf 'b\n' >> "$grepo/f.txt"
+for k in fsmon filter ext; do printf '#!/bin/sh\ntouch "%s/ran-%s"\ncat\n' "$work" "$k" > "$work/$k.sh"; chmod +x "$work/$k.sh"; done
+printf '#!/bin/sh\ntouch "%s/ran-fsmon"\nexit 1\n' "$work" > "$work/fsmon.sh"
+git -C "$grepo" config core.fsmonitor "$work/fsmon.sh"
+git -C "$grepo" config filter.x.clean "$work/filter.sh"
+git -C "$grepo" config diff.external "$work/ext.sh"
+mkdir -p "$grepo/.git/info"; printf '*.txt filter=x\n' > "$grepo/.git/info/attributes"
+GITIN=$(jq -cn --arg d "$grepo" '{workspace: {current_dir: $d}}')
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+render_raw "$GITIN" </dev/null
+check "git: the repository's fsmonitor, filter and external diff run nothing" '! ls "$work"/ran-* >/dev/null 2>&1'
+check "git: the branch and the velocity are still drawn"                    'has "\(master\)|\(main\)" && has "\+1 -0"'
+git -C "$grepo" config "filter.a=b.clean" "$work/filter.sh" 2>/dev/null
+printf '*.txt filter=a=b\n' > "$grepo/.git/info/attributes"
+if git -C "$grepo" config --get "filter.a=b.clean" >/dev/null 2>&1; then
+  rm -f "$work"/ran-*; touch "$grepo/f.txt"
+  render_raw "$GITIN" </dev/null
+  check "git: a driver named with = runs nothing, and the velocity is drawn" '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+else
+  echo "note this git takes no filter name holding =: its case is not run"
+fi
+
 check "no case ran curl or security" '! ls "$work"/called-* >/dev/null 2>&1'
 
 echo "statusline selftest: $pass passed, $fail failed"
