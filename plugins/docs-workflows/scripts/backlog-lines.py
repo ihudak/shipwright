@@ -9845,6 +9845,38 @@ def case_page_path_hidden_segment(tmp):
             {"state": "out", "page": None, "blob": None, "reason": "page"}, "a stamp's page %s" % page)
 
 
+# DOTSLASH-CONTENT-ROOT: backlog-run.md section 3's root form, each root with what the program prints, None where it
+# refuses the root -- exactly where the class test's rel-path does.
+ROOT_FORM_ROWS = (("./docs/", "docs"), ("./", "."), (".", "."), ("docs", "docs"), ("docs/", "docs"),
+                  ("docs//a/./b", "docs/a/b"), ("./docs/./guides/", "docs/guides"), ("site/docs", "site/docs"),
+                  ("../x", None), ("a/../b", None), ("/docs", None), ("-x", None), ("", None), ("docs\n", None),
+                  ("docs\u202e", None))
+
+
+def case_root_form_program(tmp):
+    """backlog-run.md section 3's root form, run from its own bytes as each backlog run's Phase 0 step 7 runs it on a
+    spaces[].content_root: it prints the root with every empty and . segment dropped, . where none is left -- ./docs/
+    as docs, ./ as ., docs//a/./b as docs/a/b -- exiting 0, and refuses, printing nothing and exiting 1, a root outside
+    the class test's rel-path, ../x among them; it admits a root exactly where the class test's rel-path does. So a
+    page path a root of ./docs/ holds, docs/x.md, opens with the root in that form and a /."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
+    _eq(sec.count("' '<content root>'"), 1, "section 3 holds one program given a content root")
+    program = sec.split("' '<content root>'", 1)[0].rsplit("python3 -I -c '", 1)[1]
+    classes = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    _true(program.isascii() and "'" not in program, "the root form is ASCII, and one single-quoted program")
+    for value, want in ROOT_FORM_ROWS:
+        ran = subprocess.run([sys.executable, "-I", "-c", program, value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        printed = (1, b"", b"") if want is None else (0, (want + "\n").encode(), b"")
+        _eq((ran.returncode, ran.stdout, ran.stderr), printed, "the root form of %r" % value)
+        rel = subprocess.run([sys.executable, "-I", "-c", classes, "rel-path", value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        _eq(rel.returncode, ran.returncode, "the root form admits %r as the class test's rel-path does" % value)
+    _true("docs/x.md".startswith(dict(ROOT_FORM_ROWS)["./docs/"] + "/"), "./docs/ holds docs/x.md in the root form")
+
+
 def case_bad_args(tmp):
     """Every argument outside its class: exit 2, the flag named, nothing read, run or written."""
     top = _repo(tmp, MINI)
@@ -20707,6 +20739,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
          case_edit_noop,
          case_edit_not_a_repository, case_edit_undo, case_bad_args, case_page_path_hidden_segment,
+         case_root_form_program,
          case_own_moves_open_draft_branch, case_own_moves_real_move, case_own_moves_no_merge_base,
          case_own_moves_merge_base_unreadable, case_own_moves_unchanged_without_flag, case_own_moves_bad_args,
          case_base_merge_commit, case_base_squash_branch_deleted, case_base_own_draft_not_moved,
