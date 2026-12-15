@@ -94,7 +94,7 @@ An updated PRD can invalidate what was built from it, so Phase 6 offers a re-run
 - **A release note exists** (`release-notes.md` in the folder) → `/docs-workflows:release-notes <KEY>` (PM), from the companion `docs-workflows` plugin.
 - **Stop here.**
 
-The spec, architecture and Epics routes gate this PRD on the specs repo's default branch, so each says what has to reach it first, worded for how this run's handoff ended; the release-note route waits on nothing this run wrote, since `/docs-workflows:release-notes` gates nothing. With more than three routes, the question carries the three most likely and names the rest in its own text, reachable by typing them.
+The spec, architecture and Epics routes gate this PRD on the specs repo's default branch, so each says what has to reach it first, worded for how this run's handoff ended; the release-note route waits on no merge, since `/docs-workflows:release-notes` gates nothing and reads the PRD from this run's own branch where your specs checkout stands there; after a handoff you declined, the run says before the list that a re-draft would read the default branch's copy of the PRD, the one before this update. With more than three routes, the question carries the three most likely and names the rest in its own text, reachable by typing them.
 
 ## See also
 
