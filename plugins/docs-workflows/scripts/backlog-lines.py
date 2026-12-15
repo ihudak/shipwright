@@ -10756,12 +10756,12 @@ def case_moved_budget_spent(tmp):
     _commit_units(top, "an unpushed draft of U-2 on the local main", ("U-1", "missing"), ("U-2", "drafted"))
     _fx(top, "switch", "-q", "w")
 
-    def counting(expire_at=None, sleep_in_listing=0):
+    def counting(expire_at=None, sleep_in_listing=0, clock=None):  # the listing advances `clock` by sleep_in_listing
         state = {"listed": False, "after": []}
 
         def git(top_, *args):
             if args[0] == "for-each-ref" and sleep_in_listing:
-                time.sleep(sleep_in_listing)
+                clock.advance(sleep_in_listing)
             r = real(top_, *args)
             if state["listed"]:
                 state["after"].append(args)
@@ -10791,9 +10791,10 @@ def case_moved_budget_spent(tmp):
                 top, "U-1", "U-2", own_moves=True)))
         _eq((code, err, len(state["after"])), (0, "", k), "the budget ended after call %d of %d" % (k, len(calls)))
     # The clock starts with the verb: a listing that takes longer than the whole budget leaves no call after it.
-    git, state = counting(sleep_in_listing=0.5)
-    code, out, err = _with("MOVED_BUDGET", 0.2, lambda: _with("_git", git, lambda: _moved(
-        top, "U-1", "U-2", own_moves=True)))
+    clock = _VirtualClock()
+    git, state = counting(sleep_in_listing=0.5, clock=clock)
+    code, out, err = _with("_clock", clock.read, lambda: _with("MOVED_BUDGET", 0.2, lambda: _with(
+        "_git", git, lambda: _moved(top, "U-1", "U-2", own_moves=True))))
     _eq((code, err, state["after"], _obj(out)["base"]["why"]), (0, "", [], {"origin/main": "git", "main": "git"}),
         "the budget spent inside the listing")
 
@@ -17516,7 +17517,8 @@ def _in_order(top, *paths):
 class _VirtualClock:
     """A clock for moved's budgets, installed as _clock, that stands still save where a case advances it: an injected
     delay advances it in place of a sleep, and a real git call takes none of its time, so that a budget is reached by
-    the delays a case injects and never by the machine's speed."""
+    the delays a case injects and never by the machine's speed. selftest() installs one, never advanced, for every
+    case; a case that times a budget installs its own over it."""
 
     def __init__(self):
         self.now = 0.0
@@ -20970,6 +20972,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
 def selftest():
     # The script's own git drops every GIT_ variable, so the user's global git configuration is kept from it by
     # pointing HOME and XDG_CONFIG_HOME at each case's empty directory; the fixtures' git sets GIT_CONFIG_NOSYSTEM too.
+    # Each case runs with _clock a _VirtualClock nothing advances, so moved's budgets -- the one reader of _clock -- are
+    # reached only by a budget of 0, a deadline a case sets past, or a clock a case installs and advances itself, never
+    # by the machine's speed; a case that times a budget installs its own clock (case_moved_records_budget_counted).
     saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
     failed = []
     try:
@@ -20979,7 +20984,7 @@ def selftest():
                 tmp = os.path.realpath(tmp)
                 os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = tmp
                 try:
-                    fn(tmp)
+                    _with("_clock", _VirtualClock().read, lambda: fn(tmp))
                     print("ok   " + name)
                 except (Exception, SystemExit) as e:  # any exception, or an argparse exit, is that case failing, and it is named
                     failed.append(name)
