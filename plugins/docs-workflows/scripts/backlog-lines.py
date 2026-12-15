@@ -2175,10 +2175,10 @@ def cmd_check(top):
 
 ABSENT, ERROR, BAD = "absent", "error", "bad"
 FILE_MODES = (b"100644", b"100755")
-# On time.monotonic()'s clock: until, MOVED_BUDGET's deadline, while moved reads after its listing; records,
-# RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs; worktrees, half RECORDS_BUDGET's
-# time from the records read's start, while it reads the other worktrees, so that the refs always have the rest. Each
-# None otherwise.
+# On _clock()'s clock, time.monotonic(): until, MOVED_BUDGET's deadline, while moved reads after its listing;
+# records, RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs; worktrees, half
+# RECORDS_BUDGET's time from the records read's start, while it reads the other worktrees, so that the refs always have
+# the rest. Each None otherwise.
 _BUDGET = {"until": None, "records": None, "worktrees": None}
 
 
@@ -2187,10 +2187,16 @@ class _Spent(Exception):
     refs, RECORDS_BUDGET, or the worktrees' half of it: no further git call is made."""
 
 
+def _clock():
+    """time.monotonic(), the one clock moved's budgets read -- MOVED_BUDGET's start, RECORDS_BUDGET's and _left()'s --
+    named once so that the --selftest can run them on a clock of its own (_VirtualClock)."""
+    return time.monotonic()
+
+
 def _left():
     """The seconds left before the nearest deadline _BUDGET sets; None where it sets none."""
     deadlines = [until for until in _BUDGET.values() if until is not None]
-    return min(deadlines) - time.monotonic() if deadlines else None
+    return min(deadlines) - _clock() if deadlines else None
 
 
 def _mgit(top, *args):
@@ -2758,7 +2764,7 @@ def _records(top, members, refs, odd, ids):
     taken = refs[:RECORDS_REFS_CAP]
     if not all(OBJECT_ID_RE.fullmatch(oid) for oid, _, _ in taken):
         raise NotRun(WHY_RECORDS)
-    start = time.monotonic()  # RECORDS_BUDGET's clock starts with the records read
+    start = _clock()  # RECORDS_BUDGET's clock starts with the records read
     by_base, ordinary, members_unread = {}, {}, []
     for name, oid in members:  # the base and the local <base>: under MOVED_BUDGET alone
         try:
@@ -2837,7 +2843,7 @@ def _records(top, members, refs, odd, ids):
 
 
 def cmd_moved(top, base, ids, own_moves=False, records=False):
-    start = time.monotonic()  # MOVED_BUDGET's clock starts with the verb
+    start = _clock()  # MOVED_BUDGET's clock starts with the verb
     _require_top(top)
     data, _ = _read_backlog(top)
     try:
@@ -12429,48 +12435,67 @@ def case_capture_export_line_pinned(tmp):
           "the line opens so, on one line")
 
 
+def _read_linear(tmp, big, small, name):
+    """_wshape of `big` and of `small`, a tenth of its size, interleaved, each read twice and the fastest of each
+    kept: (big's object, big's time, small's time). Read back to back, the two meet the same load, so their ratio
+    measures the reader and not the machine: about 10 where the reader is linear, about 100 where it is quadratic."""
+    took, tenth, got = [], [], None
+    for _ in range(2):
+        started = time.monotonic()
+        _wshape(tmp, small, name + "-tenth")
+        tenth.append(time.monotonic() - started)
+        started = time.monotonic()
+        got = _wshape(tmp, big, name)
+        took.append(time.monotonic() - started)
+    return got, min(took), min(tenth)
+
+
 def case_walk_many_keys_read_in_time(tmp):
     """The reader's cost grows with the file, never with the square of a mapping's keys: 20,000 distinct keys in a
-    block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within
-    10 seconds -- a bound loose enough for a loaded machine, where a quadratic key test takes minutes -- and the null
-    words still one key at the end of such a mapping. walk-check's test of a step's removal makes one C-speed scan of
-    the joined expect text per distinct gone name, and no Python pass over the steps per gone step: on a walkthrough
-    of nearly 1 MiB, every other step gone, each named by a label of its own that no step's expect holds, _step_moves
-    alone, the fastest of three runs, is faster than the reader's parse of the same text, timed just before it -- the
-    machine's speed cancelling out, where the quadratic scan takes several times the parse -- and the whole is read
-    and tested within the same 10 seconds, every gone step removable."""
+    block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within 30
+    times a tenth of it read beside it (_read_linear) -- a ratio a load slowing both alike leaves standing, where a
+    linear read takes about 10 times and a quadratic key test about 100 -- and the null words still one key at the end
+    of such a mapping. walk-check's test of a step's removal makes one C-speed scan of the joined expect text per
+    distinct gone name, and no Python pass over the steps per gone step: on a walkthrough of nearly 1 MiB, every other
+    step gone, each named by a label of its own that no step's expect holds, _step_moves alone, the fastest of three
+    runs, is faster than the reader's parse of the same text, timed just before it -- the machine's speed cancelling
+    out, where the quadratic scan takes several times the parse -- and the whole is read and tested within the same 30
+    times a tenth of it, every gone step removable."""
     head = "walkthrough:\n  id: W-001\n  unit: U-001\n"
-    block = "".join("  k%d: v\n" % k for k in range(20000))
-    flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(20000)) + " }\n"
-    steps = "steps:\n" + "".join("  - n: %d\n    action: wait\n    result: { outcome: differs, observed: \"  \" }\n" % k
-                                 for k in range(1, 5001))
-    for name, data, want in (("block", head + block, None), ("flow", head + flow, None),
-                             ("steps", head + steps, list(range(1, 5001))),
-                             ("null-words", head + block + "  null: a\n  Null: b\n", 20005)):
-        started = time.monotonic()
-        got = _wshape(tmp, data, name)
-        took = time.monotonic() - started
-        _true(took < 10, "%s: read in %.1f seconds, within 10" % (name, took))
+
+    def kinds(n):  # each input of n keys, n/4 steps
+        block = "".join("  k%d: v\n" % k for k in range(n))
+        flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(n)) + " }\n"
+        steps = "steps:\n" + "".join("  - n: %d\n    action: wait\n    result: { outcome: differs, observed: \"  \" }\n"
+                                     % k for k in range(1, n // 4 + 1))
+        return (("block", head + block, None), ("flow", head + flow, None),
+                ("steps", head + steps, list(range(1, n // 4 + 1))),
+                ("null-words", head + block + "  null: a\n  Null: b\n", n + 5))
+    for (name, data, want), (_, small, _) in zip(kinds(20000), kinds(2000)):
+        got, took, tenth = _read_linear(tmp, data, small, name)
+        _true(took < 30 * tenth, "%s: read in %.2f seconds, %.1f times a tenth's %.2f, within 30"
+              % (name, took, took / tenth, tenth))
         if isinstance(want, int):
             _eq(got, {"shape": "out", "line": want, "reason": "duplicate-key"}, name)
         else:
             _eq(got["shape"], "ok", name)
             if want:
                 _eq((got["steps"], got["differs_no_observed"]), (want, want), name)
-    parts, k, size = [head, "steps:\n"], 0, len(head) + 7
-    while True:
-        k += 1
-        step = ("  - n: %d\n    action: wait\n    target: {label: L%d}\n    expect: {kind: v, t: z}\n" % (k, k)
-                + ("    result: {outcome: differs}\n" if k % 2 else "    result: {outcome: blocked, gone: true}\n"))
-        if size + len(step) > WALK_CAP:
-            break
-        parts.append(step)
-        size += len(step)
-    text = "".join(parts)
-    started = time.monotonic()
-    got = _wshape(tmp, text, "gone")
-    took = time.monotonic() - started
-    _true(took < 10, "gone: read and tested in %.1f seconds, within 10" % took)
+
+    def gone(cap):  # (the walkthrough of every other step gone within cap bytes, its last step's n plus one)
+        parts, k, size = [head, "steps:\n"], 0, len(head) + 7
+        while True:
+            k += 1
+            step = ("  - n: %d\n    action: wait\n    target: {label: L%d}\n    expect: {kind: v, t: z}\n" % (k, k)
+                    + ("    result: {outcome: differs}\n" if k % 2 else "    result: {outcome: blocked, gone: true}\n"))
+            if size + len(step) > cap:
+                return "".join(parts), k
+            parts.append(step)
+            size += len(step)
+    text, k = gone(WALK_CAP)
+    got, took, tenth = _read_linear(tmp, text, gone(WALK_CAP // 10)[0], "gone")
+    _true(took < 30 * tenth, "gone: read and tested in %.2f seconds, %.1f times a tenth's %.2f, within 30"
+          % (took, took / tenth, tenth))
     _eq((got["shape"], got["retargetable"], got["gone"], got["gone_kept"]),
         ("ok", list(range(1, k)), list(range(2, k, 2)), []), "gone: every gone step removable")
     started = time.monotonic()
@@ -17235,14 +17260,51 @@ def _in_order(top, *paths):
     return [p for p in _wt_order(top) if p in paths]
 
 
-def _counting(real, expire_at=None, sleep_on=None, sleep=0):
+class _VirtualClock:
+    """A clock for moved's budgets, installed as _clock, that stands still save where a case advances it: an injected
+    delay advances it in place of a sleep, and a real git call takes none of its time, so that a budget is reached by
+    the delays a case injects and never by the machine's speed."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def read(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+def _untimed(real):
+    """A _git that makes each real call under GIT_TIMEOUT as it stood when this was made, never under the timeout
+    _mgit cut to what a budget leaves: on a _VirtualClock that cut is in the clock's seconds, which a real git call on
+    a loaded machine can outlast. A wrapper outside it still reads the cut from _CALL, as _mgit set it."""
+    limit = GIT_TIMEOUT
+
+    def git(top_, *args, **kw):
+        saved = _CALL["timeout"]
+        _CALL["timeout"] = limit
+        try:
+            return real(top_, *args, **kw)
+        finally:
+            _CALL["timeout"] = saved
+    return git
+
+
+def _unspent(thunk):
+    """thunk() under MOVED_BUDGET and RECORDS_BUDGET of 10**6 seconds each: for a leg that expects neither reached."""
+    return _with("MOVED_BUDGET", 10 ** 6, lambda: _with("RECORDS_BUDGET", 10 ** 6, thunk))
+
+
+def _counting(real, expire_at=None, sleep_on=None, sleep=0, clock=None):
     """A _git that logs each call made after moved's ref listing in state["after"], and ends the budget once the
-    `expire_at`-th of them has answered; it sleeps `sleep` seconds before a call `sleep_on(args)` picks."""
+    `expire_at`-th of them has answered; before a call `sleep_on(args)` picks, it advances `clock`, a _VirtualClock,
+    by `sleep` seconds."""
     state = {"listed": False, "after": []}
 
     def git(top_, *args):
         if sleep_on is not None and sleep_on(args):
-            time.sleep(sleep)
+            clock.advance(sleep)
         r = real(top_, *args)
         if state["listed"]:
             state["after"].append(args)
@@ -17339,17 +17401,27 @@ def case_moved_records_budget_counted(tmp):
     short by the whole counts docs/r unread, never named: a call the budget cuts short is no answer of git's. A
     worktree's path is resolved within GIT_TIMEOUT and that half: one that never resolves is unreadable, and docs/r is
     named all the same. The half is clocked from the records read's start, the bases' read within it: where that read
-    takes most of the half and the first worktree's status would take longer, the refs keep the second half."""
+    takes most of the half and the first worktree's status would take longer, the refs keep the second half. Every
+    leg runs on a _VirtualClock and an _untimed git: each delay the case injects -- a slow call, a call cut short, a
+    path that never resolves -- advances the clock by what it would take, and a real git call takes none of its time,
+    so no leg's outcome depends on the machine's speed; a leg that expects no budget reached runs under budgets of
+    10**6 seconds too."""
+    clock = _VirtualClock()
+    _with("_clock", clock.read, lambda: _with("_git", _untimed(_git), lambda: _records_budget_counted(tmp, clock)))
+
+
+def _records_budget_counted(tmp, clock):
+    """case_moved_records_budget_counted's legs, on `clock`."""
     top, b, d = _records_budget_repo(tmp)
     both = _in_order(top, b, d)
     whole = _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, refs={"U-2": [{"ref": "docs/r", "ahead": True}]},
                   examined=1, worktrees={"U-1": [b], "U-2": [d]})
-    _eq(_moved_records(top, "U-1", "U-2"), whole, "unspent")
+    _eq(_unspent(lambda: _moved_records(top, "U-1", "U-2")), whole, "unspent")
     exclude = os.path.join(top, ".git", "info", "exclude")  # b's records directory holds no tracked file (I3)
     for pattern in (".dev-workflows/records/*.yml", ".dev-workflows/records/", "records/"):
         with open(exclude, "w", encoding="utf-8") as fh:
             fh.write(pattern + "\n")
-        _eq(_moved_records(top, "U-1", "U-2"), whole, "b's record ignored by " + pattern)
+        _eq(_unspent(lambda: _moved_records(top, "U-1", "U-2")), whole, "b's record ignored by " + pattern)
     with open(exclude, "w", encoding="utf-8") as fh:
         fh.write("")
     names = [json.dumps(n) for n in ("docs/r", "wb", b, d)]  # each as a JSON string: a ref's or a path's whole name
@@ -17375,7 +17447,7 @@ def case_moved_records_budget_counted(tmp):
     _eq(calls, ["rev-parse", "symbolic-ref", "rev-parse", "for-each-ref"], "MOVED_BUDGET 0: no call after the listing")
     _true(not any(n in out for n in names), "MOVED_BUDGET 0: no ref or worktree named")
     git, state = _counting(real)
-    _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+    _unspent(lambda: _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True)))
     after = state["after"]
     asked = tuple(REC_TREE_PATH + uid + ".yml" for uid in ("U-1", "U-2"))
     for what, test in (("a base's records ls-tree", lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked),
@@ -17391,14 +17463,14 @@ def case_moved_records_budget_counted(tmp):
     for k in range(len(after)):
         git, state = _counting(real, expire_at=k)
         code, out, err = (_with("MOVED_BUDGET", 0, lambda: _with("_git", git, lambda: _moved(
-            top, "U-1", "U-2", records=True))) if k == 0 else _with("_git", git, lambda: _moved(
-                top, "U-1", "U-2", records=True)))
+            top, "U-1", "U-2", records=True))) if k == 0 else _unspent(lambda: _with("_git", git, lambda: _moved(
+                top, "U-1", "U-2", records=True))))
         _eq((code, err, len(state["after"])), (0, "", k), "the budget ended after call %d of %d" % (k, len(after)))
         _obj(out)
 
     def ending(at, what, pick=max):  # the budget ending once the last call `at` picks -- or, with min, the first
         git, state = _counting(real, expire_at=pick(i for i, c in enumerate(after) if at(c)) + 1)
-        code, out, err = _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+        code, out, err = _unspent(lambda: _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True)))
         _eq((code, err), (0, ""), what + ": exit 0")
         return out, _obj(out)
     ref, remote = (_fx(top, "rev-parse", n).strip() for n in ("docs/r", "origin/main"))
@@ -17423,12 +17495,12 @@ def case_moved_records_budget_counted(tmp):
         (["origin/main", "main"], {"origin/main": "git", "main": "git"}, {}),
         "the local main undecided: its records unread, named in records' base never")
     slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-1] == BACKLOG_PATH  # the base's status read
-    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    git, state = _counting(real, sleep_on=slow, sleep=0.5, clock=clock)
     code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
         top, "U-1", "U-2", records=True)))
     _eq((code, err, _obj(out)["records"]), (0, "", whole), "a slow status read: the records clock not yet started")
     slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked and c[3] != ref  # a base's records read
-    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    git, state = _counting(real, sleep_on=slow, sleep=0.5, clock=clock)
     code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
         top, "U-1", "U-2", records=True)))
     _eq((code, err, _obj(out)["records"]), (0, "", _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, unread=2,
@@ -17439,7 +17511,7 @@ def case_moved_records_budget_counted(tmp):
         def git(top_, *args):
             if at(top_, args):
                 limit = GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"]
-                time.sleep(min(seconds, limit))
+                clock.advance(min(seconds, limit))
                 if limit < seconds:
                     return None
             return real(top_, *args)
@@ -17461,13 +17533,13 @@ def case_moved_records_budget_counted(tmp):
     def slow_bases(top_, *args):  # the base's records read takes 0.9 s, under MOVED_BUDGET alone; then as slow_call
         if args[:2] == ("ls-tree", "-z") and args[-2:] == asked and args[3] != ref and not slept:
             slept.append(1)
-            time.sleep(0.9)
+            clock.advance(0.9)
             return real(top_, *args)
         limit = GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"]
         for at, seconds in ((top_ == both[0] and "status" in args, 5),
                             (args[:3] == ("merge-base", "--is-ancestor", ref), 0.3)):
             if at:
-                time.sleep(min(seconds, limit))
+                clock.advance(min(seconds, limit))
                 if limit < seconds:
                     return None
         return real(top_, *args)
@@ -17478,8 +17550,10 @@ def case_moved_records_budget_counted(tmp):
         "the worktrees' half is clocked from the records read's start: the refs keep the second half")
     hung = threading.Event()
 
-    def hanging(path):  # b's path never resolves, as on a mount that does not answer
-        if path == b:
+    def hanging(path):  # b's path never resolves, as on a mount that does not answer: the wait _resolve makes for it,
+        if path == b:  # GIT_TIMEOUT or what the budget leaves, passes on the clock
+            left = _left()
+            clock.advance(GIT_TIMEOUT if left is None else min(GIT_TIMEOUT, left))
             hung.wait(5)
         return os.path.realpath(path)
     try:
