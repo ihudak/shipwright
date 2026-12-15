@@ -187,8 +187,8 @@ for named, real in tops:
             ids.add(ident(look(at)))
         except OSError:
             pass
-def opened(path):  # path opened for reading without following a link, and a regular file there
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+def opened(path):  # path opened for reading without following a link or waiting on a FIFO, and a regular file there
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise OSError("src is no regular file now")
@@ -248,7 +248,7 @@ try:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with os.fdopen(opened(src), "rb") as r:  # src read without following a link a writer put there since
                 if over:  # an in-place replacement: the one file standing at dest, opened without following a link,
-                    with os.fdopen(os.open(dest, os.O_WRONLY | os.O_NOFOLLOW), "wb") as w:  # and written only where it
+                    with os.fdopen(os.open(dest, os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "wb") as w:  # and written only where it
                         st = os.fstat(w.fileno())  # is still a regular file with one link
                         if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
                             raise OSError("dest is no regular file with one link now")
@@ -290,7 +290,7 @@ hard link, which a copy would write through, on every pair; on an ordinary pair,
 anything stands, since a new copy never replaces a file — it makes `dest` where nothing stands, so a
 file put there after the check fails the pair rather than being replaced; and, on an `"in_place": true` pair, a
 `dest` outside the documentation repository, the first root, or where no regular file stands yet, or
-not `src`'s image format (`jpg` and `jpeg` one) — each failing that pair alone, a path it cannot read failing its own pair too. When it copies, it opens `src` without following a link, and reads it only where it is still a regular file; it makes an ordinary pair's `dest` exclusively, never through a link; and it opens an in-place pair's `dest` without following a link or creating it, writing it only where it is still a regular file with one link — so a link put at either path after the check fails the pair. It prints one line of JSON whatever stops it: `copied`, each
+not `src`'s image format (`jpg` and `jpeg` one) — each failing that pair alone, a path it cannot read failing its own pair too. When it copies, it opens `src` without following a link or waiting on a FIFO, and reads it only where it is still a regular file; it makes an ordinary pair's `dest` exclusively, never through a link; and it opens an in-place pair's `dest` without following a link, creating it or waiting on a FIFO, writing it only where it is still a regular file with one link — so a link or a FIFO put at either path after the check fails the pair, and never holds the run. It prints one line of JSON whatever stops it: `copied`, each
 destination written, and `failed`, each pair it could not copy, by its place in the file, with the
 reason, or the file itself where it holds no object of those three keys — name each in `notes`, and place no image
 reference for a pair that failed. Remove the directory once the call has returned, with
