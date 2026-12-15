@@ -661,3 +661,4 @@ The review's decisions list (`docs/superpowers/reviews/2026-10-26-fix-batches.md
 These stay in `docs/superpowers/to-fix.md`, which holds their detail; they are named here so a test session sees every live check in one place.
 
 - **L2** — see that a run's `resume.md` writes, and the next run reads back, the register slug beside each Security Engineer offer.
+- **LB12** — restart the container mid-run with `$XDG_STATE_HOME` (else `~/.local/state`) on a persistent mount, and see the run folder found again and the run resumed from it.
