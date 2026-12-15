@@ -69,9 +69,10 @@ clone), or a merge base's backlog unreadable -- the lifecycle order tells: missi
 published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
 which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
 its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since no shipped command moves a unit back along it, only a hand edit: the base names it in presumed, never in moved.
-One whose status there is earlier, or, its status there being in the order, whose working status is outside it, is
-untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
+since only one shipped command moves a unit back along it, and a hand edit the rest; and so is that one command's move,
+/docs-capture --discard's captured to missing, which that table holds: a unit missing in the base's backlog and
+captured in the working one. The base names either in presumed, never in moved. One whose status there is otherwise
+earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -219,11 +220,15 @@ edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog o
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
 --page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an
 empty value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set
-to another id, unset as page_path is; where --block is given, an entry with no blocked_by: line, or a blocked_by
+to another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
+which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
+given, an entry with no blocked_by: line, or a blocked_by
 holding anything but [] or an empty value; and a backlog that changed while it read it. Where the unit already holds
 the values asked for, it writes nothing -- the file keeps its bytes and its mtime -- and prints an empty changed.
 Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
-the walkthrough value where --walkthrough is given and walkthrough is unset, and the blocked_by value, by [<token>],
+the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null
+where walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is --
+and the blocked_by value, by [<token>],
 where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte;
 checks that the result reads back as that edit, in shape, each of those keys holding what was asked; and writes it
 atomically, a new file beside the backlog renamed over it. Immediately before the rename it reads the backlog again
@@ -612,7 +617,8 @@ the last pair, null where there is none; left and right each list's count. On ex
 "line": <n>|null, "reason": "<word>"|null}, as walk-new does.
 
 id-class tests --id, reading and running nothing, and prints {"unit_id": <bool>, "walkthrough": <bool>}: whether it is
-in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to.
+in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to
+-- a walkthrough id, so null, which edit's --walkthrough also takes, to clear one, answers false.
 
 nav-test tests one file as a navigation file a drafted page's entry may be placed in, by the design's F4-D3 tests, in
 order, the first that fails named, writing nothing. --file is the file, --page the new page and --root the content root
@@ -1325,6 +1331,10 @@ VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 # a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
 # holds it to BF's table.
 LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
+# BF section 3's one row back along LIFECYCLE, /docs-capture --discard's captured -> missing, as (from, to): where no
+# merge base can be read, a base holding a unit at `to` that the working backlog holds at `from` is presumed that move,
+# as a later status is presumed a forward one. --selftest holds it to BF's table.
+BACKWARD = (("captured", "missing"),)
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
 EXPORT_BYTES_CAP = 536870912  # bytes: an export that would write more is refused, over-cap
@@ -1446,7 +1456,7 @@ WHY_BASE = "--base is outside the branch class"
 WHY_STATUS = "--status is outside the status class"
 WHY_PAGE_PATH = "--page-path is outside the page-path class"
 WHY_FROM = "--from is outside the status class"
-WHY_WALKTHROUGH = ("--walkthrough is outside the unit-id class, or is a spelling YAML reads as no string, "
+WHY_WALKTHROUGH = ("--walkthrough is outside the unit-id class, or is a spelling YAML reads as no string but null, "
                    "or one near such a spelling")
 WHY_BLOCK = "--block is outside the status class"
 WHY_DIR = "<top>/.dev-workflows is not a real directory (absent, or a symbolic link)"
@@ -2352,11 +2362,13 @@ def _statuses(blob, ids):
 def _by_order(tip, own, differ):
     """The lifecycle order's answer for the ids in `differ`, where no merge base's backlog can be read (F2-D2):
     (presumed, untold) -- presumed {id: the base's status} for each id whose base status is later in LIFECYCLE than
-    its working status, or outside LIFECYCLE; untold whether any other id is left, its base status earlier."""
+    its working status, or outside LIFECYCLE, or is a BACKWARD row's `to` where its working status is that row's
+    `from`; untold whether any other id is left, its base status earlier."""
     presumed, untold = {}, False
     for uid in differ:
         theirs, ours = tip[uid], own[uid]
-        if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)):
+        if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)) or (
+                (ours, theirs) in BACKWARD):
             presumed[uid] = theirs
         else:
             untold = True
@@ -3079,6 +3091,12 @@ def _refuse(why, line=None, reason=None):
     return 3, {"refused": why, "line": line, "reason": reason}
 
 
+def _is_unset(item):
+    """Whether a key's line reads as unset: null, ~, or an empty value with no block under it."""
+    return (item.value.kind == "empty" and not item.had_child) or (
+        item.value.kind == "plain" and item.value.text in ("null", "~"))
+
+
 def _set_unset(entry, key, new, texts, absent, taken):
     """Set `key`'s value to `new` in `texts` where it is unset -- null, ~, or an empty value with no block under it --
     and leave it where it already reads as `new`. The refusal where the entry has no such line (`absent`, at the
@@ -3086,12 +3104,27 @@ def _set_unset(entry, key, new, texts, absent, taken):
     item = entry.keys.get(key)
     if item is None:
         return _refuse(absent, entry.first)
-    unset = (item.value.kind == "empty" and not item.had_child) or (
-        item.value.kind == "plain" and item.value.text in ("null", "~"))
+    unset = _is_unset(item)
     if unset:
         texts[item.line - 1] = _replace(texts[item.line - 1], item.value, new)
     elif item.had_child or _scalar_text(item.value) != new:
         return _refuse(taken, item.line)
+    return None
+
+
+def _clear(entry, key, texts, absent, taken):
+    """Write null over `key`'s value in `texts` where it holds a scalar this reader reads as text, and leave it where it
+    is already unset. The refusal where the entry has no such line (`absent`, at the entry's first line) or the line
+    holds a block, or a value this reader cannot read as text (`taken`, at its line); None otherwise. edit's
+    --walkthrough null: /docs-capture --discard's move back, captured to missing."""
+    item = entry.keys.get(key)
+    if item is None:
+        return _refuse(absent, entry.first)
+    if _is_unset(item):
+        return None
+    if item.had_child or _scalar_text(item.value) is None:
+        return _refuse(taken, item.line)
+    texts[item.line - 1] = _replace(texts[item.line - 1], item.value, "null")
     return None
 
 
@@ -3118,7 +3151,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         if refused is not None:
             return refused
     if walkthrough is not None:
-        refused = _set_unset(entry, "walkthrough", walkthrough, texts, "no-walkthrough", "walkthrough-set")
+        refused = (_clear(entry, "walkthrough", texts, "no-walkthrough", "walkthrough-set") if walkthrough == "null"
+                   else _set_unset(entry, "walkthrough", walkthrough, texts, "no-walkthrough", "walkthrough-set"))
         if refused is not None:
             return refused
     if block is not None:
@@ -3144,7 +3178,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
     if (len(back) != 1 or (back[0].first, back[0].last) != (entry.first, entry.last)
             or keys["status"].value.text != status
             or (page_path is not None and _scalar_text(keys["page_path"].value) != page_path)
-            or (walkthrough is not None and _scalar_text(keys["walkthrough"].value) != walkthrough)
+            or (walkthrough is not None and (not _is_unset(keys["walkthrough"]) if walkthrough == "null"
+                                             else _scalar_text(keys["walkthrough"].value) != walkthrough))
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
             or not all(entry.first <= k <= entry.last for k in changed)):
@@ -8670,7 +8705,8 @@ def _args(argv):
                   (_status(a.status), WHY_STATUS),
                   (a.page_path is None or _page_path(a.page_path), WHY_PAGE_PATH),
                   (a.from_status is None or _status(a.from_status), WHY_FROM),
-                  (a.walkthrough is None or _walkthrough(a.walkthrough), WHY_WALKTHROUGH),
+                  (a.walkthrough is None or a.walkthrough == "null" or _walkthrough(a.walkthrough),
+                   WHY_WALKTHROUGH),
                   (a.block is None or _status(a.block), WHY_BLOCK)]
     elif a.verb == "align":  # --right, and exactly one of --left and --left-record; --id with --left alone, once
         if a.right is None or (a.left is None) == (a.left_record is None) or (
@@ -10460,8 +10496,10 @@ def _orphan_w(tmp, base_pairs, work_pairs, name="top"):
 def case_moved_lifecycle_order_pinned(tmp):
     """BF section 3's table, read from the reference itself. LIFECYCLE, the order moved reads a base's status by where
     no merge base can be read, is BF's six statuses less stale, in BF's order; the table names those six and no
-    other; and every row whose From and To both lie in the order goes forward in it. So a backward edge between the
-    five, or a status BF adds, fails here first -- which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
+    other; and every row whose From and To both lie in the order goes forward in it, save BACKWARD's, each of which
+    the table holds -- /docs-capture --discard's captured -> missing, which moved presumes as it presumes a forward
+    move (moved_presumed_discard). So another backward edge between the five, or a status BF adds, fails here first --
+    which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
     with open(BF_PATH, encoding="utf-8") as fh:
         text = fh.read()
     sec = text[text.index("\n## 3. The unit status lifecycle\n"):text.index("\n## 4. ")]
@@ -10481,8 +10519,9 @@ def case_moved_lifecycle_order_pinned(tmp):
     for want in (("missing", "captured"), ("missing", "drafted"), ("captured", "drafted"), ("captured", "published"),
                  ("drafted", "verified"), ("verified", "published"), ("missing", "published")):
         _true(want in inner, "BF's table holds %s -> %s" % want)
-    _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a)], [],
-        "every row between the five goes forward in the order")
+    _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a) and (a, b) not in BACKWARD], [],
+        "every row between the five goes forward in the order, save BACKWARD's")
+    _eq([e for e in BACKWARD if e not in inner], [], "BF's table holds each row BACKWARD names")
 
 
 def case_moved_presumed_shallow(tmp):
@@ -10542,6 +10581,22 @@ def case_moved_presumed_order_untold(tmp):
     _eq(got["base"], _base_member(unreadable=["main"], presumed={"U-1": [{"base": "main", "status": "drafted"}]},
                                   why={"main": "merge-base"}), "one presumed, one untold")
     _eq((got["moved"], got["unreadable"]), ({}, ["main"]), "one presumed, one untold")
+
+
+def case_moved_presumed_discard(tmp):
+    """CAPTURE-STALE: /docs-capture --discard's captured -> missing, BF section 3's one row back along the order, is
+    presumed where no merge base can be read: a base holding missing where w holds captured names the unit in presumed,
+    with missing, its why merge-base, and in no moved; and it is the one: a base holding missing where w holds drafted
+    stays untold (moved_presumed_order_untold), as does a base holding captured where w holds drafted."""
+    top = _orphan_w(tmp, [("U-1", "missing")], [("U-1", "captured")], "discarded")
+    got = _moved_all(top, "U-1")
+    _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": "missing"}]},
+                                  why={"main": "merge-base"}), "missing over captured")
+    _eq((got["moved"], got["unreadable"]), ({}, []), "missing over captured")
+    top = _orphan_w(tmp, [("U-1", "captured")], [("U-1", "drafted")], "captured-drafted")
+    got = _moved_all(top, "U-1")
+    _eq((got["moved"], got["unreadable"], got["base"]),
+        ({}, ["main"], _base_member(unreadable=["main"], why={"main": "merge-base"})), "captured over drafted")
 
 
 def case_moved_why_causes(tmp):
@@ -10938,6 +10993,44 @@ def case_edit_walkthrough_same(tmp):
     _eq((_get(top), _stat(top)), (data.encode("utf-8"), before), "plain, nothing written")
 
 
+def case_edit_walkthrough_cleared(tmp):
+    """CAPTURE-STALE: --walkthrough null, /docs-capture --discard's move back. --from captured --status missing writes
+    null over the walkthrough's id, plain or quoted, its comment and a CRLF ending kept, and the status; a walkthrough
+    already unset is left as it is, the status alone changing; one holding a block, or a value this reader cannot read
+    as text, is refused, walkthrough-set, its line; an entry with no walkthrough line, no-walkthrough; and a unit
+    another writer moved, status-differs, before any of them. Each refusal writes nothing."""
+    captured = MINI_W.replace("status: missing", "status: captured")
+    for name, line, eol in (("plain", "    walkthrough: U-001\n", "\n"), ("quoted", "    walkthrough: 'U-001'\n", "\n"),
+                            ("commented", "    walkthrough: U-001   # the capture\n", "\n"),
+                            ("crlf", "    walkthrough: U-001\n", "\r\n")):
+        data = captured.replace(WALK8, line).replace("\n", eol)
+        top = _repo(tmp, data, name)
+        code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
+        _eq((code, err), (0, ""), name)
+        _eq(_obj(out), {"first": 3, "last": 9, "changed": [6, 8]}, name)
+        want = line.replace("'U-001'", "null").replace("U-001", "null")
+        _eq(_get(top), MINI_W.replace(WALK8, want).replace("\n", eol).encode("utf-8"), name)
+    for name, line in (("null", WALK8), ("tilde", "    walkthrough: ~\n"), ("empty", "    walkthrough:\n")):
+        data = captured.replace(WALK8, line)
+        top = _repo(tmp, data, "unset-" + name)
+        code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
+        _eq((code, err, _obj(out)), (0, "", {"first": 3, "last": 9, "changed": [6]}), "unset " + name)
+        _eq(_get(top), data.replace("status: captured", "status: missing").encode("utf-8"), "unset " + name)
+    for name, lines in (("child", "    walkthrough:\n      id: U-001\n"), ("escaped", "    walkthrough: \"U-\\x30\"\n")):
+        data = captured.replace(WALK8, lines)
+        top = _repo(tmp, data, name)
+        _edit_refused(top, data, {"refused": "walkthrough-set", "line": 8, "reason": None}, "U-001", "missing",
+                      frm="captured", walkthrough="null")
+    data = MINI.replace("status: missing", "status: captured")
+    top = _repo(tmp, data, "no-key")
+    _edit_refused(top, data, {"refused": "no-walkthrough", "line": 3, "reason": None}, "U-001", "missing",
+                  frm="captured", walkthrough="null")
+    data = captured.replace("status: captured", "status: drafted").replace(WALK8, "    walkthrough: U-001\n")
+    top = _repo(tmp, data, "moved")
+    _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "missing",
+                  frm="captured", walkthrough="null")
+
+
 def case_edit_no_walkthrough_key(tmp):
     top = _repo(tmp, MINI)
     _edit_refused(top, MINI, {"refused": "no-walkthrough", "line": 3, "reason": None}, "U-001", "drafted",
@@ -11024,7 +11117,8 @@ STRING_IDS = ("U-001", "W-9", "1-2", "inf", "nan", "x1e3", "0x", "0b2", "1_000e3
 
 def case_edit_new_flags_bad_args(tmp):
     """Each new flag outside its class, given twice or as --flag=value: exit 2, nothing read, run or written. A
-    --walkthrough YAML reads as no string is outside its class; one near such a form passes."""
+    --walkthrough YAML reads as no string is outside its class, but null, which clears the walkthrough
+    (edit_walkthrough_cleared); one near such a form passes."""
     top = _repo(tmp, MINI)
     before = _stat(top)
     edit = ["edit", "--repo", top, "--id", "U-001", "--status", "drafted"]
@@ -11035,11 +11129,11 @@ def case_edit_new_flags_bad_args(tmp):
                        (["--walkthrough", "U-001", "--walkthrough", "U-001"], WHY_USAGE),
                        (["--block", "x", "--block", "x"], WHY_USAGE), (["--block=x"], WHY_USAGE),
                        (["--from"], WHY_USAGE)) + tuple((["--walkthrough", v], WHY_WALKTHROUGH)
-                                                        for v in NON_STRING_IDS):
+                                                        for v in NON_STRING_IDS if v != "null"):
         code, out, err = _call(edit + extra)
         _refused(code, out, err, why)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
-    for v in STRING_IDS:
+    for v in STRING_IDS + ("null",):
         _eq(_args(edit + ["--walkthrough", v])[1][5], v, "%r passes" % v)
     for flag in ("--from", "--walkthrough", "--block"):  # edit's flags, unknown to moved
         code, out, err = _call(["moved", "--repo", top, "--base", "main", "--id", "U-001", flag, "x"])
@@ -12452,7 +12546,8 @@ def case_walk_counts(tmp):
 def case_id_class_matches_walkthrough_flag(tmp):
     """id-class answers, reading and running nothing, whether a value is in the unit-id class and in edit's
     --walkthrough class, and its walkthrough answer is the one edit's argument test gives for each value: every form
-    YAML reads as no string refused, every string near one taken."""
+    YAML reads as no string refused, every string near one taken -- save null, which edit takes to clear a
+    walkthrough (edit_walkthrough_cleared) and which names none, so id-class answers false for it."""
     top = _repo(tmp, MINI)
     for v in NON_STRING_IDS + STRING_IDS + ("../x", "x y", "", "U-001\n"):
         code, out, err = _call(["id-class", "--id", v])
@@ -12460,7 +12555,7 @@ def case_id_class_matches_walkthrough_flag(tmp):
         _eq(_obj(out), {"unit_id": _unit_id(v), "walkthrough": v in STRING_IDS}, repr(v))
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % v)
         code, out, err = _edit(top, "U-001", "missing", walkthrough=v)
-        _eq(code == 2 and err == "backlog-lines: not run (%s)\n" % WHY_WALKTHROUGH, v not in STRING_IDS,
+        _eq(code == 2 and err == "backlog-lines: not run (%s)\n" % WHY_WALKTHROUGH, v not in STRING_IDS + ("null",),
             "%r: edit --walkthrough agrees" % v)
 
 
@@ -21015,7 +21110,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_units_twice_out, case_units_flow_out, case_units_empty_ok, case_under_indent_out, case_id_quoted_out,
          case_duplicate_id, case_symlink_refused, case_not_regular_refused,
          case_moved_lifecycle_order_pinned, case_moved_presumed_shallow, case_moved_presumed_orphan,
-         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_why_causes,
+         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_presumed_discard,
+         case_moved_why_causes,
          case_moved_base_read_to_shape_cap, case_moved_dropped_after_force_push, case_moved_dropped_needs_reflog,
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
@@ -21035,7 +21131,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
