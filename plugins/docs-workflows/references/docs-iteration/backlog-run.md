@@ -68,14 +68,16 @@ else:
 sys.exit(0 if ok else 1)' '<class>' '<value>'
 ```
 
-**The root form** of a content root is the form a backlog run takes it in, and every test and command after the read compares it in: relative to `<top>`, every empty and `.` segment dropped — `.` where none is left — the form `/docs-workflows:docs-write` Phase 2 step 3 writes a path in. So `./docs/` is `docs`, `docs//guides/./` is `docs/guides`, and `./` is `.`, the whole repository; a profile may spell a root either way, and a run reads it the same. Each command's Phase 0 step 7 runs this program on each `spaces[].content_root`, before the containment test and before any page-path test. It takes the root as one single-quoted argument, once the value is checked, as text, for a `'`, as the class test takes one, and prints the root in the root form, exiting 0, where the root passes the class test's `rel-path`; where it does not, it prints nothing and exits 1. Any other exit, or an exit 0 that prints no line, means the root is not one:
+**The root form** of a content root is the form a backlog run takes it in, and every test and command after the read compares it in: relative to `<top>`, every empty and `.` segment dropped — `.` where none is left — the form `/docs-workflows:docs-write` Phase 2 step 3 writes a path in. So `./docs/` is `docs`, `docs//guides/./` is `docs/guides`, and `./` is `.`, the whole repository; a profile may spell a root either way, and a run reads it the same. Each command's Phase 0 step 7 runs this program on each `spaces[].content_root`, before the containment test and before any page-path test. It takes the root as one single-quoted argument, once the value is checked, as text, for a `'`, as the class test takes one, and prints the root in the root form, exiting 0, where the root passes the class test's `rel-path` and its form does not open with `-`, so that the form is in `rel-path` too — `./-x` passes the class test and is refused here, since `-x` would read as an option; otherwise it prints nothing and exits 1. Any other exit, or an exit 0 that prints no line, means the root is not one:
 
 ```bash
 python3 -I -c 'import re, sys
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
 v = sys.argv[1]
 if v == "" or v[0] in "/-" or ".." in v.split("/") or re.search(X, v) is not None: sys.exit(1)
-print("/".join(s for s in v.split("/") if s not in ("", ".")) or ".")' '<content root>'
+r = "/".join(s for s in v.split("/") if s not in ("", ".")) or "."
+if r.startswith("-"): sys.exit(1)
+print(r)' '<content root>'
 ```
 
 **The containment test** prints `equal`, `inside` or `outside` for `<path>`'s resolved path against `<root>`'s, and exits 2, printing nothing, where either is empty — an empty path resolves to the working directory, so it is no answer:
