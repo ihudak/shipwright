@@ -20,7 +20,7 @@ paths:
 
 Loaded when a git reference (`workflows-core:specs-repo-git`, `workflows-core:phase-handoff`, `workflows-core:read-only-repos`, `workflows-core:grounding-format`, `dev-workflows:code-handoff`), `scripts/session-branch.py`, `scripts/specs-git.py` — whose `redact-url` is the one redaction rule every value of origin's URL the family prints whole, writes, records or commits takes, as `workflows-core:session-hygiene` §7 bounds it — or one of its three modules (each script's docstring says what it implements), the `specs-git` skill that runs it, or any command, reference or agent file of any plugin is read: every command that writes into `$SPECS_PATH` runs `specs-preflight` and `commit-artifacts` (`CLAUDE.md` § Hard constraints), and the references and agents those commands load invoke the same entry points or emit and consume `prep`, so these rules bind an edit to any of them. Split out of `.claude/rules/workflows-core.md` to keep that file under 20,000 characters; repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out for the same budget: `workflows-core-git-2.md` (the specs-repo git invariants), `workflows-core-read-only.md` and `workflows-core-handoff.md`, each sharing this file's `paths:`, and the end-of-run tail, `workflows-core-tail.md` with `workflows-core-tail-calls.md`, whose own `paths:` say when they load.
+Split out for the same budget: `workflows-core-git-2.md` (the specs-repo git invariants), `workflows-core-read-only.md` and `workflows-core-handoff.md`, each sharing this file's `paths:`, and the end-of-run tail, `workflows-core-tail.md`, whose own `paths:` say when it loads.
 
 ## Authorities
 
