@@ -14442,6 +14442,46 @@ def case_walk_attest_append(tmp):
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (args,))
 
 
+def case_walk_attested_reads_back(tmp):
+    """_attested, the read-back walk-new and walk-attest make of the attestation entries they are about to write,
+    catches each key written wrong: with _att_lines wrapped to write one key of each entry wrong -- its line one off,
+    another class of ATTEST_CLASSES, or its claim or its why with one character changed, the walkthrough still in
+    shape -- walk-new and walk-attest each exit 2, WHY_INTERNAL, nothing written: walk-new makes no walkthrough, and
+    walk-attest leaves the walkthrough's bytes as they were. Unwrapped, each writes."""
+    real = _att_lines
+
+    def one_off(v):  # the text with its last character changed
+        return v[:-1] + ("y" if v[-1] == "x" else "x")
+    wrong = {"line": lambda v: v + 1, "class": lambda v: ATTEST_CLASSES[(ATTEST_CLASSES.index(v) + 1) % 3],
+             "claim": one_off, "why": one_off}
+    spec = dict(STEPLESS_SPEC)
+    for key, change in sorted(wrong.items()):
+        def writing(n, entry, dash, col, eol, change=change, key=key):
+            return real(n, dict(entry, **{key: change(entry[key])}), dash, col, eol)
+        new = os.path.join(tmp, "new-" + key)
+        os.makedirs(os.path.join(new, BACKLOG_DIR))
+        refused = (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL)
+        code, out, err = _with("_att_lines", writing, lambda: _wnew(new, tmp, spec, "new-" + key, wid="U-003"))
+        _eq((code, out, err), refused, "walk-new, %s written wrong: exit 2" % key)
+        _eq(_IO["writes"], 0, "walk-new, %s written wrong: nothing written" % key)
+        _true(not os.path.lexists(_wpath(new, "U-003")), "walk-new, %s written wrong: no walkthrough" % key)
+        top = os.path.join(tmp, "attest-" + key)
+        _wput(top, _ec_example())
+        before = _wget(top)
+        code, out, err = _with("_att_lines", writing, lambda: _attest(top, tmp, STEPLESS_SPEC["attestations"],
+                                                                      "attest-%s.json" % key))
+        _eq((code, out, err), refused, "walk-attest, %s written wrong: exit 2" % key)
+        _eq((_IO["writes"], _wget(top)), (0, before), "walk-attest, %s written wrong: the bytes unchanged" % key)
+    new = os.path.join(tmp, "new")
+    os.makedirs(os.path.join(new, BACKLOG_DIR))
+    code, out, err = _wnew(new, tmp, spec, "new", wid="U-003")
+    _eq((code, err), (0, ""), "walk-new, unwrapped, writes")
+    top = os.path.join(tmp, "attest")
+    _wput(top, _ec_example())
+    code, out, err = _attest(top, tmp, STEPLESS_SPEC["attestations"])
+    _eq((code, err), (0, ""), "walk-attest, unwrapped, writes")
+
+
 def case_walk_attest_never_rewrites(tmp):
     """An append never rewrites or renumbers an entry: each entry that stands -- quoted otherwise than walk-attest
     writes, answered in flow form or in block form, a comment among its lines -- and every line before the block and
@@ -20666,8 +20706,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_walk_check_gone_word_edge, case_walk_invisible_text, case_walk_check_renamed_untargetable,
          case_record_older_format_characters, case_blank_text_copies_pinned, case_walk_remove_step, case_walk_restore_blob_guard,
          case_walk_check_renamed_gone, case_walk_check_record_refuses_rename, case_walk_rename_name_text,
-         case_walk_attest_append, case_walk_attest_never_rewrites, case_walk_attest_prune,
-         case_walk_record_attestation, case_walk_record_attestation_refused, case_walk_stamp_clears_attestations,
+         case_walk_attest_append, case_walk_attested_reads_back, case_walk_attest_never_rewrites,
+         case_walk_attest_prune, case_walk_record_attestation, case_walk_record_attestation_refused,
+         case_walk_stamp_clears_attestations,
          case_walk_new_no_step, case_walk_new_no_step_refused, case_walk_append_onto_no_step,
          case_walk_check_attestations, case_walk_attestations_shape_pinned,
          case_walk_new_captures, case_walk_new_captures_refused, case_walk_check_image_outside_class,
