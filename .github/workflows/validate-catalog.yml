@@ -323,8 +323,9 @@ jobs:
         # it from fetching, and with curl and security stubbed on PATH, so no case reads a
         # credential or reaches the network even where the throttle regressed. The identity line
         # drawn above them fails silently too: a record sourced rather than read, a stale profile
-        # shown under an API key, and an escape reaching the terminal through printf '%b'. The
-        # tests live outside the plugin.
+        # shown under an API key, and an escape reaching the terminal. Below them, a git call in the
+        # working folder must run no program that folder's own .git/config names, and no input
+        # value may reach bash's arithmetic. The tests live outside the plugin.
         run: bash scripts/selftests/statusline_selftest.sh
 
       - name: Self-test the status line refresh hook
