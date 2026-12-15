@@ -8,7 +8,7 @@ paths:
 
 Loaded when a file under `scripts/` or `.github/` is read. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`), `gates-branch-check.md` (its `check-branch-check`) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
+Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`, its `check-branch-check` included) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
 
 **A gate widening or a scope change is measured before it is taken, and one that would fire only on correct content is refused.** Each refused widening below, and in `.claude/rules/gates-2.md`, records that result; do not re-propose one without new evidence.
 
