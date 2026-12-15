@@ -14222,7 +14222,7 @@ def case_blank_text_copies_pinned(tmp):
             pos = at + 1
     space = {"unicodedata": unicodedata}
     exec(BLANK_TEXT_DEF, space)
-    for text in ("", " \t", "​", "⁠﻿", "­ ", "‮", "\U000e0001", "a", "a​", " x "):
+    for text in ("", " \t", "\u200b", "\u2060\ufeff", "\u00ad ", "\u202e", "\U000e0001", "a", "a\u200b", " x "):
         _eq(space["blank_text"](text), _blank(text), "blank_text is _blank on %r" % text)
 
 
