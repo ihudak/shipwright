@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.11] — 2026-12-15
+
+`threat-modeler` is dispatched again. **What changes for you.** `/create-ard`'s threat model proposes candidate threats where, until now, every dispatch of its agent was refused with `would be spawned with zero tools — refusing … not available to subagents [CronList, ListAgents]` and the run went on proposing none: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
+
+### Fixed
+
+- **`agents/threat-modeler.md`** declares `tools: ["Glob"]`, a tool a background subagent holds that opens no file, makes no request and executes nothing, in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
+- **`references/create-ard-threat-model.md`** dispatches it once, with no `run_in_background: false` and no sentence saying a background dispatch is refused.
+- **`docs/reference/agents.md`** names its tool as `Glob (never called)`.
+
 ## [3.99.10] — 2026-12-13
 
 Two pages say which commands read an ARD and where a code defect's fix goes. **What changes for you.** Nothing a run does: the `/create-ard` page counts nine commands that read an ARD through `ard-resolution`, adding `/update-spec`, which it left out, and naming `/dev-workflows:fix` last, with what its review does with the ARD; and the workflow page says `/dev-workflows:fix` fixes a defect `/dev-workflows:conformance` or the security scan queues on a delivered unit, since `/conformance` names `/dev-workflows:implement` for an Epic not built yet.

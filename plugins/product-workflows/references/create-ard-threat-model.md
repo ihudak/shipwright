@@ -52,9 +52,9 @@
    - **Inherited threats:** on an Epic-level run where `<prd_dir>/threat-model.md` exists, one item per live threat of it — `[[<PRD>]] [TH#N] <title> — Where: <…>`.
    - **Cap:** `25`.
 
-   Dispatch it once, in the foreground — `run_in_background: false`: neither tool its frontmatter lists is granted to a background subagent, so a background dispatch is refused. The `> ` markers below quote the brief and are not part of it:
+   Dispatch it once. The `> ` markers below quote the brief and are not part of it:
 
-   → Agent (subagent_type: "product-workflows:threat-modeler", model: `<threat_modeler_model — §2 Opus chain, equal to threat-modeler's frontmatter pin; under §10, run_flags.enforced_model>`, run_in_background: false):  # recorded in model_routing as threat_modeler_model at the command's Phase 1.5, frontmatter-pinned, no override added unless §10 enforces a model
+   → Agent (subagent_type: "product-workflows:threat-modeler", model: `<threat_modeler_model — §2 Opus chain, equal to threat-modeler's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as threat_modeler_model at the command's Phase 1.5, frontmatter-pinned, no override added unless §10 enforces a model
      > "Propose threats for this architecture.
      >
      > Scope: [prd | epic]

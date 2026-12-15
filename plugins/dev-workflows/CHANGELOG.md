@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.4] — 2026-12-15
+
+`design-threat-modeler` is dispatched again. **What changes for you.** `/design`'s threat review proposes an answer to each deferred threat where, until now, every dispatch of its agent was refused with `would be spawned with zero tools — refusing … not available to subagents [CronList, ListAgents]` and the walk put each threat with no proposal: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
+
+### Fixed
+
+- **`agents/design-threat-modeler.md`** declares `tools: ["Glob"]`, a tool a background subagent holds that opens no file, makes no request and executes nothing, in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
+- **`commands/design.md`**'s *Threat review* step dispatches it once, with no `run_in_background: false` and no sentence saying a background dispatch is refused.
+- **`docs/commands/design.md`** and **`docs/reference/agents.md`** drop *in the foreground* and name its tool as `Glob (never called)`.
+
 ## [4.73.3] — 2026-12-13
 
 `conformance-format` §6 names one more field the follow-up read-back reads. **What changes for you.** Nothing a run does: `/dev-workflows:fix` and `/dev-workflows:implement` already read it.
