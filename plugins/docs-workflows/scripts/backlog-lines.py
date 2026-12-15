@@ -11042,6 +11042,28 @@ def case_edit_walkthrough_cleared(tmp):
                   frm="captured", walkthrough="null")
 
 
+def case_edit_readback_pinned(tmp):
+    """edit's read-back of what it is about to write catches a walkthrough value written wrong: with _replace wrapped
+    so that the walkthrough line takes U-002 in place of null -- --walkthrough null, /docs-capture --discard's move
+    back -- or in place of the id asked for, edit exits 2, WHY_INTERNAL, the backlog's bytes, inode and mtime as they
+    were. Unwrapped, each writes (edit_walkthrough_cleared, edit_walkthrough_unset)."""
+    real = _replace
+
+    def wrong(line, value, new):
+        return real(line, value, "U-002" if new in ("null", "U-001") else new)
+    refused = (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL)
+    for name, data, status, frm, walkthrough in (
+            ("clear", MINI_W.replace("status: missing", "status: captured").replace(WALK8, "    walkthrough: U-001\n"),
+             "missing", "captured", "null"),
+            ("set", MINI_W, "captured", "missing", "U-001")):
+        top = _repo(tmp, data, name)
+        before = _stat(top)
+        got = _with("_replace", wrong, lambda: _edit(top, "U-001", status, frm=frm, walkthrough=walkthrough))
+        _eq(got, refused, "--walkthrough %s written wrong: exit 2" % walkthrough)
+        _eq((_IO["writes"], _get(top), _stat(top)), (0, data.encode("utf-8"), before),
+            "--walkthrough %s written wrong: nothing written" % walkthrough)
+
+
 def case_edit_no_walkthrough_key(tmp):
     top = _repo(tmp, MINI)
     _edit_refused(top, MINI, {"refused": "no-walkthrough", "line": 3, "reason": None}, "U-001", "drafted",
@@ -21144,7 +21166,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_readback_pinned,
+         case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
