@@ -782,7 +782,7 @@ print(total)
 
 ## docs-backlog
 
-The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md`, moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening.
+The reasons behind four invariants of `.claude/rules/docs-workflows-backlog.md` — the last of them, `/docs-verify`'s move, in `.claude/rules/docs-workflows-backlog-2.md` since 2026-12-15 — moved here on 2026-11-28 (DOC-D-G1 batch 4) to keep that file under its 20,000-character warning. Each rule stays in the rules file; only its reason moved, under a heading of its own that its bullet's `why` link names, opening with a short form of the bullet's opening.
 
 ### docs-backlog-shapes
 

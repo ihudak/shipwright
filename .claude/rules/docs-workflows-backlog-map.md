@@ -8,7 +8,7 @@ paths:
 
 # docs-workflows — the docs backlog's workflow map, and `/docs-capture`'s invariant
 
-Loaded with `.claude/rules/docs-workflows.md` and `.claude/rules/docs-workflows-backlog.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows-backlog.md` to keep that file under 20,000 characters, as `/docs-capture`'s invariant, under *Invariants* below, was moved out of it; the backlog's other invariants are there.
+Loaded with `.claude/rules/docs-workflows.md` and `.claude/rules/docs-workflows-backlog.md`, whose `paths:` it shares. Split out of `.claude/rules/docs-workflows-backlog.md` to keep that file under 20,000 characters, as `/docs-capture`'s invariant, under *Invariants* below, was moved out of it; the backlog's other invariants are there and in `.claude/rules/docs-workflows-backlog-2.md`.
 
 ## Workflow map
 

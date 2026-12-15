@@ -1,0 +1,15 @@
+---
+paths:
+  - "plugins/docs-workflows/**"
+  - "plugins/product-workflows/commands/epics.md"
+  - "plugins/product-workflows/agents/epic-*.md"
+  - "plugins/product-workflows/docs/commands/epics.md"
+---
+
+# docs-workflows — the docs backlog: `/docs-verify`'s move
+
+Loaded with `.claude/rules/docs-workflows-backlog.md`, whose `paths:` it shares and which it continues: its invariant on `/docs-verify`'s move, split out to keep that file under 20,000 characters.
+
+## Invariants
+
+- **`/docs-verify` moves a unit in the one commit that holds its resolved page.** It writes the move — `status: verified`, from `drafted`, through `backlog-lines.py edit --from drafted --status verified` — at its Phase 10, once every claim on the page is resolved, observed or attested, the answers applied and the page through its style, build and review gates, and commits the page and `.dev-workflows/docs-backlog.yml` — with a user unit's images and changed walkthrough, its steps retargeted or removed only on the walker's answers in that walk, and each attestation entry that states no claim the run maps pruned — together in one `verify` commit (`finish-and-handoff.md` §6.3); it never writes `unit:`, which the page has carried since its drafting. **The page-level marker leaves only by this command's own marker program**, in `remove` mode, at its Phase 6, once `doc-writer` has applied the answers and before any gate; Phase 10 runs it again in `check` mode, with the frontmatter program, and either failing ends the unit. Neither `doc-writer` nor `doc-fixer` removes it — `unit-brief.md` §3.4 and `doc-fixer`'s dispatch text say so — and a unit that ends after Phase 6 has its page restored from its copy (§6.4) — or, where that cannot be done, a symbolic link at its path or on it, or something there that is no regular file, among the causes, left as it stands, or kept but not restored, and reported as not verified. **`--from` refuses an entry another writer moved meanwhile** (`status-differs`), a unit-level end with the backlog as it was. A unit whose claims do not resolve does not move: `blocked_by: [claims-unresolved]` is written by `edit --from drafted --status drafted --block claims-unresolved` (`backlog-format.md` §4), its `record` commit holding the backlog alone — save a walk with an attestation answered *Can't tell*, every `record` commit of which holds the walkthrough and the backlog. A walk ending without the move takes no token, save an attestation answered *Can't tell*: its `record` commit holds the walkthrough — at a prepare's own end, its `prepare` commit, the walkthrough stamped and holding no result — and the backlog only where that commit's edit wrote the unit's `walkthrough:`, or, after such an answer, its `blocked_by`; **a commit takes the backlog only where its own edit printed a non-empty `changed`** (`finish-and-handoff.md` §6.3), a change it did not make being reported as outside the run, never committed. An edit that removes the marker anywhere else, commits the move apart from the page, or drops `--from` breaks this. ([why](../../docs/maintainers/rationale.md#docs-backlog-verify))
