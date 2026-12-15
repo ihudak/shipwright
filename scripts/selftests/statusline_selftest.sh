@@ -481,6 +481,20 @@ check "esc: a backslash escape written as text is drawn as text" 'has "\\\\033\]
 check "esc: the model and the folder lose their control bytes"   'has "M\]0;z" && has "/\]0;w"'
 check "esc: a C1 control is taken out"                           '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\302\233")"'
 check "esc: the lines are still drawn one per line"              '[ "$(printf "%s\n" "$RAW" | wc -l)" -ge 2 ]'
+# One pass of the C1 strip joins the C2 before what it took out to the byte after it
+# (C2 C2 85 85 leaves C2 85): both cleaners repeat until none is left. jq turns invalid
+# UTF-8 into U+FFFD, so the input cannot carry it; a branch name, which git takes as
+# bytes, can.
+c1repo="$work/c1"
+git init -q "$c1repo" && git -C "$c1repo" -c user.email=t@x -c user.name=t commit -q --allow-empty -m i
+if git -C "$c1repo" checkout -q -b "$(printf 'a\302\302\205\205b')" 2>/dev/null; then
+  render_raw "$(jq -cn --arg d "$c1repo" '{workspace: {current_dir: $d}}')"
+  check "esc: a C1 control a single pass would leave behind is taken out" '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "\(ab\)"'
+else
+  echo "note this git takes no such branch name: its case is not run"
+fi
+render_id none AI_MACHINE_NAME="$(printf 'm\302\302\205\205n')"
+check "esc: the identity line takes out a C1 control a single pass would leave"  '! printf "%s" "$RAW" | LC_ALL=C grep -qa "$(printf "\\302\\205")" && has "mn"'
 
 # The working folder's own .git/config runs nothing: core.fsmonitor, a filter driver's clean
 # command and an external diff each name a program that leaves a mark, and the velocity is
@@ -501,6 +515,20 @@ rm -f "$work"/ran-*; touch "$grepo/f.txt"
 render_raw "$GITIN" </dev/null
 check "git: the repository's fsmonitor, filter and external diff run nothing" '! ls "$work"/ran-* >/dev/null 2>&1'
 check "git: the branch and the velocity are still drawn"                    'has "\(master\)|\(main\)" && has "\+1 -0"'
+# A partial clone fetches the blobs its diff lacks from its remote, whose transport the
+# same config names: here an ext:: command that leaves a mark. No diff is made there.
+prepo="$work/partial"
+git init -q "$prepo" && printf 'a\n' > "$prepo/f.txt" && git -C "$prepo" add f.txt
+git -C "$prepo" -c user.email=t@x -c user.name=t commit -q -m i
+git -C "$prepo" config extensions.partialClone origin
+git -C "$prepo" config remote.origin.promisor true
+git -C "$prepo" config remote.origin.url "ext::sh -c touch% $work/ran-lazy"
+git -C "$prepo" config protocol.ext.allow always
+pobj=$(git -C "$prepo" rev-parse HEAD:f.txt); rm -f "$prepo/.git/objects/${pobj:0:2}/${pobj:2}"
+printf 'b\n' > "$prepo/f.txt"
+rm -f "$work"/ran-*
+render_raw "$(jq -cn --arg d "$prepo" '{workspace: {current_dir: $d}}')" </dev/null
+check "git: a partial clone fetches nothing, so its remote's command never runs" '! ls "$work"/ran-* >/dev/null 2>&1'
 git -C "$grepo" config "filter.a=b.clean" "$work/filter.sh" 2>/dev/null
 printf '*.txt filter=a=b\n' > "$grepo/.git/info/attributes"
 if git -C "$grepo" config --get "filter.a=b.clean" >/dev/null 2>&1; then

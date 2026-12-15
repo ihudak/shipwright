@@ -33,9 +33,10 @@ type -P jq >/dev/null 2>&1 || jq() { return 127; }
 # no fork, the same in any caller locale. A value used as a path (the working folder,
 # the project folder, the transcript) is kept as it came and cleaned where drawn.
 _dsp_clean() {
-  local LC_ALL=C v="$2"
+  local LC_ALL=C v="$2" w
   v="${v//[[:cntrl:]]/}"
-  v="${v//$'\xc2'[$'\x80'-$'\x9f']/}"
+  # one pass can join a C2 to the 80..9F byte after what it took out (C2 C2 85 85): repeat until none
+  while w="${v//$'\xc2'[$'\x80'-$'\x9f']/}"; [ "$w" != "$v" ]; do v="$w"; done
   printf -v "$1" '%s' "$v"
 }
 
@@ -117,16 +118,19 @@ _dsp_clean repo_name "$repo_name"
 # _filter_overrides sets them, since a worktree read runs a driver's clean command
 # whatever fsmonitor says. Those keys go through GIT_CONFIG_COUNT, which carries a key
 # whole where -c cannot, a driver's name holding `=` or a space. Where the keys cannot
-# be read, no diff is made and no velocity is drawn. Optional locks are skipped, so
-# nothing here writes the index.
+# be read, no diff is made and no velocity is drawn. Every call runs with
+# GIT_NO_LAZY_FETCH=1 (git 2.44 and later), and no diff is made where the config names
+# extensions.partialClone, since a partial clone's diff fetches the blobs it lacks from
+# a remote, and the transport that fetch runs is named by the same config. Optional
+# locks are skipped, so nothing here writes the index.
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 
 # ── git branch (live) ─────────────────────────────────────────────────────────
 branch=""
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
+  branch=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" symbolic-ref --short HEAD 2>/dev/null)
   if [ -z "$branch" ]; then
-    branch=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
+    branch=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" rev-parse --short HEAD 2>/dev/null)
   fi
 fi
 [ -z "$branch" ] && branch="$git_branch"
@@ -138,10 +142,13 @@ git_removed=0
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
   _git_env=() _git_n=0 _git_ok=1
   # each filter driver's clean, process and required key, one a line; exit 1 where none is set
-  _git_keys=$(GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
+  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
                 --get-regexp '^filter\..*\.(clean|process|required)$' 2>/dev/null | tr '\0' '\n'
               exit "${PIPESTATUS[0]}")
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
+  # a partial clone: exit 0 where extensions.partialClone is set, 1 where it is not
+  GIT_NO_LAZY_FETCH=1 git -C "$cwd" "${_git_ro[@]}" config --get extensions.partialClone >/dev/null 2>&1
+  case $? in 1) ;; *) _git_ok=0 ;; esac
   while IFS= read -r _git_k; do
     [ -z "$_git_k" ] && continue
     case "$_git_k" in *.required) _git_v=false ;; *) _git_v="" ;; esac
@@ -151,7 +158,7 @@ if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
 $_git_keys
 GITKEYS
   diff_stat=""
-  [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_OPTIONAL_LOCKS=0 \
+  [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_OPTIONAL_LOCKS=0 \
     git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
   unset _git_env _git_n _git_ok _git_k _git_v _git_keys
   if [ -n "$diff_stat" ]; then
@@ -397,9 +404,10 @@ rate_bar_segment() {
 # terminal reads as CSI and its kin); other UTF-8 (é, ©, emoji) is kept. Pure bash,
 # no fork, and the same in any caller locale: the patterns match bytes under C.
 _id_clean() {
-  local LC_ALL=C v="$2"
+  local LC_ALL=C v="$2" w
   v="${v//[[:cntrl:]\\]/}"
-  v="${v//$'\xc2'[$'\x80'-$'\x9f']/}"
+  # one pass can join a C2 to the 80..9F byte after what it took out (C2 C2 85 85): repeat until none
+  while w="${v//$'\xc2'[$'\x80'-$'\x9f']/}"; [ "$w" != "$v" ]; do v="$w"; done
   printf -v "$1" '%s' "$v"
 }
 
