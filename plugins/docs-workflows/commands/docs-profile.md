@@ -93,7 +93,7 @@ Dispatch a **read-only** detection subagent **pinned to the §2.1 mid-tier chain
   > 2. **Templating tokens** — grep the content roots for the repo's own inline markers, e.g. `{{tag kind='latest'}}` (a "latest version" marker) and `::app-settings::` (a settings breadcrumb). Report each marker's exact spelling and where it occurs.
   > 3. **Content + snippet roots** — every `*/_content` and every `*/_snippets` directory (e.g. `cloud/_content`, `cloud/_snippets`, `self-hosted/_content`, `self-hosted/_snippets`). This determines the `spaces[]` list: one rendered space per content root.
   > 4. **Branch-naming + internal-link conventions** — read CONTRIBUTING.md, CONTRIBUTION.md, README.md, DOCUMENTATION-GUIDELINES.md, and CLAUDE.md at the repo root (and `.claude/`). Quote any documented branch-naming pattern (e.g. `<initials>/<KEY>-<slug>`) and any internal-link convention (e.g. `[text](<postid>)` where postid comes from target frontmatter).
-  > 5. **Image policy** — any documented rule for screenshots/images (CDN-hosted vs committed binaries); quote the source.
+  > 5. **Image policy** — any documented rule for screenshots/images (CDN-hosted vs committed binaries); quote the source. Do not report which folder the pages keep their image files in: the command measures that itself, by a program, once the content roots are drafted.
   > 6. **Prerequisites** — anything a dev server needs before `*:start` boots (e.g. a `.docstack` toolchain / shim, an axios version pin, an env var); quote the source.
   > 7. **Announcement pages** — hand-authored destination pages inside an otherwise automation-owned tree (e.g. a release-notes / what's-new tree). Detection signal: a page under such a tree whose frontmatter does NOT carry `meta.content-type: release-notes` (absent, or any other value) AND whose `git log` shows human PR commits rather than automation. For each match, record its `postid` (frontmatter `postid:`), its repo-relative `path`, and a proposed `kinds` list inferred from the page title and headings (e.g. an "End-of-life announcements" page → `[deprecation, end-of-life, shutdown, sunset]`). Report `announcement_pages: []` explicitly when none are found.
   >
@@ -121,6 +121,7 @@ On the §2 powerful chain (`planning_model`), turn the detection report into a d
   > - `commands`: `lint`, `format`, and any commit-hook chain detected.
   > - `tokens`: only the markers detection actually found (e.g. `latest_tag`, `settings_breadcrumb`).
   > - `internal_links.convention`, `branch_naming.pattern`, `images.policy`, `prerequisites[]`: fill from detection; leave a field out rather than inventing it. `images.policy` is one of the schema's three values — `in-repo`, `object-store`, `cdn` — never a sentence: write the value the detected rule describes, and mark it `needs-confirmation` where the rule fits none of them or fits more than one.
+  > - `images.root`: **never write it.** The command measures where the pages keep their images once this draft is held, and settles the field from that measurement itself.
   > - `announcement_pages[]`: one entry per page found by detection item 7 (Announcement pages), each `{postid, path, kinds}`. Emit `announcement_pages: []` explicitly when detection found none — do not omit the key.
   > - `commands.per_space:` — when `package.json` (or the repo's task runner) exposes **per-space** lint / build / format scripts whose names correspond to entries in `spaces[]` (e.g. `docs:lint` + `self-hosted:lint` for spaces `cloud` + `self-hosted`), record them under `commands.per_space.<space id>`. Map the script name to the space id by the space's `content_root` (`cloud/_content` ⇒ script prefix `docs`), never by guessing. Omit `per_space` entirely when the repo has one content root, or when only whole-repo scripts exist.
   > - `documentation_paths`: **never write it.** It is the operator's, set by hand (the schema's field rule): the detection report looks for no such path, and a guess at where a generator keeps its data is not a detection.
@@ -129,6 +130,260 @@ On the §2 powerful chain (`planning_model`), turn the detection report into a d
   > - Separately, draft minimal complementary **CLAUDE.md additions** ONLY for conventions not already covered by the docs-frontmatter skill or its reminder hook (e.g. dev-server sequencing, a repo-specific snippet or token convention). Do NOT restate changelog/owners — defer to the skill."
 
 **Wait for the synthesis.** Hold the drafted `docs-profile.yml` and the drafted CLAUDE.md additions for Phase 4. If Opus was unavailable and the synthesis fell back to Sonnet, note it in `model_routing.notes` and carry it to Phase 6.
+
+**The image layout.** Where the pages already keep their images decides `images.root`, and no agent judges it: once the synthesis is held, run this program. It reads the repository's last commit and nothing else — `git ls-tree` and `git cat-file` at `HEAD`, never the working tree, so an image or a page nobody has committed counts for nothing — and writes nothing. Give it `<repo-root>`, then each content root the draft records in `spaces[].content_root` — on a refresh, each the existing profile records as well — every argument single-quoted, each `'` in it written `'\''`:
+
+```bash
+python3 -I - '<repo-root>' '<content root>'… <<'EOF'
+import json, posixpath, re, subprocess, sys
+from urllib.parse import unquote
+EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")  # the images program's extensions
+PAGES = (".md", ".mdx", ".markdown")
+CAP = 2097152  # a page larger than 2 MiB is counted, never read
+X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+def folder_ok(v):  # a folder images.root may name: docs-capture's IMAGE_PATH segments -- ASCII letters, digits and
+    # . _ / -, opening with a letter, a digit or _, no empty, . or .. segment -- inside backlog-run section 3's rel-path,
+    # with no character an image reference cannot carry, and no .git segment
+    return (re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._/-]*", v, re.ASCII) is not None
+            and all(s not in ("", ".", "..") and s.lower() != ".git" for s in v.split("/")))
+def under(p, d):  # p is d or lies below it; d "" is the repository's top level
+    return d == "" or p == d or p.startswith(d + "/")
+if len(sys.argv) < 3:
+    sys.stderr.write("usage: <repo-root> <content root>...\n")
+    sys.exit(2)
+repo, roots, skipped = sys.argv[1], [], []
+for r in sys.argv[2:]:  # each content root, held to backlog-run section 3's rel-path; "." the top level
+    if r == "" or r[0] in "/-" or ".." in r.split("/") or re.search(X, r):
+        skipped.append({"root": r, "reason": "not a plain relative path inside the repository"})
+        continue
+    n = posixpath.normpath(r)
+    n = "" if n == "." else n
+    if n not in roots:
+        roots.append(n)
+def git(args, data=None):
+    return subprocess.run(["git", "-C", repo] + args, input=data, capture_output=True)
+def shown(r):
+    return r if r else "."
+out = {"head": None, "roots": [], "skipped_roots": skipped, "references": 0, "resolved": 0, "unresolved": 0,
+       "url": 0, "absolute": 0, "too_large": 0, "undecodable": 0, "folders": [], "beside": 0, "layout": "none",
+       "record": None, "options": [], "recommended": None, "not_offered": []}
+h = git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+if h.returncode != 0 or not roots:
+    out["roots"] = [{"root": shown(r), "pages": 0, "internal_pages": 0, "references": 0, "resolved": 0, "unresolved": 0,
+                     "url": 0, "absolute": 0} for r in roots]
+    sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8") + b"\n")
+    sys.exit(0)
+head = h.stdout.decode("ascii").strip()
+out["head"] = head
+t = git(["ls-tree", "-r", "-z", "--full-tree", head])
+if t.returncode != 0:
+    sys.stderr.write("git ls-tree exited %d\n" % t.returncode)
+    sys.exit(3)
+files, pages = set(), []  # committed regular files; (page, blob, its content root, internal)
+for e in t.stdout.split(b"\0"):
+    if not e:
+        continue
+    meta, _, name = e.partition(b"\t")
+    mode, kind, oid = meta.decode("ascii").split(" ")
+    try:
+        p = name.decode("utf-8")
+    except UnicodeDecodeError:
+        out["undecodable"] += 1
+        continue
+    if kind != "blob" or mode == "120000":  # a symbolic link is no image file and no page
+        continue
+    files.add(p)
+    hits = [r for r in roots if under(p, r)]
+    if p.lower().endswith(PAGES) and hits and not under(p, ".dev-workflows"):
+        cr = max(hits, key=len)
+        pages.append((p, oid, cr, under(p, posixpath.join(cr, "internal") if cr else "internal")))
+stats = {r: {"root": shown(r), "pages": 0, "internal_pages": 0, "references": 0, "resolved": 0, "unresolved": 0,
+             "url": 0, "absolute": 0} for r in roots}
+public = []
+for p, oid, cr, inside in pages:
+    stats[cr]["internal_pages" if inside else "pages"] += 1
+    if not inside:
+        public.append((p, oid, cr))
+sizes = git(["cat-file", "--batch-check"], b"".join(o.encode() + b"\n" for _, o, _ in public)).stdout.split(b"\n")
+small = []
+for (p, oid, cr), line in zip(public, sizes):
+    f = line.split(b" ")
+    if len(f) == 3 and f[1] == b"blob" and int(f[2]) <= CAP:
+        small.append((p, oid, cr))
+    else:
+        out["too_large"] += 1
+blob = git(["cat-file", "--batch"], b"".join(o.encode() + b"\n" for _, o, _ in small)).stdout
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
+INLINE = re.compile(r"!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))+))")
+DEF = re.compile(r" {0,3}\[[^\]\n]+\]:[ \t]*(?:<([^<>\n]*)>|(\S+))")
+IMG = re.compile(r"<img(?![0-9A-Za-z_])", re.I)
+QUOTES = chr(34) + chr(39)
+def img_srcs(body):  # each <img> tag's src, every tag scanned once with quotes in mind: a > inside a quoted value
+    # ends no tag, a quote left open ends at the next < or at the page's end, and no character is scanned twice
+    i, n = 0, len(body)
+    while True:
+        m = IMG.search(body, i)
+        if m is None:
+            return
+        j, src = m.end(), None
+        while j < n and body[j] not in "<>":
+            if body[j].isspace() or body[j] == "/":
+                j += 1
+                continue
+            s = j
+            while j < n and not body[j].isspace() and body[j] not in "<>=/":
+                j += 1
+            name, k = body[s:j].lower(), j
+            while k < n and body[k].isspace():
+                k += 1
+            if k < n and body[k] == "=":
+                k += 1
+                while k < n and body[k].isspace():
+                    k += 1
+                if k < n and body[k] in QUOTES:
+                    e = k + 1
+                    while e < n and body[e] != body[k] and body[e] != "<":
+                        e += 1
+                    value, j = body[k + 1:e], (e + 1 if e < n and body[e] == body[k] else e)
+                else:
+                    e = k
+                    while e < n and not body[e].isspace() and body[e] not in "<>":
+                        e += 1
+                    value, j = body[k:e], e
+                if name == "src" and src is None:
+                    src = value
+            else:
+                j = k
+        if src is not None:
+            yield src
+        i = j
+def targets(text):  # every image reference outside a fenced code block, as written
+    kept, fence = [], None
+    for line in text.split("\n"):
+        m = FENCE.match(line)
+        if fence:
+            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and line[m.end():].strip() == "":
+                fence = None
+            continue
+        if m:
+            fence = m.group(1)
+            continue
+        kept.append(line)
+        d = DEF.match(line)
+        if d:
+            v = d.group(1) if d.group(1) is not None else d.group(2)
+            if re.split(r"[?#]", v, maxsplit=1)[0].lower().endswith(EXT):
+                yield v
+    body = "\n".join(kept)
+    for m in INLINE.finditer(body):
+        yield m.group(1) if m.group(1) is not None else re.sub(r"\\(.)", r"\1", m.group(2))
+    yield from img_srcs(body)
+pairs, at, i = set(), {}, 0
+for p, oid, cr in small:
+    j = blob.index(b"\n", i)
+    size = int(blob[i:j].split(b" ")[2])
+    text = blob[j + 1:j + 1 + size].decode("utf-8", "replace")
+    i = j + 1 + size + 1
+    at[p] = cr
+    for v in targets(text):
+        s, v = stats[cr], v.strip()
+        s["references"] += 1
+        if re.match(r"[A-Za-z][A-Za-z0-9+.-]*:", v) or v.startswith("//"):
+            s["url"] += 1
+            continue
+        if v.startswith("/"):
+            s["absolute"] += 1
+            continue
+        q = unquote(re.split(r"[?#]", v, maxsplit=1)[0])
+        q = posixpath.normpath(posixpath.join(posixpath.dirname(p), q)) if q else ""
+        if q and q != ".." and not q.startswith("../") and q in files and q.lower().endswith(EXT):
+            s["resolved"] += 1
+            pairs.add((p, q))
+        else:
+            s["unresolved"] += 1
+out["roots"] = [stats[r] for r in roots]
+for k in ("references", "resolved", "unresolved", "url", "absolute"):
+    out[k] = sum(s[k] for s in out["roots"])
+held = {}
+for p, f in pairs:
+    held.setdefault(posixpath.dirname(f), set()).add(f)
+out["folders"] = [{"folder": shown(d), "files": len(held[d])} for d in sorted(held, key=lambda d: (-len(held[d]), d))]
+pagedirs = {posixpath.dirname(p) for p, _, _, _ in pages}
+def holds_page(d):  # a page of a content root, public or internal, lies in d or below it
+    return any(under(x, d) for x in pagedirs)
+beside = {(p, f) for p, f in pairs if under(f, posixpath.dirname(p))}
+out["beside"] = len({f for _, f in beside})
+if pairs:
+    ds = list(held)
+    top = "" if "" in ds else posixpath.commonpath(ds)
+    if top != "" and not holds_page(top):
+        out["layout"] = "shared"
+        if folder_ok(top):
+            out["record"] = top
+        else:
+            out["not_offered"].append({"folder": top, "reason": "outside the class of a folder images.root may name"})
+    elif len(beside) == len(pairs):
+        out["layout"] = "beside"
+    else:
+        out["layout"] = "mixed"
+if pairs and out["record"] is None:
+    away = {}
+    for p, f in pairs - beside:
+        away.setdefault(posixpath.dirname(f), set()).add(f)
+    shared = {}
+    for d in sorted(away, key=len):  # a folder below one already taken joins it
+        t = next((k for k in shared if under(d, k)), None)
+        shared.setdefault(d if t is None else t, set()).update(away[d])
+    opts = []
+    for d in shared:  # each counts every image referenced in it or below it, from any page
+        if any(n["folder"] == d for n in out["not_offered"]):
+            continue
+        if d == "" or holds_page(d):
+            out["not_offered"].append({"folder": shown(d), "reason": "pages lie in it"})
+        elif not folder_ok(d):
+            out["not_offered"].append({"folder": d, "reason": "outside the class of a folder images.root may name"})
+        else:
+            opts.append({"kind": "folder", "folder": d, "files": len({f for _, f in pairs if under(f, d)})})
+    near = {}
+    for p, f in beside:  # a content root counts the images beside their pages that no folder above holds
+        if not any(under(f, o["folder"]) for o in opts):
+            near.setdefault(at[p], set()).add(f)
+    for cr, fs in sorted(near.items()):
+        if cr == "":
+            out["not_offered"].append({"folder": ".", "reason": "the repository's top level, which images.root cannot name"})
+        elif not folder_ok(cr):
+            out["not_offered"].append({"folder": cr, "reason": "outside the class of a folder images.root may name"})
+        else:
+            opts.append({"kind": "content-root", "folder": cr, "files": len(fs)})
+    dflt = any(under("docs/assets", r) for r in roots)  # a content root holds the default, which applies with nothing set
+    if dflt and all(o["folder"] != "docs/assets" for o in opts):
+        opts.append({"kind": "default", "folder": "docs/assets", "files": len({f for _, f in pairs if under(f, "docs/assets")})})
+    rank = {"folder": 0, "content-root": 1, "default": 2}
+    opts.sort(key=lambda o: (-o["files"], rank[o["kind"]], o["folder"]))
+    real = [o for o in opts if not (dflt and o["folder"] == "docs/assets")]  # docs/assets held is the default itself
+    if real:
+        if len(opts) == 1:  # one folder standing, and no content root holds docs/assets
+            opts.append({"kind": "unset", "folder": None, "files": 0})
+        for o in opts[4:]:
+            out["not_offered"].append({"folder": o["folder"], "reason": "more than four choices"})
+        opts = opts[:4]
+        out["options"] = opts
+        if opts[0]["files"] > 0 and opts[0]["files"] > opts[1]["files"]:
+            out["recommended"] = 0
+sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8") + b"\n")
+EOF
+```
+
+It prints one line of JSON. For each content root (`roots`): its pages — files ending in `.md`, `.mdx` or `.markdown`, outside `.dev-workflows/` — and those under the root's `internal/` tree, counted and read for nothing, since an internal page's image goes under that tree whatever `images.root` says (`${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/visibility.md` §1); and, over the other pages' image references outside fenced code blocks — an inline image, an `<img>` tag's `src`, each tag read once with its quotes in mind — a `>` inside a quoted attribute value ends no tag, and a quote left open ends at the next `<` or at the page's end, so that one broken tag never swallows the rest of the page — and no stretch of a page scanned twice, however many tags it opens, and a reference definition whose target ends in an image extension — how many there are, how many name by relative path an image file the commit holds (`resolved`: `png`, `jpg`, `jpeg`, `gif`, `svg` or `webp`, and no symbolic link), how many name none (`unresolved`: no such file, a symbolic link, a file of another kind, or a path out of the repository), and how many are URLs (`url`) or site-absolute paths (`absolute`) — forms `in-repo` never writes, its images *referenced by relative path* (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`). The same five counts stand for the whole run beside `roots`, with `too_large`, the pages over 2 MiB it never read, and `undecodable`, the names in the commit that are not UTF-8, which it reads as nothing. `folders` lists each folder the resolved files lie in, with its count of them, and `beside` counts the resolved files that lie in or below their own page's folder. `layout` is one of four:
+
+- **`shared`** — every resolved file lies under one folder that holds no page of a content root, public or internal: (a), one shared folder. `record` is that folder — save one outside the class a folder `images.root` may name, which `not_offered` names instead, and which is then offered nowhere: the segments `/docs-workflows:docs-capture`'s `IMAGE_PATH` takes, every image the backlog commands place below the root being held to it — ASCII letters, digits and `.`, `_`, `/` and `-`, opening with a letter, a digit or `_`, with no empty, `.` or `..` segment — which lies inside `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's `rel-path` and holds none of the characters `/docs-workflows:document`'s placement program refuses in an image's folder; and no `.git` segment. So a GitBook site's `.gitbook/assets`, or a folder whose name holds a space, an `@` or a `+`, is never recorded: Phase 4 then asks from the options that remain, or, where none remains, records nothing, and the default rule applies, as it did before any root was measured.
+- **`beside`** — every resolved file lies in or below its own page's folder: (b), beside their pages — a page bundle, an `img/` beside the page, or the page's own folder.
+- **`mixed`** — anything else: (d), several shared folders, or (a) and (b) together.
+- **`none`** — no page references a committed image: (c). So too where the repository has no commit, or no content root passed the class, `head` being `null` then.
+
+For `beside` and `mixed`, and for a `shared` folder outside the class, `options` lists what Phase 4's *The image root* offers, in its order: each folder holding images a page references from outside that page's own folder, where no page lies, a folder below another such counted as part of it — with every referenced image in it or below it counted, from any page (`folder`); each content root holding a page with images beside it — counting those no offered folder holds (`content-root`), save the repository's top level, a content root of `.`, which `images.root` cannot name, since it must lie inside the repository; and `docs/assets`, the default, only where a content root holds it (`default`). Each folder and content root is held to the class above, one outside it named in `not_offered` with its reason. They are ranked by their counts, at most four, each one past the fourth named in `not_offered`. Where a content root holds `docs/assets`, that folder — offered as the default or as a `folder` — is the default itself, which applies with nothing set: where nothing else stands, `options` is empty, and there is nothing to ask. Where a single option stands and no content root holds `docs/assets`, `unset` follows it, so that `unset` stands only where leaving the root unset leaves a default no content root holds. `recommended` is `0` where the first option counts more images than the second, and `null` otherwise. A malformed argument list exits 2, and a failed `git ls-tree` 3. On any exit but 0, hold the layout as `none`: Phase 4 writes no `images.root`, and the Phase 6 report says why.
+
+Hold the JSON for Phase 4 and the Phase 6 report: it is the evidence `images.root` is written or asked from, and its counts are quoted wherever it is shown.
 
 ---
 
@@ -160,11 +415,38 @@ Typical gaps:
 
 Each `(you'll be prompted…)` option above asks for its value in plain text — the command, the prerequisite, the space's `id` and `base_path`, the pattern — and records the answer as `user-supplied`.
 
+**The image root.** `images.root` is settled from Phase 3's image layout once `images.policy` is settled — detected, confirmed or answered above — and only where that policy is `in-repo`, on a refresh the policy the profile will record, the existing one or the one the diff proposes. Under `object-store` and `cdn` it is never written: the schema reads it under no other policy. Inline mode settles it too, asking where a standalone run asks, as it asks every question of this phase.
+
+- **`shared`, with a `record`** → `images.root: <record>`, tagged `detected`: the folder the pages already keep their images in, trusted wherever it lies, as the schema says — a Docusaurus site's `static/img` lies under no content root.
+- **`options` not empty** — `beside`, `mixed`, or a `shared` folder outside the class — ask, its text quoting the measurement:
+  ```
+  "Where should a public page's new screenshots be committed? images.root names that folder. <resolved> of the <references> image references on <pages> public pages name a committed image — <each folder of `folders`, with its count>; <beside> lie beside their own page; <unresolved> name no committed image; <url> are URLs and <absolute> site-absolute paths. <A sentence naming each folder `not_offered` lists, with its reason, where it lists any.>"
+  choices: [<one per option, in its order, the first marked (Recommended) where `recommended` is 0>]
+  ```
+  Each option's label and description: a `folder` — `<folder>`, with how many of the pages' images lie there; a `content-root` — `<content root>`, each page's screenshots in a folder named after the page beside it — `/docs-workflows:document` places a screenshot at `<images.root>/<page>/…`, `<page>` the page's path below its content root, which with the content root as the root is that folder, while the backlog commands name the folder after the unit's id, at the content root's top — with how many images already lie beside their pages there; `default` — `docs/assets`, the default, which a content root holds: recorded, it places an image exactly where leaving it unset would, as a root the profile states; and `unset` — `Leave images.root unset` — which the layout offers only beside one other option and never beside `default`, so the default it leaves, `docs/assets`, is one no content root holds: every run that would place a public page's image there refuses it, naming `images.root` as the field to set. The answer is recorded `user-supplied`, `unset` recording nothing. **A free-text answer** is taken only where it names a folder inside the repository: an answer naming an option is that option; any other is normalised to a path relative to `<repo-root>` — a leading `./` and a trailing `/` dropped — and taken where it is in the class Phase 3's image layout holds a folder to — `/docs-workflows:docs-capture`'s `IMAGE_PATH` segments and no `.git` segment — and `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's containment test against `<repo-root>` prints `inside` for it. Anything else is asked again, saying why, and never written.
+- **`none`, or `options` empty** → `images.root` is not written, and the default rule applies (`backlog-run.md` §11, *The image root's content root*): `docs/assets` where a content root holds it, and otherwise every run that would place a public page's image there refuses it, naming `images.root` as the field to set.
+
+**Units already captured.** A captured unit's images stand where its capture took them, by the `images` block and the content roots in force then — under `in-repo`, committed below `<root>/<unit id>/` for a public unit, and below its content root's `internal/assets/<unit id>/` for an internal one; under `object-store` and `cdn`, URLs under the prefix that held them — and `/docs-workflows:docs-write`'s unit test 7 (its Phase 1) holds each, when it drafts the page, to the block and the content roots the profile then records: under `in-repo`, a path at the placement path `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §11 gives — for a public unit below `images.root`, or below `docs/assets` where none is recorded and one of the content roots holds it, and for an internal unit below one content root's `internal/assets/`; under `object-store` and `cdn`, a URL under `images.internal_prefix` for an internal unit under `object-store`, and under `images.public_prefix` otherwise. So wherever this phase would change something that test reads under both the profile in force and the one it would write — the schema reading a field its policy does not use as unset, so that no change of it counts — read the backlog before the diff or the question is shown. The changes that count:
+
+- **the policy**, between `in-repo` and `object-store` or `cdn`;
+- **the image root**, under `in-repo` on both sides: `images.root`, or `docs/assets` where none is recorded or there is no profile yet — the two compared as `posixpath.normpath` reads each, as test 7 reads a root, so that `./docs/img/` and `docs/img` are one root and a change of spelling alone counts for nothing;
+- **a content root**, under `in-repo` on both sides: one the profile in force records and the new one does not, each compared as `posixpath.normpath` reads it, as the image root is, so that a root renamed is a root removed — a root added changes nothing that test reads;
+- **the prefix a URL is held to**, under `object-store` or `cdn` on both sides: for a public unit, `images.public_prefix` on both sides; for an internal unit, `images.internal_prefix` under `object-store` and `images.public_prefix` under `cdn` — so a change between the two policies changes an internal unit's prefix where those two differ, and a change of `images.internal_prefix` under `cdn` changes none — save where the prefix in force lies under the new one: it opens with the new prefix, and the new prefix ends with `/` or the character after it in the prefix in force is `/`, every URL the prefix in force held then lying under the new one too, so that test refuses none. A prefix the new profile leaves unset is the next bullet's, never this one's;
+- **a value that test needs left unset**, whatever unsets it — a change of policy that brings no value of its own, or an edit at *Edit specific fields first* that removes one: under `object-store`, `images.internal_prefix`, which an internal unit needs there — so `cdn` to `object-store` with none recorded counts; under `object-store` or `cdn`, `images.public_prefix`, which every unit there needs; and the `images` block itself, or its policy. A change from `in-repo` to `object-store` or `cdn` counts by the policy bullet alone, whatever it leaves unset — no `images.public_prefix`, or no `images.internal_prefix` — since that bullet already names every unit whose capture took an image, those an unset value would refuse among them; so the warning gives such a change its policy sentence and no other.
+
+Where `<repo-root>/.dev-workflows/docs-backlog.yml` exists, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/backlog-lines.py" check --repo '<repo-root>'`, and where it exits 0 printing one JSON object whose `shape` is `ok`, read the backlog with the Read tool, as data, holding the id of each unit whose `status` is `captured`, each id held to `backlog-run.md` §3's `UNIT_ID` and any other counted. Where it holds any, the diff's line for each such field and *Apply the diff*'s description, or the question's text, say, before that field is confirmed — one sentence of the middle alternative for each change above, each stating that test's own condition, never that it refuses every unit named:
+
+`Units already captured: <id>, …[ and <n> more outside the unit-id class]. <With images.policy set to <the new policy>, /docs-workflows:docs-write refuses a unit whose image is <a path | a URL>, as every image a capture took under <the policy in force> is (its unit test 7). | With images.root set to <the new root>, /docs-workflows:docs-write refuses a public unit whose image is not at <the new root>/<id>/<slot>.<its extension>, as no image a capture placed at <the root in force>/<id>/<slot>.<its extension> is (its unit test 7). | With images.root set to any choice but <the root in force>, /docs-workflows:docs-write refuses a public unit whose image is not at the chosen root's <id>/<slot>.<its extension>, as no image a capture placed at <the root in force>/<id>/<slot>.<its extension> is (its unit test 7). | With <the content root> no longer a content root, /docs-workflows:docs-write refuses an internal unit whose images lie below <the content root>/internal/assets/<id>/[, and a public unit under the default, docs/assets, which none of the content roots would then hold] (its unit test 7). | With <images.public_prefix | images.internal_prefix> set to <the new prefix>, holding a <public | internal> unit's URL in place of <the prefix in force>, /docs-workflows:docs-write refuses a <public | internal> unit whose URL does not lie under <the new prefix> (its unit test 7). | With <images.policy set to object-store and | > no images.internal_prefix recorded, /docs-workflows:docs-write refuses an internal unit whose capture took an image (its unit test 7). | With no images.public_prefix recorded under <the new policy>, /docs-workflows:docs-write refuses a unit whose capture took an image (its unit test 7). | With no images block, or none with a policy, /docs-workflows:docs-write refuses a unit whose capture took an image (its unit test 7).> /docs-workflows:docs-write passes such a unit over under --next, until it is captured again: put it back by hand in one commit — its status: missing and its walkthrough: null in .dev-workflows/docs-backlog.yml, and its walkthrough, any image its capture committed and any .dev-workflows/records/<id>.yml removed — then run /docs-workflows:docs-capture <id> [<capture-dir>], which takes its images by the profile as it will then read. Keeping <each value in force> leaves them as they are[ — refused already, since no content root holds docs/assets, the default in force, so that the same put-back and capture is their remedy either way].`
+
+The content root's bracketed clause is said where the profile records no `images.root`, one of the content roots in force holds `docs/assets`, and none of the new ones would. The closing bracket is said where a value in force is the default root, `docs/assets`, and no content root in force holds it — a unit a release before this one captured there being refused already, whatever this phase records. Where the backlog cannot be read so, the same line names the cause in place of the list — `could not tell which units are captured: <backlog-lines.py check exited <n> | printed no JSON object | read its backlog as out of shape>` — and goes on to the rest of the warning, `<id>` standing for each such unit. Where the backlog holds no captured unit, or does not exist, nothing is said.
+
+**On a refresh**, `images.root` is a detected field only where the layout gave a `record`, and the refresh below compares it with the existing value, each read as `posixpath.normpath` reads it: an existing root that differs is a proposed change, `existing → new`, never written unconfirmed, and one that differs in spelling alone — `./docs/img/` beside a measured `docs/img` — is the same root, kept as written, with nothing proposed. Where the layout gave `options`, it is asked only where the existing profile records no `images.root` — an existing one stands, the measurement finding no single folder to set against it — and where it gave `none`, or `options` empty, an existing root is kept, never proposed for removal. Either way, a change of root names the units already captured, as *Units already captured* above says, and so does each other change that paragraph counts.
+
 **Idempotent refresh.** Before writing, check whether `<repo-root>/.dev-workflows/docs-profile.yml` already exists:
 - **Exists** → this run is a **refresh**, and it builds the new profile **from the existing one**, never from the draft alone. Phase 2 detects only what it looks for — a repository `/docs-workflows:docs-init` scaffolded has no `package.json` `*:start` script and no `*/_content` root, and nothing in Phase 2 looks for `builds[]` or `generator` at all — so the draft is a partial view of the repo, and a diff against it would read everything detection missed as a deletion. Build the refreshed profile by these rules:
-  - **The refresh proposes a change only for a field detection produced a value for** — and for an existing `images.policy` the schema's enum does not accept, the one value it never keeps as it stands (below). A field detection produced a value for is one the Phase 2 report found evidence for — marked `detected`, or `needs-confirmation` over a value the report did find — and never one the report says `not found` for or never looks for, whatever the synthesis drafted in its place. Where that value differs from the existing one it is a proposed change; where the existing profile lacks the field, a proposed addition.
+  - **The refresh proposes a change only for a field detection produced a value for** — and for an existing `images.policy` the schema's enum does not accept, the one value it never keeps as it stands (below). A field detection produced a value for is one the Phase 2 report found evidence for — marked `detected`, or `needs-confirmation` over a value the report did find — or `images.root` where Phase 3's image layout gave a `record`, and never one the report says `not found` for or never looks for, whatever the synthesis drafted in its place. Where that value differs from the existing one it is a proposed change; where the existing profile lacks the field, a proposed addition.
   - **Every other field is carried forward verbatim** — `builds[]`, `generator`, `repo`, `frontmatter.*`, a server's `visibility` and `public_base_url`, `documentation_paths`, which no detection item looks for and the synthesis never writes (Phase 3), and any field the report found nothing for.
-  - **The `images` block is a detected field** — detection item 5 reports an image policy — so where the report found one, the synthesis's `images.policy` is compared with the existing value and proposed through the diff like any other detected field, and so is each other `images.*` key detection produced; the rest of the block is carried forward. **An existing `images.policy` the schema's enum does not accept is never carried forward silently** — the free-text sentence a pre-1.2.0 profile carries above all: the diff lists it as **non-conforming**, `existing → new` where detection produced a value, and where it produced none the gap is asked like any `needs-confirmation` field, quoting the old sentence: `choices: ["<the value the old sentence describes> (Recommended)", "<the second of in-repo, object-store, cdn>", "<the third>"]`, each option glossed as the schema's field rule glosses it — `in-repo` committed under `images.root`, `object-store` an S3-compatible bucket, `cdn` uploaded by hand and referenced by URL — and, where the sentence describes none of the three, the three in that order with no `(Recommended)` on any. Phase 5 step 3 writes a file that MUST conform, so a non-conforming value is always a change, and a diff that lists one is never up to date.
+  - **The `images` block is a detected field** — detection item 5 reports an image policy — so where the report found one, the synthesis's `images.policy` is compared with the existing value and proposed through the diff like any other detected field, and so is each other `images.*` key detection produced — `images.root` among them only where Phase 3's image layout gave a `record`, as *The image root* above says, which also says when it is asked instead and that an existing root is never proposed for removal; the rest of the block is carried forward. A change `/docs-workflows:docs-write`'s unit test 7 reads — of the policy, the image root, a content root, or the prefix a captured URL is held to — names, before it is confirmed, the units already captured it could strand, by that test's own condition (*The image root*, *Units already captured*). **An existing `images.policy` the schema's enum does not accept is never carried forward silently** — the free-text sentence a pre-1.2.0 profile carries above all: the diff lists it as **non-conforming**, `existing → new` where detection produced a value, and where it produced none the gap is asked like any `needs-confirmation` field, quoting the old sentence: `choices: ["<the value the old sentence describes> (Recommended)", "<the second of in-repo, object-store, cdn>", "<the third>"]`, each option glossed as the schema's field rule glosses it — `in-repo` committed under `images.root`, `object-store` an S3-compatible bucket, `cdn` uploaded by hand and referenced by URL — and, where the sentence describes none of the three, the three in that order with no `(Recommended)` on any. Phase 5 step 3 writes a file that MUST conform, so a non-conforming value is always a change, and a diff that lists one is never up to date.
   - **Detection finding nothing is never a proposal to delete.** A field or entry the draft omits, leaves empty or writes as `[]` because nothing was found — `announcement_pages: []`, a `dev_servers.servers[]` list with no `*:start` script behind it — leaves the existing one as it stands.
   - **`spaces[]` is kept, never emptied.** It is required and non-empty; where detection found no content root, the existing entries stand.
   - **Lists are compared entry by entry**, each entry by what identifies it — a `spaces[]` entry by its `id`, a `dev_servers.servers[]` entry by its `space`, an `announcement_pages[]` entry by its `path`, a `prerequisites[]` entry by its text — and leaf by leaf within a matched entry, so a key detection never produces inside an entry it did detect is carried over with it. Where one identifier matches more than one entry on either side — two servers sharing one space, told apart by a `visibility` detection never reads — propose nothing for that list: keep it as it stands, and say why in the diff.
@@ -246,6 +528,7 @@ SIGNIFICANT — cross-cutting synthesis of the whole docs repo; output steers al
 - omitted: [e.g. "commands.per_space — the repo has only whole-repo scripts"; on a refresh, never a field the existing profile carried]
 - declined: [where the operator chose "Keep existing, write nothing", every change and addition the Phase 4 diff proposed, none of them applied; "n/a" otherwise]
 - frontmatter: pointers only → docs-frontmatter skill (+ changelog-guidelines.md, default-owners.txt); changelog/owners NOT re-specified
+- image layout: [Phase 3's measurement — its `layout`, each folder of `folders` with its count, the `resolved`, `unresolved`, `url` and `absolute` counts, and each folder `not_offered` names, with its reason — and what became of `images.root`: "written as <folder>, detected" | "answered <folder>" | "left unset — <the layout was none | only the default could be offered | answered unset | the policy is <object-store | cdn>>" | "kept as <folder> — <the layout gave no single folder | the measurement found none>" | "not measured — <the program's exit and stderr>"; and, where a change *The image root*'s *Units already captured* counts was proposed or answered, the captured units it named, or `could not tell which units are captured` with its cause]
 - fixed-port dev servers: [every dev_servers.servers[] entry in the written profile whose command carries no {port} token, by space — "none" when every command carries it. For each: "/docs-serve cannot fall forward from a collision on it, and --port cannot move it; add {port} by hand where its tool takes a port argument (docs-profile-schema.md, dev_servers.servers[].command)"]
 - dev-server command defects: [every dev_servers.servers[] entry in the final profile (Phase 4's closing paragraph) whose command breaks one of docs-profile-schema.md's field rules for dev_servers.servers[].command in one of the ways below — the port rule judged for the two tools it names, and no other — by space, judged from the command and, where it runs a package.json script, from the script Phase 2 quoted for it — "none" when no command breaks one. For each, the rule it breaks and the fix, one line per rule broken:
   - it binds only the loopback — `-a 127.0.0.1:…`, `--host localhost`, or a tool whose own default bind is the loopback, run with no bind address of its own, a bare `mkdocs serve` among them: "binds only the loopback, so a browser on the host cannot reach it — make it bind 0.0.0.0, as `mkdocs serve -a 0.0.0.0:{port}` does";
@@ -297,6 +580,7 @@ Branch <name> created with 1 commit on <repo-root>, never merged by this run, an
 - ALWAYS conform the written profile to `${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`
 - ALWAYS treat `frontmatter:` as pointers to the docs-frontmatter skill; NEVER copy changelog/owners rules into the profile
 - ALWAYS show a field-level diff and confirm before overwriting an existing `.dev-workflows/docs-profile.yml` (idempotent refresh), and NEVER let a refresh propose changing or removing a field detection produced no value for — carry it forward verbatim, list it as kept, not detected, and never empty `spaces[]` — save an `images.policy` the schema's enum does not accept, which is listed as non-conforming and replaced or asked for, never carried forward (Phase 4)
+- NEVER write `images.root` but under `images.policy: in-repo`, and there only as Phase 3's image layout records it — the one folder the pages already keep their images in, where its name is in the layout's class — or as the operator answers Phase 4's *The image root*; never from an agent's judgement, and never propose removing a root the profile records (Phase 4)
 - ALWAYS write the profile to `.dev-workflows/docs-profile.yml` at the TARGET repo's git work-tree top level (`<repo-root>`, the schema's **Where the profile lives**) — never the plugin, and never a directory below that top level
 - NEVER merge, and NEVER push but on the *Push* answer to Phase 5 step 6's question (`finish-and-handoff.md` §3) — output a reviewable PR (branch + commit + drafted PR message), opened through `gh` on GitHub, or for the user to open from the draft on any other host; and where a refresh is answered "Keep existing, write nothing", or its diff lists no change, write nothing but the profile's redaction, where it rewrote the profile — no branch, no stash, no commit — and end on the Phase 6 report, or, in inline mode, return the existing profile to `/document` (Phase 4)
 - NEVER switch an inline run onto an existing `dev-workflows/docs-profile-bootstrap` — stop with `DOCS_PROFILE_BOOTSTRAP_BRANCH_EXISTS`, naming the branch, its base and where it forked, at Phase 0 step 2, before any question, scan or synthesis; a standalone run may resume its own existing branch (Phase 5 step 2)
