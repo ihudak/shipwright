@@ -21199,27 +21199,31 @@ def case_release_page_argv_utf8(tmp):
 
 
 def case_inline_programs_utf8(tmp):
-    """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents and skills runs in UTF-8
-    mode -- each python3, or python, there followed by a flag opens python3 and INLINE_FLAGS, whole: a program's
-    lead, INLINE_LEAD or its here-document form, python3 -I -X utf8 -, or the lead named in prose -- so it decodes
-    its arguments as UTF-8 whatever the locale, as it reads its files; those files hold at least one program so led,
-    so the case is never vacuous. And this script finds no program by a lead without -X utf8, and runs none without
-    it: each case finds one by INLINE_LEAD and runs it with INLINE_FLAGS, as its command does."""
+    """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents, skills and hooks runs in
+    UTF-8 mode -- each python, python3 or python3.<n> there followed, past blanks or a line continuation, by a flag
+    or a < (a program read from stdin) opens python3 and INLINE_FLAGS, whole, a line continuation read as a blank: a
+    program's lead, INLINE_LEAD, its double-quoted form or its here-document form, python3 -I -X utf8 -, or the lead
+    named in prose -- so it decodes its arguments, and its stdin, as UTF-8 whatever the locale, as it reads its
+    files; those files hold at least one program so led, so the case is never vacuous. And this script finds no
+    program by a lead without -X utf8, and runs none without it: each case finds one by INLINE_LEAD and runs it with
+    INLINE_FLAGS, as its command does."""
     lead = "python3 " + " ".join(INLINE_FLAGS)
+    named = re.compile(r"\bpython3?(?:\.\d+)?(?:[ \t]+|[ \t]*\\\n[ \t]*)+(?=[-<])")
     plugin = os.path.join(HERE, os.pardir)
     found, outside = 0, []
-    for sub in ("commands", "references", "agents", "skills"):
+    for sub in ("commands", "references", "agents", "skills", "hooks"):
         for dirpath, dirnames, filenames in os.walk(os.path.join(plugin, sub)):
             dirnames.sort()
             for name in sorted(filenames):
                 path = os.path.join(dirpath, name)
                 with open(path, encoding="utf-8") as fh:
                     text = fh.read()
-                for m in re.finditer(r"\bpython3?[ \t]+-", text):
-                    at, end = m.start(), m.start() + len(lead)
-                    if not text.startswith(lead, at) or re.match(r"[^\s`]", text[end:end + 1]):
+                for m in named.finditer(text):
+                    at, end = m.start(), len(lead)
+                    words = re.sub(r"[ \t]*\\\n[ \t]*", " ", text[at:at + 400])
+                    if not words.startswith(lead) or re.match(r"[^\s`]", words[end:end + 1]):
                         outside.append("%s:%d" % (os.path.relpath(path, plugin), text.count("\n", 0, at) + 1))
-                    elif text.startswith(" -c '", end) or text.startswith(" - ", end):
+                    elif words.startswith((" -c '", ' -c "', " - "), end):
                         found += 1
     _eq(outside, [], "each program opens %s" % lead)
     _true(found > 0, "the commands, references, agents and skills hold an inline program")

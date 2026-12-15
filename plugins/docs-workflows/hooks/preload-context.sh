@@ -38,7 +38,7 @@ command -v python3 &>/dev/null || exit 0
 # Read prompt from stdin JSON. Claude Code's UserPromptSubmit payload uses the
 # key "prompt"; hookify's rule engine also accepts "user_prompt". Try all three
 # known names for robustness across versions.
-prompt=$(python3 -c "
+prompt=$(python3 -I -X utf8 -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
