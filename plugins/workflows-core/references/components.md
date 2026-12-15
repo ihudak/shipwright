@@ -142,5 +142,6 @@ coverage_gaps: [{kind: unknown_ad | consumed_unproduced | produced_off_target | 
 - `/ready` — §6 at `ready` scope for its targets and contract-coverage tables.
 - `/conformance` — §1's `<repo-slug>` to resolve each target's clone (its Phase 1 (a)); on an Epic run, §3's reading of each Epic's `target:`, and §1 and §5 for each handed component's `paths`, with its tracer handoff restating §1.1's `component-of` (its Phase 2).
 - `/implement` — §3 in its picker; §6 at `implement` scope at the start of Phase 1; §1's `<repo-slug>` and §3's known set name another repository in its Phase 6 follow-ups (`followup-emission` §6), and §1's names this one in a follow-up its Phase 1 read-back finds open.
+- `/docs-workflows:document` — §3 at its Phase 0 step 3a, on the PRD folder, to word what its nothing-built *Stop* names: whether the precondition counts the broad slice, and whether a missing `design.md` names `/product-workflows:epics` first.
 - **`epics_at` (§3)**: `/epics` passes `worktree`, and every other consumer above that runs §3 or §6 passes `<default-ref>`.
 - `epic-writer` — §1 to §5; `ard-reviewer` — §5. `epic-reviewer` and `design-reviewer` apply §1, §2 and §4 from their briefs, and `readiness-reviewer` reads §6's tables, none of them loading this file.
