@@ -2615,6 +2615,7 @@ def selftest(groups=None):
                   "app.landed", "app.landed.unlisted", "app.held.stuck", "row.held", "row.held-stuck", "row.there",
                   "row.here", "row.midrun-kept", "pre.here.finished", "g1.landing.not_done.unlanded",
                   "g1.not_done.uncommitted"]
+        pinned += ["ask.open-run", "ask.run", "ask.choice.finished", "ask.choice.stop", "ask.stopped"]
         pinned += ["reason.land." + r for r in ("dropped", "edited", "forms", "deleted", "folder-gone", "register",
                                                 "moved", "checked-out", "no-preflight", "no-snapshot", "unfinished")]
         ids += pinned
@@ -2702,6 +2703,24 @@ def selftest(groups=None):
               and os.path.isfile(script) and os.path.samefile(script, os.path.abspath(__file__)),
               "l_constants: STAY_REASONS gains mid-run last, and SG_SCRIPT is this script's path (%r, %r)"
               % (reasons, script))
+
+        # l_ask_exempt_pinned (L3): the five logging commands SRG §3.5's *A pipeline command asks first* names, the list
+        # a run by hand reads, are ASK_EXEMPT, the set the script holds, in the same order
+        def exempt_listed(ref):
+            try:
+                s35 = ref[ref.index("\n### 3.5 "):ref.index("\n### 3.6 ")]
+            except ValueError:
+                return None
+            para = next((p for p in s35.split("\n\n") if p.startswith("**A pipeline command asks first.**")), "")
+            m = re.search(r"the five logging commands \(([^)]*)\)", para)
+            return tuple(re.findall(r"`(/[a-z][a-z0-9-]*)`", m.group(1))) if m else None
+
+        listed, exempt = exempt_listed(srg), globals().get("ASK_EXEMPT")
+        check(listed is not None and len(listed) == 5 and listed == exempt,
+              "l_ask_exempt_pinned: SRG §3.5 lists the five ASK_EXEMPT holds (%r, %r)" % (listed, exempt))
+        dropped = srg.replace(" and `/prompt-grill-me`, which the script holds", ", which the script holds")
+        check(dropped != srg and exempt_listed(dropped) != exempt,
+              "l_ask_exempt_pinned: a name gone from SRG's list fails (%r)" % (exempt_listed(dropped),))
 
         # l_g1_not_done: the plain G1 block's Not done part opens P30's sentence
         rows = T["g1"].split("\n")
@@ -9833,7 +9852,7 @@ def selftest(groups=None):
         SUBJECT = "%s Add dev-workflows session artifacts (%s)"
         FIELDS = {"print", "next", "specs_git", "gate", "default", "default_ref", "remote", "offline", "offline_clause",
                   "session_branch", "mode", "guard", "branch", "b2_left", "b4_left", "stay", "start_dirty", "midrun",
-                  "started", "replaced", "error"}
+                  "started", "replaced", "error", "ask"}
         STAY = lines.placeholder("pre.stay", "<switched")
 
         def run_start(env, command, *args, specs=None, cwd=None):
@@ -10344,6 +10363,7 @@ def selftest(groups=None):
         got = run_start(env, "/implement", cwd=os.path.join(r.path, "specifications"))
         check(got.get("print") == [env_line(r.path), implement] and got.get("guard") == "G2",
               "t_g2_implement: /implement from inside the specs work tree gets the direct-run lines (%r)" % got)
+        run_end(env, "/implement")  # its run ended, so the next /implement is not asked about it (§3.5)
         got = run_start(env, "/implement", cwd=tmp)
         check(got.get("print") == [env_line(r.path), plain], "t_g2_implement: /implement run from elsewhere gets the plain block")
 
@@ -12186,11 +12206,33 @@ def selftest(groups=None):
               and (got.get("print") or [""])[-1] == lines.fill("pre.stopped", {"<the error>": got.get("error")}),
               "t_snap_bug: the TypeError surfaces as the start's error (%r)" % got)
 
+    def age(r, seconds=3600):
+        """Every entry of HEAD's reflog moved <seconds> back: none of the moves made so far falls after a start
+        made from here on."""
+        path = os.path.join(r.path, ".git", "logs", "HEAD")
+        if not os.path.exists(path):
+            return
+        out = []
+        with open(path, encoding="utf-8", errors="surrogateescape") as fh:
+            for line in fh.read().splitlines():
+                meta, tab, msg = line.partition("\t")
+                f = meta.split(" ")
+                f[-2] = str(int(f[-2]) - seconds)
+                out.append(" ".join(f) + tab + msg)
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
+            fh.write("\n".join(out) + "\n")
+
+    def start_(env, command, *args, specs=None):
+        return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
+                   env=env)
+
     def scenarios_midrun(tmp):
         """specs-repo-git §3.5's run typed mid-run (MIDRUN-B4), §4 step 1's here form, and the record's identity
         (D-park, P19, P35, P36). Each case builds its own world -- a bare origin, a clone with the PRD on main and
         pushed, HEAD's reflog aged so no move of the setup falls after a start -- and runs one session's commands on it.
-        Every expected line is rendered from the pins, never by the code under test."""
+        Every expected line is rendered from the pins, never by the code under test. Since §3.5's *A pipeline command
+        asks first*, a command typed under an open run, or typed again beside its own run, is a logging command here --
+        /feedback, /prompt or /diagnose-session -- every other command's first start being asked first (group ask)."""
         state, lines = _flow()
         T = lines.T
         g = globals()
@@ -12213,22 +12255,6 @@ def selftest(groups=None):
             except Exception as e:  # one case that crashes must not hide the others
                 check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
 
-        def age(r, seconds=3600):
-            """Every entry of HEAD's reflog moved <seconds> back: none of the moves made so far falls after a start
-            made from here on."""
-            path = os.path.join(r.path, ".git", "logs", "HEAD")
-            if not os.path.exists(path):
-                return
-            out = []
-            with open(path, encoding="utf-8", errors="surrogateescape") as fh:
-                for line in fh.read().splitlines():
-                    meta, tab, msg = line.partition("\t")
-                    f = meta.split(" ")
-                    f[-2] = str(int(f[-2]) - seconds)
-                    out.append(" ".join(f) + tab + msg)
-            with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
-                fh.write("\n".join(out) + "\n")
-
         def mworld(name, follow=None, branch=None):
             """world; <follow> committed on main as follow-ups.md and pushed, where given; then, where <branch> is
             given, that branch cut from main with one commit of its own, pushed with -u, HEAD left on it; the reflog
@@ -12245,10 +12271,6 @@ def selftest(groups=None):
                 r.git("push", "-q", "-u", "origin", branch)
             age(r)
             return r, env
-
-        def start_(env, command, *args, specs=None):
-            return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "start", "--command", command, *args,
-                       env=env)
 
         def declined_(env, command, *args):
             return cli("declined", "--command", command, *args, env=env)
@@ -12414,7 +12436,7 @@ def selftest(groups=None):
                   "%s: /specify's end commits its line on the branch, pushed (%r)" % (name, e))
 
         case("t_midrun_keyless", lambda: t_midrun_keyless("t-midrun-keyless", "/feedback", []))
-        case("t_midrun_keyed_other", lambda: t_midrun_keyless("t-midrun-keyed-other", "/create-ard", ["--key", "ACME-2"]))
+        case("t_midrun_keyed_other", lambda: t_midrun_keyless("t-midrun-keyed-other", "/prompt", ["--key", "ACME-2"]))
 
         # t_midrun_default (P2, P20): the here form on main, unpushed; then the open run's end pushes both
         def t_midrun_default():
@@ -13093,16 +13115,16 @@ def selftest(groups=None):
         def t_midrun_same_command():
             r, env = mworld("t-midrun-same-command")
             r.write("notes.md", "n\n")
-            start_(env, "/specify", "--commit-key", "ACME-1")
-            declined_(env, "/specify", "--path", "notes.md")
-            first = backdate(env, "/specify")
-            b = start_(env, "/specify")
+            start_(env, "/prompt", "--commit-key", "ACME-1")
+            declined_(env, "/prompt", "--path", "notes.md")
+            first = backdate(env, "/prompt")
+            b = start_(env, "/prompt")
             check((b.get("replaced") or {}).get("parked") is True and b.get("midrun") is None
                   and not any("is still open on it" in x for x in b.get("print") or [])
-                  and os.path.exists(file_of(env, "/specify", "specify.%s.json" % stamp_of(first))),
+                  and os.path.exists(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))),
                   "t_midrun_same_command: the second start parks the first, and is not typed mid-run (%r)" % b)
-            e = run_end(env, "/specify", "--started", b.get("started"))
-            restored = record(env, "/specify") or {}
+            e = run_end(env, "/prompt", "--started", b.get("started"))
+            restored = record(env, "/prompt") or {}
             check(e.get("error") is None and restored.get("started") == first and restored.get("protects") is False
                   and restored.get("parked") is False,
                   "t_midrun_same_command: the second's end restores the first, protects false (%r)" % restored)
@@ -13112,13 +13134,13 @@ def selftest(groups=None):
                   "(%r)" % f)
             run_end(env, "/feedback")
             r.write(FB, "fb\n")
-            e = run_end(env, "/specify", "--started", first)
+            e = run_end(env, "/prompt", "--started", first)
             block = g1_of(r, ["notes.md"])
             check(e.get("record") == "found" and e.get("row") == "pushed-default"
                   and e.get("print") == [pushed_default(head(r)[:7], r.path)
                                          + lines.fill("app.declined", {"<path>": "notes.md"}), block]
-                  and r.git("log", "-1", "--format=%s") == SUBJECT % ("ACME-1", "/specify")
-                  and record(env, "/specify") is None,
+                  and r.git("log", "-1", "--format=%s") == SUBJECT % ("ACME-1", "/prompt")
+                  and record(env, "/prompt") is None,
                   "t_midrun_same_command: the first run's end finds its own record: its block, its declined append, "
                   "its commit key (%r)" % e)
 
@@ -13126,24 +13148,24 @@ def selftest(groups=None):
             """P35, F7: a third start replaced the restored record; the first run's declined --started and end --started
             take the first run's derived path, never <command>.json, and its end sees the third run open (P5)."""
             r, env = mworld("t-started-not-found")
-            start_(env, "/specify")
-            first = backdate(env, "/specify", 240)
-            b = start_(env, "/specify")
-            run_end(env, "/specify", "--started", b.get("started"))
-            third = start_(env, "/specify")
+            start_(env, "/prompt")
+            first = backdate(env, "/prompt", 240)
+            b = start_(env, "/prompt")
+            run_end(env, "/prompt", "--started", b.get("started"))
+            third = start_(env, "/prompt")
             check((third.get("replaced") or {}).get("parked") is False,
                   "t_started_not_found: the restored record is replaced, not parked (%r)" % third.get("replaced"))
-            third_raw = raw(env, "/specify")
+            third_raw = raw(env, "/prompt")
             r.write(FB, "fb\n")
             old = head(r)
-            got = declined_(env, "/specify", "--started", first, "--path", "x.md")
-            derived = file_of(env, "/specify", "specify.%s.json" % stamp_of(first))
+            got = declined_(env, "/prompt", "--started", first, "--path", "x.md")
+            derived = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))
             drec = json.load(open(derived, encoding="utf-8")) if os.path.exists(derived) else {}
-            e = run_end(env, "/specify", "--started", first)
+            e = run_end(env, "/prompt", "--started", first)
             check(got.get("record") == "created" and drec.get("declined") == ["x.md"] and drec.get("started") == first
                   and drec.get("parked") is False and e.get("record") == "declined-only" and e.get("row") == "midrun-kept"
-                  and e.get("print") == [kept_row("main", T["reason.land.no-preflight"])] and head(r) == old
-                  and raw(env, "/specify") == third_raw and os.path.exists(derived),
+                  and e.get("print") == [kept_row("main", T["reason.land.no-preflight"], command="/prompt")] and head(r) == old
+                  and raw(env, "/prompt") == third_raw and os.path.exists(derived),
                   "t_started_not_found: both calls on the derived path, the third's record byte for byte, nothing "
                   "committed (%r, %r)" % (got, e))
 
@@ -13156,20 +13178,20 @@ def selftest(groups=None):
             r, env = mworld(name, branch=LB if landing else None)
             if landing:
                 r.write("notes.md", "n\n")
-            s1 = start_(env, "/specify")
-            first = backdate(env, "/specify")
+            s1 = start_(env, "/prompt")
+            first = backdate(env, "/prompt")
             r.write("notes.md", "n\n")
-            start_(env, "/specify")
-            declined_(env, "/specify", "--path", "notes.md")
-            second_raw = raw(env, "/specify")
+            start_(env, "/prompt")
+            declined_(env, "/prompt", "--path", "notes.md")
+            second_raw = raw(env, "/prompt")
             r.write("x.md", "x\n")
-            declined_(env, "/specify", "--started", first, "--path", "x.md")
+            declined_(env, "/prompt", "--started", first, "--path", "x.md")
             r.write(FB, "fb\n")
-            parked_file = file_of(env, "/specify", "specify.%s.json" % stamp_of(first))
-            e = run_end(env, "/specify", "--started", first)
+            parked_file = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))
+            e = run_end(env, "/prompt", "--started", first)
             m = rev(r, "main")
             line = (e.get("line") or "")
-            ok = (e.get("record") == "found" and e.get("error") is None and raw(env, "/specify") == second_raw
+            ok = (e.get("record") == "found" and e.get("error") is None and raw(env, "/prompt") == second_raw
                   and not os.path.exists(parked_file) and line.endswith(lines.fill("app.declined", {"<path>": "x.md"}))
                   and changed(r, m) == [FB] and on_origin(r) == m)
             if landing:
@@ -13179,43 +13201,43 @@ def selftest(groups=None):
         def t_park_stack():
             """Three runs of one command: each end restores the newest parked, newest first."""
             r, env = mworld("t-park-stack")
-            start_(env, "/specify")
-            a = backdate(env, "/specify", 240)
-            start_(env, "/specify")
-            b = backdate(env, "/specify", 120)
-            c = start_(env, "/specify").get("started")
-            run_end(env, "/specify", "--started", c)
-            got_b = (record(env, "/specify") or {}).get("started")
-            run_end(env, "/specify", "--started", b)
-            got_a = (record(env, "/specify") or {}).get("started")
-            e = run_end(env, "/specify", "--started", a)
-            check(got_b == b and got_a == a and e.get("record") == "found" and record(env, "/specify") is None,
+            start_(env, "/prompt")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt")
+            b = backdate(env, "/prompt", 120)
+            c = start_(env, "/prompt").get("started")
+            run_end(env, "/prompt", "--started", c)
+            got_b = (record(env, "/prompt") or {}).get("started")
+            run_end(env, "/prompt", "--started", b)
+            got_a = (record(env, "/prompt") or {}).get("started")
+            e = run_end(env, "/prompt", "--started", a)
+            check(got_b == b and got_a == a and e.get("record") == "found" and record(env, "/prompt") is None,
                   "t_park_stack: restored newest first (%r, %r)" % (got_b, got_a))
 
         def t_park_dropped():
             """HEAD left the parked record's branch and returned since its start: the nested end drops it."""
             r, env = mworld("t-park-dropped", branch=LB)
-            start_(env, "/specify", "--key", "B-2")
-            first = backdate(env, "/specify")
-            b = start_(env, "/specify", "--key", "B-2")
+            start_(env, "/prompt", "--key", "B-2")
+            first = backdate(env, "/prompt")
+            b = start_(env, "/prompt", "--key", "B-2")
             r.git("switch", "-q", "main")
             r.git("switch", "-q", LB)
-            run_end(env, "/specify", "--started", b.get("started"))
-            check(record(env, "/specify") is None
-                  and not os.path.exists(file_of(env, "/specify", "specify.%s.json" % stamp_of(first))),
+            run_end(env, "/prompt", "--started", b.get("started"))
+            check(record(env, "/prompt") is None
+                  and not os.path.exists(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))),
                   "t_park_dropped: a leave of its branch since its start drops the parked record")
 
         def t_park_misrooted_stop():
             """The second run's end on a misrooted path, before any gate: the parked record restored, read in its own
             repository (its top)."""
             r, env = mworld("t-park-misrooted-stop")
-            start_(env, "/specify")
-            first = backdate(env, "/specify")
-            b = start_(env, "/specify")
+            start_(env, "/prompt")
+            first = backdate(env, "/prompt")
+            b = start_(env, "/prompt")
             elsewhere = os.path.join(tmp, "t-park-misrooted-elsewhere")
             os.makedirs(elsewhere)
-            e = run_end(env, "/specify", "--started", b.get("started"), specs=elsewhere)
-            restored = record(env, "/specify") or {}
+            e = run_end(env, "/prompt", "--started", b.get("started"), specs=elsewhere)
+            restored = record(env, "/prompt") or {}
             check(e.get("row") == "misrooted" and restored.get("started") == first and restored.get("protects") is False,
                   "t_park_misrooted_stop: the misrooted end restores the parked record (%r, %r)" % (e.get("row"), restored))
 
@@ -13223,15 +13245,15 @@ def selftest(groups=None):
             """N3: a declined --started with no start makes a record at a derived path, never marked parked: a nested
             run's unpark leaves it as it was, though its stamp is newer than the parked record's."""
             r, env = mworld("t-derived-not-parked")
-            start_(env, "/specify")
-            first = backdate(env, "/specify", 240)
+            start_(env, "/prompt")
+            first = backdate(env, "/prompt", 240)
             later = time.strftime(STAMP_FMT, time.gmtime(time.time() - 120))
-            declined_(env, "/specify", "--started", later, "--path", "y.md")
-            derived_raw = raw(env, "/specify", "specify.%s.json" % stamp_of(later))
-            b = start_(env, "/specify")
-            run_end(env, "/specify", "--started", b.get("started"))
-            check(derived_raw is not None and raw(env, "/specify", "specify.%s.json" % stamp_of(later)) == derived_raw
-                  and (record(env, "/specify") or {}).get("started") == first,
+            declined_(env, "/prompt", "--started", later, "--path", "y.md")
+            derived_raw = raw(env, "/prompt", "prompt.%s.json" % stamp_of(later))
+            b = start_(env, "/prompt")
+            run_end(env, "/prompt", "--started", b.get("started"))
+            check(derived_raw is not None and raw(env, "/prompt", "prompt.%s.json" % stamp_of(later)) == derived_raw
+                  and (record(env, "/prompt") or {}).get("started") == first,
                   "t_derived_not_parked: the derived record untouched, the parked one restored")
 
         case("t_midrun_same_command", t_midrun_same_command)
@@ -13248,13 +13270,13 @@ def selftest(groups=None):
             restores the middle one. The oldest stays parked, marked protects: false since the second start parked it,
             so it makes no later run of another command a run typed mid-run."""
             r, env = mworld("t-park-abandoned-middle")
-            start_(env, "/specify")
-            a = backdate(env, "/specify", 240)
-            start_(env, "/specify")
-            backdate(env, "/specify", 120)
-            c = start_(env, "/specify").get("started")
-            run_end(env, "/specify", "--started", c)
-            oldest = json.load(open(file_of(env, "/specify", "specify.%s.json" % stamp_of(a)), encoding="utf-8"))
+            start_(env, "/prompt")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt")
+            backdate(env, "/prompt", 120)
+            c = start_(env, "/prompt").get("started")
+            run_end(env, "/prompt", "--started", c)
+            oldest = json.load(open(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(a)), encoding="utf-8"))
             f = start_(env, "/feedback")
             check(oldest.get("parked") is True and oldest.get("protects") is False and f.get("midrun") is None,
                   "t_park_abandoned_middle: the oldest parked record protects nothing (%r, %r)" % (oldest.get("protects"), f))
@@ -13281,8 +13303,8 @@ def selftest(groups=None):
         def t_midrun_rerun():
             r, env = mworld("t-midrun-rerun-later", branch=LB)
             first = start_(env, "/document", "--key", "ACME-1")
-            start_(env, "/specify", "--key", "ACME-1")
-            r.write(FUP, "- [ ] specify's\n")
+            start_(env, "/feedback", "--key", "ACME-1")
+            r.write(FUP, "- [ ] feedback's\n")
             again = start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun")
             r.write(FB, "fb\n")
             e = run_end(env, "/document")
@@ -13295,12 +13317,12 @@ def selftest(groups=None):
             for name, ended in (("t-midrun-rerun-standing", False), ("t-midrun-rerun-ended", True)):
                 r, env = mworld(name)
                 start_(env, "/specify", "--key", "ACME-1")
-                f = start_(env, "/document", "--key", "ACME-1")
+                f = start_(env, "/prompt", "--key", "ACME-1")
                 if ended:
                     run_end(env, "/specify")
-                again = start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun")
+                again = start_(env, "/prompt", "--key", "ACME-1", "--key", "B-2", "--rerun")
                 r.write(FB, "fb\n")
-                e = run_end(env, "/document")
+                e = run_end(env, "/prompt")
                 ok = (f.get("midrun") or {}).get("command") == "/specify" and on(r) == "main"
                 if ended:
                     ok = ok and again.get("midrun") is None and e.get("row") == "pushed-default"
@@ -13318,10 +13340,10 @@ def selftest(groups=None):
             r, env = mworld("t-midrun-handoff-moved", follow="- [ ] a\n")
             start_(env, "/specify", "--key", "ACME-1")
             append(r, FUP, "- [ ] specify's\n")
-            c = start_(env, "/create-ard", "--key", "ACME-1")
+            c = start_(env, "/prompt", "--key", "ACME-1")
             r.git("switch", "-q", "-c", "ard/ACME-1-x")
             r.write(FB, "ard's\n")
-            e = run_end(env, "/create-ard", "--commit-key", "ACME-1")
+            e = run_end(env, "/prompt", "--commit-key", "ACME-1")
             h = head(r)
             check((c.get("midrun") or {}).get("command") == "/specify" and e.get("row") == "origin-lacks"
                   and e.get("branch") == "ard/ACME-1-x" and changed(r, h) == sorted([FB, FUP])
@@ -13335,28 +13357,28 @@ def selftest(groups=None):
         # byte for byte as before; its end then ends on its own record
         def t_park_rerun():
             r, env = mworld("t-park-rerun")
-            start_(env, "/document", "--key", "ACME-1")
-            a = backdate(env, "/document", 240)
-            start_(env, "/document", "--key", "ACME-1")
-            b = backdate(env, "/document", 120)
-            declined_(env, "/document", "--started", b, "--path", "notes.md")
-            b_raw = raw(env, "/document")
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "ACME-1")
+            b = backdate(env, "/prompt", 120)
+            declined_(env, "/prompt", "--started", b, "--path", "notes.md")
+            b_raw = raw(env, "/prompt")
             ahead(r, "t-park-rerun-other")  # a catch-up for the re-run's flush: a second unit, past --budget 0
-            calls = follow(start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun", "--started", a,
+            calls = follow(start_(env, "/prompt", "--key", "ACME-1", "--key", "B-2", "--rerun", "--started", a,
                                   "--budget", "0"), env)
             new = calls[-1].get("started")
-            new_file = file_of(env, "/document", "document.%s.json" % stamp_of(new or a))
+            new_file = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new or a))
             nrec = json.load(open(new_file, encoding="utf-8")) if os.path.exists(new_file) else {}
             nexts = [c["next"]["run"] for c in calls if (c.get("next") or {}).get("run")]
             check(len(calls) > 1 and all("--started " + new in x for x in nexts) and new != a
-                  and raw(env, "/document") == b_raw and nrec.get("parked") is True and nrec.get("protects") is False
+                  and raw(env, "/prompt") == b_raw and nrec.get("parked") is True and nrec.get("protects") is False
                   and "notes.md" not in (nrec.get("declined") or [])
-                  and not os.path.exists(file_of(env, "/document", "document.%s.json" % stamp_of(a))),
+                  and not os.path.exists(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(a))),
                   "t_park_rerun: the re-run's record parked under its own stamp, every next carrying --started, "
                   "<command>.json byte for byte (%r)" % [(c.get("started"), c.get("next")) for c in calls])
             r.write(FB, "fb\n")
-            e = run_end(env, "/document", "--started", new)
-            check(e.get("record") == "found" and e.get("error") is None and raw(env, "/document") == b_raw
+            e = run_end(env, "/prompt", "--started", new)
+            check(e.get("record") == "found" and e.get("error") is None and raw(env, "/prompt") == b_raw
                   and not os.path.exists(new_file),
                   "t_park_rerun: its end ends on its own record, the second run's untouched (%r)" % e)
 
@@ -13400,19 +13422,19 @@ def selftest(groups=None):
 
         def t_rerun_stopped_parked():
             r, env = mworld("t-rerun-stopped-parked")
-            start_(env, "/document", "--key", "ACME-1")
-            a = backdate(env, "/document", 240)
-            start_(env, "/document", "--key", "ACME-1")
-            backdate(env, "/document", 120)
-            b_raw = raw(env, "/document")
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "ACME-1")
+            backdate(env, "/prompt", 120)
+            b_raw = raw(env, "/prompt")
             ahead(r, "t-rerun-stopped-parked-other")
-            stopped = start_(env, "/document", *RERUN_KEYS, "--rerun", "--started", a, "--budget", "0")
-            after_stop = names_of(env, "/document")
-            calls = follow(start_(env, "/document", *RERUN_KEYS, "--resume", "--started", a), env)
+            stopped = start_(env, "/prompt", *RERUN_KEYS, "--rerun", "--started", a, "--budget", "0")
+            after_stop = names_of(env, "/prompt")
+            calls = follow(start_(env, "/prompt", *RERUN_KEYS, "--resume", "--started", a), env)
             new = calls[0].get("started") or a
-            nrec = rec_of(env, "/document", "document.%s.json" % stamp_of(new))
-            check((stopped.get("next") or {}).get("run") and new != a and raw(env, "/document") == b_raw
-                  and after_stop == names_of(env, "/document") == sorted(["document.json", "document.%s.json" % stamp_of(new)])
+            nrec = rec_of(env, "/prompt", "prompt.%s.json" % stamp_of(new))
+            check((stopped.get("next") or {}).get("run") and new != a and raw(env, "/prompt") == b_raw
+                  and after_stop == names_of(env, "/prompt") == sorted(["prompt.json", "prompt.%s.json" % stamp_of(new)])
                   and calls[-1].get("error") is None and nrec.get("stage") == "done"
                   and nrec.get("started_before") == [a] and nrec.get("parked") is True,
                   "t_rerun_stopped_parked: the parked run's re-run goes on from the earlier stamp on its own record, "
@@ -13426,30 +13448,30 @@ def selftest(groups=None):
         # no end; the end that removes the record listing it removes it too
         def t_rerun_cut_off():
             r, env = mworld("t-rerun-cut-off")
-            start_(env, "/document", "--key", "ACME-1")
-            a = backdate(env, "/document", 240)
-            start_(env, "/document", "--key", "ACME-1")
-            b = backdate(env, "/document", 120)
-            old_name = "document.%s.json" % stamp_of(a)
-            old_raw = raw(env, "/document", old_name)
-            calls = follow(start_(env, "/document", *RERUN_KEYS, "--rerun", "--started", a), env)
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "ACME-1")
+            b = backdate(env, "/prompt", 120)
+            old_name = "prompt.%s.json" % stamp_of(a)
+            old_raw = raw(env, "/prompt", old_name)
+            calls = follow(start_(env, "/prompt", *RERUN_KEYS, "--rerun", "--started", a), env)
             new = calls[0].get("started") or a
-            with open(file_of(env, "/document", old_name), "wb") as fh:  # the old file, as the cut-off leaves it
+            with open(file_of(env, "/prompt", old_name), "wb") as fh:  # the old file, as the cut-off leaves it
                 fh.write(old_raw or b"")
             with in_env(env):
                 session = env["CLAUDE_CODE_SESSION_ID"]
-                found = state.find(session, "/document", a)[0]
+                found = state.find(session, "/prompt", a)[0]
                 listed = [rec.get("started") for rec in state.others(session, "/feedback")]
             r.write(FB, "fb\n")
-            e_b = run_end(env, "/document", "--started", b)
-            restored = rec_of(env, "/document")
-            e_a = run_end(env, "/document", "--started", a)
+            e_b = run_end(env, "/prompt", "--started", b)
+            restored = rec_of(env, "/prompt")
+            e_a = run_end(env, "/prompt", "--started", a)
             check(old_raw is not None and new != a
-                  and found == file_of(env, "/document", "document.%s.json" % stamp_of(new)) and a not in listed
+                  and found == file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new)) and a not in listed
                   and e_b.get("error") is None and restored.get("started") == new
-                  and e_a.get("record") == "found" and e_a.get("error") is None and names_of(env, "/document") == [],
+                  and e_a.get("record") == "found" and e_a.get("error") is None and names_of(env, "/prompt") == [],
                   "t_rerun_cut_off: the earlier stamp names the re-run's record, the file left behind is never listed, "
-                  "restored or left after the end (%r, %r, %r)" % (listed, restored.get("started"), names_of(env, "/document")))
+                  "restored or left after the end (%r, %r, %r)" % (listed, restored.get("started"), names_of(env, "/prompt")))
 
         case("t_rerun_cut_off", t_rerun_cut_off)
 
@@ -13517,26 +13539,26 @@ def selftest(groups=None):
                 up = on_origin(r)
                 parked_raw = None
                 if name == "own":  # an earlier run of the command, open, which the run's start parks
-                    start_(env, "/document", "--key", "ACME-1")
-                    backdate(env, "/document", 360)
-                start_(env, "/document", "--key", "ACME-1")
-                a = backdate(env, "/document", 240)
+                    start_(env, "/prompt", "--key", "ACME-1")
+                    backdate(env, "/prompt", 360)
+                start_(env, "/prompt", "--key", "ACME-1")
+                a = backdate(env, "/prompt", 240)
                 if not returned:  # the harness stopped this start before it returned its JSON
                     with in_env(env):
                         session = env["CLAUDE_CODE_SESSION_ID"]
-                        rec = state.load(session, "/document")
+                        rec = state.load(session, "/prompt")
                         rec["call_returned"] = False
-                        state.save(session, "/document", rec)
+                        state.save(session, "/prompt", rec)
                 if name == "own":
-                    parked = [n for n in names_of(env, "/document") if n != "document.json"]
-                    parked_raw = raw(env, "/document", parked[0]) if len(parked) == 1 else None
+                    parked = [n for n in names_of(env, "/prompt") if n != "prompt.json"]
+                    parked_raw = raw(env, "/prompt", parked[0]) if len(parked) == 1 else None
                 f = start_(env, "/feedback")
                 # other arguments with the same key set: a restart (M1), which ends the first run's protection
                 keys = ("--key", "ACME-1") + (("--commit-key", "ACME-1") if name == "other-args" else ())
-                again = start_(env, "/document", *keys, "--resume", *(("--started", a) if named else ()))
-                taken = rec_of(env, "/document")
+                again = start_(env, "/prompt", *keys, "--resume", *(("--started", a) if named else ()))
+                taken = rec_of(env, "/prompt")
                 if name == "own":
-                    kept["parked"] = parked_raw is not None and raw(env, "/document", parked[0]) == parked_raw
+                    kept["parked"] = parked_raw is not None and raw(env, "/prompt", parked[0]) == parked_raw
                     kept["before"], kept["a"] = taken.get("started_before"), a
                 r.write(FB, "fb\n")
                 e = run_end(env, "/feedback")
@@ -13565,8 +13587,8 @@ def selftest(groups=None):
         def t_call_returned_mark():
             r, env = mworld("t-call-returned")
             ahead(r, "t-call-returned-other")  # a second unit, so --budget 0 stops the first call with a next
-            first = start_(env, "/document", "--key", "ACME-1", "--budget", "0")
-            after_first = rec_of(env, "/document").get("call_returned")
+            first = start_(env, "/prompt", "--key", "ACME-1", "--budget", "0")
+            after_first = rec_of(env, "/prompt").get("call_returned")
             real = g["_start_stages"]
 
             def killed(_run):
@@ -13577,15 +13599,15 @@ def selftest(groups=None):
                 g["_start_stages"] = killed
                 try:
                     with in_env(env):
-                        start(env["SPECS_PATH"], "/document", ["ACME-1"], resume=resume)
+                        start(env["SPECS_PATH"], "/prompt", ["ACME-1"], resume=resume)
                 except Killed:
                     pass
                 finally:
                     g["_start_stages"] = real
-                rec = rec_of(env, "/document")
+                rec = rec_of(env, "/prompt")
                 marks.append((rec.get("stage"), rec.get("call_returned"), rec.get("started")))
-            again = start_(env, "/document", "--key", "ACME-1", "--resume")
-            back = rec_of(env, "/document").get("call_returned")
+            again = start_(env, "/prompt", "--key", "ACME-1", "--resume")
+            back = rec_of(env, "/prompt").get("call_returned")
             check((first.get("next") or {}).get("run") and after_first is True
                   and marks[0][0] in START_STAGES and marks[0][1] is False
                   and marks[1][0] in START_STAGES and marks[1][1] is False and marks[1][2] == marks[0][2]
@@ -13604,7 +13626,7 @@ def selftest(groups=None):
         def t_call_returned_named():
             r, env = mworld("t-call-returned-named")
             ahead(r, "t-call-returned-named-other")  # a second unit, so --budget 0 stops the first call with a next
-            first = start_(env, "/document", "--key", "ACME-1", "--budget", "0")
+            first = start_(env, "/prompt", "--key", "ACME-1", "--budget", "0")
             a = first.get("started")
             real = g["_start_stages"]
 
@@ -13616,16 +13638,16 @@ def selftest(groups=None):
                 g["_start_stages"] = killed
                 try:
                     with in_env(env):
-                        start(env["SPECS_PATH"], "/document", ["ACME-1"], **kw)
+                        start(env["SPECS_PATH"], "/prompt", ["ACME-1"], **kw)
                 except Killed:
                     pass
                 finally:
                     g["_start_stages"] = real
-                rec = rec_of(env, "/document")
+                rec = rec_of(env, "/prompt")
                 return rec.get("stage"), rec.get("call_returned")
 
             def aged():  # the record saved 20 minutes ago: past resumable's 15
-                path = file_of(env, "/document")
+                path = file_of(env, "/prompt")
                 rec = json.load(open(path, encoding="utf-8"))
                 rec["updated"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - 1200))
                 with open(path, "w", encoding="utf-8") as fh:
@@ -13634,7 +13656,7 @@ def selftest(groups=None):
 
             went_on = kill(resume=True, started=a)  # within 15 minutes: it goes on with the record
             aged()
-            other = start_(env, "/document", "--key", "ACME-1", "--resume")  # another run's remake, named by none
+            other = start_(env, "/prompt", "--key", "ACME-1", "--resume")  # another run's remake, named by none
             c = aged()
             fresh = kill(resume=True, started=c)  # past 15 minutes: a fresh named continuation, its record taken over
             rerun = kill(rerun=True)  # a re-run, given no --started: its record new
@@ -13682,23 +13704,23 @@ def selftest(groups=None):
         def t_resume_unnamed_other_run():
             r, env = mworld("t-resume-unnamed-other-run")
             ahead(r, "t-resume-unnamed-other-run-other")  # a second unit, so --budget 0 stops the first call with a next
-            first = start_(env, "/document", "--key", "ACME-1", "--budget", "0")
+            first = start_(env, "/prompt", "--key", "ACME-1", "--budget", "0")
             a, nxt = first.get("started"), (first.get("next") or {}).get("run") or ""
-            before = rec_of(env, "/document")
+            before = rec_of(env, "/prompt")
             while time.strftime(STAMP_FMT, time.gmtime()) <= (a or ""):  # this run's own stamp a later second, so its
                 time.sleep(0.05)  # record and the other run's never share one
-            other = start_(env, "/document", "--key", "ACME-1", "--resume")  # this run's remake, named by none
-            mine = raw(env, "/document")
-            parked = [n for n in names_of(env, "/document") if n != "document.json"]
+            other = start_(env, "/prompt", "--key", "ACME-1", "--resume")  # this run's remake, named by none
+            mine = raw(env, "/prompt")
+            parked = [n for n in names_of(env, "/prompt") if n != "prompt.json"]
             theirs = shell(nxt, env) if nxt else {}
             got = (before.get("stage") in START_STAGES, before.get("call_returned"),
                    (other.get("print") or [None])[0] == env_line(r.path), other.get("error"), other.get("replaced"),
                    other.get("started") not in (None, a), parked)
-            check(got == (True, True, True, None, {"command": "/document", "started": a, "parked": True}, True,
-                          ["document.%s.json" % stamp_of(a or "")]),
+            check(got == (True, True, True, None, {"command": "/prompt", "started": a, "parked": True}, True,
+                          ["prompt.%s.json" % stamp_of(a or "")]),
                   "t_resume_unnamed_other_run: a continuation given no --started meets another run's record marked true "
                   "as a plain start does -- it parks it and starts afresh (%r)" % (got,))
-            check(theirs.get("error") is None and theirs.get("started") == a and raw(env, "/document") == mine,
+            check(theirs.get("error") is None and theirs.get("started") == a and raw(env, "/prompt") == mine,
                   "t_resume_unnamed_other_run: the other run's next, by its --started, goes on with its own record, "
                   "this run's untouched (%r)" % ({k: theirs.get(k) for k in ("started", "replaced", "error")},))
 
@@ -13744,26 +13766,26 @@ def selftest(groups=None):
         # run's end restores nothing
         def t_rerun_cut_off_overwritten():
             r, env = mworld("t-rerun-cut-off-over")
-            start_(env, "/document", "--key", "ACME-1")
-            a = backdate(env, "/document", 360)
-            start_(env, "/document", "--key", "ACME-1")
-            b = backdate(env, "/document", 240)
-            old_name = "document.%s.json" % stamp_of(a)
-            old_raw = raw(env, "/document", old_name)
-            follow(start_(env, "/document", *RERUN_KEYS, "--rerun", "--started", a), env)
-            with open(file_of(env, "/document", old_name), "wb") as fh:  # the old file, as the cut-off leaves it
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 360)
+            start_(env, "/prompt", "--key", "ACME-1")
+            b = backdate(env, "/prompt", 240)
+            old_name = "prompt.%s.json" % stamp_of(a)
+            old_raw = raw(env, "/prompt", old_name)
+            follow(start_(env, "/prompt", *RERUN_KEYS, "--rerun", "--started", a), env)
+            with open(file_of(env, "/prompt", old_name), "wb") as fh:  # the old file, as the cut-off leaves it
                 fh.write(old_raw or b"")
             r.write(FB, "fb\n")
-            run_end(env, "/document", "--started", b)  # unpark: the re-run's record back to <command>.json
-            restored = rec_of(env, "/document")
-            third = start_(env, "/document", "--key", "ACME-1")
-            after_third = names_of(env, "/document")
-            e = run_end(env, "/document", "--started", third.get("started") or "")
+            run_end(env, "/prompt", "--started", b)  # unpark: the re-run's record back to <command>.json
+            restored = rec_of(env, "/prompt")
+            third = start_(env, "/prompt", "--key", "ACME-1")
+            after_third = names_of(env, "/prompt")
+            e = run_end(env, "/prompt", "--started", third.get("started") or "")
             check(old_raw is not None and restored.get("started_before") == [a] and restored.get("protects") is False
                   and (third.get("replaced") or {}).get("parked") is False and old_name not in after_third
-                  and after_third == ["document.json"] and e.get("error") is None and names_of(env, "/document") == [],
+                  and after_third == ["prompt.json"] and e.get("error") is None and names_of(env, "/prompt") == [],
                   "t_rerun_cut_off_overwritten: the third start's save over the re-run's record takes the file left "
-                  "behind with it, and its end restores nothing (%r, %r)" % (after_third, names_of(env, "/document")))
+                  "behind with it, and its end restores nothing (%r, %r)" % (after_third, names_of(env, "/prompt")))
 
         case("t_rerun_cut_off_overwritten", t_rerun_cut_off_overwritten)
 
@@ -13773,18 +13795,18 @@ def selftest(groups=None):
         def t_park_rerun_replays():
             def chain(name, setup, keys=("--key", "ACME-1")):
                 r, env = mworld(name, branch=LB if name.endswith("held") else None)
-                start_(env, "/document", *keys)
-                a = backdate(env, "/document", 240)
-                start_(env, "/document", *keys)
-                backdate(env, "/document", 120)
-                b_raw = raw(env, "/document")
+                start_(env, "/prompt", *keys)
+                a = backdate(env, "/prompt", 240)
+                start_(env, "/prompt", *keys)
+                backdate(env, "/prompt", 120)
+                b_raw = raw(env, "/prompt")
                 setup(r, name)
-                calls = follow(start_(env, "/document", *keys, "--rerun", "--started", a), env)
+                calls = follow(start_(env, "/prompt", *keys, "--rerun", "--started", a), env)
                 new = calls[0].get("started") or a
                 nexts = [c["next"]["run"] for c in calls if (c.get("next") or {}).get("run")]
-                path = file_of(env, "/document", "document.%s.json" % stamp_of(new))
+                path = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new))
                 rec = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-                return r, nexts, new, rec, raw(env, "/document") == b_raw, calls
+                return r, nexts, new, rec, raw(env, "/prompt") == b_raw, calls
 
             def local_commit(r, branch, path):  # an unpushed session-file commit on <branch>, HEAD left where it was
                 here = on(r)
@@ -13814,10 +13836,10 @@ def selftest(groups=None):
                 local_commit(r, "prd/C-3-z", "specifications/PRD-C-3-z/dev-workflows/feedback/l.md")
 
             for name, setup, keys, want in (
-                    ("t-park-rerun-flush", flush, ("--key", "ACME-1"), "replay --for start --command /document --branch main"),
-                    ("t-park-rerun-held", held, ("--key", "B-2"), "replay --for start --command /document --branch main"),
+                    ("t-park-rerun-flush", flush, ("--key", "ACME-1"), "replay --for start --command /prompt --branch main"),
+                    ("t-park-rerun-held", held, ("--key", "B-2"), "replay --for start --command /prompt --branch main"),
                     ("t-park-rerun-settle", settle, ("--key", "ACME-1"),
-                     "replay --for start --command /document --branch prd/C-3-z")):
+                     "replay --for start --command /prompt --branch prd/C-3-z")):
                 r, nexts, new, rec, b_same, calls = chain(name, setup, keys)
                 check(len(nexts) >= 2 and any(want in x for x in nexts) and any("--resume" in x for x in nexts)
                       and all(("--started " + new) in x for x in nexts) and b_same and rec.get("stage") == "done"
@@ -13831,16 +13853,16 @@ def selftest(groups=None):
         # the open runs as a first start does, and takes no snapshot, as no re-run does
         def t_midrun_rerun_no_record():
             r, env = mworld("t-midrun-rerun-no-record")
-            start_(env, "/document", "--key", "ACME-1")
-            a = backdate(env, "/document", 240)
-            start_(env, "/document", "--key", "ACME-9")
-            b = backdate(env, "/document", 120)
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "ACME-9")
+            b = backdate(env, "/prompt", 120)
             r.git("switch", "-q", "-c", "prd/ACME-9-x")  # the second run's own handoff
-            run_end(env, "/document", "--started", b)
+            run_end(env, "/prompt", "--started", b)
             age(r)  # the handoff before the third run's start, as a run typed a moment later finds it
-            dropped = not os.path.exists(file_of(env, "/document", "document.%s.json" % stamp_of(a)))
+            dropped = not os.path.exists(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(a)))
             c = start_(env, "/specify", "--key", "ACME-9")
-            again = start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun", "--started", a)
+            again = start_(env, "/prompt", "--key", "ACME-1", "--key", "B-2", "--rerun", "--started", a)
             check(dropped and (again.get("midrun") or {}).get("started") == c.get("started")
                   and again.get("start_dirty") is None,
                   "t_midrun_rerun_no_record: no record of its own, so the open runs read as a first start reads them, "
@@ -13928,7 +13950,7 @@ def selftest(groups=None):
             r, env = mworld("t-midrun-abandoned", branch=LB)
             start_(env, "/specify", "--key", "B-2")
             r.write(FUP, "- [ ] specify's\n")
-            for k, cmd in enumerate(("/feedback", "/create-ard", "/idea")):
+            for k, cmd in enumerate(("/feedback", "/prompt", "/diagnose-session")):
                 got = start_(env, cmd)
                 path = "specifications/PRD-ACME-1-x/dev-workflows/feedback/f%d.md" % k
                 r.write(path, "f\n")
@@ -13997,21 +14019,21 @@ def selftest(groups=None):
             """P19: the first run's end, on its parked record, hands a rejected push to the replay, whose next repeats
             --started: the replay ends on that record, <command>.json untouched."""
             r, env = mworld("t-park-replay")
-            start_(env, "/specify")
-            first = backdate(env, "/specify")
-            start_(env, "/specify")
-            second_raw = raw(env, "/specify")
+            start_(env, "/prompt")
+            first = backdate(env, "/prompt")
+            start_(env, "/prompt")
+            second_raw = raw(env, "/prompt")
             o = clone(r, "t-park-replay-other")
             o.write("specifications/PRD-ACME-1-x/dev-workflows/feedback/o.md", "o\n")
             o.commit_all(SUBJECT % ("NOISSUE", "/other"))
             o.git("push", "-q", "origin", "main")
             r.write(FB, "fb\n")
-            e = run_end(env, "/specify", "--started", first)
+            e = run_end(env, "/prompt", "--started", first)
             nxt = (e.get("next") or {}).get("run") or ""
             rp = shell(nxt, env) if nxt else {}
-            parked_file = file_of(env, "/specify", "specify.%s.json" % stamp_of(first))
+            parked_file = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))
             check(("--started " + first) in nxt and rp.get("row") == "replayed" and not os.path.exists(parked_file)
-                  and raw(env, "/specify") == second_raw and on_origin(r) == head(r),
+                  and raw(env, "/prompt") == second_raw and on_origin(r) == head(r),
                   "t_park_replay: the replay names --started and ends on the parked record (%r, %r)" % (e, rp))
 
         case("t_park_replay", t_park_replay)
@@ -14093,15 +14115,15 @@ def selftest(groups=None):
         def t_same_command_other_key(order):
             name = "t-same-command-other-key-" + order
             r, env = mworld(name, branch=SPEC)
-            s = start_(env, "/specify", "--key", "ACME-1-01")
+            s = start_(env, "/prompt", "--key", "ACME-1-01")
             r.write(COST, COST1)  # the first run's file, in progress
-            first = backdate(env, "/specify")
+            first = backdate(env, "/prompt")
             tip, up = rev(r, SPEC), on_origin(r, SPEC)
-            b = start_(env, "/specify", "--key", "B-2")
-            parked = rec_of(env, "/specify", "specify.%s.json" % stamp_of(first))
-            check(s.get("midrun") is None and b.get("print") == [env_line(r.path), stay_line(SPEC)] and on(r) == SPEC
+            b = start_(env, "/prompt", "--key", "B-2")
+            parked = rec_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))
+            check(s.get("midrun") is None and b.get("print") == [env_line(r.path), stay_line(SPEC, command="/prompt")] and on(r) == SPEC
                   and rev(r, SPEC) == tip and on_origin(r, SPEC) == up
-                  and b.get("midrun") == {"command": "/specify", "started": first, "branch": SPEC, "keys": ["ACME-1-01"]}
+                  and b.get("midrun") == {"command": "/prompt", "started": first, "branch": SPEC, "keys": ["ACME-1-01"]}
                   and (b.get("replaced") or {}).get("parked") is True and parked.get("protects") is True
                   and (b.get("stay") or {}).get("kind") == "mid-run" and read(r, COST) == COST1,
                   "%s: the second start stays, commits none of the first run's file, parks its record still protecting "
@@ -14110,12 +14132,12 @@ def selftest(groups=None):
             second, m0 = b.get("started"), rev(r, "main")
             got = {}
             for who in (("second", "first") if order == "second-first" else ("first", "second")):
-                got[who] = run_end(env, "/specify", "--started", second if who == "second" else first)
+                got[who] = run_end(env, "/prompt", "--started", second if who == "second" else first)
                 if who == "second" and order == "second-first":
-                    got["restored"] = rec_of(env, "/specify")
+                    got["restored"] = rec_of(env, "/prompt")
             m, h = rev(r, "main"), rev(r, SPEC)
             ok = (all(got[w].get("error") is None and got[w].get("record") == "found" for w in ("first", "second"))
-                  and [n for n in names_of(env, "/specify") if n != "specify.json"] == [] and rec_of(env, "/specify") == {}
+                  and [n for n in names_of(env, "/prompt") if n != "prompt.json"] == [] and rec_of(env, "/prompt") == {}
                   and on(r) == SPEC)
             if order == "second-first":
                 ok = (ok and got["second"].get("row") == "pushed-default" and changed(r, m) == [FB]
@@ -14139,10 +14161,10 @@ def selftest(groups=None):
                                          ("keyless-second", ("--key", "ACME-1"), (), None),
                                          ("keyless-first", (), ("--key", "B-2"), None)):
                 r, env = mworld("t-same-command-restart-" + name, branch=branch)
-                start_(env, "/specify", *k1)
-                first = backdate(env, "/specify")
-                b = start_(env, "/specify", *k2)
-                parked = rec_of(env, "/specify", "specify.%s.json" % stamp_of(first))
+                start_(env, "/prompt", *k1)
+                first = backdate(env, "/prompt")
+                b = start_(env, "/prompt", *k2)
+                parked = rec_of(env, "/prompt", "prompt.%s.json" % stamp_of(first))
                 f = start_(env, "/feedback")
                 got[name] = (b.get("midrun"), (b.get("replaced") or {}).get("parked"), parked.get("protects"),
                              (f.get("midrun") or {}).get("started") == b.get("started"))
@@ -14157,13 +14179,13 @@ def selftest(groups=None):
         # open run the third start is typed under
         def t_same_command_restarts_parked():
             r, env = mworld("t-same-command-restarts-parked")
-            start_(env, "/specify", "--key", "ACME-1")
-            k1 = backdate(env, "/specify", 240)
-            start_(env, "/specify", "--key", "B-2")
-            k2 = backdate(env, "/specify", 120)
-            c = start_(env, "/specify", "--key", "ACME-1")
-            p1 = rec_of(env, "/specify", "specify.%s.json" % stamp_of(k1))
-            p2 = rec_of(env, "/specify", "specify.%s.json" % stamp_of(k2))
+            start_(env, "/prompt", "--key", "ACME-1")
+            k1 = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "B-2")
+            k2 = backdate(env, "/prompt", 120)
+            c = start_(env, "/prompt", "--key", "ACME-1")
+            p1 = rec_of(env, "/prompt", "prompt.%s.json" % stamp_of(k1))
+            p2 = rec_of(env, "/prompt", "prompt.%s.json" % stamp_of(k2))
             check(p1.get("parked") is True and p1.get("protects") is False and p2.get("parked") is True
                   and p2.get("protects") is True and (c.get("midrun") or {}).get("started") == k2,
                   "t_same_command_restarts_parked: K1's parked record protects nothing once K1 is typed again; K2 "
@@ -14209,18 +14231,18 @@ def selftest(groups=None):
         # plain start does, never going on with the dead run's record
         def t_resume_unnamed_restored():
             r, env = mworld("t-resume-unnamed-restored")
-            start_(env, "/specify", "--key", "ACME-1")
-            a = backdate(env, "/specify", 240)
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
             with in_env(env):  # the harness stopped that start mid-preflight: its record marked false, at a start stage
                 session = env["CLAUDE_CODE_SESSION_ID"]
-                rec = state.load(session, "/specify")
+                rec = state.load(session, "/prompt")
                 rec.update(call_returned=False, stage="flush")
-                state.save(session, "/specify", rec)
-            b = start_(env, "/specify", "--key", "ACME-1")
-            run_end(env, "/specify", "--started", b.get("started"))
-            restored = rec_of(env, "/specify")
-            c = start_(env, "/specify", "--key", "ACME-1", "--resume")
-            mine = rec_of(env, "/specify")
+                state.save(session, "/prompt", rec)
+            b = start_(env, "/prompt", "--key", "ACME-1")
+            run_end(env, "/prompt", "--started", b.get("started"))
+            restored = rec_of(env, "/prompt")
+            c = start_(env, "/prompt", "--key", "ACME-1", "--resume")
+            mine = rec_of(env, "/prompt")
             check(restored.get("started") == a and restored.get("call_returned") is True and c.get("error") is None
                   and c.get("started") not in (None, a) and (c.get("replaced") or {}).get("started") == a
                   and mine.get("started_before") == [] and mine.get("protects") is True,
@@ -14240,19 +14262,19 @@ def selftest(groups=None):
         def t_guard_s3(order):
             name = "t-guard-s3-" + order
             r, env = mworld(name, branch=SPEC)
-            start_(env, "/specify", "--key", "ACME-1-01")
+            start_(env, "/prompt", "--key", "ACME-1-01")
             r.write(RES, "resume v1\n")
-            backdate(env, "/specify", 240)
-            start_(env, "/specify", "--key", "B-2")
-            k2 = backdate(env, "/specify", 120)
+            backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "B-2")
+            k2 = backdate(env, "/prompt", 120)
             r.write(FB, "## 2026-11-12 — /specify — note\n\nB-2's\n")  # K2's own file, before the restart starts
-            c = start_(env, "/specify", "--key", "ACME-1-01")
+            c = start_(env, "/prompt", "--key", "ACME-1-01")
             r.write(RES, "resume v2\n")
             main0 = rev(r, "main")
             ends = ("middle", "restart") if order == "middle-first" else ("restart", "middle")
             got = {}
             for who in ends:
-                got[who] = run_end(env, "/specify", "--started", k2 if who == "middle" else c.get("started"))
+                got[who] = run_end(env, "/prompt", "--started", k2 if who == "middle" else c.get("started"))
                 got[who + "-wc"] = read(r, RES)
             m = rev(r, "main")
             middle, restart = got["middle"].get("line") or "", got["restart"].get("line") or ""
@@ -14260,7 +14282,7 @@ def selftest(groups=None):
             ok = (c.get("midrun", {}).get("started") == k2 and got["middle-wc"] == got["restart-wc"] == "resume v2\n"
                   and got["middle"].get("record") == got["restart"].get("record") == "found"
                   and got["middle"].get("row") == "pushed-default" and m != main0 and changed(r, m) == [FB]
-                  and middle.endswith(landed_app(SPEC) + named) and got["restart"].get("row") == "nothing"
+                  and middle.endswith(landed_app(SPEC, command="/prompt") + named) and got["restart"].get("row") == "nothing"
                   and show(r, SPEC, RES) == "" and on(r) == SPEC
                   and RES in r.git("status", "--porcelain", "--untracked-files=all"))
             want_restart = T["row.nothing"] + kept_app([RES], SPEC)
@@ -14298,7 +14320,7 @@ def selftest(groups=None):
 
         # P1 (final re-review 2; the coordinator's ruling): the guard is on for every landing and here form, typed
         # mid-run or not. The re-review's s4: on SPEC, the resume pointer uncommitted and README.md edited (G1), an
-        # untyped /feedback holding a stay; /specify typed under it rewrites the pointer. In either end order neither
+        # untyped /feedback holding a stay; /prompt typed under it rewrites the pointer. In either end order neither
         # run lands or commits the pointer, and the working copy keeps v2
         def t_guard_s4(order):
             name = "t-guard-s4-" + order
@@ -14307,21 +14329,21 @@ def selftest(groups=None):
             append(r, "README.md", "stray\n")
             f = start_(env, "/feedback")
             r.write(FB, "## 2026-11-12 — /feedback — note\n\nmine\n")
-            s = start_(env, "/specify", "--key", "ACME-1-01")
+            s = start_(env, "/prompt", "--key", "ACME-1-01")
             r.write(RES, "resume v2\n")
             main0 = rev(r, "main")
-            ends = ("/specify", "/feedback") if order == "later-first" else ("/feedback", "/specify")
+            ends = ("/prompt", "/feedback") if order == "later-first" else ("/feedback", "/prompt")
             got = {}
             for cmd in ends:
-                got[cmd] = run_end(env, cmd, "--started", (s if cmd == "/specify" else f).get("started"))
+                got[cmd] = run_end(env, cmd, "--started", (s if cmd == "/prompt" else f).get("started"))
                 got[cmd + "-wc"] = read(r, RES)
             m = rev(r, "main")
-            fb_line, sp_line = got["/feedback"].get("line") or "", got["/specify"].get("line") or ""
+            fb_line, sp_line = got["/feedback"].get("line") or "", got["/prompt"].get("line") or ""
             ok = (f.get("midrun") is None and (f.get("stay") or {}).get("reason") == "g1"
                   and (s.get("midrun") or {}).get("command") == "/feedback"
-                  and got["/feedback-wc"] == got["/specify-wc"] == "resume v2\n"
+                  and got["/feedback-wc"] == got["/prompt-wc"] == "resume v2\n"
                   and got["/feedback"].get("row") == "pushed-default" and m != main0 and changed(r, m) == [FB]
-                  and fb_line.endswith(kept_app([RES], SPEC)) and got["/specify"].get("row") == "nothing"
+                  and fb_line.endswith(kept_app([RES], SPEC)) and got["/prompt"].get("row") == "nothing"
                   and sp_line == T["row.nothing"] + kept_app([RES], SPEC)
                   and show(r, SPEC, RES) == "" and RES in r.git("status", "--porcelain", "--untracked-files=all"))
             check(ok, "%s: neither the untyped stayed run nor the run typed under it takes the pointer, in this end "
@@ -14387,6 +14409,268 @@ def selftest(groups=None):
                   % (got, nxt))
 
         case("k_started", k_started)
+
+    def scenarios_ask(tmp):
+        """specs-repo-git §3.5's *A pipeline command asks first* (P4, L3, L8): a first start of a command outside
+        ASK_EXEMPT, typed while another run of the session is open on HEAD's branch, saves nothing and returns the
+        question in its JSON's ask; the answer call, `start --ended <stamp>...`, ends the protection of every run it
+        names and then starts, or asks again where a run it finds is named by none; the stop's end, `end --no-preflight`
+        with no --started, writes nothing under the open run. Each world is its own -- a bare origin, a clone with the
+        PRD on main and pushed, HEAD's reflog aged -- and every expected line is rendered from the pins, never by the
+        code under test."""
+        state, lines = _flow()
+        T = lines.T
+        g = globals()
+        exempt = g.get("ASK_EXEMPT", ())
+        FB = "specifications/PRD-ACME-1-x/dev-workflows/feedback/f.md"
+        STAMP_FMT = "%Y-%m-%dT%H:%M:%SZ"
+        repo = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+        with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+            srg = fh.read()
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def aworld(name):
+            """world, its reflog aged; and the commit its main then stands at, from which new_commits counts."""
+            r, env = world(tmp, name)
+            age(r)
+            r.base = head(r)
+            return r, env
+
+        def new_commits(r):
+            """The commits made in <r> since its world was built, on any ref."""
+            return [c for c in r.git("rev-list", "--all", "^" + r.base).split("\n") if c]
+
+        def record_at(env, command, started):
+            """The record state.find names by <started> for <command>, or None."""
+            with in_env(env):
+                return state.find(env["CLAUDE_CODE_SESSION_ID"], command, started)[1]
+
+        def backdate(env, command, seconds=120):
+            """The record of <command>'s run started <seconds> earlier, so that a later start holds another stamp.
+            Its new started."""
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                rec = state.load(session, command)
+                rec["started"] = time.strftime(STAMP_FMT, time.gmtime(time.time() - seconds))
+                state.save(session, command, rec)
+            return rec["started"]
+
+        def cmd_file(c):
+            """The command file of <c> -- plugins/*/commands/<name>.md -- under the repository; None where none."""
+            plugins = os.path.join(repo, "plugins")
+            found = sorted(p for p in (os.path.join(plugins, d, "commands", c.lstrip("/") + ".md")
+                                       for d in (os.listdir(plugins) if os.path.isdir(plugins) else ()))
+                           if os.path.isfile(p))
+            return found[0] if found else None
+
+        def start_choices(command):
+            """The start's array, read out of SRG §3.5's fenced block, <this command> filled."""
+            try:
+                s35 = srg[srg.index("\n### 3.5 "):srg.index("\n### 3.6 ")]
+            except ValueError:
+                return None
+            for line in s35.split("\n"):
+                if line.startswith("choices: [") and "stop <this command> here" in line:
+                    return [o.replace("<this command>", command) for o in json.loads(line[len("choices: "):])]
+            return None
+
+        START_CHOICES = start_choices("/create-ard")
+        check(START_CHOICES is not None and len(START_CHOICES) == 2,
+              "ask_choices_read: SRG §3.5 holds the start's array in a fenced line (%r)" % START_CHOICES)
+
+        # W1, W2: /specify open on main, then /create-ard typed (got); its answer call (again), and /specify's own end
+        def w1():
+            r, env = aworld("ask-w1")
+            spec = start_(env, "/specify", "--key", "ACME-1")
+            spec_started = spec.get("started")
+            got = start_(env, "/create-ard", "--key", "ACME-1")
+            runs = "/specify, started %s with ACME-1" % spec_started
+            pins = {"<branch>": "main", "<runs>": runs, "<this command>": "/create-ard"}
+            ask = got.get("ask") or {}
+            others = {k: v for k, v in got.items() if not k.startswith("_") and k not in ("ask", "print")}
+            check("ask" in spec and spec.get("ask") is None and spec_started
+                  and ask.get("kind") == "open-run" and got.get("started") is None and got.get("print") == []
+                  and all(v is None for v in others.values()) and record(env, "/create-ard") is None
+                  and ask.get("runs") == [{"command": "/specify", "started": spec_started, "keys": ["ACME-1"],
+                                           "branch": "main"}],
+                  "ask_asks: a pipeline command typed under an open run saves nothing and asks (%r)" % got)
+            check(ask.get("print") == [lines.fill("ask.open-run", pins)] and ask.get("choices") == START_CHOICES,
+                  "ask_line: the line above the array and the array are the pins' (%r)" % got)
+            check(ask.get("on", {}).get("2") == {"print": [lines.fill("ask.stopped", pins)], "stop": True},
+                  "ask_in_progress: the second option's stop line and stop flag (%r)" % got)
+            one = ask.get("on", {}).get("1") or {}
+            words = shlex.split(one.get("run") or "")
+            check(one.get("timeout_ms") == 600000 and words[:2] == ["python3", me]
+                  and words[2:] == ["--specs", r.path, "start", "--command", "/create-ard", "--key", "ACME-1",
+                                    "--ended", spec_started],
+                  "ask_answer_call: the first option's call is the same start with --ended naming the run (%r)" % one)
+            again = start_(env, "/create-ard", "--key", "ACME-1", "--ended", spec_started)
+            rec_spec = record(env, "/specify") or {}
+            check(again.get("started") and again.get("ask") is None and again.get("midrun") is None
+                  and rec_spec.get("protects") is False
+                  and (rec_spec.get("ask_ended_by") or {}).get("command") == "/create-ard"
+                  and record(env, "/create-ard") is not None,
+                  "ask_finished: --ended marks the other command's record unprotecting in place and starts (%r)" % again)
+            spec_end = run_end(env, "/specify", "--started", spec_started)
+            check(spec_end.get("record") == "found" and (spec_end.get("print") or [""])[-1].startswith("Specs repo:"),
+                  "ask_finished_end_finds_record: the ended run's own end still finds its record (%r)" % spec_end)
+
+        case("ask_w1", w1)
+
+        # W3: /specify and /epics both open on main, then /create-ard (got3)
+        def w3():
+            r, env = aworld("ask-w3")
+            start_(env, "/specify", "--key", "ACME-1")
+            start_(env, "/feedback")  # a logging command opens beside /specify
+            backdate(env, "/specify")
+            got3 = start_(env, "/create-ard", "--key", "ACME-1")
+            check(len((got3.get("ask") or {}).get("runs") or []) == 2
+                  and [x["command"] for x in got3["ask"]["runs"]] == ["/specify", "/feedback"]
+                  and "; " in got3["ask"]["print"][0],
+                  "ask_several: one question names both open runs, oldest first (%r)" % got3)
+
+        case("ask_w3", w3)
+
+        # W4: W1's question taken; /feedback started before the answer; the answer call made from on["1"]
+        def w4():
+            r, env4 = aworld("ask-w4")
+            start_(env4, "/specify", "--key", "ACME-1")
+            spec_started = backdate(env4, "/specify")
+            got = start_(env4, "/create-ard", "--key", "ACME-1")
+            fb = start_(env4, "/feedback")
+            newer = fb.get("started")
+            third = shell((((got.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env4)
+            ask = third.get("ask") or {}
+            run = ((ask.get("on") or {}).get("1") or {}).get("run") or ""
+            check(ask and [x["started"] for x in ask.get("runs") or []] == [newer]
+                  and ("--ended" in run and spec_started in run and newer in run)
+                  and (record(env4, "/specify") or {}).get("protects") is not False
+                  and record(env4, "/create-ard") is None,
+                  "ask_new_open_between: a run opened after the question is asked about, the answer call carries both "
+                  "stamps, and nothing ended (%r)" % third)
+
+        case("ask_w4", w4)
+
+        # W5: /specify --key ACME-1 open, then /specify --key ACME-2 (same), then its on["1"] call
+        def w5():
+            r, env5 = aworld("ask-w5")
+            start_(env5, "/specify", "--key", "ACME-1")
+            spec1_started = backdate(env5, "/specify")
+            same = start_(env5, "/specify", "--key", "ACME-2")
+            answer = shell((((same.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env5)
+            parked = record_at(env5, "/specify", spec1_started) or {}
+            check((same.get("ask") or {}).get("kind") == "open-run" and answer.get("started")
+                  and answer.get("started") != spec1_started
+                  and parked.get("parked") is True and parked.get("protects") is False
+                  and (parked.get("ask_ended_by") or {}).get("command") == "/specify"
+                  and (answer.get("replaced") or {}).get("parked") is True
+                  and (record(env5, "/specify") or {}).get("started") == answer.get("started"),
+                  "ask_same_command: the same command typed again is asked, and its earlier record is parked "
+                  "unprotecting (%r, %r)" % (same, parked))
+
+        case("ask_w5", w5)
+
+        # W6: a --rerun and a --resume that find their run's record are not asked, though a /feedback run is open
+        def w6():
+            r, env6 = aworld("ask-w6")
+            s6 = start_(env6, "/specify", "--key", "ACME-1")
+            start_(env6, "/feedback")
+            rerun_got = start_(env6, "/specify", "--key", "ACME-1", "--rerun", "--started", s6.get("started") or "")
+            check("ask" in rerun_got and rerun_got.get("ask") is None and rerun_got.get("started"),
+                  "ask_rerun_not_asked: a --rerun that finds its record is not asked at its start (%r)" % rerun_got)
+            r, env6b = aworld("ask-w6b")
+            s6b = start_(env6b, "/specify", "--key", "ACME-1")
+            start_(env6b, "/feedback")
+            resumed = start_(env6b, "/specify", "--key", "ACME-1", "--resume", "--started", s6b.get("started") or "")
+            check("ask" in resumed and resumed.get("ask") is None and resumed.get("started"),
+                  "ask_resume_not_asked: a --resume that finds its record is not asked (%r)" % resumed)
+            bad = start_(env6b, "/specify", "--key", "ACME-1", "--resume", "--started", s6b.get("started") or "",
+                         "--ended", s6b.get("started") or "")
+            check(one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: ")
+                  and "--ended" in bad["_err"] and "unrecognized" not in bad["_err"],
+                  "ask_ended_usage: --ended with --resume --started is a usage error (%r)" % bad)
+
+        case("ask_w6", w6)
+
+        # W7: /create-ard's first start cut off before its JSON, no record saved, /specify open; the remake
+        def w7():
+            r, env7 = aworld("ask-w7")
+            start_(env7, "/specify", "--key", "ACME-1")
+            remade = start_(env7, "/create-ard", "--key", "ACME-1", "--resume")
+            run = (((remade.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or ""
+            check((remade.get("ask") or {}).get("kind") == "open-run" and record(env7, "/create-ard") is None
+                  and shlex.split(run)[-3:] == ["--resume", "--ended", (record(env7, "/specify") or {}).get("started")],
+                  "ask_remade_first_start: a --resume that finds no record of its own is a first start, and asks (%r)"
+                  % remade)
+
+        case("ask_w7", w7)
+
+        # W7b (L8): a --rerun whose --started names no record of its own is a first start too, and asks; its answer
+        # call carries --rerun and --started with --ended, which is no usage error, and starts
+        def w7b():
+            r, env = aworld("ask-w7b")
+            spec = start_(env, "/specify", "--key", "ACME-1")
+            gone_stamp = "2026-01-01T00:00:00Z"
+            asked = start_(env, "/document", "--key", "ACME-1", "--rerun", "--started", gone_stamp)
+            run = (((asked.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false"
+            answered = shell(run, env)
+            check((asked.get("ask") or {}).get("kind") == "open-run"
+                  and shlex.split(run)[-5:] == ["--started", gone_stamp, "--rerun", "--ended", spec.get("started")]
+                  and answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("started")
+                  and (record(env, "/specify") or {}).get("protects") is False,
+                  "ask_rerun_no_record: a --rerun that finds no record of its own asks, and its answer call starts "
+                  "(%r, %r)" % (asked, answered))
+
+        case("ask_w7b", w7b)
+
+        # W8: /specify open, then /feedback: not asked, typed mid-run as 1.84.0 ships it
+        def w8():
+            r, env8 = aworld("ask-w8")
+            s8 = start_(env8, "/specify", "--key", "ACME-1")
+            fb = start_(env8, "/feedback")
+            check("ask" in fb and fb.get("ask") is None and (fb.get("midrun") or {}).get("command") == "/specify"
+                  and fb["midrun"].get("started") == s8.get("started") and fb.get("started"),
+                  "ask_logging_unchanged: /feedback typed mid-run is not asked and is typed mid-run as 1.84.0 ships "
+                  "(%r)" % fb)
+
+        case("ask_w8", w8)
+
+        check(len(exempt) == 5 and all(cmd_file(c) for c in exempt),
+              "ask_exempt_exist: every name in ASK_EXEMPT is a command the tree holds (%r)" % (exempt,))
+
+        # W9: the stop on the second option -- end --no-preflight with no --started -- under the open run
+        def w9():
+            r9, env9 = aworld("ask-w9")
+            start_(env9, "/specify", "--key", "ACME-1")
+            got = start_(env9, "/create-ard", "--key", "ACME-1")
+            r9.write(FB, "the tail's entry\n")
+            stop_end = run_end(env9, "/create-ard", "--no-preflight")
+            mid_run_row = lines.fill("row.midrun-kept", {"<command>": "/specify", "<keys>": "ACME-1", "<branch>": "main",
+                                                         "<reason clause>": T["reason.land.no-preflight"]})
+            check((got.get("ask") or {}).get("kind") == "open-run" and record(env9, "/specify") is not None
+                  and (stop_end.get("print") or [None])[0] == mid_run_row and not new_commits(r9)
+                  and record(env9, "/create-ard") is None,
+                  "ask_in_progress_end: the stop's end --no-preflight leaves the open run's record and commits nothing "
+                  "(%r)" % stop_end)
+            r9b, env9b = aworld("ask-w9b")
+            s1 = start_(env9b, "/specify", "--key", "ACME-1")
+            spec1_started = s1.get("started")
+            same = start_(env9b, "/specify", "--key", "ACME-2")
+            r9b.write(FB, "the tail's entry\n")
+            stop_end_same = run_end(env9b, "/specify", "--no-preflight")
+            kept = record_at(env9b, "/specify", spec1_started)
+            check((same.get("ask") or {}).get("kind") == "open-run" and kept is not None
+                  and kept.get("protects") is not False and kept.get("parked") is not True
+                  and (stop_end_same.get("print") or [None])[0] == mid_run_row and not new_commits(r9b),
+                  "ask_in_progress_end_same_command: the same command's stop leaves the open run's record (%r)"
+                  % stop_end_same)
+
+        case("ask_w9", w9)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
@@ -18708,6 +18992,50 @@ def selftest(groups=None):
             check((old is None or skill.count(old) >= 1) and any(want in p for p in got),
                   "k_skill_fallback: a fallback off its rule fails (%s: %r)" % (want, got))
 
+        # k_skill_loads_question_rules (P13, as amended): the skill's section for a JSON holding an ask has a **Load the
+        # question rules.** step of its own, loading escalation-rules core, above its first presentation of
+        # `ask.choices`; and the skill may present a question and read run-key-set.md (its allowed-tools)
+        LOAD_RULES = 'Skill(skill: "workflows-core:reference", args: "escalation-rules core")'
+        QUESTION = "The question at the start"
+
+        def question_section(text):
+            return {p.split("\n", 1)[0]: p for p in text.split("\n## ")}.get(QUESTION, "")
+
+        def loads_first(text):
+            sec = question_section(text)
+            step, load, shown = sec.find("**Load the question rules.**"), sec.find(LOAD_RULES), sec.find("`ask.choices`")
+            front = text.split("---", 2)[1] if text.startswith("---") else ""
+            tools = re.search(r"^allowed-tools:(.*)$", front, re.M)
+            named = {t.strip() for t in tools.group(1).split(",")} if tools else set()
+            return 0 <= step < load < shown and {"AskUserQuestion", "Read", "Bash", "Skill"} <= named
+
+        check(loads_first(skill), "k_skill_loads_question_rules: the question section loads escalation-rules core in "
+                                  "its own step above its first presentation of ask.choices, and the skill may ask")
+        sec = question_section(skill)
+        for label, text in (
+                ("no load", skill.replace(LOAD_RULES, "the question rules")),
+                ("load after", skill.replace(sec, sec.replace("**Load the question rules.**", "`ask.choices` first. "
+                                                              "**Load the question rules.**", 1)) if sec else skill),
+                ("no AskUserQuestion", skill.replace(", AskUserQuestion", ""))):
+            check(text != skill and not loads_first(text),
+                  "k_skill_loads_question_rules: a section off its rule fails (%s)" % label)
+
+        # k_stop_end_no_preflight (M3): the second option's stop ends the run as its *Ending early* does, its end call
+        # `end --no-preflight` naming no --started, since no start of the run printed one
+        def stop_end_ok(text):
+            sec = question_section(text)
+            m = re.search(r"`end --no-preflight`( with no `--started`)?", sec)
+            return (m is not None and m.group(1) is not None and "*Ending early*" in sec
+                    and not re.search(r"`end --no-preflight[^`]*--started", sec))
+
+        check(stop_end_ok(skill), "k_stop_end_no_preflight: the stop's end is end --no-preflight with no --started")
+        for label, old_, new_ in (("a --started", "`end --no-preflight` with no `--started`",
+                                   "`end --no-preflight --started <stamp>`"),
+                                  ("a plain end", "`end --no-preflight` with no `--started`", "`end`"),
+                                  ("no *Ending early*", "*Ending early*", "*Ending*")):
+            check(skill.count(old_) >= 1 and not stop_end_ok(skill.replace(old_, new_)),
+                  "k_stop_end_no_preflight: a stop end off its rule fails (%s)" % label)
+
         # k_loader_routes
         para = next((p for p in loader.split("\n\n") if "workflows-core:specs-git" in p), "")
         front = loader.split("---", 2)[1] if loader.startswith("---") else ""
@@ -19062,7 +19390,8 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, tail, tail_feedback, tail_followups, tail_cost, tail_resume, tail_end, skill, selftest")
+               "replay, start, midrun, ask, tail, tail_feedback, tail_followups, tail_cost, tail_resume, tail_end, skill, "
+               "selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -19142,6 +19471,7 @@ def selftest(groups=None):
               ("state", scenarios_state),
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
+              ("ask", scenarios_ask),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

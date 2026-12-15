@@ -2091,6 +2091,14 @@ def _resume_next(command, args, budget=None, started=None):
     (state.find, specs-repo-git §3.5) however long after it is made: past resumable's 15 minutes it starts afresh and
     takes that record over, never setting it aside; in a Bash call of its own, start's 600 s, nothing to run on a
     timeout."""
+    return {"run": _start_call(command, args, budget, started, resume=True), "timeout_ms": START_TIMEOUT_MS,
+            "on_timeout": None}
+
+
+def _start_call(command, args, budget=None, started=None, rerun=False, resume=False, ended=()):
+    """A start call as one line of shell words, every value quoted: --specs, every --key in order, --commit-key and
+    --register-rebuild as <args> hold them, --budget where <budget> is not None, --started <started>, then --rerun,
+    --resume, and one --ended for each stamp of <ended> (§3.5's answer call), in that order."""
     parts = ["--specs", args.get("specs") or "", "start", "--command", command]
     for key in args.get("keys") or []:
         parts += ["--key", key]
@@ -2101,8 +2109,10 @@ def _resume_next(command, args, budget=None, started=None):
         parts += ["--budget", "%g" % budget]
     if started:
         parts += ["--started", started]
-    run = " ".join(["python3", shlex.quote(os.path.abspath(__file__))] + [shlex.quote(p) for p in parts + ["--resume"]])
-    return {"run": run, "timeout_ms": START_TIMEOUT_MS, "on_timeout": None}
+    parts += (["--rerun"] if rerun else []) + (["--resume"] if resume else [])
+    for stamp in ended:
+        parts += ["--ended", stamp]
+    return " ".join(["python3", shlex.quote(os.path.abspath(__file__))] + [shlex.quote(p) for p in parts])
 
 
 def _stop(run, row, printed, line):
@@ -3626,6 +3636,40 @@ def _open_run(rec, head, top, now):
     return not _left_since(top, head, since)
 
 
+# specs-repo-git §3.5's *A pipeline command asks first* (L3): the five logging commands, which never ask at their
+# start; every other command asks, a new one among them. SRG §3.5's paragraph lists the same five, the list a run by
+# hand reads, and the selftest holds the two equal.
+ASK_EXEMPT = ("/diagnose-session", "/feedback", "/prompt", "/prompt-brainstorm", "/prompt-grill-me")
+
+
+def open_runs_of(state, session, head, top, now, own=None):
+    """(path, record) for every record of the session <session> -- every command's, parked ones included (state.records)
+    -- save the one at the path <own>, that §3.5's open-run test (_open_run) passes on HEAD's branch <head> in the
+    repository whose top level is <top>, at <now>: oldest started first."""
+    return [(full, rec) for full, rec in state.records(session) if full != own and _open_run(rec, head, top, now)]
+
+
+def end_protection(state, session, command, found, stamps):
+    """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended):
+    for each (path, record) of <found> whose started <stamps> names, the run's protection ended, nothing deleted -- this
+    command's own record at <command>.json parked, parked: true and protects: false (state.park), since the start then
+    saves its own record there; any other record, parked or not, marked protects: false where it lies
+    (state.stop_protecting) -- each gaining ask_ended_by, {command: <command>, at: now}, so the run's own end still
+    finds it by --started (P3). The stamps it ended, in <found>'s order."""
+    main = state.path(session, command)
+    by = {"command": command, "at": time.strftime(state.STAMP, time.gmtime())}
+    ended = []
+    for full, rec in found:
+        if rec.get("started") not in stamps:
+            continue
+        if full == main:
+            state.park(session, command, protects=False, ended_by=by)
+        else:
+            state.stop_protecting(full, ended_by=by)
+        ended.append(rec.get("started"))
+    return ended
+
+
 def _parked_keep(rec):
     """state.unpark's keep for a parked record <rec> (specs-repo-git §3.5): only one marked parked: true (N3), and only
     where the open-run test, applied to it, still finds that run on HEAD's branch -- HEAD, read in the parked record's
@@ -4519,7 +4563,8 @@ def _queued_next(run, rec):
 def _start_result(run, nxt, replaced, error):
     """start's JSON: what this call printed and hands over next, then the run's facts as the record now holds them --
     stay among them, which an end run by hand reads (specs-repo-git §3.3), the run's snapshot (start_dirty), the open
-    run it was typed under (midrun), and started, the record's, which names the run's own record (§7)."""
+    run it was typed under (midrun), and started, the record's, which names the run's own record (§7); ask null, as on
+    every call that does not ask (_ask_start)."""
     rec = run["rec"]
     offline = bool(rec.get("offline"))
     return {"print": run["print"], "next": nxt, "specs_git": rec.get("specs_git"), "gate": rec.get("gate"),
@@ -4528,7 +4573,34 @@ def _start_result(run, nxt, replaced, error):
             "session_branch": rec.get("session_branch"), "mode": rec.get("mode"), "guard": rec.get("guard"),
             "branch": rec.get("branch"), "b2_left": rec.get("b2_left"), "b4_left": rec.get("b4_left"),
             "stay": rec.get("stay"), "start_dirty": rec.get("start_dirty"), "midrun": rec.get("midrun"),
-            "started": rec.get("started"), "replaced": replaced, "error": error}
+            "started": rec.get("started"), "replaced": replaced, "error": error, "ask": None}
+
+
+def _ask_start(lines, command, head, found, args, budget, started, rerun, resume, ended):
+    """§3.5's *A pipeline command asks first*: start's JSON where a first start of <command> found the runs <found>
+    ((path, record), oldest first) open on HEAD's branch <head> and named by none of the stamps <ended> -- nothing done,
+    nothing printed, every field null save print, [], and ask: kind open-run; runs, each found run's command, started,
+    key set and HEAD's branch; print, ask.open-run, the line above the array; choices, the start's array; and on, what
+    each option leads to -- "1" the same start call (_start_call: <args>, <budget>, <started>, <rerun>, <resume> as this
+    call was given them) with --ended for every stamp of <ended> and for each run of this ask, in start's 600 s, and "2"
+    the stop, ask.stopped and stop: true."""
+    runs = [{"command": rec.get("command"), "started": rec.get("started"),
+             "keys": [k for k in rec.get("keys") or [] if k], "branch": head} for _, rec in found]
+    shown = "; ".join(lines.fill("ask.run", {"<command>": r["command"], "<started>": r["started"],
+                                             "<keys>": open_run_keys(r)}) for r in runs)
+    pins = {"<branch>": head, "<runs>": shown, "<this command>": command}
+    stamps = []
+    for stamp in list(ended) + [r["started"] for r in runs]:
+        if stamp not in stamps:
+            stamps.append(stamp)
+    ask = {"kind": "open-run", "runs": runs, "print": [lines.fill("ask.open-run", pins)],
+           "choices": [lines.T["ask.choice.finished"], lines.fill("ask.choice.stop", {"<this command>": command})],
+           "on": {"1": {"run": _start_call(command, args, budget, started, rerun, resume, stamps),
+                        "timeout_ms": START_TIMEOUT_MS},
+                  "2": {"print": [lines.fill("ask.stopped", pins)], "stop": True}}}
+    out = dict.fromkeys(_start_result({"print": [], "rec": {}, "lines": lines}, None, None, None))
+    out.update(print=[], ask=ask)
+    return out
 
 
 def _stop_stay(run):
@@ -4589,14 +4661,22 @@ def _take_snapshot(run):
 
 
 def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun=False, resume=False,
-          budget=DEFAULT_BUDGET, started=None):
+          budget=DEFAULT_BUDGET, started=None, ended=()):
     """specs-repo-git §3's specs-preflight for the run of this session and <command>, on <specs> (SPECS_PATH as set,
     "" meaning unset), with the run key set <keys>. A call that is not a resume prints the Environment: line and §3.1's
     notices (reads only), then saves a fresh record at stage fetch -- its first write -- takes the run's snapshot
     (_take_snapshot), save on a --rerun, and prunes -- having read, before that save, the open run this one is typed
     under, if any (rec["midrun"]), and parked this command's own record where it is an open run (replaced's parked:
     true), save on a --rerun or on a resume that does not meet the record as a plain start does (below); a failure before that save raises, so the caller exits 2 with nothing done, and after it every outcome is returned, an exception as error and the pre.stopped line, after
-    _stop_stay's ask on a plugin branch (§4 step 1's stay). The
+    _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
+    first start -- a plain start, or a --rerun or --resume that finds no record of its own, the skill's remake of a
+    first start the harness stopped among them (L8) -- of a command outside ASK_EXEMPT, the open-run test runs over
+    every record of the session but the run's own (open_runs_of) before anything is saved; where a run it finds is
+    named by none of the stamps <ended> (--ended), the call does nothing, saves nothing and prints nothing, and returns
+    the question (_ask_start); where every one is named, it ends their protection (end_protection) and starts as a
+    plain start, typed mid-run under none of them, its replaced naming a record of this command it parked so (§3.5's
+    *A pipeline command asks first*). <ended> with a --rerun, or a --resume given --started, that finds its run's
+    record is a usage error: neither is a first start, and neither is ever asked. The
     stages (START_STAGES) then run from the record's own, each saved on entering it and resumable from its start.
     <resume> goes on with the saved stage only where state.resumable holds for this call's arguments; otherwise the
     call runs fresh. A resume with no <started> or <rerun> uses <command>.json only where that record is marked
@@ -4637,14 +4717,21 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         raise NotRun("usage: --budget takes seconds, 0 or more, got %s" % budget)
     if started is not None and not (rerun or resume):
         raise NotRun("usage: --started goes with --rerun or --resume, naming the run whose preflight runs again")
+    for stamp in ended:
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --ended takes the started stamp of a run the start's question named, got %s" % stamp)
     session = state.session_id()
     args = {"specs": specs, "keys": list(keys), "commit_key": commit_key, "register_rebuild": register_rebuild}
     main = state.path(session, command)
     at = _record_at(state, session, command, started) or main
     old = state.load(session, command, at=at)
+    if ended and (rerun or started is not None) and old is not None:
+        raise NotRun("usage: --ended goes with a run's first start; a --rerun, or a --resume given --started, that "
+                     "finds its run's record is never asked")
     run = {"state": state, "lines": lines, "specs": specs, "session": session, "command": command, "print": [],
            "budget": _Budget(budget), "rec": old, "record_path": None if at == main else at, "started": started}
     replaced, park, apart, restarts = None, False, None, []
+    asked_rerun, asked_resume = rerun, resume  # the call as given, which the question's answer call repeats
     # A continuation given no --started is only ever the skill's remake of a first start the harness stopped before
     # it returned its JSON -- every next names the record (_resume_next) -- and that first start, a plain one, marked
     # its record call_returned false at its first write. So it uses <command>.json only where the record is marked so,
@@ -4657,6 +4744,26 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     if fresh:
         env = env_line(specs)
         g = gate(specs)
+        head = _head_branch(specs) if g["state"] == "pass" else None
+        plain = not rerun and not resume
+        now = time.time()
+        # §3.5's *A pipeline command asks first*, before anything is saved: on a run's first start -- every call but a
+        # --rerun or a --resume that finds its run's record (L8) -- of a command outside ASK_EXEMPT, every record of
+        # the session but the run's own that the open-run test passes on HEAD's branch, any command's, this one's
+        # whatever its key set. One named by no --ended: nothing done, the question returned. All named: each one's
+        # protection ended (end_protection) -- this command's <command>.json parked, so <old> is gone from there --
+        # and the start goes on as a plain start, the midrun search below finding none of them
+        ended_main = None
+        if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:
+            found = open_runs_of(state, session, head, g["top"], now, own=None if plain else at)
+            unnamed = [(full, o) for full, o in found if o.get("started") not in ended]
+            if unnamed:
+                return _ask_start(lines, command, head, unnamed, args, None if budget == DEFAULT_BUDGET else budget,
+                                  started, asked_rerun, asked_resume, ended)
+            end_protection(state, session, command, found, ended)
+            ended_main = next((o for full, o in found if full == main), None)
+            if ended_main is not None and at == main:
+                old = None
         rec = state.new(command, session=session, specs=specs, env_line=env, gate=g["state"], top=g["top"],
                         keys=list(keys), commit_key=commit_key, register_rebuild=register_rebuild, args=args,
                         stage="fetch")
@@ -4672,6 +4779,8 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
             _carry(rec, old)
         elif old is not None and at == main and not own:
             replaced = {"command": command, "started": old.get("started"), "parked": False}
+        if ended_main is not None:  # parked by the question's answer (end_protection)
+            replaced = {"command": command, "started": ended_main.get("started"), "parked": True}
         if own:  # taken over, never set aside (replaced)
             rec["started_before"] = _earlier_stamps(old)
         # §3.5, read before the first save: on a run's first start, the open run this one is typed under -- the oldest
@@ -4683,19 +4792,18 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         # twice, P4): still protecting where the key sets differ, and marked protects: false where they do not -- the
         # same set, or either empty, a restart -- as is each parked record of this command that is open and holds the
         # same set (_restarts)
-        head = _head_branch(specs) if g["state"] == "pass" else None
-        plain = not rerun and not resume
         if head is not None:
-            now = time.time()
             if rerun and old is not None:
                 if rec["midrun"] and not _midrun_stands(run, rec["midrun"], head, g["top"]):
                     rec["midrun"] = None
             else:
                 own_path = None if plain else at  # a plain start's run has no record yet: every one is another run's
-                found = list(state.others(session, command)) + [o for full, o in state.mine(session, command)
-                                                                if full != own_path and _keys_differ(o, keys)]
-                found.sort(key=lambda o: str(o.get("started") or ""))
-                opened = next((o for o in found if _open_run(o, head, g["top"], now)), None)
+                mine = {full for full, _ in state.mine(session, command)}
+                found = [(full, o) for full, o in open_runs_of(state, session, head, g["top"], now, own=own_path)
+                         if full not in mine or _keys_differ(o, keys)]
+                # every other command's before this one's where two started together, as 1.84.0 read them
+                found.sort(key=lambda pair: (str(pair[1].get("started") or ""), pair[0] in mine))
+                opened = found[0][1] if found else None
                 if opened is not None:
                     rec["midrun"] = {"command": opened.get("command"), "started": opened.get("started"),
                                      "branch": head, "keys": list(opened.get("keys") or [])}
@@ -6015,6 +6123,7 @@ def main():
     p.add_argument("--resume", action="store_true")
     p.add_argument("--budget", type=float, default=DEFAULT_BUDGET)
     p.add_argument("--started")
+    p.add_argument("--ended", action="append", default=[])
     p = sub.add_parser("replay")
     p.add_argument("--for", dest="for_", required=True, choices=("start", "end"))
     p.add_argument("--command", required=True)
@@ -6071,7 +6180,7 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: start needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(start(a.specs, a.command, a.key, a.commit_key, a.register_rebuild, a.rerun, a.resume,
-                                   a.budget, a.started), indent=2, ensure_ascii=False))
+                                   a.budget, a.started, a.ended), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "end":  # the --specs exception, as specs-root-check's
             if a.specs is None:

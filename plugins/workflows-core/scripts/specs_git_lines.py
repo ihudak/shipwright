@@ -390,6 +390,16 @@ T = {
     # §3.2's offline note: carried as start's offline_clause, never printed by the script.
     "text.offline": "offline — ancestry checked against the last-fetched ref",
 
+    # §3.5's *A pipeline command asks first*: the start's question, which start returns in its JSON's ask and never
+    # prints. ask.open-run is the line the skill prints above the array; ask.run renders one open run, and <runs> is
+    # each open run's rendering joined by "; "; ask.choice.finished and ask.choice.stop are the start's array, in its
+    # order; ask.stopped is the line the run prints on its second option.
+    "ask.open-run": "Another run of this session is still open on <branch>: <runs>. <this command> starts nothing beside a run still in progress, so say whether it is.",
+    "ask.run": "<command>, started <started>[ with <keys>]",
+    "ask.choice.finished": "Finished or abandoned — end its protection and go on",
+    "ask.choice.stop": "Still in progress — stop <this command> here",
+    "ask.stopped": "Run stopped: <runs> is still in progress on <branch>, so <this command> did not start. Finish that run, then type <this command> again; if you stopped it and will not go back to it, type <this command> again and answer \"Finished or abandoned\".",
+
     # addressing §3 specs-root-check's stop, each form the text inside its label.
     "root.one-line": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, which <is itself a specifications/ directory | is inside the specifications/ directory | is itself a specs folder, asserting key <key> | holds the specs folder <subdirectory> directly> — every folder lives under $SPECS_PATH/specifications/, so this run would look for and create folders in the wrong place; it wrote nothing under that path, and its cost and feedback are reported here instead. Set SPECS_PATH to <the value the walk found | the directory that holds specifications/> where it is set, and re-run.[ <the value the walk found> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",
     "root.stray": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, <the top level of its repository | which holds <value>/specifications/>, and holds the specs folder(s) <subdirectory>[, <subdirectory>…] outside <value>/specifications/, where every folder lives. SPECS_PATH names the right directory; move <subdirectory>[, <subdirectory>…] into <value>/specifications/ yourself, commit the move, then re-run — the plugin moves nothing. This run wrote nothing under <value>, and its cost and feedback are reported here instead.[ <value> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",

@@ -1558,5 +1558,37 @@
     "old": "        r = sb.git(os.sep, \"config\", \"--global\", name, check=False)",
     "new": "        return None",
     "fails": "tf_author_global:"
+  },
+  {
+    "id": "ask_ask_finished",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            state.stop_protecting(full, ended_by=by)",
+    "new": "            state.load(session, command, at=full)",
+    "fails": "ask_finished:"
+  },
+  {
+    "id": "ask_ask_new_open_between",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if unnamed:",
+    "new": "            if unnamed and not ended:",
+    "fails": "ask_new_open_between:"
+  },
+  {
+    "id": "ask_ask_logging_unchanged",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "ASK_EXEMPT = (\"/diagnose-session\", \"/feedback\", \"/prompt\", \"/prompt-brainstorm\", \"/prompt-grill-me\")",
+    "new": "ASK_EXEMPT = (\"/diagnose-session\", \"/prompt\", \"/prompt-brainstorm\", \"/prompt-grill-me\")",
+    "fails": "ask_logging_unchanged:"
+  },
+  {
+    "id": "ask_ask_in_progress_end_same_command",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        run[\"record_path\"], run[\"started\"] = state.stamped(session, command, stamp), stamp",
+    "new": "        run[\"record_path\"], run[\"started\"] = state.path(session, command), stamp",
+    "fails": "ask_in_progress_end_same_command:"
   }
 ]

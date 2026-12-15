@@ -36,8 +36,10 @@ start's. midrun is null, or {command, started, branch, keys}: the open run this 
 protects is true, save on a record a later start of the same command with the same run key set, or where either start
 recorded none, parked or marked so (stop_protecting) -- a restart, after which it no longer protects its branch, and
 the later run's own record protects it while that run stands (§3.5); one parked by a later start whose key set
-differs keeps it true. park sets it by the two starts' key sets (the start passes protects), stop_protecting writes it
-false, unpark keeps it as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
+differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
+§3.5, *A pipeline command asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
+start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
+as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
 re-run of the record at <command>.json saves a new record, its protects true. parked is true on a record park moved aside,
 and only there: unpark takes no other, so a record a declined call made at a derived path (find) is never taken for a
 parked one. started_before lists the started of each earlier start of the run whose record a re-run, or a continuation that
@@ -50,12 +52,14 @@ record over that one, removes it. call_returned is false from the first write of
 no --started -- calls whose run learns the stamp only from their JSON -- until that call returns its JSON, an error's
 included; a named call or a re-run, whose run holds a stamp already, never writes it false. So a record such a call
 left where the harness stopped it keeps it false -- until a later start parks it and an end restores it (unpark),
-which marks it true. tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
+which marks it true. ask_ended_by is null, or {command, at}: the command whose start's question was answered
+"Finished or abandoned" for this record's run, and the stamp of the answer call that ended its protection (park or
+stop_protecting, given ended_by). tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
-parked, started_before, call_returned and tail: load gives each its default (call_returned true: returned; tail {}: no
-member called). held_changed holds
+parked, started_before, call_returned, tail and ask_ended_by: load gives each its default (call_returned true: returned;
+tail {}: no member called; ask_ended_by null: no question ended it). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
 the flush reports for each it commits (§3.4); a record that lacks it reads as holding none. held_attempted holds the
 held entries (each held commit's id) the held stage has tried in this start and reported held again or stuck, which a
@@ -131,6 +135,7 @@ FIELDS = {
     "budget": None,  # a start call's --budget where it was not the default; never part of args
     "end_commit": None,
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
+    "ask_ended_by": None,  # {command, at}: the start whose question's answer ended this run's protection (§3.5)
 }
 
 
@@ -204,7 +209,8 @@ def _read(target):
             rec["stay"] = {"branch": old["branch"], "kind": "merged", "reason": old.get("reason"), "merged": True,
                            "command": None}
     # fields a record an earlier version wrote can lack, each taking its default
-    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail"):
+    for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
+                "ask_ended_by"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 
@@ -375,32 +381,38 @@ def stamped(session, command, started):
     return _parked_path(session, command, started)
 
 
-def park(session, command, protects=False):
+def park(session, command, protects=False, ended_by=None):
     """<command>.json moved aside to <name>.<stamp>.json, the stamp its started with "-" and ":" removed (-2, -3
     before .json where taken), marked parked: true, its updated stamp kept: the record of an open run of the same
     command typed twice (specs-repo-git §3.5), for that run's own end. <protects>: true where the two starts' run key
     sets differ -- that run stays protected, and the later run is typed under it -- else false, a restart: it protects
-    nothing from then on, and the later run's own record protects the branch while it stands. Its new path, or None
-    where no record stood."""
+    nothing from then on, and the later run's own record protects the branch while it stands. <ended_by>, where given
+    ({command, at}), is written as its ask_ended_by: a start's question was answered "Finished or abandoned" for that
+    run (§3.5, *A pipeline command asks first*). Its new path, or None where no record stood."""
     src = path(session, command)
     rec = _read(src)
     if rec is None:
         return None
     target = _parked_path(session, command, rec.get("started") or _now())
     rec.update(parked=True, protects=bool(protects))
+    if ended_by is not None:
+        rec["ask_ended_by"] = dict(ended_by)
     _write(target, rec)
     os.unlink(src)
     return target
 
 
-def stop_protecting(target):
+def stop_protecting(target, ended_by=None):
     """The record file <target> -- a parked record of an open run whose command a later start typed again with the
-    same run key set (specs-repo-git §3.5) -- marked protects: false, its updated stamp kept. False where none stands
-    there."""
+    same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a start's
+    question was answered "Finished or abandoned" for (§3.5, *A pipeline command asks first*), written as its
+    ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
     rec = _read(target)
     if rec is None:
         return False
     rec["protects"] = False
+    if ended_by is not None:
+        rec["ask_ended_by"] = dict(ended_by)
     _write(target, rec)
     return True
 

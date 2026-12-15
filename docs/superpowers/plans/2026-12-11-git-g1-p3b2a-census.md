@@ -392,3 +392,46 @@ Both requests take effect only once Task 12's skill section names `locate`; unti
 ## 7. Gates (Step 8)
 
 `SPECS_GIT=1 bash <scratch>/gates-noself.sh > <scratch>/gates-T1.log 2>&1; echo "EXIT=$?" >> <scratch>/gates-T1.log`, from the worktree's top level (41 steps, `check-docs.sh --selftest` left out: this branch changes nothing under `scripts/`, `.github/` or `.gitattributes`). On this base, before the census file existed: **`EXIT=0`**, every step green, `validate-catalog` at `0 error(s), 0 warning(s)`; step 40 `specs-git selftest: PASS (2265 checks)`, step 41 `mutants: 195 checked, 0 stale`. The three conditions for leaving the self-test out (`CLAUDE.md` § Running the gates) each print nothing.
+
+## 8. The stop under each *Ending early* (Task 3 Step 8, `[M3]`)
+
+Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 commands that ask (§3.3's askers loop, its 34 non-logging start callers), for whether `ask.stopped` — the stop a first start takes on its question's *Still in progress* (`workflows-core:specs-repo-git` §3.5, *A pipeline command asks first*), before its preflight — falls under a phrase the paragraph already has: a stop a shared reference's return leads the run to take, a universal stop route, a phase's every stop or any answer that ends the run. Where the paragraph names its stops by list and leaves this one out, the edit adds it, as the same words in every file, `the start's *Still in progress* (\`workflows-core:specs-repo-git\` §3.5)`, to the list that sends it down the refusal tail and skips the preflight: the run-ending answers' list where the paragraph's stop-before-the-preflight sentence is general; that sentence's own list where it enumerates (`/ready`, `/upgrade`, `/vuln`, `/frames`); both in `/scan`, whose pre-preflight sentence enumerates too. Counted after the edits: `grep -rc "the start's \*Still in progress\* (\`workflows-core:specs-repo-git\` §3.5)" plugins --include=*.md` — 14 in 13 files (`scan.md` 2).
+
+| Command | Phrase it already has | Result |
+|---|---|---|
+| `/conformance` | none — a list (Phase 0's, (b)'s, (c)'s stops; the run-ending answers) | **edited**: run-ending answers, "which skips only the preflight" |
+| `/design` | "every stop a shared reference's return leads the run to" | covered |
+| `/fix` | "every stop a shared reference's return leads the run to"; "A stop before the specs-repo preflight takes it too" | covered |
+| `/implement` | "every stop a shared reference's return leads the run to"; "every other stop this command names" | covered |
+| `/ready` | none — a list, and a list of stops before the preflight | **edited**: the before-the-preflight list |
+| `/upgrade` | none — every stop after the preflight, by list, and "A run-flag stop before the preflight" | **edited**: the before-the-preflight sentence |
+| `/vuln` | as `/upgrade` | **edited**: the before-the-preflight sentence |
+| `/docs-audit` | "Every stop in this command takes the same route"; exceptions end before step 2, the preflight is step 3 | covered (stop route) |
+| `/docs-brand` | "On a standalone run each stop takes the stop route" | covered (stop route) |
+| `/docs-capture` | "Every stop in this command takes the same route"; its five no-tail ends are listed and this is none | covered (stop route) |
+| `/docs-init` | "Every stop in this command takes the same route"; exceptions end before step 1, the preflight is step 2 | covered (stop route) |
+| `/docs-verify` | as `/docs-capture` | covered (stop route) |
+| `/docs-write` | as `/docs-capture` (six no-tail ends) | covered (stop route) |
+| `/document` | none — a list; "A stop before the preflight skips only the preflight" | **request** (Task 3 report, *Open requests*) |
+| `/release-notes` | none — a list, and a list of stops before the preflight | **request** (Task 3 report, *Open requests*) |
+| `/brd-intake` | "every stop a shared reference's return leads it to take" | covered (off-limits file; no request needed) |
+| `/brd-interview` | "every stop a shared reference's return leads it to take" | covered |
+| `/brd-package` | "every stop a shared reference's return leads it to take" | covered |
+| `/brd-proposal` | "every stop a shared reference's return leads it to take" | covered |
+| `/brd-reconcile` | "every stop a shared reference's return leads it to take" | covered |
+| `/brd-split` | "every stop a shared reference's return leads it to take" | covered |
+| `/create-ard` | none — a list; "A stop before step 1's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/create-prd` | none — a list; "A stop before step 2b's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/epics` | none — a list; "A stop before step 1's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/harvest-decisions` | "each Phase 0 stop" — its preflight is Phase 0 step 3 | covered |
+| `/idea` | none — a list; "A stop before step 1's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/prd-ground` | "each Phase 0 stop … every stop a shared reference's return leads it to take"; "any other answer that ends the run" | covered |
+| `/prd-proposal` | "every stop a shared reference's return leads it to take" | covered |
+| `/promote-decisions` | "each other Phase 0 and `promotion-guards` stop" (its preflight is `promotion-guards` step 4, Phase 0 step 3); "any other answer that ends the run" | covered |
+| `/specify` | none — a list; "A stop before the preflight skips only the preflight" | **edited**: run-ending answers |
+| `/update-prd` | none — a list; "A stop before step 3's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/update-spec` | none — a list; "A stop before step 3's preflight skips only the preflight" | **edited**: run-ending answers |
+| `/scan` | none — a list, and a list of stops before the preflight | **edited**: both lists |
+| `/frames` | none — every stop after the preflight, by list, and Phase 0's stops before it, by list | **edited**: the before-the-preflight list |
+
+**Totals:** 34 read; 19 covered by a phrase they already hold; 13 edited in this batch's files; 2 requests (`document.md`, `release-notes.md`, both `plugins/docs-workflows/`), listed for Task 16's step to DOC-D-G1 and open until that session lands them.

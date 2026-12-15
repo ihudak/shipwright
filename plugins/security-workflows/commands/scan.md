@@ -46,7 +46,7 @@ handles a code itself, the run stops there with that message.
 **Ending early.** Every stop — each `SECURITY_*` line, the `$SPECS_PATH` *Cancel*, Phase 0 step 4's
 address stops, a stop `branch-check` makes at Phase 0 step 4, a switch or a fast-forward git refuses at Phase 1, and a `register.py` exit 2 before
 Phase 7.2 has written the run's record — and every
-run-ending answer — Phase 0 step 8's *Cancel*, Phase 1's switch *Cancel*, Phase 3's *Cancel* and
+run-ending answer — the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5), Phase 0 step 8's *Cancel*, Phase 1's switch *Cancel*, Phase 3's *Cancel* and
 Phase 4's *Stop to clean the files* — takes `workflows-core:specs-repo-git` §4's refusal tail: Phase
 7.4's worktree removal where Phase 2 added one, the cost entry (unless `--skip-costs`), the removal of
 `$run_dir` where it is a `mktemp` directory (Phase 0 step 5b: made there, or afresh where the run folder was lost) — `run_dir=<the path>; case "$run_dir" in */security-workflows-run.*) rm -rf -- "$run_dir" ;; esac`,
@@ -54,7 +54,7 @@ which removes nothing else, and nothing in a run folder, which a stop keeps — 
 `register_rebuild` Phase 7.6 passes, its outcome line followed by Phase 7.6's settle line wherever 7.6 says that line applies, with no `resume.md` and no
 maintenance phase. A stop taken before Phase 0 step 4's
 preflight — step 2's and step 4's `SECURITY_USAGE`, the `$SPECS_PATH` *Cancel*, step 4's address
-stops — skips the preflight too (§3 there). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop writes no run record, unit note or follow-up, and
+stops, the start's *Still in progress* (`workflows-core:specs-repo-git` §3.5) — skips the preflight too (§3 there). A start `python3` cannot run, or any other stop `workflows-core:specs-repo-git` §4 names as taking no tail, takes none: no cost entry, no `commit-artifacts` and no `Specs repo:` line. A stop writes no run record, unit note or follow-up, and
 says what was decided before it; a scan folder in the register that no record names, and that Phase 4
 created or copied files into, is deleted — save where the run folder is kept, since effect `p4-copy` stands for it and the session that resumes the run records it. A folder a record names is never deleted, and one Phase 4
 found in place and copied nothing into stays as it was found (Phase 4 step 2). A stop on a run that scanned, once Phase 3 step 3 has found the report directory
