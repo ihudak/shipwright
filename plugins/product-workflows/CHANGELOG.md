@@ -7,11 +7,11 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [3.99.11] — 2026-12-15
 
-`threat-modeler` is dispatched again. **What changes for you.** `/create-ard`'s threat model proposes candidate threats where, until now, every dispatch of its agent was refused with `would be spawned with zero tools — refusing … not available to subagents [CronList, ListAgents]` and the run went on proposing none: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
+`threat-modeler` is dispatched again. **What changes for you.** `/create-ard`'s threat model proposes candidate threats where, until now, in an interactive session on Claude Code 2.1.347, every dispatch of its agent was refused with `would be spawned with zero tools — refusing. Its tools list resolved to nothing: not available to subagents [CronList, ListAgents]` and the run went on proposing none: an interactive session runs its subagents in the background, and neither tool the agent declared is granted to a background subagent.
 
 ### Fixed
 
-- **`agents/threat-modeler.md`** declares `tools: ["Glob"]`, a tool a background subagent holds that opens no file, makes no request and executes nothing, in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
+- **`agents/threat-modeler.md`** declares `tools: ["Glob"]` — a tool that opens no file, makes no request and executes nothing, and that a background subagent holds — in place of `["CronList", "ListAgents"]`. Its rule is unchanged: it calls no tool, and everything it works from arrives in its brief.
 - **`references/create-ard-threat-model.md`** dispatches it once, with no `run_in_background: false` and no sentence saying a background dispatch is refused.
 - **`docs/reference/agents.md`** names its tool as `Glob (never called)`.
 

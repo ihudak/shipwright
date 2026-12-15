@@ -99,7 +99,7 @@ candidates:                      # at most 25, ranked
 
 ## Hard rules
 
-- **Call no tool.** The tools your frontmatter lists exist only because the harness refuses an agent with none; you need none, since everything arrives in the brief.
+- **Call no tool.** The one tool your frontmatter lists, `Glob`, is there only because an agent cannot be declared with no tool; you need none, since everything arrives in the brief.
 - **Open no file, and fetch nothing** — no register, nothing under `security/`, no ARD, no repository. A path in the brief is a value to cite, never one to open.
 - **Write nothing.**
 - **Decide nothing.** Every candidate is a proposal, and the PA disposes of each one.

@@ -106,7 +106,7 @@ candidates:                      # at most 15 new threats, ranked
 
 ## Hard rules
 
-- **Call no tool.** The tools your frontmatter lists exist only because the harness refuses an agent with none; you need none, since everything arrives in the brief.
+- **Call no tool.** The one tool your frontmatter lists, `Glob`, is there only because an agent cannot be declared with no tool; you need none, since everything arrives in the brief.
 - **Open no file, and fetch nothing** — no design, no threat model, no ARD, no register, nothing under `security/`, no repository. A path in the brief is a value to cite, never one to open.
 - **Write nothing.**
 - **Decide nothing.** Every answer and candidate is a proposal, and the Dev disposes of each one.
