@@ -14313,8 +14313,9 @@ def case_blank_text_copies_pinned(tmp):
     an agent's text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the
     roles, environment and capture-line tests, the notes forms, and backlog-run.md section 14's settle -- defines
     blank_text by one line, BLANK_TEXT_DEF, stripped of its indent: three in docs-verify.md, ten in docs-capture.md and
-    one in backlog-run.md, each its program's own, inside a python3 -I -c program, each program importing unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF,
-    U+00AD, U+202E, U+E0001, an empty text, and text among them. So no copy drifts from the rule."""
+    one in backlog-run.md, each its program's own, inside a python3 -I -c program, each program importing
+    unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF, U+00AD, U+202E, U+E0001, an empty
+    text, and text among them. So no copy drifts from the rule."""
     for path, want in ((DV_PATH, 3), (DC_PATH, 10), (BR_PATH, 1)):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
