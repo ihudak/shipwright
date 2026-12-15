@@ -67,8 +67,9 @@ rejected as non-fast-forward, in a call of its own: it runs session-branch.py's 
 row it gives -- for end, end's object, the record removed; for start, the row in its Specs preflight: form and the
 next call. In session-branch mode (specs-repo-git §8) start and end run session-branch.py's commit, lift and put-back
 in process: start wraps each move of the checkout in lift and put-back and ends the preflight with put-back, end
-commits on the session branch and pushes it, and neither hands out a replay. The state, lines and tail modules load
-only for the subcommands that need them, so a copy of this script without them still runs the primitives above.
+commits on the session branch and pushes it, and neither hands out a replay. The sibling modules (state, lines, tail) load
+only for the subcommands that need them, so a copy of this script without them still runs the primitives above. No subcommand loads
+specs_git_handoff.py yet.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -80,7 +81,7 @@ landing refused is kept as a held commit under refs/workflows/held/, listed in t
 again, and --drop-held <sha7> drops one, its files left as they stand.
 
 tail runs one call of TAIL-G1's end-of-run tail, and loads the state and lines modules and the tail module,
-specs_git_tail.py (the handoff module, specs_git_handoff.py, only the phase-handoff subcommands load):
+specs_git_tail.py:
 <call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
 file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
 outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp
