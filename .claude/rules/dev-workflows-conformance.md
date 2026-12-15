@@ -3,9 +3,9 @@ paths:
   - "plugins/dev-workflows/**"
 ---
 
-# dev-workflows — `/conformance`, its mitigations and threats
+# dev-workflows — `/conformance`, its mitigations and threats, its record's readers, `/ready`'s optional rung, and `/implement`'s gate on its unit's documents
 
-Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` it shares, to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is in `.claude/rules/dev-workflows-conformance-2.md` rather than in `.claude/rules/dev-workflows-implement.md`, which holds its other invariants and had no room for it when the gate was written. The readers of `/conformance`'s record and `/ready`'s optional rung are in `.claude/rules/dev-workflows-conformance-2.md` too, split out with that gate to keep this file under 20,000 characters.
+Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` it shares, to keep that file under 20,000 characters; the plugin's other rules are there, `conformance-tracer`'s caller line and `/ready`'s map line and its read-only invariant among them. `/implement`'s gate on its unit's specification and design is here rather than in `.claude/rules/dev-workflows-implement.md`, which holds its other invariants and had no room for it when the gate was written.
 
 ## Workflow map
 
@@ -27,3 +27,15 @@ Loaded with, and split out of, `.claude/rules/dev-workflows.md`, whose `paths:` 
 - **The PRD run's full trace.** A mitigation is exempt from the PRD run's `## Satisfied` skip and traced in full every time; no `/conformance` run reads a `Threats:` line or `## Threats` back, so no record — hand-edited, carried on a Dev's branch, or written before threats were traced — makes a threat `verified`.
 - **Located and re-read, not `/design`'s guarantee.** `verified` means each mitigation's lines were located by the tracer, held to `threat-model-format` §9's backstop, and re-read by the orchestrator in this run: they exist and reach the check — not that they run in production, nor that the attack fails. The tracer reads code with tools, so `/design`'s structural guarantee — an agent that can open no file — does not carry over, and a steered tracer can cite real code that is wired but ineffective.
 - **The tracer's two copies of the backstop's test.** Item 6 of `conformance-tracer`'s handoff file and the paragraph of its agent file opening *Where the run hands any mitigation* restate `threat-model-format` §9's *An agent given a repository*: a change to any of the three is made to all three (`.claude/rules/threat-model-2.md` invariant 10).
+
+## The record's readers
+
+`dev-workflows:conformance-format` §6 names the readers of `_conformance.md` and what each reads — `/conformance`'s own later runs (§5), `/implement`'s and `/fix`'s follow-up read-back, `/ready`, `/product-workflows:create-ard` (`.claude/rules/threat-model-2.md` invariant 11), `/document`, `/release-notes` and `workflows-core:session-hygiene` §1's resume pointer — so a change to a field one reads, or to what a status or flag means (§4), is a change to that reader too.
+
+## /ready and the optional rung
+
+- `/ready` decides the PRD ladder's optional *Delivery verified (optional)* rung from the PRD folder's `_conformance.md`, read from `<default-ref>` by `git show` and gated by no `require-on-main`, and the PRD tree's `implementation.md` blocks, on a PRD- and an Epic-level run alike; its `Delivery:` line is a note that never caps or lowers the verdict, and the seventh condition reads the record's `Threats:` line as data, failing closed on one it cannot read — `commands/ready.md` Phase 1 step 2b (its seven conditions and *The reason, where the test fails*), Phase 3's *The PRD ladder's optional rung*, Phase 0 step 1a's optional-rung spelling for `--claimed`, Phase 5's `### Next step`, and its invariant *NEVER let the `Delivery:` line (Phase 1 step 2b) count against the run*
+
+## `/implement`'s gate on its unit's specification and design
+
+- **A fresh keyed `/implement` stops where its unit has no `specification.md` or `design.md` on the default branch**, and `/implement <PRD>` lists only units with both (`/dev-workflows:implement`'s invariant *ALWAYS gate the unit's `specification.md` and then its `design.md`*; Phase 0, *Gate the unit's specification and design*, *The listing test*, *Each Epic left out is counted and named* and *Epic folders, and one unit left*; `phase-handoff` §3.4's `/implement` row, which records the decision). ([why](../../docs/maintainers/rationale.md#ladder-order))

@@ -8,7 +8,7 @@ paths:
 
 Loaded when a file under `scripts/` or `.github/` is read. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`), `gates-branch-check.md` (its `check-branch-check`) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
+Split out to keep this file under 20,000 characters, into files beside it that share its `paths:` and are bound by its opening rule: `gates-id-grammar.md` (the ID-grammar gate), `gates-validate-catalog.md` (`scripts/validate-catalog.py`), `gates-mermaid.md` (the mermaid gate), `gates-reference-parts.md` (`scripts/reference-parts.py`, its `check-branch-check` included) and `gates-check-docs-late.md` (`check-docs.sh`'s checks 22 to 29). `check-docs.sh`'s checks 17 to 21 are in `.claude/rules/gates-2.md`, which continues this file.
 
 **A gate widening or a scope change is measured before it is taken, and one that would fire only on correct content is refused.** Each refused widening below, and in `.claude/rules/gates-2.md`, records that result; do not re-propose one without new evidence.
 
@@ -86,11 +86,11 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 
 ### Check 14
 
-**Check 14 is a different constraint wearing a similar shape, and the two must not be conflated** — it enforces the organisation-identity half of the identity quarantine, the rule in `CLAUDE.md` § Hard constraints, and it honours no marker. It scans the **whole repository** rather than the plugin, because a name leaks through a script comment or a JSON description as easily as through prose. Its token list is stored base64-encoded, never in clear text. ([why](../../docs/maintainers/rationale.md#check-14))
+**Check 14 is a different constraint from check 13**: it enforces the organisation-identity half of the identity quarantine (`CLAUDE.md` § Hard constraints) over the **whole repository**, with no marker, its token list stored base64-encoded, never in clear text. Why it is not check 13, its scope and the encoding are in `scripts/check-docs.sh`'s check-14 header. ([why](../../docs/maintainers/rationale.md#check-14))
 
 ### Check 15
 
-**Check 15 gates index membership** — every command must appear in `docs/README.md`, in the plugin README, and inside `docs/workflow.md`'s **mermaid diagram**, asserted separately from the page. Check 4 proves a command has a page and check 3 proves that page is reachable from *some* page; neither proves it is findable. A command counts as listed when written `/name` or `plugin:name`, and as the bare `name:` only where that is the edition's form (`CMD_FORM=trigger`, the Copilot edition's) — checks 11 and 15 also name a command that way in their messages. ([why](../../docs/maintainers/rationale.md#check-15))
+**Check 15 gates index membership** — every command must appear in `docs/README.md`, in the plugin README, and inside `docs/workflow.md`'s **mermaid diagram**, asserted separately from the page. Why, the forms a command is listed in (`CMD_FORM`) and the diagram exemption are in `scripts/check-docs.sh`'s check-15 header, and how checks 11 and 15 name a command in their messages in `CMD_FORM`'s comment in its config block. ([why](../../docs/maintainers/rationale.md#check-15))
 
 ### Check 16
 
