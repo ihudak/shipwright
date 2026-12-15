@@ -138,6 +138,8 @@ The evidence behind the rules — measured cases, refused widenings, history —
 
 **Run the gates as one `&&` chain and read the chain's own exit code.** `.github/workflows/validate-catalog.yml`'s `run:` steps are the authoritative list of them, in order. A trailing `echo "EXIT=$?"` makes the invocation's own status 0, so read the printed value. ([why](docs/maintainers/rationale.md#gate-chain-exit))
 
+**Locally, a branch that changes no file under `scripts/` or `.github/` leaves `./scripts/check-docs.sh --selftest` out of the chain** — `git diff --name-only origin/main...HEAD -- scripts/ .github/` prints nothing — and runs every other step. That self-test runs the gate on its own fixture tree under `scripts/fixtures/docs/`, never on the repository's tree, so such a branch cannot change its result; it is most of a local run's time, and CI runs it on every push. Every other self-test stays in: several test a script under `plugins/` and read files there. ([why](docs/maintainers/rationale.md#docs-selftest-local))
+
 `scripts/validate-catalog.py` fails `CLAUDE.md` above 40,000 characters and warns above 36,000, warns on a rules file above 20,000, and fails a rules file without `paths:` or with a glob matching no file outside `.claude/rules/` — overflow belongs in a rules file or the rationale (`.claude/rules/gates-validate-catalog.md`).
 
 ## Shared authorities

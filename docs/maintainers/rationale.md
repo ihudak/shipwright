@@ -400,6 +400,18 @@ That is not hypothetical: one session branched away from `main` between two comm
 
 A trailing `echo "EXIT=$?"` prints the **chain's** status correctly — `$?` expands before the `echo` runs, and a `;` and a newline are the same separator, so neither form changes what is printed. What it does change is the *invocation's own* exit status, which becomes 0 either way: a reader who trusts the wrapper's status instead of the printed value reads a red build as green, which one round did five times before catching it. Appending nothing and letting the chain's own status stand works too.
 
+## docs-selftest-local
+
+**What the self-test reads, measured on 2026-12-15 at `26616f10c`.** `scripts/check-docs.sh` and `scripts/fixtures/` were unpacked by `git archive` into an otherwise empty directory and run there as `./scripts/check-docs.sh --selftest` under `strace -f`, tracing `openat` and `execve`: `SELFTEST PASS`, 435 `ok` lines, exit 0. No absolute path it opened inside that directory lay outside `scripts/`. Every relative open that succeeded named a file the fixture tree holds, or one a case writes into its copy of it — the fixture's own `CLAUDE.md` and `README.md` among them, which the empty directory did not hold, so those opens ran in the temporary copies. The ones that failed were a case's deliberately missing file and git's probes inside a copy a case makes a repository. So the self-test reads `scripts/check-docs.sh`, `scripts/fixtures/docs/` and its own temporary copies of the latter, and nothing else of the repository: a branch that changes no file under `scripts/` cannot change its result.
+
+**The time.** Under the tracer it took 3,248 s. Untraced, it was about 35 minutes of a local chain of about 40 in the runs of 2026-12-14 on one machine; every other step together takes minutes.
+
+**Why only this self-test.** Each other self-test step's command names a script, and most of those scripts are under `plugins/`, so a plugin change can change their results; some read plugin files besides the script — `backlog-lines.py --selftest` reads the references whose line shapes it checks ([docs-backlog](#docs-backlog)). Leaving them in costs minutes.
+
+**Why `.github/` is in the trigger too.** A branch that edits the workflow can change which steps run and how; it runs the whole chain locally.
+
+**What keeps it true.** A change that widened what the self-test reads would itself change `scripts/check-docs.sh`, under `scripts/`, so the branch making it runs the self-test locally. CI runs every step on every push to every branch (`on: push: branches: ["**"]`), so the step left out locally still runs before and after landing.
+
 ## model-routing-fan-out
 
 §8.5's opt-in seeded second round has its adopters named in §8.5's own *Opt-in* paragraph, not copied into `CLAUDE.md`.
