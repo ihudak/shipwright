@@ -24,7 +24,8 @@ Usage: `/release-notes <ADDRESS> [--version <v>] [--no-docs] [--docs <path>] [--
 `@<path>` naming a folder in the specs tree.
 
 - **`--version <v>`** (optional) — the release this note belongs to. Absent, Phase 1 asks once;
-  declined, the draft files under `# Unreleased`. Never invented.
+  declined, the draft files under `# Unreleased`. Never invented. One outside the release-version
+  class is filed as given, with one line saying what that costs (Phase 1).
 
 For full feature documentation use `/document`; for Epic drafting use `/epics`.
 
@@ -366,6 +367,12 @@ leading outside the work tree of the repository `$SPECS_PATH` stands in — run 
   choices: ["Enter the release version (you'll be prompted)", "File under # Unreleased"]
   ```
   *Enter the release version* asks at once, in plain text, for the release as its heading should read (`1.24.0`); a free-text answer to the array that names a release is taken as it. *File under # Unreleased* is the decline: the draft files under `# Unreleased`. No option is marked, since only the operator knows whether the release is named yet. **Never invent one** — the answer is not parsed from anything, and the PRD's `release_versions` is not read. Phase 3 takes the version resolved here.
+
+  **A version outside the release-version class is filed as given, with one line.** Hold the version — `--version`'s value, or the answer — to `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's class test, its `version` class, the text checked first for a `'`, which puts it in no class. Where it is outside the class — `Release 2.4` or `2.4 (beta)`, say — print this line, then go on: nothing is refused or asked again, and the draft is filed under the version as given.
+  ```
+  Release version: the version this draft is filed under is outside the release-version class (an ASCII letter or digit, then up to 63 ASCII letters, digits, '.', '_', '+' or '-'), so /docs-workflows:docs-audit mints no release surface for its heading and /docs-workflows:docs-write drafts no What's new page from it — for those, give the version alone, such as 2.4.
+  ```
+  `# Unreleased`, the decline, takes no line, and a test that does not answer in the form that section gives prints none. A version Phase 2's *Revise* asks again is held so again.
 
 - **Style check** (default ON):
   ```

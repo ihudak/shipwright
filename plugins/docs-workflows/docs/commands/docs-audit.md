@@ -61,7 +61,7 @@ flowchart TD
 | 0 — Resolve | Strip flags; resolve the repository and report the rung; run the specs-repo preflight; read the profile and the source repositories; settle what kind of run this is against any backlog already there. |
 | 1 — Model routing | Classify SIGNIFICANT and record the routing block. The review model is pinned to the Opus chain regardless (unless `--enforce-model` pins another). |
 | 2 — Scan | Dispatch one `code-scanner` per repository in a single response, capped at 4 concurrent, asking about all seven surface kinds; one narrow second round for a theme the first could not settle. |
-| 2.5 — The specs-tree read | Enumerate the `decision` and `release` surfaces from the specs default branch: the ARDs under the specifications tree, and the release-notes drafts by version, `Unreleased` set aside. |
+| 2.5 — The specs-tree read | Enumerate the `decision` and `release` surfaces from the specs default branch: its ARDs, and its release-notes drafts by version — `Unreleased` set aside, a heading outside the version class counted. |
 | 3 — Enumerate surfaces | `docs-auditor` turns those answers into the `surfaces[]` table, with `volatility` measured from commit density at the scanned ref. |
 | 4 — Type and prioritise | `ia-planner` crosses each surface with the page types it actually earns, ranks the units on four signals with a written reason, and proposes tutorial candidates. |
 | 4.5 — Tutorial mint | On a refresh, a candidate you marked `picked: true` becomes a unit — once, with its id recorded on the candidate so no later run mints it again. |
@@ -69,6 +69,8 @@ flowchart TD
 | 5.5 — Review gate | Dispatch `docs-audit-reviewer` at Opus over the written file, triage its findings, and apply the survivors in the orchestrator. |
 | 6 — Report | The coverage grid, the top twenty units with their reasons, and the consolidated report. |
 | 7–9 — Emitter tail | Session maintenance and feedback, follow-ups, then cost, the resume pointer, and the terminal bookkeeping commit. |
+
+**A release surface is made only for a version alone** — an ASCII letter or digit, then up to 63 letters, digits, `.`, `_`, `+` or `-`, such as `1.24.0` or `2.0.0-rc.1` — the class `/docs-write` holds a release unit's title to, so it can draft that version's *What's new* page. A drafts heading outside it, such as `# Release 2.4` or `# 2.4 (beta)`, gets no surface: the report counts such headings and names the files holding them, never the headings' text, and on a `--refresh` a surface an earlier run made for one is dropped and its unit marked `[surface-removed]`. Edit the heading in the specs repository to the version alone, merge it, and run `--refresh` again.
 
 Phase 2.5 leaves out, and counts in its report, any ARD or release-notes draft whose path holds a folder named outside the folder-name class — letters, digits and combining marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..` — since the agent that reads it would build a command from that path; it names none of them.
 
