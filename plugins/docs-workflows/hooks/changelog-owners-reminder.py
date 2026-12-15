@@ -19,7 +19,11 @@ top -- the directory holding .dev-workflows/ -- and lies under a root whose segm
 open it, every .md file under the repository lying under . ; against the built-in
 default profile, which names no repository, a root is matched as a run of whole
 segments anywhere in the path, and . matches nothing. A root that is no relative path
--- empty, absolute, opening with -, or holding a .. segment -- matches nothing.
+-- empty, absolute, opening with -, or holding a .. segment -- or whose form opens
+with -, as ./-x does, matches nothing, as backlog-run.md section 3 refuses it. A path
+holding a segment that opens with . -- .github/, .dev-workflows/, .vitepress/, a
+dot-file; below the root, under the built-in profile -- is no page, as that section's
+page-path class refuses one, so it matches no root either.
 """
 import sys
 import os
@@ -106,10 +110,11 @@ def _builtin_profile():
 
 def _root_form(root):
     """The root form of a content root: every empty and . segment dropped, . where
-    none is left; None where it is no relative path."""
+    none is left; None where it is no relative path, or where its form opens with -."""
     if not root or root[0] in "/-" or ".." in root.split("/"):
         return None
-    return "/".join(s for s in root.split("/") if s not in ("", ".")) or "."
+    form = "/".join(s for s in root.split("/") if s not in ("", ".")) or "."
+    return None if form.startswith("-") else form
 
 
 def _under(path, root, top):
@@ -119,18 +124,21 @@ def _under(path, root, top):
     form = _root_form(root)
     if form is None:
         return False
-    want = form.split("/")
+    want = [] if form == "." else form.split("/")
     if top is None:
-        if form == ".":
+        if not want:
             return False
-        segs = os.path.abspath(path).replace(os.sep, "/").split("/")[:-1]
-        return any(segs[k:k + len(want)] == want for k in range(len(segs)))
+        segs = os.path.abspath(path).replace(os.sep, "/").split("/")
+        return any(segs[k:k + len(want)] == want and len(segs) > k + len(want)
+                   and not any(s.startswith(".") for s in segs[k + len(want):])
+                   for k in range(len(segs)))
     rel = os.path.relpath(os.path.realpath(os.path.abspath(path)),
                           os.path.realpath(top)).replace(os.sep, "/")
     segs = rel.split("/")
     if rel in (".", "..") or segs[0] == "..":
         return False
-    return form == "." or segs[:len(want)] == want and len(segs) > len(want)
+    return (segs[:len(want)] == want and len(segs) > len(want)
+            and not any(s.startswith(".") for s in segs))
 
 
 def _spaces(start):
