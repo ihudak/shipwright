@@ -14303,13 +14303,13 @@ BLANK_TEXT_DEF = ('def blank_text(v): return all(c.isspace() or unicodedata.cate
 
 
 def case_blank_text_copies_pinned(tmp):
-    """The re-review's M-c: each program of docs-verify.md and docs-capture.md that tests a person's or an agent's
-    text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the roles,
-    environment and capture-line tests, the notes forms -- defines blank_text by one line, BLANK_TEXT_DEF, stripped of
-    its indent: three in docs-verify.md and ten in docs-capture.md, each its program's own, inside a python3 -I -c
-    program, each program importing unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF,
+    """The re-review's M-c: each program of docs-verify.md, docs-capture.md and backlog-run.md that tests a person's or
+    an agent's text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the
+    roles, environment and capture-line tests, the notes forms, and backlog-run.md section 14's settle -- defines
+    blank_text by one line, BLANK_TEXT_DEF, stripped of its indent: three in docs-verify.md, ten in docs-capture.md and
+    one in backlog-run.md, each its program's own, inside a python3 -I -c program, each program importing unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF,
     U+00AD, U+202E, U+E0001, an empty text, and text among them. So no copy drifts from the rule."""
-    for path, want in ((DV_PATH, 3), (DC_PATH, 10)):
+    for path, want in ((DV_PATH, 3), (DC_PATH, 10), (BR_PATH, 1)):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         lines = [ln.strip() for ln in text.split("\n")]
