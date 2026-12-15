@@ -216,8 +216,47 @@ blob = git(["cat-file", "--batch"], b"".join(o.encode() + b"\n" for _, o, _ in s
 FENCE = re.compile(r" {0,3}(`{3,}|~{3,})")
 INLINE = re.compile(r"!\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))+))")
 DEF = re.compile(r" {0,3}\[[^\]\n]+\]:[ \t]*(?:<([^<>\n]*)>|(\S+))")
-IMG = re.compile(r"<img\b([^<>]*)", re.I)  # a tag read to the next < or >, so no character is scanned twice
-SRC = re.compile(r"\bsrc\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))", re.I)
+IMG = re.compile(r"<img(?![0-9A-Za-z_])", re.I)
+QUOTES = chr(34) + chr(39)
+def img_srcs(body):  # each <img> tag's src, every tag scanned once with quotes in mind: a > inside a quoted value
+    # ends no tag, a quote left open ends at the next < or at the page's end, and no character is scanned twice
+    i, n = 0, len(body)
+    while True:
+        m = IMG.search(body, i)
+        if m is None:
+            return
+        j, src = m.end(), None
+        while j < n and body[j] not in "<>":
+            if body[j].isspace() or body[j] == "/":
+                j += 1
+                continue
+            s = j
+            while j < n and not body[j].isspace() and body[j] not in "<>=/":
+                j += 1
+            name, k = body[s:j].lower(), j
+            while k < n and body[k].isspace():
+                k += 1
+            if k < n and body[k] == "=":
+                k += 1
+                while k < n and body[k].isspace():
+                    k += 1
+                if k < n and body[k] in QUOTES:
+                    e = k + 1
+                    while e < n and body[e] != body[k] and body[e] != "<":
+                        e += 1
+                    value, j = body[k + 1:e], (e + 1 if e < n and body[e] == body[k] else e)
+                else:
+                    e = k
+                    while e < n and not body[e].isspace() and body[e] not in "<>":
+                        e += 1
+                    value, j = body[k:e], e
+                if name == "src" and src is None:
+                    src = value
+            else:
+                j = k
+        if src is not None:
+            yield src
+        i = j
 def targets(text):  # every image reference outside a fenced code block, as written
     kept, fence = [], None
     for line in text.split("\n"):
@@ -238,10 +277,7 @@ def targets(text):  # every image reference outside a fenced code block, as writ
     body = "\n".join(kept)
     for m in INLINE.finditer(body):
         yield m.group(1) if m.group(1) is not None else re.sub(r"\\(.)", r"\1", m.group(2))
-    for m in IMG.finditer(body):
-        a = SRC.search(m.group(1))
-        if a:
-            yield next(g for g in a.groups() if g is not None)
+    yield from img_srcs(body)
 pairs, at, i = set(), {}, 0
 for p, oid, cr in small:
     j = blob.index(b"\n", i)
@@ -338,7 +374,7 @@ sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode("utf-8") + b"
 EOF
 ```
 
-It prints one line of JSON. For each content root (`roots`): its pages — files ending in `.md`, `.mdx` or `.markdown`, outside `.dev-workflows/` — and those under the root's `internal/` tree, counted and read for nothing, since an internal page's image goes under that tree whatever `images.root` says (`${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/visibility.md` §1); and, over the other pages' image references outside fenced code blocks — an inline image, an `<img>` tag's `src`, the tag read up to its first `<` or `>`, so that no stretch of a page is scanned twice however many tags it opens, and a reference definition whose target ends in an image extension — how many there are, how many name by relative path an image file the commit holds (`resolved`: `png`, `jpg`, `jpeg`, `gif`, `svg` or `webp`, and no symbolic link), how many name none (`unresolved`: no such file, a symbolic link, a file of another kind, or a path out of the repository), and how many are URLs (`url`) or site-absolute paths (`absolute`) — forms `in-repo` never writes, its images *referenced by relative path* (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`). The same five counts stand for the whole run beside `roots`, with `too_large`, the pages over 2 MiB it never read, and `undecodable`, the names in the commit that are not UTF-8, which it reads as nothing. `folders` lists each folder the resolved files lie in, with its count of them, and `beside` counts the resolved files that lie in or below their own page's folder. `layout` is one of four:
+It prints one line of JSON. For each content root (`roots`): its pages — files ending in `.md`, `.mdx` or `.markdown`, outside `.dev-workflows/` — and those under the root's `internal/` tree, counted and read for nothing, since an internal page's image goes under that tree whatever `images.root` says (`${CLAUDE_PLUGIN_ROOT}/references/docs-workflow/visibility.md` §1); and, over the other pages' image references outside fenced code blocks — an inline image, an `<img>` tag's `src`, each tag read once with its quotes in mind — a `>` inside a quoted attribute value ends no tag, and a quote left open ends at the next `<` or at the page's end, so that one broken tag never swallows the rest of the page — and no stretch of a page scanned twice, however many tags it opens, and a reference definition whose target ends in an image extension — how many there are, how many name by relative path an image file the commit holds (`resolved`: `png`, `jpg`, `jpeg`, `gif`, `svg` or `webp`, and no symbolic link), how many name none (`unresolved`: no such file, a symbolic link, a file of another kind, or a path out of the repository), and how many are URLs (`url`) or site-absolute paths (`absolute`) — forms `in-repo` never writes, its images *referenced by relative path* (`${CLAUDE_PLUGIN_ROOT}/references/docs-profiles/docs-profile-schema.md`). The same five counts stand for the whole run beside `roots`, with `too_large`, the pages over 2 MiB it never read, and `undecodable`, the names in the commit that are not UTF-8, which it reads as nothing. `folders` lists each folder the resolved files lie in, with its count of them, and `beside` counts the resolved files that lie in or below their own page's folder. `layout` is one of four:
 
 - **`shared`** — every resolved file lies under one folder that holds no page of a content root, public or internal: (a), one shared folder. `record` is that folder — save one outside the class a folder `images.root` may name, which `not_offered` names instead, and which is then offered nowhere: the segments `/docs-workflows:docs-capture`'s `IMAGE_PATH` takes, every image the backlog commands place below the root being held to it — ASCII letters, digits and `.`, `_`, `/` and `-`, opening with a letter, a digit or `_`, with no empty, `.` or `..` segment — which lies inside `${CLAUDE_PLUGIN_ROOT}/references/docs-iteration/backlog-run.md` §3's `rel-path` and holds none of the characters `/docs-workflows:document`'s placement program refuses in an image's folder; and no `.git` segment. So a GitBook site's `.gitbook/assets`, or a folder whose name holds a space, an `@` or a `+`, is never recorded: Phase 4 then asks from the options that remain, or, where none remains, records nothing, and the default rule applies, as it did before any root was measured.
 - **`beside`** — every resolved file lies in or below its own page's folder: (b), beside their pages — a page bundle, an `img/` beside the page, or the page's own folder.
@@ -484,7 +520,7 @@ SIGNIFICANT — cross-cutting synthesis of the whole docs repo; output steers al
 - omitted: [e.g. "commands.per_space — the repo has only whole-repo scripts"; on a refresh, never a field the existing profile carried]
 - declined: [where the operator chose "Keep existing, write nothing", every change and addition the Phase 4 diff proposed, none of them applied; "n/a" otherwise]
 - frontmatter: pointers only → docs-frontmatter skill (+ changelog-guidelines.md, default-owners.txt); changelog/owners NOT re-specified
-- image layout: [Phase 3's measurement — its `layout`, each folder of `folders` with its count, and the `resolved`, `unresolved`, `url` and `absolute` counts — and what became of `images.root`: "written as <folder>, detected" | "answered <folder>" | "left unset — <the layout was none | only the default could be offered | answered unset | the policy is <object-store | cdn>>" | "kept as <folder> — <the layout gave no single folder | the measurement found none>" | "not measured — <the program's exit and stderr>"; and, where the root changed, the captured units *The image root*'s *Units already captured* named, or `could not tell which units are captured` with its cause]
+- image layout: [Phase 3's measurement — its `layout`, each folder of `folders` with its count, the `resolved`, `unresolved`, `url` and `absolute` counts, and each folder `not_offered` names, with its reason — and what became of `images.root`: "written as <folder>, detected" | "answered <folder>" | "left unset — <the layout was none | only the default could be offered | answered unset | the policy is <object-store | cdn>>" | "kept as <folder> — <the layout gave no single folder | the measurement found none>" | "not measured — <the program's exit and stderr>"; and, where the root changed, the captured units *The image root*'s *Units already captured* named, or `could not tell which units are captured` with its cause]
 - fixed-port dev servers: [every dev_servers.servers[] entry in the written profile whose command carries no {port} token, by space — "none" when every command carries it. For each: "/docs-serve cannot fall forward from a collision on it, and --port cannot move it; add {port} by hand where its tool takes a port argument (docs-profile-schema.md, dev_servers.servers[].command)"]
 - dev-server command defects: [every dev_servers.servers[] entry in the final profile (Phase 4's closing paragraph) whose command breaks one of docs-profile-schema.md's field rules for dev_servers.servers[].command in one of the ways below — the port rule judged for the two tools it names, and no other — by space, judged from the command and, where it runs a package.json script, from the script Phase 2 quoted for it — "none" when no command breaks one. For each, the rule it breaks and the fix, one line per rule broken:
   - it binds only the loopback — `-a 127.0.0.1:…`, `--host localhost`, or a tool whose own default bind is the loopback, run with no bind address of its own, a bare `mkdocs serve` among them: "binds only the loopback, so a browser on the host cannot reach it — make it bind 0.0.0.0, as `mkdocs serve -a 0.0.0.0:{port}` does";
