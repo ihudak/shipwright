@@ -485,3 +485,83 @@ python3 -I -c 'import secrets; print("dv-canary-" + secrets.token_hex(16), secre
 its three words the token, `<h>` and `<i>`, and write, with the Write tool, **the canary files**, `<export root>/canary/.hidden/canary-<h>.txt` and `<export root>/canary/node_modules/canary-<i>.log`, each the token on one line — one under a dot-directory, one where ordinary ignore rules point; `<export root>/canary`'s ancestors, and so the ignore rules and hidden-file handling a search meets there, are every export's. **The reader is told the token and how many files hold it, never their names** (its handoff): `<h>` and `<i>` stand in no file it may read, so a list of its that names both files is what its own searches found, never what it was told, and the reader's canary test (below) holds that list against the names this run alone knows. **Where this session holds the Grep and Glob tools**, it searches too, with each, over `<export root>/canary`: a Grep for the token, its output the files that match, and a Glob for `**/canary-*`. Each must list exactly the canary files, a path a tool printed relative read against the session's working directory. **A tool the session does not hold** — a harness may give its main session these searches through Bash instead, as a native macOS or Linux build does — makes no search, and nothing searches in its place: a shell's search is not the tool the reader holds, and its answer would say nothing of that agent's; the reader's two searches, which its canary test holds, then decide alone. A search that misses either file, or lists another, stops: `<RUN>_EXPORT`.
 
 **The reader's canary test**, made first on its return, before anything shows, writes or uses it: `canary.grep` and `canary.glob` each list exactly the two canary files, by the names *The canary* above made and the handoff did not give, a path printed relative read against the session's working directory. Otherwise — a `BLOCKED` return whose canary missed a file, and a return that reports no canary, among them — stop: `<RUN>_EXPORT`.
+
+## 14. The quotes, settled
+
+An agent's return can give a claim's quote with its line one off — the line beside the one it stands on — or with a plain space where the page holds a no-break space, and the quote-on-line tests that hold a quote to its line, character for character, would refuse such a return whole. So, once a command has written its held file and before any test reads it, this program settles each quote against the copy it quotes — the page's copy, the account's or the record's — where the copy itself decides it, and leaves every other quote as the return gave it, for the test to refuse as before. It never makes a quote stand where it does not: the test after it still holds each one to its line, character for character.
+
+For each quote-on-line entry of the held file — each `coverage` entry's `quote` and `line` where the file holds `coverage`, and otherwise each `claims` pair `[<line>, "<quote>"]` — in order:
+
+1. **The fold.** The quote, and each line of the copy, is read with each Unicode space separator (category `Zs`, the no-break space U+00A0 among them) as a space, U+0020: one character for one, so a place in a folded line is the same place in the line.
+2. **The lines.** The lines whose folded text holds the folded quote are found.
+3. **The line.** Where exactly one line holds it, the entry's `line` becomes that line. Where several do and the entry's `line` is among them, it stays. Otherwise the entry is left as it stands. So a quote is never moved off a line it stands on, and two claims of one text on two lines keep their own lines.
+4. **The quote.** Where its line was settled and the quote does not stand on that line character for character, the entry's `quote` becomes the line's own characters at the first place the folded quote stands on the folded line — so nothing after it, a claim an attestation entry is written with among them, holds characters the page does not.
+
+Each `claims` pair beside a `coverage` entry — `/docs-workflows:docs-verify`'s walk holds both, the pair at each entry's position — takes the entry's settled `line` and `quote` only where it held the entry's own before the settle; a pair that did not is left as it stands, for the return test's equality to refuse. An entry is not settled where its `line` is not a whole number, or its `quote` is not a string, is blank — whitespace and format characters alone — or holds a line break or a NUL. The copy's lines are its text as strict UTF-8, split at each line feed, the carriage return before one and a leading byte-order mark set aside, line 1 the first — numbered as each quote-on-line test numbers them.
+
+It rewrites the held file in place — a new file beside it, renamed over it — only where it settled an entry, every other key and value kept, and prints `{"moved": [<the position of each entry whose line it moved>…], "refolded": [<the position of each entry whose quote it replaced>…]}` and exits 0, each position counted from 1 over `coverage` where the file holds it, and over `claims` otherwise; its command's report states both. It exits 1, printing nothing and writing nothing, where the held file is not one JSON object as the tests read one — a key twice in one object, or a `NaN` or an infinity, among the refusals — or the copy is no strict UTF-8; it exits 2, printing nothing, where its write failed, the held file then standing as written. On any answer but exit 0 with that line, the held file is as written, and the test after it reads it so:
+
+```bash
+python3 -I -c 'if 1:
+    import json, os, secrets, sys, unicodedata
+    def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
+    def fold(v): return "".join(" " if unicodedata.category(c) == "Zs" else c for c in v)
+    def dup(p):
+        d = {}
+        for k, v in p:
+            if k in d: raise ValueError(k)
+            d[k] = v
+        return d
+    def bad(x): raise ValueError(x)
+    try:
+        held, copy = sys.argv[1], sys.argv[2]
+        h = json.load(open(held, encoding="utf-8"), object_pairs_hook=dup, parse_constant=bad)
+        t = open(copy, "rb").read().decode("utf-8")
+        if not isinstance(h, dict): raise ValueError("held")
+    except Exception: sys.exit(1)
+    t = t[1:] if t.startswith("\ufeff") else t
+    ls = [x[:-1] if x.endswith("\r") else x for x in t.split("\n")]
+    fl = [fold(x) for x in ls]
+    def settle(n, q):
+        if type(n) is not int or not isinstance(q, str) or blank_text(q) or any(c in q for c in "\n\r\0"): return n, q
+        f = fold(q)
+        at = [k for k, x in enumerate(fl, 1) if f in x]
+        to = at[0] if len(at) == 1 else n if n in at else None
+        if to is None: return n, q
+        x = ls[to - 1]
+        if q in x: return to, q
+        i = fl[to - 1].index(f)
+        return to, x[i:i + len(q)]
+    def pair(p): return isinstance(p, list) and len(p) == 2 and type(p[0]) is int and isinstance(p[1], str)
+    moved, refolded = [], []
+    cov, cl = h.get("coverage"), h.get("claims")
+    if isinstance(cov, list):
+        for i, e in enumerate(cov):
+            if not (isinstance(e, dict) and "line" in e and "quote" in e): continue
+            was = (e["line"], e["quote"])
+            n, q = settle(*was)
+            if (n, q) == was: continue
+            if isinstance(cl, list) and i < len(cl) and pair(cl[i]) and type(was[0]) is int and cl[i] == [was[0], was[1]]: cl[i] = [n, q]
+            e["line"], e["quote"] = n, q
+            moved += [i + 1] if n != was[0] else []
+            refolded += [i + 1] if q != was[1] else []
+    elif isinstance(cl, list):
+        for i, p in enumerate(cl):
+            if not pair(p): continue
+            n, q = settle(p[0], p[1])
+            if [n, q] == p: continue
+            moved += [i + 1] if n != p[0] else []
+            refolded += [i + 1] if q != p[1] else []
+            cl[i] = [n, q]
+    if moved or refolded:
+        tmp = os.path.join(os.path.dirname(os.path.abspath(held)), ".settle-" + secrets.token_hex(8))
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as w: w.write(json.dumps(h, ensure_ascii=False).encode("utf-8"))
+            os.replace(tmp, held)
+        except Exception:
+            try: os.unlink(tmp)
+            except OSError: pass
+            sys.exit(2)
+    print(json.dumps({"moved": moved, "refolded": refolded}))' '<the held file>' '<the copy it quotes>'
+```

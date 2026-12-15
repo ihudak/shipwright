@@ -16294,6 +16294,141 @@ def _dc_return_test(walk, form, account, ref, held):
     return code, obj, written, os.path.exists(os.path.join(walk, "spec.json"))
 
 
+def _br_settle():
+    """backlog-run.md section 14's program, the quotes settled: the text between its python3 -I -c ' and the quote
+    closing it, read from the reference's own bytes."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 14. "):]
+    tail = "' '<the held file>' '<the copy it quotes>'"
+    _eq(sec.count(tail), 1, "section 14 holds one program given a held file and the copy it quotes")
+    program = sec.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+    _true(program.isascii() and "'" not in program, "the settle is ASCII, and one single-quoted program")
+    return program
+
+
+def _settle(held, copy):
+    """The settle run as a command runs it, each value one argument: (exit, the JSON it printed or None)."""
+    ran = subprocess.run([sys.executable, "-I", "-c", _br_settle(), held, copy], capture_output=True,
+                         stdin=subprocess.DEVNULL, timeout=60)
+    out = ran.stdout.decode("utf-8", "replace")
+    return ran.returncode, (json.loads(out) if out.strip() else None)
+
+
+def _dv_program(tail):
+    """docs-verify.md's program whose closing quote `tail` follows, read from the command's own bytes."""
+    with open(DV_PATH, encoding="utf-8") as fh:
+        dv = fh.read()
+    _eq(dv.count(tail), 1, "docs-verify.md holds %r once" % tail[:40])
+    return dv.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+
+
+SETTLE_PAGE = ("---\ntitle: Policies\n---\nAlpha beta gamma.\nRepeat me here.\nSomething else.\nRepeat me here.\n"
+               "Twice there.\nTwice there.\nOther.\nUse of\u00a0policies\u00a0which apply cluster-wide.\n")
+
+
+def case_quotes_settled(tmp):
+    """LINE-SLIP and NBSP-QUOTE: backlog-run.md section 14's settle, run from its own bytes on a held file before the
+    quote-on-line tests. A quote given the line beside the one line it stands on is moved there; one standing on two
+    lines, the given line among them, keeps it; one standing on two lines, the given line not among them, is left, and
+    docs-verify.md's claim test, run from its bytes, refuses it as before; a quote holding plain spaces where its line
+    holds no-break spaces takes the line's own characters; one standing on its line as given is untouched. The claim
+    test then passes the settled claims. In a walk's held file the coverage entries and their claims pairs are settled
+    together, so docs-verify.md's return test holds them equal; a pair that differed from its entry before is left,
+    and that test still refuses it. A held file the tests would refuse -- a key twice -- is left as written, exit 1,
+    and one needing nothing is not rewritten. In docs-capture.md's capture return test, run from its bytes, a notes
+    account's quote given the line beside its own and one missing its no-break space fail it unsettled, lines, and
+    pass it settled."""
+    claim_test = _dv_program("' '<export root>/held.json' '<export root>/page.md'")
+    page = os.path.join(tmp, "page.md")
+    with open(page, "w", encoding="utf-8") as fh:
+        fh.write(SETTLE_PAGE)
+    held = os.path.join(tmp, "held.json")
+
+    def put(obj, raw=None):
+        with open(held, "w", encoding="utf-8") as fh:
+            fh.write(raw if raw is not None else json.dumps(obj))
+
+    def get():
+        with open(held, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def claim_test_on():
+        ran = subprocess.run([sys.executable, "-I", "-c", claim_test, held, page], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, json.loads(ran.stdout)
+    rows = [[5, "Alpha beta"], [7, "Repeat me here"], [10, "Twice there"], [11, "Use of policies which"],
+            [6, "Something else"]]
+    put({"claims": [list(r) for r in rows], "sources": []})
+    _eq(claim_test_on(), (1, [1, 3, 4]), "unsettled: the slip, the duplicate off its lines and the plain spaces fail")
+    _eq(_settle(held, page), (0, {"moved": [1], "refolded": [4]}), "the slip moved, the plain spaces refolded")
+    _eq(get()["claims"], [[4, "Alpha beta"], [7, "Repeat me here"], [10, "Twice there"],
+                          [11, "Use of\u00a0policies\u00a0which"], [6, "Something else"]], "the settled claims")
+    _eq(claim_test_on(), (1, [3]), "settled: the duplicate off its lines alone fails, as before")
+    put({"claims": [list(r) for i, r in enumerate(rows) if i != 2], "sources": []})
+    _settle(held, page)
+    _eq(claim_test_on(), (0, []), "settled, without it: every claim stands on its line")
+    before = json.dumps({"claims": [[4, "Alpha beta"]], "sources": []}, indent=1)
+    put(None, before)
+    _eq(_settle(held, page), (0, {"moved": [], "refolded": []}), "nothing to settle")
+    with open(held, encoding="utf-8") as fh:
+        _eq(fh.read(), before, "nothing to settle: the held file not rewritten")
+    twice = '{"claims": [[5, "Alpha beta"]], "claims": [[5, "Alpha beta"]]}'
+    put(None, twice)
+    _eq(_settle(held, page), (1, None), "a key twice: exit 1, nothing printed")
+    with open(held, encoding="utf-8") as fh:
+        _eq(fh.read(), twice, "a key twice: the held file as written")
+    step = {"action": "click", "target": {"label": "Alpha"}, "expect": {"kind": "text", "label": "beta"}}
+    walk = {"mode": "compose", "roles": ["customer"], "steps_now": [], "attestations_now": [], "status": "DONE",
+            "steps": [step], "coverage": [{"quote": "Alpha beta", "line": 5, "steps": [1]},
+                                          {"quote": "Use of policies which", "line": 11, "steps": [1]}],
+            "claims": [[5, "Alpha beta"], [11, "Use of policies which"]], "role": "customer", "preconditions": []}
+    return_test = _dv_program("' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing'")
+
+    def return_test_on():
+        ran = subprocess.run([sys.executable, "-I", "-c", return_test, held, "", "", "", page, "", ""],
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, json.loads(ran.stdout)
+    put(walk)
+    _eq(_settle(held, page), (0, {"moved": [1], "refolded": [2]}), "a walk's coverage settled")
+    got = get()
+    _eq((got["coverage"][0]["line"], got["coverage"][1]["quote"], got["claims"]),
+        (4, "Use of\u00a0policies\u00a0which", [[4, "Alpha beta"], [11, "Use of\u00a0policies\u00a0which"]]),
+        "each claims pair settled with its entry")
+    code, obj = return_test_on()
+    _eq((code, obj["held"]), (0, True), "the return test holds the settled walk")
+    put(dict(walk, claims=[[6, "Alpha beta"], [11, "Use of policies which"]]))
+    _settle(held, page)
+    _eq(get()["claims"], [[6, "Alpha beta"], [11, "Use of\u00a0policies\u00a0which"]],
+        "a pair that differed from its entry left as it stood; the other settled")
+    _eq(return_test_on(), (1, {"held": False, "why": "claims"}), "the return test refuses the pair left")
+    account = ("01. The Orders list; click New order\n02. The empty order form; click\u00a0Save\n"
+               "Signed in as a customer.\n03. The saved order, with its number\n").encode("utf-8")
+    handed = {"capture": [{"number": n, "name": "%02d.png" % n} for n in (1, 2, 3)],
+              "handed": ["01.png", "02.png", "03.png"], "not_read": []}
+    steps = [{"action": "click", "target": {"label": "New order"}, "expect": {"kind": "heading",
+                                                                              "label": "The empty order form"}},
+             {"action": "click", "target": {"label": "Save"}, "expect": {"kind": "text", "label": "The saved order"}}]
+    capture = {"status": "DONE", "preconditions": ["Signed in as a customer."], "steps": steps,
+               "coverage": [{"quote": "click New order", "line": 1, "steps": [1]},
+                            {"quote": "click Save", "line": 2, "steps": [2]},
+                            {"quote": "Signed in as a customer.", "line": 3,
+                             "uncoverable": "It states a precondition."},
+                            {"quote": "The saved order", "line": 3, "steps": [2]}],
+               "captures": [{"image": "01.png", "after_step": 1, "shows": "The Orders list; click New order"},
+                            {"image": "02.png", "after_step": 2, "shows": "The empty order form"},
+                            {"image": "03.png", "after_step": 2, "shows": "The saved order, with its number"}]}
+    code, obj, _, _ = _dc_return_test(tempfile.mkdtemp(dir=tmp), "notes", account, handed, capture)
+    _eq((code, obj), (1, {"held": False, "test": "lines"}), "the capture return test refuses the return unsettled")
+    copy = os.path.join(tmp, "account.md")
+    with open(copy, "wb") as fh:
+        fh.write(account)
+    put(capture)
+    _eq(_settle(held, copy), (0, {"moved": [4], "refolded": [2]}), "the account's quotes settled")
+    code, obj, _, spec = _dc_return_test(tempfile.mkdtemp(dir=tmp), "notes", account, handed, get())
+    _eq((code, obj["held"], spec), (0, True, True), "the capture return test holds the settled return")
+
+
 def case_capture_return_notes_held(tmp):
     """docs-capture.md's capture return test, run from the command's own bytes. In the notes form, an account of four
     lines -- three numbered, and one stating a precondition alone, uncoverable -- against four images: the
@@ -20799,6 +20934,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_capture_reader_draft_held, case_capture_reader_check_held, case_capture_reader_text_class,
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
          case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
+         case_quotes_settled,
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
