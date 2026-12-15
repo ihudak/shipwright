@@ -109,22 +109,27 @@ _dsp_clean repo_name "$repo_name"
 
 # ── git, read without running what the repository's config names ──────────────
 # The working folder is any folder the session opened, and its .git/config may not be
-# the operator's: an unpacked archive or a shared folder can carry one. So every git
-# call here runs no program that config names: core.fsmonitor, which a refresh of the
-# index runs, and the hooks are switched off; the diff below takes no external diff and
-# no textconv, leaves submodules out, since their diff runs a git of their own under
-# their own config, and runs with every filter driver's clean, process and required key
-# the config names set to nothing (required to false), as backlog-lines.py's
-# _filter_overrides sets them, since a worktree read runs a driver's clean command
-# whatever fsmonitor says. Those keys go through GIT_CONFIG_COUNT, which carries a key
-# whole where -c cannot, a driver's name holding `=` or a space. Where the keys cannot
-# be read, no diff is made and no velocity is drawn. A partial clone's diff fetches the
-# blobs it lacks from a promisor remote, through a transport the same config names (an
-# ext:: remote runs its command): so every call runs with GIT_ALLOW_PROTOCOL=none, which
-# allows no transport whatever the config says (git 2.6.1 and later), and
-# GIT_NO_LAZY_FETCH=1 (git 2.44 and later), and no diff is made where the config names
-# extensions.partialClone or any remote's promisor key. Optional locks are skipped, so
-# nothing here writes the index.
+# the operator's: an unpacked archive or a shared folder can carry one. So no git call
+# here runs a program that config names:
+# - core.fsmonitor, which a refresh of the index runs, and the hooks are switched off;
+# - every call runs with GIT_ALLOW_PROTOCOL=none, which allows no transport whatever the
+#   config says (git 2.6.1 and later), and GIT_NO_LAZY_FETCH=1 (git 2.45.0, and the April
+#   2024 maintenance releases back to 2.39.4): a partial clone's diff fetches the blobs it
+#   lacks from a promisor remote, through a transport the config names, so an ext:: remote
+#   would run its command; with no transport allowed, such a diff fails and draws nothing;
+# - the diff takes no external diff and no textconv, and leaves submodules out, since a
+#   submodule's diff runs a git of its own under the submodule's config;
+# - a worktree read runs a filter driver's clean command whatever fsmonitor says, so each
+#   clean, process and required key the repository's own config (scope local or worktree,
+#   includes there among it) names is set to nothing, required to false, for the diff, as
+#   backlog-lines.py's _filter_overrides sets them: through GIT_CONFIG_COUNT, which carries a
+#   key whole where -c cannot (a driver's name holding `=` or a space), numbered after any
+#   entries the caller already set. The operator's own drivers, in global or system scope
+#   (git-lfs's among them), are left to run. A git before 2.31 reads no GIT_CONFIG_COUNT, so
+#   where a key is overridden the run first asks git for it under the override, and makes
+#   no diff unless git answers with nothing.
+# Where the keys cannot be read, no diff is made either, and no diff draws no velocity.
+# Optional locks are skipped, so nothing here writes the index.
 _git_ro=( -c core.fsmonitor=false -c core.hooksPath=/dev/null )
 
 # ── git branch (live) ─────────────────────────────────────────────────────────
@@ -142,28 +147,37 @@ _dsp_clean branch "$branch"
 git_added=0
 git_removed=0
 if [ -n "$cwd" ] && [ "$cwd" != "null" ]; then
-  _git_env=() _git_n=0 _git_ok=1
-  # each filter driver's clean, process and required key, one a line; exit 1 where none is set
-  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config -z --name-only \
-                --get-regexp '^filter\..*\.(clean|process|required)$' 2>/dev/null | tr '\0' '\n'
-              exit "${PIPESTATUS[0]}")
+  _git_env=() _git_ok=1 _git_check=""
+  _git_n=${GIT_CONFIG_COUNT:-0}
+  case $_git_n in ''|*[!0-9]*) _git_n=0 ;; esac
+  # each filter driver's clean, process and required key, as its scope and its name, one a
+  # line; git config exits 1 where none is set
+  _git_keys=$(GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" \
+                config --show-scope -z --name-only --get-regexp '^filter\..*\.(clean|process|required)$' \
+                2>/dev/null | tr '\0' '\n'; exit "${PIPESTATUS[0]}")
   case $? in 0|1) ;; *) _git_ok=0 ;; esac
-  # a partial clone: exit 0 where extensions.partialClone or a remote's promisor key is set, 1 where none is
-  GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none git -C "$cwd" "${_git_ro[@]}" config \
-    --get-regexp '^(extensions\.partialclone|remote\..*\.promisor)$' >/dev/null 2>&1
-  case $? in 1) ;; *) _git_ok=0 ;; esac
-  while IFS= read -r _git_k; do
-    [ -z "$_git_k" ] && continue
-    case "$_git_k" in *.required) _git_v=false ;; *) _git_v="" ;; esac
+  # split by parameter expansion: a here-document is a temporary file on bash before 5.1
+  _git_rest=$_git_keys
+  while [ -n "$_git_rest" ]; do
+    _git_s=${_git_rest%%$'\n'*}
+    if [ "$_git_s" = "$_git_rest" ]; then _git_rest=""; else _git_rest=${_git_rest#*$'\n'}; fi
+    _git_k=${_git_rest%%$'\n'*}
+    if [ "$_git_k" = "$_git_rest" ]; then _git_rest=""; else _git_rest=${_git_rest#*$'\n'}; fi
+    case "$_git_s" in local|worktree) ;; *) continue ;; esac
+    case "$_git_k" in filter.*.required) _git_v=false ;; filter.*) _git_v=""; _git_check=$_git_k ;; *) _git_ok=0; break ;; esac
     _git_env+=( "GIT_CONFIG_KEY_${_git_n}=${_git_k}" "GIT_CONFIG_VALUE_${_git_n}=${_git_v}" )
     _git_n=$((_git_n + 1))
-  done <<GITKEYS
-$_git_keys
-GITKEYS
+  done
+  # a git before 2.31 reads no GIT_CONFIG_COUNT, and still answers with the repository's command
+  if [ "$_git_ok" = 1 ] && [ -n "$_git_check" ]; then
+    _git_got=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none \
+                 GIT_OPTIONAL_LOCKS=0 git -C "$cwd" "${_git_ro[@]}" config --get "$_git_check" 2>/dev/null)
+    [ -z "$_git_got" ] || _git_ok=0
+  fi
   diff_stat=""
   [ "$_git_ok" = 1 ] && diff_stat=$(env "GIT_CONFIG_COUNT=${_git_n}" "${_git_env[@]}" GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=none GIT_OPTIONAL_LOCKS=0 \
     git -C "$cwd" "${_git_ro[@]}" diff --no-ext-diff --no-textconv --ignore-submodules=all --shortstat HEAD 2>/dev/null)
-  unset _git_env _git_n _git_ok _git_k _git_v _git_keys
+  unset _git_env _git_n _git_ok _git_k _git_v _git_keys _git_rest _git_s _git_check _git_got
   if [ -n "$diff_stat" ]; then
     ins=$(echo "$diff_stat" | grep -oE '[0-9]+ insertion' | grep -oE '[0-9]+')
     del=$(echo "$diff_stat" | grep -oE '[0-9]+ deletion'  | grep -oE '[0-9]+')
@@ -233,6 +247,9 @@ if [ -n "$transcript" ] && [ "$transcript" != "null" ] && [ -f "$transcript" ]; 
   if [ -z "$lr" ]; then
     lr=$(grep -o '"linesRemoved":[0-9]*' "$transcript" 2>/dev/null | tail -1 | grep -oE '[0-9]+')
   fi
+  # a count is drawn as digits only: jq passes a string through, control bytes and all
+  case $la in *[!0-9]*) la="" ;; esac
+  case $lr in *[!0-9]*) lr="" ;; esac
   [ -n "$la" ] && lines_added="$la"
   [ -n "$lr" ] && lines_removed="$lr"
 
@@ -374,6 +391,9 @@ rate_bar_segment() {
   fi
 
   reset_in=""
+  # digits only: bash evaluates a variable's text inside $(( )), and a value such as
+  # a[$(cmd)] would run cmd
+  case $reset_epoch in *[!0-9]*) reset_epoch="" ;; esac
   if [ -n "$reset_epoch" ] && [ "$reset_epoch" != "null" ]; then
     now=$(date +%s)
     diff=$(( reset_epoch - now ))

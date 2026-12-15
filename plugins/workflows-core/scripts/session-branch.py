@@ -308,13 +308,41 @@ def blob(root, commit, path):
     return text(r) if r.returncode == 0 else None
 
 
+def _folder_link(root, path):
+    """The first folder on <path>, under <root>, that is a symbolic link or no folder, or None where each
+    is a real folder or missing. A working copy reached through such a folder lies outside the
+    repository: reading it would commit what the link points at, writing it would write there."""
+    here, done = root, []
+    for seg in path.split("/")[:-1]:
+        here = os.path.join(here, seg)
+        done.append(seg)
+        try:
+            if not stat.S_ISDIR(os.lstat(here).st_mode):
+                return "/".join(done)
+        except FileNotFoundError:
+            return None
+    return None
+
+
+def _refuse_folder_link(root, path):
+    """NotRun where a folder on <path> is a symbolic link (_folder_link): nothing is read through it."""
+    bad = _folder_link(root, path)
+    if bad is not None:
+        raise NotRun("%s: %s is a symbolic link or no folder, so nothing is read, written or removed through it"
+                     % (path, bad))
+
+
 def worktree_blob(root, path, write=False):
     """The blob id git would store for the working copy of <path> (clean filters applied), or None;
     with write, the blob is stored. Where git itself reports the tracked working copy unmodified
     against the index (diff-files), it is the index's blob: hash-object reads no index, so under
     core.autocrlf=input it turns a CRLF file's line endings into LF even where the index holds the
     CRLF blob the clean checkout came from, which then read as a copy of its own. An index entry
-    marked assume-unchanged or skip-worktree, or not at stage 0, is hashed as before."""
+    marked assume-unchanged or skip-worktree, or not at stage 0, is hashed as before. A folder on
+    <path> that is a symbolic link raises NotRun (_refuse_folder_link), before anything is read: what
+    it points at lies outside the repository, and a commit would carry it onto a branch that is
+    pushed."""
+    _refuse_folder_link(root, path)
     full = os.path.join(root, path)
     if not os.path.isfile(full):
         return None
@@ -529,9 +557,10 @@ _NOLINK = getattr(os, "O_NOFOLLOW", 0)
 
 def _parent_fd(root, path, create):
     """A file descriptor on <path>'s folder under <root>, reached one segment at a time without
-    following a symbolic link, so a session file is never written, removed or linked through a
-    folder that is a link -- one an operator made, or one a tip put at that folder's path, which a
-    checkout writes -- and nothing outside the repository is touched. A folder missing on the way is
+    following a symbolic link, so a working-tree file this script writes -- a session file, or a path
+    the replay's undo puts back -- is never written, removed or linked through a folder that is a link
+    (one an operator made, or one a tip put at that folder's path, which a checkout writes), and
+    nothing outside the repository is touched. A folder missing on the way is
     made where <create>; else None. A folder that is a link, or is no folder, raises NotRun. The caller
     closes the descriptor. Where os.open takes no dir_fd, each segment is tested with lstat instead."""
     segs = path.split("/")[:-1]
@@ -711,6 +740,7 @@ def settle_copy(root, path, tip):
     entry edited or removed, the headers differing, or line endings that differ, as a copy saved in
     CRLF over LF blobs under core.autocrlf=input does), or where the tip or the working tree lacks the
     file: the caller leaves the working copy as it is."""
+    _refuse_folder_link(root, path)
     full = os.path.join(root, path)
     if merge_class(path) not in SETTLED or not os.path.isfile(full) or os.path.islink(full):
         return None
@@ -1738,16 +1768,20 @@ def _undo_partial(root, old, tip):
     for p in back:
         try:
             _put_back(root, old, p, modes.get(p))
-        except OSError as e:
+        except (OSError, NotRun) as e:
             raise NotRun("read-tree stopped partway from %s to %s, and %s could not be put back (%s)"
-                         % (old, tip, p, e.strerror or e))
+                         % (old, tip, p, (e.strerror or e) if isinstance(e, OSError) else e))
 
 
 def _link_aware_blob(root, path):
     """The blob id git would store for the working copy of <path>, or None where nothing stands there:
     where it is a symbolic link, the hash of the link's own text, as git stores a link -- worktree_blob
     follows a link (os.path.isfile, hash-object --path), hashing what it points at, or None where that
-    is missing (measured: a link read-tree wrote never matched the tip's blob); else worktree_blob."""
+    is missing (measured: a link read-tree wrote never matched the tip's blob); None where a folder on
+    <path> is a link (_folder_link) -- a link the tip put there, which the undo removes before it puts
+    <path> back under a real folder; else worktree_blob."""
+    if _folder_link(root, path) is not None:
+        return None
     full = os.path.join(root, path)
     if os.path.islink(full):
         return text(git(root, "hash-object", "--stdin", data=os.fsencode(os.readlink(full))))
@@ -5731,6 +5765,31 @@ def selftest():
             write_from(r.path, head, "dev-workflows-cost/2026-12.md", executable=False)
             check(not os.stat(full).st_mode & 0o111, "[link] write_from clears the execute bits")
             check(_real_dir(r.path, "dev-workflows-cost"), "[link] _real_dir: a real folder is one")
+            # the read side: a session commit never reads through a folder that is a link, so what the
+            # link points at is never committed onto the session branch, which is pushed
+            c = Repo(os.path.join(tmp, "c"))
+            subprocess.run(["git", "init", "-q", "-b", "main", c.path], check=True, stdout=devnull)
+            c.configure()
+            c.write("security/s/runs/r1.json", "{}\n")
+            c.commit_all("base")
+            c.git("branch", "session/x")
+            hdr = subprocess.run(["git", "-C", c.path, "hash-object", "-w", "--stdin"], input=b"decoy\n",
+                                 stdout=subprocess.PIPE, check=True).stdout.decode().strip()
+            tree = tree_with(c.path, "session/x", ["100644 %s\tsecurity/s/runs/secret.txt" % hdr])
+            sess = c.git("commit-tree", tree, "-p", "session/x", "-m", "s")
+            c.git("update-ref", "refs/heads/session/x", sess)
+            secret_dir = os.path.join(tmp, "secret")
+            os.makedirs(secret_dir)
+            with open(os.path.join(secret_dir, "secret.txt"), "w", encoding="utf-8") as fh:
+                fh.write("SECRET\n")
+            shutil.rmtree(os.path.join(c.path, "security/s/runs"))
+            os.symlink("../../../secret", os.path.join(c.path, "security/s/runs"))
+            c.commit_all("link")
+            msg = refused(lambda: commit(c.path, "session/x", "main", "session commit"))
+            check(msg and "symbolic link" in msg and c.git("rev-parse", "session/x") == sess,
+                  "[link] a session commit reads nothing through a folder that is a link (%r)" % msg)
+            check(_link_aware_blob(c.path, "security/s/runs/secret.txt") is None,
+                  "[link] _link_aware_blob reads a path under a folder that is a link as absent")
 
         # ---- a signal is never raised inside subprocess's wait (D46): git_bounded in a forked child whose
         # Popen is patched, so the signal lands where a handler that raised did harm, or where git_bounded
