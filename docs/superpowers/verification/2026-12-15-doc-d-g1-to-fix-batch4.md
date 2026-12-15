@@ -452,6 +452,8 @@ Named here and out of this batch's scope; none is a finding against this batch's
 
 ## After this record was written
 
+A controller commit after this record's adds this paragraph and changes the plan alone besides: it removes the two `[Task 4.11 re-derives]` markers left in Task 4.10's dated notes (:2532, :2534), whose figures — 313 at `1bfd73334`, 316 from `62d346a24` on — section 3 confirms, and adds a dated note before Task 4.11 pointing *Exact copy*'s twelve moved items (section 9) at this record. No figure here changes with it.
+
 The quick gates ran again on the commit that adds this record — `validate-catalog.py`, `check-id-grammar.sh --root .` and `--baseline`, and `check-docs.sh --root .`, plain and with `ASSERT_PUBLISHED=1`, the gates that read this file. Their result is not written here, since writing it would change the file the gates read; it is reported with the commit. The record holds no mermaid block, so the mermaid gate's figure of section 11 stands for it.
 
 ## What was not verified
