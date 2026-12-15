@@ -13,7 +13,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py edit  --repo <top> --id <id> --status <status> [--page-path <rel>] [--from <status>]
                          [--walkthrough <id>] [--block <token>]
   backlog-lines.py export --repo <clone> --commit <oid> --out <dir> --manifest <file> [--whole]
-                         [--path <rel> ...]
+                         [--path <rel> ...] [--omit <rel> ...]
   backlog-lines.py walk-check  --repo <top> --id <id> [--record [--roles <file>] [--covers <file>] | --claims <file>]
   backlog-lines.py walk-stamp  --repo <top> --id <id> --page <rel> --blob <oid> --at <stamp>
   backlog-lines.py walk-record --repo <top> --id <id> (--n <n> | --attestation <n>) --answer <file>
@@ -250,8 +250,11 @@ prints <repo>'s resolved path. Every git call export makes takes that form. It r
 `cat-file -e <oid>^{commit}` fails. Before any git call it opens --out's parent and --manifest's, each a real directory,
 without following a link, and it makes both relative to those descriptors, so a parent swapped for a link meanwhile
 carries nothing elsewhere. It lists `ls-tree -r -z -l --full-tree <oid>`, each --path a pathspec `:(literal)<p>` where
---whole is absent -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2 -- and leaves
-out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
+--whole is absent -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2. It leaves out
+first each path under an --omit, whatever its mode, counting it under each --omit it lies under and printing none: an
+--omit is compared by its segments, every empty and . segment dropped, as backlog-run.md section 5 step 6's filter
+compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
+--omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
 100755 (other); a name not strict UTF-8, holding an empty, . or .. segment, a segment .git in any case, a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
@@ -272,9 +275,11 @@ without following a link: for each file written, in tree order, its path as writ
 relative to --out and the second to the clone's top level, each followed by a NUL -- the two equal but for a renamed
 segment. It checks nothing out, fetches nothing, and leaves the clone's index and working tree alone. It prints
 {"files": <n>, "bytes": <n>, "skipped": {"link": <n>, "submodule": <n>, "other": <n>, "name": <n>, "large": <n>},
-"paths": {<p>: "exported"|"absent"|"skipped"}}: files and bytes those written; each --path exported where it, or a path
-under it, is in the manifest, absent where the listing holds neither, and skipped otherwise, a --path compared as git
-reads a pathspec (./, // and /./ collapsed, . the whole tree, a trailing / or /. a directory alone). On exit 3 it prints
+"paths": {<p>: "exported"|"absent"|"skipped"|"omitted"}}, and, where an --omit is given, "omitted": {<o>: <n>} after
+paths, each --omit as given with the number of the listing's paths it left out: files and bytes those written; each
+--path omitted where it lies under an --omit, compared as an --omit is, and otherwise exported where it, or a path under
+it, is in the manifest, absent where the listing holds neither, and skipped otherwise, a --path compared as git reads a
+pathspec (./, // and /./ collapsed, . the whole tree, a trailing / or /. a directory alone). On exit 3 it prints
 {"refused": "<why>", "files": <n>|null, "bytes": <n>|null}, <why> commit-absent, blob-absent, over-cap or timeout, the
 counts those of the files it would write, null for commit-absent and blob-absent.
 
@@ -960,10 +965,10 @@ the version class, --commit in the object-id class, each --path in the release-a
 --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
 ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
 rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal and --order take no value;
-export takes --whole, a --path, or both; align takes --right and exactly one of --left and --left-record, and --id with
+export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
 --left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
-the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, and --path
-to export, to release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must
+the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
+to export, and --path to release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must
 be a real directory and the backlog a regular file, both by lstat: a symbolic link to either is refused, never followed,
 and the backlog is opened without following a link and never waited on.
 
@@ -1472,6 +1477,8 @@ WHY_OUT = "--out is outside the absolute-path class, already exists, or its pare
 WHY_MANIFEST = ("--manifest is outside the absolute-path class, already exists, its parent is not a real directory, "
                 "or it is --out")
 WHY_PATH = "--path is outside the relative-path class, is not UTF-8, or is above 4,096 bytes"
+WHY_OMIT = ("--omit is outside the relative-path class, is not UTF-8, is above 4,096 bytes, or names the whole tree: "
+            "no segment but empty and . ones")
 WHY_CLONE = "--repo is not a clone's top level: it holds no .git, or git does not name it its top level"
 WHY_TREE = "git could not list the commit's tree"
 WHY_BLOB = "git did not give a blob of the commit as its listing named it"
@@ -3463,12 +3470,28 @@ def _export_files(repo, keep, out_dir, out_base, skipped):
                     os.close(fd)
 
 
-def _path_states(paths, listed, written):
-    """{<p>: exported | absent | skipped} for each --path: exported where it, or a path under it, is a repository
-    path `written` holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads
-    a pathspec -- ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
+def _omit_segs(o):
+    """An --omit's segments, as bytes, every empty and . segment dropped -- backlog-run.md section 5 step 6's filter's
+    reading of a root; an empty list names the whole tree, which no --omit may."""
+    return [s for s in o.encode("utf-8").split(b"/") if s not in (b"", b".")]
+
+
+def _under_omit(segs, omit):
+    """Whether a path's segments lie under the omit's: its first segments are all of the omit's, so a path equal to
+    the omit is under it, and docs-extra/x.py is not under docs."""
+    return segs[:len(omit)] == omit
+
+
+def _path_states(paths, listed, written, omits=()):
+    """{<p>: exported | absent | skipped | omitted} for each --path: omitted where it lies under an --omit, compared
+    by segments as an --omit is; otherwise exported where it, or a path under it, is a repository path `written`
+    holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads a pathspec --
+    ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
     states = {}
     for p in paths:
+        if any(_under_omit(_omit_segs(p), o) for o in omits):
+            states[p] = "omitted"
+            continue
         raw = p.encode("utf-8")
         norm, dir_only = posixpath.normpath(raw), raw.endswith((b"/", b"/."))
 
@@ -3489,12 +3512,13 @@ def _path_max(dfd):
     return got if got is not None and got > 0 else 4096
 
 
-def cmd_export(repo, commit, out, manifest, whole, paths):
+def cmd_export(repo, commit, out, manifest, whole, paths, omits=()):
     out_dir = man_dir = None
     try:
         out_dir, out_base = _open_parent(out, WHY_OUT)
         man_dir, man_base = _open_parent(manifest, WHY_MANIFEST)
-        return _export_commit(repo, commit, os.fsencode(out), out_dir, out_base, man_dir, man_base, whole, paths)
+        return _export_commit(repo, commit, os.fsencode(out), out_dir, out_base, man_dir, man_base, whole, paths,
+                              omits)
     finally:
         for fd in (out_dir, man_dir):
             if fd is not None:
@@ -3502,7 +3526,7 @@ def cmd_export(repo, commit, out, manifest, whole, paths):
                     os.close(fd)
 
 
-def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths):
+def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths, omits=()):
     if not os.path.lexists(os.path.join(repo, ".git")):  # before any git call: see the docstring
         raise NotRun(WHY_CLONE)
     r = _xgit(repo, "rev-parse", "--show-toplevel")
@@ -3523,6 +3547,8 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     path_max = _path_max(out_dir)
     listed, keep, absent = [], [], False
     skipped = {"link": 0, "submodule": 0, "other": 0, "name": 0, "large": 0}
+    omit_segs = [_omit_segs(o) for o in omits]
+    omitted = [0] * len(omits)
     for record in r[1].split(b"\0"):
         if not record:
             continue
@@ -3532,6 +3558,11 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
             raise NotRun(WHY_TREE)
         mode, kind, oid, size = fields
         listed.append(name)
+        hit = [k for k, o in enumerate(omit_segs) if _under_omit(name.split(b"/"), o)]
+        for k in hit:
+            omitted[k] += 1
+        if hit:
+            continue
         if mode == b"120000":
             skipped["link"] += 1
         elif mode == b"160000":
@@ -3575,8 +3606,11 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     finally:
         os.close(fd)
     _IO["writes"] += 1
-    return 0, {"files": len(done), "bytes": sum(size for _, _, size in done), "skipped": skipped,
-               "paths": _path_states(paths, listed, [name for _, name, _ in done])}
+    got = {"files": len(done), "bytes": sum(size for _, _, size in done), "skipped": skipped,
+           "paths": _path_states(paths, listed, [name for _, name, _ in done], omit_segs)}
+    if omits:
+        got["omitted"] = dict(zip(omits, omitted))
+    return 0, got
 
 
 # ---- the walkthroughs: the shape ----
@@ -8567,6 +8601,7 @@ def _args(argv):
     xp.add_argument("--manifest")
     xp.add_argument("--whole", action="store_true")
     xp.add_argument("--path", action="append")
+    xp.add_argument("--omit", action="append")
     lp = sub.add_parser("align", add_help=False, allow_abbrev=False)
     lp.add_argument("--repo")
     lp.add_argument("--right")
@@ -8652,7 +8687,8 @@ def _args(argv):
                   (OBJECT_ID_RE.fullmatch(a.commit) is not None, WHY_COMMIT),
                   (_abs_path(a.out), WHY_OUT),
                   (_abs_path(a.manifest), WHY_MANIFEST),
-                  (all(_rel_path(p) for p in a.path or ()), WHY_PATH)]
+                  (all(_rel_path(p) for p in a.path or ()), WHY_PATH),
+                  (all(_rel_path(o) and _omit_segs(o) for o in a.omit or ()), WHY_OMIT)]
     for ok, why in checks:
         if not ok:
             raise NotRun(why)
@@ -8670,7 +8706,8 @@ def _args(argv):
     _fresh(a.manifest, WHY_MANIFEST)
     if _same_place(a.out, a.manifest):
         raise NotRun(WHY_MANIFEST)
-    return cmd_export, (a.repo, a.commit, a.out, a.manifest, a.whole, list(dict.fromkeys(a.path or ())))
+    return cmd_export, (a.repo, a.commit, a.out, a.manifest, a.whole, list(dict.fromkeys(a.path or ())),
+                        list(dict.fromkeys(a.omit or ())))
 
 
 # Each walk verb's flags besides --repo and --id, every one required.
@@ -11316,6 +11353,120 @@ def case_export_path_states(tmp):
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
     obj, _ = _export_ok(top, oid, out2, man2, "--path", "f.txt/.")
     _eq((obj["files"], obj["paths"]), (0, {"f.txt/.": "absent"}), "f.txt/. without --whole")
+
+
+def case_export_omit(tmp):
+    """SELF-GROUND-DV-DC: --omit leaves out a file and a directory beside --whole, compared by segments -- ./docs/
+    omitting as docs does, docs-extra/x.py kept where docs is omitted, a link under an omit counted there and never in
+    skipped -- and prints each --omit's count after paths, two omits holding one path each counting it; a --path under
+    an --omit reads omitted. The page a /docs-verify export omits is in no manifest. An --omit outside the
+    relative-path class, above 4,096 bytes, or naming the whole tree is refused, exit 2, nothing read; one given twice
+    is taken once. Without --omit the object holds no omitted key (export_whole_tree)."""
+    files = {"README.md": b"r\n", "data/nav.yml": b"- a\n", "docs-extra/x.py": b"x = 1\n", "docs/index.md": b"# i\n",
+             "docs/guide/a.md": b"# a\n", "docs/ln": "index.md", "src/app.py": b"app\n"}
+    top, oid = _src(tmp, files)
+    d, out, man = _xdir(tmp)
+    obj, stdout = _export_ok(top, oid, out, man, "--whole", "--path", "src/app.py", "--path", "docs/guide",
+                             "--omit", "./docs/", "--omit", "data/nav.yml", "--omit", "docs/guide/a.md")
+    _eq(sorted(_files(out)), [b"README.md", b"docs-extra/x.py", b"src/app.py"], "the files written")
+    _eq(_manifest(man), [(b"README.md", b"README.md"), (b"docs-extra/x.py", b"docs-extra/x.py"),
+                         (b"src/app.py", b"src/app.py")], "the manifest, in tree order")
+    _eq(obj, {"files": 3, "bytes": 12, "skipped": _skipped(),
+              "paths": {"src/app.py": "exported", "docs/guide": "omitted"},
+              "omitted": {"./docs/": 3, "data/nav.yml": 1, "docs/guide/a.md": 1}})
+    _true(stdout.index('"paths"') < stdout.index('"omitted"'), "omitted printed after paths")
+    out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
+    obj, _ = _export_ok(top, oid, out2, man2, "--whole", "--omit", "docs/guide/a.md", "--omit", "docs/guide/a.md")
+    _eq([w for w, _ in _manifest(man2)], [b"README.md", b"data/nav.yml", b"docs-extra/x.py", b"docs/index.md",
+                                          b"src/app.py"], "the page alone omitted, the link skipped")
+    _eq((obj["files"], obj["skipped"], obj["omitted"]), (5, _skipped(link=1), {"docs/guide/a.md": 1}), "the page")
+    out3, man3 = os.path.join(d, "out3"), os.path.join(d, "out3.files")
+    obj, _ = _export_ok(top, oid, out3, man3, "--path", "docs", "--path", "src", "--omit", "docs")
+    _eq((obj["files"], obj["paths"], obj["omitted"]), (1, {"docs": "omitted", "src": "exported"}, {"docs": 3}),
+        "by paths, the omit applied to the listing --path gives")
+    base = ["export", "--repo", top, "--commit", oid, "--out", os.path.join(d, "o4"), "--manifest",
+            os.path.join(d, "o4.files"), "--whole"]
+    for bad in (".", "./", "/.", "", "../x", "a/../b", "/abs", "a\tb", "a" * 4097, "x\udcff"):
+        code, stdout, err = _call(base + ["--omit", bad])
+        _refused(code, stdout, err, WHY_OMIT)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "--omit %r: nothing read, run or written" % bad)
+    for argv in (base + ["--omit=docs"], base + ["--omit"]):
+        code, stdout, err = _call(argv)
+        _refused(code, stdout, err, WHY_USAGE)
+    _eq(_args(base + ["--omit", "docs", "--omit", "docs", "--omit", "a" * 4096])[1][6], ["docs", "a" * 4096],
+        "an --omit given twice taken once, one of 4,096 bytes passing")
+    code, stdout, err = _call(["check", "--repo", top, "--omit", "docs"])
+    _refused(code, stdout, err, WHY_USAGE)
+
+
+def _br_filter():
+    """backlog-run.md section 5 step 6's filter of a return from <top>: the text between its python3 -I -c ' and the
+    quote closing it, read from the reference's own bytes."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 5. "):br.index("\n## 6. ")]
+    tail = "' '<the return file>' '<the kept file>' '<repo_path>' '<root>' \u2026"
+    _eq(sec.count(tail), 1, "section 5 holds one program given the return file, the kept file, repo_path and roots")
+    program = sec.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+    _true(program.isascii() and "'" not in program, "the filter is ASCII, and one single-quoted program")
+    return program
+
+
+def case_top_return_filtered(tmp):
+    """SELF-GROUND-DV-DC: backlog-run.md section 5 step 6's filter, run from its own bytes as a command runs it, on a
+    return from <top> given the roots ./docs/ -- a root in no root form, read as docs -- and data/nav.yml: each
+    evidence path under a root removed -- relative, absolute under repo_path, spelled with a . segment, and one equal
+    to a file root -- docs-extra/x.py and src/app.py kept; a path outside repo_path and one holding .. removed as not
+    comparable, printed as null; a theme left with no path marked error and the return PARTIAL; the summaries dropped,
+    status, repo, repo_path, prep and capability_map kept. A file that is no JSON exits 3, and a capability_map that is
+    no list exits 1. docs-write.md, docs-verify.md and docs-capture.md each run it by its section."""
+    prog, rp = _br_filter(), os.path.join(tmp, "repo")
+    ret = {"status": "OK", "repo": "docs", "repo_path": rp, "prep": {"scanned_ref": "main", "refresh_note": None},
+           "reusable_components": ["docs/index.md"], "gap_summary": "see docs/index.md",
+           "dependency_coupling": "docs",
+           "capability_map": [
+               {"theme": "a", "classification": "present", "gap_summary": "docs/index.md", "evidence": [
+                   {"path": "docs/index.md", "note": "page"}, {"path": rp + "/docs/guide/a.md"},
+                   {"path": "./docs/./b.md"}, {"path": "docs-extra/x.py", "note": "kept"}, {"path": "src/app.py"}]},
+               {"theme": "b", "classification": "present", "evidence": [
+                   {"path": "data/nav.yml"}, {"path": "/elsewhere/x.py"}, {"path": "src/../docs/c.md"}]},
+               {"theme": "c", "classification": "absent", "evidence": None}]}
+    src, kept = os.path.join(tmp, "scan-1.json"), os.path.join(tmp, "scan-1.kept.json")
+    with open(src, "w", encoding="utf-8") as fh:
+        json.dump(ret, fh)
+
+    def run(*files):
+        r = subprocess.run([sys.executable, "-I", "-c", prog, *files, rp, "./docs/", "data/nav.yml"],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return r.returncode, r.stdout.decode("utf-8", "replace")
+    code, out = run(src, kept)
+    _eq(code, 0, "the filter's exit")
+    _eq(json.loads(out), {"removed": [
+        {"at": "capability_map[0].evidence[0]", "path": "docs/index.md"},
+        {"at": "capability_map[0].evidence[1]", "path": None},
+        {"at": "capability_map[0].evidence[2]", "path": "./docs/./b.md"},
+        {"at": "capability_map[1].evidence[0]", "path": "data/nav.yml"},
+        {"at": "capability_map[1].evidence[1]", "path": None},
+        {"at": "capability_map[1].evidence[2]", "path": None}], "unread": ["capability_map[1]"]}, "what it removed")
+    with open(kept, encoding="utf-8") as fh:
+        got = json.load(fh)
+    error = ("every evidence path the scan returned lay under the documentation, or could not be compared with it, "
+             "and was removed: a page is no evidence of itself")
+    _eq(got, {"status": "PARTIAL", "repo": "docs", "repo_path": rp, "prep": {"scanned_ref": "main", "refresh_note": None},
+              "capability_map": [
+                  {"theme": "a", "classification": "present",
+                   "evidence": [{"path": "docs-extra/x.py", "note": "kept"}, {"path": "src/app.py"}]},
+                  {"theme": "b", "classification": "error", "evidence": [], "error": error},
+                  {"theme": "c", "classification": "absent", "evidence": None}]}, "the kept return")
+    with open(src, "w", encoding="utf-8") as fh:
+        fh.write("{not json")
+    _eq(run(src, os.path.join(tmp, "k2.json"))[0], 3, "a transcription that is no JSON")
+    with open(src, "w", encoding="utf-8") as fh:
+        json.dump({"status": "OK", "capability_map": {"a": 1}}, fh)
+    _eq(run(src, os.path.join(tmp, "k3.json"))[0], 1, "a capability_map that is no list")
+    for path in (DW_PATH, DV_PATH, DC_PATH):
+        with open(path, encoding="utf-8") as fh:
+            _true("`backlog-run.md` \u00a75 step 6" in fh.read(), "%s runs the filter by its section" % path)
 
 
 def case_export_out_refused(tmp):
@@ -20888,7 +21039,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
-         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states,
+         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states, case_export_omit, case_top_return_filtered,
          case_export_out_refused, case_export_bare_repo_refused, case_export_bad_args, case_export_no_filter_run,
          case_export_timeout, case_export_name_collision, case_export_renamed_in_any_case,
          case_export_parent_ignore_files, case_export_blob_absent,

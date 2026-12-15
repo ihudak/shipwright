@@ -364,52 +364,7 @@ Per unit, once its re-check passed. **A `release` unit takes no step of this pha
    ```
    on any other repository with that rule's own list. A read by ref whose fetch failed asks nothing, and the report's Sources line says so (§6 of `scan-refresh`). **A return whose `prep.read_only` is `true`** and whose `prep.ref_committed_at` is more than 14 days old, or whose `prep.head_divergence.ahead` is above zero, raises that file's *Read-only mount — ref stale or diverged*; a read-only mount is no failure, and the scan stands at `prep.scanned_ref`. *Skip this repo* leaves that repository's claims unread, so marked, and the report names it. **A *Cancel* at any of these takes Units and their ends' *Cancel*.**
 
-   **A return from a clone that is `<top>`** — the one step 2 dispatches with settings of its own, the documentation beside the code — grounds no page on a file under a content root of the run, or under an entry of the profile's `documentation_paths`, other than `.`: a page is no evidence of itself, and neither are the documentation's own data and samples. So, where its status is `OK`, `PARTIAL` or `EMPTY`, each evidence path it gives under such a root or entry — the profile as the re-check read it, each entry that passes the class test's `rel-path` — is removed before the brief carries the return, and with the paths goes every field the program below does not vouch for, the scanner's summaries among them, which may restate a removed file: the brief carries only the fields that program vouches for. Each root and entry is written as Phase 2 step 3 writes a path, every empty and `.` segment dropped, `.` where none is left; one that is then `.` names the whole repository, under which every code path lies, and is left out. Where none is left, nothing is removed — no path and no field — and the brief carries the return as it stands. Otherwise the orchestrator transcribes the return once, with the Write tool, as JSON — once more only on the program's exit 3, below — into `<scratch>/<unit id>/scan-<k>.json`, `<k>` counting the unit's scan files from 1 — `<scratch>` the run's scratch directory (`backlog-run.md` §9), which, where the run has not made it, it makes now as unit test 7 makes it, that test's `DOCS_WRITE_SCRATCH` stop with it, and `command mkdir -p -- '<scratch>/<unit id>'` first — and runs this program, given that file, `<scratch>/<unit id>/scan-<k>.kept.json`, the `repo_path` step 2's dispatch gave, and each root and entry left, one single-quoted argument each. The program, never the orchestrator, compares the paths, writes the kept return to the second file, and prints what it removed:
-
-   ```bash
-   python3 -I -c 'if 1:
-       import json, os, re, sys
-       src, out = sys.argv[1:3]
-       top, *a = [os.fsencode(x).decode("utf-8", "surrogateescape") for x in sys.argv[3:]]
-       def seg(p): return [s for s in p.split("/") if s not in ("", ".")]
-       R, T = [r for r in map(seg, a) if r], seg(top)
-       X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
-       def shown(p):
-           try: p.encode("utf-8")
-           except UnicodeEncodeError: return None
-           return p if p != "" and "\x27" not in p and p[0] not in "/-" and ".." not in p.split("/") and re.search(X, p) is None else None
-       def drop(p):
-           if not isinstance(p, str): return True
-           s = seg(p)
-           if p.startswith("/"):
-               if s[:len(T)] != T: return True
-               s = s[len(T):]
-           return not s or ".." in s or any(s[:len(r)] == r for r in R)
-       try:
-           with open(src, encoding="utf-8") as f: d = json.load(f)
-       except ValueError: sys.exit(3)
-       m = d.get("capability_map") if isinstance(d, dict) else 0
-       m = [] if m is None else m
-       if not isinstance(m, list) or not all(isinstance(t, dict) and isinstance(t.get("evidence", []), (list, type(None))) for t in m): sys.exit(1)
-       rm, unread = [], []
-       for i, t in enumerate(m):
-           ev, keep = t.get("evidence") or [], []
-           for j, e in enumerate(ev):
-               p = e.get("path") if isinstance(e, dict) else None
-               if R and drop(p): rm.append({"at": "capability_map[%d].evidence[%d]" % (i, j), "path": shown(p) if isinstance(p, str) else None})
-               else: keep.append(e)
-           if ev and not keep:
-               t.update(classification="error", error="every evidence path the scan returned lay under the documentation, or could not be compared with it, and was removed: a page is no evidence of itself")
-               unread.append("capability_map[%d]" % i)
-           if isinstance(t.get("evidence"), list): t["evidence"] = keep
-           m[i] = {k: t[k] for k in ("theme", "classification", "evidence", "error") if k in t}
-       d = {k: d[k] for k in ("status", "repo", "repo_path", "prep", "capability_map") if k in d}
-       if unread and d.get("status") in ("OK", "EMPTY"): d["status"] = "PARTIAL"
-       with open(out, "w", encoding="utf-8") as f: json.dump(d, f, indent=1); f.write("\n")
-       print(json.dumps({"removed": rm, "unread": unread}))' '<scratch>/<unit id>/scan-<k>.json' '<scratch>/<unit id>/scan-<k>.kept.json' '<repo_path>' '<root or entry>' …
-   ```
-
-   The program reads `repo_path` and each root and entry as UTF-8, as it reads the return, whatever the locale. A path is compared by its segments, written as the roots are, never as a string — so `docs-extra/x.py` does not lie under `docs` — one opening with `/` first taken relative to `repo_path`; it is removed where its first segments are all of a root's or an entry's, so a path equal to an entry naming a file goes too. Failing closed, it is removed also where it cannot be compared: an evidence entry with no string `path`, a path holding a `..` segment, one opening with `/` that does not lie under `repo_path`, or one naming the whole repository — no segment left, as `""`, `.` or `repo_path` itself. A `capability_map` or an `evidence` that is `null` reads as an empty list. **The kept return holds only what the program vouches for**: the return's `status`, `repo`, `repo_path`, `prep` — whose `scanned_ref` step 4 reads — and `capability_map`, and of each theme its `theme`, `classification`, `evidence` and `error`, each evidence entry it keeps whole. Every other field is dropped, the scanner's summaries among them — `reusable_components`, `gap_summary` and each theme's `gap_summary` — and `dependency_coupling` too, since each may restate a removed file. The free text it keeps is what the fields it vouches for carry — among it a theme's `theme` and `error`, a kept evidence entry's `note` and `symbols`, which describe that kept file, and `prep.refresh_note`, which says how the scan's checkout was refreshed — and none of the return's summaries. A theme the program leaves with no path it marks `classification: error`, with its reason, and the return `PARTIAL` where it was `OK` or `EMPTY`, so that the theme is read as `PARTIAL`'s errored themes are, above: its claims unread, so marked, never absent. **Exit 0 printing one JSON object holds**: its `removed` gives each removed path by its position in the return, `capability_map[<i>].evidence[<j>]`, and its `path` where that is strict UTF-8 and passes `rel-path`, else `null` — a path the class refuses is named by its position alone, never printed — and its `unread` each theme it left with no path, `capability_map[<i>]`; the brief's `scanner_returns` takes the kept file, read with the Read tool, in place of the return, and the report names each path removed and each theme left with none (Phase 11). **Exit 3** — the file is not JSON in UTF-8, a slip of the transcription — has the file written again, once, under the next `<k>`, and the program run on it; a second exit 3 for one return takes exit 1's end. **Exit 1** — the program could not finish: a file it cannot read, or cannot read as a return, or a kept file it cannot write — makes the return one that is not usable, a unit-level end (*Units and their ends*); a `mkdir` or a Write that fails leaves the program no file to read, so it takes exit 1's end. **Any other exit or output** is no answer, read as `backlog-run.md` §3's *`python3` is required* reads one: stop with `DOCS_WRITE_BACKLOG_UNREADABLE`, its reason that `python3` gave no answer to Phase 4 step 3's filter, then take the stop route. `code-scanner`'s brief names no path to leave out: `workflows-core:handoff/code-scanner` gives it no field that keeps a path out of its return — `search_hints.paths` only adds places to look — so the return itself is filtered.
+   **A return from a clone that is `<top>`** — the one step 2 dispatches with settings of its own — is filtered by `backlog-run.md` §5 step 6 before the brief carries it, so that it grounds no page on the documentation: its roots taken from the profile as the re-check read it, its directory `<scratch>/<unit id>` — `<scratch>` the run's scratch directory (`backlog-run.md` §9), which, where the run has not made it, it makes now as unit test 7 makes it, that test's `DOCS_WRITE_SCRATCH` stop with it, and `command mkdir -p -- '<scratch>/<unit id>'` first — and `<k>` counting the unit's scan files. Where it filters, the brief's `scanner_returns` takes the kept file in place of the return, and so carries only the fields the filter vouches for; a theme it leaves with no path is read as `PARTIAL`'s errored themes are, above: its claims unread, so marked, never absent; its exit 1 makes the return one that is not usable, a unit-level end (*Units and their ends*); its no answer stops the run with `DOCS_WRITE_BACKLOG_UNREADABLE`, its reason that `python3` gave no answer to Phase 4 step 3's filter, then take the stop route; and the report names each path removed and each theme left with none (Phase 11).
 4. **Each scan's commit.** As soon as a scan returns, `prep.scanned_ref` — held first to the branch class or `OBJECT_ID` — is resolved to its commit, `git -c safe.bareRepository=explicit -C '<clone>' rev-parse --verify --quiet '<prep.scanned_ref>^{commit}'`, which passes `OBJECT_ID`; that commit, never the backlog's `sources[].ref`, is the `ref` the page's `evidence:` entry records. After a read by ref the checkout still holds the branch's own work, so the run reads that repository's files, where it reads any, at that commit, never in its working tree.
 
 ---
