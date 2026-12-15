@@ -45,7 +45,7 @@ These names are used throughout:
 **The class test** takes the value as one single-quoted argument, so nothing in it can reach the shell — once the value is checked, as text, for a `'`, the one character that would end that argument: a value holding one is in no class and is never handed to the test. It exits 0 where the value is in the class, and 1 where it is not; any other exit means it is not:
 
 ```bash
-python3 -I -c 'import re, sys
+python3 -I -X utf8 -c 'import re, sys
 C = {"unit-id": r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", "page-path": r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.md", "object-id": r"[0-9a-f]{40}([0-9a-f]{24})?", "branch": r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", "status": r"[a-z][a-z-]{0,31}", "root-config": r"[A-Za-z0-9_][A-Za-z0-9._-]*\.ya?ml", "tool": r"[A-Za-z0-9_./][A-Za-z0-9_./@+-]*", "version": r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"}
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
 k, v = sys.argv[1], sys.argv[2]
@@ -71,7 +71,7 @@ sys.exit(0 if ok else 1)' '<class>' '<value>'
 **The root form** of a content root is the form a backlog run takes it in, and every test and command after the read compares it in: relative to `<top>`, every empty and `.` segment dropped — `.` where none is left — the form `/docs-workflows:docs-write` Phase 2 step 3 writes a path in. So `./docs/` is `docs`, `docs//guides/./` is `docs/guides`, and `./` is `.`, the whole repository; a profile may spell a root either way, and a run reads it the same. Each command's Phase 0 step 7 runs this program on each `spaces[].content_root`, before the containment test and before any page-path test. It takes the root as one single-quoted argument, once the value is checked, as text, for a `'`, as the class test takes one, and prints the root in the root form, exiting 0, where the root passes the class test's `rel-path` and its form does not open with `-`, so that the form is in `rel-path` too — `./-x` passes the class test and is refused here, since `-x` would read as an option; otherwise it prints nothing and exits 1. Any other exit, or an exit 0 that prints no line, means the root is not one:
 
 ```bash
-python3 -I -c 'import re, sys
+python3 -I -X utf8 -c 'import re, sys
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
 v = sys.argv[1]
 if v == "" or v[0] in "/-" or ".." in v.split("/") or re.search(X, v) is not None: sys.exit(1)
@@ -83,7 +83,7 @@ print(r)' '<content root>'
 **The containment test** prints `equal`, `inside` or `outside` for `<path>`'s resolved path against `<root>`'s, and exits 2, printing nothing, where either is empty — an empty path resolves to the working directory, so it is no answer:
 
 ```bash
-python3 -I -c 'import os, sys
+python3 -I -X utf8 -c 'import os, sys
 if len(sys.argv) != 3 or "" in sys.argv[1:3]: sys.exit(2)
 r, p = (os.path.realpath(a) for a in sys.argv[1:3])
 print("equal" if p == r else "inside" if p.startswith(r.rstrip("/") + "/") else "outside")' '<root>' '<path>'
@@ -92,7 +92,7 @@ print("equal" if p == r else "inside" if p.startswith(r.rstrip("/") + "/") else 
 **The scratch test** — given the path a `command mktemp` printed, its template with the `XXXXXX` dropped, `d` for a directory or `f` for a file, and the session's scratchpad directory, or an empty argument where the session names none, it prints the path resolved and exits 0 only where the path is absolute, names a directory or a regular file as asked by `lstat`, no link, whose name opens with the template and holds more, and, where a scratchpad was given, lies directly in it; otherwise it prints nothing and exits 2. An empty path — what a `mktemp` that failed prints — is refused, never read as the working directory:
 
 ```bash
-python3 -I -c 'import os, re, stat, sys
+python3 -I -X utf8 -c 'import os, re, stat, sys
 a = sys.argv[1:]
 if len(a) != 4: sys.exit(2)
 p, pre, kind, pad = a
@@ -107,6 +107,8 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 ```
 
 **`python3` is required.** A test or a listing of this file or of its command's body that does not answer in the form it gives — a `python3` a signal killed mid-run among the causes — is no answer, never read as outside a class or as nothing found: it stops the run with the command's `<RUN>_BACKLOG_UNREADABLE`, its reason naming `python3` and the test, since the backlog's own reader needs it too.
+
+**Every program of this file and of its commands opens `python3 -I -X utf8`.** `-I` keeps the environment's `PYTHON*` variables and the user's site directory from it, and `-X utf8`, a command-line option `-I` keeps, puts it in Python's UTF-8 mode, so that it decodes each argument as UTF-8 whatever the locale, as it reads each file: on a Python older than 3.15, under a locale that is neither UTF-8 nor C or POSIX, the locale's codec would decode an argument, and a non-ASCII root or path handed to a program would not equal the same path read from a file. `backlog-lines.py`, which this file and its commands run as `python3 '<plugin root>/scripts/backlog-lines.py'`, with neither flag, starts itself again in that mode where it is not in it.
 
 ## 4. The base
 
@@ -167,7 +169,7 @@ For each selected unit, before any consent, so the consent shows what the run wi
 6. **A return from `<top>`.** The scan phase's return from a clone that is `<top>` — the one step 5 marks, the documentation beside the code — grounds nothing on a file under a content root of the run, or under an entry of the profile's `documentation_paths`, other than `.`: a page is no evidence of itself, and neither are the documentation's own data and samples. So, where its status is `OK`, `PARTIAL` or `EMPTY`, each evidence path it gives under such a root or entry is removed before any agent is handed the return, and with the paths goes every field the program below does not vouch for, the scanner's summaries among them, which may restate a removed file: an agent is handed only the fields that program vouches for. Its command names **the roots** — the run's content roots, and each entry of the profile's `documentation_paths` that passes the class test's `rel-path`, as the command last read the profile, each in the root form (§3), one that is then `.` naming the whole repository, under which every code path lies, and so left out — and **the directory**, one of the run's own that no agent is handed, in which `<k>` counts the scan files from 1. Where no root is left, nothing is removed — no path and no field — and the return is handed on as it stands. Otherwise the orchestrator transcribes the return once, with the Write tool, as JSON — once more only on the program's exit 3, below — into **the return file**, `<the directory>/scan-<k>.json`, and runs this program, given that file, **the kept file**, `<the directory>/scan-<k>.kept.json`, the `repo_path` the scan phase's dispatch gave, and each root left, one single-quoted argument each. The program, never the orchestrator, compares the paths, writes the kept return to the kept file, and prints what it removed:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, os, re, sys
        src, out = sys.argv[1:3]
        top, *a = [os.fsencode(x).decode("utf-8", "surrogateescape") for x in sys.argv[3:]]
@@ -216,7 +218,7 @@ For each selected unit, before any consent, so the consent shows what the run wi
 Once per run, over each content root:
 
 ```bash
-python3 -I -c 'import json, os, re, subprocess, sys
+python3 -I -X utf8 -c 'import json, os, re, subprocess, sys
 t, c = sys.argv[1], sys.argv[2]
 r = subprocess.run(["git", "-C", t, "grep", "--untracked", "-l", "-z", "-E", "-e", "^unit:", "--", ":(literal)" + c, ":(exclude,literal).dev-workflows/unfinished"], capture_output=True)
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
@@ -237,7 +239,7 @@ The names are read NUL-separated, so a name git would quote comes back as it is.
 
 ## 7. The walkthrough's admission
 
-A walkthrough is admitted where the walkthrough id passes `UNIT_ID`, and `python3 -I -c 'import os, stat, sys; d, n = sys.argv[1], sys.argv[2] + ".yml"; ok = os.path.isdir(d) and not os.path.islink(d) and n in os.listdir(d); s = os.lstat(os.path.join(d, n)) if ok else None; sys.exit(0 if s is not None and stat.S_ISREG(s.st_mode) and s.st_size <= 1048576 else 1)' '<top>/.dev-workflows/walkthroughs' '<walkthrough id>'` exits 0 — the name matched whole in the directory's listing, a regular file by `lstat`, at most 1 MiB.
+A walkthrough is admitted where the walkthrough id passes `UNIT_ID`, and `python3 -I -X utf8 -c 'import os, stat, sys; d, n = sys.argv[1], sys.argv[2] + ".yml"; ok = os.path.isdir(d) and not os.path.islink(d) and n in os.listdir(d); s = os.lstat(os.path.join(d, n)) if ok else None; sys.exit(0 if s is not None and stat.S_ISREG(s.st_mode) and s.st_size <= 1048576 else 1)' '<top>/.dev-workflows/walkthroughs' '<walkthrough id>'` exits 0 — the name matched whole in the directory's listing, a regular file by `lstat`, at most 1 MiB.
 
 ## 8. The specs documents' read
 
@@ -262,7 +264,7 @@ For a `release-notes.md`:
 This program, run as it stands but for `<plugin root>`, which the citing command replaces with its own root, single-quoted:
 
 ```bash
-python3 -I -c 'import re, sys; sys.exit(0 if re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read()) else 1)' '<plugin root>/references/docs-audit/evidence-contract.md'
+python3 -I -X utf8 -c 'import re, sys; sys.exit(0 if re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read()) else 1)' '<plugin root>/references/docs-audit/evidence-contract.md'
 ```
 
 exits 0 where that file's §3 gives the marker in the words §10.2's test reads, which `backlog-lines.py --selftest` pins.
@@ -272,7 +274,7 @@ exits 0 where that file's §3 gives the marker in the words §10.2's test reads,
 This program tests that the page's first non-blank line after its frontmatter — after `<!-- docs-visibility: internal -->`, itself the first, on an internal page — is the marker `<plugin root>/references/docs-audit/evidence-contract.md` §3 gives, byte for byte, read from that file, never copied here. Exit 0 holds; exit 1 — the marker not there, or that file giving none — fails:
 
 ```bash
-python3 -I -c 'import re, sys
+python3 -I -X utf8 -c 'import re, sys
 k = re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read())
 t = open(sys.argv[2], encoding="utf-8").read().lstrip("\ufeff")
 m = re.match(r"---[ \t]*\r?\n.*?^(?:---|\.\.\.)[ \t]*\r?$", t, re.S | re.M)
@@ -295,7 +297,7 @@ These names are used here:
 **The walk's class test** — given a class and a value, and for `url` the prefix and for `ref` the placement path, it exits 0 where the value is in the class, printing, for `ref`, the placement path made plain and the reference as one JSON object; and 1 otherwise. **`url` reads the URL from a JSON file, its value file**, `{"url": "<the URL>"}`, which the Write tool, or a program its command's body gives, wrote, never from an argument, and prints why it holds it or not: `ok`; `file`, the file not one object holding that key alone, with a string; `url`, not a `URL`; or `prefix`, not under the prefix. A value handed as an argument — a value of the profile, the page path, a placement path, the run's own time — holding a `'` is in no class and is never handed to it, as §3 says of its class test:
 
 ```bash
-python3 -I -c 'if 1:
+python3 -I -X utf8 -c 'if 1:
     import json, posixpath, re, sys, urllib.parse
     X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
     # commands/document.md Phase 5.6, its replacement program, copies url() and the url mode prefix test below
@@ -336,7 +338,7 @@ python3 -I -c 'if 1:
 **The image program** — four modes, each exiting 0 where it did what it says and 1 where it did nothing. **`take`** reads the image's path from a JSON file, its value file, `{"path": "<the path>"}`, which the Write tool wrote, never from an argument; given that file, `max_bytes` — the cap its command gives (*Its arguments*, below) — and a file to make in `<image dir>`, it copies the image there only where the path is an absolute path in its class — opening with `/`, holding no character the class test's `X` names — whose name ends in an image extension and which names a regular file by `lstat`, no link, of 1 to `max_bytes` bytes — streamed into the copy a block at a time, never held whole in memory, and refused the moment it passes `max_bytes` — and prints that extension lowercased: so the image placed is the one that path named when `take` copied it, whatever later happens at that path. Otherwise it prints why, and exits 1, making nothing: `file`, the JSON file not one object holding `path` alone, as a string; `path`, not an absolute path in its class; `ext`, no image extension; `not-file`, nothing it can read as a regular file stands there — absent, a link, a directory or another kind of file, or one it may not open or stops reading; or `size`, empty or above `max_bytes`, by its size or by what it read. Whatever it refuses after it began the copy, it removes. It exits 2, removing what it began, where the copy cannot be written. **`state`**, given `<top>` and a placement path relative to it, prints `absent` or `file` for what stands there, and exits 1 where a link, or anything but a directory, stands on the way, or anything but a regular file at the path. **`place`**, given `<top>`, the placement path, the copy `take` made and the state `state` printed, tests that state first, making nothing where the path no longer holds it; then makes each directory on the way that is absent, follows no link on the way, and puts the image there, streamed a block at a time — beside the file, renamed over it, its mode kept, where the state is `file`; linked to the name, which fails where anything has taken it, where `absent`. It exits 2 where it placed a file whose SHA-256, read back the same way, is not the copy's, or failed after the rename. **`save`**, given a capture folder's resolved path, the draft file, the folder's `<dev>:<ino>` — its device and inode as `fstat` gives them, in decimal — and the SHA-256 of the bytes the person approved, in lowercase hex, writes those bytes into the folder as `notes.md`, once, and never over another entry. In order, it opens the folder `O_DIRECTORY | O_NOFOLLOW` and requires its `fstat` to give that device and inode, printing `moved` where they differ, where nothing, no directory or a link stands at the path, and, before it opens anything, where the path's last segment is empty, `.` or `..` — a path ending in `/` among them — since such a path carries a link past `O_NOFOLLOW` (the run passes the resolved path, with no `/` at its end); opens the draft `O_NOFOLLOW`, requires a regular file it can read, else `not-file`, reads it once, at most 1 MiB, and requires its SHA-256 to be the one given, else `hash` — a draft past that bound is `hash` too, since bytes that long cannot be the approved ones; creates `.dc-notes-<16 hex>` exclusively in the folder, by the folder's descriptor, mode 0666 less the umask, and writes and syncs the bytes it read; links it to `notes.md`, which fails, `exists`, where any entry has that name, a link among them, which nothing follows — or, where the file system takes no hard link (`EPERM`, `EOPNOTSUPP`, `ENOTSUP`, `EXDEV`), creates `notes.md` `O_CREAT | O_EXCL | O_NOFOLLOW` instead, `exists` where that fails so, and writes and syncs it, removing it on a failure unless it finds it is no longer the file it created; removes the temporary file, going on where it is already gone; reads `notes.md` back, `O_NOFOLLOW`, and requires a regular file holding those bytes; and prints `saved`. Each refusal prints its word, exits 1 and leaves nothing behind. `save` exits 2, printing nothing and leaving no file of its own behind, on any other failure before the link or the fallback's create, or of the fallback's write; and 3, printing nothing, where `notes.md` was written and did not read back as approved, or its temporary file could not be removed, leaving `notes.md` as it stands — another writer may have replaced it, and removing it could delete the person's file. The test before the fallback's removal narrows the window in which another writer's file, renamed over the one `save` created, could be removed, to the moment between that test and the removal; it does not close it:
 
 ```bash
-python3 -I -c 'if 1:
+python3 -I -X utf8 -c 'if 1:
     import hashlib, json, os, re, secrets, stat, sys
     E, F, done = ("png", "jpg", "jpeg", "gif", "webp", "svg"), os.O_NOFOLLOW | os.O_CLOEXEC, False
     X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
@@ -528,7 +530,7 @@ On every exit but a usable 0, before the next export and before the handoff, rem
 **The canary.** Make a token and two names:
 
 ```bash
-python3 -I -c 'import secrets; print("dv-canary-" + secrets.token_hex(16), secrets.token_hex(8), secrets.token_hex(8))'
+python3 -I -X utf8 -c 'import secrets; print("dv-canary-" + secrets.token_hex(16), secrets.token_hex(8), secrets.token_hex(8))'
 ```
 
 its three words the token, `<h>` and `<i>`, and write, with the Write tool, **the canary files**, `<export root>/canary/.hidden/canary-<h>.txt` and `<export root>/canary/node_modules/canary-<i>.log`, each the token on one line — one under a dot-directory, one where ordinary ignore rules point; `<export root>/canary`'s ancestors, and so the ignore rules and hidden-file handling a search meets there, are every export's. **The reader is told the token and how many files hold it, never their names** (its handoff): `<h>` and `<i>` stand in no file it may read, so a list of its that names both files is what its own searches found, never what it was told, and the reader's canary test (below) holds that list against the names this run alone knows. **Where this session holds the Grep and Glob tools**, it searches too, with each, over `<export root>/canary`: a Grep for the token, its output the files that match, and a Glob for `**/canary-*`. Each must list exactly the canary files, a path a tool printed relative read against the session's working directory. **A tool the session does not hold** — a harness may give its main session these searches through Bash instead, as a native macOS or Linux build does — makes no search, and nothing searches in its place: a shell's search is not the tool the reader holds, and its answer would say nothing of that agent's; the reader's two searches, which its canary test holds, then decide alone. A search that misses either file, or lists another, stops: `<RUN>_EXPORT`.
@@ -551,7 +553,7 @@ Each `claims` pair beside a `coverage` entry — `/docs-workflows:docs-verify`'s
 It rewrites the held file in place — a new file beside it, renamed over it — only where it settled an entry, every other key and value kept, and prints `{"moved": [<the position of each entry whose line it moved>…], "refolded": [<the position of each entry whose quote it replaced>…]}` and exits 0, each position counted from 1 over `coverage` where the file holds it, and over `claims` otherwise; its command's report states both. It exits 1, printing nothing and writing nothing, where the held file is not one JSON object as the tests read one — a key twice in one object, or a `NaN` or an infinity, among the refusals — or the copy is no strict UTF-8; it exits 2, printing nothing, where its write failed, the held file then standing as written. On any answer but exit 0 with that line, the held file is as written, and the test after it reads it so:
 
 ```bash
-python3 -I -c 'if 1:
+python3 -I -X utf8 -c 'if 1:
     import json, os, secrets, sys, unicodedata
     def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
     def fold(v): return "".join(" " if unicodedata.category(c) == "Zs" else c for c in v)

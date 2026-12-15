@@ -56,7 +56,7 @@ Draft documentation backlog units: $ARGUMENTS
 
    Then read the backlog with the Read tool, as data, and count the entries its `units:` list holds: a count other than `check`'s `units` stops with `DOCS_WRITE_BACKLOG_UNREADABLE`, its reason the two counts. Then take the stop route. Hold `sources[]`, `surfaces[]` and `units[]` as read.
 
-10. **Units an earlier run did not commit.** Read the directory's entries — `python3 -I -c 'import json, os, re, sys; d = sys.argv[1]; n = sorted(os.listdir(d)) if os.path.isdir(d) and not os.path.islink(d) else []; ok = [x for x in n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}(-[0-9]+)?", x, re.ASCII)]; print(json.dumps({"named": ok, "more": len(n) - len(ok)}))' '<top>/.dev-workflows/unfinished'` — and where it names any, print one line, `<k>` being `more`:
+10. **Units an earlier run did not commit.** Read the directory's entries — `python3 -I -X utf8 -c 'import json, os, re, sys; d = sys.argv[1]; n = sorted(os.listdir(d)) if os.path.isdir(d) and not os.path.islink(d) else []; ok = [x for x in n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}(-[0-9]+)?", x, re.ASCII)]; print(json.dumps({"named": ok, "more": len(n) - len(ok)}))' '<top>/.dev-workflows/unfinished'` — and where it names any, print one line, `<k>` being `more`:
 
     `Unfinished: <dir>[, <dir>…] under .dev-workflows/unfinished/ — files of units an earlier run did not commit; nothing reads them, and they block nothing.`
 
@@ -112,7 +112,7 @@ model_routing:
       - **Under `in-repo`**, its `image_kind` is `path`, and its `image`, as `walk-check` printed it, is the placement path `backlog-run.md` §11 gives its slot for the unit's visibility, with the image's own extension: this program exits 0, printing, for an `internal` unit, the content root the image lies under, which Phase 2 holds the page to — every image of the unit printing the same one, so an image printing another content root than the one before it fails this test — given the unit's visibility, its id, the slot, that `image`, `images.root`, and the run's content roots, one argument each, in the profile's order:
 
         ```bash
-        python3 -I -c 'if 1:
+        python3 -I -X utf8 -c 'if 1:
             import posixpath, sys
             vis, i, s, p, r = sys.argv[1:6]
             e = p.rsplit(".", 1)[-1]
@@ -179,7 +179,7 @@ A `--next` or `--batch` run passes such a unit over (below), so the adopt questi
 4. **Its exit first.** An exit other than `0` and `3`, or no `release-drafts exit` line at all, as where the Bash tool's timeout ended the call, is no answer: `DOCS_WRITE_RELEASE_READ`, its alternative `the backlog-lines.py release-drafts call exited <n>`, `<n>` the exit printed — or, where none printed, `backlog-lines.py release-drafts printed no JSON object this run reads`. `release-drafts` itself exits 0, 2 or 3 alone, so an exit it never gives — 1, 126 or 127 among them — is the shell's, which could not open `release-title.json` for the redirect, or could not run `python3`, or a signal's, which ended the call (128 and above): the alternative names the call, never the program, as what exited. On exit 0 or 3, **this program reads the print**, given the exit printed, the file, `<version>` and each `--path` the call was given, in that order, one single-quoted argument each: it takes from the print only the members this run reads, holds each path it would print to the paths the call was given and every other value to its class, and prints ASCII alone, so no listing and no character of a draft reaches the orchestrator:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, os, re, sys
        e, f = sys.argv[1:3]
        v, *P = [os.fsencode(x).decode("utf-8", "surrogateescape") for x in sys.argv[3:]]
@@ -376,7 +376,7 @@ Per unit, once its re-check passed. **A `release` unit takes no step of this pha
 **The writing agents' reach.** The first two tests are `backlog-run.md` §9's, made around each `doc-writer` and `doc-fixer` dispatch of a unit. **The third, after every such dispatch, is each placement target itself**, by how Phase 2 step 3 found it, **and the page itself**, by *The page's own test* (below). **A `linked_from` page** — never a `linked_from` path that names a navigation file, which Phase 2 step 3 holds as one — takes the frontmatter program: still a regular file and no symbolic link — an agent may replace a target it may write with a link, which would carry every later write out of `<top>`, so the program ends the unit on one, and §6.4 writes no restore through it — and its frontmatter, the block from a first line `---` to the next line `---` or `...`, a leading byte-order mark set aside and blanks after either delimiter allowed, byte for byte its copy's, since no reviewer can read a baseline. Exit 0 holds; exit 1 — a link, no regular file, or a changed block — ends the unit, its files restored as §6.4 says, as for any other refused write:
 
 ```bash
-python3 -I -c 'import os, re, sys
+python3 -I -X utf8 -c 'import os, re, sys
 def fm(p):
     t = open(p, "rb").read()
     t = t[3:] if t.startswith(b"\xef\xbb\xbf") else t
@@ -429,7 +429,7 @@ Every unit end here is the unit-level end (*Units and their ends*).
    An exit other than `0` is the body call's line, its alternative `its call exited <n>`, `<n>` the exit printed — `release-drafts` itself exits 0, 2 or 3 alone, so an exit it never gives — 1, 126 or 127 among them — is the shell's, which could not open `release-body.json` for the redirect, or could not run `python3`, or a signal's, which ended the call (128 and above): the alternative names the call, never the program, as what exited; no `release-drafts exit` line at all, as where the Bash tool's timeout ended the call, its alternative `printed no JSON object this run reads`. A file at `--out` after an exit but 0 is never read. On exit 0, **this program reads the print** — never the Read tool (Phase 1, *A `release` unit*) — given the print's file, `<scratch>/<unit id>/release-title.json`, `<k>` and each `--path` the call was given, in that order, one single-quoted argument each: it holds the print and the held one each to its form, each path to the paths the call was given and every other value to its class, and compares the print's `files`, `lacking`, `sections` and `keys_twice` with the held print's, the ones the consent showed, printing ASCII alone:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, os, re, sys
        f, g, k = sys.argv[1:4]
        P = [os.fsencode(x).decode("utf-8", "surrogateescape") for x in sys.argv[4:]]
@@ -484,7 +484,7 @@ Every unit end here is the unit-level end (*Units and their ends*).
    `<page path>` is the one the consent showed, relative to `<top>`, which this phase's step 1 held to the page-path test under `<content root>` — the program reads no profile, so that `--root` is the page's content root is that test's to hold; `<version>` is Phase 1's; `--commit` is the held commit, which each of the page's `evidence:` entries records as its `ref`; one `--path` for each path step 1's program printed in `files`, in its order; `<review_by>` as the unit brief's §2 sets `review_by`, and `<today>` the run's date, each `YYYY-MM-DD`; `<sha256>` step 1's; and the bracket only where step 2 says. Then this program reads the print, given the exit printed — `none` where no `release-page exit` line printed — the print's file and `<page path>`, one single-quoted argument each:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, re, sys
        e, f, p = sys.argv[1:4]
        W = ("exists", "hash", "marker", "unit", "version", "place", "order", "encoding")
@@ -546,7 +546,7 @@ Every unit end here is the unit-level end (*Units and their ends*).
    2. Only where it passes, **the page test**: this program reads the page and compares its SHA-256 with the one step 3's program printed, given `<top>/<page path>` and that SHA-256, one single-quoted argument each — exit 0, equal; exit 1, differs; any other exit or output, no answer, as where the Bash tool's timeout ended it:
 
       ```bash
-      python3 -I -c 'if 1:
+      python3 -I -X utf8 -c 'if 1:
           import hashlib, os, stat, sys
           try:
               fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)

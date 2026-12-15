@@ -961,8 +961,9 @@ read as UTF-8 whatever the locale's codec, os.fsencode(<the argument>).decode("u
 that holds a surrogate -- bytes that are not strict UTF-8 -- and held to backlog-run.md section 3's
 release-artifact-path class -- specifications, one folder or more, each opening with a letter, a digit or _ and holding
 letters, digits, combining marks and . _ @ + - alone and no .., then release-notes.md -- and reaches git as that text's
-UTF-8 bytes, no other argument decoded so; --title is in the version class; --version-index is in ^[1-9][0-9]{0,8}$,
-given with --out and never with --title, one past versions being exit 2; and --out is held as export's. release-page's
+UTF-8 bytes, no other argument decoded so by the script itself (it runs in UTF-8 mode, below); --title is in the
+version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions
+being exit 2; and --out is held as export's. release-page's
 --repo is held, as nav-test's is, to being a git work tree's top level; each argument it writes into the page --
 --version, --commit, each --path, --review-by and --today -- is read as UTF-8 whatever the locale's codec, as
 release-drafts' --path is, before any class test, and one that holds a surrogate refuses the run, exit 3, encoding,
@@ -1115,6 +1116,14 @@ written: it ends the unit, whatever stands at the page's path is taken as a crea
 6.4), and a directory it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test
 compares with the page's own, and names each of created_dirs in its report.
 
+It runs in Python's UTF-8 mode, so it decodes every argument as UTF-8 whatever the locale, as it reads its files
+(ARGV-LOCALE): a caller runs it as python3 '<plugin root>/scripts/backlog-lines.py' <verb> ..., without -X utf8, so
+where UTF-8 mode is off and the file system encoding is not UTF-8 -- a Python older than 3.15 under a locale that is
+neither UTF-8 nor C or POSIX -- it starts itself again before anything else, under -X utf8, keeping every flag it ran
+with and handing on each argument as the bytes it came in (_utf8_restart_argv). release-drafts' and release-page's
+own decoding of their arguments stays, and holds those wherever it is not started again, as under -X utf8=0.
+--selftest calls main in this process and starts nothing again.
+
 Python standard library only.
 """
 
@@ -1122,6 +1131,7 @@ import argparse
 import array
 import ast
 import bisect
+import codecs
 import contextlib
 import datetime
 import errno
@@ -8856,7 +8866,8 @@ def _nav_args(a):
 
 def _rd_args(a):
     """release-drafts' (function, arguments), every flag checked before anything is read or run: each --path read
-    as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so."""
+    as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so here,
+    each taking the UTF-8 mode the script runs in (_utf8_restart_argv)."""
     if (a.specs is None or a.commit is None or not a.path or (a.version_index is None) != (a.out is None)
             or (a.title is not None and a.version_index is not None)):
         raise NotRun(WHY_USAGE)
@@ -8962,6 +8973,33 @@ def main(argv):
     return code
 
 
+def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
+    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
+
+    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the commands run
+    this script as python3 '<plugin root>/scripts/backlog-lines.py' <verb> ..., with no -X utf8: under a locale that is
+    neither UTF-8 nor C or POSIX, a non-ASCII path given as an argument and the same path read as UTF-8 from a file or
+    from git are two strings, so that an --omit of a content root whose name is not ASCII leaves nothing out. So
+    the script starts itself again, before main, under -X utf8: the interpreter it ran on, -X utf8, then every word
+    orig_argv gives after the interpreter -- each flag it ran with, -I among them, the script and its arguments --
+    each as the bytes it came in, os.fsencode undoing the decoding it took. None where UTF-8 mode is on, as it is by
+    default from 3.15; where the file system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where
+    -X utf8 was given in any form, so a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no
+    locale codec decodes the arguments; and where the interpreter cannot be named, or orig_argv does not end in argv,
+    the words this script was given -- it was not run as a script. main never calls it, so --selftest, which calls
+    main in this process, starts nothing again (case_utf8_restart)."""
+    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
+        return None
+    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
+        return None
+    try:
+        if codecs.lookup(fs_encoding).name == "utf-8":
+            return None
+        return [os.fsencode(executable), b"-X", b"utf8"] + [os.fsencode(a) for a in orig_argv[1:]]
+    except (LookupError, TypeError, UnicodeError):
+        return None
+
+
 # ==== selftest ====
 
 BF_PATH = os.path.join(HERE, os.pardir, "references", "docs-audit", "backlog-format.md")
@@ -8971,6 +9009,12 @@ DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
+# ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents and skills -- python3
+# in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it reads its
+# files. Each case finds a program in a command's or a reference's bytes by INLINE_LEAD and runs it with INLINE_FLAGS,
+# as its command does; case_inline_programs_utf8 holds every program in those files to the lead.
+INLINE_FLAGS = ("-I", "-X", "utf8")
+INLINE_LEAD = "python3 %s -c '" % " ".join(INLINE_FLAGS)
 UB_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "unit-brief.md")
 WC_PATH = os.path.join(HERE, os.pardir, "agents", "walkthrough-composer.md")
 BF_LEAD = "**The line shape a backlog run reads.**"
@@ -9892,9 +9936,9 @@ def case_page_path_hidden_segment(tmp):
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
-    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     for value, want in PAGE_PATH_ROWS:
-        ran = subprocess.run([sys.executable, "-I", "-c", program, "page-path", value], capture_output=True,
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "page-path", value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if want else 1, "the class program on %r" % value)
         _eq(_page_path(value), want, "_page_path on %r" % value)
@@ -9937,15 +9981,15 @@ def case_root_form_program(tmp):
         br = fh.read()
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
     _eq(sec.count("' '<content root>'"), 1, "section 3 holds one program given a content root")
-    program = sec.split("' '<content root>'", 1)[0].rsplit("python3 -I -c '", 1)[1]
-    classes = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split("' '<content root>'", 1)[0].rsplit(INLINE_LEAD, 1)[1]
+    classes = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii() and "'" not in program, "the root form is ASCII, and one single-quoted program")
 
     def rel(v):  # the class test's rel-path, run from section 3's bytes: its exit
-        return subprocess.run([sys.executable, "-I", "-c", classes, "rel-path", v], capture_output=True,
+        return subprocess.run([sys.executable, *INLINE_FLAGS, "-c", classes, "rel-path", v], capture_output=True,
                               stdin=subprocess.DEVNULL, timeout=60).returncode
     for value, want in ROOT_FORM_ROWS:
-        ran = subprocess.run([sys.executable, "-I", "-c", program, value], capture_output=True,
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         printed = (1, b"", b"") if want is None else (0, (want + "\n").encode(), b"")
         _eq((ran.returncode, ran.stdout, ran.stderr), printed, "the root form of %r" % value)
@@ -11501,14 +11545,14 @@ def case_export_omit(tmp):
 
 
 def _br_filter():
-    """backlog-run.md section 5 step 6's filter of a return from <top>: the text between its python3 -I -c ' and the
-    quote closing it, read from the reference's own bytes."""
+    """backlog-run.md section 5 step 6's filter of a return from <top>: the text between its INLINE_LEAD and the quote
+    closing it, read from the reference's own bytes."""
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 5. "):br.index("\n## 6. ")]
     tail = "' '<the return file>' '<the kept file>' '<repo_path>' '<root>' \u2026"
     _eq(sec.count(tail), 1, "section 5 holds one program given the return file, the kept file, repo_path and roots")
-    program = sec.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+    program = sec.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
     _true(program.isascii() and "'" not in program, "the filter is ASCII, and one single-quoted program")
     return program
 
@@ -11537,7 +11581,7 @@ def case_top_return_filtered(tmp):
         json.dump(ret, fh)
 
     def run(*files):
-        r = subprocess.run([sys.executable, "-I", "-c", prog, *files, rp, "./docs/", "data/nav.yml"],
+        r = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, *files, rp, "./docs/", "data/nav.yml"],
                            capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         return r.returncode, r.stdout.decode("utf-8", "replace")
     code, out = run(src, kept)
@@ -12892,9 +12936,9 @@ def case_slot_comment_pinned(tmp):
         dv = fh.read()
     _eq(dv.count(literal), 1, "docs-verify's slot program holds the opening's literal, once")
     at = dv.index(literal)
-    start, end = dv.rfind("python3 -I -c '", 0, at), dv.find("'", at)
-    _true(start != -1 and "'" not in dv[start + len("python3 -I -c '"):at] and end != -1,
-          "the literal stands inside a python3 -I -c program")
+    start, end = dv.rfind(INLINE_LEAD, 0, at), dv.find("'", at)
+    _true(start != -1 and "'" not in dv[start + len(INLINE_LEAD):at] and end != -1,
+          "the literal stands inside a python3 -I -X utf8 -c program")
     _true(dv[at:end].startswith(literal + " + sys.argv[2] + \" -->\""), "the program builds the whole line from it")
     # The program, run from docs-verify.md's own bytes: a line matches where it is the comment once the spaces, tabs
     # and CR around it are set aside -- a slot inside a list item is indented -- and exactly one line must match; the
@@ -12921,7 +12965,7 @@ def case_slot_comment_pinned(tmp):
     # parenthesis, its caption kept; <main/x.png> on the line after a lone [l]: is its destination, no HTML block
     # start; and a fence-like line indented five columns there is its destination too. And Commit F's check: a ) in
     # a quoted title of such an image does not close it, and a quote never closed leaves its markup at ![alt].
-    program = dv[start + len("python3 -I -c '"):end]
+    program = dv[start + len(INLINE_LEAD):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
     os.makedirs(os.path.join(top, "assets"))
@@ -12976,7 +13020,7 @@ def case_slot_comment_pinned(tmp):
     for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
                  "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z9", "za", "zb", "zc", "zd",
                  "ze", "zf", "zg", "zh", "zi"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, page, slot, top, "docs/slots.md", "docs"],
                              capture_output=True, timeout=30)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
     def rep(line, markup, ref, last=None, definition=None):
@@ -14559,7 +14603,7 @@ def case_blank_text_copies_pinned(tmp):
     an agent's text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the
     roles, environment and capture-line tests, the notes forms, and backlog-run.md section 14's settle -- defines
     blank_text by one line, BLANK_TEXT_DEF, stripped of its indent: three in docs-verify.md, ten in docs-capture.md and
-    one in backlog-run.md, each its program's own, inside a python3 -I -c program, each program importing
+    one in backlog-run.md, each its program's own, inside a python3 -I -X utf8 -c program, each program importing
     unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF, U+00AD, U+202E, U+E0001, an empty
     text, and text among them. So no copy drifts from the rule."""
     for path, want in ((DV_PATH, 3), (DC_PATH, 10), (BR_PATH, 1)):
@@ -14568,12 +14612,12 @@ def case_blank_text_copies_pinned(tmp):
         lines = [ln.strip() for ln in text.split("\n")]
         _eq(lines.count(BLANK_TEXT_DEF), want, "%s defines blank_text %d times" % (os.path.basename(path), want))
         _eq(text.count("def blank_text("), want, "%s: no other definition" % os.path.basename(path))
-        lead, pos = "python3 -I -c '", 0
+        lead, pos = INLINE_LEAD, 0
         for _ in range(want):
             at = text.index(BLANK_TEXT_DEF, pos)
             start = text.rfind(lead, 0, at)
             program = text[start + len(lead):text.index("'", at)]
-            _true("'" not in text[start + len(lead):at], "blank_text stands inside a python3 -I -c program")
+            _true("'" not in text[start + len(lead):at], "blank_text stands inside a python3 -I -X utf8 -c program")
             _true(re.search(r"^\s*import [a-z, ]*\bunicodedata\b", program, re.M) is not None,
                   "its program imports unicodedata")
             pos = at + 1
@@ -15905,10 +15949,10 @@ def case_capture_image_path_pinned(tmp):
     _eq(dc.count(IMAGE_PATH_RE.pattern), 1, "docs-capture.md holds IMAGE_PATH's pattern once")
     _eq(dc.count(literal), 1, "as one raw Python literal")
     at = dc.index(literal)
-    start, end = dc.rfind("python3 -I -c '", 0, at), dc.find("'", at)
-    _true(start != -1 and "'" not in dc[start + len("python3 -I -c '"):at] and end != -1,
-          "the literal stands inside a python3 -I -c program")
-    program = dc[start + len("python3 -I -c '"):end]
+    start, end = dc.rfind(INLINE_LEAD, 0, at), dc.find("'", at)
+    _true(start != -1 and "'" not in dc[start + len(INLINE_LEAD):at] and end != -1,
+          "the literal stands inside a python3 -I -X utf8 -c program")
+    program = dc[start + len(INLINE_LEAD):end]
     long_path = "a/" * 2100 + "x.png"
     _true(IMAGE_PATH_RE.fullmatch(long_path) is not None and len(long_path.encode("utf-8")) > IMAGE_PATH_CAP,
           "the long path is in the pattern and over the cap, so the cap alone refuses it")
@@ -15917,13 +15961,13 @@ def case_capture_image_path_pinned(tmp):
         if path != long_path:
             _eq(IMAGE_PATH_RE.fullmatch(path) is not None, takes,
                 "walk-new's class and IMAGE_PATH_RE agree on %r" % path)
-        ran = subprocess.run([sys.executable, "-I", "-c", program, path], capture_output=True)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, path], capture_output=True)
         _eq((ran.returncode, ran.stdout.decode("utf-8", "replace")), (0, path + "\n") if takes else (1, "class\n"),
             "the pre-placement test on %r" % path[:40])
     # A path it makes plain -- an empty or a . segment set aside -- comes out in walk-new's class, never as given.
     for path, plain in (("docs//assets/U-1/step-1.png", "docs/assets/U-1/step-1.png"),
                         ("./internal/x.png", "internal/x.png")):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, path], capture_output=True)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, path], capture_output=True)
         _eq((ran.returncode, ran.stdout.decode("utf-8", "replace")), (0, plain + "\n"), "made plain: %r" % path)
         _eq(_image_class(plain), "path", "and in walk-new's class")
 
@@ -15936,13 +15980,13 @@ SHOTS = ["01-form.png", "02-item.png"]
 
 
 def _image_program():
-    """backlog-run.md section 11's image program: the text between its python3 -I -c ' and the quote closing it, read
+    """backlog-run.md section 11's image program: the text between its INLINE_LEAD and the quote closing it, read
     from the reference's own bytes, as case_slot_comment_pinned reads docs-verify.md's slot program, so every save
     case runs the program the reference gives its commands, never a copy; it holds save's temporary name once."""
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 11. Images\n"):br.index("\n## 12. ")]
-    lead = "python3 -I -c '"
+    lead = INLINE_LEAD
     start = sec.index(lead, sec.index("**The image program**")) + len(lead)
     program = sec[start:sec.index("'", start)]
     _eq(program.count('"' + SAVE_TMP + '"'), 1, "the image program holds save's temporary name once")
@@ -15972,7 +16016,7 @@ def _save_fixture(tmp, data=b"01. Open the order form.\n02. Add an item.\n"):
 def _save(folder, draft, devino, digest):
     """save, run from backlog-run.md's bytes as its command runs it, each value one argument: (exit, stdout,
     stderr)."""
-    ran = subprocess.run([sys.executable, "-I", "-c", _image_program(), "save", folder, draft, devino, digest],
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _image_program(), "save", folder, draft, devino, digest],
                          capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
     return ran.returncode, ran.stdout.decode("utf-8", "replace"), ran.stderr.decode("utf-8", "replace")
 
@@ -16276,22 +16320,23 @@ SNIFF = {"png": b"\x89PNG\r\n\x1a\n", "jpeg": b"\xff\xd8\xff\xe0", "gif87a": b"G
 
 def _dc_program(anchor):
     """docs-capture.md's program holding `anchor`, a line of it that stands once in the file: the text between the
-    python3 -I -c ' before it and the quote closing it, read from the command's own bytes, as
+    INLINE_LEAD before it and the quote closing it, read from the command's own bytes, as
     case_capture_image_path_pinned reads its pre-placement test, so every notes-form case runs the program the
     command gives its run, never a copy."""
     with open(DC_PATH, encoding="utf-8") as fh:
         dc = fh.read()
     _eq(dc.count(anchor), 1, "docs-capture.md holds %r once" % anchor[:40])
-    at, lead = dc.index(anchor), "python3 -I -c '"
+    at, lead = dc.index(anchor), INLINE_LEAD
     start = dc.rfind(lead, 0, at)
-    _true(start != -1 and "'" not in dc[start + len(lead):at], "%r stands inside a python3 -I -c program" % anchor[:40])
+    _true(start != -1 and "'" not in dc[start + len(lead):at],
+          "%r stands inside a python3 -I -X utf8 -c program" % anchor[:40])
     return dc[start + len(lead):dc.index("'", at)]
 
 
 def _dc_run(anchor, *args):
     """The program `anchor` finds, run as the command runs it, each value one argument: (exit, the JSON it printed,
     or None where it printed nothing)."""
-    ran = subprocess.run([sys.executable, "-I", "-c", _dc_program(anchor), *args], capture_output=True,
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _dc_program(anchor), *args], capture_output=True,
                          stdin=subprocess.DEVNULL, timeout=120)
     out = ran.stdout.decode("utf-8", "replace")
     return ran.returncode, (json.loads(out) if out.strip() else None)
@@ -16549,21 +16594,21 @@ def _dc_return_test(walk, form, account, ref, held):
 
 
 def _br_settle():
-    """backlog-run.md section 14's program, the quotes settled: the text between its python3 -I -c ' and the quote
-    closing it, read from the reference's own bytes."""
+    """backlog-run.md section 14's program, the quotes settled: the text between its INLINE_LEAD and the quote closing
+    it, read from the reference's own bytes."""
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 14. "):]
     tail = "' '<the held file>' '<the copy it quotes>'"
     _eq(sec.count(tail), 1, "section 14 holds one program given a held file and the copy it quotes")
-    program = sec.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+    program = sec.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
     _true(program.isascii() and "'" not in program, "the settle is ASCII, and one single-quoted program")
     return program
 
 
 def _settle(held, copy):
     """The settle run as a command runs it, each value one argument: (exit, the JSON it printed or None)."""
-    ran = subprocess.run([sys.executable, "-I", "-c", _br_settle(), held, copy], capture_output=True,
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _br_settle(), held, copy], capture_output=True,
                          stdin=subprocess.DEVNULL, timeout=60)
     out = ran.stdout.decode("utf-8", "replace")
     return ran.returncode, (json.loads(out) if out.strip() else None)
@@ -16574,7 +16619,7 @@ def _dv_program(tail):
     with open(DV_PATH, encoding="utf-8") as fh:
         dv = fh.read()
     _eq(dv.count(tail), 1, "docs-verify.md holds %r once" % tail[:40])
-    return dv.split(tail, 1)[0].rsplit("python3 -I -c '", 1)[1]
+    return dv.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
 
 
 SETTLE_PAGE = ("---\ntitle: Policies\n---\nAlpha beta gamma.\nRepeat me here.\nSomething else.\nRepeat me here.\n"
@@ -16608,7 +16653,7 @@ def case_quotes_settled(tmp):
             return json.load(fh)
 
     def claim_test_on():
-        ran = subprocess.run([sys.executable, "-I", "-c", claim_test, held, page], capture_output=True,
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", claim_test, held, page], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         return ran.returncode, json.loads(ran.stdout)
     rows = [[5, "Alpha beta"], [7, "Repeat me here"], [10, "Twice there"], [11, "Use of policies which"],
@@ -16640,7 +16685,7 @@ def case_quotes_settled(tmp):
     return_test = _dv_program("' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing'")
 
     def return_test_on():
-        ran = subprocess.run([sys.executable, "-I", "-c", return_test, held, "", "", "", page, "", ""],
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", return_test, held, "", "", "", page, "", ""],
                              capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         return ran.returncode, json.loads(ran.stdout)
     put(walk)
@@ -19675,11 +19720,11 @@ def case_release_drafts_heading_class(tmp):
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
     _eq(sec.count("\n- `VERSION` `^" + VERSION_RE.pattern + "$`"), 1, "section 3's VERSION bullet")
     _eq(sec.count('"version": r"' + VERSION_RE.pattern + '"'), 1, "the class program's version entry")
-    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
     for value in ("1.24.0", "v2", "2026.12", "2.0.0-rc.1", "1+build.5", "Unreleased", "9" * 64, "9" * 65,
                   "1.24.0 — 2026-12-01", "-1", "1.0 ", "Release 1.2", "١.٢", ".1", "1/2"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, "version", value], capture_output=True,
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "version", value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if VERSION_RE.fullmatch(value) else 1, "the class program on %r" % value)
 
@@ -20480,7 +20525,7 @@ def case_release_drafts_argv_utf8(tmp):
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
-    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
     mod = ast.parse(program).body
     chains = [n for n in mod if isinstance(n, ast.If)]
@@ -20591,8 +20636,8 @@ def case_release_drafts_argv_utf8(tmp):
                   "./" + RD_A, RD_A + "/", "specs/PRD-1/release-notes.md", "specifications/PRD-1/Release-notes.md",
                   "specifications/PRD-1/release-notes.md.bak", RD_A + "\n", " " + RD_A,
                   "specifications/a\\b/release-notes.md", "specifications/PRD-1/\uff52elease-notes.md"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, "release-artifact-path", value], capture_output=True,
-                             stdin=subprocess.DEVNULL, timeout=60)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "release-artifact-path", value],
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if _release_path(value) else 1, "the class program's release form on %r" % value)
 
 
@@ -20710,9 +20755,10 @@ def _br_marker_test(page, visibility):
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     block = br[br.index("### 10.2 The test"):br.index("\n## 11. ")].split("```bash\n", 1)[1].split("\n```", 1)[0]
-    prog = block[len("python3 -I -c '"):block.index("' '<plugin root>")]
-    return subprocess.run([sys.executable, "-I", "-c", prog, EC_PATH, page, visibility], stdin=subprocess.DEVNULL,
-                          capture_output=True).returncode
+    _true(block.startswith(INLINE_LEAD), "section 10.2's test opens with INLINE_LEAD")
+    prog = block[len(INLINE_LEAD):block.index("' '<plugin root>")]
+    return subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, EC_PATH, page, visibility],
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode
 
 
 def case_release_page_frontmatter(tmp):
@@ -21109,6 +21155,89 @@ def case_release_page_argv_utf8(tmp):
     _eq((_IO["reads"], _IO["writes"], _rp_tree(top)), (0, 0, before), "not a top level: nothing read or written")
 
 
+def case_inline_programs_utf8(tmp):
+    """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents and skills runs in UTF-8
+    mode -- each python3, or python, there followed by a flag opens python3 and INLINE_FLAGS, whole: a program's
+    lead, INLINE_LEAD or its here-document form, python3 -I -X utf8 -, or the lead named in prose -- so it decodes
+    its arguments as UTF-8 whatever the locale, as it reads its files; those files hold at least one program so led,
+    so the case is never vacuous. And this script finds no program by a lead without -X utf8, and runs none without
+    it: each case finds one by INLINE_LEAD and runs it with INLINE_FLAGS, as its command does."""
+    lead = "python3 " + " ".join(INLINE_FLAGS)
+    plugin = os.path.join(HERE, os.pardir)
+    found, outside = 0, []
+    for sub in ("commands", "references", "agents", "skills"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(plugin, sub)):
+            dirnames.sort()
+            for name in sorted(filenames):
+                path = os.path.join(dirpath, name)
+                with open(path, encoding="utf-8") as fh:
+                    text = fh.read()
+                for m in re.finditer(r"\bpython3?[ \t]+-", text):
+                    at, end = m.start(), m.start() + len(lead)
+                    if not text.startswith(lead, at) or re.match(r"[^\s`]", text[end:end + 1]):
+                        outside.append("%s:%d" % (os.path.relpath(path, plugin), text.count("\n", 0, at) + 1))
+                    elif text.startswith(" -c '", end) or text.startswith(" - ", end):
+                        found += 1
+    _eq(outside, [], "each program opens %s" % lead)
+    _true(found > 0, "the commands, references, agents and skills hold an inline program")
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        own = fh.read()
+    for old in ("python3 -I" + " -c '", '"-I", ' + '"-c"'):
+        _eq(own.count(old), 0, "this script finds or runs a program by %r" % old)
+
+
+def case_utf8_restart(tmp):
+    """ARGV-LOCALE: started as its commands start it, with no -X utf8, under a codec that is not UTF-8, the script
+    starts itself again in UTF-8 mode before main. _utf8_restart_argv gives the interpreter, -X utf8, then every word
+    after the interpreter, each as the bytes it came in; and None where UTF-8 mode is on, where the file system
+    encoding is UTF-8 in any spelling, where -X utf8 was given in any form, off POSIX, with no interpreter, under an
+    unknown codec, or where orig_argv does not end in the script's argv. And, run as a command runs it under the C
+    locale with its coercion and UTF-8 mode off, export --omit docs/café, the omit handed as its UTF-8 bytes, leaves
+    that folder out; where that environment gives an ASCII codec -- the probe says which -- the same run given
+    -X utf8=0, which the script keeps, refuses that --omit as not UTF-8: so the start is what decodes it, and it
+    starts once, the run ending within its timeout."""
+    exe, script = sys.executable, os.path.abspath(__file__)
+    argv = [script, "export", "--omit", "docs/café"]
+    orig = [exe, "-I", "-B"] + argv
+    want = [os.fsencode(exe), b"-X", b"utf8", b"-I", b"-B"] + [os.fsencode(a) for a in argv]
+    _eq(_utf8_restart_argv(argv, orig, exe, 0, {}, "iso8859-15", "posix"), want, "started again under ISO-8859-15")
+    _eq(_utf8_restart_argv(argv, orig, exe, 0, {}, "ascii", "posix"), want, "and under ASCII")
+    for what, args in (("UTF-8 mode on", (argv, orig, exe, 1, {}, "ascii", "posix")),
+                       ("a UTF-8 file system encoding", (argv, orig, exe, 0, {}, "UTF8", "posix")),
+                       ("-X utf8 given", (argv, orig, exe, 0, {"utf8": True}, "ascii", "posix")),
+                       ("-X utf8=0 given", (argv, orig, exe, 0, {"utf8": "0"}, "ascii", "posix")),
+                       ("off POSIX", (argv, orig, exe, 0, {}, "ascii", "nt")),
+                       ("no interpreter", (argv, orig, "", 0, {}, "ascii", "posix")),
+                       ("no orig_argv", (argv, None, exe, 0, {}, "ascii", "posix")),
+                       ("orig_argv shorter than argv", (argv, [exe, "-c", "x"], exe, 0, {}, "ascii", "posix")),
+                       ("orig_argv not ending in argv", (argv, [exe, "other.py"] + argv[1:], exe, 0, {}, "ascii",
+                                                         "posix")),
+                       ("an unknown codec", (argv, orig, exe, 0, {}, "no-such-codec", "posix"))):
+        _eq(_utf8_restart_argv(*args), None, what)
+    top, oid = _src(tmp, {"docs/café/page.md": b"# p\n", "src/x.py": b"x = 1\n"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
+    env.update({"LC_ALL": "C", "LANG": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"})
+    probe = subprocess.run([exe, "-c", "import sys; print(sys.flags.utf8_mode, sys.getfilesystemencoding())"],
+                           env=env, capture_output=True, stdin=subprocess.DEVNULL, timeout=60).stdout.split()
+    _true(len(probe) == 2, "the probe names UTF-8 mode and the file system encoding")
+    needs = probe[0] == b"0" and codecs.lookup(probe[1].decode("ascii")).name != "utf-8"
+    _true(not needs or codecs.lookup(probe[1].decode("ascii")).name == "ascii", "the C locale's codec is ASCII")
+    for k, flags in enumerate(([], ["-X", "utf8=0"])):
+        d = os.path.join(tmp, "x%d" % k)
+        os.mkdir(d)
+        ran = subprocess.run([exe, *flags, script, "export", "--repo", top, "--commit", oid, "--out",
+                              os.path.join(d, "out"), "--manifest", os.path.join(d, "out.files"), "--whole",
+                              "--omit", "docs/café"], env=env, capture_output=True, stdin=subprocess.DEVNULL,
+                             timeout=120)
+        if not flags or not needs:
+            _eq((ran.returncode, ran.stderr), (0, b""), "export, started %s" % (flags or "as a command starts it"))
+            obj = json.loads(ran.stdout.decode("utf-8"))
+            _eq((obj["files"], obj["omitted"]), (1, {"docs/café": 1}), "docs/café left out, read as UTF-8")
+        else:
+            _eq((ran.returncode, ran.stdout), (2, b""), "given -X utf8=0 under ASCII, the --omit refused")
+            _true(WHY_OMIT in ran.stderr.decode("utf-8", "replace"), "as not UTF-8")
+
+
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
@@ -21220,7 +21349,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
-         case_release_page_yaml_quoting, case_release_page_argv_utf8)
+         case_release_page_yaml_quoting, case_release_page_argv_utf8, case_inline_programs_utf8,
+         case_utf8_restart)
 
 
 def selftest():
@@ -21257,6 +21387,13 @@ def selftest():
 
 
 if __name__ == "__main__":
+    restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
+                                 getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
+    if restart is not None:
+        try:
+            os.execv(restart[0], restart)
+        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
+            pass
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main(sys.argv[1:]))

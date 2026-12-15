@@ -92,7 +92,7 @@ handoff's `docs_repo_path` and, where it is set, its `screenshot_staging_dir`, i
 `command` because the Bash tool's shell carries the user's aliases and shell functions — then run:
 
 ```bash
-python3 -I - "<the path mktemp printed>/copies.json" <<'EOF'
+python3 -I -X utf8 - "<the path mktemp printed>/copies.json" <<'EOF'
 import json, os, shutil, stat, sys
 EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 def kind(name):  # the image extension, lowercased, jpeg read as jpg; None where it is none of EXT

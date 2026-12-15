@@ -134,7 +134,7 @@ On the §2 powerful chain (`planning_model`), turn the detection report into a d
 **The image layout.** Where the pages already keep their images decides `images.root`, and no agent judges it: once the synthesis is held, run this program. It reads the repository's last commit and nothing else — `git ls-tree` and `git cat-file` at `HEAD`, never the working tree, so an image or a page nobody has committed counts for nothing — and writes nothing. Give it `<repo-root>`, then each content root the draft records in `spaces[].content_root` — on a refresh, each the existing profile records as well — every argument single-quoted, each `'` in it written `'\''`:
 
 ```bash
-python3 -I - '<repo-root>' '<content root>'… <<'EOF'
+python3 -I -X utf8 - '<repo-root>' '<content root>'… <<'EOF'
 import json, posixpath, re, subprocess, sys
 from urllib.parse import unquote
 EXT = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")  # the images program's extensions

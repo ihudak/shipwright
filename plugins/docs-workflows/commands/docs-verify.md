@@ -113,7 +113,7 @@ A stop then takes §6.4 for a unit in hand — none at the `prepare` commit's ho
 10. **Units an earlier run did not commit.** Read the directory's entries:
 
     ```bash
-    python3 -I -c 'import json, os, re, sys; d = sys.argv[1]; n = sorted(os.listdir(d)) if os.path.isdir(d) and not os.path.islink(d) else []; ok = [x for x in n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}(-[0-9]+)?", x, re.ASCII)]; print(json.dumps({"named": ok, "more": len(n) - len(ok)}))' '<top>/.dev-workflows/unfinished'
+    python3 -I -X utf8 -c 'import json, os, re, sys; d = sys.argv[1]; n = sorted(os.listdir(d)) if os.path.isdir(d) and not os.path.islink(d) else []; ok = [x for x in n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}(-[0-9]+)?", x, re.ASCII)]; print(json.dumps({"named": ok, "more": len(n) - len(ok)}))' '<top>/.dev-workflows/unfinished'
     ```
 
     Where it names any, print one line, `<k>` being `more`:
@@ -164,7 +164,7 @@ model_routing:
    - `page_path` is set — not `null`, `~` or empty — and passes the page-path test for the unit's visibility; and the page is a regular file by `lstat`, no link, where this exits 0:
 
      ```bash
-     python3 -I -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<top>/<page path>'
+     python3 -I -X utf8 -c 'import os, stat, sys; sys.exit(0 if stat.S_ISREG(os.lstat(sys.argv[1]).st_mode) else 1)' '<top>/<page path>'
      ```
    - `backlog-run.md` §6's page-tag read lists the page among its candidates and reports it *equal* to the id. The page itself *unreadable*, or not *equal* — its frontmatter carries no `unit:` line or another id — refuses it here, with `DOCS_VERIFY_PAGE`. Another candidate *equal* or *unreadable*, a `git grep` exiting above 1, or `complaints` above 0, which reads as one: `DOCS_VERIFY_PAGE_TAGGED: <id> is <also carried by <each other page in PAGE_PATH whose unit: is <id>>[ and <k> more] | not settled: <k> page(s) carrying a unit: line could not be read[: <each in PAGE_PATH>] | not settled: git grep exited <n> | not settled: git could not read <the content root <its path> itself | <each path unreadable lists>[ and <unreadable_more> more] under the content root> — make <it readable | each readable, or move it out of the content root> | not settled: git reported <n> line(s) while searching, and neither the content root nor anything under it is unreadable — git's own configuration, such as an ignore file it could not read, is the cause; mend it> — one page per unit: remove the id from each page that is not this unit's, or run /docs-workflows:docs-audit --refresh, then run /docs-verify again.`
    - It is **tracked and clean**: `git -C '<top>' status --porcelain -z -- ':(literal)<page path>'` prints nothing, and `git -C '<top>' ls-files --error-unmatch -- ':(literal)<page path>'` exits 0. This is the command's own test, and §6.1 of the finish is unchanged by it.
@@ -363,7 +363,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    **The claim test** — given the held file and the page's copy — prints the positions of the claims that fail, and exits 0 only where `claims` holds at least one and none fails: `line` a whole number from 1 to the copy's line count, and `quote` not blank, holding no line feed, carriage return or NUL, and standing on that line, character for character:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, sys, unicodedata
        def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
        h = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -382,7 +382,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    **The source test** — given the held file and `<export root>` — prints, per entry of `sources`, the repository path its `file` maps to, or `null` where it fails, and exits 0 only where `sources` holds at least one and none fails. It runs only where the return holds a `code` source; readings that rest on ARDs alone have none to test:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, os, re, stat, sys
        X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
        h = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -456,7 +456,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    - **The claim test** (*The read* step 6), given the held file and `<walk dir>/page.md`: each coverage entry's `quote`, as settled, stands on its `line` of the page's copy, the page the composer read.
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, os, re, sys, unicodedata
        def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
        A, Y = ("navigate", "click", "type", "select", "wait"), ("null", "true", "false", "yes", "no", "on", "off", "y", "n")
@@ -575,7 +575,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
        print(json.dumps({"held": True, "covered": len(c) - len(un), "uncoverable": un, "appended": new, "unmapped": unmapped, "attestable": at, "not_attestable": na, "attestations_appended": anew}))' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing' '<the unit id, or nothing>' '<walk dir>/spec.json, or nothing' '<walk dir>/page.md' '<walk dir>/claims.json in extend, or nothing' '<walk dir>/attest.json, or nothing'
    ```
 
-   **The held file's digest.** Once both tests exit 0, `python3 -I -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' '<walk dir>/held.json'` prints the held file's SHA-256 in lowercase hexadecimal: keep it as `<held sha>`, as the run keeps the page's copy's blob, for Phase 10 step 3's keep program, which reads the file only where it still holds the bytes that digest names, so that what the prune keeps rests on the file this step held. Anything but exit 0 printing one line of 64 lowercase hexadecimal digits makes the return unusable, as above.
+   **The held file's digest.** Once both tests exit 0, `python3 -I -X utf8 -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' '<walk dir>/held.json'` prints the held file's SHA-256 in lowercase hexadecimal: keep it as `<held sha>`, as the run keeps the page's copy's blob, for Phase 10 step 3's keep program, which reads the file only where it still holds the bytes that digest names, so that what the prune keeps rests on the file this step held. Anything but exit 0 printing one line of 64 lowercase hexadecimal digits makes the return unusable, as above.
 
    **Then show**, each value written as `backlog-run.md` §2 writes a free-text value read from data: the counts — claims covered, steps to append, attestation entries to append, claims no step expresses that are not attestable; in `compose`, the role the walkthrough will be walked as and each precondition it will hold, which the composer chose and `walk-new` writes; every step to append, by the number it will take, with its action, target and expect; each claim an attestation entry the walkthrough holds states, by its line, with its quote and the entry's number; every attestation entry to append, by the number it will take, with its claim's line, quote, class and why; each claim no step expresses that is not attestable, by its line, with its quote, its class and why; each line `unmapped` names, with its text as the copy gives it; and the composer's `notes`, where it gives any — a value it chose where the page left one open, or an existing step whose `expect` says otherwise than the page, among them. **Where any claim is `uncoverable` and not attestable** — no step of the five verbs can observe it, and its `class` is `other-role` or `precondition` — **or `unmapped` names a line**, nothing is written to the walkthrough, and the unit takes *The read*'s unresolved exit, its steps 1 to 4 as *The read* step 8 gives them: the backlog's copy, `edit --from drafted --status drafted --block claims-unresolved` and its exits, the nothing-to-record test over the backlog, and the `record` commit over `.dev-workflows/docs-backlog.yml` alone, its body's `Walkthrough:` line only where the unit names its walkthrough (Phase 10 step 4), the walkthrough, on which the walk never began, left as it stands. Its report lists each claim no step expresses, with its class and why, and each line `unmapped` names, and names the way out, each under its condition for the operator to judge, since a reason is data: for a claim only another role can observe, or one needing a precondition that cannot stand beside the walkthrough's others, or, for a new walkthrough, beside those proposed, edit the page so that no such claim remains, clear the token and run again — or verify the page by hand, as the documentation route's step 6 says; for one that needs a precondition a walkthrough being extended does not hold and can hold beside its others, add it to the walkthrough's `preconditions:`, commit, clear the token and run again; and for a marked line no coverage entry names, clear the token and run again, the composer dispatched anew — first moving the marker onto the line of the claim it marks, where it stands on another; a line that quotes the marker rather than marking a claim, in inline code or in a fence that does not close, no run of this command passes (Phase 6, *The marker program*), so verify such a page by hand. Then Phase 11.
 
@@ -640,7 +640,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    **Each answer is recorded at once**: write `<walk dir>/a<k>.json` with the Write tool, `<k>` counting the answer files from 1 — `{"outcome": "confirmed"}`, `{"outcome": "differs", "observed": "<what you saw>"}` or `{"outcome": "blocked", "note": "<why>"}` — with `"renamed": "<the name it has now>"` after `observed` where the rename question was answered *Yes*, and `"gone": true` after `note` where the gone question was — each text a JSON string with its `\`, `"` and control characters escaped — and run **the answer test** on it, given the file and `1` where the walk's check lists the step in `retargetable`, else `0` — or, for an attestation's answer (below), `a` — which holds it to what `walk-record` takes: it prints `ok` and exits 0; or `text`, and the text is asked for again, the question saying it must be one line of 1 to 2,000 characters holding something visible — more than whitespace and invisible format characters, such as a zero-width space; or `name`, and the name is asked for again, the question saying it must be one line of 1 to 500 characters holding something visible, and no `sha256:` digest, which `walk-retarget` refuses; or `file`, and the file is written again. **A text is blank** where every character is whitespace or a format character, Unicode category `Cf` — U+200B, U+2060, U+FEFF, U+00AD and the bidirectional controls among them — as `walk-record` holds one:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import json, re, sys, unicodedata
        def dup(p):
            d = {}
@@ -689,7 +689,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
    - **0 or more than 1, exit 1** — 0 for a slot whose comment the page lacks, and more for one whose comment is on more than one line, which leaves it ambiguous where the image goes; neither is asked about, each reported unfilled with its own reason.
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import html, json, os, re, stat, sys
        from urllib.parse import unquote
        t = open(sys.argv[1], "rb").read().decode("utf-8")
@@ -962,7 +962,7 @@ Once the re-check passed, one of three lists of steps runs: an engineering unit 
 **The writing agents' reach.** The first two tests are `backlog-run.md` §9's, made around each `doc-writer` and `doc-fixer` dispatch, the reach set the page alone. **The third, after every such dispatch, is the frontmatter program**, in place of `/docs-workflows:docs-write`'s test of a placement target, which this run has none of. It exits 0 only where the page is still a regular file and no link; its frontmatter block — from a first line `---` to the next line `---` or `...`, a leading byte-order mark set aside and blanks after either delimiter allowed — equals the page copy's, byte for byte, once each side's column-0 `evidence:` line, with every line after it until the next column-0 key — a column-0 `-` item continuing it — and its column-0 `review_by:` line are dropped; and, on an internal page, `<!-- docs-visibility: internal -->` is still the first non-blank line after it. So no `title`, `unit:`, `type`, `audience` or `visibility` changes, and no key is added. Exit 1 — a link, no regular file, a changed block or a moved marker — ends the unit, its files restored as §6.4 says, and no *Override* passes it; `<copy>` is the page's copy (*Copies*), `<visibility>` the entry's:
 
 ```bash
-python3 -I -c 'import os, re, sys
+python3 -I -X utf8 -c 'import os, re, sys
 def split(p):
     t = open(p, "rb").read()
     t = t[3:] if t.startswith(b"\xef\xbb\xbf") else t
@@ -984,7 +984,7 @@ sys.exit(0 if ok else 1)' '<copy>' '<top>/<page path>' '<visibility>'
 **The marker program** — this command's own, the one program that removes the page-level marker — is given `evidence-contract.md`, the page, the entry's visibility and a mode, `remove` or `check`. It reads the marker from that file's §3 by the phrase `backlog-run.md` §10's programs read it by, and the page's frontmatter block as the frontmatter program finds it. In the body after it, *fenced code* is the lines from an opening fence — three or more backticks or tildes, indented at most three spaces, a backtick fence's info string holding no backtick — to the closing fence of the same character and at least its length. A fence this program does not see close hides nothing — one in a list item whose closer sits deeper, one opened inside an HTML comment — so every occurrence inside it counts. Outside fenced code, every `[NEEDS CLARIFICATION:` on a line counts, inline code included, so a page that quotes the marker in inline code cannot be verified by this command, and fails closed. **`remove`** exits 0 having deleted the marker's line, and the line after it where that line is blank, only where the page's first non-blank body line — after `<!-- docs-visibility: internal -->` on an internal page — is the marker, byte for byte, and no other occurrence stands outside fenced code; it writes through a temporary file in the page's directory renamed over the page, keeping every other byte, the line endings and the file's mode, and reads the write back; otherwise it exits 1, writing nothing. **`check`** exits 0 where no occurrence stands outside fenced code, and 1 otherwise, writing nothing. **On exit 1, either mode prints the lines still marked**: the number of each line of the page holding an occurrence it counted — the page's first line, the frontmatter's opening `---`, being line 1 — save, in `remove`, the page-level marker's own where it stands first, space-separated on one line: numbers alone, so no class is needed to print them, and nothing where none is left:
 
 ```bash
-python3 -I -c 'import os, re, stat, sys, tempfile
+python3 -I -X utf8 -c 'import os, re, stat, sys, tempfile
 k = re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read())
 p, vis, mode = sys.argv[2], sys.argv[3], sys.argv[4]
 if k is None or mode not in ("remove", "check") or os.path.islink(p) or not os.path.isfile(p): sys.exit(1)
@@ -1164,7 +1164,7 @@ No navigation is regenerated: the page is not placed, and its `title` never chan
 3. **The walk's changes to its steps, and the prune** — a user unit's, where the move test's read (*The walk* step 8) lists any step in `renamed`, or any in `gone` that no `gone_kept` entry names, each a step the walk's answers changed, or any entry in `attestations` that the keep list does not name — a stale entry, one no coverage entry of *The walk* step 3's return names and the run did not append, which states no claim the run maps and is never asked (*The walk* step 5); otherwise none is made and Phase 10 step 4 follows. **The keep list** comes first, wherever that read lists any entry in `attestations`: the keep program below, given `<walk dir>/held.json`, the return test's held file, `<walk dir>/keep.json` and `<held sha>`, the held file's digest *The walk* step 3 kept, reads the held file once, refuses `changed` where the SHA-256 of the bytes it read is not `<held sha>`, parses those bytes alone, and writes to that new file, created exclusively and never through a symbolic link, as the return test writes its files, `{"keep": [<n>…]}` — the list's two parts: every entry a coverage entry of the return names by `attestation: <n>`, and every entry the run appended, *The walk* step 3's `attestations_appended`, which it computes from the same held file as the return test does — so that the prune never removes an entry its own run appended, answers and all, or one a claim of the page is mapped to. It prints that list as `keep`, and the second part's numbers as `appended`: `{"keep": [<n>…], "appended": [<n>…]}`. Anything but exit 0 with one JSON object in that shape — its exit 1, printing `{"kept": false, "why": "<word>"}`, `file` where the held file is unreadable or out of its form, `coverage` where a coverage entry names an attestation entry the walkthrough did not hold at Phase 4 or one another names, `write` where `keep.json` is not created and written, and `changed` where the held file no longer holds the bytes `<held sha>` names; any other exit, a signal or an uncaught error among them; or an exit 0 whose answer is not one JSON object in that shape, whatever its last line — or an `appended` that is not *The walk* step 3's `attestations_appended`, is a unit-level end, no verb run, the report's *Walk* line naming it:
 
    ```bash
-   python3 -I -c 'if 1:
+   python3 -I -X utf8 -c 'if 1:
        import hashlib, json, os, sys
        def dup(p):
            d = {}
