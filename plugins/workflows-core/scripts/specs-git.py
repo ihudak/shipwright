@@ -79,7 +79,8 @@ landing refused is kept as a held commit under refs/workflows/held/, listed in t
 --git-path workflows/held.json), which also journals every landing until its lift; --retry-held lands the held commits
 again, and --drop-held <sha7> drops one, its files left as they stand.
 
-tail runs one call of TAIL-G1's end-of-run tail, and loads all three modules, the tail module being specs_git_tail.py:
+tail runs one call of TAIL-G1's end-of-run tail, and loads the state and lines modules and the tail module,
+specs_git_tail.py (the handoff module, specs_git_handoff.py, only the phase-handoff subcommands load):
 <call> is one of its CALLS, run where its BUILT holds it; its input is one JSON object in UTF-8, read from --input's
 file or, for -, stdin, and {} where --input is not given. A call that records a member records its attempt, then its
 outcome, in the run's state record that --started names, and in no other: with no --started, no session id, or a stamp

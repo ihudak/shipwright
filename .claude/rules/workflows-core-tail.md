@@ -1,6 +1,7 @@
 ---
 paths:
   - "plugins/workflows-core/scripts/specs_git_tail.py"
+  - "plugins/workflows-core/scripts/specs_git_handoff.py"
   - "plugins/workflows-core/scripts/specs-git.py"
   - "scripts/selftests/specs_git_selftest.py"
 ---

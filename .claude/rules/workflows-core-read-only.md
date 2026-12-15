@@ -10,6 +10,7 @@ paths:
   - "plugins/workflows-core/scripts/specs_git_state.py"
   - "plugins/workflows-core/scripts/specs_git_lines.py"
   - "plugins/workflows-core/scripts/specs_git_tail.py"
+  - "plugins/workflows-core/scripts/specs_git_handoff.py"
   - "plugins/workflows-core/skills/specs-git/**"
   - "plugins/*/commands/*.md"
   - "plugins/*/references/**"
