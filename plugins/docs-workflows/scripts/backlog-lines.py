@@ -927,44 +927,45 @@ boolean, integer, float or date of YAML 1.1 or of YAML 1.2's core schema, such a
 refusing a few spellings of digits, _ and . that YAML reads as strings, such as 0_8 or 2026-1-5); --base against the
 branch class; --status, --from and --block against ^[a-z][a-z-]{0,31}$, less the words YAML reads as something other
 than a string (null, true, false, yes, no, on, off, y, n); --page-path against ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.md$ with
-no empty, . or .. segment; --repo, a directory, which moved and edit also hold to being a git work tree's top level, and
-export to the absolute-path class -- opening with /, and holding no control character, U+2028, U+2029 or bidirectional
-control -- and to being a clone's top level, as its paragraph says; --commit against ^[0-9a-f]{40}([0-9a-f]{24})?$;
---out and --manifest against the absolute-path class, each absent by lstat, in a parent that is a real directory by
-lstat, and not naming one entry -- one base name in one directory, however spelled; each --path against the
-relative-path class -- not empty, opening with neither / nor -, holding no .. segment and none of those characters --
-valid UTF-8 and at most 4,096 bytes. A walk verb's --id is in the unit-id class, walk-new's in --walkthrough's, since it
-writes the id plain; align's --id and --left-record in the unit-id class; --page in the page-path class, as --page-path,
-and at most 4,096 bytes; --blob and --was in the object-id class, as --commit; --at in the stamp-time class; --n,
---attestation and --after each a step number; walk-check's --claims in the absolute-path class, absent by lstat, in a
-parent that is a real directory by lstat; --answer, --from, --keep, --roles, --covers, --left and --right in the
-absolute-path class, the file each names a regular file by lstat, opened without following a link and never waited on,
-its content held as its verb's paragraph says -- walk-restore's --from refused, where it is not so, exit 3, copy, as its
-paragraph says. nav-test's and nav-added's --repo is held, as moved's and edit's is, to being a git work tree's top
-level; their --file is in the relative-path class with no empty or . segment, and so is --root, or it is .; --page in
-the page-path class, at most 4,096 bytes, and under --root; --row one of nav-test's seven rows; and nav-added's --copy
-in the absolute-path class, the file it names held as nav-added's paragraph says. release-drafts' --specs is in the
-absolute-path class, a directory, held to being a git work tree's top level, and --commit in the object-id class, naming
-a commit there (`git cat-file -e <oid>^{commit}`); each --path is read as UTF-8 whatever the locale's codec,
-os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where that holds a surrogate -- bytes that are
-not strict UTF-8 -- and held to backlog-run.md section 3's release-artifact-path class -- specifications, one folder or
-more, each opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ + - alone and no
-.., then release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so; --title is in the
-version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions being
-exit 2; and --out is held as export's. release-page's --repo is held, as nav-test's is, to being a git work tree's top
-level; each argument it writes into the page -- --version, --commit, each --path, --review-by and --today -- is read as
-UTF-8 whatever the locale's codec, as release-drafts' --path is, before any class test, and one that holds a surrogate
-refuses the run, exit 3, encoding, nothing read or run; then --id is in the unit-id class, --root and --page are held as
-nav-test's are, --version is in the version class, --commit in the object-id class, each --path in the
-release-artifact-path class, --review-by and --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the
-absolute-path class, --sha256 in ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it.
-id-class answers for its --id rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal
-and --order take no value; export takes --whole, a --path, or both; align takes --right and exactly one of --left and
---left-record, and --id with --left alone; a walk verb takes every flag its usage line names outside brackets, exactly
-one of two in parentheses, and the flags bracketed after --record only with it, --answer then required. A flag given
-twice (--id to moved, and --path to export, to release-drafts and to release-page, aside), or as --flag=value, refuses
-the run. <top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic link to
-either is refused, never followed, and the backlog is opened without following a link and never waited on.
+no empty segment and no segment that opens with ., . and .. among them; --repo, a directory, which moved and edit also
+hold to being a git work tree's top level, and export to the absolute-path class -- opening with /, and holding no
+control character, U+2028, U+2029 or bidirectional control -- and to being a clone's top level, as its paragraph says;
+--commit against ^[0-9a-f]{40}([0-9a-f]{24})?$; --out and --manifest against the absolute-path class, each absent by
+lstat, in a parent that is a real directory by lstat, and not naming one entry -- one base name in one directory,
+however spelled; each --path against the relative-path class -- not empty, opening with neither / nor -, holding no ..
+segment and none of those characters -- valid UTF-8 and at most 4,096 bytes. A walk verb's --id is in the unit-id class,
+walk-new's in --walkthrough's, since it writes the id plain; align's --id and --left-record in the unit-id class; --page
+in the page-path class, as --page-path, and at most 4,096 bytes; --blob and --was in the object-id class, as --commit;
+--at in the stamp-time class; --n, --attestation and --after each a step number; walk-check's --claims in the
+absolute-path class, absent by lstat, in a parent that is a real directory by lstat; --answer, --from, --keep, --roles,
+--covers, --left and --right in the absolute-path class, the file each names a regular file by lstat, opened without
+following a link and never waited on, its content held as its verb's paragraph says -- walk-restore's --from refused,
+where it is not so, exit 3, copy, as its paragraph says. nav-test's and nav-added's --repo is held, as moved's and
+edit's is, to being a git work tree's top level; their --file is in the relative-path class with no empty or . segment,
+and so is --root, or it is .; --page in the page-path class, at most 4,096 bytes, and under --root; --row one of
+nav-test's seven rows; and nav-added's --copy in the absolute-path class, the file it names held as nav-added's
+paragraph says. release-drafts' --specs is in the absolute-path class, a directory, held to being a git work tree's top
+level, and --commit in the object-id class, naming a commit there (`git cat-file -e <oid>^{commit}`); each --path is
+read as UTF-8 whatever the locale's codec, os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where
+that holds a surrogate -- bytes that are not strict UTF-8 -- and held to backlog-run.md section 3's
+release-artifact-path class -- specifications, one folder or more, each opening with a letter, a digit or _ and holding
+letters, digits, combining marks and . _ @ + - alone and no .., then release-notes.md -- and reaches git as that text's
+UTF-8 bytes, no other argument decoded so; --title is in the version class; --version-index is in ^[1-9][0-9]{0,8}$,
+given with --out and never with --title, one past versions being exit 2; and --out is held as export's. release-page's
+--repo is held, as nav-test's is, to being a git work tree's top level; each argument it writes into the page --
+--version, --commit, each --path, --review-by and --today -- is read as UTF-8 whatever the locale's codec, as
+release-drafts' --path is, before any class test, and one that holds a surrogate refuses the run, exit 3, encoding,
+nothing read or run; then --id is in the unit-id class, --root and --page are held as nav-test's are, --version is in
+the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
+--today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
+^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
+rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal and --order take no value;
+export takes --whole, a --path, or both; align takes --right and exactly one of --left and --left-record, and --id with
+--left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
+the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, and --path
+to export, to release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must
+be a real directory and the backlog a regular file, both by lstat: a symbolic link to either is refused, never followed,
+and the backlog is opened without following a link and never waited on.
 
 What it prints of the backlog, a walkthrough, a record, a ref, a worktree, a navigation file, a drafts file or an
 argument is line numbers, counts, fixed words, align's step indices, moved --records' booleans, and values that passed
@@ -8523,7 +8524,9 @@ def _walkthrough(s):
 
 
 def _page_path(s):
-    return PAGE_PATH_RE.fullmatch(s) is not None and all(seg not in ("", ".", "..") for seg in s.split("/"))
+    """backlog-run.md section 3's page-path class: PAGE_PATH_RE, with no empty segment and no segment that opens with
+    ., . and .. among them -- the class program's page-path, which --selftest holds to the same answers."""
+    return PAGE_PATH_RE.fullmatch(s) is not None and all(seg != "" and not seg.startswith(".") for seg in s.split("/"))
 
 
 def _stamp_page(s):
@@ -9797,6 +9800,49 @@ def case_edit_undo(tmp):
     _eq((code, err), (4, ""))
     _eq(_obj(out), {"undone": "hunk-outside", "first": 3, "last": 8, "changed": [6]})
     _eq(_get(top), dirty, "byte-equal to what it read")
+
+
+# HIDDEN-PAGE-PATH: the page-path class's answers, backlog-run.md section 3's class program and _page_path alike.
+PAGE_PATH_ROWS = (("docs/.github/x.md", False), ("docs/.vitepress/x.md", False), ("docs/guides/.draft.md", False),
+                  ("docs/.git/x.md", False), (".github/x.md", False), ("docs/./x.md", False), ("docs/../x.md", False),
+                  ("docs//x.md", False), ("docs/v1.2/x.md", True), ("docs/a.b/x.md", True), ("docs/_x.md", True),
+                  ("x.md", True), ("docs/guides/place-an-order.md", True))
+
+
+def case_page_path_hidden_segment(tmp):
+    """The page-path class refuses a segment that opens with . anywhere -- a folder a site generator, a host or git
+    may read as its own, docs/.github, docs/.vitepress or docs/.git, or a page named .draft.md -- as it refuses an
+    empty, . or .. segment, and admits a . inside a segment and a segment opening with _: backlog-run.md section 3's
+    class program, run from its own bytes, and _page_path give each of PAGE_PATH_ROWS its answer. So edit's
+    --page-path, walk-stamp's --page and nav-test's and release-page's --page each refuse such a path before anything
+    is read, and walk-check reads a stamp whose page is one out of its form, reason page."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
+    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    for value, want in PAGE_PATH_ROWS:
+        ran = subprocess.run([sys.executable, "-I", "-c", program, "page-path", value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        _eq(ran.returncode, 0 if want else 1, "the class program on %r" % value)
+        _eq(_page_path(value), want, "_page_path on %r" % value)
+    top = _repo(tmp, MINI)
+    example = _ec_example()
+    after = example.index("preconditions:\n")
+    for k, page in enumerate(v for v, ok in PAGE_PATH_ROWS if not ok and v.startswith("docs/.")):
+        for argv, why in ((["edit", "--repo", top, "--id", "U-001", "--status", "drafted", "--page-path", page],
+                           WHY_PAGE_PATH),
+                          (["walk-stamp", "--repo", top, "--id", "W-001", "--page", page, "--blob", OID_A, "--at",
+                            AT_1], WHY_PAGE),
+                          (["nav-test", "--repo", top, "--file", "SUMMARY.md", "--page", page, "--root", "docs",
+                            "--row", "summary"], WHY_NAV_PAGE),
+                          (_rp_argv(top, "U-001", page, "1.0", ("/nonexistent/body", "0" * 64)), WHY_NAV_PAGE)):
+            code, out, err = _call(argv)
+            _refused(code, out, err, why)
+            _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%s --page %s: nothing read, run or written"
+                % (argv[0], page))
+        stamp = "stamp:\n  page: %s\n  blob: %s\n  at: \"%s\"\n" % (page, OID_A, AT_1)
+        _eq(_wshape(tmp, example[:after] + stamp + example[after:], "stamp-%d" % k)["stamp"],
+            {"state": "out", "page": None, "blob": None, "reason": "page"}, "a stamp's page %s" % page)
 
 
 def case_bad_args(tmp):
@@ -20660,7 +20706,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_edit_changed_while_reading, case_edit_changed_after_write, case_edit_undo_blocked, case_edit_undo_failed,
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
          case_edit_noop,
-         case_edit_not_a_repository, case_edit_undo, case_bad_args,
+         case_edit_not_a_repository, case_edit_undo, case_bad_args, case_page_path_hidden_segment,
          case_own_moves_open_draft_branch, case_own_moves_real_move, case_own_moves_no_merge_base,
          case_own_moves_merge_base_unreadable, case_own_moves_unchanged_without_flag, case_own_moves_bad_args,
          case_base_merge_commit, case_base_squash_branch_deleted, case_base_own_draft_not_moved,
