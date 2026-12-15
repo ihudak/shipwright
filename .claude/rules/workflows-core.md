@@ -9,7 +9,7 @@ paths:
 
 Loaded when a file under `plugins/workflows-core/`, or any plugin's command or agent file, is read: the consumer sets of the core authorities below and the core agents' caller lines change when a command or agent in another plugin does. Repo-wide rules are in `CLAUDE.md`; evidence is in `docs/maintainers/rationale.md`.
 
-Split out for the 20,000-character budget, each with its own `paths:`, which `CLAUDE.md`'s rules table maps: `finding-triage` (`workflows-core-triage.md`), `bounded-run` and the copied-scripts rule (`workflows-core-bounded-run.md`), `run-folder` (`workflows-core-run-folder.md`), `model-routing/classification` (`workflows-core-model-routing.md`), `implementation-format` (`workflows-core-implementation-format.md`), the git authorities (`workflows-core-git.md`, continued by `workflows-core-git-2.md`, `workflows-core-read-only.md` and `workflows-core-handoff.md`), and the end-of-run tail split out of `workflows-core-git.md`, `workflows-core-tail.md` with `workflows-core-tail-calls.md`. `instruction-file-maintenance` binds hand edits to `CLAUDE.md` and is stated there, in § Editing discipline.
+Split out for the 20,000-character budget, each with its own `paths:`, which `CLAUDE.md`'s rules table maps: `finding-triage` (`workflows-core-triage.md`), `bounded-run` and the copied-scripts rule (`workflows-core-bounded-run.md`), `run-folder` (`workflows-core-run-folder.md`), `model-routing/classification` (`workflows-core-model-routing.md`), `implementation-format` (`workflows-core-implementation-format.md`), the git authorities (`workflows-core-git.md`, continued by `workflows-core-read-only.md` and `workflows-core-handoff.md`), and the end-of-run tail split out of `workflows-core-git.md`, `workflows-core-tail.md`. `instruction-file-maintenance` binds hand edits to `CLAUDE.md` and is stated there, in § Editing discipline.
 
 ## Plugin facts
 
@@ -39,7 +39,7 @@ The host installs `workflows-core` alongside any of the four family plugins that
 
 **`workflows-core:next-phase-offer`'s Dev lane, with its generated `dev` part, and `workflows-core:threat-model-format` §11's *Its readers* are three of the four statements of `/dev-workflows:conformance`'s routing rule for a threat the architect has answered already**, which change together; `.claude/rules/dev-workflows-conformance.md` (*An accepted rest, and a threat answered already*) holds the rule and names all four.
 
-**A reported code defect's fix is routed, never made in the session** — a `/dev-workflows:conformance` discrepancy or a `/security-workflows:scan` finding, during the run or after it: `/dev-workflows:fix`, as the *Next step* names it (`<KEY>` from its follow-up's repository, `/dev-workflows:implement` on a unit with no block; after a path run, its prompt lines). Authority: `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed*.
+**A reported code defect's fix is routed, never made in the session** — a `/dev-workflows:conformance` discrepancy or a `/security-workflows:scan` finding: who fixes it, when, and how the *Next step* names it are `workflows-core:next-phase-offer`'s *A reported code defect's fix is routed*.
 
 `plugins/workflows-core/references/question-budget.md` is the **single source of truth** for how the BRD route asks people questions — its opening names each part it owns — and for §13's plain-text block for the customer's prompt. `question-planner` and `answer-applier` follow it, reading it by path.
 
