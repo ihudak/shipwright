@@ -1646,5 +1646,21 @@
     "old": "    if notice is not None:",
     "new": "    if False:",
     "fails": "rom_c_misrooted_carried:"
+  },
+  {
+    "id": "rom_rom_d_remote_preferred",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return min(names, key=lambda name: (name not in remote, name)) if names else None",
+    "new": "    return min(names) if names else None",
+    "fails": "rom_d_remote_preferred:"
+  },
+  {
+    "id": "rom_rom_partial_clone_tree",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not partial:",
+    "new": "    if True:",
+    "fails": "rom_partial_clone_tree:"
   }
 ]

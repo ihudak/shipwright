@@ -61,8 +61,8 @@ _PLUGIN_REF = re.compile(r"refs/(?:remotes/origin|heads)/(.+)\Z", re.S)
 
 class _Unread(Exception):
     """A read of the gate that answered no question: git exited other than the primitive's two answers, as a diff does
-    on a blob a partial clone lacks and will not fetch (phase-handoff §3.6, *A partial clone*). Its text is git's
-    first line, redacted."""
+    on a blob a partial clone lacks and will not fetch, or a tree on the way to the path is one such a clone lacks
+    (phase-handoff §3.6, *A partial clone*). Its text is git's first line, redacted."""
 
 
 @contextlib.contextmanager
@@ -98,10 +98,41 @@ def _spec(path):
     return ":(literal)./" + path
 
 
-def _holds(host, root, ref, path):
+def _partial(host, root):
+    """Whether the repository at <root> is a partial clone, which fetches an object only when a read needs it:
+    extensions.partialClone set, or a remote's promisor or partialclonefilter key (§3.6)."""
+    r = host.sb.git(root, "config", "--get-regexp",
+                    r"^(extensions\.partialclone|remote\..*\.(promisor|partialclonefilter))$", check=False)
+    return r.returncode == 0 and bool(host.sb.text(r))
+
+
+def _holds(host, root, ref, path, partial=False):
     """Whether <ref> holds an entry at <path>: §3.2's on-default and branch-scan primitives, read with rev-parse, which
-    reads trees alone, so a partial clone answers as cat-file -e does where the blob is there (§3.6)."""
-    return host.sb.git(root, "rev-parse", "--verify", "--quiet", _obj(ref, path), check=False).returncode == 0
+    reads trees and no blob, so a clone that lacks the blob answers as cat-file -e does where it is there (§3.6). Where
+    that read finds none in a partial clone (<partial>), each tree on the way to the path is read, from <ref>'s commit
+    down -- the repository's top level first, so SPECS_PATH's own prefix too -- and a tree the clone lacks is _Unread,
+    git's line its cat-file -t's: a tree-filtered clone answers a path under a tree it lacks as absent, and the gate
+    would fall to row F, D or E on a path <ref> may hold."""
+    if host.sb.git(root, "rev-parse", "--verify", "--quiet", _obj(ref, path), check=False).returncode == 0:
+        return True
+    if not partial:
+        return False
+    sb = host.sb
+    dirs = (sb.text(sb.git(root, "rev-parse", "--show-prefix")) + path).split("/")[:-1]
+    commit = sb.git(root, "log", "-1", "--format=%T", ref, "--", check=False)
+    if commit.returncode != 0:
+        raise _Unread(host.first_line(commit, error=True))
+    tree = sb.text(commit)
+    for k in range(len(dirs) + 1):
+        if sb.git(root, "cat-file", "-e", tree, check=False).returncode != 0:
+            raise _Unread(host.first_line(sb.git(root, "cat-file", "-t", tree, check=False), error=True))
+        if k == len(dirs):
+            return False
+        r = sb.git(root, "rev-parse", "--verify", "--quiet", "%s:%s" % (ref, "/".join(dirs[:k + 1])), check=False)
+        if r.returncode != 0:
+            return False  # the tree above is here, and holds no such entry: absent
+        tree = sb.text(r)
+    return False
 
 
 def _listed(host, root, path, standard=False):
@@ -220,18 +251,21 @@ def _pr(host, root, branch):
     return (n, True) if isinstance(n, int) and not isinstance(n, bool) else (None, False)
 
 
-def _carrier(host, root, path):
-    """§3.2's plugin-branch scan: the bare name of the first plugin branch, by name, whose ref holds <path> -- the
-    remote-tracking ref and the local one each scanned, a name outside the safe class or the eleven prefixes skipped
-    (branch_key) -- or None."""
+def _carrier(host, root, path, partial=False):
+    """§3.2's plugin-branch scan: the bare name of the plugin branch whose ref holds <path> -- the remote-tracking ref
+    and the local one each scanned, a name outside the safe class or the eleven prefixes skipped (branch_key) -- the
+    remote ref preferred, so a branch a remote-tracking ref carries the path on comes before one only a local ref
+    does, then the first by name; or None."""
     refs = host.sb.text(host.sb.git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin",
                                     "refs/heads")).split("\n")
-    names = set()
+    names, remote = set(), set()
     for ref in refs:
         m = _PLUGIN_REF.match(ref)
-        if m and host.branch_key(m.group(1), [])["plugin_branch"] and _holds(host, root, ref, path):
+        if m and host.branch_key(m.group(1), [])["plugin_branch"] and _holds(host, root, ref, path, partial):
             names.add(m.group(1))
-    return min(names) if names else None
+            if ref.startswith("refs/remotes/origin/"):
+                remote.add(m.group(1))
+    return min(names, key=lambda name: (name not in remote, name)) if names else None
 
 
 def _call(host, root, command, path, prefixes, started, own_branch, ended, flag):
@@ -298,15 +332,16 @@ def _require_on_main(host, root, command, path, prefixes, started, own_branch, n
         notice = [rec["guard_block"]] if blocked and rec.get("guard_block") else []
         return done("I", finding, [path], shown=[finding] + notice)
     values = {"<path>": path, "<default>": default, "<default-ref>": ref, "<branch>": head}
+    if not ref or host.sb.git(root, "rev-parse", "--verify", "--quiet", ref, check=False).returncode != 0:
+        return done("G", lines.fill("rom.finding.g", values), [path])
     try:
-        if not ref or host.sb.git(root, "rev-parse", "--verify", "--quiet", ref, check=False).returncode != 0:
-            return done("G", lines.fill("rom.finding.g", values), [path])
-        if _holds(host, root, ref, path):
+        partial = _partial(host, root)
+        if _holds(host, root, ref, path, partial):
             return _on_ref(host, root, out, done, values, rec, prefixes, own_branch, no_repair, misrooted_notice,
                            ended, command, started, read_only, remote, d)
-    except _Unread as e:  # G: a read of the copy the gate compares failed (§3.6, *A partial clone*)
+        carrier = _carrier(host, root, path, partial)
+    except _Unread as e:  # G: a read failed in a partial clone -- a copy compared, or a tree on the way (§3.6)
         return done("G", lines.fill("rom.finding.g.unread", dict(values, **{"<git's first line>": str(e)})), [path])
-    carrier = _carrier(host, root, path)
     if carrier is None:  # F
         return done("F", on_main="absent")
     on = dict(values, **{"<branch>": carrier})

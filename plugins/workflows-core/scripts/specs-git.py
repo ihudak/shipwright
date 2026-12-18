@@ -6199,7 +6199,8 @@ class Parser(argparse.ArgumentParser):
 
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
-    ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, SPECS_PATH as set")
+    ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail and "
+                                    "require-on-main, SPECS_PATH as set, empty where it is unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
     sub = ap.add_subparsers(dest="cmd")

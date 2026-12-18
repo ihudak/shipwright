@@ -15441,6 +15441,19 @@ def selftest(groups=None):
             got = rom(env, "--prefix", "spec", path="specifications/PRD-ACME-1-x/EPIC-ACME-1-09-z/specification.md")
             check(is_row(got, "F", False, "absent") and got.get("print") == [] and got.get("branch") is None,
                   "rom_f: on no branch this plugin hands off: row F, absent (%r)" % got)
+            r, env = de_world("d-remote")
+            stacked = "design/ACME-1-01-x"  # local only, stacked on SPEC, and before it by name
+            r.git("switch", "-q", "-c", stacked, SPEC)
+            r.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/design.md", "# Design\n")
+            r.commit_all("ACME-1-01 design")
+            r.git("switch", "-q", "main")
+            gh = gh_dir("d-remote", 'for a in "$@"; do [ "$a" = %s ] && { printf \'[{"number": 8, "url": "u"}]\\n\'; '
+                                    'exit 0; }; done\nprintf \'[]\\n\'\n' % shlex.quote(SPEC))
+            got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+            check(is_row(got, "D", True, None) and got.get("branch") == SPEC and got.get("pr") == 8
+                  and got.get("print") == [fill("rom.finding.d", {"<path>": EPIC, "<branch>": SPEC, "<n>": 8})],
+                  "rom_d_remote_preferred: a pushed carrier with its pull request open and a local-only one first by "
+                  "name: the remote one, row D (%r)" % got)
 
         case("rom_de", de)
 
@@ -15506,6 +15519,30 @@ def selftest(groups=None):
                   and finding.endswith("), so it cannot be checked against main") and got.get("print") == [finding],
                   "rom_partial_clone: a partial clone lacking origin/main's blob: no fetch made, row G as §3.6 says "
                   "(%r, lacked %r)" % (got, before))
+            got = rom(dict(env, SPECS_PATH=pc), "--prefix", "spec",
+                      path="specifications/PRD-ACME-1-x/EPIC-ACME-1-09-z/specification.md")
+            check(is_row(got, "F", False, "absent"),
+                  "rom_partial_clone: a path no ref holds, every tree on the way there: row F (%r)" % got)
+            subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            tc = os.path.join(tmp, "rom-partial-tc")
+            subprocess.run(["git", "clone", "-q", "--filter=tree:0", "file://" + r.bare, tc], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            main_changes(r, "partial-tree-o", {PRD: REFINED + "Again.\n"})
+            subprocess.run(["git", "-C", tc, "fetch", "-q", "origin"], check=True, stderr=subprocess.DEVNULL)
+            top_tree = Repo(tc).git("log", "-1", "--format=%T", "origin/main", "--")
+
+            def tree_lacked():
+                return subprocess.run(["git", "-C", tc, "cat-file", "-e", top_tree], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")
+                                      ).returncode != 0
+            before = tree_lacked()
+            got = rom(dict(env, SPECS_PATH=tc), "--prefix", "spec")
+            finding = got.get("finding") or ""
+            check(before and tree_lacked() and is_row(got, "G", True, None)
+                  and finding.startswith("git could not read %s here (" % PRD)
+                  and finding.endswith("), so it cannot be checked against main"),
+                  "rom_partial_clone_tree: a tree-filtered clone lacking origin/main's tree: no fetch made, row G, "
+                  "never the absent its rev-parse reads (%r, lacked %r)" % (got, before))
             r, env = rworld("shallow")
             run_branch(r, prd=EDITED)
             r.git("push", "-q", "-u", "origin", SPEC)
