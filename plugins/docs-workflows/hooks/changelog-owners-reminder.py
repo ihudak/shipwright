@@ -24,6 +24,13 @@ with -, as ./-x does, matches nothing, as backlog-run.md section 3 refuses it. A
 holding a segment that opens with . -- .github/, .dev-workflows/, .vitepress/, a
 dot-file; below the root, under the built-in profile -- is no page, as that section's
 page-path class refuses one, so it matches no root either.
+
+The payload is read as bytes and decoded as UTF-8, never by the locale's codec, and
+changelog-owners-reminder.sh runs this script with python3 -I -X utf8 so that the file
+system encoding is UTF-8 too: a path holding a character outside ASCII is compared with
+the profile's roots, read as UTF-8, and opened by the bytes it names, whatever the
+locale -- on a Python older than 3.15, under a locale that is neither UTF-8 nor C or
+POSIX, the decoding alone would compare the right text and open the wrong file.
 """
 import sys
 import os
@@ -211,7 +218,7 @@ def _tracked_modified(path):
 
 def main():
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     except Exception:
         return
     path = (data.get("tool_input") or {}).get("file_path") or ""
