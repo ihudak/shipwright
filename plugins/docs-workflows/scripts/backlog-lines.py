@@ -1385,8 +1385,9 @@ EC_MARKER_PHRASE = "this page-level marker, character for character: "
 # program, and docs-verify.md's marker program and frontmatter program, match as page text.
 VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
-# a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
-# holds it to BF's table.
+# a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2), which also
+# takes the working branch's own discard of a capture the base holds, captured there and missing here, for the base's
+# capture, failing closed. --selftest holds it to BF's table.
 LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
 # BF section 3's one row back along LIFECYCLE, /docs-capture --discard's captured -> missing, as (from, to): where no
 # merge base can be read, a base holding a unit at `to` that the working backlog holds at `from` is presumed that move,
