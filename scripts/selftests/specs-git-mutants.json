@@ -1726,5 +1726,21 @@
     "old": "        listed = set(sb.nul_list(sb.git(root, \"ls-files\", \"--others\", \"--ignored\", \"--exclude-standard\", \"-z\", \"--\",",
     "new": "        listed = set(sb.nul_list(sb.git(root, \"ls-files\", \"--others\", \"--exclude-standard\", \"-z\", \"--\",",
     "fails": "ignored_cli: a hidden path and its rule"
+  },
+  {
+    "id": "rom_stop_ignored_cli_colon",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                   data=\"\".join(\"./\" + p + \"\\0\" for p in hidden).encode(\"utf-8\", \"surrogateescape\"))",
+    "new": "                   data=\"\".join(p + \"\\0\" for p in hidden).encode(\"utf-8\", \"surrogateescape\"))",
+    "fails": "ignored_cli: a colon-led name"
+  },
+  {
+    "id": "rom_stop_rom_ignored_gone_worktree",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if tree == ctx.root:",
+    "new": "            if True:",
+    "fails": "rom_ignored_none: row D's pull in a worktree git still lists"
   }
 ]

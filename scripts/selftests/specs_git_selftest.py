@@ -16819,6 +16819,22 @@ def selftest(groups=None):
                     say("rom_ignored_none: row D's pull in another worktree meets no copy here: an ignored copy "
                         "in this checkout is not warned of",
                         stop_ok(got, "D", lines.fill(PT["rom.finding.d"], v), items, v))
+            # a worktree git still lists (prunable) whose folder is gone: the read there fails, finds no copy, and the
+            # stop prints row D's form for that worktree, as it does where no copy stands -- never not run
+            r, env = rworld("ig-d-gone")
+            spec_branch(r, "ig-d-gone", epic_local=False)
+            wt = os.path.join(os.path.realpath(tmp), "rs-ig-d-gone-wt")
+            r.git("worktree", "add", "-q", wt, SPEC)
+            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            hide(r, "/" + EPIC)
+            shutil.rmtree(wt)
+            v = V(r, EPIC, SPEC, **{"<n>": 7, "<worktree>": wt})
+            got = d(env)
+            say("rom_ignored_none: row D's pull in a worktree git still lists whose folder is gone: no copy read there, "
+                "its stop printed with no ignored copy's line",
+                stop_ok(got, "D", lines.fill(PT["rom.finding.d"], v), [C("rom.stop.d.wt.pull"), S("rom.stop.d.settle"),
+                                                                       C("rom.stop.d.wt.push"), S("rom.stop.d.forge")],
+                        v))
 
             # E with no origin: the switch onto main and the merge over an ignored copy; on a read-only mount too
             r, env = rworld("ig-e")
@@ -16925,6 +16941,17 @@ def selftest(groups=None):
             check(all(one_not_run_line(b) and "usage:" in b["_err"] for b in bad),
                   "ignored_cli: no path, a path leaving SPECS_PATH, an absolute one: each a usage error (%r)"
                   % [b.get("_err") for b in bad])
+            # names opening with :, which check-ignore reads as pathspec magic unless handed ./<path> -- :foo.md as
+            # foo.md, :/n.md as n.md, :!b.md as an exclusion it refuses (exit 128) -- each hidden by a rule of its own
+            colon = {":foo.md": hide(r, "/:foo.md"), ":/n.md": hide(r, "/:/n.md"), ":!b.md": hide(r, "/:!b.md")}
+            r.write("foo.md", "not hidden\n")
+            for name in colon:
+                r.write(name, "hidden\n")
+            got = cli("--specs", r.path, "ignored", *["--path=" + n for n in colon], "--path=foo.md", env=env)
+            check(got.get("_rc") == 0 and got.get("ignored") == colon,
+                  "ignored_cli: a colon-led name is read as itself, never as pathspec magic: each with its own rule, "
+                  "the name its magic would read not listed (%r, want %r; err %r)"
+                  % (got.get("ignored"), colon, got.get("_err", "")[-200:]))
 
         case("ignored_cli", ignored_cli_rows)
 

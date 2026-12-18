@@ -150,9 +150,11 @@ def ignored(host, root, paths):
     is <root>: {path: "<source>:<line>:<pattern>"} for each of <paths> -- relative to <root>, each a file -- a copy of
     which stands there, untracked, and an ignore rule hides (ls-files --others --ignored --exclude-standard, each path a
     :(literal) pathspec), the rule check-ignore -v --no-index names for it, each path handed to it NUL-terminated on
-    stdin (--stdin -z), since it takes no :(literal) and reads a path as a name, never as a pattern. A path no rule
-    hides, a tracked one and an absent one are not keys. Both reads run with GIT_NO_LAZY_FETCH=1, as every read of a
-    gate does (§3.6); it reads and writes nothing else; a git failure is NotRun."""
+    stdin (--stdin -z) as ./<path>: check-ignore takes no :(literal), and reads a path opening with ./ as that name,
+    where it would read one opening with : as pathspec magic -- :foo.md as foo.md, :!b.md as an exclusion it refuses
+    (git 2.56.1, measured); it reads no path as a pattern. Its fourth field echoes the ./, which is taken off. A path no
+    rule hides, a tracked one and an absent one are not keys. Both reads run with GIT_NO_LAZY_FETCH=1, as every read of
+    a gate does (§3.6); it reads and writes nothing else; a git failure is NotRun."""
     sb = host.sb
     want = list(dict.fromkeys(p for p in paths if p))
     if not want:
@@ -164,11 +166,12 @@ def ignored(host, root, paths):
         if not hidden:
             return {}
         r = sb.git(root, "check-ignore", "-v", "-z", "--no-index", "--stdin", check=False,
-                   data="".join(p + "\0" for p in hidden).encode("utf-8", "surrogateescape"))
+                   data="".join("./" + p + "\0" for p in hidden).encode("utf-8", "surrogateescape"))
     if r.returncode not in (0, 1):
         raise host.not_run("git check-ignore: %s" % host.first_line(r, error=True))
     f = r.stdout.decode("utf-8", "surrogateescape").split("\0")
-    rules = {f[i + 3]: "%s:%s:%s" % (f[i], f[i + 1], f[i + 2]) for i in range(0, len(f) - 3, 4)}
+    rules = {f[i + 3][2:] if f[i + 3].startswith("./") else f[i + 3]: "%s:%s:%s" % (f[i], f[i + 1], f[i + 2])
+             for i in range(0, len(f) - 3, 4)}
     return {p: rules.get(p, "") for p in hidden}
 
 
@@ -572,11 +575,18 @@ def _others_open(ctx):
 
 def _hidden(ctx, tree=None):
     """The rule hiding a copy of the gated path in the checkout at <tree> -- SPECS_PATH's where None -- that stands
-    there untracked (ignored), else None; read once per tree."""
+    there untracked (ignored), else None; read once per tree. In another worktree a read that fails finds none: git
+    still lists a worktree whose folder is gone (prunable), and no copy stands in a folder that is not there, so the
+    stop prints its form with no ignored copy's line, where the read's failure would have stopped the gate."""
     tree = tree or ctx.root
     seen = ctx.__dict__.setdefault("hidden", {})
     if tree not in seen:
-        seen[tree] = ignored(ctx.host, tree, [ctx.path]).get(ctx.path)
+        try:
+            seen[tree] = ignored(ctx.host, tree, [ctx.path]).get(ctx.path)
+        except ctx.host.not_run:
+            if tree == ctx.root:
+                raise
+            seen[tree] = None
     return seen[tree]
 
 
