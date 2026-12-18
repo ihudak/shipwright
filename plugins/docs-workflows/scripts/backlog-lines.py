@@ -13,7 +13,7 @@ page, which puts its frontmatter and its markers before that body's bytes.
   backlog-lines.py edit  --repo <top> --id <id> --status <status> [--page-path <rel>] [--from <status>]
                          [--walkthrough <id>] [--block <token>]
   backlog-lines.py export --repo <clone> --commit <oid> --out <dir> --manifest <file> [--whole]
-                         [--path <rel> ...]
+                         [--path <rel> ...] [--omit <rel> ...]
   backlog-lines.py walk-check  --repo <top> --id <id> [--record [--roles <file>] [--covers <file>] | --claims <file>]
   backlog-lines.py walk-stamp  --repo <top> --id <id> --page <rel> --blob <oid> --at <stamp>
   backlog-lines.py walk-record --repo <top> --id <id> (--n <n> | --attestation <n>) --answer <file>
@@ -69,9 +69,13 @@ clone), or a merge base's backlog unreadable -- the lifecycle order tells: missi
 published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
 which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
 its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since no shipped command moves a unit back along it, only a hand edit: the base names it in presumed, never in moved.
-One whose status there is earlier, or, its status there being in the order, whose working status is outside it, is
-untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
+since no shipped command moves a unit back along it but one, and a hand edit the rest. A unit missing in the base's
+backlog and captured in the working one is presumed too, as that one command's move, /docs-capture --discard's
+captured to missing, which that table holds -- though without a merge base it reads alike with a capture the working
+branch made and the base never had, which the order cannot tell from it, and takes as the move, failing closed. The
+base names either in presumed, never in moved. One whose status there is otherwise earlier, or, its status there
+being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is
+a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -219,11 +223,15 @@ edit writes one unit's move. It refuses, exit 3, the file untouched: a backlog o
 entries hold; where --from is given, an entry whose status: is another -- tested before the refusals after it; where
 --page-path is given, an entry with no page_path: line, or a page_path already set to another path (null, ~ and an
 empty value are unset); where --walkthrough is given, an entry with no walkthrough: line, or a walkthrough already set
-to another id, unset as page_path is; where --block is given, an entry with no blocked_by: line, or a blocked_by
+to another id, unset as page_path is -- or, for --walkthrough null, the one spelling YAML reads as no string it takes,
+which clears the walkthrough instead, one holding a block or a value this reader cannot read as text; where --block is
+given, an entry with no blocked_by: line, or a blocked_by
 holding anything but [] or an empty value; and a backlog that changed while it read it. Where the unit already holds
 the values asked for, it writes nothing -- the file keeps its bytes and its mtime -- and prints an empty changed.
 Otherwise it replaces the status: value -- and the page_path value where --page-path is given and page_path is unset,
-the walkthrough value where --walkthrough is given and walkthrough is unset, and the blocked_by value, by [<token>],
+the walkthrough value where --walkthrough is given and walkthrough is unset -- or, for --walkthrough null, by null
+where walkthrough is set, the move /docs-capture --discard writes, captured to missing, an unset one left as it is --
+and the blocked_by value, by [<token>],
 where --block is given -- keeping each line's indent, key, trailing comment and line ending and every other byte;
 checks that the result reads back as that edit, in shape, each of those keys holding what was asked; and writes it
 atomically, a new file beside the backlog renamed over it. Immediately before the rename it reads the backlog again
@@ -250,8 +258,11 @@ prints <repo>'s resolved path. Every git call export makes takes that form. It r
 `cat-file -e <oid>^{commit}` fails. Before any git call it opens --out's parent and --manifest's, each a real directory,
 without following a link, and it makes both relative to those descriptors, so a parent swapped for a link meanwhile
 carries nothing elsewhere. It lists `ls-tree -r -z -l --full-tree <oid>`, each --path a pathspec `:(literal)<p>` where
---whole is absent -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2 -- and leaves
-out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
+--whole is absent -- a listing git does not give within 30 seconds, as on a very large tree, is exit 2. It leaves out
+first each path under an --omit, whatever its mode, counting it under each --omit it lies under and printing none: an
+--omit is compared by its segments, every empty and . segment dropped, as backlog-run.md section 5 step 6's filter
+compares a root -- so ./docs/ omits as docs does, docs-extra/x.py lies under no --omit docs, and a path equal to an
+--omit naming a file is under it. Then it leaves out, counting each and printing none: a symbolic link (link); a submodule (submodule); any other mode but 100644 and
 100755 (other); a name not strict UTF-8, holding an empty, . or .. segment, a segment .git in any case, a control
 character, U+2028, U+2029 or a bidirectional control, or above 4,096 bytes, or whose written path under --out reaches
 the file system's PATH_MAX, so that no reader could open it by its absolute path (name); and a blob above 1 MiB (large).
@@ -272,9 +283,11 @@ without following a link: for each file written, in tree order, its path as writ
 relative to --out and the second to the clone's top level, each followed by a NUL -- the two equal but for a renamed
 segment. It checks nothing out, fetches nothing, and leaves the clone's index and working tree alone. It prints
 {"files": <n>, "bytes": <n>, "skipped": {"link": <n>, "submodule": <n>, "other": <n>, "name": <n>, "large": <n>},
-"paths": {<p>: "exported"|"absent"|"skipped"}}: files and bytes those written; each --path exported where it, or a path
-under it, is in the manifest, absent where the listing holds neither, and skipped otherwise, a --path compared as git
-reads a pathspec (./, // and /./ collapsed, . the whole tree, a trailing / or /. a directory alone). On exit 3 it prints
+"paths": {<p>: "exported"|"absent"|"skipped"|"omitted"}}, and, where an --omit is given, "omitted": {<o>: <n>} after
+paths, each --omit as given with the number of the listing's paths it left out: files and bytes those written; each
+--path omitted where it lies under an --omit, compared as an --omit is, and otherwise exported where it, or a path under
+it, is in the manifest, absent where the listing holds neither, and skipped otherwise, a --path compared as git reads a
+pathspec (./, // and /./ collapsed, . the whole tree, a trailing / or /. a directory alone). On exit 3 it prints
 {"refused": "<why>", "files": <n>|null, "bytes": <n>|null}, <why> commit-absent, blob-absent, over-cap or timeout, the
 counts those of the files it would write, null for commit-absent and blob-absent.
 
@@ -607,7 +620,8 @@ the last pair, null where there is none; left and right each list's count. On ex
 "line": <n>|null, "reason": "<word>"|null}, as walk-new does.
 
 id-class tests --id, reading and running nothing, and prints {"unit_id": <bool>, "walkthrough": <bool>}: whether it is
-in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to.
+in the unit-id class, and in --walkthrough's class below, which edit takes and walk-new holds its --id and its unit to
+-- a walkthrough id, so null, which edit's --walkthrough also takes, to clear one, answers false.
 
 nav-test tests one file as a navigation file a drafted page's entry may be placed in, by the design's F4-D3 tests, in
 order, the first that fails named, writing nothing. --file is the file, --page the new page and --root the content root
@@ -927,44 +941,46 @@ boolean, integer, float or date of YAML 1.1 or of YAML 1.2's core schema, such a
 refusing a few spellings of digits, _ and . that YAML reads as strings, such as 0_8 or 2026-1-5); --base against the
 branch class; --status, --from and --block against ^[a-z][a-z-]{0,31}$, less the words YAML reads as something other
 than a string (null, true, false, yes, no, on, off, y, n); --page-path against ^[A-Za-z0-9_][A-Za-z0-9._/-]*\.md$ with
-no empty, . or .. segment; --repo, a directory, which moved and edit also hold to being a git work tree's top level, and
-export to the absolute-path class -- opening with /, and holding no control character, U+2028, U+2029 or bidirectional
-control -- and to being a clone's top level, as its paragraph says; --commit against ^[0-9a-f]{40}([0-9a-f]{24})?$;
---out and --manifest against the absolute-path class, each absent by lstat, in a parent that is a real directory by
-lstat, and not naming one entry -- one base name in one directory, however spelled; each --path against the
-relative-path class -- not empty, opening with neither / nor -, holding no .. segment and none of those characters --
-valid UTF-8 and at most 4,096 bytes. A walk verb's --id is in the unit-id class, walk-new's in --walkthrough's, since it
-writes the id plain; align's --id and --left-record in the unit-id class; --page in the page-path class, as --page-path,
-and at most 4,096 bytes; --blob and --was in the object-id class, as --commit; --at in the stamp-time class; --n,
---attestation and --after each a step number; walk-check's --claims in the absolute-path class, absent by lstat, in a
-parent that is a real directory by lstat; --answer, --from, --keep, --roles, --covers, --left and --right in the
-absolute-path class, the file each names a regular file by lstat, opened without following a link and never waited on,
-its content held as its verb's paragraph says -- walk-restore's --from refused, where it is not so, exit 3, copy, as its
-paragraph says. nav-test's and nav-added's --repo is held, as moved's and edit's is, to being a git work tree's top
-level; their --file is in the relative-path class with no empty or . segment, and so is --root, or it is .; --page in
-the page-path class, at most 4,096 bytes, and under --root; --row one of nav-test's seven rows; and nav-added's --copy
-in the absolute-path class, the file it names held as nav-added's paragraph says. release-drafts' --specs is in the
-absolute-path class, a directory, held to being a git work tree's top level, and --commit in the object-id class, naming
-a commit there (`git cat-file -e <oid>^{commit}`); each --path is read as UTF-8 whatever the locale's codec,
-os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where that holds a surrogate -- bytes that are
-not strict UTF-8 -- and held to backlog-run.md section 3's release-artifact-path class -- specifications, one folder or
-more, each opening with a letter, a digit or _ and holding letters, digits, combining marks and . _ @ + - alone and no
-.., then release-notes.md -- and reaches git as that text's UTF-8 bytes, no other argument decoded so; --title is in the
-version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions being
-exit 2; and --out is held as export's. release-page's --repo is held, as nav-test's is, to being a git work tree's top
-level; each argument it writes into the page -- --version, --commit, each --path, --review-by and --today -- is read as
-UTF-8 whatever the locale's codec, as release-drafts' --path is, before any class test, and one that holds a surrogate
-refuses the run, exit 3, encoding, nothing read or run; then --id is in the unit-id class, --root and --page are held as
-nav-test's are, --version is in the version class, --commit in the object-id class, each --path in the
-release-artifact-path class, --review-by and --today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the
-absolute-path class, --sha256 in ^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it.
-id-class answers for its --id rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal
-and --order take no value; export takes --whole, a --path, or both; align takes --right and exactly one of --left and
---left-record, and --id with --left alone; a walk verb takes every flag its usage line names outside brackets, exactly
-one of two in parentheses, and the flags bracketed after --record only with it, --answer then required. A flag given
-twice (--id to moved, and --path to export, to release-drafts and to release-page, aside), or as --flag=value, refuses
-the run. <top>/.dev-workflows must be a real directory and the backlog a regular file, both by lstat: a symbolic link to
-either is refused, never followed, and the backlog is opened without following a link and never waited on.
+no empty segment and no segment that opens with ., . and .. among them; --repo, a directory, which moved and edit also
+hold to being a git work tree's top level, and export to the absolute-path class -- opening with /, and holding no
+control character, U+2028, U+2029 or bidirectional control -- and to being a clone's top level, as its paragraph says;
+--commit against ^[0-9a-f]{40}([0-9a-f]{24})?$; --out and --manifest against the absolute-path class, each absent by
+lstat, in a parent that is a real directory by lstat, and not naming one entry -- one base name in one directory,
+however spelled; each --path against the relative-path class -- not empty, opening with neither / nor -, holding no ..
+segment and none of those characters -- valid UTF-8 and at most 4,096 bytes. A walk verb's --id is in the unit-id class,
+walk-new's in --walkthrough's, since it writes the id plain; align's --id and --left-record in the unit-id class; --page
+in the page-path class, as --page-path, and at most 4,096 bytes; --blob and --was in the object-id class, as --commit;
+--at in the stamp-time class; --n, --attestation and --after each a step number; walk-check's --claims in the
+absolute-path class, absent by lstat, in a parent that is a real directory by lstat; --answer, --from, --keep, --roles,
+--covers, --left and --right in the absolute-path class, the file each names a regular file by lstat, opened without
+following a link and never waited on, its content held as its verb's paragraph says -- walk-restore's --from refused,
+where it is not so, exit 3, copy, as its paragraph says. nav-test's and nav-added's --repo is held, as moved's and
+edit's is, to being a git work tree's top level; their --file is in the relative-path class with no empty or . segment,
+and so is --root, or it is .; --page in the page-path class, at most 4,096 bytes, and under --root; --row one of
+nav-test's seven rows; and nav-added's --copy in the absolute-path class, the file it names held as nav-added's
+paragraph says. release-drafts' --specs is in the absolute-path class, a directory, held to being a git work tree's top
+level, and --commit in the object-id class, naming a commit there (`git cat-file -e <oid>^{commit}`); each --path is
+read as UTF-8 whatever the locale's codec, os.fsencode(<the argument>).decode("utf-8", "surrogateescape"), refused where
+that holds a surrogate -- bytes that are not strict UTF-8 -- and held to backlog-run.md section 3's
+release-artifact-path class -- specifications, one folder or more, each opening with a letter, a digit or _ and holding
+letters, digits, combining marks and . _ @ + - alone and no .., then release-notes.md -- and reaches git as that text's
+UTF-8 bytes, no other argument decoded so by the script itself (each is decoded as UTF-8, below); --title is in the
+version class; --version-index is in ^[1-9][0-9]{0,8}$, given with --out and never with --title, one past versions
+being exit 2; and --out is held as export's. release-page's
+--repo is held, as nav-test's is, to being a git work tree's top level; each argument it writes into the page --
+--version, --commit, each --path, --review-by and --today -- is read as UTF-8 whatever the locale's codec, as
+release-drafts' --path is, before any class test, and one that holds a surrogate refuses the run, exit 3, encoding,
+nothing read or run; then --id is in the unit-id class, --root and --page are held as nav-test's are, --version is in
+the version class, --commit in the object-id class, each --path in the release-artifact-path class, --review-by and
+--today in ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ and a calendar date, --body in the absolute-path class, --sha256 in
+^[0-9a-f]{64}$, and --major in ^[0-9]{1,20}$, given with --order and never without it. id-class answers for its --id
+rather than refusing it. --own-moves, --records, --whole, --record, --prune, --internal and --order take no value;
+export takes --whole, a --path, or both, and any --omit beside them; align takes --right and exactly one of --left and --left-record, and --id with
+--left alone; a walk verb takes every flag its usage line names outside brackets, exactly one of two in parentheses, and
+the flags bracketed after --record only with it, --answer then required. A flag given twice (--id to moved, --path and --omit
+to export, and --path to release-drafts and to release-page, aside), or as --flag=value, refuses the run. <top>/.dev-workflows must
+be a real directory and the backlog a regular file, both by lstat: a symbolic link to either is refused, never followed,
+and the backlog is opened without following a link and never waited on.
 
 What it prints of the backlog, a walkthrough, a record, a ref, a worktree, a navigation file, a drafts file or an
 argument is line numbers, counts, fixed words, align's step indices, moved --records' booleans, and values that passed
@@ -1103,8 +1119,63 @@ written: it ends the unit, whatever stands at the page's path is taken as a crea
 6.4), and a directory it made on that path may stand. On exit 0 the caller holds the printed sha256, which its page test
 compares with the page's own, and names each of created_dirs in its report.
 
+It decodes every argument as UTF-8 whatever the locale, as it reads its files (ARGV-LOCALE). Python before 3.15
+decodes its arguments by the locale's codec unless its UTF-8 mode is on, and a caller runs this script as python3
+'<plugin root>/scripts/backlog-lines.py' <verb> ..., without -X utf8. So where UTF-8 mode is off and the file system
+encoding is not UTF-8 -- a locale that is neither UTF-8 nor C or POSIX -- it starts itself again in UTF-8 mode, under
+-X utf8, first thing, before the rest of the script runs, keeping every flag it ran with and handing on each argument
+as the bytes it came in (_utf8_restart_argv); the new process compiles the script again, since Python compiles a
+script whole before it runs a line of it. Under a UTF-8 locale it does not start again: its arguments are decoded as
+UTF-8 already, UTF-8 mode on or off. -X utf8 given in any form keeps it as it is, -X utf8=0 among them; PYTHONUTF8=0
+in the environment does not, since the command-line -X utf8 the start adds overrides it. release-drafts' and
+release-page's own decoding of their arguments stays, and holds those wherever it is not started again, as under
+-X utf8=0. --selftest calls main in this process and starts nothing again.
+
 Python standard library only.
 """
+
+import codecs
+import os
+import sys
+
+
+def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
+    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
+
+    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the commands run
+    this script as python3 '<plugin root>/scripts/backlog-lines.py' <verb> ..., with no -X utf8: under a locale that is
+    neither UTF-8 nor C or POSIX, a non-ASCII path given as an argument and the same path read as UTF-8 from a file or
+    from git are two strings, so that an --omit of a content root whose name is not ASCII leaves nothing out. So the
+    script starts itself again, first thing, under -X utf8: the interpreter it ran on, -X utf8, then every word
+    orig_argv gives after the interpreter -- each flag it ran with, -I among them, the script and its arguments --
+    each as the bytes it came in: encoded by fs_encoding with surrogateescape, os.fsencode's own encoding in a real
+    run, which undoes the decoding the arguments took (case_utf8_restart holds it under ISO-8859-15, where a UTF-8
+    encoding would hand on other bytes). None where UTF-8 mode is on, as it is by default from 3.15; where the file
+    system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so
+    a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments;
+    and where the interpreter cannot be named, or orig_argv does not end in argv, the words this script was given --
+    it was not run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing
+    again (case_utf8_restart). key-discovery.py holds the same function."""
+    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
+        return None
+    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
+        return None
+    try:
+        if codecs.lookup(fs_encoding).name == "utf-8":
+            return None
+        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
+    except (LookupError, TypeError, UnicodeError):
+        return None
+
+
+if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of the rest of the script twice
+    _restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
+                                  getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
+    if _restart is not None:
+        try:
+            os.execv(_restart[0], _restart)
+        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
+            pass
 
 import argparse
 import array
@@ -1116,12 +1187,10 @@ import errno
 import hashlib
 import io
 import json
-import os
 import posixpath
 import re
 import stat
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -1316,9 +1385,15 @@ EC_MARKER_PHRASE = "this page-level marker, character for character: "
 # program, and docs-verify.md's marker program and frontmatter program, match as page text.
 VISIBILITY_MARKER = "<!-- docs-visibility: internal -->"
 # BF section 3's six statuses less stale, in the order its rows move a unit forward: where no merge base can be read,
-# a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2). --selftest
-# holds it to BF's table.
+# a base status later in it than the working one -- or outside it -- is presumed the base's move (F2-D2), which also
+# takes the working branch's own discard of a capture the base holds, captured there and missing here, for the base's
+# capture, failing closed. --selftest holds it to BF's table.
 LIFECYCLE = ("missing", "captured", "drafted", "verified", "published")
+# BF section 3's one row back along LIFECYCLE, /docs-capture --discard's captured -> missing, as (from, to): where no
+# merge base can be read, a base holding a unit at `to` that the working backlog holds at `from` is presumed that move,
+# as a later status is presumed a forward one -- which also takes a capture the working branch made, and the base
+# never had, for a discard, failing closed. --selftest holds it to BF's table.
+BACKWARD = (("captured", "missing"),)
 EXPORT_FILE_CAP = 1048576  # bytes: a larger blob is not exported, counted large
 EXPORT_FILES_CAP = 50000  # files: an export that would write more is refused, over-cap
 EXPORT_BYTES_CAP = 536870912  # bytes: an export that would write more is refused, over-cap
@@ -1440,7 +1515,7 @@ WHY_BASE = "--base is outside the branch class"
 WHY_STATUS = "--status is outside the status class"
 WHY_PAGE_PATH = "--page-path is outside the page-path class"
 WHY_FROM = "--from is outside the status class"
-WHY_WALKTHROUGH = ("--walkthrough is outside the unit-id class, or is a spelling YAML reads as no string, "
+WHY_WALKTHROUGH = ("--walkthrough is outside the unit-id class, or is a spelling YAML reads as no string but null, "
                    "or one near such a spelling")
 WHY_BLOCK = "--block is outside the status class"
 WHY_DIR = "<top>/.dev-workflows is not a real directory (absent, or a symbolic link)"
@@ -1471,6 +1546,8 @@ WHY_OUT = "--out is outside the absolute-path class, already exists, or its pare
 WHY_MANIFEST = ("--manifest is outside the absolute-path class, already exists, its parent is not a real directory, "
                 "or it is --out")
 WHY_PATH = "--path is outside the relative-path class, is not UTF-8, or is above 4,096 bytes"
+WHY_OMIT = ("--omit is outside the relative-path class, is not UTF-8, is above 4,096 bytes, or names the whole tree: "
+            "no segment but empty and . ones")
 WHY_CLONE = "--repo is not a clone's top level: it holds no .git, or git does not name it its top level"
 WHY_TREE = "git could not list the commit's tree"
 WHY_BLOB = "git did not give a blob of the commit as its listing named it"
@@ -2175,10 +2252,10 @@ def cmd_check(top):
 
 ABSENT, ERROR, BAD = "absent", "error", "bad"
 FILE_MODES = (b"100644", b"100755")
-# On time.monotonic()'s clock: until, MOVED_BUDGET's deadline, while moved reads after its listing; records,
-# RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs; worktrees, half RECORDS_BUDGET's
-# time from the records read's start, while it reads the other worktrees, so that the refs always have the rest. Each
-# None otherwise.
+# On _clock()'s clock, time.monotonic(): until, MOVED_BUDGET's deadline, while moved reads after its listing;
+# records, RECORDS_BUDGET's, while its --records read reads the other worktrees and the refs; worktrees, half
+# RECORDS_BUDGET's time from the records read's start, while it reads the other worktrees, so that the refs always have
+# the rest. Each None otherwise.
 _BUDGET = {"until": None, "records": None, "worktrees": None}
 
 
@@ -2187,10 +2264,16 @@ class _Spent(Exception):
     refs, RECORDS_BUDGET, or the worktrees' half of it: no further git call is made."""
 
 
+def _clock():
+    """time.monotonic(), the one clock moved's budgets read -- MOVED_BUDGET's start, RECORDS_BUDGET's and _left()'s --
+    named once so that the --selftest can run them on a clock of its own (_VirtualClock)."""
+    return time.monotonic()
+
+
 def _left():
     """The seconds left before the nearest deadline _BUDGET sets; None where it sets none."""
     deadlines = [until for until in _BUDGET.values() if until is not None]
-    return min(deadlines) - time.monotonic() if deadlines else None
+    return min(deadlines) - _clock() if deadlines else None
 
 
 def _mgit(top, *args):
@@ -2338,11 +2421,13 @@ def _statuses(blob, ids):
 def _by_order(tip, own, differ):
     """The lifecycle order's answer for the ids in `differ`, where no merge base's backlog can be read (F2-D2):
     (presumed, untold) -- presumed {id: the base's status} for each id whose base status is later in LIFECYCLE than
-    its working status, or outside LIFECYCLE; untold whether any other id is left, its base status earlier."""
+    its working status, or outside LIFECYCLE, or is a BACKWARD row's `to` where its working status is that row's
+    `from`; untold whether any other id is left, its base status earlier."""
     presumed, untold = {}, False
     for uid in differ:
         theirs, ours = tip[uid], own[uid]
-        if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)):
+        if theirs not in LIFECYCLE or (ours in LIFECYCLE and LIFECYCLE.index(theirs) > LIFECYCLE.index(ours)) or (
+                (ours, theirs) in BACKWARD):
             presumed[uid] = theirs
         else:
             untold = True
@@ -2758,7 +2843,7 @@ def _records(top, members, refs, odd, ids):
     taken = refs[:RECORDS_REFS_CAP]
     if not all(OBJECT_ID_RE.fullmatch(oid) for oid, _, _ in taken):
         raise NotRun(WHY_RECORDS)
-    start = time.monotonic()  # RECORDS_BUDGET's clock starts with the records read
+    start = _clock()  # RECORDS_BUDGET's clock starts with the records read
     by_base, ordinary, members_unread = {}, {}, []
     for name, oid in members:  # the base and the local <base>: under MOVED_BUDGET alone
         try:
@@ -2837,7 +2922,7 @@ def _records(top, members, refs, odd, ids):
 
 
 def cmd_moved(top, base, ids, own_moves=False, records=False):
-    start = time.monotonic()  # MOVED_BUDGET's clock starts with the verb
+    start = _clock()  # MOVED_BUDGET's clock starts with the verb
     _require_top(top)
     data, _ = _read_backlog(top)
     try:
@@ -3065,6 +3150,12 @@ def _refuse(why, line=None, reason=None):
     return 3, {"refused": why, "line": line, "reason": reason}
 
 
+def _is_unset(item):
+    """Whether a key's line reads as unset: null, ~, or an empty value with no block under it."""
+    return (item.value.kind == "empty" and not item.had_child) or (
+        item.value.kind == "plain" and item.value.text in ("null", "~"))
+
+
 def _set_unset(entry, key, new, texts, absent, taken):
     """Set `key`'s value to `new` in `texts` where it is unset -- null, ~, or an empty value with no block under it --
     and leave it where it already reads as `new`. The refusal where the entry has no such line (`absent`, at the
@@ -3072,12 +3163,27 @@ def _set_unset(entry, key, new, texts, absent, taken):
     item = entry.keys.get(key)
     if item is None:
         return _refuse(absent, entry.first)
-    unset = (item.value.kind == "empty" and not item.had_child) or (
-        item.value.kind == "plain" and item.value.text in ("null", "~"))
+    unset = _is_unset(item)
     if unset:
         texts[item.line - 1] = _replace(texts[item.line - 1], item.value, new)
     elif item.had_child or _scalar_text(item.value) != new:
         return _refuse(taken, item.line)
+    return None
+
+
+def _clear(entry, key, texts, absent, taken):
+    """Write null over `key`'s value in `texts` where it holds a scalar this reader reads as text, and leave it where it
+    is already unset. The refusal where the entry has no such line (`absent`, at the entry's first line) or the line
+    holds a block, or a value this reader cannot read as text (`taken`, at its line); None otherwise. edit's
+    --walkthrough null: /docs-capture --discard's move back, captured to missing."""
+    item = entry.keys.get(key)
+    if item is None:
+        return _refuse(absent, entry.first)
+    if _is_unset(item):
+        return None
+    if item.had_child or _scalar_text(item.value) is None:
+        return _refuse(taken, item.line)
+    texts[item.line - 1] = _replace(texts[item.line - 1], item.value, "null")
     return None
 
 
@@ -3104,7 +3210,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
         if refused is not None:
             return refused
     if walkthrough is not None:
-        refused = _set_unset(entry, "walkthrough", walkthrough, texts, "no-walkthrough", "walkthrough-set")
+        refused = (_clear(entry, "walkthrough", texts, "no-walkthrough", "walkthrough-set") if walkthrough == "null"
+                   else _set_unset(entry, "walkthrough", walkthrough, texts, "no-walkthrough", "walkthrough-set"))
         if refused is not None:
             return refused
     if block is not None:
@@ -3130,7 +3237,8 @@ def cmd_edit(top, uid, status, page_path, from_status=None, walkthrough=None, bl
     if (len(back) != 1 or (back[0].first, back[0].last) != (entry.first, entry.last)
             or keys["status"].value.text != status
             or (page_path is not None and _scalar_text(keys["page_path"].value) != page_path)
-            or (walkthrough is not None and _scalar_text(keys["walkthrough"].value) != walkthrough)
+            or (walkthrough is not None and (not _is_unset(keys["walkthrough"]) if walkthrough == "null"
+                                             else _scalar_text(keys["walkthrough"].value) != walkthrough))
             or (block is not None and (keys["blocked_by"].value.kind, keys["blocked_by"].value.text)
                 != ("flow", "[" + block + "]"))
             or not all(entry.first <= k <= entry.last for k in changed)):
@@ -3456,12 +3564,28 @@ def _export_files(repo, keep, out_dir, out_base, skipped):
                     os.close(fd)
 
 
-def _path_states(paths, listed, written):
-    """{<p>: exported | absent | skipped} for each --path: exported where it, or a path under it, is a repository
-    path `written` holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads
-    a pathspec -- ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
+def _omit_segs(o):
+    """An --omit's segments, as bytes, every empty and . segment dropped -- backlog-run.md section 5 step 6's filter's
+    reading of a root; an empty list names the whole tree, which no --omit may."""
+    return [s for s in o.encode("utf-8").split(b"/") if s not in (b"", b".")]
+
+
+def _under_omit(segs, omit):
+    """Whether a path's segments lie under the omit's: its first segments are all of the omit's, so a path equal to
+    the omit is under it, and docs-extra/x.py is not under docs."""
+    return segs[:len(omit)] == omit
+
+
+def _path_states(paths, listed, written, omits=()):
+    """{<p>: exported | absent | skipped | omitted} for each --path: omitted where it lies under an --omit, compared
+    by segments as an --omit is; otherwise exported where it, or a path under it, is a repository path `written`
+    holds; absent where the listing holds neither; skipped otherwise. A path is compared as git reads a pathspec --
+    ./, // and /./ collapsed, . the whole tree, and a trailing / or /. naming a directory alone."""
     states = {}
     for p in paths:
+        if any(_under_omit(_omit_segs(p), o) for o in omits):
+            states[p] = "omitted"
+            continue
         raw = p.encode("utf-8")
         norm, dir_only = posixpath.normpath(raw), raw.endswith((b"/", b"/."))
 
@@ -3482,12 +3606,13 @@ def _path_max(dfd):
     return got if got is not None and got > 0 else 4096
 
 
-def cmd_export(repo, commit, out, manifest, whole, paths):
+def cmd_export(repo, commit, out, manifest, whole, paths, omits=()):
     out_dir = man_dir = None
     try:
         out_dir, out_base = _open_parent(out, WHY_OUT)
         man_dir, man_base = _open_parent(manifest, WHY_MANIFEST)
-        return _export_commit(repo, commit, os.fsencode(out), out_dir, out_base, man_dir, man_base, whole, paths)
+        return _export_commit(repo, commit, os.fsencode(out), out_dir, out_base, man_dir, man_base, whole, paths,
+                              omits)
     finally:
         for fd in (out_dir, man_dir):
             if fd is not None:
@@ -3495,7 +3620,7 @@ def cmd_export(repo, commit, out, manifest, whole, paths):
                     os.close(fd)
 
 
-def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths):
+def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whole, paths, omits=()):
     if not os.path.lexists(os.path.join(repo, ".git")):  # before any git call: see the docstring
         raise NotRun(WHY_CLONE)
     r = _xgit(repo, "rev-parse", "--show-toplevel")
@@ -3516,6 +3641,8 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     path_max = _path_max(out_dir)
     listed, keep, absent = [], [], False
     skipped = {"link": 0, "submodule": 0, "other": 0, "name": 0, "large": 0}
+    omit_segs = [_omit_segs(o) for o in omits]
+    omitted = [0] * len(omits)
     for record in r[1].split(b"\0"):
         if not record:
             continue
@@ -3525,6 +3652,11 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
             raise NotRun(WHY_TREE)
         mode, kind, oid, size = fields
         listed.append(name)
+        hit = [k for k, o in enumerate(omit_segs) if _under_omit(name.split(b"/"), o)]
+        for k in hit:
+            omitted[k] += 1
+        if hit:
+            continue
         if mode == b"120000":
             skipped["link"] += 1
         elif mode == b"160000":
@@ -3568,8 +3700,11 @@ def _export_commit(repo, commit, out, out_dir, out_base, man_dir, man_base, whol
     finally:
         os.close(fd)
     _IO["writes"] += 1
-    return 0, {"files": len(done), "bytes": sum(size for _, _, size in done), "skipped": skipped,
-               "paths": _path_states(paths, listed, [name for _, name, _ in done])}
+    got = {"files": len(done), "bytes": sum(size for _, _, size in done), "skipped": skipped,
+           "paths": _path_states(paths, listed, [name for _, name, _ in done], omit_segs)}
+    if omits:
+        got["omitted"] = dict(zip(omits, omitted))
+    return 0, got
 
 
 # ---- the walkthroughs: the shape ----
@@ -8517,7 +8652,9 @@ def _walkthrough(s):
 
 
 def _page_path(s):
-    return PAGE_PATH_RE.fullmatch(s) is not None and all(seg not in ("", ".", "..") for seg in s.split("/"))
+    """backlog-run.md section 3's page-path class: PAGE_PATH_RE, with no empty segment and no segment that opens with
+    ., . and .. among them -- the class program's page-path, which --selftest holds to the same answers."""
+    return PAGE_PATH_RE.fullmatch(s) is not None and all(seg != "" and not seg.startswith(".") for seg in s.split("/"))
 
 
 def _stamp_page(s):
@@ -8558,6 +8695,7 @@ def _args(argv):
     xp.add_argument("--manifest")
     xp.add_argument("--whole", action="store_true")
     xp.add_argument("--path", action="append")
+    xp.add_argument("--omit", action="append")
     lp = sub.add_parser("align", add_help=False, allow_abbrev=False)
     lp.add_argument("--repo")
     lp.add_argument("--right")
@@ -8626,7 +8764,8 @@ def _args(argv):
                   (_status(a.status), WHY_STATUS),
                   (a.page_path is None or _page_path(a.page_path), WHY_PAGE_PATH),
                   (a.from_status is None or _status(a.from_status), WHY_FROM),
-                  (a.walkthrough is None or _walkthrough(a.walkthrough), WHY_WALKTHROUGH),
+                  (a.walkthrough is None or a.walkthrough == "null" or _walkthrough(a.walkthrough),
+                   WHY_WALKTHROUGH),
                   (a.block is None or _status(a.block), WHY_BLOCK)]
     elif a.verb == "align":  # --right, and exactly one of --left and --left-record; --id with --left alone, once
         if a.right is None or (a.left is None) == (a.left_record is None) or (
@@ -8643,7 +8782,8 @@ def _args(argv):
                   (OBJECT_ID_RE.fullmatch(a.commit) is not None, WHY_COMMIT),
                   (_abs_path(a.out), WHY_OUT),
                   (_abs_path(a.manifest), WHY_MANIFEST),
-                  (all(_rel_path(p) for p in a.path or ()), WHY_PATH)]
+                  (all(_rel_path(p) for p in a.path or ()), WHY_PATH),
+                  (all(_rel_path(o) and _omit_segs(o) for o in a.omit or ()), WHY_OMIT)]
     for ok, why in checks:
         if not ok:
             raise NotRun(why)
@@ -8661,7 +8801,8 @@ def _args(argv):
     _fresh(a.manifest, WHY_MANIFEST)
     if _same_place(a.out, a.manifest):
         raise NotRun(WHY_MANIFEST)
-    return cmd_export, (a.repo, a.commit, a.out, a.manifest, a.whole, list(dict.fromkeys(a.path or ())))
+    return cmd_export, (a.repo, a.commit, a.out, a.manifest, a.whole, list(dict.fromkeys(a.path or ())),
+                        list(dict.fromkeys(a.omit or ())))
 
 
 # Each walk verb's flags besides --repo and --id, every one required.
@@ -8774,7 +8915,8 @@ def _nav_args(a):
 
 def _rd_args(a):
     """release-drafts' (function, arguments), every flag checked before anything is read or run: each --path read
-    as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so."""
+    as UTF-8 whatever the locale's codec, then held to its class (_rd_path), and no other argument decoded so here,
+    each decoded as UTF-8 at the script's start (_utf8_restart_argv)."""
     if (a.specs is None or a.commit is None or not a.path or (a.version_index is None) != (a.out is None)
             or (a.title is not None and a.version_index is not None)):
         raise NotRun(WHY_USAGE)
@@ -8889,6 +9031,12 @@ DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
+# ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents, skills and hooks --
+# python3 in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it
+# reads its files. Each case finds a program in a command's or a reference's bytes by INLINE_LEAD and runs it with
+# INLINE_FLAGS, as its command does; case_inline_programs_utf8 holds every program in those files to the lead.
+INLINE_FLAGS = ("-I", "-X", "utf8")
+INLINE_LEAD = "python3 %s -c '" % " ".join(INLINE_FLAGS)
 UB_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "unit-brief.md")
 WC_PATH = os.path.join(HERE, os.pardir, "agents", "walkthrough-composer.md")
 BF_LEAD = "**The line shape a backlog run reads.**"
@@ -9793,6 +9941,87 @@ def case_edit_undo(tmp):
     _eq(_get(top), dirty, "byte-equal to what it read")
 
 
+# HIDDEN-PAGE-PATH: the page-path class's answers, backlog-run.md section 3's class program and _page_path alike.
+PAGE_PATH_ROWS = (("docs/.github/x.md", False), ("docs/.vitepress/x.md", False), ("docs/guides/.draft.md", False),
+                  ("docs/.git/x.md", False), (".github/x.md", False), ("docs/./x.md", False), ("docs/../x.md", False),
+                  ("docs//x.md", False), ("docs/v1.2/x.md", True), ("docs/a.b/x.md", True), ("docs/_x.md", True),
+                  ("x.md", True), ("docs/guides/place-an-order.md", True))
+
+
+def case_page_path_hidden_segment(tmp):
+    """The page-path class refuses a segment that opens with . anywhere -- a folder a site generator, a host or git
+    may read as its own, docs/.github, docs/.vitepress or docs/.git, or a page named .draft.md -- as it refuses an
+    empty, . or .. segment, and admits a . inside a segment and a segment opening with _: backlog-run.md section 3's
+    class program, run from its own bytes, and _page_path give each of PAGE_PATH_ROWS its answer. So edit's
+    --page-path, walk-stamp's --page and nav-test's and release-page's --page each refuse such a path before anything
+    is read, and walk-check reads a stamp whose page is one out of its form, reason page."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
+    for value, want in PAGE_PATH_ROWS:
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "page-path", value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        _eq(ran.returncode, 0 if want else 1, "the class program on %r" % value)
+        _eq(_page_path(value), want, "_page_path on %r" % value)
+    top = _repo(tmp, MINI)
+    example = _ec_example()
+    after = example.index("preconditions:\n")
+    for k, page in enumerate(v for v, ok in PAGE_PATH_ROWS if not ok and v.startswith("docs/.")):
+        for argv, why in ((["edit", "--repo", top, "--id", "U-001", "--status", "drafted", "--page-path", page],
+                           WHY_PAGE_PATH),
+                          (["walk-stamp", "--repo", top, "--id", "W-001", "--page", page, "--blob", OID_A, "--at",
+                            AT_1], WHY_PAGE),
+                          (["nav-test", "--repo", top, "--file", "SUMMARY.md", "--page", page, "--root", "docs",
+                            "--row", "summary"], WHY_NAV_PAGE),
+                          (_rp_argv(top, "U-001", page, "1.0", ("/nonexistent/body", "0" * 64)), WHY_NAV_PAGE)):
+            code, out, err = _call(argv)
+            _refused(code, out, err, why)
+            _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%s --page %s: nothing read, run or written"
+                % (argv[0], page))
+        stamp = "stamp:\n  page: %s\n  blob: %s\n  at: \"%s\"\n" % (page, OID_A, AT_1)
+        _eq(_wshape(tmp, example[:after] + stamp + example[after:], "stamp-%d" % k)["stamp"],
+            {"state": "out", "page": None, "blob": None, "reason": "page"}, "a stamp's page %s" % page)
+
+
+# DOTSLASH-CONTENT-ROOT: backlog-run.md section 3's root form, each root with what the program prints, None where it
+# refuses the root -- where the class test's rel-path does, and where its form opens with - (./-x).
+ROOT_FORM_ROWS = (("./docs/", "docs"), ("./", "."), (".", "."), ("docs", "docs"), ("docs/", "docs"),
+                  ("docs//a/./b", "docs/a/b"), ("./docs/./guides/", "docs/guides"), ("site/docs", "site/docs"),
+                  ("../x", None), ("a/../b", None), ("/docs", None), ("-x", None), ("", None), ("docs\n", None),
+                  ("docs\u202e", None), ("./-x", None))
+
+
+def case_root_form_program(tmp):
+    """backlog-run.md section 3's root form, run from its own bytes as each backlog run's Phase 0 step 7 runs it on a
+    spaces[].content_root: it prints the root with every empty and . segment dropped, . where none is left -- ./docs/
+    as docs, ./ as ., docs//a/./b as docs/a/b -- exiting 0, and refuses, printing nothing and exiting 1, a root outside
+    the class test's rel-path, ../x among them, and one whose form opens with -, ./-x, which rel-path admits: so where
+    it admits a root, rel-path admits the root and its form both, and where rel-path refuses a root, so does it. So a
+    page path a root of ./docs/ holds, docs/x.md, opens with the root in that form and a /."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
+    _eq(sec.count("' '<content root>'"), 1, "section 3 holds one program given a content root")
+    program = sec.split("' '<content root>'", 1)[0].rsplit(INLINE_LEAD, 1)[1]
+    classes = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
+    _true(program.isascii() and "'" not in program, "the root form is ASCII, and one single-quoted program")
+
+    def rel(v):  # the class test's rel-path, run from section 3's bytes: its exit
+        return subprocess.run([sys.executable, *INLINE_FLAGS, "-c", classes, "rel-path", v], capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=60).returncode
+    for value, want in ROOT_FORM_ROWS:
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, value], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        printed = (1, b"", b"") if want is None else (0, (want + "\n").encode(), b"")
+        _eq((ran.returncode, ran.stdout, ran.stderr), printed, "the root form of %r" % value)
+        if ran.returncode == 0:
+            _eq((rel(value), rel(want)), (0, 0), "rel-path admits %r and its form %r" % (value, want))
+        elif rel(value) != 0:
+            _eq(ran.returncode, 1, "rel-path refuses %r, and so does the root form" % value)
+    _true("docs/x.md".startswith(dict(ROOT_FORM_ROWS)["./docs/"] + "/"), "./docs/ holds docs/x.md in the root form")
+
+
 def case_bad_args(tmp):
     """Every argument outside its class: exit 2, the flag named, nothing read, run or written."""
     top = _repo(tmp, MINI)
@@ -10339,8 +10568,10 @@ def _orphan_w(tmp, base_pairs, work_pairs, name="top"):
 def case_moved_lifecycle_order_pinned(tmp):
     """BF section 3's table, read from the reference itself. LIFECYCLE, the order moved reads a base's status by where
     no merge base can be read, is BF's six statuses less stale, in BF's order; the table names those six and no
-    other; and every row whose From and To both lie in the order goes forward in it. So a backward edge between the
-    five, or a status BF adds, fails here first -- which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
+    other; and every row whose From and To both lie in the order goes forward in it, save BACKWARD's, each of which
+    the table holds -- /docs-capture --discard's captured -> missing, which moved presumes as it presumes a forward
+    move (moved_presumed_discard). So another backward edge between the five, or a status BF adds, fails here first --
+    which is what DOC-D-G2's new edges must re-read (F2-D2's Risks)."""
     with open(BF_PATH, encoding="utf-8") as fh:
         text = fh.read()
     sec = text[text.index("\n## 3. The unit status lifecycle\n"):text.index("\n## 4. ")]
@@ -10360,8 +10591,9 @@ def case_moved_lifecycle_order_pinned(tmp):
     for want in (("missing", "captured"), ("missing", "drafted"), ("captured", "drafted"), ("captured", "published"),
                  ("drafted", "verified"), ("verified", "published"), ("missing", "published")):
         _true(want in inner, "BF's table holds %s -> %s" % want)
-    _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a)], [],
-        "every row between the five goes forward in the order")
+    _eq([(a, b) for a, b in inner if LIFECYCLE.index(b) <= LIFECYCLE.index(a) and (a, b) not in BACKWARD], [],
+        "every row between the five goes forward in the order, save BACKWARD's")
+    _eq([e for e in BACKWARD if e not in inner], [], "BF's table holds each row BACKWARD names")
 
 
 def case_moved_presumed_shallow(tmp):
@@ -10421,6 +10653,22 @@ def case_moved_presumed_order_untold(tmp):
     _eq(got["base"], _base_member(unreadable=["main"], presumed={"U-1": [{"base": "main", "status": "drafted"}]},
                                   why={"main": "merge-base"}), "one presumed, one untold")
     _eq((got["moved"], got["unreadable"]), ({}, ["main"]), "one presumed, one untold")
+
+
+def case_moved_presumed_discard(tmp):
+    """CAPTURE-STALE: /docs-capture --discard's captured -> missing, BF section 3's one row back along the order, is
+    presumed where no merge base can be read: a base holding missing where w holds captured names the unit in presumed,
+    with missing, its why merge-base, and in no moved; and it is the one: a base holding missing where w holds drafted
+    stays untold (moved_presumed_order_untold), as does a base holding captured where w holds drafted."""
+    top = _orphan_w(tmp, [("U-1", "missing")], [("U-1", "captured")], "discarded")
+    got = _moved_all(top, "U-1")
+    _eq(got["base"], _base_member(presumed={"U-1": [{"base": "main", "status": "missing"}]},
+                                  why={"main": "merge-base"}), "missing over captured")
+    _eq((got["moved"], got["unreadable"]), ({}, []), "missing over captured")
+    top = _orphan_w(tmp, [("U-1", "captured")], [("U-1", "drafted")], "captured-drafted")
+    got = _moved_all(top, "U-1")
+    _eq((got["moved"], got["unreadable"], got["base"]),
+        ({}, ["main"], _base_member(unreadable=["main"], why={"main": "merge-base"})), "captured over drafted")
 
 
 def case_moved_why_causes(tmp):
@@ -10672,12 +10920,12 @@ def case_moved_budget_spent(tmp):
     _commit_units(top, "an unpushed draft of U-2 on the local main", ("U-1", "missing"), ("U-2", "drafted"))
     _fx(top, "switch", "-q", "w")
 
-    def counting(expire_at=None, sleep_in_listing=0):
+    def counting(expire_at=None, sleep_in_listing=0, clock=None):  # the listing advances `clock` by sleep_in_listing
         state = {"listed": False, "after": []}
 
         def git(top_, *args):
             if args[0] == "for-each-ref" and sleep_in_listing:
-                time.sleep(sleep_in_listing)
+                clock.advance(sleep_in_listing)
             r = real(top_, *args)
             if state["listed"]:
                 state["after"].append(args)
@@ -10707,9 +10955,10 @@ def case_moved_budget_spent(tmp):
                 top, "U-1", "U-2", own_moves=True)))
         _eq((code, err, len(state["after"])), (0, "", k), "the budget ended after call %d of %d" % (k, len(calls)))
     # The clock starts with the verb: a listing that takes longer than the whole budget leaves no call after it.
-    git, state = counting(sleep_in_listing=0.5)
-    code, out, err = _with("MOVED_BUDGET", 0.2, lambda: _with("_git", git, lambda: _moved(
-        top, "U-1", "U-2", own_moves=True)))
+    clock = _VirtualClock()
+    git, state = counting(sleep_in_listing=0.5, clock=clock)
+    code, out, err = _with("_clock", clock.read, lambda: _with("MOVED_BUDGET", 0.2, lambda: _with(
+        "_git", git, lambda: _moved(top, "U-1", "U-2", own_moves=True))))
     _eq((code, err, state["after"], _obj(out)["base"]["why"]), (0, "", [], {"origin/main": "git", "main": "git"}),
         "the budget spent inside the listing")
 
@@ -10817,6 +11066,66 @@ def case_edit_walkthrough_same(tmp):
     _eq((_get(top), _stat(top)), (data.encode("utf-8"), before), "plain, nothing written")
 
 
+def case_edit_walkthrough_cleared(tmp):
+    """CAPTURE-STALE: --walkthrough null, /docs-capture --discard's move back. --from captured --status missing writes
+    null over the walkthrough's id, plain or quoted, its comment and a CRLF ending kept, and the status; a walkthrough
+    already unset is left as it is, the status alone changing; one holding a block, or a value this reader cannot read
+    as text, is refused, walkthrough-set, its line; an entry with no walkthrough line, no-walkthrough; and a unit
+    another writer moved, status-differs, before any of them. Each refusal writes nothing."""
+    captured = MINI_W.replace("status: missing", "status: captured")
+    for name, line, eol in (("plain", "    walkthrough: U-001\n", "\n"), ("quoted", "    walkthrough: 'U-001'\n", "\n"),
+                            ("commented", "    walkthrough: U-001   # the capture\n", "\n"),
+                            ("crlf", "    walkthrough: U-001\n", "\r\n")):
+        data = captured.replace(WALK8, line).replace("\n", eol)
+        top = _repo(tmp, data, name)
+        code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
+        _eq((code, err), (0, ""), name)
+        _eq(_obj(out), {"first": 3, "last": 9, "changed": [6, 8]}, name)
+        want = line.replace("'U-001'", "null").replace("U-001", "null")
+        _eq(_get(top), MINI_W.replace(WALK8, want).replace("\n", eol).encode("utf-8"), name)
+    for name, line in (("null", WALK8), ("tilde", "    walkthrough: ~\n"), ("empty", "    walkthrough:\n")):
+        data = captured.replace(WALK8, line)
+        top = _repo(tmp, data, "unset-" + name)
+        code, out, err = _edit(top, "U-001", "missing", frm="captured", walkthrough="null")
+        _eq((code, err, _obj(out)), (0, "", {"first": 3, "last": 9, "changed": [6]}), "unset " + name)
+        _eq(_get(top), data.replace("status: captured", "status: missing").encode("utf-8"), "unset " + name)
+    for name, lines in (("child", "    walkthrough:\n      id: U-001\n"), ("escaped", "    walkthrough: \"U-\\x30\"\n")):
+        data = captured.replace(WALK8, lines)
+        top = _repo(tmp, data, name)
+        _edit_refused(top, data, {"refused": "walkthrough-set", "line": 8, "reason": None}, "U-001", "missing",
+                      frm="captured", walkthrough="null")
+    data = MINI.replace("status: missing", "status: captured")
+    top = _repo(tmp, data, "no-key")
+    _edit_refused(top, data, {"refused": "no-walkthrough", "line": 3, "reason": None}, "U-001", "missing",
+                  frm="captured", walkthrough="null")
+    data = captured.replace("status: captured", "status: drafted").replace(WALK8, "    walkthrough: U-001\n")
+    top = _repo(tmp, data, "moved")
+    _edit_refused(top, data, {"refused": "status-differs", "line": 6, "reason": None}, "U-001", "missing",
+                  frm="captured", walkthrough="null")
+
+
+def case_edit_readback_pinned(tmp):
+    """edit's read-back of what it is about to write catches a walkthrough value written wrong: with _replace wrapped
+    so that the walkthrough line takes U-002 in place of null -- --walkthrough null, /docs-capture --discard's move
+    back -- or in place of the id asked for, edit exits 2, WHY_INTERNAL, the backlog's bytes, inode and mtime as they
+    were. Unwrapped, each writes (edit_walkthrough_cleared, edit_walkthrough_unset)."""
+    real = _replace
+
+    def wrong(line, value, new):
+        return real(line, value, "U-002" if new in ("null", "U-001") else new)
+    refused = (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL)
+    for name, data, status, frm, walkthrough in (
+            ("clear", MINI_W.replace("status: missing", "status: captured").replace(WALK8, "    walkthrough: U-001\n"),
+             "missing", "captured", "null"),
+            ("set", MINI_W, "captured", "missing", "U-001")):
+        top = _repo(tmp, data, name)
+        before = _stat(top)
+        got = _with("_replace", wrong, lambda: _edit(top, "U-001", status, frm=frm, walkthrough=walkthrough))
+        _eq(got, refused, "--walkthrough %s written wrong: exit 2" % walkthrough)
+        _eq((_IO["writes"], _get(top), _stat(top)), (0, data.encode("utf-8"), before),
+            "--walkthrough %s written wrong: nothing written" % walkthrough)
+
+
 def case_edit_no_walkthrough_key(tmp):
     top = _repo(tmp, MINI)
     _edit_refused(top, MINI, {"refused": "no-walkthrough", "line": 3, "reason": None}, "U-001", "drafted",
@@ -10903,7 +11212,8 @@ STRING_IDS = ("U-001", "W-9", "1-2", "inf", "nan", "x1e3", "0x", "0b2", "1_000e3
 
 def case_edit_new_flags_bad_args(tmp):
     """Each new flag outside its class, given twice or as --flag=value: exit 2, nothing read, run or written. A
-    --walkthrough YAML reads as no string is outside its class; one near such a form passes."""
+    --walkthrough YAML reads as no string is outside its class, but null, which clears the walkthrough
+    (edit_walkthrough_cleared); one near such a form passes."""
     top = _repo(tmp, MINI)
     before = _stat(top)
     edit = ["edit", "--repo", top, "--id", "U-001", "--status", "drafted"]
@@ -10914,11 +11224,11 @@ def case_edit_new_flags_bad_args(tmp):
                        (["--walkthrough", "U-001", "--walkthrough", "U-001"], WHY_USAGE),
                        (["--block", "x", "--block", "x"], WHY_USAGE), (["--block=x"], WHY_USAGE),
                        (["--from"], WHY_USAGE)) + tuple((["--walkthrough", v], WHY_WALKTHROUGH)
-                                                        for v in NON_STRING_IDS):
+                                                        for v in NON_STRING_IDS if v != "null"):
         code, out, err = _call(edit + extra)
         _refused(code, out, err, why)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (extra,))
-    for v in STRING_IDS:
+    for v in STRING_IDS + ("null",):
         _eq(_args(edit + ["--walkthrough", v])[1][5], v, "%r passes" % v)
     for flag in ("--from", "--walkthrough", "--block"):  # edit's flags, unknown to moved
         code, out, err = _call(["moved", "--repo", top, "--base", "main", "--id", "U-001", flag, "x"])
@@ -11232,6 +11542,149 @@ def case_export_path_states(tmp):
     out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
     obj, _ = _export_ok(top, oid, out2, man2, "--path", "f.txt/.")
     _eq((obj["files"], obj["paths"]), (0, {"f.txt/.": "absent"}), "f.txt/. without --whole")
+
+
+def case_export_omit(tmp):
+    """SELF-GROUND-DV-DC: --omit leaves out a file and a directory beside --whole, compared by segments -- ./docs/
+    omitting as docs does, docs-extra/x.py kept where docs is omitted, a link under an omit counted there and never in
+    skipped -- and prints each --omit's count after paths, two omits holding one path each counting it; a --path under
+    an --omit reads omitted. The page a /docs-verify export omits is in no manifest. An --omit outside the
+    relative-path class, above 4,096 bytes, or naming the whole tree is refused, exit 2, nothing read; one given twice
+    is taken once. Without --omit the object holds no omitted key (export_whole_tree)."""
+    files = {"README.md": b"r\n", "data/nav.yml": b"- a\n", "docs-extra/x.py": b"x = 1\n", "docs/index.md": b"# i\n",
+             "docs/guide/a.md": b"# a\n", "docs/ln": "index.md", "src/app.py": b"app\n"}
+    top, oid = _src(tmp, files)
+    d, out, man = _xdir(tmp)
+    obj, stdout = _export_ok(top, oid, out, man, "--whole", "--path", "src/app.py", "--path", "docs/guide",
+                             "--omit", "./docs/", "--omit", "data/nav.yml", "--omit", "docs/guide/a.md")
+    _eq(sorted(_files(out)), [b"README.md", b"docs-extra/x.py", b"src/app.py"], "the files written")
+    _eq(_manifest(man), [(b"README.md", b"README.md"), (b"docs-extra/x.py", b"docs-extra/x.py"),
+                         (b"src/app.py", b"src/app.py")], "the manifest, in tree order")
+    _eq(obj, {"files": 3, "bytes": 12, "skipped": _skipped(),
+              "paths": {"src/app.py": "exported", "docs/guide": "omitted"},
+              "omitted": {"./docs/": 3, "data/nav.yml": 1, "docs/guide/a.md": 1}})
+    _true(stdout.index('"paths"') < stdout.index('"omitted"'), "omitted printed after paths")
+    out2, man2 = os.path.join(d, "out2"), os.path.join(d, "out2.files")
+    obj, _ = _export_ok(top, oid, out2, man2, "--whole", "--omit", "docs/guide/a.md", "--omit", "docs/guide/a.md")
+    _eq([w for w, _ in _manifest(man2)], [b"README.md", b"data/nav.yml", b"docs-extra/x.py", b"docs/index.md",
+                                          b"src/app.py"], "the page alone omitted, the link skipped")
+    _eq((obj["files"], obj["skipped"], obj["omitted"]), (5, _skipped(link=1), {"docs/guide/a.md": 1}), "the page")
+    out3, man3 = os.path.join(d, "out3"), os.path.join(d, "out3.files")
+    obj, _ = _export_ok(top, oid, out3, man3, "--path", "docs", "--path", "src", "--omit", "docs")
+    _eq((obj["files"], obj["paths"], obj["omitted"]), (1, {"docs": "omitted", "src": "exported"}, {"docs": 3}),
+        "by paths, the omit applied to the listing --path gives")
+    base = ["export", "--repo", top, "--commit", oid, "--out", os.path.join(d, "o4"), "--manifest",
+            os.path.join(d, "o4.files"), "--whole"]
+    for bad in (".", "./", "/.", "", "../x", "a/../b", "/abs", "a\tb", "a" * 4097, "x\udcff"):
+        code, stdout, err = _call(base + ["--omit", bad])
+        _refused(code, stdout, err, WHY_OMIT)
+        _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "--omit %r: nothing read, run or written" % bad)
+    for argv in (base + ["--omit=docs"], base + ["--omit"]):
+        code, stdout, err = _call(argv)
+        _refused(code, stdout, err, WHY_USAGE)
+    _eq(_args(base + ["--omit", "docs", "--omit", "docs", "--omit", "a" * 4096])[1][6], ["docs", "a" * 4096],
+        "an --omit given twice taken once, one of 4,096 bytes passing")
+    code, stdout, err = _call(["check", "--repo", top, "--omit", "docs"])
+    _refused(code, stdout, err, WHY_USAGE)
+
+
+def _br_filter():
+    """backlog-run.md section 5 step 6's filter of a return from <top>: the text between its INLINE_LEAD and the quote
+    closing it, read from the reference's own bytes."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 5. "):br.index("\n## 6. ")]
+    tail = "' '<the return file>' '<the kept file>' '<repo_path>' '<root>' \u2026"
+    _eq(sec.count(tail), 1, "section 5 holds one program given the return file, the kept file, repo_path and roots")
+    program = sec.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
+    _true(program.isascii() and "'" not in program, "the filter is ASCII, and one single-quoted program")
+    return program
+
+
+def case_top_return_filtered(tmp):
+    """SELF-GROUND-DV-DC: backlog-run.md section 5 step 6's filter, run from its own bytes as a command runs it, on a
+    return from <top> given the roots ./docs/ -- a root in no root form, read as docs -- and data/nav.yml: each
+    evidence path under a root removed -- relative, absolute under repo_path, spelled with a . segment, and one equal
+    to a file root -- docs-extra/x.py and src/app.py kept; a path outside repo_path and one holding .. removed as not
+    comparable, printed as null; a theme left with no path marked error and the return PARTIAL; the summaries dropped,
+    status, repo, repo_path, prep and capability_map kept. A file that is no JSON exits 3, and a capability_map that is
+    no list exits 1. docs-write.md, docs-verify.md and docs-capture.md each run it by its section."""
+    prog, rp = _br_filter(), os.path.join(tmp, "repo")
+    ret = {"status": "OK", "repo": "docs", "repo_path": rp, "prep": {"scanned_ref": "main", "refresh_note": None},
+           "reusable_components": ["docs/index.md"], "gap_summary": "see docs/index.md",
+           "dependency_coupling": "docs",
+           "capability_map": [
+               {"theme": "a", "classification": "present", "gap_summary": "docs/index.md", "evidence": [
+                   {"path": "docs/index.md", "note": "page"}, {"path": rp + "/docs/guide/a.md"},
+                   {"path": "./docs/./b.md"}, {"path": "docs-extra/x.py", "note": "kept"}, {"path": "src/app.py"}]},
+               {"theme": "b", "classification": "present", "evidence": [
+                   {"path": "data/nav.yml"}, {"path": "/elsewhere/x.py"}, {"path": "src/../docs/c.md"}]},
+               {"theme": "c", "classification": "absent", "evidence": None}]}
+    src, kept = os.path.join(tmp, "scan-1.json"), os.path.join(tmp, "scan-1.kept.json")
+    with open(src, "w", encoding="utf-8") as fh:
+        json.dump(ret, fh)
+
+    def run(*files):
+        r = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, *files, rp, "./docs/", "data/nav.yml"],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return r.returncode, r.stdout.decode("utf-8", "replace")
+    code, out = run(src, kept)
+    _eq(code, 0, "the filter's exit")
+    _eq(json.loads(out), {"removed": [
+        {"at": "capability_map[0].evidence[0]", "path": "docs/index.md"},
+        {"at": "capability_map[0].evidence[1]", "path": None},
+        {"at": "capability_map[0].evidence[2]", "path": "./docs/./b.md"},
+        {"at": "capability_map[1].evidence[0]", "path": "data/nav.yml"},
+        {"at": "capability_map[1].evidence[1]", "path": None},
+        {"at": "capability_map[1].evidence[2]", "path": None}], "unread": ["capability_map[1]"]}, "what it removed")
+    with open(kept, encoding="utf-8") as fh:
+        got = json.load(fh)
+    error = ("every evidence path the scan returned lay under the documentation, or could not be compared with it, "
+             "and was removed: a page is no evidence of itself")
+    _eq(got, {"status": "PARTIAL", "repo": "docs", "repo_path": rp, "prep": {"scanned_ref": "main", "refresh_note": None},
+              "capability_map": [
+                  {"theme": "a", "classification": "present",
+                   "evidence": [{"path": "docs-extra/x.py", "note": "kept"}, {"path": "src/app.py"}]},
+                  {"theme": "b", "classification": "error", "evidence": [], "error": error},
+                  {"theme": "c", "classification": "absent", "evidence": None}]}, "the kept return")
+    with open(src, "w", encoding="utf-8") as fh:
+        fh.write("{not json")
+    _eq(run(src, os.path.join(tmp, "k2.json"))[0], 3, "a transcription that is no JSON")
+    with open(src, "w", encoding="utf-8") as fh:
+        json.dump({"status": "OK", "capability_map": {"a": 1}}, fh)
+    _eq(run(src, os.path.join(tmp, "k3.json"))[0], 1, "a capability_map that is no list")
+    for path in (DW_PATH, DV_PATH, DC_PATH):
+        with open(path, encoding="utf-8") as fh:
+            _true("`backlog-run.md` \u00a75 step 6" in fh.read(), "%s runs the filter by its section" % path)
+
+
+def case_top_return_filter_dir_pinned(tmp):
+    """The re-review's NIT D: each command's paragraph that runs backlog-run.md section 5 step 6's filter on a return
+    from <top>, read from the command's own bytes as the stop-line cases read theirs, names as the filter's directory
+    the run's scratch directory (backlog-run.md section 9), which no agent is handed: docs-verify.md and
+    docs-capture.md by those words, docs-write.md as <scratch>/<unit id> under it; and docs-capture.md says it is
+    never <walk dir>, whose handoffs the composer and the screenshot reader are handed. A paragraph that reverts to
+    <walk dir>, or to any directory an agent reads, fails here."""
+    scratch = "the run's scratch directory (`backlog-run.md` \u00a79)"
+    for path, opens in ((DV_PATH, scratch), (DC_PATH, scratch),
+                        (DW_PATH, "`<scratch>/<unit id>` \u2014 `<scratch>` " + scratch)):
+        name = os.path.basename(path)
+        with open(path, encoding="utf-8") as fh:
+            paras = [ln for ln in fh.read().split("\n")
+                     if ln.strip().startswith("**A return from a clone that is `<top>`**")]
+        _eq(len(paras), 1, "%s runs the filter on <top>'s return in one paragraph" % name)
+        para = paras[0]
+        _true("`backlog-run.md` \u00a75 step 6" in para, "%s: that paragraph runs section 5 step 6" % name)
+        _eq(para.count("its directory "), 1, "%s names the filter's directory once" % name)
+        at = para.index("its directory ") + len("its directory ")
+        _true(para.startswith(opens, at), "%s: the filter's directory is the run's scratch directory" % name)
+        clause = para[at:para.index(" and `<k>` counting", at)]
+        _true("<walk dir>" not in clause.replace("never `<walk dir>`", ""),
+              "%s: the filter's directory is never <walk dir>" % name)
+    with open(DC_PATH, encoding="utf-8") as fh:
+        dc = fh.read()
+    _true("never `<walk dir>`, whose handoffs the composer and the screenshot reader are handed" in dc,
+          "docs-capture.md says why the filter's directory is never <walk dir>")
 
 
 def case_export_out_refused(tmp):
@@ -12217,7 +12670,8 @@ def case_walk_counts(tmp):
 def case_id_class_matches_walkthrough_flag(tmp):
     """id-class answers, reading and running nothing, whether a value is in the unit-id class and in edit's
     --walkthrough class, and its walkthrough answer is the one edit's argument test gives for each value: every form
-    YAML reads as no string refused, every string near one taken."""
+    YAML reads as no string refused, every string near one taken -- save null, which edit takes to clear a
+    walkthrough (edit_walkthrough_cleared) and which names none, so id-class answers false for it."""
     top = _repo(tmp, MINI)
     for v in NON_STRING_IDS + STRING_IDS + ("../x", "x y", "", "U-001\n"):
         code, out, err = _call(["id-class", "--id", v])
@@ -12225,7 +12679,7 @@ def case_id_class_matches_walkthrough_flag(tmp):
         _eq(_obj(out), {"unit_id": _unit_id(v), "walkthrough": v in STRING_IDS}, repr(v))
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % v)
         code, out, err = _edit(top, "U-001", "missing", walkthrough=v)
-        _eq(code == 2 and err == "backlog-lines: not run (%s)\n" % WHY_WALKTHROUGH, v not in STRING_IDS,
+        _eq(code == 2 and err == "backlog-lines: not run (%s)\n" % WHY_WALKTHROUGH, v not in STRING_IDS + ("null",),
             "%r: edit --walkthrough agrees" % v)
 
 
@@ -12429,48 +12883,67 @@ def case_capture_export_line_pinned(tmp):
           "the line opens so, on one line")
 
 
+def _read_linear(tmp, big, small, name):
+    """_wshape of `big` and of `small`, a tenth of its size, interleaved, each read twice and the fastest of each
+    kept: (big's object, big's time, small's time). Read back to back, the two meet the same load, so their ratio
+    measures the reader and not the machine: about 10 where the reader is linear, about 100 where it is quadratic."""
+    took, tenth, got = [], [], None
+    for _ in range(2):
+        started = time.monotonic()
+        _wshape(tmp, small, name + "-tenth")
+        tenth.append(time.monotonic() - started)
+        started = time.monotonic()
+        got = _wshape(tmp, big, name)
+        took.append(time.monotonic() - started)
+    return got, min(took), min(tenth)
+
+
 def case_walk_many_keys_read_in_time(tmp):
     """The reader's cost grows with the file, never with the square of a mapping's keys: 20,000 distinct keys in a
-    block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within
-    10 seconds -- a bound loose enough for a loaded machine, where a quadratic key test takes minutes -- and the null
-    words still one key at the end of such a mapping. walk-check's test of a step's removal makes one C-speed scan of
-    the joined expect text per distinct gone name, and no Python pass over the steps per gone step: on a walkthrough
-    of nearly 1 MiB, every other step gone, each named by a label of its own that no step's expect holds, _step_moves
-    alone, the fastest of three runs, is faster than the reader's parse of the same text, timed just before it -- the
-    machine's speed cancelling out, where the quadratic scan takes several times the parse -- and the whole is read
-    and tested within the same 10 seconds, every gone step removable."""
+    block mapping, 20,000 in one flow mapping, and 5,000 steps whose results hold whitespace alone, each read within 30
+    times a tenth of it read beside it (_read_linear) -- a ratio a load slowing both alike leaves standing, where a
+    linear read takes about 10 times and a quadratic key test about 100 -- and the null words still one key at the end
+    of such a mapping. walk-check's test of a step's removal makes one C-speed scan of the joined expect text per
+    distinct gone name, and no Python pass over the steps per gone step: on a walkthrough of nearly 1 MiB, every other
+    step gone, each named by a label of its own that no step's expect holds, _step_moves alone, the fastest of three
+    runs, is faster than the reader's parse of the same text, timed just before it -- the machine's speed cancelling
+    out, where the quadratic scan takes several times the parse -- and the whole is read and tested within the same 30
+    times a tenth of it, every gone step removable."""
     head = "walkthrough:\n  id: W-001\n  unit: U-001\n"
-    block = "".join("  k%d: v\n" % k for k in range(20000))
-    flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(20000)) + " }\n"
-    steps = "steps:\n" + "".join("  - n: %d\n    action: wait\n    result: { outcome: differs, observed: \"  \" }\n" % k
-                                 for k in range(1, 5001))
-    for name, data, want in (("block", head + block, None), ("flow", head + flow, None),
-                             ("steps", head + steps, list(range(1, 5001))),
-                             ("null-words", head + block + "  null: a\n  Null: b\n", 20005)):
-        started = time.monotonic()
-        got = _wshape(tmp, data, name)
-        took = time.monotonic() - started
-        _true(took < 10, "%s: read in %.1f seconds, within 10" % (name, took))
+
+    def kinds(n):  # each input of n keys, n/4 steps
+        block = "".join("  k%d: v\n" % k for k in range(n))
+        flow = "  environment: { " + ", ".join("k%d: v" % k for k in range(n)) + " }\n"
+        steps = "steps:\n" + "".join("  - n: %d\n    action: wait\n    result: { outcome: differs, observed: \"  \" }\n"
+                                     % k for k in range(1, n // 4 + 1))
+        return (("block", head + block, None), ("flow", head + flow, None),
+                ("steps", head + steps, list(range(1, n // 4 + 1))),
+                ("null-words", head + block + "  null: a\n  Null: b\n", n + 5))
+    for (name, data, want), (_, small, _) in zip(kinds(20000), kinds(2000)):
+        got, took, tenth = _read_linear(tmp, data, small, name)
+        _true(took < 30 * tenth, "%s: read in %.2f seconds, %.1f times a tenth's %.2f, within 30"
+              % (name, took, took / tenth, tenth))
         if isinstance(want, int):
             _eq(got, {"shape": "out", "line": want, "reason": "duplicate-key"}, name)
         else:
             _eq(got["shape"], "ok", name)
             if want:
                 _eq((got["steps"], got["differs_no_observed"]), (want, want), name)
-    parts, k, size = [head, "steps:\n"], 0, len(head) + 7
-    while True:
-        k += 1
-        step = ("  - n: %d\n    action: wait\n    target: {label: L%d}\n    expect: {kind: v, t: z}\n" % (k, k)
-                + ("    result: {outcome: differs}\n" if k % 2 else "    result: {outcome: blocked, gone: true}\n"))
-        if size + len(step) > WALK_CAP:
-            break
-        parts.append(step)
-        size += len(step)
-    text = "".join(parts)
-    started = time.monotonic()
-    got = _wshape(tmp, text, "gone")
-    took = time.monotonic() - started
-    _true(took < 10, "gone: read and tested in %.1f seconds, within 10" % took)
+
+    def gone(cap):  # (the walkthrough of every other step gone within cap bytes, its last step's n plus one)
+        parts, k, size = [head, "steps:\n"], 0, len(head) + 7
+        while True:
+            k += 1
+            step = ("  - n: %d\n    action: wait\n    target: {label: L%d}\n    expect: {kind: v, t: z}\n" % (k, k)
+                    + ("    result: {outcome: differs}\n" if k % 2 else "    result: {outcome: blocked, gone: true}\n"))
+            if size + len(step) > cap:
+                return "".join(parts), k
+            parts.append(step)
+            size += len(step)
+    text, k = gone(WALK_CAP)
+    got, took, tenth = _read_linear(tmp, text, gone(WALK_CAP // 10)[0], "gone")
+    _true(took < 30 * tenth, "gone: read and tested in %.2f seconds, %.1f times a tenth's %.2f, within 30"
+          % (took, took / tenth, tenth))
     _eq((got["shape"], got["retargetable"], got["gone"], got["gone_kept"]),
         ("ok", list(range(1, k)), list(range(2, k, 2)), []), "gone: every gone step removable")
     started = time.monotonic()
@@ -12536,9 +13009,9 @@ def case_slot_comment_pinned(tmp):
         dv = fh.read()
     _eq(dv.count(literal), 1, "docs-verify's slot program holds the opening's literal, once")
     at = dv.index(literal)
-    start, end = dv.rfind("python3 -I -c '", 0, at), dv.find("'", at)
-    _true(start != -1 and "'" not in dv[start + len("python3 -I -c '"):at] and end != -1,
-          "the literal stands inside a python3 -I -c program")
+    start, end = dv.rfind(INLINE_LEAD, 0, at), dv.find("'", at)
+    _true(start != -1 and "'" not in dv[start + len(INLINE_LEAD):at] and end != -1,
+          "the literal stands inside a python3 -I -X utf8 -c program")
     _true(dv[at:end].startswith(literal + " + sys.argv[2] + \" -->\""), "the program builds the whole line from it")
     # The program, run from docs-verify.md's own bytes: a line matches where it is the comment once the spaces, tabs
     # and CR around it are set aside -- a slot inside a list item is indented -- and exactly one line must match; the
@@ -12565,7 +13038,7 @@ def case_slot_comment_pinned(tmp):
     # parenthesis, its caption kept; <main/x.png> on the line after a lone [l]: is its destination, no HTML block
     # start; and a fence-like line indented five columns there is its destination too. And Commit F's check: a ) in
     # a quoted title of such an image does not close it, and a quote never closed leaves its markup at ![alt].
-    program = dv[start + len("python3 -I -c '"):end]
+    program = dv[start + len(INLINE_LEAD):end]
     top = os.path.join(tmp, "top")
     os.makedirs(os.path.join(top, "docs"))
     os.makedirs(os.path.join(top, "assets"))
@@ -12620,7 +13093,7 @@ def case_slot_comment_pinned(tmp):
     for slot in ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t",
                  "u", "v", "w", "x", "y", "z1", "z2", "z3", "z4", "z5", "z6", "z7", "z9", "za", "zb", "zc", "zd",
                  "ze", "zf", "zg", "zh", "zi"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, page, slot, top, "docs/slots.md", "docs"],
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, page, slot, top, "docs/slots.md", "docs"],
                              capture_output=True, timeout=30)
         got[slot] = (ran.returncode, ran.stdout.decode("utf-8", "replace").strip())
     def rep(line, markup, ref, last=None, definition=None):
@@ -14199,24 +14672,25 @@ BLANK_TEXT_DEF = ('def blank_text(v): return all(c.isspace() or unicodedata.cate
 
 
 def case_blank_text_copies_pinned(tmp):
-    """The re-review's M-c: each program of docs-verify.md and docs-capture.md that tests a person's or an agent's
-    text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the roles,
-    environment and capture-line tests, the notes forms -- defines blank_text by one line, BLANK_TEXT_DEF, stripped of
-    its indent: three in docs-verify.md and ten in docs-capture.md, each its program's own, inside a python3 -I -c
-    program, each program importing unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF,
-    U+00AD, U+202E, U+E0001, an empty text, and text among them. So no copy drifts from the rule."""
-    for path, want in ((DV_PATH, 3), (DC_PATH, 10)):
+    """The re-review's M-c: each program of docs-verify.md, docs-capture.md and backlog-run.md that tests a person's or
+    an agent's text for more than whitespace -- the answer tests, the composer's return tests, the coverage test, the
+    roles, environment and capture-line tests, the notes forms, and backlog-run.md section 14's settle -- defines
+    blank_text by one line, BLANK_TEXT_DEF, stripped of its indent: three in docs-verify.md, ten in docs-capture.md and
+    one in backlog-run.md, each its program's own, inside a python3 -I -X utf8 -c program, each program importing
+    unicodedata; that line, run, is _blank on whitespace, U+200B, U+2060, U+FEFF, U+00AD, U+202E, U+E0001, an empty
+    text, and text among them. So no copy drifts from the rule."""
+    for path, want in ((DV_PATH, 3), (DC_PATH, 10), (BR_PATH, 1)):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
         lines = [ln.strip() for ln in text.split("\n")]
         _eq(lines.count(BLANK_TEXT_DEF), want, "%s defines blank_text %d times" % (os.path.basename(path), want))
         _eq(text.count("def blank_text("), want, "%s: no other definition" % os.path.basename(path))
-        lead, pos = "python3 -I -c '", 0
+        lead, pos = INLINE_LEAD, 0
         for _ in range(want):
             at = text.index(BLANK_TEXT_DEF, pos)
             start = text.rfind(lead, 0, at)
             program = text[start + len(lead):text.index("'", at)]
-            _true("'" not in text[start + len(lead):at], "blank_text stands inside a python3 -I -c program")
+            _true("'" not in text[start + len(lead):at], "blank_text stands inside a python3 -I -X utf8 -c program")
             _true(re.search(r"^\s*import [a-z, ]*\bunicodedata\b", program, re.M) is not None,
                   "its program imports unicodedata")
             pos = at + 1
@@ -14415,6 +14889,46 @@ def case_walk_attest_append(tmp):
         code, out, err = _wcall("walk-attest", top, *args)
         _refused(code, out, err, why)
         _eq(dict(_IO), {"git": 0, "reads": 0, "writes": 0}, "%r: nothing read, run or written" % (args,))
+
+
+def case_walk_attested_reads_back(tmp):
+    """_attested, the read-back walk-new and walk-attest make of the attestation entries they are about to write,
+    catches each key written wrong: with _att_lines wrapped to write one key of each entry wrong -- its line one off,
+    another class of ATTEST_CLASSES, or its claim or its why with one character changed, the walkthrough still in
+    shape -- walk-new and walk-attest each exit 2, WHY_INTERNAL, nothing written: walk-new makes no walkthrough, and
+    walk-attest leaves the walkthrough's bytes as they were. Unwrapped, each writes."""
+    real = _att_lines
+
+    def one_off(v):  # the text with its last character changed
+        return v[:-1] + ("y" if v[-1] == "x" else "x")
+    wrong = {"line": lambda v: v + 1, "class": lambda v: ATTEST_CLASSES[(ATTEST_CLASSES.index(v) + 1) % 3],
+             "claim": one_off, "why": one_off}
+    spec = dict(STEPLESS_SPEC)
+    for key, change in sorted(wrong.items()):
+        def writing(n, entry, dash, col, eol, change=change, key=key):
+            return real(n, dict(entry, **{key: change(entry[key])}), dash, col, eol)
+        new = os.path.join(tmp, "new-" + key)
+        os.makedirs(os.path.join(new, BACKLOG_DIR))
+        refused = (2, "", "backlog-lines: not run (%s)\n" % WHY_INTERNAL)
+        code, out, err = _with("_att_lines", writing, lambda: _wnew(new, tmp, spec, "new-" + key, wid="U-003"))
+        _eq((code, out, err), refused, "walk-new, %s written wrong: exit 2" % key)
+        _eq(_IO["writes"], 0, "walk-new, %s written wrong: nothing written" % key)
+        _true(not os.path.lexists(_wpath(new, "U-003")), "walk-new, %s written wrong: no walkthrough" % key)
+        top = os.path.join(tmp, "attest-" + key)
+        _wput(top, _ec_example())
+        before = _wget(top)
+        code, out, err = _with("_att_lines", writing, lambda: _attest(top, tmp, STEPLESS_SPEC["attestations"],
+                                                                      "attest-%s.json" % key))
+        _eq((code, out, err), refused, "walk-attest, %s written wrong: exit 2" % key)
+        _eq((_IO["writes"], _wget(top)), (0, before), "walk-attest, %s written wrong: the bytes unchanged" % key)
+    new = os.path.join(tmp, "new")
+    os.makedirs(os.path.join(new, BACKLOG_DIR))
+    code, out, err = _wnew(new, tmp, spec, "new", wid="U-003")
+    _eq((code, err), (0, ""), "walk-new, unwrapped, writes")
+    top = os.path.join(tmp, "attest")
+    _wput(top, _ec_example())
+    code, out, err = _attest(top, tmp, STEPLESS_SPEC["attestations"])
+    _eq((code, err), (0, ""), "walk-attest, unwrapped, writes")
 
 
 def case_walk_attest_never_rewrites(tmp):
@@ -15508,10 +16022,10 @@ def case_capture_image_path_pinned(tmp):
     _eq(dc.count(IMAGE_PATH_RE.pattern), 1, "docs-capture.md holds IMAGE_PATH's pattern once")
     _eq(dc.count(literal), 1, "as one raw Python literal")
     at = dc.index(literal)
-    start, end = dc.rfind("python3 -I -c '", 0, at), dc.find("'", at)
-    _true(start != -1 and "'" not in dc[start + len("python3 -I -c '"):at] and end != -1,
-          "the literal stands inside a python3 -I -c program")
-    program = dc[start + len("python3 -I -c '"):end]
+    start, end = dc.rfind(INLINE_LEAD, 0, at), dc.find("'", at)
+    _true(start != -1 and "'" not in dc[start + len(INLINE_LEAD):at] and end != -1,
+          "the literal stands inside a python3 -I -X utf8 -c program")
+    program = dc[start + len(INLINE_LEAD):end]
     long_path = "a/" * 2100 + "x.png"
     _true(IMAGE_PATH_RE.fullmatch(long_path) is not None and len(long_path.encode("utf-8")) > IMAGE_PATH_CAP,
           "the long path is in the pattern and over the cap, so the cap alone refuses it")
@@ -15520,13 +16034,13 @@ def case_capture_image_path_pinned(tmp):
         if path != long_path:
             _eq(IMAGE_PATH_RE.fullmatch(path) is not None, takes,
                 "walk-new's class and IMAGE_PATH_RE agree on %r" % path)
-        ran = subprocess.run([sys.executable, "-I", "-c", program, path], capture_output=True)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, path], capture_output=True)
         _eq((ran.returncode, ran.stdout.decode("utf-8", "replace")), (0, path + "\n") if takes else (1, "class\n"),
             "the pre-placement test on %r" % path[:40])
     # A path it makes plain -- an empty or a . segment set aside -- comes out in walk-new's class, never as given.
     for path, plain in (("docs//assets/U-1/step-1.png", "docs/assets/U-1/step-1.png"),
                         ("./internal/x.png", "internal/x.png")):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, path], capture_output=True)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, path], capture_output=True)
         _eq((ran.returncode, ran.stdout.decode("utf-8", "replace")), (0, plain + "\n"), "made plain: %r" % path)
         _eq(_image_class(plain), "path", "and in walk-new's class")
 
@@ -15539,13 +16053,13 @@ SHOTS = ["01-form.png", "02-item.png"]
 
 
 def _image_program():
-    """backlog-run.md section 11's image program: the text between its python3 -I -c ' and the quote closing it, read
+    """backlog-run.md section 11's image program: the text between its INLINE_LEAD and the quote closing it, read
     from the reference's own bytes, as case_slot_comment_pinned reads docs-verify.md's slot program, so every save
     case runs the program the reference gives its commands, never a copy; it holds save's temporary name once."""
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 11. Images\n"):br.index("\n## 12. ")]
-    lead = "python3 -I -c '"
+    lead = INLINE_LEAD
     start = sec.index(lead, sec.index("**The image program**")) + len(lead)
     program = sec[start:sec.index("'", start)]
     _eq(program.count('"' + SAVE_TMP + '"'), 1, "the image program holds save's temporary name once")
@@ -15575,7 +16089,7 @@ def _save_fixture(tmp, data=b"01. Open the order form.\n02. Add an item.\n"):
 def _save(folder, draft, devino, digest):
     """save, run from backlog-run.md's bytes as its command runs it, each value one argument: (exit, stdout,
     stderr)."""
-    ran = subprocess.run([sys.executable, "-I", "-c", _image_program(), "save", folder, draft, devino, digest],
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _image_program(), "save", folder, draft, devino, digest],
                          capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
     return ran.returncode, ran.stdout.decode("utf-8", "replace"), ran.stderr.decode("utf-8", "replace")
 
@@ -15879,22 +16393,23 @@ SNIFF = {"png": b"\x89PNG\r\n\x1a\n", "jpeg": b"\xff\xd8\xff\xe0", "gif87a": b"G
 
 def _dc_program(anchor):
     """docs-capture.md's program holding `anchor`, a line of it that stands once in the file: the text between the
-    python3 -I -c ' before it and the quote closing it, read from the command's own bytes, as
+    INLINE_LEAD before it and the quote closing it, read from the command's own bytes, as
     case_capture_image_path_pinned reads its pre-placement test, so every notes-form case runs the program the
     command gives its run, never a copy."""
     with open(DC_PATH, encoding="utf-8") as fh:
         dc = fh.read()
     _eq(dc.count(anchor), 1, "docs-capture.md holds %r once" % anchor[:40])
-    at, lead = dc.index(anchor), "python3 -I -c '"
+    at, lead = dc.index(anchor), INLINE_LEAD
     start = dc.rfind(lead, 0, at)
-    _true(start != -1 and "'" not in dc[start + len(lead):at], "%r stands inside a python3 -I -c program" % anchor[:40])
+    _true(start != -1 and "'" not in dc[start + len(lead):at],
+          "%r stands inside a python3 -I -X utf8 -c program" % anchor[:40])
     return dc[start + len(lead):dc.index("'", at)]
 
 
 def _dc_run(anchor, *args):
     """The program `anchor` finds, run as the command runs it, each value one argument: (exit, the JSON it printed,
     or None where it printed nothing)."""
-    ran = subprocess.run([sys.executable, "-I", "-c", _dc_program(anchor), *args], capture_output=True,
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _dc_program(anchor), *args], capture_output=True,
                          stdin=subprocess.DEVNULL, timeout=120)
     out = ran.stdout.decode("utf-8", "replace")
     return ran.returncode, (json.loads(out) if out.strip() else None)
@@ -16149,6 +16664,141 @@ def _dc_return_test(walk, form, account, ref, held):
         with open(caps, encoding="utf-8") as fh:
             written = json.load(fh)
     return code, obj, written, os.path.exists(os.path.join(walk, "spec.json"))
+
+
+def _br_settle():
+    """backlog-run.md section 14's program, the quotes settled: the text between its INLINE_LEAD and the quote closing
+    it, read from the reference's own bytes."""
+    with open(BR_PATH, encoding="utf-8") as fh:
+        br = fh.read()
+    sec = br[br.index("\n## 14. "):]
+    tail = "' '<the held file>' '<the copy it quotes>'"
+    _eq(sec.count(tail), 1, "section 14 holds one program given a held file and the copy it quotes")
+    program = sec.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
+    _true(program.isascii() and "'" not in program, "the settle is ASCII, and one single-quoted program")
+    return program
+
+
+def _settle(held, copy):
+    """The settle run as a command runs it, each value one argument: (exit, the JSON it printed or None)."""
+    ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", _br_settle(), held, copy], capture_output=True,
+                         stdin=subprocess.DEVNULL, timeout=60)
+    out = ran.stdout.decode("utf-8", "replace")
+    return ran.returncode, (json.loads(out) if out.strip() else None)
+
+
+def _dv_program(tail):
+    """docs-verify.md's program whose closing quote `tail` follows, read from the command's own bytes."""
+    with open(DV_PATH, encoding="utf-8") as fh:
+        dv = fh.read()
+    _eq(dv.count(tail), 1, "docs-verify.md holds %r once" % tail[:40])
+    return dv.split(tail, 1)[0].rsplit(INLINE_LEAD, 1)[1]
+
+
+SETTLE_PAGE = ("---\ntitle: Policies\n---\nAlpha beta gamma.\nRepeat me here.\nSomething else.\nRepeat me here.\n"
+               "Twice there.\nTwice there.\nOther.\nUse of\u00a0policies\u00a0which apply cluster-wide.\n")
+
+
+def case_quotes_settled(tmp):
+    """LINE-SLIP and NBSP-QUOTE: backlog-run.md section 14's settle, run from its own bytes on a held file before the
+    quote-on-line tests. A quote given the line beside the one line it stands on is moved there; one standing on two
+    lines, the given line among them, keeps it; one standing on two lines, the given line not among them, is left, and
+    docs-verify.md's claim test, run from its bytes, refuses it as before; a quote holding plain spaces where its line
+    holds no-break spaces takes the line's own characters; one standing on its line as given is untouched. The claim
+    test then passes the settled claims. In a walk's held file the coverage entries and their claims pairs are settled
+    together, so docs-verify.md's return test holds them equal; a pair that differed from its entry before is left,
+    and that test still refuses it. A held file the tests would refuse -- a key twice -- is left as written, exit 1,
+    and one needing nothing is not rewritten. In docs-capture.md's capture return test, run from its bytes, a notes
+    account's quote given the line beside its own and one missing its no-break space fail it unsettled, lines, and
+    pass it settled."""
+    claim_test = _dv_program("' '<export root>/held.json' '<export root>/page.md'")
+    page = os.path.join(tmp, "page.md")
+    with open(page, "w", encoding="utf-8") as fh:
+        fh.write(SETTLE_PAGE)
+    held = os.path.join(tmp, "held.json")
+
+    def put(obj, raw=None):
+        with open(held, "w", encoding="utf-8") as fh:
+            fh.write(raw if raw is not None else json.dumps(obj))
+
+    def get():
+        with open(held, encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def claim_test_on():
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", claim_test, held, page], capture_output=True,
+                             stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, json.loads(ran.stdout)
+    rows = [[5, "Alpha beta"], [7, "Repeat me here"], [10, "Twice there"], [11, "Use of policies which"],
+            [6, "Something else"]]
+    put({"claims": [list(r) for r in rows], "sources": []})
+    _eq(claim_test_on(), (1, [1, 3, 4]), "unsettled: the slip, the duplicate off its lines and the plain spaces fail")
+    _eq(_settle(held, page), (0, {"moved": [1], "refolded": [4]}), "the slip moved, the plain spaces refolded")
+    _eq(get()["claims"], [[4, "Alpha beta"], [7, "Repeat me here"], [10, "Twice there"],
+                          [11, "Use of\u00a0policies\u00a0which"], [6, "Something else"]], "the settled claims")
+    _eq(claim_test_on(), (1, [3]), "settled: the duplicate off its lines alone fails, as before")
+    put({"claims": [list(r) for i, r in enumerate(rows) if i != 2], "sources": []})
+    _settle(held, page)
+    _eq(claim_test_on(), (0, []), "settled, without it: every claim stands on its line")
+    before = json.dumps({"claims": [[4, "Alpha beta"]], "sources": []}, indent=1)
+    put(None, before)
+    _eq(_settle(held, page), (0, {"moved": [], "refolded": []}), "nothing to settle")
+    with open(held, encoding="utf-8") as fh:
+        _eq(fh.read(), before, "nothing to settle: the held file not rewritten")
+    twice = '{"claims": [[5, "Alpha beta"]], "claims": [[5, "Alpha beta"]]}'
+    put(None, twice)
+    _eq(_settle(held, page), (1, None), "a key twice: exit 1, nothing printed")
+    with open(held, encoding="utf-8") as fh:
+        _eq(fh.read(), twice, "a key twice: the held file as written")
+    step = {"action": "click", "target": {"label": "Alpha"}, "expect": {"kind": "text", "label": "beta"}}
+    walk = {"mode": "compose", "roles": ["customer"], "steps_now": [], "attestations_now": [], "status": "DONE",
+            "steps": [step], "coverage": [{"quote": "Alpha beta", "line": 5, "steps": [1]},
+                                          {"quote": "Use of policies which", "line": 11, "steps": [1]}],
+            "claims": [[5, "Alpha beta"], [11, "Use of policies which"]], "role": "customer", "preconditions": []}
+    return_test = _dv_program("' '<walk dir>/held.json' '<walk dir>/environment.json in compose, or nothing'")
+
+    def return_test_on():
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", return_test, held, "", "", "", page, "", ""],
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        return ran.returncode, json.loads(ran.stdout)
+    put(walk)
+    _eq(_settle(held, page), (0, {"moved": [1], "refolded": [2]}), "a walk's coverage settled")
+    got = get()
+    _eq((got["coverage"][0]["line"], got["coverage"][1]["quote"], got["claims"]),
+        (4, "Use of\u00a0policies\u00a0which", [[4, "Alpha beta"], [11, "Use of\u00a0policies\u00a0which"]]),
+        "each claims pair settled with its entry")
+    code, obj = return_test_on()
+    _eq((code, obj["held"]), (0, True), "the return test holds the settled walk")
+    put(dict(walk, claims=[[6, "Alpha beta"], [11, "Use of policies which"]]))
+    _settle(held, page)
+    _eq(get()["claims"], [[6, "Alpha beta"], [11, "Use of\u00a0policies\u00a0which"]],
+        "a pair that differed from its entry left as it stood; the other settled")
+    _eq(return_test_on(), (1, {"held": False, "why": "claims"}), "the return test refuses the pair left")
+    account = ("01. The Orders list; click New order\n02. The empty order form; click\u00a0Save\n"
+               "Signed in as a customer.\n03. The saved order, with its number\n").encode("utf-8")
+    handed = {"capture": [{"number": n, "name": "%02d.png" % n} for n in (1, 2, 3)],
+              "handed": ["01.png", "02.png", "03.png"], "not_read": []}
+    steps = [{"action": "click", "target": {"label": "New order"}, "expect": {"kind": "heading",
+                                                                              "label": "The empty order form"}},
+             {"action": "click", "target": {"label": "Save"}, "expect": {"kind": "text", "label": "The saved order"}}]
+    capture = {"status": "DONE", "preconditions": ["Signed in as a customer."], "steps": steps,
+               "coverage": [{"quote": "click New order", "line": 1, "steps": [1]},
+                            {"quote": "click Save", "line": 2, "steps": [2]},
+                            {"quote": "Signed in as a customer.", "line": 3,
+                             "uncoverable": "It states a precondition."},
+                            {"quote": "The saved order", "line": 3, "steps": [2]}],
+               "captures": [{"image": "01.png", "after_step": 1, "shows": "The Orders list; click New order"},
+                            {"image": "02.png", "after_step": 2, "shows": "The empty order form"},
+                            {"image": "03.png", "after_step": 2, "shows": "The saved order, with its number"}]}
+    code, obj, _, _ = _dc_return_test(tempfile.mkdtemp(dir=tmp), "notes", account, handed, capture)
+    _eq((code, obj), (1, {"held": False, "test": "lines"}), "the capture return test refuses the return unsettled")
+    copy = os.path.join(tmp, "account.md")
+    with open(copy, "wb") as fh:
+        fh.write(account)
+    put(capture)
+    _eq(_settle(held, copy), (0, {"moved": [4], "refolded": [2]}), "the account's quotes settled")
+    code, obj, _, spec = _dc_return_test(tempfile.mkdtemp(dir=tmp), "notes", account, handed, get())
+    _eq((code, obj["held"], spec), (0, True, True), "the capture return test holds the settled return")
 
 
 def case_capture_return_notes_held(tmp):
@@ -17235,14 +17885,52 @@ def _in_order(top, *paths):
     return [p for p in _wt_order(top) if p in paths]
 
 
-def _counting(real, expire_at=None, sleep_on=None, sleep=0):
+class _VirtualClock:
+    """A clock for moved's budgets, installed as _clock, that stands still save where a case advances it: an injected
+    delay advances it in place of a sleep, and a real git call takes none of its time, so that a budget is reached by
+    the delays a case injects and never by the machine's speed. selftest() installs one, never advanced, for every
+    case; a case that times a budget installs its own over it."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def read(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+def _untimed(real):
+    """A _git that makes each real call under GIT_TIMEOUT as it stood when this was made, never under the timeout
+    _mgit cut to what a budget leaves: on a _VirtualClock that cut is in the clock's seconds, which a real git call on
+    a loaded machine can outlast. A wrapper outside it still reads the cut from _CALL, as _mgit set it."""
+    limit = GIT_TIMEOUT
+
+    def git(top_, *args, **kw):
+        saved = _CALL["timeout"]
+        _CALL["timeout"] = limit
+        try:
+            return real(top_, *args, **kw)
+        finally:
+            _CALL["timeout"] = saved
+    return git
+
+
+def _unspent(thunk):
+    """thunk() under MOVED_BUDGET and RECORDS_BUDGET of 10**6 seconds each: for a leg that expects neither reached."""
+    return _with("MOVED_BUDGET", 10 ** 6, lambda: _with("RECORDS_BUDGET", 10 ** 6, thunk))
+
+
+def _counting(real, expire_at=None, sleep_on=None, sleep=0, clock=None):
     """A _git that logs each call made after moved's ref listing in state["after"], and ends the budget once the
-    `expire_at`-th of them has answered; it sleeps `sleep` seconds before a call `sleep_on(args)` picks."""
+    `expire_at`-th of them has answered; before a call `sleep_on(args)` picks, it advances `clock`, a _VirtualClock,
+    by `sleep` seconds."""
     state = {"listed": False, "after": []}
 
     def git(top_, *args):
         if sleep_on is not None and sleep_on(args):
-            time.sleep(sleep)
+            clock.advance(sleep)
         r = real(top_, *args)
         if state["listed"]:
             state["after"].append(args)
@@ -17339,17 +18027,27 @@ def case_moved_records_budget_counted(tmp):
     short by the whole counts docs/r unread, never named: a call the budget cuts short is no answer of git's. A
     worktree's path is resolved within GIT_TIMEOUT and that half: one that never resolves is unreadable, and docs/r is
     named all the same. The half is clocked from the records read's start, the bases' read within it: where that read
-    takes most of the half and the first worktree's status would take longer, the refs keep the second half."""
+    takes most of the half and the first worktree's status would take longer, the refs keep the second half. Every
+    leg runs on a _VirtualClock and an _untimed git: each delay the case injects -- a slow call, a call cut short, a
+    path that never resolves -- advances the clock by what it would take, and a real git call takes none of its time,
+    so no leg's outcome depends on the machine's speed; a leg that expects no budget reached runs under budgets of
+    10**6 seconds too."""
+    clock = _VirtualClock()
+    _with("_clock", clock.read, lambda: _with("_git", _untimed(_git), lambda: _records_budget_counted(tmp, clock)))
+
+
+def _records_budget_counted(tmp, clock):
+    """case_moved_records_budget_counted's legs, on `clock`."""
     top, b, d = _records_budget_repo(tmp)
     both = _in_order(top, b, d)
     whole = _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, refs={"U-2": [{"ref": "docs/r", "ahead": True}]},
                   examined=1, worktrees={"U-1": [b], "U-2": [d]})
-    _eq(_moved_records(top, "U-1", "U-2"), whole, "unspent")
+    _eq(_unspent(lambda: _moved_records(top, "U-1", "U-2")), whole, "unspent")
     exclude = os.path.join(top, ".git", "info", "exclude")  # b's records directory holds no tracked file (I3)
     for pattern in (".dev-workflows/records/*.yml", ".dev-workflows/records/", "records/"):
         with open(exclude, "w", encoding="utf-8") as fh:
             fh.write(pattern + "\n")
-        _eq(_moved_records(top, "U-1", "U-2"), whole, "b's record ignored by " + pattern)
+        _eq(_unspent(lambda: _moved_records(top, "U-1", "U-2")), whole, "b's record ignored by " + pattern)
     with open(exclude, "w", encoding="utf-8") as fh:
         fh.write("")
     names = [json.dumps(n) for n in ("docs/r", "wb", b, d)]  # each as a JSON string: a ref's or a path's whole name
@@ -17375,7 +18073,7 @@ def case_moved_records_budget_counted(tmp):
     _eq(calls, ["rev-parse", "symbolic-ref", "rev-parse", "for-each-ref"], "MOVED_BUDGET 0: no call after the listing")
     _true(not any(n in out for n in names), "MOVED_BUDGET 0: no ref or worktree named")
     git, state = _counting(real)
-    _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+    _unspent(lambda: _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True)))
     after = state["after"]
     asked = tuple(REC_TREE_PATH + uid + ".yml" for uid in ("U-1", "U-2"))
     for what, test in (("a base's records ls-tree", lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked),
@@ -17391,14 +18089,14 @@ def case_moved_records_budget_counted(tmp):
     for k in range(len(after)):
         git, state = _counting(real, expire_at=k)
         code, out, err = (_with("MOVED_BUDGET", 0, lambda: _with("_git", git, lambda: _moved(
-            top, "U-1", "U-2", records=True))) if k == 0 else _with("_git", git, lambda: _moved(
-                top, "U-1", "U-2", records=True)))
+            top, "U-1", "U-2", records=True))) if k == 0 else _unspent(lambda: _with("_git", git, lambda: _moved(
+                top, "U-1", "U-2", records=True))))
         _eq((code, err, len(state["after"])), (0, "", k), "the budget ended after call %d of %d" % (k, len(after)))
         _obj(out)
 
     def ending(at, what, pick=max):  # the budget ending once the last call `at` picks -- or, with min, the first
         git, state = _counting(real, expire_at=pick(i for i, c in enumerate(after) if at(c)) + 1)
-        code, out, err = _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True))
+        code, out, err = _unspent(lambda: _with("_git", git, lambda: _moved(top, "U-1", "U-2", records=True)))
         _eq((code, err), (0, ""), what + ": exit 0")
         return out, _obj(out)
     ref, remote = (_fx(top, "rev-parse", n).strip() for n in ("docs/r", "origin/main"))
@@ -17423,12 +18121,12 @@ def case_moved_records_budget_counted(tmp):
         (["origin/main", "main"], {"origin/main": "git", "main": "git"}, {}),
         "the local main undecided: its records unread, named in records' base never")
     slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-1] == BACKLOG_PATH  # the base's status read
-    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    git, state = _counting(real, sleep_on=slow, sleep=0.5, clock=clock)
     code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
         top, "U-1", "U-2", records=True)))
     _eq((code, err, _obj(out)["records"]), (0, "", whole), "a slow status read: the records clock not yet started")
     slow = lambda c: c[:2] == ("ls-tree", "-z") and c[-2:] == asked and c[3] != ref  # a base's records read
-    git, state = _counting(real, sleep_on=slow, sleep=0.5)
+    git, state = _counting(real, sleep_on=slow, sleep=0.5, clock=clock)
     code, out, err = _with("RECORDS_BUDGET", 0.3, lambda: _with("_git", git, lambda: _moved(
         top, "U-1", "U-2", records=True)))
     _eq((code, err, _obj(out)["records"]), (0, "", _recs(base={"U-1": ["origin/main"], "U-2": ["main"]}, unread=2,
@@ -17439,7 +18137,7 @@ def case_moved_records_budget_counted(tmp):
         def git(top_, *args):
             if at(top_, args):
                 limit = GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"]
-                time.sleep(min(seconds, limit))
+                clock.advance(min(seconds, limit))
                 if limit < seconds:
                     return None
             return real(top_, *args)
@@ -17461,13 +18159,13 @@ def case_moved_records_budget_counted(tmp):
     def slow_bases(top_, *args):  # the base's records read takes 0.9 s, under MOVED_BUDGET alone; then as slow_call
         if args[:2] == ("ls-tree", "-z") and args[-2:] == asked and args[3] != ref and not slept:
             slept.append(1)
-            time.sleep(0.9)
+            clock.advance(0.9)
             return real(top_, *args)
         limit = GIT_TIMEOUT if _CALL["timeout"] is None else _CALL["timeout"]
         for at, seconds in ((top_ == both[0] and "status" in args, 5),
                             (args[:3] == ("merge-base", "--is-ancestor", ref), 0.3)):
             if at:
-                time.sleep(min(seconds, limit))
+                clock.advance(min(seconds, limit))
                 if limit < seconds:
                     return None
         return real(top_, *args)
@@ -17478,8 +18176,10 @@ def case_moved_records_budget_counted(tmp):
         "the worktrees' half is clocked from the records read's start: the refs keep the second half")
     hung = threading.Event()
 
-    def hanging(path):  # b's path never resolves, as on a mount that does not answer
-        if path == b:
+    def hanging(path):  # b's path never resolves, as on a mount that does not answer: the wait _resolve makes for it,
+        if path == b:  # GIT_TIMEOUT or what the budget leaves, passes on the clock
+            left = _left()
+            clock.advance(GIT_TIMEOUT if left is None else min(GIT_TIMEOUT, left))
             hung.wait(5)
         return os.path.realpath(path)
     try:
@@ -19093,11 +19793,11 @@ def case_release_drafts_heading_class(tmp):
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
     _eq(sec.count("\n- `VERSION` `^" + VERSION_RE.pattern + "$`"), 1, "section 3's VERSION bullet")
     _eq(sec.count('"version": r"' + VERSION_RE.pattern + '"'), 1, "the class program's version entry")
-    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
     for value in ("1.24.0", "v2", "2026.12", "2.0.0-rc.1", "1+build.5", "Unreleased", "9" * 64, "9" * 65,
                   "1.24.0 — 2026-12-01", "-1", "1.0 ", "Release 1.2", "١.٢", ".1", "1/2"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, "version", value], capture_output=True,
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "version", value], capture_output=True,
                              stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if VERSION_RE.fullmatch(value) else 1, "the class program on %r" % value)
 
@@ -19898,7 +20598,7 @@ def case_release_drafts_argv_utf8(tmp):
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     sec = br[br.index("\n## 3. "):br.index("\n## 4. ")]
-    program = sec.split("python3 -I -c '", 1)[1].split("' '<class>' '<value>'", 1)[0]
+    program = sec.split(INLINE_LEAD, 1)[1].split("' '<class>' '<value>'", 1)[0]
     _true(program.isascii(), "the class program is ASCII")
     mod = ast.parse(program).body
     chains = [n for n in mod if isinstance(n, ast.If)]
@@ -20009,8 +20709,8 @@ def case_release_drafts_argv_utf8(tmp):
                   "./" + RD_A, RD_A + "/", "specs/PRD-1/release-notes.md", "specifications/PRD-1/Release-notes.md",
                   "specifications/PRD-1/release-notes.md.bak", RD_A + "\n", " " + RD_A,
                   "specifications/a\\b/release-notes.md", "specifications/PRD-1/\uff52elease-notes.md"):
-        ran = subprocess.run([sys.executable, "-I", "-c", program, "release-artifact-path", value], capture_output=True,
-                             stdin=subprocess.DEVNULL, timeout=60)
+        ran = subprocess.run([sys.executable, *INLINE_FLAGS, "-c", program, "release-artifact-path", value],
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
         _eq(ran.returncode, 0 if _release_path(value) else 1, "the class program's release form on %r" % value)
 
 
@@ -20128,9 +20828,10 @@ def _br_marker_test(page, visibility):
     with open(BR_PATH, encoding="utf-8") as fh:
         br = fh.read()
     block = br[br.index("### 10.2 The test"):br.index("\n## 11. ")].split("```bash\n", 1)[1].split("\n```", 1)[0]
-    prog = block[len("python3 -I -c '"):block.index("' '<plugin root>")]
-    return subprocess.run([sys.executable, "-I", "-c", prog, EC_PATH, page, visibility], stdin=subprocess.DEVNULL,
-                          capture_output=True).returncode
+    _true(block.startswith(INLINE_LEAD), "section 10.2's test opens with INLINE_LEAD")
+    prog = block[len(INLINE_LEAD):block.index("' '<plugin root>")]
+    return subprocess.run([sys.executable, *INLINE_FLAGS, "-c", prog, EC_PATH, page, visibility],
+                          stdin=subprocess.DEVNULL, capture_output=True).returncode
 
 
 def case_release_page_frontmatter(tmp):
@@ -20527,6 +21228,164 @@ def case_release_page_argv_utf8(tmp):
     _eq((_IO["reads"], _IO["writes"], _rp_tree(top)), (0, 0, before), "not a top level: nothing read or written")
 
 
+# ARGV-LOCALE: a python, python3 or python3.<n> followed, past blanks or a line continuation, by a flag or a <, or by a
+# < with no blank before it -- python3<<'EOF' and python3<prog.py are shell too -- the places the inline-program lint
+# holds to INLINE_LEAD. A < or a flag is required, so a name in prose, or a key such as python-version: "3.12", is none.
+INLINE_NAMED = re.compile(r"\bpython3?(?:\.\d+)?(?:(?:[ \t]+|[ \t]*\\\n[ \t]*)+(?=[-<])|(?=<))")
+
+
+def _inline_scan(text):
+    """The inline-program lint over one text: (outside, found) -- outside the line of each place INLINE_NAMED finds
+    that does not open python3 and INLINE_FLAGS, whole, a line continuation read as a blank, and found the count of
+    those that do and open a program, -c and a quote, or - for stdin."""
+    lead = "python3 " + " ".join(INLINE_FLAGS)
+    outside, found = [], 0
+    for m in INLINE_NAMED.finditer(text):
+        at, end = m.start(), len(lead)
+        words = re.sub(r"[ \t]*\\\n[ \t]*", " ", text[at:at + 400])
+        if not words.startswith(lead) or re.match(r"[^\s`]", words[end:end + 1]):
+            outside.append(text.count("\n", 0, at) + 1)
+        elif words.startswith((" -c '", ' -c "', " - "), end):
+            found += 1
+    return outside, found
+
+
+def case_inline_programs_utf8(tmp):
+    """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents, skills and hooks runs in
+    UTF-8 mode -- each python, python3 or python3.<n> there followed, past blanks or a line continuation, by a flag
+    or a < (a program read from stdin), or by a < with no blank before it, opens python3 and INLINE_FLAGS, whole, a
+    line continuation read as a blank: a program's lead, INLINE_LEAD, its double-quoted form or its here-document
+    form, python3 -I -X utf8 -, or the lead named in prose -- so it decodes its arguments, and its stdin, as UTF-8
+    whatever the locale, as it reads its files; those files hold at least one program so led, so the case is never
+    vacuous. The lint's own rows: each shape a program can take without the lead is caught -- a stdin program with
+    and without a blank before its <, a flag on a continued line, python3.<n>, -c alone, python - and a tab -- and
+    each led one, a continued lead, a lead split after -I, a stdin lead, a prose name and a python-version: key pass.
+    And this script finds no program by a lead without -X utf8, and runs none without it: each case finds one by
+    INLINE_LEAD and runs it with INLINE_FLAGS, as its command does."""
+    lead = "python3 " + " ".join(INLINE_FLAGS)
+    plugin = os.path.join(HERE, os.pardir)
+    found, outside = 0, []
+    for sub in ("commands", "references", "agents", "skills", "hooks"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(plugin, sub)):
+            dirnames.sort()
+            for name in sorted(filenames):
+                path = os.path.join(dirpath, name)
+                with open(path, encoding="utf-8") as fh:
+                    out, n = _inline_scan(fh.read())
+                outside += ["%s:%d" % (os.path.relpath(path, plugin), line) for line in out]
+                found += n
+    _eq(outside, [], "each program opens %s" % lead)
+    _true(found > 0, "the commands, references, agents, skills and hooks hold an inline program")
+    for text in ("python3<<'EOF'\nprint(1)\nEOF\n", 'python3<prog.py "$x"\n', "python3 <<'EOF'\nprint(1)\nEOF\n",
+                 "python3 \\\n  -I -c 'print(1)'\n", "python3.13 -I -c 'print(1)'\n", 'python3 -c "print(1)" "$1"\n',
+                 "python - <<'EOF'\nprint(1)\nEOF\n", "python3\t-I -X utf8 -c 'print(1)'\n",
+                 "python3.13 -I -X utf8 -c 'print(1)'\n"):
+        _eq(_inline_scan(text)[0], [1], "the lint catches %r" % text.split("\n")[0])
+    for text, n in (("python3 -I -X utf8 -c 'print(1)'\n", 1), ("python3 \\\n  -I -X utf8 -c 'print(1)'\n", 1),
+                    ("python3 -I \\\n  -X utf8 -c 'print(1)'\n", 1), ("python3 -I -X utf8 - <<'EOF'\nEOF\n", 1),
+                    ("Run it with python3, which the image ships.\n", 0), ('python-version: "3.12"\n', 0)):
+        _eq(_inline_scan(text), ([], n), "the lint passes %r" % text.split("\n")[0])
+    with open(os.path.abspath(__file__), encoding="utf-8") as fh:
+        own = fh.read()
+    for old in ("python3 -I" + " -c '", '"-I", ' + '"-c"'):
+        _eq(own.count(old), 0, "this script finds or runs a program by %r" % old)
+
+# What a child interpreter prints of its UTF-8 mode and its file system encoding, for the ARGV-LOCALE cases.
+UTF8_PROBE = "import sys; print(sys.flags.utf8_mode, sys.getfilesystemencoding())"
+
+
+def _single_byte_locale(env):
+    """ARGV-LOCALE: the first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
+    arguments by a single-byte codec -- ISO-8859-1 or -15, say, where each byte of a UTF-8 é reads as a character of
+    its own -- probed in that order, at most 25 names, those whose name says UTF-8 and C and POSIX passed over; or
+    None where locale is absent or none of those probed is one."""
+    try:
+        listed = subprocess.run(["locale", "-a"], capture_output=True, stdin=subprocess.DEVNULL, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    names = [n for n in listed.decode("ascii", "replace").split()
+             if n not in ("C", "POSIX") and not re.search(r"utf-?8", n, re.I)]
+    for name in names[:25]:
+        ran = subprocess.run([sys.executable, "-c", UTF8_PROBE], env=dict(env, LC_ALL=name, LANG=name),
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        got = ran.stdout.split()
+        try:
+            codec = codecs.lookup(got[1].decode("ascii")).name if len(got) == 2 and got[0] == b"0" else None
+        except LookupError:
+            codec = None
+        if codec not in (None, "utf-8", "ascii") and len(b"\xc3\xa9".decode(codec, "replace")) == 2:
+            return name
+    return None
+
+
+def case_utf8_restart(tmp):
+    """ARGV-LOCALE: started as its commands start it, with no -X utf8, under a codec that is not UTF-8, the script
+    starts itself again in UTF-8 mode before main. _utf8_restart_argv gives the interpreter, -X utf8, then every word
+    after the interpreter, each as the bytes it came in -- a process under ISO-8859-15 or ASCII holding the words as
+    that codec decoded them, and the bytes handed on the original UTF-8 ones -- and None where UTF-8 mode is on, where
+    the file system encoding is UTF-8 in any spelling, where -X utf8 was given in any form, off POSIX, with no
+    interpreter, under an unknown codec, or where orig_argv does not end in the script's argv. And, run as a command
+    runs it, under the C locale and under the first single-byte locale locale -a offers (skipped, and said so, where
+    there is none), each with coercion and UTF-8 mode off: export --omit docs/café, the omit handed as its UTF-8
+    bytes, leaves that folder out; where the probe shows the locale's codec is not UTF-8, the same run given
+    -X utf8=0, which the script keeps, does not -- so the start is what decodes it -- and the start does not repeat,
+    the run ending within its timeout."""
+    exe, script = "/usr/bin/python3", "/plugin/scripts/backlog-lines.py"
+    raw = [script.encode(), b"export", b"--omit", b"docs/caf\xc3\xa9"]
+    want = [exe.encode(), b"-X", b"utf8", b"-I", b"-B"] + raw
+    for codec in ("iso8859-15", "ascii"):
+        held = [w.decode(codec, "surrogateescape") for w in raw]
+        _eq(_utf8_restart_argv(held, [exe, "-I", "-B"] + held, exe, 0, {}, codec, "posix"), want,
+            "started again under %s, the argument bytes as given" % codec)
+    argv = [w.decode("ascii", "surrogateescape") for w in raw]
+    orig = [exe, "-I", "-B"] + argv
+    for what, args in (("UTF-8 mode on", (argv, orig, exe, 1, {}, "ascii", "posix")),
+                       ("a UTF-8 file system encoding", (argv, orig, exe, 0, {}, "UTF8", "posix")),
+                       ("-X utf8 given", (argv, orig, exe, 0, {"utf8": True}, "ascii", "posix")),
+                       ("-X utf8=0 given", (argv, orig, exe, 0, {"utf8": "0"}, "ascii", "posix")),
+                       ("off POSIX", (argv, orig, exe, 0, {}, "ascii", "nt")),
+                       ("no interpreter", (argv, orig, "", 0, {}, "ascii", "posix")),
+                       ("no orig_argv", (argv, None, exe, 0, {}, "ascii", "posix")),
+                       ("orig_argv shorter than argv", (argv, [exe, "-c", "x"], exe, 0, {}, "ascii", "posix")),
+                       ("orig_argv not ending in argv", (argv, [exe, "other.py"] + argv[1:], exe, 0, {}, "ascii",
+                                                         "posix")),
+                       ("an unknown codec", (argv, orig, exe, 0, {}, "no-such-codec", "posix"))):
+        _eq(_utf8_restart_argv(*args), None, what)
+    script = os.path.abspath(__file__)
+    top, oid = _src(tmp, {"docs/café/page.md": b"# p\n", "src/x.py": b"x = 1\n"})
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
+    env.update({"PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"})
+    legs = [("C", dict(env, LC_ALL="C", LANG="C"))]
+    single = _single_byte_locale(env)
+    if single is None:
+        print("     utf8_restart: locale -a offers no single-byte locale here, so the leg under one is skipped")
+    else:
+        legs.append((single, dict(env, LC_ALL=single, LANG=single)))
+    for k, (loc, leg) in enumerate(legs):
+        probe = subprocess.run([sys.executable, "-c", UTF8_PROBE], env=leg, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=60).stdout.split()
+        _true(len(probe) == 2, "the probe names UTF-8 mode and the file system encoding under %s" % loc)
+        needs = probe[0] == b"0" and codecs.lookup(probe[1].decode("ascii")).name != "utf-8"
+        for flags in ([], ["-X", "utf8=0"]):
+            d = os.path.join(tmp, "x%d%s" % (k, "-off" if flags else ""))
+            os.mkdir(d)
+            ran = subprocess.run([sys.executable, *flags, script, "export", "--repo", top, "--commit", oid, "--out",
+                                  os.path.join(d, "out"), "--manifest", os.path.join(d, "out.files"), "--whole",
+                                  "--omit", "docs/café"], env=leg, capture_output=True, stdin=subprocess.DEVNULL,
+                                 timeout=120)
+            try:
+                obj = json.loads(ran.stdout.decode("utf-8")) if ran.returncode == 0 else None
+            except ValueError:
+                obj = None
+            right = obj is not None and (obj["files"], obj["omitted"]) == (1, {"docs/café": 1})
+            if not flags or not needs:
+                _eq((ran.returncode, ran.stderr), (0, b""), "export under %s, started %s"
+                    % (loc, flags or "as a command starts it"))
+                _true(right, "under %s, docs/café left out, read as UTF-8: %r" % (loc, obj))
+            else:
+                _true(not right, "under %s, given -X utf8=0, docs/café is not read as UTF-8" % loc)
+
+
 CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_block_scalar_out,
          case_quoted_multiline_out, case_flow_question_out,
          case_flow_multiline_out, case_continuation_out, case_nested_continuation_out,
@@ -20537,7 +21396,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_units_twice_out, case_units_flow_out, case_units_empty_ok, case_under_indent_out, case_id_quoted_out,
          case_duplicate_id, case_symlink_refused, case_not_regular_refused,
          case_moved_lifecycle_order_pinned, case_moved_presumed_shallow, case_moved_presumed_orphan,
-         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_why_causes,
+         case_moved_presumed_status_outside_five, case_moved_presumed_order_untold, case_moved_presumed_discard,
+         case_moved_why_causes,
          case_moved_base_read_to_shape_cap, case_moved_dropped_after_force_push, case_moved_dropped_needs_reflog,
          case_moved_budget_spent, case_moved_on_branch,
          case_ref_name_outside_class, case_ref_unreadable, case_absent_not_moved, case_twenty_cap,
@@ -20546,7 +21406,8 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_edit_changed_while_reading, case_edit_changed_after_write, case_edit_undo_blocked, case_edit_undo_failed,
          case_edit_undo_failed_over_another_writer, case_edit_undo_failed_unreadable,
          case_edit_noop,
-         case_edit_not_a_repository, case_edit_undo, case_bad_args,
+         case_edit_not_a_repository, case_edit_undo, case_bad_args, case_page_path_hidden_segment,
+         case_root_form_program,
          case_own_moves_open_draft_branch, case_own_moves_real_move, case_own_moves_no_merge_base,
          case_own_moves_merge_base_unreadable, case_own_moves_unchanged_without_flag, case_own_moves_bad_args,
          case_base_merge_commit, case_base_squash_branch_deleted, case_base_own_draft_not_moved,
@@ -20556,11 +21417,13 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_local_base_holds_working_branch, case_local_base_same_draft_on_origin, case_local_base_head_on_it,
          case_local_base_shallow_unknown, case_ref_named_as_a_base,
          case_edit_from_refused, case_edit_from_ok, case_edit_walkthrough_unset, case_edit_walkthrough_other,
-         case_edit_walkthrough_same, case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
+         case_edit_walkthrough_same, case_edit_walkthrough_cleared, case_edit_readback_pinned,
+         case_edit_no_walkthrough_key, case_edit_block_sets, case_edit_block_refused,
          case_edit_no_blocked_by_key, case_edit_record_noop, case_edit_new_flags_bad_args,
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
-         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states,
+         case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states, case_export_omit, case_top_return_filtered,
+         case_top_return_filter_dir_pinned,
          case_export_out_refused, case_export_bare_repo_refused, case_export_bad_args, case_export_no_filter_run,
          case_export_timeout, case_export_name_collision, case_export_renamed_in_any_case,
          case_export_parent_ignore_files, case_export_blob_absent,
@@ -20592,8 +21455,9 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_walk_check_gone_word_edge, case_walk_invisible_text, case_walk_check_renamed_untargetable,
          case_record_older_format_characters, case_blank_text_copies_pinned, case_walk_remove_step, case_walk_restore_blob_guard,
          case_walk_check_renamed_gone, case_walk_check_record_refuses_rename, case_walk_rename_name_text,
-         case_walk_attest_append, case_walk_attest_never_rewrites, case_walk_attest_prune,
-         case_walk_record_attestation, case_walk_record_attestation_refused, case_walk_stamp_clears_attestations,
+         case_walk_attest_append, case_walk_attested_reads_back, case_walk_attest_never_rewrites,
+         case_walk_attest_prune, case_walk_record_attestation, case_walk_record_attestation_refused,
+         case_walk_stamp_clears_attestations,
          case_walk_new_no_step, case_walk_new_no_step_refused, case_walk_append_onto_no_step,
          case_walk_check_attestations, case_walk_attestations_shape_pinned,
          case_walk_new_captures, case_walk_new_captures_refused, case_walk_check_image_outside_class,
@@ -20605,6 +21469,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_capture_reader_draft_held, case_capture_reader_check_held, case_capture_reader_text_class,
          case_notes_draft_shape, case_notes_change_line, case_image_content_sniffed,
          case_capture_reader_slices_merged, case_capture_reader_none_handed, case_capture_return_notes_held,
+         case_quotes_settled,
          case_align_wizard, case_align_tie_break_left_latest, case_align_fixed_choice,
          case_align_normalisation_and_expect, case_align_digest_pairs, case_align_left_record,
          case_align_record_step_left, case_align_nothing_pairs, case_align_prints_no_text, case_align_bad_args,
@@ -20634,12 +21499,16 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_release_drafts_out_exclusive, case_release_drafts_rnt_pinned, case_release_drafts_argv_utf8,
          case_release_page_frontmatter, case_release_page_conventions, case_release_page_order,
          case_release_page_internal_and_marker, case_release_page_hash_refused, case_release_page_exclusive,
-         case_release_page_yaml_quoting, case_release_page_argv_utf8)
+         case_release_page_yaml_quoting, case_release_page_argv_utf8, case_inline_programs_utf8,
+         case_utf8_restart)
 
 
 def selftest():
     # The script's own git drops every GIT_ variable, so the user's global git configuration is kept from it by
     # pointing HOME and XDG_CONFIG_HOME at each case's empty directory; the fixtures' git sets GIT_CONFIG_NOSYSTEM too.
+    # Each case runs with _clock a _VirtualClock nothing advances, so moved's budgets -- the one reader of _clock -- are
+    # reached only by a budget of 0, a deadline a case sets past, or a clock a case installs and advances itself, never
+    # by the machine's speed; a case that times a budget installs its own clock (case_moved_records_budget_counted).
     saved = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
     failed = []
     try:
@@ -20649,7 +21518,7 @@ def selftest():
                 tmp = os.path.realpath(tmp)
                 os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = tmp
                 try:
-                    fn(tmp)
+                    _with("_clock", _VirtualClock().read, lambda: fn(tmp))
                     print("ok   " + name)
                 except (Exception, SystemExit) as e:  # any exception, or an argparse exit, is that case failing, and it is named
                     failed.append(name)

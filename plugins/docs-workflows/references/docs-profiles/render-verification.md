@@ -63,7 +63,12 @@ servers need the same `pnpm` as its builds.
 `profile.dev_servers.concurrent: false` means one server at a time.
 
 **The verification set — which spaces to build and boot.** Match every affected page against each
-`profile.spaces[].content_root`/`snippet_root` prefix; the set is the spaces those matches name. A
+`profile.spaces[].content_root`/`snippet_root` prefix; the set is the spaces those matches name. Each
+root, and each page's path relative to the repository's top level, is compared written with every
+empty and `.` segment dropped — `.` where none is left — so that a root `./docs/` is `docs` and
+matches `docs/guide.md`, and a root `.` matches every page; a page matches a root whose segments its
+own path opens with, never a root that is a string prefix alone, so `docs` does not match
+`docs-extra/a.md`. A
 repo declaring one content root always yields one space; a repo declaring several yields only the
 ones this run actually wrote into. A space that owns no affected page is neither built nor booted —
 nothing changed in it.
@@ -418,8 +423,8 @@ server as well — `docs (internal)`.
 The page URL is `http://localhost:<port><base_path>/<route>`, where `<port>` and
 `<base_path>` come from the `dev_servers.servers[]` entry §2 chose for the page
 (no `<base_path>` where that entry records none) and `<route>` is
-the page path relative to its space's `content_root` with a trailing `index.md`
-or `.md` removed. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
+the page path relative to its space's `content_root`, both written as §2 compares
+them, with a trailing `index.md` or `.md` removed. Example: `cloud/_content/setup/foo/index.md` in the `cloud`
 space (`base_path: /docs`, port 4000) → `http://localhost:4000/docs/setup/foo`.
 
 This is best-effort, so a 404 cannot tell a wrong route from a missing page. A

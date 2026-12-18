@@ -10,6 +10,20 @@ Content roots are resolved from the profile, never hardcoded: the nearest
 .dev-workflows/docs-profile.yml walking up from the edited file, else the built-in
 default profile. Parsing is a tolerant line scan -- this hook must never depend on
 PyYAML being installed, and must never raise.
+
+A content root is compared in docs-workflows' root form (references/docs-iteration/
+backlog-run.md section 3): every empty and . segment dropped, . where none is left,
+so ./docs/ and docs are one root, and . is the whole repository. Against a profile
+found in a repository, the edited file's path is taken relative to that repository's
+top -- the directory holding .dev-workflows/ -- and lies under a root whose segments
+open it, every .md file under the repository lying under . ; against the built-in
+default profile, which names no repository, a root is matched as a run of whole
+segments anywhere in the path, and . matches nothing. A root that is no relative path
+-- empty, absolute, opening with -, or holding a .. segment -- or whose form opens
+with -, as ./-x does, matches nothing, as backlog-run.md section 3 refuses it. A path
+holding a segment that opens with . -- .github/, .dev-workflows/, .vitepress/, a
+dot-file; below the root, under the built-in profile -- is no page, as that section's
+page-path class refuses one, so it matches no root either.
 """
 import sys
 import os
@@ -94,16 +108,53 @@ def _builtin_profile():
     return cand if os.path.isfile(cand) else None
 
 
+def _root_form(root):
+    """The root form of a content root: every empty and . segment dropped, . where
+    none is left; None where it is no relative path, or where its form opens with -."""
+    if not root or root[0] in "/-" or ".." in root.split("/"):
+        return None
+    form = "/".join(s for s in root.split("/") if s not in ("", ".")) or "."
+    return None if form.startswith("-") else form
+
+
+def _under(path, root, top):
+    """Whether the edited file lies under the content root, in its root form:
+    relative to the profile's repository top where one was found, else (the
+    built-in profile) as a run of whole segments anywhere in the path."""
+    form = _root_form(root)
+    if form is None:
+        return False
+    want = [] if form == "." else form.split("/")
+    if top is None:
+        if not want:
+            return False
+        segs = os.path.abspath(path).replace(os.sep, "/").split("/")
+        return any(segs[k:k + len(want)] == want and len(segs) > k + len(want)
+                   and not any(s.startswith(".") for s in segs[k + len(want):])
+                   for k in range(len(segs)))
+    rel = os.path.relpath(os.path.realpath(os.path.abspath(path)),
+                          os.path.realpath(top)).replace(os.sep, "/")
+    segs = rel.split("/")
+    if rel in (".", "..") or segs[0] == "..":
+        return False
+    return (segs[:len(want)] == want and len(segs) > len(want)
+            and not any(s.startswith(".") for s in segs))
+
+
 def _spaces(start):
-    """[(space_id, content_root)] from the applicable profile. Tolerant line scan."""
-    fpath = _profile_path(start) or _builtin_profile()
+    """([(space_id, content_root)], top) from the applicable profile, top the
+    directory holding the found profile's .dev-workflows/, or None for the built-in
+    default. Tolerant line scan."""
+    found = _profile_path(start)
+    fpath = found or _builtin_profile()
+    top = os.path.dirname(os.path.dirname(found)) if found else None
     if not fpath:
-        return []
+        return [], None
     try:
         with open(fpath, encoding="utf-8") as fh:
             lines = fh.readlines()
-    except OSError:
-        return []
+    except (OSError, UnicodeDecodeError):
+        return [], top
     out, cur, in_spaces = [], None, False
     for ln in lines:
         if re.match(r"^spaces:\s*$", ln):
@@ -119,8 +170,8 @@ def _spaces(start):
             continue
         m = re.match(r"^\s*content_root:\s*[\"']?([^\"'\s]+)", ln)
         if m and cur:
-            out.append((cur, m.group(1).rstrip("/")))
-    return out
+            out.append((cur, m.group(1)))
+    return out, top
 
 
 def _owners_spaces(start):
@@ -166,8 +217,8 @@ def main():
     path = (data.get("tool_input") or {}).get("file_path") or ""
     if not path.endswith(".md"):
         return
-    norm = path.replace(os.sep, "/")
-    matched = [sid for sid, root in _spaces(path) if ("/" + root.strip("/") + "/") in norm]
+    spaces, top = _spaces(path)
+    matched = [sid for sid, root in spaces if _under(path, root, top)]
     if not matched:
         return
     needs_owners = bool(set(matched) & set(_owners_spaces(path)))
@@ -206,5 +257,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:  # warn-only: nothing it meets may block the tool call
+        pass
     sys.exit(0)
