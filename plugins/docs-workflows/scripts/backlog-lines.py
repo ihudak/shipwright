@@ -21228,17 +21228,41 @@ def case_release_page_argv_utf8(tmp):
     _eq((_IO["reads"], _IO["writes"], _rp_tree(top)), (0, 0, before), "not a top level: nothing read or written")
 
 
+# ARGV-LOCALE: a python, python3 or python3.<n> followed, past blanks or a line continuation, by a flag or a <, or by a
+# < with no blank before it -- python3<<'EOF' and python3<prog.py are shell too -- the places the inline-program lint
+# holds to INLINE_LEAD. A < or a flag is required, so a name in prose, or a key such as python-version: "3.12", is none.
+INLINE_NAMED = re.compile(r"\bpython3?(?:\.\d+)?(?:(?:[ \t]+|[ \t]*\\\n[ \t]*)+(?=[-<])|(?=<))")
+
+
+def _inline_scan(text):
+    """The inline-program lint over one text: (outside, found) -- outside the line of each place INLINE_NAMED finds
+    that does not open python3 and INLINE_FLAGS, whole, a line continuation read as a blank, and found the count of
+    those that do and open a program, -c and a quote, or - for stdin."""
+    lead = "python3 " + " ".join(INLINE_FLAGS)
+    outside, found = [], 0
+    for m in INLINE_NAMED.finditer(text):
+        at, end = m.start(), len(lead)
+        words = re.sub(r"[ \t]*\\\n[ \t]*", " ", text[at:at + 400])
+        if not words.startswith(lead) or re.match(r"[^\s`]", words[end:end + 1]):
+            outside.append(text.count("\n", 0, at) + 1)
+        elif words.startswith((" -c '", ' -c "', " - "), end):
+            found += 1
+    return outside, found
+
+
 def case_inline_programs_utf8(tmp):
     """ARGV-LOCALE: every inline program in docs-workflows' commands, references, agents, skills and hooks runs in
     UTF-8 mode -- each python, python3 or python3.<n> there followed, past blanks or a line continuation, by a flag
-    or a < (a program read from stdin) opens python3 and INLINE_FLAGS, whole, a line continuation read as a blank: a
-    program's lead, INLINE_LEAD, its double-quoted form or its here-document form, python3 -I -X utf8 -, or the lead
-    named in prose -- so it decodes its arguments, and its stdin, as UTF-8 whatever the locale, as it reads its
-    files; those files hold at least one program so led, so the case is never vacuous. And this script finds no
-    program by a lead without -X utf8, and runs none without it: each case finds one by INLINE_LEAD and runs it with
-    INLINE_FLAGS, as its command does."""
+    or a < (a program read from stdin), or by a < with no blank before it, opens python3 and INLINE_FLAGS, whole, a
+    line continuation read as a blank: a program's lead, INLINE_LEAD, its double-quoted form or its here-document
+    form, python3 -I -X utf8 -, or the lead named in prose -- so it decodes its arguments, and its stdin, as UTF-8
+    whatever the locale, as it reads its files; those files hold at least one program so led, so the case is never
+    vacuous. The lint's own rows: each shape a program can take without the lead is caught -- a stdin program with
+    and without a blank before its <, a flag on a continued line, python3.<n>, -c alone, python - and a tab -- and
+    each led one, a continued lead, a lead split after -I, a stdin lead, a prose name and a python-version: key pass.
+    And this script finds no program by a lead without -X utf8, and runs none without it: each case finds one by
+    INLINE_LEAD and runs it with INLINE_FLAGS, as its command does."""
     lead = "python3 " + " ".join(INLINE_FLAGS)
-    named = re.compile(r"\bpython3?(?:\.\d+)?(?:[ \t]+|[ \t]*\\\n[ \t]*)+(?=[-<])")
     plugin = os.path.join(HERE, os.pardir)
     found, outside = 0, []
     for sub in ("commands", "references", "agents", "skills", "hooks"):
@@ -21247,16 +21271,20 @@ def case_inline_programs_utf8(tmp):
             for name in sorted(filenames):
                 path = os.path.join(dirpath, name)
                 with open(path, encoding="utf-8") as fh:
-                    text = fh.read()
-                for m in named.finditer(text):
-                    at, end = m.start(), len(lead)
-                    words = re.sub(r"[ \t]*\\\n[ \t]*", " ", text[at:at + 400])
-                    if not words.startswith(lead) or re.match(r"[^\s`]", words[end:end + 1]):
-                        outside.append("%s:%d" % (os.path.relpath(path, plugin), text.count("\n", 0, at) + 1))
-                    elif words.startswith((" -c '", ' -c "', " - "), end):
-                        found += 1
+                    out, n = _inline_scan(fh.read())
+                outside += ["%s:%d" % (os.path.relpath(path, plugin), line) for line in out]
+                found += n
     _eq(outside, [], "each program opens %s" % lead)
-    _true(found > 0, "the commands, references, agents and skills hold an inline program")
+    _true(found > 0, "the commands, references, agents, skills and hooks hold an inline program")
+    for text in ("python3<<'EOF'\nprint(1)\nEOF\n", 'python3<prog.py "$x"\n', "python3 <<'EOF'\nprint(1)\nEOF\n",
+                 "python3 \\\n  -I -c 'print(1)'\n", "python3.13 -I -c 'print(1)'\n", 'python3 -c "print(1)" "$1"\n',
+                 "python - <<'EOF'\nprint(1)\nEOF\n", "python3\t-I -X utf8 -c 'print(1)'\n",
+                 "python3.13 -I -X utf8 -c 'print(1)'\n"):
+        _eq(_inline_scan(text)[0], [1], "the lint catches %r" % text.split("\n")[0])
+    for text, n in (("python3 -I -X utf8 -c 'print(1)'\n", 1), ("python3 \\\n  -I -X utf8 -c 'print(1)'\n", 1),
+                    ("python3 -I \\\n  -X utf8 -c 'print(1)'\n", 1), ("python3 -I -X utf8 - <<'EOF'\nEOF\n", 1),
+                    ("Run it with python3, which the image ships.\n", 0), ('python-version: "3.12"\n', 0)):
+        _eq(_inline_scan(text), ([], n), "the lint passes %r" % text.split("\n")[0])
     with open(os.path.abspath(__file__), encoding="utf-8") as fh:
         own = fh.read()
     for old in ("python3 -I" + " -c '", '"-I", ' + '"-c"'):
