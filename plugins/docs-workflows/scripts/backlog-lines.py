@@ -69,12 +69,15 @@ clone), or a merge base's backlog unreadable -- the lifecycle order tells: missi
 published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
 which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
 its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since no shipped command moves a unit back along it but one, and a hand edit the rest. A unit missing in the base's
-backlog and captured in the working one is presumed too, as that one command's move, /docs-capture --discard's
-captured to missing, which that table holds -- though without a merge base it reads alike with a capture the working
-branch made and the base never had, which the order cannot tell from it, and takes as the move, failing closed. The
-base names either in presumed, never in moved. One whose status there is otherwise earlier, or, its status there
-being in the order, whose working status is outside it, is untold, and the base is unreadable and moves nothing; so is
+since no shipped command moves a unit back along it but one, and a hand edit the rest -- though, without a merge
+base, the base's capture of a unit the working backlog holds missing reads alike with the working branch's own
+/docs-capture --discard of that capture, which the order cannot tell from it, and takes as the base's move, failing
+closed. A unit missing in the base's backlog and captured in the working one is presumed too, as that one command's
+move, /docs-capture --discard's captured to missing, which that table holds -- though without a merge base it reads
+alike with a capture the working branch made and the base never had, which the order cannot tell from it, and takes
+as the move, failing closed. The base names either in presumed, never in moved. One whose status there is otherwise
+earlier, or, its status there being in the order, whose working status is outside it, is untold, and the base is
+unreadable and moves nothing; so is
 a base whose own backlog cannot be read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
