@@ -1710,5 +1710,21 @@
     "old": "commit --allow-empty --only -m 'Start the specs repository'\",",
     "new": "commit --allow-empty -m 'Start the specs repository'\",",
     "fails": "rom_stop_g_no_commit_staged:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_c_after",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)",
+    "new": "    return [x for x in ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own) if (x[1].get(\"started\") or \"\") < (ctx.started or \"\")]",
+    "fails": "rom_midrun_c_after:"
+  },
+  {
+    "id": "rom_stop_ignored_cli",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        listed = set(sb.nul_list(sb.git(root, \"ls-files\", \"--others\", \"--ignored\", \"--exclude-standard\", \"-z\", \"--\",",
+    "new": "        listed = set(sb.nul_list(sb.git(root, \"ls-files\", \"--others\", \"--exclude-standard\", \"-z\", \"--\",",
+    "fails": "ignored_cli: a hidden path and its rule"
   }
 ]

@@ -2,15 +2,18 @@
 the specs checkout.
 
 It holds others_open, the open-run test a call makes before it moves the checkout, and the question that test returns
-(workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*); and require_on_main, phase-handoff §3's gate,
-which reads the checkout and writes nothing. specs-git.py loads it only for require-on-main and where a start --rerun
-reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of
-that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as
+(workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*); require_on_main, phase-handoff §3's gate,
+which reads the checkout and writes nothing; and ignored, the one read of a copy an ignore rule hides (§4.4's *An
+ignored copy before a switch, a merge or a pull*). specs-git.py loads it only for require-on-main and ignored, and
+where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end
+--profile, so a copy of that script without this module still runs its primitives and every start but a re-run's
+moves. Its functions take as
 host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns
 is a template of specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard
 library only.
 """
 
+import collections
 import contextlib
 import json
 import os
@@ -140,6 +143,33 @@ def _listed(host, root, path, standard=False):
     """Whether ls-files --others lists <path>: an untracked copy, an ignored one too unless <standard>."""
     args = ["ls-files", "--others", "-z"] + (["--exclude-standard"] if standard else []) + ["--", _spec(path)]
     return bool(host.sb.nul_list(host.sb.git(root, *args)))
+
+
+def ignored(host, root, paths):
+    """phase-handoff §4.4's *An ignored copy before a switch, a merge or a pull*, read in the checkout whose top level
+    is <root>: {path: "<source>:<line>:<pattern>"} for each of <paths> -- relative to <root>, each a file -- a copy of
+    which stands there, untracked, and an ignore rule hides (ls-files --others --ignored --exclude-standard, each path a
+    :(literal) pathspec), the rule check-ignore -v --no-index names for it, each path handed to it NUL-terminated on
+    stdin (--stdin -z), since it takes no :(literal) and reads a path as a name, never as a pattern. A path no rule
+    hides, a tracked one and an absent one are not keys. Both reads run with GIT_NO_LAZY_FETCH=1, as every read of a
+    gate does (§3.6); it reads and writes nothing else; a git failure is NotRun."""
+    sb = host.sb
+    want = list(dict.fromkeys(p for p in paths if p))
+    if not want:
+        return {}
+    with _no_lazy_fetch():
+        listed = set(sb.nul_list(sb.git(root, "ls-files", "--others", "--ignored", "--exclude-standard", "-z", "--",
+                                        *[_spec(p) for p in want])))
+        hidden = [p for p in want if p in listed]
+        if not hidden:
+            return {}
+        r = sb.git(root, "check-ignore", "-v", "-z", "--no-index", "--stdin", check=False,
+                   data="".join(p + "\0" for p in hidden).encode("utf-8", "surrogateescape"))
+    if r.returncode not in (0, 1):
+        raise host.not_run("git check-ignore: %s" % host.first_line(r, error=True))
+    f = r.stdout.decode("utf-8", "surrogateescape").split("\0")
+    rules = {f[i + 3]: "%s:%s:%s" % (f[i], f[i + 1], f[i + 2]) for i in range(0, len(f) - 3, 4)}
+    return {p: rules.get(p, "") for p in hidden}
 
 
 def _oid(host, root, *args):
@@ -296,7 +326,9 @@ def require_on_main(host, root, command, path, prefixes, started, own_branch=Non
     carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin exists and
     the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop names;
     finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the notice
-    row I re-emits under it, the degraded clause last; remedy every command the frame's Fix: names, in its order, and
+    row I re-emits under it, the degraded clause last; remedy every command the frame's Fix: names, in its order --
+    none under another run of the session open on HEAD's branch, whose Fix: is the mid-run form, and first, where a
+    switch, a merge or a pull it names would meet a copy of the path an ignore rule hides, that copy's commit -- and
     rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
     --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, or under misrooted
     from any source (_misrooted) -- whose call prints nothing yet, as Task 5 shaped it; repair null."""
@@ -480,15 +512,18 @@ def _quoted(text, span):
     return out
 
 
-def _render(ctx, tid, extra=None):
+def _render(ctx, tid, extra=None, tree=None):
     """PH_T[<tid>] filled for the stop with the run's values and <extra>: each "$SPECS_PATH" the resolved path, or on a
-    read-only mount <writable path>, double-quoted (§4.4); each <path>, <file> or <worktree> inside a command's single
-    quotes in B78's form (sq_path; a list of files each quoted, one's quotes closed before the next's open, each
-    opening as the first does -- with :(literal) where the template's pathspec carries it), any other shown
-    (shown_path)."""
+    read-only mount <writable path>, double-quoted (§4.4) -- or, given <tree>, another worktree a command runs in,
+    '<worktree>' in its place, that tree; each <path>, <file> or <worktree> inside a command's single quotes in B78's
+    form (sq_path; a list of files each quoted, one's quotes closed before the next's open, each opening as the first
+    does -- with :(literal) where the template's pathspec carries it), any other shown (shown_path)."""
     lines = ctx.lines
     t = lines.PH_T[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
     values = dict(ctx.values, **(extra or {}))
+    if tree is not None:
+        t = t.replace('"<SPECS_PATH>"', "'<worktree>'")
+        values["<worktree>"] = tree
     values["<SPECS_PATH>"] = WRITABLE if ctx.read_only else ctx.root
     for span in ("<path>", "<file>", "<worktree>"):
         if span in t and values.get(span) is not None:
@@ -500,32 +535,83 @@ def _render(ctx, tid, extra=None):
     return lines.fill(t, values)
 
 
-def _cmd(ctx, tid, extra=None):
+# A Fix: line: its text, the commands it is or quotes (remedy's), and the PH_T ids it was rendered from, its own and
+# its quotes' -- which WARNS reads, and which _stop drops a row's own commit of an ignored copy by.
+_Line = collections.namedtuple("_Line", "text cmds tids")
+
+# A row's own commit of the uncommitted copy at <path> -- B′'s on its last finding, C″'s -- which the ignored copy's
+# line takes the place of, where it opens the Fix: (§4.4).
+_OWN_COMMIT = frozenset(("rom.stop.bprime.keep", "rom.stop.add", "rom.stop.bprime.commit",
+                         "rom.stop.cdoubleprime.commit"))
+
+
+def _cmd(ctx, tid, extra=None, tree=None):
     """A Fix: line that is a command: its text, and itself in remedy."""
-    text = _render(ctx, tid, extra)
-    return text, [text]
+    text = _render(ctx, tid, extra, tree)
+    return _Line(text, [text], (tid,))
 
 
-def _say(ctx, tid, extra=None, quotes=()):
+def _say(ctx, tid, extra=None, quotes=(), tree=None):
     """A Fix: line of prose, and the commands it quotes (each a PH_T id), for remedy."""
-    return _render(ctx, tid, extra), [_render(ctx, q, extra) for q in quotes]
+    return _Line(_render(ctx, tid, extra, tree), [_render(ctx, q, extra, tree) for q in quotes],
+                 (tid,) + tuple(quotes))
+
+
+def _others_open(ctx):
+    """§4.4's *Under an open run* (R4): the runs of this session open on HEAD's branch -- specs-repo-git §3.5's
+    open-run test (host.open_runs_of) over every record of the session but the gate's own run's, the one state.find
+    names by --started, whichever run started first -- as (path, record), oldest first; none where HEAD is on no branch
+    a command may name, which no run is open on. A read: it ends no run's protection and writes nothing."""
+    if ctx.head is None:
+        return []
+    state = ctx.host.state
+    session = state.session_id()
+    own = state.find(session, ctx.command, ctx.started)[0] if ctx.started else None
+    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)
+
+
+def _hidden(ctx, tree=None):
+    """The rule hiding a copy of the gated path in the checkout at <tree> -- SPECS_PATH's where None -- that stands
+    there untracked (ignored), else None; read once per tree."""
+    tree = tree or ctx.root
+    seen = ctx.__dict__.setdefault("hidden", {})
+    if tree not in seen:
+        seen[tree] = ignored(ctx.host, tree, [ctx.path]).get(ctx.path)
+    return seen[tree]
 
 
 def _stop(ctx, row, finding, form, out):
     """§4.4's frame for stopping row <row>: the heading; Found:, the finding; Not done:, the row's; Fix:, the lines
-    <form>() builds -- opened, on a read-only mount where they name a command, by the read-only line -- then the re-run
-    clause, each line after the first indented under it; If ignored:, the row's. Sets out's remedy, every command the
-    Fix: part names in its order, and rerun, the re-run clause, in <out>. The frame's lines, in order."""
+    <form>() builds -- or, where another run of the session is open on HEAD's branch (_others_open), the mid-run form,
+    one rom.midrun line per run and no command; else opened, where a line of them is a WARNS template and a copy of the
+    gated path an ignore rule hides stands in the checkout it runs in (_hidden: SPECS_PATH's, or the worktree row D's
+    form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), and before it, on
+    a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
+    first indented under it; If ignored:, the row's. Sets out's remedy, every command the Fix: part names in its order,
+    and rerun, the re-run clause, in <out>. The frame's lines, in order."""
     lines = ctx.lines
     T = lines.PH_T
-    fix = list(form())
-    if ctx.read_only and any(cmds for _, cmds in fix):
-        fix.insert(0, _say(ctx, "rom.stop.read-only"))
+    runs = _others_open(ctx)
+    if runs:
+        fix = [_say(ctx, "rom.midrun", {"<command>": rec.get("command"), "<branch>": ctx.head,
+                                        "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None})
+               for _, rec in runs]
+    else:
+        fix = list(form())
+        tree = getattr(ctx, "moved", None)
+        if any(set(line.tids) & lines.WARNS for line in fix):
+            rule = _hidden(ctx, tree)
+            if rule is not None:
+                fix = [line for line in fix if not set(line.tids) & _OWN_COMMIT]
+                fix.insert(0, _say(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(rule))},
+                                   ("rom.ignored.add", "rom.ignored.commit"), tree))
+        if ctx.read_only and any(line.cmds for line in fix):
+            fix.insert(0, _say(ctx, "rom.stop.read-only"))
     rerun = _render(ctx, "rom.stop.rerun")
-    out["remedy"] = [c for _, cmds in fix for c in cmds]
+    out["remedy"] = [c for line in fix for c in line.cmds]
     out["rerun"] = rerun
     key = _ROW_KEY[row]
-    body = [text for text, _ in fix] + [rerun]
+    body = [line.text for line in fix] + [rerun]
     indent = " " * T["rom.stop.fix"].index("<fix>")
     return ([T["rom.stop.heading"],
              lines.fill(T["rom.stop.found"], {"<finding>": lines.AsIs(finding)}),
@@ -570,14 +656,15 @@ def _lift(ctx):
 
 
 def _form_i(ctx):
-    """§4.4's I: the rescue where the detached HEAD holds commits no branch or remote-tracking ref holds, and always on
-    a branch outside the safe class; then the switch onto <default>."""
+    """§4.4's I: the rescue where the detached HEAD holds commits no branch or remote-tracking ref holds, or where the
+    commit of an ignored copy opens the Fix: (_hidden), one no ref holds, and always on a branch outside the safe
+    class; then the switch onto <default>."""
     sb, root = ctx.sb, ctx.root
     unsafe = sb.git(root, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0 and ctx.head is None
     keep = not _lines_of(ctx, "for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/heads",
                          "refs/remotes")
     fix = []
-    if unsafe or keep:
+    if unsafe or keep or _hidden(ctx) is not None:
         name = _free(ctx, "rescue/" + ctx.host.today(), False)
         fix.append(_cmd(ctx, "rom.stop.i.rescue", {"<YYYY-MM-DD>": name[len("rescue/"):]}))
     if ctx.default:
@@ -713,6 +800,7 @@ def _form_de(ctx, row):
             here = os.path.realpath(sb.text(sb.git(root, "rev-parse", "--show-toplevel")))
             other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]
             if other:
+                ctx.moved = other[0]  # the pull runs there: the ignored copy's read is made there (_stop)
                 wt = {"<worktree>": other[0]}
                 fix += [_cmd(ctx, "rom.stop.d.wt.pull", wt), _say(ctx, "rom.stop.d.settle"),
                         _cmd(ctx, "rom.stop.d.wt.push", wt)]

@@ -28,6 +28,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                [--superseded] [--profile full|no-resume|refusal|none]
   specs-git.py --specs "<value>" require-on-main --command /<name> [--started <stamp>] --path=<p> [--prefix <pfx>]...
                [--own-branch <b>] [--no-repair] [--misrooted-stdin] [--ended <stamp>]...
+  specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -74,10 +75,11 @@ commits on the session branch and pushes it, and neither hands out a replay. A s
 question: a first start's, asked before it saves anything, and a --rerun's, asked before each move of the checkout it
 makes where another run of the session is open on HEAD's branch (specs-repo-git §3.5). require-on-main is
 phase-handoff §3's gate on one gated path, read for the run whose record --started names (specs_git_handoff.py): the
-row of §3.3 that holds, with what it prints and, on row C, the repair's question, which it asks no one. The sibling
-modules (state, lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them
-still runs the primitives above: specs_git_handoff.py only for require-on-main and where a start --rerun reaches a
-move of the checkout.
+row of §3.3 that holds, with what it prints and, on row C, the repair's question, which it asks no one. ignored is
+phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, a copy of which stands untracked in the
+repository at --specs and an ignore rule hides, the rule that does. The sibling modules (state, lines, tail, handoff)
+load only where a subcommand needs them, so a copy of this script without them still runs the primitives above:
+specs_git_handoff.py only for require-on-main, ignored, and where a start --rerun reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -149,7 +151,8 @@ keeps its journal entry for end --resume or the next preflight's held stage, whi
 verified. snapshot exits 2 only before it prints. tail exits 2 only before its first write: on a usage error, an
 input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
 it, a failure is exit 0 with error set. require-on-main writes nothing: it exits 2 on a usage error and where no
-session id is set, and otherwise 0, its row in its JSON.
+session id is set, and otherwise 0, its row in its JSON. ignored writes nothing either, and reads no record: it exits 2
+on a usage error or a git failure, and otherwise 0.
 """
 
 import argparse
@@ -6170,6 +6173,26 @@ def require_on_main_cli(a):
         _handoff_host(), a.specs, a.command, norm, a.prefix, a.started, a.own_branch, a.no_repair, notice, a.ended)
 
 
+def ignored_cli(a):
+    """The ignored subcommand (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*): its paths --
+    each --path=, then each NUL-terminated entry of each --paths-from file (_declared) -- each normalised
+    (posixpath.normpath), then specs_git_handoff.ignored over them in the repository whose top level is --specs:
+    {"ignored": {path: "<source>:<line>:<pattern>"}}, the paths a copy of which stands there, untracked, and an ignore
+    rule hides. It reads no run's record and writes nothing, so it takes no --started and no misrooted flag: its callers
+    apply theirs to what they do with its answer. No path, or one that is empty, absolute or leaves --specs, is a usage
+    error."""
+    paths = []
+    for p in _declared(a.path, a.paths_from):
+        norm = posixpath.normpath(p)
+        if norm.startswith("/") or norm == ".." or norm.startswith("../") or norm == "." or "\0" in p:
+            raise NotRun("usage: ignored takes --path=<path> or --paths-from entries, each relative to --specs and "
+                         "inside it")
+        paths.append(norm)
+    if not paths:
+        raise NotRun("usage: ignored needs at least one --path=<path> or --paths-from entry")
+    return {"ignored": _load_module("specs_git_handoff").ignored(_handoff_host(), a.specs, paths)}
+
+
 def tail_cli(a):
     """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
     {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
@@ -6295,6 +6318,9 @@ def main():
     p.add_argument("--no-repair", action="store_true")
     p.add_argument("--misrooted-stdin", action="store_true")
     p.add_argument("--ended", action="append", default=[])
+    p = sub.add_parser("ignored")
+    p.add_argument("--path", action="append", default=[])
+    p.add_argument("--paths-from", action="append", default=[])
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)
@@ -6404,6 +6430,8 @@ def dispatch(a):
         return handoff_commit(a.specs, _declared(a.path, a.paths_from), a.message_file)
     if a.cmd == "handoff-diff":
         return handoff_diff(a.specs, _declared(a.path, a.paths_from), a.base, a.fork)
+    if a.cmd == "ignored":
+        return ignored_cli(a)
     raise NotRun("unknown subcommand %s" % a.cmd)
 
 

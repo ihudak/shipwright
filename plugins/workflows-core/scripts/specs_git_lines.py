@@ -543,6 +543,15 @@ PH_T = {
     # The Fix: part's last line, the re-run clause (rerun), and its first on a read-only mount where it names a command.
     "rom.stop.rerun": "Then re-run <command>.",
     "rom.stop.read-only": "$SPECS_PATH is mounted read-only here, so run this where the repository it shows can be written:",
+    # §4.4's *Under an open run, the Fix: names nothing to run* (R4): the whole Fix: where another run of the session is
+    # open on HEAD's branch, one line per run -- <command> that run's, <keys> its key set joined by " and ".
+    "rom.midrun": "<command>'s run in this session is still open on <branch>, so nothing is named here to run: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    # §4.4's *An ignored copy before a switch, a merge or a pull* (D15, L7): the line that opens the Fix: where a
+    # command of WARNS would meet a copy of <path> an ignore rule hides, and the two commands it quotes; <rule> the
+    # rule check-ignore names; in another worktree's form, '<worktree>' in place of "<SPECS_PATH>".
+    "rom.ignored": "An ignore rule (<rule>) hides the copy of <path> these commands meet, and git overwrites such a copy without a word where a switch, a merge or a pull below writes <path>; commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>').",
+    "rom.ignored.add": "git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>'",
+    "rom.ignored.commit": "git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>'",
     # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.
     "rom.stop.not-done.i": "<command> did not check <path> and did not go on: the phase that reads it did not start, and nothing was switched or committed.",
     "rom.stop.if-ignored.i": "the next run of <command> stops here again, until HEAD is on a branch a command may name.",
@@ -623,6 +632,14 @@ PH_T = {
     "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
     "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
 }
+
+# The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then
+# one of the three -- before which a stop reads whether a copy of the gated path an ignore rule hides would meet it
+# (phase-handoff §4.4, *An ignored copy before a switch, a merge or a pull*; the design's L7, ruling R-C). Computed
+# from the pins when this module loads, never listed, so a template added later is in the set by what it says; prose
+# that only says "pull request" is not.
+WARNS = frozenset(tid for tid, text in PH_T.items()
+                  if tid.startswith("rom.stop.") and re.search(r"""git -C ["'][^"']*["'] (switch|merge|pull)\b""", text))
 
 # A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
 _BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")

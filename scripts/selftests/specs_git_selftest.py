@@ -2622,7 +2622,8 @@ def selftest(groups=None):
               "l_ph_pins: row A's rm double-quoted again fails rom.untracked (%r)" % got)
         ph_t = getattr(lines, "PH_T", {})
         ph_ids = ["rom.pass.amending", "rom.pass.amending-g1", "rom.untracked", "rom.degraded", "rom.choice.repair",
-                  "rom.choice.repair.no-remote", "rom.choice.cancel"]
+                  "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
+                  "rom.ignored.commit"]
         ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
                                                 "cprime", "cdoubleprime", "c", "c.misrooted", "c.read-only", "d", "e",
                                                 "e.unchecked")]
@@ -15633,8 +15634,12 @@ def selftest(groups=None):
         form that names a path, the path held as data and pasted as one word (PASTE-QUOTING, B78's form): a path
         holding $(, a backtick, ", ' and a space, each command shlex.split to it, "$SPECS_PATH" double-quoted, and
         nothing run; a pathspec carrying :(literal) (R-V), so that a path holding *, ? and [ too, each line that
-        changes the tree or the index run in a copy of the checkout, touches that file and no sibling it matches. Every expected line is rendered from the pins (PH_T) by this group's own renderer and sq, never
-        by the code under test."""
+        changes the tree or the index run in a copy of the checkout, touches that file and no sibling it matches. Under
+        another run of the session open on HEAD's branch, started before the gate's own run or after it, the mid-run
+        form alone, naming nothing (R4), and the session's records unchanged. D15's read (L7): for each template of
+        WARNS, computed from the pins, a state that reaches its row with a copy of the gated path an ignore rule hides,
+        and the line naming its rule opening the Fix:; and the ignored subcommand. Every expected line is rendered from
+        the pins (PH_T) by this group's own renderer and sq, never by the code under test."""
         state, lines = _flow()
         PT = getattr(lines, "PH_T", {})
         SPEC = "spec/ACME-1-01-x"
@@ -15661,13 +15666,18 @@ def selftest(groups=None):
             return p.replace("'", "'\\''")
 
         def ren(tid, v):
-            """PH_T[tid] as a stop prints it, rendered here: "$SPECS_PATH" as v's <SPECS_PATH>, double-quoted; a
-            <path>, <file> or <worktree> right after a ' (or './, ':(literal), ':(literal)./) single-quoted by sq, a
-            list of files each opening as the first does, any other as it stands."""
+            """PH_T[tid] as a stop prints it, rendered here: "$SPECS_PATH" as v's <SPECS_PATH>, double-quoted -- or,
+            where v names a tree (the ignored copy's line in another worktree, §4.4), "<SPECS_PATH>" as '<worktree>',
+            that tree; a <path>, <file> or <worktree> right after a ' (or './, ':(literal), ':(literal)./)
+            single-quoted by sq, a list of files each opening as the first does, any other as it stands."""
             if tid not in PT:
                 return "<no template %s>" % tid
             t = PT[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
             vals = dict(v)
+            tree = vals.pop("tree", None)
+            if tree is not None:
+                t = t.replace('"<SPECS_PATH>"', "'<worktree>'")
+                vals["<worktree>"] = tree
             for span in ("<path>", "<file>", "<worktree>"):
                 if span in t and vals.get(span) is not None:
                     many = vals[span] if isinstance(vals[span], list) else [vals[span]]
@@ -15798,6 +15808,49 @@ def selftest(groups=None):
         def say(name, result):
             ok, why = result
             check(ok, "%s (%s)" % (name, why))
+
+        def hide(r, pattern):
+            """<pattern> appended to <r>'s .git/info/exclude, which every worktree of it reads: the rule check-ignore
+            -v names, <source>:<line>:<pattern>, <source> as git prints it for that file in <r>'s own checkout."""
+            exclude = os.path.join(r.path, ".git", "info", "exclude")
+            with open(exclude, "a", encoding="utf-8") as fh:
+                fh.write(pattern + "\n")
+            with open(exclude, encoding="utf-8") as fh:
+                n = len(fh.read().splitlines())
+            return ".git/info/exclude:%d:%s" % (n, pattern)
+
+        def warn(rule, tree=None):
+            """The ignored copy's line (§4.4), its two commands quoted, <rule> shown; in <tree>, another worktree."""
+            extra = {"<rule>": lines.Shown(lines.shown_path(rule))}
+            if tree is not None:
+                extra["tree"] = tree
+            return S("rom.ignored", ("rom.ignored.add", "rom.ignored.commit"), **extra)
+
+        def backdate(env, command, seconds):
+            """The record of <command> started <seconds> earlier; its new started."""
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                rec = state.load(session, command)
+                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
+                state.save(session, command, rec)
+            return rec["started"]
+
+        def session_files(env):
+            """Every file of the session's record directory, by name: its bytes."""
+            with in_env(env):
+                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
+            out = {}
+            for n in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+                with open(os.path.join(d, n), "rb") as fh:
+                    out[n] = fh.read()
+            return out
+
+        def fix_part(got):
+            """The frame's Fix: lines, from the Fix: line to the If ignored: line."""
+            p = got.get("print") or []
+            a = next((i for i, x in enumerate(p) if x.startswith("Fix:")), len(p))
+            b = next((i for i, x in enumerate(p) if x.startswith("If ignored:")), len(p))
+            return p[a:b]
 
         degraded = PT.get("rom.degraded")
         finding_i = lambda v: lines.fill(PT["rom.finding.i"], v) if "rom.finding.i" in PT else None
@@ -16516,7 +16569,364 @@ def selftest(groups=None):
                 say("rom_paste_quoting_a_glob: row A's %s take the named file alone" % label,
                     (got.get("row") == "A" and result[0], result[1]))
 
+            # D15 (R-V): the ignored copy's add -f and commit, a sibling the name matches as a pattern ignored and
+            # untracked beside it -- row I, HEAD detached at the root commit, which holds neither
+            gi, si = "notes/i/" + GLOB, "notes/i/" + SIBLING
+            r, env = rworld("ig-glob")
+            r.git("switch", "-q", "--detach", r.git("rev-list", "--max-parents=0", "HEAD"))
+            hide(r, "/notes/i/*")
+            r.write(gi, "an ignored copy\n")
+            r.write(si, "an ignored sibling\n")
+            got = rom(env, "--prefix", "spec", path=gi)
+            two = (got.get("remedy") or [])[:2]
+            opens = (fix_part(got) or [""])[0].startswith("Fix:      An ignore rule (")
+            result = pasted(dict(got, remedy=two), gi, r.path)
+            result = alone(r, "ig", two, [gi], [si]) if result[0] else result
+            say("rom_paste_quoting_ignored_glob: the ignored copy's add -f and commit, opening the Fix:, take the "
+                "named file alone", (got.get("row") == "I" and opens and len(two) == 2 and result[0],
+                                     result[1] if got.get("row") == "I" and opens else repr(fix_part(got)[:1])))
+
         case("rom_stop_glob", glob_rows)
+
+        # R4 (rom_midrun_*): another run of the session open on HEAD's branch -- a /feedback record started before the
+        # gate's own run's first start, or after it -- makes every stopping row's Fix: the mid-run form, one line per
+        # run, oldest first, naming nothing to run: remedy empty; and the read writes nothing
+        def midrun_rows():
+            def own(env, **fields):
+                own_seed(env, **fields)
+                return backdate(env, "/specify", 300)
+
+            def opened(env, command, head, before, keys=()):
+                seed(env, command, branch=head, keys=list(keys))
+                return backdate(env, command, 600) if before else stamp(env, command)
+
+            def bp_world(name):
+                r, env = rworld(name)
+                r.git("switch", "-q", "-c", SPEC)
+                r.write(PRD, EDITED)
+                r.commit_all("ACME-1-01 work")
+                s = own(env, branch=SPEC)
+                main_changes(r, name + "-o", {PRD: REFINED})
+                r.write(PRD, EDITED + "More, not committed.\n")
+                v = V(r, branch=SPEC)
+                return r, env, s, SPEC, "B′", lines.fill(PT["rom.finding.bprime.last"], v), v, ()
+
+            def cp_world(name):
+                r, env = rworld(name)
+                other_key(r)
+                r.write("README.md", "on the branch\n")
+                r.commit_all("B-2 a file of its own")
+                r.write("README.md", "on the branch, dirty\n")
+                main_changes(r, name + "-o", {PRD: REFINED, "notes/a.md": "main's a\n"})
+                r.write("notes/a.md", "mine, untracked\n")
+                s = own(env, branch="prd/B-2-y")
+                v = V(r)
+                f = lines.fill(PT["rom.finding.cprime"], dict(v, **{"<path list>": lines.Shown("README.md, notes/a.md")}))
+                return r, env, s, "prd/B-2-y", "C′", f, v, ()
+
+            def c_world(name):
+                r, env = rworld(name)
+                other_key(r)
+                main_changes(r, name + "-o", {PRD: REFINED})
+                s = own(env, branch="prd/B-2-y")
+                v = V(r)
+                return r, env, s, "prd/B-2-y", "C", lines.fill(PT["rom.finding.c"], v), v, ("--no-repair",)
+
+            for row, build in (("bprime", bp_world), ("cprime", cp_world), ("c", c_world)):
+                for order in ("before", "after"):
+                    r, env, s, head, row_name, finding, v, more = build("mr-%s-%s" % (row, order))
+                    keys = ("ACME-1-01",) if (row, order) == ("bprime", "after") else ()
+                    fb = opened(env, "/feedback", head, order == "before", keys)
+                    first = session_files(env)
+                    got = rom(env, "--started", s, "--prefix", "spec", *more)
+                    ok, why = stop_ok(got, row_name, finding, [S("rom.midrun", **{
+                        "<command>": "/feedback", "<branch>": head, "<keys>": " and ".join(keys) or None})], v)
+                    commands = [x for x in fix_part(got) if "git -C" in x or "rm -- " in x or "python3 " in x]
+                    pure = session_files(env) == first
+                    say("rom_midrun_%s_%s: a /feedback run open on %s, started %s the gate's own run's first start: "
+                        "the mid-run form alone, remedy empty, no command in Fix:, and nothing written"
+                        % (row, order, head, order),
+                        (ok and got.get("remedy") == [] and not commands and pure and (fb < s if order == "before"
+                                                                                       else fb > s),
+                         why or repr((got.get("remedy"), commands, pure, fb, s))))
+
+            # two open runs, the older first; each its own line
+            r, env, s, head, row_name, finding, v, more = c_world("mr-two")
+            opened(env, "/feedback", head, True)
+            opened(env, "/prompt", head, False, ("ACME-1",))
+            got = rom(env, "--started", s, "--prefix", "spec", *more)
+            say("rom_midrun_two_runs: two runs open on the branch: one mid-run line for each, the older first",
+                stop_ok(got, "C", finding, [S("rom.midrun", **{"<command>": "/feedback", "<branch>": head,
+                                                                "<keys>": None}),
+                                            S("rom.midrun", **{"<command>": "/prompt", "<branch>": head,
+                                                                "<keys>": "ACME-1"})], v))
+            # a run open on another branch is no run of HEAD's: the row's own form stands
+            r, env, s, head, row_name, finding, v, more = c_world("mr-elsewhere")
+            opened(env, "/feedback", "spec/ACME-9-01-x", False)
+            got = rom(env, "--started", s, "--prefix", "spec", *more)
+            say("rom_midrun_other_branch: a run open on another branch leaves the row's own form",
+                stop_ok(got, "C", finding, [C("rom.stop.switch"), C("rom.stop.c.pull")], v))
+
+        case("rom_midrun", midrun_rows)
+
+        # D15 (L7): the ignored copy's read, before every switch, merge or pull a stop names -- WARNS, the rom.stop.
+        # templates whose commands are one, computed from the pins (never listed); for each, a state that reaches its
+        # row with a copy of the gated path an ignore rule hides, and the line that opens its Fix:
+        WARN_RE = re.compile(r"""git -C ["'][^"']*["'] (switch|merge|pull)\b""")
+
+        def ignored_rows():
+            warns = getattr(lines, "WARNS", None)
+            named = {t for t, x in PT.items() if t.startswith("rom.stop.") and WARN_RE.search(x)}
+            prose = {t for t, x in PT.items() if t.startswith("rom.stop.") and "pull request" in x
+                     and not WARN_RE.search(x)}
+            check(bool(warns) and set(warns) == named,
+                  "rom_ignored_class: WARNS is not empty, and holds every rom.stop. template whose command is a switch, "
+                  "a merge or a pull, and no other (%r, want %r)" % (sorted(warns or ()), sorted(named)))
+            check(bool(prose) and not prose & set(warns or ()),
+                  "rom_ignored_class: no rom.stop. template whose only match is \"pull request\" is in WARNS (%r)"
+                  % sorted(prose & set(warns or ())))
+            G2 = "specifications/PRD-ACME-1-x/notes.md"
+            reached = {}  # template id -> (label, ok, why)
+
+            def tids(items):
+                return {t for _, tid, _, quotes in items for t in (tid,) + tuple(quotes)}
+
+            def reach(label, got, row, finding, items, v, **kw):
+                ok, why = stop_ok(got, row, finding, items, v, **kw)
+                for t in tids(items):
+                    reached.setdefault(t, []).append((label, ok, why))
+                return ok, why
+
+            def dated_stop(call):
+                got, days, _ = dated(call)
+                return got, days
+
+            def i_world(name, drop_main=False):
+                r, env = rworld(name)
+                r.git("switch", "-q", "--detach", r.git("rev-list", "--max-parents=0", "HEAD"))
+                if drop_main:
+                    r.git("branch", "-q", "-D", "main")
+                rule = hide(r, "/" + PRD)
+                r.write(PRD, EDITED)
+                return r, env, rule
+
+            for name, drop in (("ig-i", False), ("ig-i-make", True)):
+                r, env, rule = i_world(name, drop)
+                got, days = dated_stop(lambda: rom(env, "--prefix", "spec"))
+                v = V(r)
+                sw = C("rom.stop.switch.make") if drop else C("rom.stop.switch")
+                res = [reach("row I%s" % (", no local main" if drop else ""), got, "I", finding_i(v),
+                             [warn(rule), C("rom.stop.i.rescue", **{"<YYYY-MM-DD>": d}), sw], v) for d in days]
+                say("rom_ignored_i%s: row I, an ignored copy of the gated path: the line opens the Fix:, the rescue "
+                    "named for the commit it makes" % ("_make" if drop else ""), next((x for x in res if x[0]), res[0]))
+
+            # B′, its last finding: the path reached main after SPEC was cut, an ignored copy of it here
+            for name, fields, lift in (("ig-bp", {}, False), ("ig-bp-lift", {"mode": "on",
+                                                                            "session_branch": "session/ab"}, True)):
+                r, env = rworld(name)
+                r.git("switch", "-q", "-c", SPEC)
+                r.write(EPIC, "# Spec\n")
+                r.commit_all("ACME-1-01 spec")
+                s = own_seed(env, branch=SPEC, **fields)
+                main_changes(r, name + "-o", {G2: REFINED})
+                rule = hide(r, "/" + G2)
+                r.write(G2, EDITED)
+                v = V(r, G2, SPEC, **({"<script>": SB_SCRIPT, "<session branch>": "session/ab"} if lift else {}))
+                form = (S("rom.stop.bprime.lift", ("rom.stop.lift", "rom.stop.merge", "rom.stop.push-merge")) if lift
+                        else S("rom.stop.bprime.plain", ("rom.stop.merge", "rom.stop.push-merge")))
+                say("rom_ignored_bprime%s: row B′'s last finding over an ignored copy: the line opens the Fix:, in "
+                    "place of the row's own commit of it" % ("_lift" if lift else ""),
+                    reach("row B′" + (", lift" if lift else ""), rom(env, "--started", s, "--prefix", "spec", path=G2),
+                          "B′", lines.fill(PT["rom.finding.bprime.last"], v),
+                          [warn(rule), form, S("rom.stop.bprime.settle")], v))
+
+            # C″: on main, origin added the path, an ignored copy of it here
+            r, env = rworld("ig-cdp")
+            main_changes(r, "ig-cdp-o", {G2: REFINED})
+            rule = hide(r, "/" + G2)
+            r.write(G2, EDITED)
+            got, days = dated_stop(lambda: rom(env, "--prefix", "spec", path=G2))
+            v = V(r, G2)
+            res = [reach("row C″", got, "C″", lines.fill(PT["rom.finding.cdoubleprime"], v),
+                         [warn(rule), S("rom.stop.cdoubleprime.pull.say"), C("rom.stop.cdoubleprime.pull"),
+                          C("rom.stop.cdoubleprime.push"), S("rom.stop.cdoubleprime.protected.say"),
+                          C("rom.stop.cdoubleprime.branch", **{"<new-branch>": "update/" + d}),
+                          C("rom.stop.cdoubleprime.push-new", **{"<new-branch>": "update/" + d})], v) for d in days]
+            say("rom_ignored_cdoubleprime: row C″ over an ignored copy: the line opens the Fix:, in place of the row's "
+                "own commit of it", next((x for x in res if x[0]), res[0]))
+
+            # D and E: the Epic's specification on SPEC, an ignored copy of it on main here
+            gh = os.path.join(tmp, "rs-ig-gh")
+            os.makedirs(gh)
+            hook(os.path.join(gh, "gh"), 'printf \'[{"number": 7, "url": "u"}]\\n\'\n')
+
+            def d(env):
+                return rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+
+            def spec_branch(r, name, epic_local=True):
+                """SPEC pushed, then diverged from origin's: EPIC on both, or, where not <epic_local>, on origin's
+                alone; HEAD back on main."""
+                r.git("switch", "-q", "-c", SPEC)
+                r.write(EPIC if epic_local else "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/local.md", "# Spec\n")
+                r.commit_all("ACME-1-01 spec")
+                r.git("push", "-q", "-u", "origin", SPEC)
+                o = clone(r, "rs-" + name + "-o")
+                o.git("switch", "-q", SPEC)
+                o.write(EPIC if not epic_local else "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/forge.md", "f\n")
+                o.commit_all("ACME-1-01 from the forge")
+                o.git("push", "-q", "origin", SPEC)
+                r.git("fetch", "-q", "origin")
+                r.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/more.md", "a local commit\n")
+                r.commit_all("ACME-1-01 local")
+                r.git("switch", "-q", "main")
+
+            r, env = rworld("ig-d")
+            spec_branch(r, "ig-d")
+            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            rule = hide(r, "/" + EPIC)
+            r.write(EPIC, "mine, ignored\n")
+            v = V(r, EPIC, SPEC, **{"<n>": 7, "<the branch the run stands on>": "main"})
+            say("rom_ignored_d: row D's switch, pull and switch back over an ignored copy: the line opens the Fix:",
+                reach("row D", d(env), "D", lines.fill(PT["rom.finding.d"], v),
+                      [warn(rule), C("rom.stop.d.switch"), C("rom.stop.d.pull"), S("rom.stop.d.settle"),
+                       C("rom.stop.push-branch"), C("rom.stop.d.back"), S("rom.stop.d.forge")], v))
+
+            # D in another worktree: its pull runs there, so the read is made there, and the line names it
+            for name, where in (("ig-d-wt", "worktree"), ("ig-d-here", "here")):
+                r, env = rworld(name)
+                spec_branch(r, name, epic_local=False)
+                wt = os.path.join(os.path.realpath(tmp), "rs-%s it's $(touch pwned) `x`" % name)
+                r.git("worktree", "add", "-q", wt, SPEC)
+                r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+                exclude = hide(r, "/" + EPIC)
+                Repo(wt if where == "worktree" else r.path).write(EPIC, "mine, ignored\n")
+                common = Repo(wt).git("rev-parse", "--git-common-dir")
+                rule = os.path.join(common, "info", "exclude") + exclude[len(".git/info/exclude"):]
+                v = V(r, EPIC, SPEC, **{"<n>": 7, "<worktree>": wt})
+                items = [C("rom.stop.d.wt.pull"), S("rom.stop.d.settle"), C("rom.stop.d.wt.push"),
+                         S("rom.stop.d.forge")]
+                got = d(env)
+                if where == "worktree":
+                    ok, why = reach("row D, another worktree", got, "D", lines.fill(PT["rom.finding.d"], v),
+                                    [warn(rule, wt)] + items, v)
+                    words = [shlex.split(c) for c in (got.get("remedy") or [])[:2]]
+                    say("rom_ignored_d_worktree: row D's pull in another worktree over an ignored copy there: the "
+                        "line opens the Fix:, the read made there and its commands naming it",
+                        (ok and len(words) == 2 and all(w[:3] == ["git", "-C", wt] and w[-1] == ":(literal)" + EPIC
+                                                        for w in words)
+                         and not os.path.exists(os.path.join(tmp, "pwned")), why or repr(words)))
+                else:
+                    say("rom_ignored_none: row D's pull in another worktree meets no copy here: an ignored copy "
+                        "in this checkout is not warned of",
+                        stop_ok(got, "D", lines.fill(PT["rom.finding.d"], v), items, v))
+
+            # E with no origin: the switch onto main and the merge over an ignored copy; on a read-only mount too
+            r, env = rworld("ig-e")
+            r.git("switch", "-q", "-c", SPEC)
+            r.write(EPIC, "# Spec\n")
+            r.commit_all("ACME-1-01 spec")
+            r.git("switch", "-q", "main")
+            r.git("remote", "remove", "origin")
+            rule = hide(r, "/" + EPIC)
+            r.write(EPIC, "mine, ignored\n")
+            v = V(r, EPIC, SPEC, **{"<default-ref>": "refs/heads/main"})
+            ef = lines.fill(PT["rom.finding.e"], v)
+            say("rom_ignored_e: row E's switch and merge over an ignored copy: the line opens the Fix:",
+                reach("row E", rom(env, "--prefix", "spec", path=EPIC), "E", ef,
+                      [warn(rule), C("rom.stop.switch"), C("rom.stop.e.merge")], v))
+            got = read_only(r, lambda: rom(env, "--prefix", "spec", path=EPIC))
+            vw = dict(v, **{"<SPECS_PATH>": W})
+            say("rom_ignored_read_only: on a read-only mount, the read-only line, then the ignored copy's, every "
+                "command naming <writable path>",
+                (True, "") if got is None else stop_ok(got, "E", ef, [S("rom.stop.read-only"), warn(rule),
+                                                                      C("rom.stop.switch"), C("rom.stop.e.merge")],
+                                                       vw))
+
+            # Row C: never reached over an ignored copy of the gated path -- C′ stops first, naming no switch or pull
+            r, env = rworld("ig-c")
+            other_key(r)
+            hide(r, "/" + PRD)
+            r.git("rm", "-q", "--cached", "--", PRD)
+            r.commit_all("B-2 the PRD untracked here")
+            main_changes(r, "ig-c-o", {PRD: REFINED})
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec", "--no-repair")
+            c_ok = (got.get("row") == "C′" and PRD in (got.get("files") or [])
+                    and not any(WARN_RE.search(c) for c in got.get("remedy") or [])
+                    and not any("An ignore rule (" in x for x in got.get("print") or []))
+            c_why = repr((got.get("row"), got.get("files"), got.get("remedy")))
+
+            # Mid-run: the ignored copy's line never opens the mid-run form
+            r, env = rworld("ig-midrun")
+            r.git("switch", "-q", "-c", SPEC)
+            r.write(EPIC, "# Spec\n")
+            r.commit_all("ACME-1-01 spec")
+            s = own_seed(env, branch=SPEC)
+            main_changes(r, "ig-midrun-o", {G2: REFINED})
+            hide(r, "/" + G2)
+            r.write(G2, EDITED)
+            seed(env, "/feedback", branch=SPEC)
+            v = V(r, G2, SPEC)
+            say("rom_ignored_none: under an open run, the mid-run form alone, no ignored copy's line",
+                stop_ok(rom(env, "--started", s, "--prefix", "spec", path=G2), "B′",
+                        lines.fill(PT["rom.finding.bprime.last"], v),
+                        [S("rom.midrun", **{"<command>": "/feedback", "<branch>": SPEC, "<keys>": None})], v))
+
+            # An untracked copy no rule hides: no line, and row I's rescue only where HEAD holds commits to keep
+            r, env = rworld("ig-none")
+            r.git("switch", "-q", "--detach", r.git("rev-list", "--max-parents=0", "HEAD"))
+            r.write(PRD, EDITED)
+            say("rom_ignored_none: an untracked copy no ignore rule hides: no line, no rescue",
+                stop_ok(rom(env, "--prefix", "spec"), "I", finding_i(V(r)), [C("rom.stop.switch")], V(r)))
+
+            for tid in sorted(warns or ()):
+                hits = reached.get(tid, [])
+                if tid == "rom.stop.c.pull":
+                    say("rom_ignored_class: %s: row C's world with an ignored copy of the gated path stops on C′, "
+                        "naming no switch or pull over it" % tid, (c_ok, c_why))
+                    continue
+                say("rom_ignored_class: %s: a state reaches its row with an ignored copy of the gated path, and the "
+                    "line opens its Fix:" % tid,
+                    (bool(hits) and all(ok for _, ok, _ in hits),
+                     "; ".join("%s: %s" % (label, why) for label, ok, why in hits if not ok) or "no state reaches it"))
+
+        case("rom_ignored", ignored_rows)
+
+        # The ignored subcommand: for each path a copy of which stands here, untracked, and an ignore rule hides, its
+        # rule; a tracked path a rule matches, an absent one and an untracked one no rule hides are not listed; a name
+        # holding *, ? and [ is read as itself, by ls-files and by check-ignore
+        def ignored_cli_rows():
+            r, env = rworld("ig-cli")
+            rh = hide(r, "/notes/h.md")
+            hide(r, "/README.md")
+            hide(r, "/notes/none.md")
+            rg = hide(r, "/notes/g/*")
+            hide(r, "/notes/k/az1.md")
+            r.write("notes/h.md", "hidden\n")
+            g, gs = "notes/g/" + GLOB, "notes/g/" + SIBLING
+            r.write(g, "hidden\n")
+            r.write(gs, "hidden sibling\n")
+            k, ks = "notes/k/[ab]z1.md", "notes/k/az1.md"
+            r.write(k, "not hidden\n")
+            r.write(ks, "hidden\n")
+            listing = os.path.join(tmp, "ig-cli-paths")
+            with open(listing, "wb") as fh:
+                fh.write((k + "\0" + g + "\0").encode("utf-8"))
+            got = cli("--specs", r.path, "ignored", "--path=notes/h.md", "--path=README.md", "--path=notes/none.md",
+                      "--paths-from", listing, env=env)
+            want = {"notes/h.md": rh, g: rg}
+            check(got.get("_rc") == 0 and {x for x in got if not x.startswith("_")} == {"ignored"}
+                  and got.get("ignored") == want,
+                  "ignored_cli: a hidden path and its rule; a tracked one, an absent one and a name a glob would read "
+                  "as its hidden sibling, none listed (%r, want %r)" % (got.get("ignored"), want))
+            bad = [cli("--specs", r.path, "ignored", env=env),
+                   cli("--specs", r.path, "ignored", "--path=../x.md", env=env),
+                   cli("--specs", r.path, "ignored", "--path=/etc/x.md", env=env)]
+            check(all(one_not_run_line(b) and "usage:" in b["_err"] for b in bad),
+                  "ignored_cli: no path, a path leaving SPECS_PATH, an absolute one: each a usage error (%r)"
+                  % [b.get("_err") for b in bad])
+
+        case("ignored_cli", ignored_cli_rows)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
