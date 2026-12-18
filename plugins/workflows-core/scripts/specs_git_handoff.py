@@ -466,6 +466,7 @@ def _on_ref(ctx):
         mine = gated or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref, "--", _spec(path))) != "0"
         if mine or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref)) != "0":
             tid = "rom.finding.cdoubleprime" if mine else "rom.finding.cdoubleprime.diverged"
+            ctx.diverged = not mine
             return done("C″", lines.fill(tid, values), [path], form=lambda: _form_cdoubleprime(ctx))
     # C: the repair offer, or its stop where none can be made
     flag = _misrooted_of(ctx)
@@ -525,13 +526,15 @@ def _repair(ctx):
     --ended stamps, row C's JSON around it, print empty, nothing moved or written; where every one is, their protection
     ended there, the call's first write, after which it exits 2 only where a signal ends it. Then a copy D15 read stops
     it on row C, moving nothing (repair failed), the copy's commit opening the Fix: (_stop); else gate_repaired records
-    the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull that
-    failed on anything but a local <default> holding commits <default-ref> lacks, row C's stop with no re-test, its
-    finding rom.finding.c.refused or .pull naming git's line, the copies §2.2 names first where git refused
-    (ctx.copies); otherwise -- such a divergence among them, which the re-test reads as C″ -- the re-test (_again), its
-    row returned, repair made where it does not stop and failed where it does -- row G's, its Fix: the re-run clause
-    alone, where a read of the re-test raises (a partial clone's that fails is its own row G, _unread). Each line a lift
-    or a put-back that could not run printed (rom.repair.session-not-run) opens print."""
+    the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull its
+    cap ended or that failed with the local <default> holding no commit <default-ref> lacks, row C's stop with no
+    re-test, its finding rom.finding.c.refused or .pull naming git's line, the copies §2.2 names first where git refused
+    (ctx.copies); otherwise -- a pull failed, its cap aside, with the local <default> holding commits <default-ref>
+    lacks among them -- the re-test (_again), its row returned, repair made where it does not stop and failed where it
+    does -- row G's, its Fix: the re-run clause alone, where a read of the re-test raises (a partial clone's that fails
+    is its own row G, _unread). Each line a lift, its commit or a put-back that could not run printed
+    (rom.repair.session-not-run) opens print; every stop after a switch off another branch says so in its Not done
+    (ctx.switched, _stop)."""
     host, lines, done = ctx.host, ctx.lines, ctx.done
     if ctx.read_only or _misrooted_of(ctx) is not None:
         return _again(ctx, None)
@@ -610,19 +613,22 @@ def _moves(ctx):
     and put-back (_session_of, specs-git.py's _Session.wrap). None where all went through; else (stage, line, refused):
     stage "switch" -- git refused it (refused true), or a second unpreserved skipped it, line then its lift found line
     -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
-    line, redacted; or "diverged" where the pull failed and the local <default> holds commits <default-ref> lacks
-    (merge-base --is-ancestor exits 1, a read of refs, never of git's words), which no fast-forward can bring level.
+    line, redacted; or "diverged" where the pull failed, its cap aside, and the local <default> holds commits
+    <default-ref> lacks (merge-base --is-ancestor exits 1, a read of refs, never of git's words, whatever git's reason),
+    which no fast-forward can bring level. Its reads run with GIT_NO_LAZY_FETCH=1, its moves as the call found it.
     ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
     already stood on."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
     origin = ctx.remote == "origin"
 
     def move():
-        if not sb.rev(root, "refs/heads/" + default) and ref and sb.rev(root, ref):
+        with _no_lazy_fetch():  # its reads, of refs and commits, as every read of the gate (phase-handoff §3.6)
+            make = not sb.rev(root, "refs/heads/" + default) and ref and sb.rev(root, ref)
+            before = host.head_branch(root)
+        if make:
             sb.git(root, "branch", "--no-track", default, ref, check=False)
             if origin:
                 sb.git(root, "branch", "--set-upstream-to=" + ref, default, check=False)
-        before = host.head_branch(root)
         r = sb.git(root, "switch", "--no-guess", default, check=False)
         if r.returncode != 0:
             return "switch", host.first_line(r, error=True), True
@@ -632,7 +638,8 @@ def _moves(ctx):
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
             if p.returncode != 0:
-                ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
+                with _no_lazy_fetch():
+                    ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
                 if ahead.returncode == 1:
                     return "diverged", None, False
                 return "pull", host.first_line(p, error=True), True
@@ -800,8 +807,8 @@ def _stop(ctx, row, finding, form, out):
     gated path an ignore rule hides stands in the checkout it runs in (_hidden: SPECS_PATH's, or the worktree row D's
     form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), and before it, on
     a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
-    first indented under it; If ignored:, the row's -- Not done: rom.stop.not-done.c.moved on rows C and G where row
-    C's repair switched HEAD (ctx.switched). Sets out's remedy, every command the Fix: part names in its order,
+    first indented under it; If ignored:, the row's -- Not done: rom.stop.not-done.moved on every row, in place of the
+    row's own, where row C's repair switched HEAD off another branch (ctx.switched). Sets out's remedy, every command the Fix: part names in its order,
     and rerun, the re-run clause, in <out>. The frame's lines, in order."""
     lines = ctx.lines
     T = lines.PH_T
@@ -827,8 +834,7 @@ def _stop(ctx, row, finding, form, out):
     key = _ROW_KEY[row]
     body = [line.text for line in fix] + [rerun]
     indent = " " * T["rom.stop.fix"].index("<fix>")
-    moved = getattr(ctx, "switched", False) and row in ("C", "G")
-    not_done = "rom.stop.not-done.c.moved" if moved else "rom.stop.not-done." + key
+    not_done = "rom.stop.not-done.moved" if getattr(ctx, "switched", False) else "rom.stop.not-done." + key
     return ([T["rom.stop.heading"],
              lines.fill(T["rom.stop.found"], {"<finding>": lines.AsIs(finding)}),
              lines.fill(T["rom.stop.not-done"], {"<not done>": lines.AsIs(_render(ctx, not_done))}),
@@ -960,10 +966,18 @@ def _form_cprime(ctx, files):
 
 
 def _form_cdoubleprime(ctx):
-    """§4.4's C″: the change's commit where it is not committed; with origin, the pull where origin holds a commit the
-    local <default> lacks (the session files lifted first), the note on the other commits the push publishes, each
-    subject redacted and shown, the push, and the protected branch's alternative on a free update/<YYYY-MM-DD>."""
+    """§4.4's C″: on its second finding (ctx.diverged, ruling R-AB), the merge alone -- the session files lifted first,
+    the line naming it, the pull, and the line leaving the operator's own commits theirs, never pushed or put in a pull
+    request by this stop; on its first, the change's commit where it is not committed; with origin, the pull where origin
+    holds a commit the local <default> lacks (the session files lifted first), the note on the other commits the push
+    publishes, each subject redacted and shown, the push, and the protected branch's alternative on a free
+    update/<YYYY-MM-DD>."""
     root, default, ref, lines = ctx.root, ctx.default, ctx.ref, ctx.lines
+    if getattr(ctx, "diverged", False):
+        lift = _lift(ctx)
+        return ([lift] if lift else []) + [_say(ctx, "rom.stop.cdoubleprime.merge.say"),
+                                           _cmd(ctx, "rom.stop.cdoubleprime.pull"),
+                                           _say(ctx, "rom.stop.cdoubleprime.own")]
     fix = [_cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.cdoubleprime.commit")] if _dirty(ctx) else []
     if ctx.remote != "origin":
         return fix

@@ -1790,5 +1790,13 @@
     "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own)",
     "new": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)",
     "fails": "rom_midrun_nested:"
+  },
+  {
+    "id": "rom_repair_rr_default_diverged",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if getattr(ctx, \"diverged\", False):",
+    "new": "    if False:",
+    "fails": "rr_default_diverged:"
   }
 ]

@@ -150,7 +150,9 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   where the push would publish other unpushed commits of yours — or, where it is protected, a new
   `brd/` branch and a pull request, so the round
   lands in one stop rather than three or more; it prints the commands that set them aside or discard them
-  too, for packaging without that round.
+  too, for packaging without that round. Where your checkout of the default branch instead lacks a change to
+  the register that origin's copy holds, and holds commits of yours that origin lacks, the stop is the gate's
+  own: it names the merge of origin's commits alone, and leaves pushing your own commits to you.
 - **The question set and the code-defect log on the default branch too, each where it is in the
   folder.** The bundle ships both whole, and the register being merged says nothing about either: a
   handoff declined and landed in part, or a later interview run that lands the register without a

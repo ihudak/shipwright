@@ -285,8 +285,12 @@ cannot review, and they will not tell you that — they will review it anyway, b
    (`workflows-core:phase-handoff` §4.0, never infer an artifact's merged-ness from a sibling's
    gate). This sentence once claimed the question set merged with the register, and before that the
    round records, and each claim was false in the state it did not name. Map the §3.7 return by `stopped` first: any stopping row → stop, naming the
-   concrete branch/PR state it reports — row C″ in the form *Row C″* below gives, which lands the
-   round's other files with the register; `pass` → proceed; `pass_amending` → proceed, printing the
+   concrete branch/PR state it reports — row C″ on its first finding, a change to the register made
+   here, in the form *Row C″* below gives, which lands the round's other files with the register, and
+   on its second, a `<default>` here that lacks `<default-ref>`'s change to the register and holds
+   commits `<default-ref>` lacks, none of them touching it, in the gate's own stop
+   (`workflows-core:phase-handoff` §4.4's C″), whose commands merge `origin`'s commits in and land
+   nothing, since this checkout holds no change to land; `pass` → proceed; `pass_amending` → proceed, printing the
    §3.3 row-B message; `unmanaged` → proceed as before this feature; `absent` (row F — the register
    is on no branch the commands cut) → **split it before stopping**, on a test row F cannot make, exactly as
    `/product-workflows:brd-reconcile` splits its own. Row F covers two states, and sending the second
@@ -343,7 +347,8 @@ cannot review, and they will not tell you that — they will review it anyway, b
      **The committed form's slot rules — this stop's, and step 6b's and step 7's and step 7a's committed forms take them too.** `<branch>` is the branch `git -C "$SPECS_PATH" symbolic-ref --short HEAD` prints, and the commands the stop prints are the ones §4.4's row F gives for a file HEAD holds, in the case row F selects — each chosen by the reads that row names before the stop prints, each on a line of its own, and an alternative introduced by a line saying when it applies; a `<new-branch>` among them is named as in the uncommitted form. Three of the message's sentences change with the case, each on a test the stop makes itself. Where `<branch>` is `<default>`, the first says the files it names are committed on your local `<default>` and not pushed, and the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>' — where <default> is protected, once a pull request from <new-branch> into <default> is merged.` Where the specs repository has no `origin`, the one opening `Then` reads `Then re-run '/product-workflows:brd-package <BRD-KEY>'.` alone, since the local merge row F selects there needs no pull request. Where row F's form for a file HEAD holds prints no command — the one case §4.4's row F defines, *Where the form for a file HEAD holds prints no command*, all three of its conditions holding — the stop prints none: the sentence opening `Land that branch` says instead that `<branch>` is already on origin, so nothing is left to push and the pull request is all that is left, and keeps any warning it carries not to re-run another command. **Where HEAD holds some of the files the test is made on and not the others** — row F's *some* — the stop opens with row F's commit, over every one of them HEAD lacks and every one HEAD holds whose working copy is not HEAD's, `git -C "<SPECS_PATH>" diff --quiet HEAD -- "<path>"` exiting 1: the first sentence names, folder-relative, the files HEAD holds in place of the file or files it names, and says the others are not committed and, where that commit takes a file HEAD holds, `<those files> changed in the folder since and are not committed`; the sentence opening `Land that branch` opens `Commit <the files that commit takes> onto <branch> and land that branch`; and the commands open with that commit's `add -f` and `commit`, as row F gives them, the commit message the uncommitted form's. A path, the `#` rule and the `…` are as for the uncommitted form. On a read-only specs mount (§3.6) every command either form prints names `"<writable path>"` in place of `"<SPECS_PATH>"`, and the stop says the mount is read-only, as §4.4 words it.
 
    **Row C″ — the register on `<default>` and changed in the checkout of `<default>` — lands the
-   round's other files with it.** A declined handoff of a second or later `/brd-interview` round
+   round's other files with it.** This is the form for C″'s first finding alone (step 6's mapping,
+   above). A declined handoff of a second or later `/brd-interview` round
    leaves exactly this state, since round 1's register is merged and HEAD stands on `<default>`
    after that run's preflight: the later round's records written over the register, beside a round
    record no ref holds and, where the round wrote them, a question set or a code-defect log it

@@ -528,8 +528,8 @@ PH_T = {
     "rom.finding.c.misrooted": "<path> here differs from <default-ref>'s copy, and this run carries specs_git: misrooted (<that notice's first line>), so no switch or pull is offered",
     "rom.finding.c.read-only": "<path> here differs from <default-ref>'s copy, and $SPECS_PATH is mounted read-only here, so no switch or pull is offered",
     # §3.3's *Row C's repair*: row C's finding where the --repair call stopped at its switch -- git's first line, or
-    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, failed on anything
-    # but a local <default> holding commits <default-ref> lacks, which the re-test reads as C″.
+    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, its cap ending it or
+    # the local <default> holding no commit <default-ref> lacks; where it holds one, the repair re-tests instead.
     "rom.finding.c.refused": "<path> here differs from <default-ref>'s copy, and the repair could not switch to <default> (<git's first line>)",
     "rom.finding.c.pull": "<path> here differs from <default-ref>'s copy, and the repair's pull of <default> failed (<git's first line>)",
     "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
@@ -576,9 +576,9 @@ PH_T = {
     "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
     "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
-    # C's -- and G's -- where the repair's switch moved HEAD and the call then stopped: its pull failed, or its re-test
-    # read row C, or could not read the path (row G).
-    "rom.stop.not-done.c.moved": "<command> did not read <path> and did not go on: the phase that reads it did not start, and HEAD was not moved back from <default>, where the repair's switch left it.",
+    # Every row's, in place of its own, where row C's repair's switch moved HEAD off another branch and the call then
+    # stopped: on row C where its pull failed, or on whatever row its re-test read.
+    "rom.stop.not-done.moved": "<command> did not read <path> and did not go on: the phase that reads it did not start, and HEAD was not moved back from <default>, where the repair's switch left it.",
     "rom.stop.if-ignored.c": "the next run of <command> stops here again, offering the repair where it can, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.de": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was pushed or merged.",
     "rom.stop.if-ignored.d": "the next run of <command> stops here again, until pull request #<n> is merged into <default>.",
@@ -627,6 +627,9 @@ PH_T = {
     "rom.stop.cdoubleprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Commit the change made here on <default>' -- ':(literal)<path>'",
     "rom.stop.cdoubleprime.pull.say": "origin holds commits your <default> lacks, so it refuses the push until they are merged in; settle any conflict and commit the merge before the push:",
     "rom.stop.cdoubleprime.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <default>",
+    # C″'s second finding (ruling R-AB): the merge alone, before the pull above, and the line after it.
+    "rom.stop.cdoubleprime.merge.say": "origin holds a change to <path> your <default> lacks, and your <default> holds commits origin lacks, so no fast-forward brings it in; merge origin's commits in, settling any conflict and committing the merge:",
+    "rom.stop.cdoubleprime.own": "That brings <path> level; your own commits stay on your <default>, unpushed, and pushing them, or opening a pull request for them, is yours to choose and no part of this fix.",
     "rom.stop.cdoubleprime.publishes": "The push, or the pull request below, publishes these commits of your <default> too: <commits>",
     "rom.stop.cdoubleprime.push": "git -C \"$SPECS_PATH\" push origin <default>",
     "rom.stop.cdoubleprime.protected.say": "Or, where <default> is protected, put the commit on a branch of its own and open a pull request from it into <default>, in the forge — that needs no pull:",
