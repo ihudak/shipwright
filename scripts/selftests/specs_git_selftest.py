@@ -23668,7 +23668,13 @@ def selftest(groups=None):
         started_alone = start_usage("--started", stamp)
         started_with = {q for q in ("--rerun", "--resume") if not start_usage(q, "--started", stamp)}
 
+        def without_gates(text):
+            """<text> without its `## Gates` section, whose options and fields k_gate_sections holds to the gates'
+            parsers: the checks of the start's and the end's read the rest."""
+            return "\n## ".join(p for p in text.split("\n## ") if p.split("\n", 1)[0] != "Gates")
+
         def skill_problems(text):
+            text = without_gates(text)
             problems = []
             if text.count(other) != 1:
                 problems.append("the skill names /docs-brand's --inline %d time(s), not once" % text.count(other))
@@ -23739,6 +23745,7 @@ def selftest(groups=None):
         next_keys = set(_replay_next("/s", "/feedback", "main", False)) & set(_resume_next("/feedback", {}))
 
         def field_problems(text):
+            text = without_gates(text)
             problems = []
             sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
             listed = re.search(r"results from the last `start` JSON(.*?)wherever your command's text reads them",
@@ -24052,6 +24059,234 @@ def selftest(groups=None):
             check(handoff.count(stop) == 1
                   and got == ["phase-handoff §6.1's *%s* bullet does not hold its mid-run stop verbatim" % label],
                   "k_branch_check_midrun: the *%s* stop dropped from §6.1 fails (%r)" % (label, got))
+
+        # k_gate_sections (P9, P22, R-U): the skill's `## Gates` section has one `### <entry point>` subsection for
+        # each gate entry point, as the skill's opening line names them; each subsection names every option its parser
+        # takes, passes in its bullets none it lacks, makes its call with --specs as the top-level help says (SPECS_PATH
+        # as set, "${SPECS_PATH-}", for the subcommands it names, else the top level, "$SPECS_PATH"), and reads no JSON
+        # field its entry point does not return; and the section names no option of no parser -- as k_skill_options holds
+        # the start's and the end's
+        GATE_ENTRIES = ("require-on-main", "branch-check", "locate", "ignored")
+        gate_opts = {e: accepted(e)[2] - {"--help"} for e in GATE_ENTRIES}
+        wide = cli("--help", env={"COLUMNS": "1000"}).get("_stdout", "")
+        as_set = re.search(r"for ([a-z, -]+?), SPECS_PATH as set", " ".join(wide.split()))
+        as_set = set(re.split(r", | and ", as_set.group(1))) if as_set else set()
+        handoff_mod = _load_module("specs_git_handoff")
+        gate_keys = {"require-on-main": set(handoff_mod.require_on_main(_handoff_host(), "", "/k-gate", "a.md", [], None)),
+                     "branch-check": set(handoff_mod.branch_check(_handoff_host(), "", "/k-gate", ["a"], None)),
+                     "locate": set(handoff_mod.locate(_handoff_host(), "", "/k-gate", "A-1")),
+                     "ignored": {"ignored"}}
+        # A backticked name in a subsection's JSON paragraph is a field its entry point returns, a field of an ask, or
+        # a value one of them takes (§3.7's on_main and repair, locate's where, --kind's), or an entry point's name
+        ASK_KEYS = {"kind", "runs", "print", "choices", "on", "run", "timeout_ms", "stop", "wait"}
+        GATE_VALUES = {"null", "true", "false", "pass", "pass_amending", "absent", "unmanaged", "made", "failed",
+                       "declined", "head", "default", "branch", "none", "brd", "prd", "epic"}
+
+        def gate_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            gates = sections.get("Gates")
+            if gates is None:
+                return ["the skill has no ## Gates section"]
+            problems = []
+            # the opening line's first sentence, which names the entry points the argument takes
+            opening = (text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else "").split(". ", 1)[0]
+            union = top | set().union(*gate_opts.values())
+            for o in sorted(set(option.findall(gates)) - union):
+                problems.append("%s, in Gates, is no option of specs-git.py or of a gate's parser" % o)
+            subs_ = {s.split("\n", 1)[0].strip().strip("`"): s for s in gates.split("\n### ")[1:]}
+            for e in GATE_ENTRIES:
+                if "`%s`" % e not in opening:
+                    problems.append("the skill's opening line names no `%s`" % e)
+                sub = subs_.get(e)
+                if sub is None:
+                    problems.append("Gates has no ### `%s` subsection" % e)
+                    continue
+                for o in sorted(gate_opts[e] - set(option.findall(sub))):
+                    problems.append("Gates' %s names no %s, an option of its parser" % (e, o))
+                passed = set()
+                for line in re.findall(r"^- (.*)$", sub, re.M):
+                    passed |= set(option.findall(line.split(" — ", 1)[0]))
+                for o in sorted(passed - gate_opts[e] - top):
+                    problems.append("Gates' %s passes %s, which its parser lacks" % (e, o))
+                want = '"${SPECS_PATH-}"' if e in as_set else '"$SPECS_PATH"'
+                calls = re.findall(r'specs-git\.py" --specs ("[^"]*") %s ' % re.escape(e), sub)
+                if calls != [want]:
+                    problems.append("Gates' %s makes its call with --specs %s, not once with %s" % (e, calls, want))
+                fields = re.search(r"Its JSON(.*?)(?:\n\n|\Z)", sub, re.S)
+                if fields is None:
+                    problems.append("Gates' %s says nothing of its JSON" % e)
+                else:
+                    named = set(re.findall(r"`([a-z_]+)`", fields.group(1)))
+                    for f in sorted(named - gate_keys[e] - ASK_KEYS - GATE_VALUES - set(GATE_ENTRIES)):
+                        problems.append("Gates' %s reads %s, which its JSON does not hold" % (e, f))
+            return problems
+
+        got = gate_problems(skill)
+        check(all(gate_opts[e] for e in GATE_ENTRIES) and {"require-on-main", "branch-check", "locate"} <= as_set
+              and "ignored" not in as_set and all(gate_keys[e] for e in GATE_ENTRIES) and got == [],
+              "k_gate_sections: the Gates section names each entry point and every option of its parser, and none they "
+              "lack (%r, %r)" % (sorted(as_set), got))
+        gsec = {s.split("\n", 1)[0]: s for s in skill.split("\n## ")}.get("Gates", "")
+        for label, text, want in (
+                ("no locate subsection", skill.replace("\n### `locate`", "\n### `locator`"), "no ### `locate` subsection"),
+                ("an option dropped", skill.replace(gsec, gsec.replace("- `--own-branch <branch>`", "- `<branch>`")),
+                 "require-on-main names no --own-branch"),
+                ("a bullet the parser lacks", skill.replace(gsec, gsec.replace("- `--key <K>`", "- `--key <K>`, `--folder='<f>'`")),
+                 "locate passes --folder"),
+                ("no option at all", skill.replace(gsec, gsec + "\n`--no-such-gate-option`\n"), "--no-such-gate-option, in Gates"),
+                ("ignored's --specs", skill.replace(gsec, gsec.replace('--specs "$SPECS_PATH" ignored', '--specs "${SPECS_PATH-}" ignored')),
+                 "ignored makes its call with --specs"),
+                ("a field no gate returns", skill.replace(gsec, gsec.replace("`switched`", "`switched_to`")),
+                 "branch-check reads switched_to"),
+                ("the opening line", skill.replace("`locate` or `ignored`", "or `ignored`", 1), "opening line names no `locate`")):
+            got = gate_problems(text)
+            check(text != skill and any(want in p for p in got),
+                  "k_gate_sections: a Gates section off its parsers fails (%s: %r)" % (label, got))
+
+        # k_b78_exit_rules (B78, as merged): every exit of a call other than 0, 2 and the harness's timeout keeps B78's
+        # outcome -- the next and declined sentences that send it to *Where python3 cannot run the script*, the reason
+        # named by each exit number, and the line each call prints there -- and that section gives the gates' calls an
+        # outcome of their own, each entry point named in a bullet of it
+        PY_SECTION = "Where python3 cannot run the script"
+        B78 = (
+            ("When the JSON names `next`", "Where such a call exits with no JSON on an exit other than 2, *Where python3 "
+                                           "cannot run the script* says what follows."),
+            ("Declined", "On any other exit with no JSON, *Where python3 cannot run the script* gives the line to print; "
+                         "keep and pass them the same way."),
+            (PY_SECTION, "127 `python3 was not found`"),
+            (PY_SECTION, "126 `python3 was found and could not be run`"),
+            (PY_SECTION, "1 `python3 failed before the script could report — a module it needs did not load, or, on "
+                         "macOS, /usr/bin/python3 wants the Command Line Tools`"),
+            (PY_SECTION, "128 or more `killed by signal <N − 128>`, an out-of-memory kill's 137 among them"),
+            (PY_SECTION, "any other `an exit the script never makes`"),
+            (PY_SECTION, "print `Specs preflight: NOT RUN (specs-git.py exited <N>: <reason>) — this run stops here, "
+                         "having written nothing; install or fix python3, then run this command again.` as your next "
+                         "output, and stop the run there: no later step, no tail and no end call."),
+            (PY_SECTION, "print `Specs repo: NOT COMMITTED (specs-git.py exited <N>: <reason>) — this run's files stay "
+                         "written and uncommitted in your specs checkout; install or fix python3, and the next run commits "
+                         "them.` as the run's `Specs repo:` line"),
+            (PY_SECTION, "print `Declined paths not recorded (specs-git.py exited <N>: <reason>); this run's end takes "
+                         "them instead.` and go on."))
+
+        def b78_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            problems = ["*%s* no longer holds %r" % (sec, pin[:60]) for sec, pin in B78
+                        if " ".join(pin.split()) not in " ".join(sections.get(sec, "").split())]
+            bullets = re.findall(r"^- \*\*(.*?)\*\*", sections.get(PY_SECTION, ""), re.M)
+            for e in GATE_ENTRIES:
+                if not any("`%s`" % e in b for b in bullets):
+                    problems.append("*%s* gives `%s` no outcome of its own" % (PY_SECTION, e))
+            return problems
+
+        got = b78_problems(skill)
+        check(got == [], "k_b78_exit_rules: each exit class keeps B78's outcome, and every gate has one (%r)" % got)
+        for label, old_, new_, want in (
+                ("a reason renamed", "127 `python3 was not found`", "127 `python3 is missing`", "127"),
+                ("the start's stop", "no later step, no tail and no end call", "no later step", "Specs preflight"),
+                ("the next sentence", "*Where python3 cannot run the script* says what follows.",
+                 "*Where the script cannot start* says what follows.", "When the JSON names"),
+                ("a gate's outcome", "- **`locate`**", "- **The not-found look**", "gives `locate` no outcome")):
+            got = b78_problems(skill.replace(old_, new_))
+            check(skill.count(old_) >= 1 and any(want in p for p in got),
+                  "k_b78_exit_rules: an exit off B78's outcome fails (%s: %r)" % (label, got))
+
+        # k_gates_by_hand_after_hand_start (N5): a run whose start ran by hand holds no started to pass, so the Gates
+        # section sends its require-on-main and branch-check to phase-handoff by hand, from each entry point's own file,
+        # making no call; and *Where the script cannot start* sends them there with the end
+        HAND = "**A run whose start ran by hand runs its gates by hand too.**"
+        HAND_FILE = "`${CLAUDE_PLUGIN_ROOT}/reference-parts/phase-handoff/<the entry point>.md`"
+        HAND_NO_CALL = "make no `require-on-main` or `branch-check` call"
+        HAND_FALLBACK = "and your `require-on-main` and `branch-check` (*Gates*)"
+
+        def by_hand_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            para = next((p for p in sections.get("Gates", "").split("\n\n") if p.startswith(HAND)), "")
+            problems = [] if para else ["Gates has no paragraph opening %s" % HAND]
+            problems += ["Gates' by-hand paragraph lacks %s" % s for s in (HAND_FILE, HAND_NO_CALL) if para and s not in para]
+            if HAND_FALLBACK not in sections.get("Where the script cannot start", ""):
+                problems.append("*Where the script cannot start* does not send a hand start's gates by hand")
+            return problems
+
+        got = by_hand_problems(skill)
+        check(got == [], "k_gates_by_hand_after_hand_start: a run whose start ran by hand runs its gates by hand, from "
+                         "phase-handoff's entry-point files (%r)" % got)
+        for label, old_, new_, want in (
+                ("no paragraph", HAND, "**Gates by hand.**", "no paragraph opening"),
+                ("another file", HAND_FILE, "`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md`", "lacks `${CLAUDE"),
+                ("a call made", HAND_NO_CALL, "make the `require-on-main` or `branch-check` call", "lacks make no"),
+                ("the fallback", HAND_FALLBACK, "(*Gates*)", "does not send a hand start's gates")):
+            got = by_hand_problems(skill.replace(old_, new_))
+            check(skill.count(old_) >= 1 and any(want in p for p in got),
+                  "k_gates_by_hand_after_hand_start: a by-hand path off its rule fails (%s: %r)" % (label, got))
+
+        # k_docs_write_unattended (read-only; the global constraints' /docs-write rule): /docs-write's one start request
+        # stands above its ## Phase 2, its consent, so a start's question never fires after the consent; it requests no
+        # require-on-main, branch-check or handoff, and makes no --rerun, so it makes no moving call. Another session's
+        # edit that breaks this fails here before it ships
+        START_REQUEST = re.compile(r'args: "specs-repo-git specs-preflight"|Skill\(skill: "workflows-core:specs-git", '
+                                   r'args: "start"\)')
+        GATE_REQUEST = re.compile(r'args: "phase-handoff (?:require-on-main|branch-check|handoff-to-main)"')
+
+        def unattended_problems(text):
+            rows = text.splitlines()
+            starts = [i for i, l in enumerate(rows) if START_REQUEST.search(l)]
+            phase2 = next((i for i, l in enumerate(rows) if re.match(r"## Phase 2\b", l)), None)
+            problems = [] if phase2 is not None else ["docs-write.md has no ## Phase 2 heading"]
+            if len(starts) != 1:
+                problems.append("docs-write.md holds %d start request(s), not one" % len(starts))
+            elif phase2 is not None and starts[0] > phase2:
+                problems.append("docs-write.md's start request stands below its ## Phase 2, its consent")
+            problems += ["docs-write.md:%d requests a phase-handoff gate or handoff" % (i + 1)
+                         for i, l in enumerate(rows) if GATE_REQUEST.search(l)]
+            problems += ["docs-write.md:%d makes a --rerun" % (i + 1) for i, l in enumerate(rows) if "--rerun" in l]
+            return problems
+
+        docs_write = read("..", "docs-workflows", "commands", "docs-write.md")
+        got = unattended_problems(docs_write)
+        check(docs_write != "" and got == [], "k_docs_write_unattended: /docs-write asks nothing after its consent (%r)" % got)
+        phase2_at = docs_write.find("\n## Phase 2")
+        for label, text, want in (
+                ("a second start", docs_write + '\nInvoke `Skill(skill: "workflows-core:specs-git", args: "start")`.\n',
+                 "2 start request(s)"),
+                ("the start after the consent", docs_write.replace(" args: \"specs-repo-git specs-preflight\"", " args: x", 1)
+                 + '\n`Skill(skill: "workflows-core:reference", args: "specs-repo-git specs-preflight")`\n',
+                 "below its ## Phase 2"),
+                ("a gate", docs_write[:phase2_at] + '\n`args: "phase-handoff branch-check"`\n' + docs_write[phase2_at:],
+                 "requests a phase-handoff gate"),
+                ("a re-run", docs_write + "\nstart --rerun\n", "makes a --rerun")):
+            got = unattended_problems(text)
+            check(text != docs_write and any(want in p for p in got),
+                  "k_docs_write_unattended: an edit that lets a question fire after the consent fails (%s: %r)" % (label, got))
+
+        # k_rerun_phase0 (read-only; the global constraints' /docs-write rule): in /document and /release-notes the
+        # sentence that runs the specs-repo preflight again with a slice's key set stands above the first ## Phase 1,
+        # in Phase 0, read wrap-insensitively, and nowhere below it -- so the re-run's moving question fires before any
+        # later phase reads a commit the run holds
+        RERUN = "runs the specs-repo preflight again with"
+
+        def rerun_problems(name, text):
+            m = re.search(r"^## Phase 1\b(?!\.)", text, re.M)
+            if m is None:
+                return ["%s has no ## Phase 1 heading" % name]
+            head, whole = " ".join(text[:m.start()].split()), " ".join(text.split())
+            if RERUN not in head:
+                return ["%s's re-run of the preflight does not stand above its ## Phase 1" % name]
+            if whole.count(RERUN) != head.count(RERUN):
+                return ["%s re-runs the preflight below its ## Phase 1" % name]
+            return []
+
+        for name in ("document.md", "release-notes.md"):
+            text = read("..", "docs-workflows", "commands", name)
+            got = rerun_problems(name, text)
+            check(text != "" and got == [], "k_rerun_phase0: %s re-runs the preflight in Phase 0 alone (%r)" % (name, got))
+            at = re.search(r"^## Phase 1\b(?!\.)", text, re.M)
+            for label, bad, want in (
+                    ("moved below", text.replace(RERUN, "runs it again with", 1)
+                     + ("\n" + RERUN + " it.\n" if at else ""), "does not stand above"),
+                    ("a second below", text + "\n" + RERUN + " it.\n", "below its ## Phase 1")):
+                got = rerun_problems(name, bad)
+                check(text.count(RERUN) >= 1 and any(want in p for p in got),
+                      "k_rerun_phase0: %s with its re-run off Phase 0 fails (%s: %r)" % (name, label, got))
 
         # k_no_dollar_session: the directories check-docs.sh's checks 5 and 9 read a $NAME in, of every plugin
         session_var = "CLAUDE_CODE_SESSION_ID"

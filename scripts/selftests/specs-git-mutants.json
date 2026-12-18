@@ -328,6 +328,14 @@
     "fails": "k_skill_options: every option"
   },
   {
+    "id": "skill_k_gate_sections",
+    "group": "skill",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    p.add_argument(\"--no-fetch\", action=\"store_true\")",
+    "new": "    p.add_argument(\"--fetch-none\", action=\"store_true\")",
+    "fails": "k_gate_sections: the Gates section names"
+  },
+  {
     "id": "start_t_host_key_stderr",
     "group": "start",
     "file": "plugins/workflows-core/scripts/specs-git.py",
