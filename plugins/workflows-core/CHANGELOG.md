@@ -22,6 +22,11 @@ The docs-workflows to-fix release's share in this plugin, from its batch 2, "the
 
 - **`.claude/rules/workflows-core.md`**'s `components` paragraph names no caller that passes neither `epics_at` value.
 
+### Known limits
+
+- **BRANCHCHECK-SUFFIX**: `phase-handoff` §6.1's `branch-check` takes a producer's own branch that §2.2's rule 4 named with a `-<n>` suffix for one the run builds nothing on, so `/docs-workflows:release-notes` run on such a `prd/` branch can stop and name a switch to the default branch, whose `prd.md` is the one before that branch's change; `next-phase-offer`'s `/create-prd` and `/update-prd` nodes now say so beside the release-note offer. It predates this release, and is GIT-G1 Part 3's to fix, in this plugin; `docs/superpowers/to-fix.md` enters it.
+- **ARGV-LOCALE-FAMILY**: this plugin's inline programs still run without `-X utf8`, so on a Python older than 3.15, under a locale that is neither UTF-8 nor C or POSIX, one that compares an argument with text it reads as UTF-8 can fail to match a non-ASCII value; `docs/superpowers/to-fix.md` enters it, with the family's count.
+
 Released with `docs-workflows` 1.56.0, whose reads this release's text names; see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [1.114.5] — 2026-12-15

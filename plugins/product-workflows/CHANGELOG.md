@@ -16,6 +16,10 @@ The docs-workflows to-fix release's share in this plugin, from its batch 2, "the
 - **`references/coverage-ledger-format.md` §5.2** names `/docs-workflows:document`'s `DOCUMENT_NO_PRD` and `/docs-workflows:release-notes`' `RELEASE_NOTES_NO_PRD` among the readers that name what a slice's ledger tests name, as the default branch holds them, where it said those two read the files from the working tree, a defect that plugin held.
 - **`docs/commands/create-prd.md` and `docs/commands/update-prd.md`** say what the offers now say.
 
+### Known limits
+
+- **ARGV-LOCALE-FAMILY**: this plugin's inline programs still run without `-X utf8`, so on a Python older than 3.15, under a locale that is neither UTF-8 nor C or POSIX, one that compares an argument with text it reads as UTF-8 can fail to match a non-ASCII value; `docs/superpowers/to-fix.md` enters it, with the family's count. BRANCHCHECK-SUFFIX, `workflows-core`'s, reaches the release-note offers, which say so.
+
 Released with `docs-workflows` 1.56.0, whose `/release-notes` these offers describe, and `workflows-core` 1.114.6; see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [3.99.11] — 2026-12-15
