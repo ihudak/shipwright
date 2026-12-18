@@ -24004,18 +24004,21 @@ def selftest(groups=None):
                   "k_key_set_quotes: %s changed fails (%r)" % (label, got))
 
         # k_branch_check_midrun (P23, M6): branch-check's two mid-run stops -- It does not's (no switch) and It does's
-        # (no merge) -- prose a run follows and no template of the script's, each held verbatim in phase-handoff §6.1's
-        # bullet and in the part file generated from it, naming no git command: check-branch-check reads which commands
-        # request branch-check, never the stop's wording
+        # (no merge) -- each held verbatim in phase-handoff §6.1's bullet and in the part file generated from it,
+        # naming no git command: <finding> and " — ", then one sentence per open run, as §6.1 words them since Task 9
+        # put the re-run clause after a stop's words, apart (rerun), and the script's bc.midrun.* templates are those
+        # sentences; check-branch-check reads which commands request branch-check, never the stop's wording
         handoff = read("references", "phase-handoff.md")
         part_file = read("reference-parts", "phase-handoff", "branch-check.md")
         midrun_stops = {
-            "It does not": ("<finding> — <command>'s run in this session is still open on <branch>, so no switch is "
-                            "named here: finish or end that run first, then re-run; if you stopped that run, /clear, "
-                            "typing <command> again[ with <keys>], or HEAD leaving the branch ends it."),
-            "It does": ("<finding> — <command>'s run in this session is still open on <branch>, so no merge is named "
-                        "here: finish or end that run first, then re-run; if you stopped that run, /clear, typing "
-                        "<command> again[ with <keys>], or HEAD leaving the branch ends it."),
+            "It does not": ("the stop is `<finding> — ` followed, for each such run, oldest first, by `<command>'s run "
+                            "in this session is still open on <branch>, so no switch is named here: finish or end that "
+                            "run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD "
+                            "leaving the branch ends it.`"),
+            "It does": ("the stop is `<finding> — ` followed, for each such run, oldest first, by `<command>'s run in "
+                        "this session is still open on <branch>, so no merge is named here: finish or end that run "
+                        "first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving "
+                        "the branch ends it.`"),
         }
 
         def midrun_problems(ref, part):
@@ -24297,9 +24300,9 @@ def selftest(groups=None):
             # the names asked for -- a break in the selection below, say: fail at once and start nothing.
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
-        ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, ask, rom, rom_stop, rom_repair, bcheck, tail, tail_feedback, tail_followups, tail_cost, "
-               "tail_resume, tail_end, skill, selftest")
+        # Every group the registry holds (GROUPS, below), in its order -- read off the registry, so a group a task adds
+        # is named here without a second list to keep.
+        ALL = ", ".join(names)
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
