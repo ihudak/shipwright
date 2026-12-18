@@ -525,6 +525,10 @@ PH_T = {
     "rom.finding.c": "<path> here differs from <default-ref>'s copy",
     "rom.finding.c.misrooted": "<path> here differs from <default-ref>'s copy, and this run carries specs_git: misrooted (<that notice's first line>), so no switch or pull is offered",
     "rom.finding.c.read-only": "<path> here differs from <default-ref>'s copy, and $SPECS_PATH is mounted read-only here, so no switch or pull is offered",
+    # §3.3's *Row C's repair*: row C's finding where the --repair call stopped at its switch -- git's first line, or
+    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, after its switch.
+    "rom.finding.c.refused": "<path> here differs from <default-ref>'s copy, and git refused the repair's switch to <default> (<git's first line>)",
+    "rom.finding.c.pull": "<path> here differs from <default-ref>'s copy, and the repair switched to <default>, but its pull failed (<git's first line>)",
     "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
     "rom.finding.e": "<path> is on branch <branch> and was never handed off",
     # §3.5: row E's wording plus its note, where the pull-request probe could not answer.
@@ -533,6 +537,11 @@ PH_T = {
     "rom.choice.repair": "Switch to <default> and pull --ff-only, then continue (Recommended)",
     "rom.choice.repair.no-remote": "Switch to <default>, then continue (Recommended)",
     "rom.choice.cancel": "Cancel",
+    # §3.3's *Row C's repair*: <the move> in ask.wait where the --repair call asks before it moves (specs-repo-git
+    # §3.5's moving question, specs_git_handoff.others_open); and its line where a session-branch.py call around its
+    # moves cannot run.
+    "rom.repair.move": "row C's repair",
+    "rom.repair.session-not-run": "Phase handoff: session-branch.py could not run (<the first line of its stderr>)",
     # §4.4's frame, which a stop on a stopping row prints (specs_git_handoff._stop): its heading, then one line per
     # part, each filled with the part's text; a Fix: line after the first stands under it, indented to <fix>.
     "rom.stop.heading": "⚠ PHASE HANDOFF — THIS RUN STOPPED BEFORE READING ITS INPUT",
@@ -564,6 +573,9 @@ PH_T = {
     "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
     "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
+    # C's -- and G's -- where the repair's switch moved HEAD and the call then stopped: its pull failed, or its re-test
+    # read row C, or could not read the path (row G).
+    "rom.stop.not-done.c.moved": "<command> did not read <path> and did not go on: the phase that reads it did not start, and HEAD was not moved back from <default>, where the repair's switch left it.",
     "rom.stop.if-ignored.c": "the next run of <command> stops here again, offering the repair where it can, until <path> here is <default-ref>'s copy.",
     "rom.stop.not-done.de": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was pushed or merged.",
     "rom.stop.if-ignored.d": "the next run of <command> stops here again, until pull request #<n> is merged into <default>.",

@@ -2197,6 +2197,16 @@ def selftest(groups=None):
                   "s_fields: stay, start_dirty, midrun null and protects true in FIELDS, merged_stay not (%r)"
                   % sorted(state.FIELDS))
 
+            # s_gate_repaired: gate_repaired, the paths whose row C repair the run has made, empty in FIELDS, and a
+            # record an earlier version wrote without it loads with it empty
+            plain = {k: v for k, v in state.new("/specify", specs="/x/specs").items() if k != "gate_repaired"}
+            with open(state.path("s1", "/specify"), "w", encoding="utf-8") as fh:
+                json.dump(plain, fh)
+            check(state.FIELDS.get("gate_repaired", 0) == [] and (state.load("s1", "/specify") or {}).get(
+                "gate_repaired", 0) == [], "s_gate_repaired: gate_repaired [] in FIELDS and on a record that lacks it (%r)"
+                % (state.load("s1", "/specify") or {}).get("gate_repaired", 0))
+            state.remove("s1", "/specify")
+
             # s_legacy_merged_stay: a record an earlier version wrote, holding merged_stay, loads with it as a stay of
             # kind and flag merged, every new field defaulted, and saves; one whose merged_stay is null, and one holding
             # none of those fields, load with each new field at its default, stay null and present
@@ -2623,10 +2633,10 @@ def selftest(groups=None):
         ph_t = getattr(lines, "PH_T", {})
         ph_ids = ["rom.pass.amending", "rom.pass.amending-g1", "rom.untracked", "rom.degraded", "rom.choice.repair",
                   "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
-                  "rom.ignored.commit"]
+                  "rom.ignored.commit", "rom.repair.move", "rom.repair.session-not-run", "rom.stop.not-done.c.moved"]
         ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
-                                                "cprime", "cdoubleprime", "c", "c.misrooted", "c.read-only", "d", "e",
-                                                "e.unchecked")]
+                                                "cprime", "cdoubleprime", "c", "c.misrooted", "c.read-only", "c.refused",
+                                                "c.pull", "d", "e", "e.unchecked")]
         missing = [i for i in ph_ids if i not in ph_t]
         check(not missing and all("\n" not in t for t in ph_t.values()),
               "l_ph_ids: every require-on-main line the interface names is a PH_T template, each one line (missing %r)"
@@ -16955,6 +16965,540 @@ def selftest(groups=None):
 
         case("ignored_cli", ignored_cli_rows)
 
+    def scenarios_rom_repair(tmp):
+        """phase-handoff §3.3's *Row C's repair*, a call of its own (Task 8): the --repair call row C's question names
+        in ask.on["1"], and the --repair-declined call in ask.on["2"], each run as the skill runs it, verbatim (ruling
+        R-D). --repair reads the repository's rows first and makes no repair under misrooted; asks first where another
+        run of the session is open on HEAD's branch -- the moving question, its wait line naming row C's repair -- and,
+        answered, ends that run's protection and goes on; reads for an ignored copy of the gated path before it moves
+        (D15), the copy appearing after the gate's read (ruling R-X); records the path in gate_repaired before its
+        switch, once per gated path; makes the local default branch with no configuration write, switches with
+        --no-guess and pulls, wrapped in lift and put-back in session-branch mode; and returns the re-test, repair
+        made, or row C's stop, repair failed, where git refused its switch -- B78's form, each copy holding
+        <default-ref>'s bytes named ahead of the commands, its rm single-quoted -- or its pull failed. --repair-declined
+        returns row C's stop, repair declined, nothing moved. Every expected line is rendered from the pins (PH_T) by
+        this group's own renderer and sq, never by the code under test."""
+        state, lines = _flow()
+        PT = getattr(lines, "PH_T", {})
+        BODY = "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n"
+        REFINED = BODY + "\nRefined on main.\n"
+        EDITED = BODY + "\nAn edit not committed.\n"
+        B = "prd/B-2-y"
+        S_BRANCH = "session/ab"
+        FW = "specifications/PRD-ACME-1-x/dev-workflows/feedback/w.md"
+        GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
+        SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
+        FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
+                      "print", "ask", "repair"}
+        SB_SCRIPT = os.path.join(HERE, "session-branch.py")
+        with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+            srg = fh.read()
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def moving_choices():
+            """The moving array, read out of SRG §3.5's fenced block."""
+            try:
+                s35 = srg[srg.index("\n### 3.5 "):srg.index("\n### 3.6 ")]
+            except ValueError:
+                return None
+            for line in s35.split("\n"):
+                if line.startswith("choices: [") and "move nothing and wait" in line:
+                    return json.loads(line[len("choices: "):])
+            return None
+
+        MOVING = moving_choices()
+
+        def sq(p):
+            return p.replace("'", "'\\''")
+
+        def ren(tid, v):
+            """PH_T[tid] as a stop prints it, rendered here: "$SPECS_PATH" as v's <SPECS_PATH>, double-quoted; a <path>
+            or <file> right after a ' (or './, ':(literal), ':(literal)./) single-quoted by sq, any other as it stands."""
+            if tid not in PT:
+                return "<no template %s>" % tid
+            t = PT[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
+            vals = dict(v)
+            for span in ("<path>", "<file>"):
+                if span in t and vals.get(span) is not None:
+                    many = vals[span] if isinstance(vals[span], list) else [vals[span]]
+                    pre = [next((q[1:] for q in ("':(literal)./", "':(literal)", "'./", "'") if t[:m.start()].endswith(q)),
+                                None) for m in re.finditer(re.escape(span), t)]
+                    vals[span] = [lines.Shown(", ".join(many)) if q is None
+                                  else lines.AsIs(("' '" + q).join(sq(p) for p in many)) for q in pre]
+            return lines.fill(t, vals)
+
+        def C(tid, **extra):
+            return ("cmd", tid, extra, ())
+
+        def S(tid, quotes=(), **extra):
+            return ("say", tid, extra, quotes)
+
+        def expected(row, finding, items, v, not_done=None):
+            """(print, remedy, rerun) for a stop on <row>: the frame of PH_T's rom.stop.* lines, its Fix: <items>, its
+            Not done: <not_done> where given, else the row's."""
+            fix, remedy = [], []
+            for kind, tid, extra, quotes in items:
+                text = ren(tid, dict(v, **extra))
+                fix.append(text)
+                remedy += [text] if kind == "cmd" else [ren(q, dict(v, **extra)) for q in quotes]
+            rerun = ren("rom.stop.rerun", v)
+            key = {"C": "c", "C′": "cprime", "C″": "cdoubleprime", "G": "g"}[row]
+            body = fix + [rerun]
+            indent = " " * PT.get("rom.stop.fix", "<fix>").index("<fix>")
+            p = [PT.get("rom.stop.heading"),
+                 lines.fill(PT.get("rom.stop.found", "<finding>"), {"<finding>": lines.AsIs(finding)}),
+                 lines.fill(PT.get("rom.stop.not-done", "<not done>"), {"<not done>": lines.AsIs(
+                     ren(not_done or "rom.stop.not-done." + key, v))}),
+                 lines.fill(PT.get("rom.stop.fix", "<fix>"), {"<fix>": lines.AsIs(body[0])})]
+            p += [indent + b for b in body[1:]]
+            p.append(lines.fill(PT.get("rom.stop.if-ignored", "<if ignored>"), {"<if ignored>": lines.AsIs(
+                ren("rom.stop.if-ignored." + key, v))}))
+            return p, remedy, rerun
+
+        def stop_ok(got, row, finding, items, v, repair, not_done=None):
+            p, remedy, rerun = expected(row, finding, items, v, not_done)
+            ok = (got.get("_rc") == 0 and got.get("row") == row and got.get("stopped") is True
+                  and got.get("on_main") is None and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                  and got.get("finding") == finding and got.get("print") == p and got.get("remedy") == remedy
+                  and got.get("rerun") == rerun and got.get("ask") is None and got.get("repair") == repair)
+            if ok:
+                return True, ""
+            gp = got.get("print") or []
+            k = next((i for i in range(max(len(p), len(gp))) if i >= len(p) or i >= len(gp) or p[i] != gp[i]), None)
+            return False, "row %r, repair %r; first print line apart %r: got %r, want %r; remedy %r, want %r; err %r" % (
+                got.get("row"), got.get("repair"), k, gp[k] if k is not None and k < len(gp) else None,
+                p[k] if k is not None and k < len(p) else None, got.get("remedy"), remedy, got.get("_err", "")[-300:])
+
+        def say(name, result):
+            ok, why = result
+            check(ok, "%s (%s)" % (name, why))
+
+        def V(r, **more):
+            v = {"<path>": PRD, "<default>": "main", "<default-ref>": "origin/main", "<branch>": B,
+                 "<command>": "/specify", "<SPECS_PATH>": r.path}
+            v.update(more)
+            return v
+
+        def rworld(name):
+            return world(tmp, "rr-" + name)
+
+        def stamp(env, command="/specify"):
+            return (record(env, command) or {}).get("started")
+
+        def own_seed(env, **fields):
+            seed(env, "/specify", keys=["ACME-1-01"], **fields)
+            return stamp(env)
+
+        def backdate(env, command, seconds):
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                rec = state.load(session, command)
+                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
+                state.save(session, command, rec)
+            return rec["started"]
+
+        def main_changes(r, name, files):
+            o = clone(r, "rr-" + name)
+            for p, body in files.items():
+                o.write(p, body)
+            o.commit_all("ACME-1 changed on main")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+
+        def c_world(name, branch_work=None, **fields):
+            """Row C: HEAD on B, a plugin branch no key of the run names, cut from main and pushed; origin's main
+            refines the PRD; the run's own /specify record seeded on B (fields). <branch_work>, where given, runs on B
+            before main moves. (r, env, started)."""
+            r, env = rworld(name)
+            other_key(r)
+            if branch_work:
+                branch_work(r)
+            main_changes(r, name + "-o", {PRD: REFINED})
+            return r, env, own_seed(env, branch=B, **fields)
+
+        def gate(env, *args):
+            return cli("--specs", env["SPECS_PATH"], "require-on-main", "--command", "/specify", "--path=" + PRD,
+                       "--prefix", "spec", *args, env=env)
+
+        def on(got, k):
+            return (((got.get("ask") or {}).get("on") or {}).get(k) or {}).get("run") or "false"
+
+        def standing(r):
+            """HEAD's branch and commit, and every local branch with its commit: what a move changes."""
+            return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
+                    r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"))
+
+        def on_main_tip(r):
+            return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False) == "main"
+                    and r.git("rev-parse", "HEAD") == r.git("rev-parse", "origin/main"))
+
+        def repaired(env):
+            return (record(env, "/specify") or {}).get("gate_repaired")
+
+        def session_files(env):
+            with in_env(env):
+                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
+            out = {}
+            for n in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+                with open(os.path.join(d, n), "rb") as fh:
+                    out[n] = fh.read()
+            return out
+
+        def passed(got):
+            return (got.get("_rc") == 0 and got.get("row") == "A" and got.get("stopped") is False
+                    and got.get("on_main") == "pass" and got.get("print") == [] and got.get("ask") is None
+                    and {k for k in got if not k.startswith("_")} == FIELDS_OUT)
+
+        def question(got):
+            return (got.get("_rc") == 0 and got.get("row") == "C" and (got.get("ask") or {}).get("kind") == "repair")
+
+        def hide(r, pattern):
+            exclude = os.path.join(r.path, ".git", "info", "exclude")
+            with open(exclude, "a", encoding="utf-8") as fh:
+                fh.write(pattern + "\n")
+            with open(exclude, encoding="utf-8") as fh:
+                n = len(fh.read().splitlines())
+            return ".git/info/exclude:%d:%s" % (n, pattern)
+
+        repair = [C("rom.stop.switch"), C("rom.stop.c.pull")]
+
+        # rr_made (R-D: ask.on["1"], run as given): the switch onto main and the pull, then the re-test, row A,
+        # repair made; the path recorded in gate_repaired
+        def made():
+            r, env, s = c_world("made")
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            say("rr_made: row C's question answered with its first option, its --repair call run as given: switched to "
+                "main and pulled, the re-test's row A, repair made, the path in gate_repaired",
+                (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r)
+                 and repaired(env) == [PRD], repr((q.get("row"), got, repaired(env)))))
+
+        case("rr_made", made)
+
+        # rr_no_origin: no origin, so the switch alone; no record, so nothing recorded
+        def no_origin():
+            r, env = rworld("none")
+            r.git("switch", "-q", "-c", B)
+            r.write(PRD, EDITED)
+            r.commit_all("B-2 changed the PRD")
+            r.git("remote", "remove", "origin")
+            q = gate(env)
+            got = shell(on(q, "1"), env)
+            say("rr_no_origin: no origin: the switch alone, the re-test's row A, repair made",
+                (question(q) and passed(got) and got.get("repair") == "made"
+                 and r.git("symbolic-ref", "--short", "HEAD") == "main", repr((q.get("row"), got))))
+
+        case("rr_no_origin", no_origin)
+
+        # rr_makes_default: no local main: made with no configuration write, its upstream set best-effort, then
+        # switched to with --no-guess; rr_config_read_only: .git/config locked, the same, no upstream written
+        def makes_default():
+            r, env, s = c_world("make")
+            r.git("branch", "-q", "-D", "main")
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            say("rr_makes_default: no local main: main made at origin/main, its upstream set, switched to and pulled, "
+                "repair made", (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r)
+                                and r.git("config", "--get", "branch.main.merge", check=False) == "refs/heads/main",
+                                repr((q.get("row"), got))))
+            r, env, s = c_world("config-ro")
+            r.git("branch", "-q", "-D", "main")
+            q = gate(env, "--started", s)
+            lock = os.path.join(r.path, ".git", "config.lock")
+            with open(lock, "w", encoding="utf-8") as fh:
+                fh.write("")
+            try:
+                got = shell(on(q, "1"), env)
+            finally:
+                os.unlink(lock)
+            say("rr_config_read_only: .git/config cannot be written: main still made and switched to whole, no upstream "
+                "written, repair made", (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r)
+                                         and r.git("config", "--get", "branch.main.merge", check=False) == "",
+                                         repr((q.get("row"), got))))
+
+        case("rr_makes_default", makes_default)
+
+        # rr_failed_pull: the local main diverged from origin's, so the pull --ff-only fails after the switch: row C's
+        # stop, repair failed, its finding naming the pull and git's line, HEAD left on main
+        def failed_pull():
+            def diverge(r):
+                r.git("switch", "-q", "main")
+                r.write("notes/local.md", "a commit of this clone's own\n")
+                r.commit_all("NOISSUE local")
+                r.git("switch", "-q", B)
+
+            r, env, s = c_world("pull", diverge)
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            v = V(r)
+            finding = got.get("finding") or ""
+            head_, tail_ = lines.fill(PT["rom.finding.c.pull"], dict(v, **{"<git's first line>": "\0"})).split("\0") \
+                if "rom.finding.c.pull" in PT else ("\0", "\0")
+            shaped = finding.startswith(head_) and finding.endswith(tail_) and "fast-forward" in finding
+            ok, why = (stop_ok(got, "C", finding, repair, v, "failed", not_done="rom.stop.not-done.c.moved") if shaped
+                       else (False, repr(finding)))
+            say("rr_failed_pull: the pull fails after the switch: row C's stop, its finding naming the pull's failure, "
+                "HEAD left on main, repair failed",
+                (question(q) and ok and r.git("symbolic-ref", "--short", "HEAD") == "main" and repaired(env) == [PRD],
+                 why or repr((q.get("row"), repaired(env)))))
+
+        case("rr_failed_pull", failed_pull)
+
+        # rr_refused_default_copy (B78): an untracked copy holding main's bytes, at a path main holds and B dropped,
+        # appears after the question: git refuses the switch, and the stop names the copy ahead of the commands, its rm
+        # single-quoted, which removes the named file alone beside a sibling its name matches as a pattern
+        def refused():
+            g, sib = "notes/r/" + GLOB, "notes/r/" + SIBLING
+            r, env = rworld("refused")
+            r.write(g, "main's copy\n")
+            r.commit_all("ACME-1 a file on main")
+            r.git("push", "-q", "origin", "main")
+            other_key(r)
+            r.git("rm", "-q", "--", ":(literal)" + g)
+            r.commit_all("B-2 drops it")
+            main_changes(r, "refused-o", {PRD: REFINED})
+            s = own_seed(env, branch=B)
+            q = gate(env, "--started", s)
+            r.write(g, "main's copy\n")
+            r.write(sib, "a sibling\n")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            v = V(r)
+            finding = got.get("finding") or ""
+            head_, tail_ = lines.fill(PT["rom.finding.c.refused"], dict(v, **{"<git's first line>": "\0"})).split("\0") \
+                if "rom.finding.c.refused" in PT else ("\0", "\0")
+            shaped = finding.startswith(head_) and finding.endswith(tail_) and "untracked" in finding
+            ok, why = (stop_ok(got, "C", finding, [S("rom.stop.default-copy", ("rom.stop.rm-copy",), **{"<path>": g})]
+                               + repair, v, "failed") if shaped else (False, repr(finding)))
+            say("rr_refused_default_copy: git refuses the switch over an untracked copy of main's bytes: row C's stop, "
+                "the copy named first in §2.2's words, then the switch and the pull, nothing moved, repair failed",
+                (question(q) and ok and standing(r) == before, why or repr(q.get("row"))))
+            rm = (got.get("remedy") or [""])[0]
+            words = shlex.split(rm) if rm else []
+            dst = os.path.join(tmp, "rr-refused-copy")
+            shutil.copytree(r.path, dst, symlinks=True)
+            line = rm.replace('"%s"' % r.path, '"%s"' % dst)
+            done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            ran = [n for d in (tmp, dst) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
+            say("rr_refused_default_copy: its rm is one word, single-quoted, and removes the named copy alone beside a "
+                "sibling its name matches as a pattern, running nothing",
+                (words == ["rm", "--", r.path + "/" + g] and done.returncode == 0
+                 and not os.path.lexists(os.path.join(dst, g)) and os.path.exists(os.path.join(dst, sib)) and not ran,
+                 repr((rm, words, done.returncode, ran))))
+
+        case("rr_refused_default_copy", refused)
+
+        # rr_declined (R-D: ask.on["2"], run as given; Task 6's carry): row C's stop, as rom_stop_c_cancelled's frame,
+        # repair declined, nothing moved
+        def declined():
+            r, env, s = c_world("declined")
+            q = gate(env, "--started", s)
+            before = standing(r)
+            got = shell(on(q, "2"), env)
+            ok, why = stop_ok(got, "C", lines.fill(PT["rom.finding.c"], V(r)), repair, V(r), "declined")
+            say("rr_declined: row C's question answered Cancel, its --repair-declined call run as given: row C's stop, "
+                "the switch and the pull named, repair declined, nothing moved",
+                (question(q) and ok and standing(r) == before and repaired(env) == [], why or repr(q.get("row"))))
+
+        case("rr_declined", declined)
+
+        # rr_other_open_before, rr_other_open_after (L6): a /feedback run open on B, started before the gate's own
+        # run's first start or after it: --repair asks first, kind moving, nothing moved or written; rr_ended: its
+        # answer call ends /feedback's protection, then repairs
+        def other_open():
+            for order in ("before", "after"):
+                r, env = rworld("open-" + order)
+                other_key(r)
+                main_changes(r, "open-%s-o" % order, {PRD: REFINED})
+                if order == "before":
+                    seed(env, "/feedback", branch=B, keys=[])
+                    fb = backdate(env, "/feedback", 600)
+                    s = own_seed(env, branch=B, midrun={"command": "/feedback", "started": fb, "branch": B, "keys": []})
+                    s = backdate(env, "/specify", 300)
+                else:
+                    own_seed(env, branch=B)
+                    s = backdate(env, "/specify", 300)
+                    seed(env, "/feedback", branch=B, keys=[])
+                    fb = stamp(env, "/feedback")
+                q = gate(env, "--started", s)
+                first, before = session_files(env), standing(r)
+                got = shell(on(q, "1"), env)
+                ask = got.get("ask") or {}
+                runs = "/feedback, started %s" % fb
+                wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": B,
+                                               "<the move>": PT.get("rom.repair.move", "<no template>")})
+                one = (ask.get("on") or {}).get("1") or {}
+                base = shlex.split(on(q, "1"))
+                ok = (question(q) and got.get("_rc") == 0 and got.get("row") == "C" and got.get("stopped") is True
+                      and got.get("print") == [] and got.get("repair") is None and got.get("files") == [PRD]
+                      and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                      and ask.get("kind") == "moving" and MOVING is not None and ask.get("choices") == MOVING
+                      and ask.get("runs") == [{"command": "/feedback", "started": fb, "keys": [], "branch": B}]
+                      and ask.get("print") == [lines.fill("ask.open-run.moving", {
+                          "<branch>": B, "<runs>": runs, "<this command>": "/specify"})]
+                      and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                      and shlex.split(one.get("run") or "") == base[:-1] + ["--ended", fb, "--repair"]
+                      and one.get("timeout_ms") == 600000
+                      and standing(r) == before and session_files(env) == first
+                      and (fb < s if order == "before" else fb > s))
+                say("rr_other_open_%s: a /feedback run open on %s, started %s the gate's own run's first start: --repair "
+                    "asks first, kind moving, the moving array, the wait line naming row C's repair, its answer call "
+                    "the --repair call with --ended; nothing moved or written" % (order, B, order),
+                    (ok, repr((got, base, fb, s))))
+                if order == "after":
+                    done = shell(one.get("run") or "false", env)
+                    fb_rec = record(env, "/feedback") or {}
+                    say("rr_ended: the moving question answered Finished or abandoned: /feedback's protection ended by "
+                        "/specify, then the repair made, the path in gate_repaired",
+                        (passed(done) and done.get("repair") == "made" and on_main_tip(r)
+                         and fb_rec.get("protects") is False
+                         and (fb_rec.get("ask_ended_by") or {}).get("command") == "/specify"
+                         and repaired(env) == [PRD], repr((done, fb_rec.get("protects"), fb_rec.get("ask_ended_by")))))
+
+        case("rr_other_open", other_open)
+
+        # rr_ignored (D15, ruling R-X): B dropped the PRD, so at the gate's read no copy stands and row C asks; an
+        # ignored copy appears before the answer: --repair reads it, moves nothing, and stops on row C, the copy's
+        # commit opening its Fix:
+        def ignored_copy():
+            def drop(r):
+                r.git("rm", "-q", "--", ":(literal)" + PRD)
+                r.commit_all("B-2 drops the PRD")
+
+            r, env, s = c_world("ignored", drop)
+            q = gate(env, "--started", s)
+            rule = hide(r, "/" + PRD)
+            r.write(PRD, "an ignored copy\n")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            v = V(r)
+            ok, why = stop_ok(got, "C", lines.fill(PT["rom.finding.c"], v), [
+                S("rom.ignored", ("rom.ignored.add", "rom.ignored.commit"),
+                  **{"<rule>": lines.Shown(lines.shown_path(rule))})] + repair, v, "failed")
+            with open(os.path.join(r.path, PRD), encoding="utf-8") as fh:
+                body = fh.read()
+            say("rr_ignored: an ignored copy of the gated path appears before the answer: --repair moves nothing and "
+                "stops on row C, the copy's commit opening its Fix:, the copy as it was, repair failed",
+                (question(q) and ok and standing(r) == before and body == "an ignored copy\n" and repaired(env) == [],
+                 why or repr((q.get("row"), body))))
+
+        case("rr_ignored", ignored_copy)
+
+        # rr_misrooted_carried: --misrooted-stdin on the --repair call: no repair, row C's misrooted stop
+        def misrooted():
+            r, env, s = c_world("misrooted")
+            q = gate(env, "--started", s)
+            before = standing(r)
+            words = shlex.split(on(q, "1"))
+            got = cli(*words[2:], "--misrooted-stdin", env=env, stdin=b"\nEnvironment changed: started in A, now B\n")
+            v = V(r, **{"<that notice's first line>": "Environment changed: started in A, now B"})
+            ok, why = stop_ok(got, "C", lines.fill(PT["rom.finding.c.misrooted"], v), [S("rom.stop.c.misrooted")], v,
+                              None)
+            say("rr_misrooted_carried: --repair carrying --misrooted-stdin: no repair, row C's misrooted stop, nothing "
+                "moved or recorded", (question(q) and ok and standing(r) == before and repaired(env) == [],
+                                      why or repr(q.get("row"))))
+
+        case("rr_misrooted_carried", misrooted)
+
+        # rr_session_branch: session-branch mode, the overlay over B holding a session file main and B each hold
+        # otherwise, over which git refuses the switch: lifted before the switch and the pull, put back after
+        def session_branch():
+            def sb_cli(r, env, *args):
+                subprocess.run([sys.executable, SB_SCRIPT, "--specs", r.path, *args], stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env=dict(os.environ, **env), check=True)
+
+            r, env = rworld("sb")
+            r.git("config", "workflows.sessionBranch", "true")
+            env["GIT_USER_INITIALS"] = "ab"
+            r.write(FW, "v0\n")
+            r.commit_all("NOISSUE v0")
+            r.git("push", "-q", "origin", "main")
+            r.write(FW, "v1\n")
+            sb_cli(r, env, "commit", "--branch", S_BRANCH, "--default-ref", "origin/main", "--message", "NOISSUE w")
+            sb_cli(r, env, "lift", "--branch", S_BRANCH)
+            other_key(r)
+            r.write(FW, "vB\n")
+            r.commit_all("NOISSUE vB")
+            r.git("push", "-q", "origin", B)
+            sb_cli(r, env, "put-back", "--branch", S_BRANCH, "--default-ref", "origin/main")
+            main_changes(r, "sb-o", {PRD: REFINED})
+            s = own_seed(env, branch=B, mode="on", session_branch=S_BRANCH)
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            with open(os.path.join(r.path, FW), encoding="utf-8") as fh:
+                overlay = fh.read()
+            say("rr_session_branch: session-branch mode: the session files lifted, main switched to and pulled, then put "
+                "back over it from session/ab, repair made",
+                (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r) and overlay == "v1\n"
+                 and r.git("show", "%s:%s" % (S_BRANCH, FW)) == "v1", repr((q.get("row"), got, overlay))))
+
+        case("rr_session_branch", session_branch)
+
+        # rr_repair_twice_same_path: a path gate_repaired holds: the gate makes no second offer, and a --repair call
+        # for it is a usage error; rr_repair_other_path: another path's held: the offer made and the repair made
+        def twice():
+            r, env, s = c_world("twice", gate_repaired=[PRD])
+            q = gate(env, "--started", s)
+            before = standing(r)
+            ok, why = stop_ok(q, "C", lines.fill(PT["rom.finding.c"], V(r)), repair, V(r), None)
+            bad = cli("--specs", r.path, "require-on-main", "--command", "/specify", "--started", s, "--path=" + PRD,
+                      "--prefix", "spec", "--repair", env=env)
+            say("rr_repair_twice_same_path: a path whose repair this run made: no second offer, row C's stop, and a "
+                "--repair call for it a usage error, nothing moved",
+                (ok and one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: ")
+                 and standing(r) == before, why or repr(bad)))
+            other = "specifications/PRD-ACME-1-x/other.md"
+            r, env, s = c_world("other", gate_repaired=[other])
+            q = gate(env, "--started", s)
+            got = shell(on(q, "1"), env)
+            say("rr_repair_other_path: another path's repair made in this run: the offer made, the repair made, both "
+                "paths in gate_repaired",
+                (question(q) and passed(got) and got.get("repair") == "made" and on_main_tip(r)
+                 and repaired(env) == [other, PRD], repr((q.get("row"), got, repaired(env)))))
+            r, env, s = c_world("flags")
+            both = [gate(env, "--started", s, a, b) for a, b in (("--repair", "--repair-declined"),
+                                                                  ("--repair", "--no-repair"),
+                                                                  ("--repair-declined", "--no-repair"))]
+            say("rr_flags_exclusive: --repair, --repair-declined and --no-repair are one choice: any two a usage error",
+                (all(one_not_run_line(b) and b["_err"].startswith("specs-git: not run (usage: ") for b in both),
+                 repr([b.get("_err") for b in both])))
+
+        case("rr_repair_twice", twice)
+
+        # rr_retest_unread (in process): the switch and the pull made, the re-test's read fails -- the gate's own read
+        # raising past the call's first write -- so row G's finding for a read that failed, its Fix: the re-run clause
+        # alone, its Not done the moved form, repair failed: exit 0, never 2
+        def retest_unread():
+            r, env, s = c_world("retest")
+            host = _handoff_host()
+            calls = []
+            real_gate = host.gate
+
+            def gate_twice(root, notices=True):
+                calls.append(root)
+                if len(calls) > 1:
+                    raise NotRun("git diff: fatal: the re-test's read\nsecond line")
+                return real_gate(root, notices=notices)
+
+            host.gate = gate_twice
+            with in_env(env):
+                got = _load_module("specs_git_handoff").require_on_main(host, r.path, "/specify", PRD, ["spec"], s,
+                                                                        repair="repair")
+            v = V(r)
+            finding = lines.fill(PT["rom.finding.g.unread"], dict(v, **{"<git's first line>": "git diff: fatal: the "
+                                                                                                 "re-test's read"}))
+            ok, why = stop_ok(dict(got, _rc=0), "G", finding, [], v, "failed", not_done="rom.stop.not-done.c.moved")
+            say("rr_retest_unread: the re-test's read fails after the moves: row G's finding naming its line, the re-run "
+                "clause alone, HEAD left on main, repair failed", (ok and on_main_tip(r) and len(calls) == 2, why))
+
+        case("rr_retest_unread", retest_unread)
+
+
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
         anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
@@ -21693,8 +22237,8 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, ask, rom, rom_stop, tail, tail_feedback, tail_followups, tail_cost, tail_resume, "
-               "tail_end, skill, selftest")
+               "replay, start, midrun, ask, rom, rom_stop, rom_repair, tail, tail_feedback, tail_followups, tail_cost, "
+               "tail_resume, tail_end, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -21775,6 +22319,7 @@ def selftest(groups=None):
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
+              ("rom_repair", scenarios_rom_repair),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

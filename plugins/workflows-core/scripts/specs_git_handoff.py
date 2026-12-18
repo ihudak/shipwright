@@ -2,13 +2,14 @@
 the specs checkout.
 
 It holds others_open, the open-run test a call makes before it moves the checkout, and the question that test returns
-(workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*); require_on_main, phase-handoff §3's gate,
-which reads the checkout and writes nothing; and ignored, the one read of a copy an ignore rule hides (§4.4's *An
-ignored copy before a switch, a merge or a pull*). specs-git.py loads it only for require-on-main and ignored, and
-where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end
---profile, so a copy of that script without this module still runs its primitives and every start but a re-run's
-moves. Its functions take as
-host the namespace specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns
+(workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*, and phase-handoff §3.3's *Row C's repair*);
+require_on_main, phase-handoff §3's gate, which reads the checkout and writes nothing, save its --repair call, row C's
+repair, which moves the checkout and records the path in the run's record (_repair); and ignored, the one read of a
+copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*). specs-git.py loads it only
+for require-on-main and ignored, and where a start --rerun reaches one of its moves (_before_move), as
+specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without this module still runs
+its primitives and every start but a re-run's moves. Its functions take as host the namespace specs-git.py's
+_handoff_host() builds, and import nothing from that script. Every line it returns
 is a template of specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard
 library only.
 """
@@ -27,21 +28,22 @@ VERSION = 1
 
 
 def others_open(host, specs, session, own_started, ended, move):
-    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout: the open-run test
-    (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the session
-    <session> but the run's own -- the one state.find names by <own_started> for move["command"] -- whichever run
-    started first. Where every run it finds is named by a stamp of <ended> (the call's --ended), (None, the stamps
-    whose protection it ended, host.end_protection -- none where it found none), and the move goes on. Otherwise
-    (ask, []), nothing written: ask is the question, kind moving; runs, each run it found that no stamp names, as the
-    start's question names them (host.ask_runs); print, ask.open-run.moving, the line above the array; choices, the
-    moving array, ask.choice.finished then ask.choice.wait; and on, what each option leads to -- "1" the answer call,
-    move["call"] given every stamp of <ended> and then each run of this ask's, each once, in move["timeout_ms"], and
-    "2" the wait, ask.wait naming the move, and wait: true. <move> is {command, the move, call, timeout_ms}: the
+    """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's, or row
+    C's repair (phase-handoff §3.3's *Row C's repair*): the open-run test (host.open_runs_of) on HEAD's branch in the
+    repository whose top level is <specs>, over every record of the session <session> but the run's own -- the one
+    state.find names by <own_started> for move["command"], none where <own_started> is None, a run with no record --
+    whichever run started first. Where every run it finds is named by a stamp of <ended> (the call's --ended), (None,
+    the stamps whose protection it ended, host.end_protection -- none where it found none), and the move goes on.
+    Otherwise (ask, []), nothing written: ask is the question, kind moving; runs, each run it found that no stamp names,
+    as the start's question names them (host.ask_runs); print, ask.open-run.moving, the line above the array; choices,
+    the moving array, ask.choice.finished then ask.choice.wait; and on, what each option leads to -- "1" the answer
+    call, move["call"] given every stamp of <ended> and then each run of this ask's, each once, in move["timeout_ms"],
+    and "2" the wait, ask.wait naming the move, and wait: true. <move> is {command, the move, call, timeout_ms}: the
     command now running, the move's name as ask.wait's <the move> takes it, rendered, and the answer call's builder,
     which takes the stamps, and timeout."""
     state, lines = host.state, host.lines
     head = host.head_branch(specs)
-    own = state.find(session, move["command"], own_started)[0]
+    own = state.find(session, move["command"], own_started)[0] if own_started else None
     found = host.open_runs_of(state, session, head, specs, time.time(), own=own)
     unnamed = [(full, rec) for full, rec in found if rec.get("started") not in ended]
     if not unnamed:
@@ -60,6 +62,7 @@ def others_open(host, specs, session, own_started, ended, move):
 # --repair-declined): a capped pull and a capped gh probe fit in it many times over.
 GATE_TIMEOUT_MS = 600000
 GH_CAP = 30  # seconds: a gh call's cap, as an ls-remote's (the global constraints' bounded calls)
+PULL_CAP = 60  # seconds: row C's repair's pull, capped as the preflight caps a fetch and a pull
 _PLUGIN_REF = re.compile(r"refs/(?:remotes/origin|heads)/(.+)\Z", re.S)
 
 
@@ -320,10 +323,11 @@ def _call(host, root, command, path, prefixes, started, own_branch, ended, flag)
 
 
 def require_on_main(host, root, command, path, prefixes, started, own_branch=None, no_repair=False,
-                    misrooted_notice=None, ended=()):
+                    misrooted_notice=None, ended=(), repair=None):
     """phase-handoff §3's require-on-main for the run of this session and <command>, on the specs tree at <root>
     (SPECS_PATH as set, "" meaning unset) and its gated <path>, relative to it: §3.3's rows in their order, the first
-    that holds deciding, every read made with GIT_NO_LAZY_FETCH=1 (§3.6) and nothing written. The run's record is the
+    that holds deciding, every read made with GIT_NO_LAZY_FETCH=1 (§3.6) and nothing written, save by the --repair
+    call (_repair), whose moves run as the call found that variable (_as_called). The run's record is the
     one <started> names (state.find), none without it. Returns {row, stopped, on_main, branch, pr, degraded, files,
     finding, remedy, rerun, print, ask, repair}: on_main only on the four rows that do not stop (§3.7); branch the
     carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin exists and
@@ -333,12 +337,19 @@ def require_on_main(host, root, command, path, prefixes, started, own_branch=Non
     none under another run of the session open on HEAD's branch, whose Fix: is the mid-run form, and first, where a
     switch, a merge or a pull it names would meet a copy of the path an ignore rule hides, that copy's commit -- and
     rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
-    --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, or under misrooted
-    from any source (_misrooted) -- whose call prints nothing yet, as Task 5 shaped it; repair null."""
+    --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, under misrooted
+    from any source (_misrooted), or for a path the run's record holds in gate_repaired -- whose call prints nothing
+    yet; repair null. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the
+    gate read as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
+    lazy = os.environ.get("GIT_NO_LAZY_FETCH")
     with _no_lazy_fetch():
-        return _require_on_main(types.SimpleNamespace(
+        out = _require_on_main(types.SimpleNamespace(
             host=host, sb=host.sb, lines=host.lines, root=root, command=command, path=path, prefixes=list(prefixes),
-            started=started, own_branch=own_branch, no_repair=no_repair, notice=misrooted_notice, ended=list(ended)))
+            started=started, own_branch=own_branch, no_repair=no_repair or repair == "declined",
+            notice=misrooted_notice, ended=list(ended), repair=repair, lazy=lazy, switched=False, notes=[]))
+    if repair == "declined":
+        out["repair"] = "declined"
+    return out
 
 
 def _require_on_main(ctx):
@@ -366,6 +377,7 @@ def _require_on_main(ctx):
     if g["state"] in ("unset", "not-a-repo"):  # H: the gate of §3.1 fails
         return done("H", on_main="unmanaged")
     ctx.read_only = g["state"] == "read-only"
+    ctx.top = g["top"]
     ctx.head = host.head_branch(ctx.root)
     d = ({k: rec.get(k) for k in ("default", "default_ref", "remote")} if rec.get("default")
          else host.resolve_default(ctx.root, False))
@@ -380,6 +392,8 @@ def _require_on_main(ctx):
         return done("I", lines.fill("rom.finding.i", ctx.values), [ctx.path], form=lambda: _form_i(ctx), below=notice)
     if not ctx.ref or ctx.sb.git(ctx.root, "rev-parse", "--verify", "--quiet", ctx.ref, check=False).returncode != 0:
         return done("G", lines.fill("rom.finding.g", ctx.values), [ctx.path], form=lambda: _form_g(ctx))
+    if ctx.repair == "repair":  # the repository's rows read, row C's repair is made, or not, here (_repair)
+        return _repair(ctx)
     try:
         partial = _partial(host, ctx.root)
         if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
@@ -461,7 +475,7 @@ def _on_ref(ctx):
     if ctx.read_only:
         return done("C", lines.fill("rom.finding.c.read-only", values), [path], form=lambda: _form_c(ctx))
     finding = lines.fill("rom.finding.c", values)
-    if ctx.no_repair:
+    if ctx.no_repair or path in (rec.get("gate_repaired") or []):  # once per gated path (§3.3's *Row C's repair*)
         return done("C", finding, [path], form=lambda: _form_c(ctx))
     choice = "rom.choice.repair" if ctx.remote == "origin" else "rom.choice.repair.no-remote"
     ask = {"kind": "repair", "print": [finding],
@@ -495,6 +509,179 @@ def _misrooted_of(ctx):
     if not hasattr(ctx, "misrooted"):
         ctx.misrooted = _misrooted(ctx.host, ctx.root, ctx.rec, ctx.notice)
     return ctx.misrooted
+
+
+# --- §3.3's *Row C's repair*: the --repair call ---------------------------------------------------------------------
+
+def _repair(ctx):
+    """phase-handoff §3.3's *Row C's repair*, the --repair call row C's question names in ask.on["1"], once rows H, I
+    and G are read (_require_on_main). On a read-only mount or under misrooted from any source (_misrooted_of) it makes
+    no repair and returns the gate's read (_again, repair null). Otherwise, in this order: D15's read of a copy of the
+    gated path an ignore rule hides (_hidden), and the reads its stop needs, made before anything is written, so a
+    failure of them exits 2 with nothing done; others_open, specs-repo-git §3.5's open-run test over every record of
+    the session but the run's own, whichever started first -- the moving question (kind moving, <the move>
+    rom.repair.move, its answer call this call with cumulative --ended) returned where a run it finds is named by none
+    of the call's --ended stamps, row C's JSON around it, print empty, nothing moved or written; where every one is,
+    their protection ended there, the call's first write, after which it never exits 2. Then a copy D15 read stops it
+    on row C, moving nothing (repair failed), the copy's commit opening the Fix: (_stop); else gate_repaired records
+    the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull
+    that failed, row C's stop with no re-test, its finding rom.finding.c.refused or .pull naming git's line, the copies
+    §2.2 names first where git refused (ctx.copies); otherwise the re-test (_again), its row returned, repair made where
+    it does not stop and failed where it does -- row G's, its Fix: the re-run clause alone, where the re-test's read
+    fails. Each line a lift or a put-back that could not run printed (rom.repair.session-not-run) opens print."""
+    host, lines, done = ctx.host, ctx.lines, ctx.done
+    if ctx.read_only or _misrooted_of(ctx) is not None:
+        return _again(ctx, None)
+    _hidden(ctx)
+    _mode(ctx)
+    finding = lines.fill("rom.finding.c", ctx.values)
+    move = {"command": ctx.command, "the move": lines.PH_T["rom.repair.move"],
+            "call": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started,
+                                         ctx.own_branch, stamps, "--repair"),
+            "timeout_ms": GATE_TIMEOUT_MS}
+    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]
+    if ask is not None:
+        return done("C", finding, [ctx.path], shown=[], ask=ask)
+    if _hidden(ctx) is not None:  # D15: the switch and the pull would overwrite it without a word
+        return done("C", finding, [ctx.path], form=lambda: _form_c(ctx), repair="failed")
+    _mark(ctx, gate_repaired=ctx.path)
+    why = _moves(ctx)
+    if why is not None:
+        stage, line, refused = why
+        if refused:
+            ctx.copies = _default_copies(ctx)
+        tid = "rom.finding.c.refused" if stage == "switch" else "rom.finding.c.pull"
+        out = done("C", lines.fill(tid, dict(ctx.values, **{"<git's first line>": line})), [ctx.path],
+                   form=lambda: _form_c(ctx), repair="failed")
+    else:
+        try:
+            out = _again(ctx, "made")
+        except Exception as e:  # past the first write nothing exits 2: the re-test's read failed, row G's finding
+            first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
+            out = done("G", lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": first})),
+                       [ctx.path], form=lambda: [], repair="failed")
+    out["print"] = list(ctx.notes) + out["print"]
+    return out
+
+
+def _again(ctx, repair):
+    """§3.3's rows read once more, as a call with --no-repair reads them -- row C stopping with no second offer -- on a
+    context of its own that keeps ctx's inputs and whether the repair switched HEAD: the --repair call's re-test, and
+    its return where it makes no repair. Its JSON, repair <repair> -- "made" becoming "failed" where the row stops."""
+    keep = ("host", "sb", "lines", "root", "command", "path", "prefixes", "started", "own_branch", "notice", "ended",
+            "lazy", "switched", "notes")
+    out = _require_on_main(types.SimpleNamespace(no_repair=True, repair=None,
+                                                 **{k: getattr(ctx, k) for k in keep}))
+    out["repair"] = "failed" if repair == "made" and out["stopped"] else repair
+    return out
+
+
+@contextlib.contextmanager
+def _as_called(ctx):
+    """GIT_NO_LAZY_FETCH as the call found it, for the repair's moves: they write, and a partial clone's switch must
+    fetch what its checkout needs, which with the gate's setting it cannot, and leaves the work tree part-switched.
+    Put back after."""
+    now = os.environ.get("GIT_NO_LAZY_FETCH")
+    _env("GIT_NO_LAZY_FETCH", ctx.lazy)
+    try:
+        yield
+    finally:
+        _env("GIT_NO_LAZY_FETCH", now)
+
+
+def _env(name, value):
+    if value is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = value
+
+
+def _moves(ctx):
+    """§3.3's *Row C's repair*, its moves: where no local <default> exists and <default-ref> names a commit, branch
+    --no-track, which writes no configuration, then --set-upstream-to=<default-ref>, best-effort; switch --no-guess;
+    with origin, pull --ff-only --no-rebase origin <default>, capped (PULL_CAP); in session-branch mode wrapped in lift
+    and put-back (_session_of, specs-git.py's _Session.wrap). None where all went through; else (stage, line, refused):
+    stage "switch" -- git refused it (refused true), or a second unpreserved skipped it, line then its lift found line
+    -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
+    line, redacted. ctx.switched is set once the switch went through."""
+    host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
+    origin = ctx.remote == "origin"
+
+    def move():
+        if not sb.rev(root, "refs/heads/" + default) and ref and sb.rev(root, ref):
+            sb.git(root, "branch", "--no-track", default, ref, check=False)
+            if origin:
+                sb.git(root, "branch", "--set-upstream-to=" + ref, default, check=False)
+        r = sb.git(root, "switch", "--no-guess", default, check=False)
+        if r.returncode != 0:
+            return "switch", host.first_line(r, error=True), True
+        ctx.switched = True
+        if origin:
+            p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
+            if p.returncode == 124:
+                return "pull", lines.T["text.pull-capped"], False
+            if p.returncode != 0:
+                return "pull", host.first_line(p, error=True), True
+        return None
+
+    with _as_called(ctx):
+        sess = _session_of(ctx)
+        if sess is None:
+            return move()
+        moved, got = sess.wrap(move)
+    return got if moved else ("switch", got, False)
+
+
+def _session_of(ctx):
+    """specs-git.py's _Session for the repair's moves where the run carries session_branch (_mode), else None: its
+    commit's message §4 step 4's (host.session_subject); a lift or put-back that cannot run reported as
+    rom.repair.session-not-run, kept in ctx.notes; a creation of the session branch by the commit a lift's unpreserved
+    makes recorded in the run's record as session_branch_created (§8.2)."""
+    mode, branch = _mode(ctx)
+    if mode != "on" or not branch:
+        return None
+
+    def report(err):
+        ctx.notes.append(ctx.lines.fill("rom.repair.session-not-run", {"<the first line of its stderr>": err}))
+
+    def created(base):
+        _mark(ctx, session_branch_created=base)
+
+    return ctx.host.session(ctx.lines, ctx.root, branch, ctx.default, ctx.ref,
+                            ctx.host.session_subject((ctx.rec or {}).get("commit_key"), ctx.command), report, created)
+
+
+def _mark(ctx, gate_repaired=None, **fields):
+    """The run's record, the one --started names, written with <fields>, and <gate_repaired> added to its gate_repaired
+    where it is not there yet; nothing where the run has none. Best effort: a record that cannot be written is left as
+    it stands, and the repair goes on."""
+    state = ctx.host.state
+    if not ctx.started:
+        return
+    try:
+        session = state.session_id()
+        at, rec = state.find(session, ctx.command, ctx.started)
+        if rec is None:
+            return
+        if gate_repaired is not None and gate_repaired not in (rec.get("gate_repaired") or []):
+            rec["gate_repaired"] = list(rec.get("gate_repaired") or []) + [gate_repaired]
+        rec.update(fields)
+        state.save(session, ctx.command, rec, at=at)
+    except (OSError, ValueError, state.NoSession):
+        pass
+
+
+def _default_copies(ctx):
+    """§2.2's *An untracked copy that holds the default branch's bytes*, for row C's repair once git refused its switch
+    or its pull: each path ls-files --others --exclude-standard lists that <default-ref> holds (_holds) and whose bytes
+    on disk, no link, are <default-ref>'s (_default_bytes) -- the copies a stop names ahead of its commands. None
+    where a read fails: the stop then names the commands alone."""
+    host, root, ref = ctx.host, ctx.root, ctx.ref
+    try:
+        return [p for p in host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "--exclude-standard", "-z"))
+                if _holds(host, root, ref, p) and _default_bytes(host, root, ref, p)]
+    except (host.not_run, _Unread, OSError):
+        return []
 
 
 # --- §4.4's stops: the frame, and each stopping row's commands in the form the run's state selects ---------------
@@ -597,7 +784,8 @@ def _stop(ctx, row, finding, form, out):
     gated path an ignore rule hides stands in the checkout it runs in (_hidden: SPECS_PATH's, or the worktree row D's
     form names), by that copy's line (rom.ignored), the row's own commit of it dropped (_OWN_COMMIT), and before it, on
     a read-only mount where they name a command, the read-only line -- then the re-run clause, each line after the
-    first indented under it; If ignored:, the row's. Sets out's remedy, every command the Fix: part names in its order,
+    first indented under it; If ignored:, the row's -- Not done: rom.stop.not-done.c.moved on rows C and G where row
+    C's repair switched HEAD (ctx.switched). Sets out's remedy, every command the Fix: part names in its order,
     and rerun, the re-run clause, in <out>. The frame's lines, in order."""
     lines = ctx.lines
     T = lines.PH_T
@@ -623,9 +811,11 @@ def _stop(ctx, row, finding, form, out):
     key = _ROW_KEY[row]
     body = [line.text for line in fix] + [rerun]
     indent = " " * T["rom.stop.fix"].index("<fix>")
+    moved = getattr(ctx, "switched", False) and row in ("C", "G")
+    not_done = "rom.stop.not-done.c.moved" if moved else "rom.stop.not-done." + key
     return ([T["rom.stop.heading"],
              lines.fill(T["rom.stop.found"], {"<finding>": lines.AsIs(finding)}),
-             lines.fill(T["rom.stop.not-done"], {"<not done>": lines.AsIs(_render(ctx, "rom.stop.not-done." + key))}),
+             lines.fill(T["rom.stop.not-done"], {"<not done>": lines.AsIs(_render(ctx, not_done))}),
              lines.fill(T["rom.stop.fix"], {"<fix>": lines.AsIs(body[0])})]
             + [indent + b for b in body[1:]]
             + [lines.fill(T["rom.stop.if-ignored"], {"<if ignored>": lines.AsIs(
@@ -783,11 +973,13 @@ def _form_cdoubleprime(ctx):
 
 def _form_c(ctx):
     """§4.4's C, where the offer was not made or did not hold: under misrooted, no command; else the repair the run did
-    not make -- the lift where the run carries session_branch, the switch onto <default>, and the pull where origin
-    exists."""
+    not make -- where git refused the repair's switch or its pull, first each copy §2.2's paragraph names (ctx.copies,
+    _default_copies), in its words, its rm quoted; then the lift where the run carries session_branch, the switch onto
+    <default>, and the pull where origin exists."""
     if _misrooted_of(ctx) is not None:
         return [_say(ctx, "rom.stop.c.misrooted")]
-    fix = [x for x in (_lift(ctx), _switch(ctx)) if x]
+    fix = [_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)) for f in getattr(ctx, "copies", ())]
+    fix += [x for x in (_lift(ctx), _switch(ctx)) if x]
     return fix + ([_cmd(ctx, "rom.stop.c.pull")] if ctx.remote == "origin" else [])
 
 

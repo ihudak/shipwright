@@ -1742,5 +1742,29 @@
     "old": "            if tree == ctx.root:",
     "new": "            if True:",
     "fails": "rom_ignored_none: row D's pull in a worktree git still lists"
+  },
+  {
+    "id": "rom_repair_rr_other_open_after",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]",
+    "new": "    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0] if (ctx.rec or {}).get(\"midrun\") else None",
+    "fails": "rr_other_open_after:"
+  },
+  {
+    "id": "rom_repair_rr_ignored",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if _hidden(ctx) is not None:  # D15: the switch and the pull would overwrite it without a word",
+    "new": "    if False:  # D15: the switch and the pull would overwrite it without a word",
+    "fails": "rr_ignored:"
+  },
+  {
+    "id": "rom_repair_rr_repair_other_path",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if a.repair and norm in (held or []):",
+    "new": "    if a.repair and held:",
+    "fails": "rr_repair_other_path:"
   }
 ]
