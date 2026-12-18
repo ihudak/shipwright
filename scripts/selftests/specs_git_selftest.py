@@ -13891,9 +13891,12 @@ def selftest(groups=None):
                     calls = follow(shell(one, env), env)
                 new = calls[0].get("started") or a
                 nexts = [c["next"]["run"] for c in calls if (c.get("next") or {}).get("run")]
-                path = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new))
-                rec = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+                # The re-run's record, named by its stamp as every next names it (state.find): never by a path built
+                # from the stamp, since the asking call and its answer call, each a fresh re-run, can start in one UTC
+                # second, and the answer's record then takes the stamp's next free name, -2 (state.stamped), the
+                # asking call's file still holding the first when it chooses
                 with in_env(env):
+                    rec = state.find(env["CLAUDE_CODE_SESSION_ID"], "/prompt", new)[1] or {}
                     second = state.find(env["CLAUDE_CODE_SESSION_ID"], "/prompt", b)[1] or {}
                 return r, nexts, new, rec, b_same, calls, asked, b, second
 
