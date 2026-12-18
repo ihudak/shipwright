@@ -151,7 +151,7 @@ succeed. An `@<path>` address needs no specs tree: it is resolved without the va
 its record written into the folder it names, and a direct run is unaffected. `ambiguous`,
 `misrooted` and `misnamed` are §3's three hard stops, the first naming every match, the second, on either address form,
 a `$SPECS_PATH` set inside the specs tree, and the third, by its position, a folder on the resolved path named outside that file's §2 class. **`status: absent` is a stop, never a fall-through to direct mode**
-— the `key dir not found` rule in `workflows-core:escalation-rules` (`["Re-enter key (you'll be prompted)", "Cancel"]`; *Cancel* ends the run),
+— on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder — its `where` is not `none` — stop there, that line's action standing in place of the creators named below, and ask for no key: re-entering a key that names an existing folder cannot help. Where it found none, or on an `@<path>` address, the `key dir not found` rule in `workflows-core:escalation-rules` (`["Re-enter key (you'll be prompted)", "Cancel"]`; *Cancel* ends the run),
 naming what creates a folder this command reads: a `PRD-` folder comes from
 `/product-workflows:idea <KEY>` or `/product-workflows:create-prd <KEY>` on the idea route and from
 `/product-workflows:brd-split` on its parent BRD on the BRD route; an `EPIC-` folder from

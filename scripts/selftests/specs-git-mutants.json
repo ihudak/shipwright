@@ -1886,5 +1886,21 @@
     "old": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts + [\"--switch\", branch]])",
     "new": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [p for p in parts + [\"--switch\", branch]])",
     "fails": "bc_paste_quoting_switch_calls:"
+  },
+  {
+    "id": "locate_loc_carrier_other_key",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):",
+    "new": "        if (c is None and missing_ok) or (c is not None and (not kind or c[0] == kind)):",
+    "fails": "loc_carrier_other_key:"
+  },
+  {
+    "id": "locate_loc_default",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    want = bool(fetch) and not read_only and notice is None",
+    "new": "    want = False and not read_only and notice is None",
+    "fails": "loc_default:"
   }
 ]

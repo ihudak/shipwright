@@ -67,7 +67,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
 
    Handle the resolution record exactly as it comes back:
    - `status: invalid` → the same stop above, naming the token that failed the grammar.
-   - `status: absent` → stop:
+   - `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder — its `where` is not `none` — stop with `FRAMES_NO_FOLDER: <KEY>'s folder is not in this checkout but exists where the line above says — do what that line says, then re-run this command; do not create the folder again.`, that line's action standing in place of the re-run the stop below names. Where it found none, or on an `@<path>` address, stop:
      `FRAMES_NO_FOLDER: no folder under $SPECS_PATH/specifications/ asserts key <KEY>. This command indexes an existing folder's frame sets and creates no folder. Re-run with '@<path>' to the folder, or with the key of one that exists.`
      **This command creates no folder**, so `absent` is a stop rather than a create.
    - `status: ambiguous` → §3 rule 5's hard stop, naming **every** match and `@<path>` as the way

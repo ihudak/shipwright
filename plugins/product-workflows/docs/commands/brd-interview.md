@@ -274,7 +274,7 @@ parent's defect log where Phase 10 wrote a resolution into it.
   records, the stop names those files and leaves them in
   place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
-  `resolve-address` bounds (three below `specifications/`) — stops the run with `BRD_INTERVIEW_NOT_FOUND`, which names both ways a folder comes
+  `resolve-address` bounds (three below `specifications/`) — stops the run with `BRD_INTERVIEW_NOT_FOUND` — where the folder is elsewhere in this clone (on a branch, or on a default branch your checkout has not caught up with), saying where it is and what brings it into your checkout, and otherwise naming both ways a folder comes
   to exist rather than asserting one.
 - **A specs checkout not behind for the BRD.** Once the slice resolves and the specs-repo preflight
   has run, the run checks the branch the specs checkout stands on, before the grounding gate below.

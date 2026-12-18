@@ -99,7 +99,7 @@ token, so `--redo` would arrive as the address and `--baseline <path>` would sup
    A token `read-key` finds `misnamed` takes `workflows-core:addressing` §3's `ADDRESS_FOLDER_NAME` stop, as its §1 says, never the stop below. A token `read-key` (§1) finds `invalid` stops with
    `PRD_PROPOSAL_NEEDS_KEY: /prd-proposal needs an address (^[A-Z][A-Z0-9_]*(-\d+)+$, e.g. ACME-1234 or the slice ACME-1234-01) — re-run '/product-workflows:prd-proposal <ADDRESS>'.`
    A key is validated for shape only and checked against nothing (§1) — it names a folder in `$SPECS_PATH`; a whole folder name is matched against that tree's folder names.
-   `status: absent` stops with
+   `status: absent` → on a key address, first call `locate` — `Skill(skill: "workflows-core:specs-git", args: "locate")`, with `--key <KEY>`, and no `--started`, since this stop comes before the run's start — and print every line of its `print` (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*). Where it found the folder — its `where` is not `none` — stop with `PRD_PROPOSAL_NOT_FOUND: <KEY>'s folder is not in this checkout but exists where the line above says — do what that line says, then re-run this command; do not create the folder again.` Where it found none, or on an `@<path>` address, stop with
    `PRD_PROPOSAL_NOT_FOUND: no folder found for <KEY> under $SPECS_PATH/specifications/ (every level addressing.md §3 bounds, plus §5's legacy fallback) — /prd-proposal prices an existing PRD folder and creates none.`
    This command creates no folder in the specs tree.
 

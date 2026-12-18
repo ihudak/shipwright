@@ -5,11 +5,12 @@ It holds others_open, the open-run test a call makes before it moves the checkou
 (workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*, phase-handoff §3.3's *Row C's repair* and §6.2's
 *Switch*); require_on_main, phase-handoff §3's gate, which reads the checkout and writes nothing, save its --repair
 call, row C's repair, which moves the checkout and records the path in the run's record (_repair); branch_check,
-phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; and ignored, the
-one read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*). specs-git.py
-loads it only for require-on-main, branch-check and ignored, and where a start --rerun reaches one of its moves
-(_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a copy of that script without this
-module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
+phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; ignored, the one
+read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*); and locate,
+workflows-core:addressing §3's *A not-found stop looks on the refs first*, which writes nothing but its fetch of the
+default branch. specs-git.py loads it only for require-on-main, branch-check, ignored and locate, and where a start
+--rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
+copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
 specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
 specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard library only.
 """
@@ -1466,3 +1467,287 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
         return _bc_out(stopped=True, finding=text, rerun=rerun, switched=switched,
                        print=lead + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
     return _bc_result(ctx, stops, lead, switched)
+
+
+# --- workflows-core:addressing §3's *A not-found stop looks on the refs first*: locate -------------------------------
+
+def _loc_bytes(name):
+    return name.encode("utf-8", "surrogateescape")
+
+
+def _loc_frontmatter(data):
+    """key: and kind: off a file's bytes <data>, as addressing §3's resolution program reads them (its frontmatter()):
+    UTF-8, a byte-order mark taken off and errors replaced; the first line, stripped, ---; then each key: or kind: line,
+    quotes stripped, a later one of a name winning, up to the next --- line -- {} where none closes it."""
+    text = data.decode("utf-8-sig", "replace").split("\n")
+    if not text or text[0].strip() != "---":
+        return {}
+    fields = {}
+    for line in text[1:]:
+        if line.strip() == "---":
+            return fields
+        k, sep, v = line.partition(":")
+        if sep and k.strip() in ("key", "kind"):
+            fields[k.strip()] = v.strip().strip("\"'")
+    return {}
+
+
+def _loc_entries(ctx, obj):
+    """The entries of the tree the object name <obj> names, as git ls-tree -z prints them: [(mode, type, name)];
+    _Unread, git's first line, where it cannot be read -- in a partial clone, a tree the clone lacks."""
+    r = ctx.sb.git(ctx.root, "ls-tree", "-z", obj, check=False)
+    if r.returncode != 0:
+        raise _Unread(ctx.host.first_line(r, error=True))
+    out = []
+    for rec in ctx.sb.nul_list(r):
+        meta, _, name = rec.partition("\t")
+        mode, kind = (meta.split(" ") + ["", ""])[:2]
+        out.append((mode, kind, name))
+    return out
+
+
+def _loc_carrier(ctx, commit, folder):
+    """addressing §4's carrier of <folder>, relative to SPECS_PATH, on the commit <commit>, read as the resolution
+    program reads one: the first of its top-level regular files named in §2's class (host.in_class), in byte-wise order
+    of name, then brd/brd-inventory.md, whose frontmatter holds a kind: of brd, prd or epic and a key: §1's grammar
+    holds (host.key_re) -- (kind, key), or None. The files are listed off the commit's tree and each read with git
+    cat-file -p '<commit>:./<folder>/<file>'; a listing or a file listed that cannot be read is _Unread, never a folder
+    with no carrier, since that file may be the carrier."""
+    host = ctx.host
+    entries = _loc_entries(ctx, "%s:./%s" % (commit, folder))
+    files = sorted((n for m, t, n in entries if t == "blob" and m != "120000" and host.in_class(n)), key=_loc_bytes)
+    if any(t == "tree" and n == "brd" for m, t, n in entries):
+        inner = _loc_entries(ctx, "%s:./%s/brd" % (commit, folder))
+        if any(t == "blob" and m != "120000" and n == "brd-inventory.md" for m, t, n in inner):
+            files.append("brd/brd-inventory.md")
+    for name in files:
+        r = ctx.sb.git(ctx.root, "cat-file", "-p", "%s:./%s/%s" % (commit, folder, name), check=False)
+        if r.returncode != 0:
+            raise _Unread(host.first_line(r, error=True))
+        f = _loc_frontmatter(r.stdout)
+        if f.get("kind") in ("brd", "prd", "epic") and host.key_re.fullmatch(f.get("key", "")):
+            return f["kind"], f["key"]
+    return None
+
+
+def _loc_find(ctx, commit):
+    """addressing §3's resolve-key filter, steps 1 and 2 and §5's fallback, on the tree of the commit <commit> in place
+    of the working tree: the folder, relative to SPECS_PATH, that survives -- the first in the listing's order where
+    several do -- or None. Its directories are those git ls-tree -r -d lists under specifications/, at most three
+    levels below it, passing over §2's reserved names (host.reserved) and hidden ones with everything under them, in
+    the program's order; the candidates, the names holding -<KEY>-, then, only where none survives, §5's unprefixed
+    <KEY>- or <KEY>_ names, the top level first and one level inside only where the top level kept none; a candidate
+    survives where its carrier (_loc_carrier) asserts the key -- and, given a kind, that kind -- or, on §5's fallback
+    alone, where it has none. So the key is compared as a member of the set of keys the carriers assert, never matched
+    against a name. _Unread where the listing or a candidate's carrier cannot be read."""
+    sb, key, kind = ctx.sb, ctx.key, ctx.kind
+    r = sb.git(ctx.root, "ls-tree", "-r", "-d", "-z", "--name-only", commit, "--", "./specifications/", check=False)
+    if r.returncode != 0:
+        raise _Unread(ctx.host.first_line(r, error=True))
+    walk = []
+    for rel in sb.nul_list(r):
+        comps = rel.split("/")
+        if comps[0] != "specifications" or not 2 <= len(comps) <= 4:
+            continue
+        if any(ctx.host.reserved(c) or c.startswith(".") for c in comps[1:]):
+            continue
+        walk.append((rel, comps[-1], len(comps) - 1))
+    walk.sort(key=lambda w: [_loc_bytes(c) for c in w[0].split("/")])
+    found = []
+
+    def keep(rel, missing_ok):
+        c = _loc_carrier(ctx, commit, rel)
+        if (c is None and missing_ok) or (c is not None and c[1] == key and (not kind or c[0] == kind)):
+            found.append(rel)
+
+    for rel, name, depth in walk:
+        if "-%s-" % key in name:
+            keep(rel, False)
+    if not found:  # §5: the unprefixed form, the top level first, one level inside only where it kept none
+        legacy = re.compile(re.escape(key) + "[-_]+.")
+        for level in (1, 2):
+            for rel, name, depth in walk:
+                if depth == level and legacy.match(name):
+                    keep(rel, True)
+            if found:
+                break
+    return found[0] if found else None
+
+
+def _loc_refs(ctx):
+    """The branches locate reads after HEAD, <default-ref> and the local <default>: every ref under refs/heads/ and
+    refs/remotes/origin/ but those two, origin's HEAD and any symbolic one -- [(shown, commit, name)], newest commit
+    first, a remote-tracking ref before a local one of the same date, then by name. <shown> is origin/<name> for a
+    remote-tracking ref, <name> for a local one."""
+    sb = ctx.sb
+    r = sb.git(ctx.root, "for-each-ref", "--format=%(objectname)%00%(committerdate:unix)%00%(refname)%00%(symref)",
+               "refs/heads", "refs/remotes/origin")
+    skip = {"refs/heads/" + ctx.default, "refs/remotes/origin/" + ctx.default, "refs/remotes/origin/HEAD"}
+    out = []
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        parts = line.split("\0")
+        if len(parts) != 4 or parts[3] or parts[2] in skip:
+            continue
+        oid, when, ref = parts[0], parts[1], parts[2]
+        remote = ref.startswith("refs/remotes/origin/")
+        name = ref[len("refs/remotes/origin/"):] if remote else ref[len("refs/heads/"):]
+        out.append((-int(when) if when.isdigit() else 0, 0 if remote else 1, _loc_bytes(name),
+                    ("origin/" + name) if remote else name, oid, name))
+    out.sort(key=lambda x: x[:3])
+    return [(shown, oid, name) for _, _, _, shown, oid, name in out]
+
+
+def _loc_runs(ctx):
+    """The runs of this session open on HEAD's branch (_others_open, a read), none with no session id."""
+    try:
+        return _others_open(ctx)
+    except ctx.host.state.NoSession:
+        return []
+
+
+def _loc_move(ctx, here, shown):
+    """The print of a where: default line (addressing §3's *A line by the run's state*): <here> the local <default>
+    holding the folder (loc.default.here), else <default-ref> (loc.default, loc.default.switch, loc.default.merge, by
+    whether HEAD is on <default> and whether the local <default> holds commits <default-ref> lacks); its first sentence
+    and one mid-run line per run open on HEAD's branch, or loc.misrooted, in place of its second, naming nothing to
+    run; else, above it, the read-only line on a read-only mount, an ignored copy's line (rom.ignored) for each copy an
+    ignore rule hides at a path the switch or the pull writes -- the paths git diff --name-only gives between HEAD and
+    each ref it moves onto, every path of that ref where HEAD names no commit -- and, in session-branch mode, loc.lift."""
+    lines, sb, root, host = ctx.lines, ctx.sb, ctx.root, ctx.host
+    v = {"<folder>": shown}
+    found = "loc.default.here.found" if here else "loc.default.found"
+    runs = _loc_runs(ctx)
+    if runs:
+        return [" ".join([_render(ctx, found, v)] + [_say(ctx, "rom.midrun", {
+            "<command>": rec.get("command"), "<branch>": ctx.head,
+            "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}).text for _, rec in runs])]
+    if ctx.misrooted is not None:
+        return [_render(ctx, found, v) + " " + lines.PH_T["loc.misrooted"]]
+    local = "refs/heads/" + ctx.default
+    has_local = sb.rev(root, local) is not None
+    on = ctx.head is not None and ctx.head == ctx.default
+    sw = None if on else _switch(ctx)
+    the = {"<the switch>": lines.AsIs(sw.text) if sw else None}
+    if here:
+        tid, targets = "loc.default.here", [local]
+    else:
+        diverged = has_local and sb.git(root, "merge-base", "--is-ancestor", local, ctx.ref,
+                                        check=False).returncode == 1
+        tid = "loc.default.merge" if diverged else "loc.default" if on else "loc.default.switch"
+        targets = [ctx.ref] + ([local] if has_local and not on else [])
+    text = _render(ctx, tid, dict(v, **the))
+    head = sb.rev(root, "HEAD")
+    paths = []
+    for t in targets:
+        args = (["diff", "--name-only", "-z", "--no-renames", "--relative", "HEAD", t] if head
+                else ["ls-tree", "-r", "-z", "--name-only", t])
+        r = sb.git(root, *args, check=False)
+        if r.returncode != 0:
+            raise host.not_run("git %s: %s" % (args[0], host.first_line(r, error=True)))
+        paths += sb.nul_list(r)
+    paths = list(dict.fromkeys(paths))
+    hidden = ignored(host, root, paths) if paths else {}
+    lead = [lines.PH_T["rom.stop.read-only"]] if ctx.read_only else []
+    warn = [_render(ctx, "rom.ignored", {"<rule>": lines.Shown(lines.shown_path(hidden[p])), "<path>": p})
+            for p in paths if p in hidden]
+    lift = None if ctx.read_only else _lift(ctx)
+    lifted = [_render(ctx, "loc.lift", {"<the lift>": lines.AsIs(lift.text)})] if lift else []
+    return lead + warn + lifted + [text]
+
+
+def _locate(ctx, out):
+    """The refs in their order, the first whose tree holds the folder deciding (_loc_find): HEAD's commit (loc.head);
+    <default-ref> (_loc_move -- loc.default.here where there is no origin, <default-ref> then being the local
+    <default>); the local <default>, where HEAD is not on it (loc.default.here); then every other branch (_loc_refs,
+    loc.branch). A ref read once per commit. A ref that cannot be read is unread: HEAD, <default-ref> or the local
+    <default> ends the search there, since a later ref's line would assert what it could not read; any other is passed
+    over. Where none holds it: loc.unread where a ref was unread, else loc.none, or loc.none.no-origin with no origin."""
+    sb, root, lines = ctx.sb, ctx.root, ctx.lines
+    seen, unread = {}, []
+    steps = [("HEAD", sb.rev(root, "HEAD"), "head", None),
+             (ctx.ref, sb.rev(root, ctx.ref), "default" if ctx.remote == "origin" else "here", None)]
+    if ctx.remote == "origin" and ctx.head != ctx.default:
+        steps.append((ctx.default, sb.rev(root, "refs/heads/" + ctx.default), "here", None))
+    steps += [(shown, oid, "branch", name) for shown, oid, name in _loc_refs(ctx)]
+    for shown, commit, kind, name in steps:
+        if commit is None:
+            continue
+        if commit not in seen:
+            try:
+                seen[commit] = (_loc_find(ctx, commit), None)
+            except _Unread as e:
+                seen[commit] = (None, str(e))
+        folder, failed = seen[commit]
+        if failed is not None:
+            unread.append((shown, failed))
+            if kind != "branch":
+                break
+            continue
+        if folder is None:
+            continue
+        sh = lines.Shown(lines.shown_path(folder))
+        out["folder"] = folder
+        if kind == "head":
+            out.update(where="head", branch=ctx.head, print=[lines.fill("loc.head", {"<folder>": sh})])
+        elif kind == "branch":
+            n = _pr(ctx.host, root, name)[0] if ctx.remote == "origin" else None
+            seg = "[ (as far as this clone knows)]"
+            t = lines.PH_T["loc.branch"].replace(seg, "" if out["fetched"] else seg[1:-1])
+            out.update(where="branch", branch=name, pr=n, print=[lines.fill(t, {
+                "<folder>": sh, "<branch>": lines.Shown(lines.shown_path(name)), "<n>": n, "<default>": ctx.default})])
+        else:
+            out.update(where="default", print=_loc_move(ctx, kind == "here", sh))
+        return out
+    v = {"<K>": ctx.key, "<kind>": ctx.kind}
+    if unread:
+        out["unread"] = [s for s, _ in unread]
+        text, cmd = _render(ctx, "loc.unread", dict(v, **{
+            "<ref list>": lines.Shown(", ".join(lines.shown_path(s) for s, _ in unread)),
+            "<git's first line>": unread[0][1]})), True
+    elif ctx.remote == "origin":
+        text, cmd = _render(ctx, "loc.none", v), True
+    else:
+        text, cmd = _render(ctx, "loc.none.no-origin", v), False
+    out["print"] = ([lines.PH_T["rom.stop.read-only"]] if ctx.read_only and cmd else []) + [text]
+    return out
+
+
+def locate(host, root, command, key, kind=None, fetch=True, started=None, misrooted_notice=None):
+    """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command>
+    on the key <key>, of the kind <kind> where the stop knows one: where the folder is, on the refs of the specs tree at
+    <root> (SPECS_PATH as set, "" meaning unset), and the one line to print. A tree that is no git repository, or an
+    unset SPECS_PATH, reads nothing and prints nothing. Otherwise <default> is fetched from origin first, capped at 60 s
+    (host.resolve_default) -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
+    source (_misrooted: the record <started> names, <misrooted_notice>, or that record's Environment: line) -- and that
+    fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate). The record <started> names, where
+    it is given and a session id is set, is the run's own: read for its misrooted flag, its Environment: line and its
+    session-branch mode, and left out of the open-run test; none is read without it. Returns {where, folder, branch,
+    pr, fetched, unread, print}: where head, default, branch or none; folder the folder relative to SPECS_PATH; branch
+    HEAD's on head, the branch's on branch; pr the pull request gh found open from it; fetched whether the fetch ran and
+    succeeded; unread the refs it could not read; print the lines to print, in order."""
+    out = {"where": "none", "folder": None, "branch": None, "pr": None, "fetched": False, "unread": [], "print": []}
+    g = host.gate(root, notices=False)
+    if g["state"] in ("unset", "not-a-repo"):
+        return out
+    state = host.state
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        session = None
+    rec = state.find(session, command, started)[1] if session and started else None
+    read_only = g["state"] == "read-only"
+    notice = _misrooted(host, root, rec, misrooted_notice)
+    want = bool(fetch) and not read_only and notice is None
+    d = host.resolve_default(root, want)
+    if d["default"] is None:
+        raise host.not_run("no default branch: origin/HEAD, main and master name none, and HEAD is on no branch a "
+                           "command may name")
+    out["fetched"] = want and d["remote"] == "origin" and not d["offline"]
+    head = host.head_branch(root)
+    ctx = types.SimpleNamespace(
+        host=host, sb=host.sb, lines=host.lines, root=root, top=g["top"], read_only=read_only, command=command,
+        started=started, rec=rec, misrooted=notice, key=key, kind=kind, head=head, default=d["default"],
+        ref=d["default_ref"], remote=d["remote"], notes=[],
+        values={"<default>": d["default"], "<default-ref>": d["default_ref"], "<branch>": head, "<command>": command})
+    with _no_lazy_fetch():
+        return _locate(ctx, out)

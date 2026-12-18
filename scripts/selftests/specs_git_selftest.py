@@ -2620,14 +2620,14 @@ def selftest(groups=None):
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         ph_pins = getattr(lines, "ph_pins", None)
-        got = ph_pins(ph) if ph_pins else ["ph_pins: missing"]
-        check(got == [], "l_ph_pins: every PH_T template is found in phase-handoff.md (%r)" % got)
+        got = ph_pins(ph, addressing) if ph_pins else ["ph_pins: missing"]
+        check(got == [], "l_ph_pins: every PH_T template is found in its reference (%r)" % got)
         g1_words = "which it reads as part of that amendment"
-        got = ph_pins(ph.replace(g1_words, "which it takes as part of that amendment")) if ph_pins else []
+        got = ph_pins(ph.replace(g1_words, "which it takes as part of that amendment"), addressing) if ph_pins else []
         check(ph.count(g1_words) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.pass.amending-g1"],
               "l_ph_pins: a word of row B's G1 line changed fails rom.pass.amending-g1 alone (%r)" % got)
         rm_b78 = "<remove it (rm -- \"<SPECS_PATH>\"/'<path>')"
-        got = ph_pins(ph.replace(rm_b78, "<remove it (rm -- \"<SPECS_PATH>/<path>\")")) if ph_pins else []
+        got = ph_pins(ph.replace(rm_b78, "<remove it (rm -- \"<SPECS_PATH>/<path>\")"), addressing) if ph_pins else []
         check(ph.count(rm_b78) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.untracked"],
               "l_ph_pins: row A's rm double-quoted again fails rom.untracked (%r)" % got)
         ph_t = getattr(lines, "PH_T", {})
@@ -2648,6 +2648,23 @@ def selftest(groups=None):
             "switch.skipped", "session-not-run", "switched", "unread")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
+        # l_loc_ids, l_loc_pins: every line locate prints is a PH_T template pinned to addressing.md, not to
+        # phase-handoff.md; a word of loc.default changed in addressing.md fails that template alone, and so does a
+        # missing addressing text fail every loc. one
+        loc_ids = ["loc." + i for i in ("head", "default", "default.switch", "default.merge", "default.here",
+                                        "default.found", "default.here.found", "lift", "misrooted", "branch", "none",
+                                        "none.no-origin", "unread")]
+        missing = [i for i in loc_ids if i not in ph_t]
+        check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
+              "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
+        bring = "Bring <default> up to date (git"
+        got = ph_pins(ph, addressing.replace(bring, "Bring <default> level (git")) if ph_pins else []
+        check(addressing.count(bring) == 1 and [f.split(":", 1)[0] for f in got] == ["loc.default"],
+              "l_loc_pins: a word of loc.default changed in addressing.md fails loc.default alone (%r)" % got)
+        got = ph_pins(ph) if ph_pins else []
+        check(sorted(f.split(":", 1)[0] for f in got) == sorted(loc_ids)
+              and all(f.endswith("not found in addressing.md") for f in got),
+              "l_loc_pins: with no addressing text every loc. template fails, naming addressing.md (%r)" % got)
 
         # l_ids
         ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default"]
@@ -18751,6 +18768,665 @@ def selftest(groups=None):
 
         case("bc_session_rules", session_rules)
 
+    def scenarios_locate(tmp):
+        """workflows-core:addressing §3's *A not-found stop looks on the refs first*, as `specs-git.py locate` runs it
+        (specs_git_handoff.locate, Task 10): the refs in their order -- HEAD's commit, <default-ref> after a bounded
+        fetch of <default> (none with --no-fetch, on a read-only mount or under misrooted from either source), the
+        local <default>, then every other branch, local and origin's, newest first -- each read by resolve-key's filter
+        on its tree, the key a member of the set the carriers assert and never a match of a name; one line by where:
+        loc.head, loc.default in its forms by the checkout's state (on <default>, off it, with a <default> origin's
+        lacks commits of, under another open run, under misrooted, on a read-only mount, behind an ignored copy),
+        loc.default.here, loc.branch with its two brackets, loc.none with its kind bracket, loc.none.no-origin, and
+        loc.unread where a partial clone lacks what a read needs -- never none for a read that failed. Each printed move
+        is run in a copy of the checkout to show it brings the folder in, and every printed command splits as one
+        word per path (PASTE-QUOTING, R-V). Every expected line is rendered from the pins (PH_T) here, never by the
+        code under test."""
+        state, lines = _flow()
+        PT = getattr(lines, "PH_T", {})
+        FIELDS = {"where", "folder", "branch", "pr", "fetched", "unread", "print"}
+        PRD_DIR = "specifications/PRD-ACME-1-x"
+        PRD_MD = PRD_DIR + "/prd.md"
+        PRD_BODY = "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n"
+        W = "<writable path>"
+        HOSTILE = "it's $(touch pwned) `touch pwned2` \"q\" x.md"
+        GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
+        SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"
+        BAD_BRANCH = "prd/q\"$(touch${IFS}pwned)`touch${IFS}pwned2`'y"
+        root_user = os.geteuid() == 0
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def say(name, result):
+            ok, why = result
+            check(ok, "%s (%s)" % (name, why))
+
+        def ran():
+            return [n for d in (tmp, os.getcwd()) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
+
+        def lworld(name, origin=True):
+            """A checkout of main holding a README alone -- no ACME-1 folder in its tree -- and, with <origin>, a bare
+            origin it pushed main to; the environment of a run of session loc-<name>."""
+            r = new_repo(tmp, "loc-" + name)
+            if origin:
+                bare = os.path.join(tmp, "loc-" + name + ".git")
+                subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+                r.git("remote", "add", "origin", bare)
+                r.git("push", "-q", "-u", "origin", "main")
+                r.bare = bare
+            home = os.path.join(tmp, "home-loc-" + name)
+            os.makedirs(home)
+            return r, {"HOME": home, "CLAUDE_CODE_SESSION_ID": "loc-" + name, "SPECS_PATH": r.path}
+
+        def elsewhere(r, name, files, branch="main", base="main", fetch=False):
+            """<files> committed on origin's <branch> -- cut from origin's <base> where new -- from another clone, and
+            pushed; here fetched only with <fetch>."""
+            o = clone(r, "loc-o-" + name)
+            if branch != "main":
+                o.git("switch", "-q", "-c", branch, "origin/" + base)
+            for p, body in files.items():
+                if body is None:
+                    o.git("rm", "-q", "-r", "--", p)
+                else:
+                    o.write(p, body)
+            o.commit_all("%s on %s" % (name, branch))
+            o.git("push", "-q", "origin", "HEAD:refs/heads/" + branch)
+            if fetch:
+                r.git("fetch", "-q", "origin")
+
+        def here_branch(r, branch, files, back="main"):
+            """<branch> cut here from HEAD, <files> committed on it, HEAD switched back to <back>: local only."""
+            r.git("switch", "-q", "-c", branch)
+            for p, body in files.items():
+                r.write(p, body)
+            r.commit_all("%s work" % branch)
+            r.git("switch", "-q", back)
+
+        def loc(env, *args, stdin=None, command="/create-ard"):
+            return cli("--specs", env["SPECS_PATH"], "locate", "--command", command, *args, env=env, stdin=stdin)
+
+        def V(r, **more):
+            v = {"<default>": "main", "<default-ref>": "origin/main", "<SPECS_PATH>": r.path,
+                 "<folder>": lines.Shown(PRD_DIR), "<K>": "ACME-1", "<kind>": None}
+            v.update(more)
+            return v
+
+        def sq(p):
+            return p.replace("'", "'\\''")
+
+        def ren(tid, v):
+            """PT[tid] filled here: a <path> right after a ' (or ':(literal)) single-quoted by sq, any other shown as
+            it stands."""
+            if tid not in PT:
+                return "<no template %s>" % tid
+            t = PT[tid]
+            vals = dict(v)
+            if "<path>" in t and vals.get("<path>") is not None:
+                p = vals["<path>"]
+                pre = [next((q[1:] for q in ("':(literal)./", "':(literal)", "'./", "'") if t[:m.start()].endswith(q)),
+                            None) for m in re.finditer(re.escape("<path>"), t)]
+                vals["<path>"] = [lines.Shown(p) if q is None else lines.AsIs(sq(p)) for q in pre]
+            return lines.fill(t, vals)
+
+        def is_loc(got, where, folder=None, branch=None, pr=None, fetched=True, unread=(), printed=None):
+            """(ok, why): exit 0, the JSON's fields, and its print where <printed> is given."""
+            want = {"where": where, "folder": folder, "branch": branch, "pr": pr, "fetched": fetched,
+                    "unread": list(unread)}
+            have = {k: got.get(k) for k in want}
+            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS and have == want
+                  and (printed is None or got.get("print") == printed))
+            return ok, "got %r print %r; want %r print %r; err %r" % (
+                have, got.get("print"), want, printed, got.get("_err", "")[-300:])
+
+        def in_copy(r, name, cmds):
+            """Each of <cmds> run with bash in a copy of <r>'s checkout, its "<r.path>" the copy's: (ok, the copy's
+            path, why) -- every one exits 0, nothing ran that a name held."""
+            dst = os.path.join(tmp, "loc-copy-" + name)
+            shutil.copytree(r.path, dst, symlinks=True)
+            for c in cmds:
+                line = c.replace('"%s"' % r.path, '"%s"' % dst)
+                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                if done.returncode != 0:
+                    return False, dst, "%r exited %d: %s" % (line[-200:], done.returncode,
+                                                            done.stderr.decode("utf-8", "replace")[-300:])
+            return not ran(), dst, "ran %r" % ran()
+
+        def holds(path, rel):
+            return os.path.isfile(os.path.join(path, rel))
+
+        def split_ok(line, cmds, specs, path=None):
+            """(ok, why): each of <cmds> stands in <line> and splits with shlex, its git -C path one double-quoted
+            word, every pathspec after -- carrying :(literal), and <path>, where given, one word; nothing ran."""
+            for c in cmds:
+                if c not in line:
+                    return False, "%r is not in %r" % (c, line)
+                try:
+                    words = shlex.split(c)
+                except ValueError as e:
+                    return False, "%r does not split: %s" % (c, e)
+                if words[:3] != ["git", "-C", specs] or '-C "%s" ' % specs not in c:
+                    return False, "%r: the specs path is not one double-quoted word (%r)" % (c, words)
+                after = words[words.index("--") + 1:] if "--" in words else []
+                if any(not w.startswith(":(literal)") for w in after):
+                    return False, "%r: a pathspec without :(literal) (%r)" % (c, after)
+                if path is not None and ":(literal)" + path not in words:
+                    return False, "%r: the path is not one word (%r)" % (c, words)
+            return not ran(), "ran %r" % ran()
+
+        # loc_default: the folder is on origin's main and this checkout, on main, has not pulled it: the fetch brings
+        # origin/main up, loc.default names the pull, and the pull, run, brings the folder in
+        def default():
+            r, env = lworld("default")
+            elsewhere(r, "default", {PRD_MD: PRD_BODY})
+            got = loc(env, "--key", "ACME-1")
+            line = ren("loc.default", V(r))
+            ok, why = is_loc(got, "default", PRD_DIR, printed=[line])
+            good, dst, why2 = in_copy(r, "default", ['git -C "%s" pull --ff-only --no-rebase origin main' % r.path])
+            say("loc_default: on origin's main, not pulled: loc.default, fetched, and its pull brings the folder in",
+                (ok and good and holds(dst, PRD_MD) and not holds(r.path, PRD_MD), why + " / " + why2))
+            say("loc_paste_quoting_default: the pull splits, the specs path one double-quoted word",
+                split_ok((got.get("print") or [""])[-1],
+                         ['git -C "%s" pull --ff-only --no-rebase origin main' % r.path], r.path))
+
+        case("loc_default", default)
+
+        # loc_default_switch, loc_default_switch_make: HEAD on another branch: the switch first, then the pull -- the
+        # switch as it stands, or, with no local main, the line that makes it -- and, run, they bring the folder in
+        def default_switch():
+            for make in (False, True):
+                name = "switch" + ("-make" if make else "")
+                r, env = lworld(name)
+                r.git("switch", "-q", "-c", "prd/B-2-y")
+                r.write("specifications/PRD-B-2-y/prd.md", "---\nkind: prd\nkey: B-2\n---\n")
+                r.commit_all("B-2 the PRD")
+                if make:
+                    r.git("branch", "-q", "-D", "main")
+                elsewhere(r, name, {PRD_MD: PRD_BODY})
+                got = loc(env, "--key", "ACME-1")
+                if make:
+                    sw = lines.fill(PT.get("rom.stop.switch.make", "<none>").replace('"$SPECS_PATH"', '"<SPECS_PATH>"'),
+                                    V(r))
+                else:
+                    sw = 'git -C "%s" switch main' % r.path
+                line = ren("loc.default.switch", V(r, **{"<the switch>": lines.AsIs(sw)}))
+                ok, why = is_loc(got, "default", PRD_DIR, printed=[line])
+                pull = 'git -C "%s" pull --ff-only --no-rebase origin main' % r.path
+                good, dst, why2 = in_copy(r, name, [sw, pull])
+                head = subprocess.run(["git", "-C", dst, "symbolic-ref", "--short", "HEAD"], stdout=subprocess.PIPE
+                                      ).stdout.decode().strip() if good else None
+                say("loc_default_switch%s: HEAD on prd/B-2-y%s: loc.default.switch, and the switch and the pull bring "
+                    "the folder in on main" % ("_make" if make else "", ", no local main" if make else ""),
+                    (ok and good and holds(dst, PRD_MD) and head == "main" and split_ok(line, [pull], r.path)[0],
+                     why + " / " + why2))
+
+        case("loc_default_switch", default_switch)
+
+        # loc_default_merge: the local main holds a commit origin's lacks, so a fast-forward pull is refused: the merge
+        # pull, on main -- and, HEAD off main, with the switch first -- which, run, brings the folder in
+        def default_merge():
+            for off in (False, True):
+                name = "merge" + ("-off" if off else "")
+                r, env = lworld(name)
+                r.write("notes/local.md", "a commit of this main's own\n")
+                r.commit_all("local main")
+                if off:
+                    r.git("switch", "-q", "-c", "prd/B-2-y")
+                elsewhere(r, name, {PRD_MD: PRD_BODY})
+                got = loc(env, "--key", "ACME-1")
+                sw = 'git -C "%s" switch main' % r.path if off else None
+                line = ren("loc.default.merge", V(r, **{"<the switch>": lines.AsIs(sw) if sw else None}))
+                ok, why = is_loc(got, "default", PRD_DIR, printed=[line])
+                cmds = ([sw] if sw else []) + ['git -C "%s" pull --no-rebase --no-autostash origin main' % r.path]
+                good, dst, why2 = in_copy(r, name, cmds)
+                refused = subprocess.run(["git", "-C", r.path, "merge-base", "--is-ancestor", "main", "origin/main"]
+                                         ).returncode == 1
+                say("loc_default_merge%s: main holds a commit origin's lacks%s: loc.default.merge, and its pull "
+                    "merges the folder in" % ("_off" if off else "", ", HEAD off main" if off else ""),
+                    (ok and good and refused and holds(dst, PRD_MD), why + " / " + why2))
+
+        case("loc_default_merge", default_merge)
+
+        # loc_default_here: the local main holds the folder and HEAD is on another branch -- origin's main lacking it,
+        # or no origin at all: loc.default.here, whose switch, run, brings it in
+        def default_here():
+            for origin in (True, False):
+                name = "here" + ("" if origin else "-local")
+                r, env = lworld(name, origin=origin)
+                r.git("switch", "-q", "-c", "prd/B-2-y")
+                r.git("switch", "-q", "main")
+                r.write(PRD_MD, PRD_BODY)
+                r.commit_all("ACME-1 on main, not pushed")
+                r.git("switch", "-q", "prd/B-2-y")
+                got = loc(env, "--key", "ACME-1")
+                sw = 'git -C "%s" switch main' % r.path
+                v = V(r, **{"<the switch>": lines.AsIs(sw)})
+                if not origin:
+                    v["<default-ref>"] = "refs/heads/main"
+                ok, why = is_loc(got, "default", PRD_DIR, fetched=False if not origin else True,
+                                 printed=[ren("loc.default.here", v)])
+                good, dst, why2 = in_copy(r, name, [sw])
+                say("loc_default_here%s: the local main holds it, HEAD on prd/B-2-y%s: loc.default.here, and the "
+                    "switch brings it in" % ("" if origin else "_no_origin", "" if origin else ", no origin"),
+                    (ok and good and holds(dst, PRD_MD), why + " / " + why2))
+
+        case("loc_default_here", default_here)
+
+        # loc_head: HEAD's commit holds the folder and the working tree does not: loc.head, never "not pulled"
+        def head():
+            r, env = lworld("head")
+            r.write(PRD_MD, PRD_BODY)
+            r.commit_all("ACME-1")
+            r.git("push", "-q", "origin", "main")
+            shutil.rmtree(os.path.join(r.path, PRD_DIR))
+            got = loc(env, "--key", "ACME-1")
+            say("loc_head: HEAD's commit holds the folder, the working tree removed it: loc.head",
+                is_loc(got, "head", PRD_DIR, branch="main", printed=[ren("loc.head", V(r))]))
+
+        case("loc_head", head)
+
+        # loc_branch_local, loc_branch_remote: a plugin branch only this clone holds, and one only origin's ref holds:
+        # loc.branch, no bracket where the fetch ran, and no pull request where gh cannot be asked
+        def branch():
+            r, env = lworld("branch-local")
+            here_branch(r, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
+            got = loc(env, "--key", "ACME-1")
+            v = V(r, **{"<branch>": "prd/ACME-1-x"})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            say("loc_branch_local: a local prd/ branch holds it: loc.branch, fetched, no bracket",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", printed=[line]))
+            r, env = lworld("branch-remote")
+            elsewhere(r, "branch-remote", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            local = r.git("for-each-ref", "refs/heads/prd/")
+            got = loc(env, "--key", "ACME-1")
+            say("loc_branch_remote: only origin/prd/ACME-1-x holds it: loc.branch naming prd/ACME-1-x",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", printed=[line]) if local == "" else
+                (False, "a local branch: %r" % local))
+
+        case("loc_branch", branch)
+
+        # loc_branch_pr: gh, asked with -R and GH_PROMPT_DISABLED, finds pull request #7 open from the branch; with
+        # --no-fetch the line says as far as this clone knows
+        def branch_pr():
+            r, env = lworld("pr")
+            elsewhere(r, "pr", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+            gh = os.path.join(tmp, "loc-gh")
+            os.makedirs(gh)
+            log = os.path.join(tmp, "loc-gh.log")
+            hook(os.path.join(gh, "gh"), 'printf "%%s\\n" "$GH_PROMPT_DISABLED $*" >> %s\n'
+                                         'printf \'[{"number": 7, "url": "u"}]\\n\'\n' % shlex.quote(log))
+            got = loc(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--key", "ACME-1", "--no-fetch")
+            v = V(r, **{"<branch>": "prd/ACME-1-x", "<n>": 7})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"), v)
+            logged = open(log, encoding="utf-8").read() if os.path.exists(log) else None
+            ok, why = is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", pr=7, fetched=False, printed=[line])
+            say("loc_branch_pr: gh finds #7 open: both brackets, pr 7, gh asked with -R and GH_PROMPT_DISABLED",
+                (ok and logged == "1 pr list -R acme/specs --head prd/ACME-1-x --state open --json number,url\n",
+                 why + " / logged %r" % logged))
+
+        case("loc_branch_pr", branch_pr)
+
+        # loc_none_line, loc_none_no_kind, loc_none_no_origin: no ref holds it: loc.none, its kind bracket only with
+        # --kind (N9), its fetch splitting; with no origin, loc.none.no-origin and no fetch
+        def none():
+            r, env = lworld("none")
+            got = loc(env, "--key", "ACME-1", "--kind", "prd")
+            line = ren("loc.none", V(r, **{"<kind>": "prd"}))
+            say("loc_none_line: nothing holds it, --kind prd: loc.none with its kind", is_loc(got, "none", printed=[line]))
+            say("loc_paste_quoting_none: the fetch splits, the specs path one double-quoted word",
+                split_ok(line, ['git -C "%s" fetch origin' % r.path], r.path))
+            got = loc(env, "--key", "ACME-1")
+            say("loc_none_no_kind: no --kind: the bracket is dropped (N9)",
+                is_loc(got, "none", printed=[ren("loc.none", V(r))]))
+            r, env = lworld("none-local", origin=False)
+            got = loc(env, "--key", "ACME-1", "--kind", "prd")
+            say("loc_none_no_origin: no origin: loc.none.no-origin, nothing fetched",
+                is_loc(got, "none", fetched=False, printed=[ren("loc.none.no-origin", V(r, **{"<kind>": "prd"}))]))
+
+        case("loc_none", none)
+
+        # loc_legacy: §5's unprefixed folder on a branch, with no carrier at all and with one asserting the key: found
+        def legacy():
+            for carrier in (False, True):
+                name = "legacy" + ("-carrier" if carrier else "")
+                r, env = lworld(name)
+                body = PRD_BODY if carrier else "# an idea written before the kind prefixes\n"
+                elsewhere(r, name, {"specifications/ACME-1_billing/idea.md": body}, branch="prd/ACME-1-x", fetch=True)
+                got = loc(env, "--key", "ACME-1")
+                v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1_billing")})
+                line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+                say("loc_legacy%s: an unprefixed ACME-1_billing/ %s: found by §5's fallback" % (
+                    "_carrier" if carrier else "", "asserting ACME-1" if carrier else "with no carrier"),
+                    is_loc(got, "branch", "specifications/ACME-1_billing", branch="prd/ACME-1-x", printed=[line]))
+
+        case("loc_legacy", legacy)
+
+        # loc_epic, loc_kind_mismatch: an Epic folder on an epics/ branch, by its key and kind epic; a PRD folder with
+        # --kind epic is no match
+        def epic():
+            r, env = lworld("epic")
+            r.write(PRD_MD, PRD_BODY)
+            r.commit_all("ACME-1")
+            r.git("push", "-q", "origin", "main")
+            e = PRD_DIR + "/EPIC-ACME-1-01-y"
+            elsewhere(r, "epic", {e + "/epic.md": "---\nkind: epic\nkey: ACME-1-01\n---\n"}, branch="epics/ACME-1-x",
+                      fetch=True)
+            got = loc(env, "--key", "ACME-1-01", "--kind", "epic")
+            v = V(r, **{"<branch>": "epics/ACME-1-x", "<folder>": lines.Shown(e)})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            say("loc_epic: EPIC-ACME-1-01-y on epics/ACME-1-x, --kind epic: loc.branch",
+                is_loc(got, "branch", e, branch="epics/ACME-1-x", printed=[line]))
+            r, env = lworld("kind")
+            elsewhere(r, "kind", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            got = loc(env, "--key", "ACME-1", "--kind", "epic")
+            say("loc_kind_mismatch: a PRD folder for ACME-1, --kind epic: none, the line naming kind epic",
+                is_loc(got, "none", printed=[ren("loc.none", V(r, **{"<kind>": "epic"}))]))
+
+        case("loc_epic", epic)
+
+        # loc_no_fetch_clause: --no-fetch fetches nothing -- origin/main stays where it was -- and loc.branch says as
+        # far as this clone knows
+        def no_fetch():
+            r, env = lworld("nofetch")
+            here_branch(r, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
+            elsewhere(r, "nofetch", {"notes/moved.md": "origin moved on\n"})
+            before = r.git("rev-parse", "origin/main")
+            got = loc(env, "--key", "ACME-1", "--no-fetch")
+            v = V(r, **{"<branch>": "prd/ACME-1-x"})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"), v)
+            ok, why = is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line])
+            say("loc_no_fetch_clause: --no-fetch: nothing fetched, and the line says as far as this clone knows",
+                (ok and r.git("rev-parse", "origin/main") == before, why))
+
+        case("loc_no_fetch_clause", no_fetch)
+
+        # loc_read_only: on a read-only mount nothing is fetched; a branch's line says as far as this clone knows,
+        # and the pull loc.default names stands under the read-only line, <writable path> in place of the path
+        def read_only():
+            if root_user:
+                return
+            r, env = lworld("ro")
+            elsewhere(r, "ro", {PRD_MD: PRD_BODY}, fetch=True)
+            git_dir = os.path.join(r.path, ".git")
+            os.chmod(git_dir, 0o555)
+            try:
+                got = loc(env, "--key", "ACME-1")
+            finally:
+                os.chmod(git_dir, 0o755)
+            lead = PT.get("rom.stop.read-only", "<none>")
+            say("loc_read_only: a read-only mount: no fetch, the read-only line, then loc.default on <writable path>",
+                is_loc(got, "default", PRD_DIR, fetched=False,
+                       printed=[lead, ren("loc.default", V(r, **{"<SPECS_PATH>": W}))]))
+            r, env = lworld("ro-branch")
+            elsewhere(r, "ro-branch", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            os.chmod(os.path.join(r.path, ".git"), 0o555)
+            try:
+                got = loc(env, "--key", "ACME-1")
+            finally:
+                os.chmod(os.path.join(r.path, ".git"), 0o755)
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"),
+                              V(r, **{"<branch>": "prd/ACME-1-x"}))
+            say("loc_read_only_branch: a read-only mount, the folder on a branch: no fetch, as far as this clone knows",
+                is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", fetched=False, printed=[line]))
+
+        case("loc_read_only", read_only)
+
+        # loc_misrooted_carried, loc_misrooted_record: misrooted carried on stdin, or in the record --started names: no
+        # fetch, and loc.default's first sentence with loc.misrooted, naming nothing to run
+        def misrooted():
+            r, env = lworld("mis")
+            elsewhere(r, "mis", {PRD_MD: PRD_BODY}, fetch=True)
+            elsewhere(r, "mis-2", {"notes/later.md": "origin moved on\n"})
+            before = r.git("rev-parse", "origin/main")
+            want = [ren("loc.default.found", V(r)) + " " + PT.get("loc.misrooted", "<none>")]
+            got = loc(env, "--key", "ACME-1", "--misrooted-stdin",
+                      stdin=b"SPECS_PATH_INSIDE_TREE: SPECS_PATH is /x, which is inside the specifications/ directory\n")
+            ok, why = is_loc(got, "default", PRD_DIR, fetched=False, printed=want)
+            say("loc_misrooted_carried: a misrooted notice on stdin: no fetch, the misrooted form",
+                (ok and r.git("rev-parse", "origin/main") == before, why))
+            seed(env, "/create-ard", keys=["ACME-1"], specs_git="misrooted",
+                 misrooted_notice=["SPECS_PATH_INSIDE_TREE: SPECS_PATH is /x"])
+            s = (record(env, "/create-ard") or {}).get("started")
+            got = loc(env, "--key", "ACME-1", "--started", s or "none")
+            ok, why = is_loc(got, "default", PRD_DIR, fetched=False, printed=want)
+            say("loc_misrooted_record: the record --started names carries misrooted: no fetch, the misrooted form",
+                (ok and r.git("rev-parse", "origin/main") == before, why))
+
+        case("loc_misrooted", misrooted)
+
+        # loc_key_prefix_boundary: ACME-1 never matches PRD-ACME-10-x, nor a legacy ACME-10-x with no carrier
+        def prefix_boundary():
+            r, env = lworld("boundary")
+            elsewhere(r, "boundary", {"specifications/PRD-ACME-10-x/prd.md": "---\nkind: prd\nkey: ACME-10\n---\n",
+                                      "specifications/ACME-10-y/idea.md": "# an old idea\n"},
+                      branch="prd/ACME-10-x", fetch=True)
+            got = loc(env, "--key", "ACME-1")
+            say("loc_key_prefix_boundary: a branch holding PRD-ACME-10-x and ACME-10-y: ACME-1 is found on none",
+                is_loc(got, "none", printed=[ren("loc.none", V(r))]))
+
+        case("loc_key_prefix_boundary", prefix_boundary)
+
+        # loc_epic_under_prd_key: ACME-1, kind prd, never matches EPIC-ACME-1-01-x, whose carrier asserts ACME-1-01,
+        # nor does ACME-1 with no kind
+        def epic_under():
+            r, env = lworld("under")
+            elsewhere(r, "under", {"specifications/PRD-ZED-1-x/prd.md": "---\nkind: prd\nkey: ZED-1\n---\n",
+                                   "specifications/PRD-ZED-1-x/EPIC-ACME-1-01-x/epic.md":
+                                   "---\nkind: epic\nkey: ACME-1-01\n---\n"}, branch="epics/ZED-1-x", fetch=True)
+            got = loc(env, "--key", "ACME-1", "--kind", "prd")
+            ok1, why1 = is_loc(got, "none", printed=[ren("loc.none", V(r, **{"<kind>": "prd"}))])
+            got = loc(env, "--key", "ACME-1")
+            ok2, why2 = is_loc(got, "none", printed=[ren("loc.none", V(r))])
+            say("loc_epic_under_prd_key: EPIC-ACME-1-01-x asserts ACME-1-01: ACME-1, kind prd or none, finds nothing",
+                (ok1 and ok2, why1 + " / " + why2))
+
+        case("loc_epic_under_prd_key", epic_under)
+
+        # loc_legacy_epic_overlap (N9): legacy ACME-1-x/ asserting ACME-1 and ACME-1-01-x/ asserting ACME-1-01 on one
+        # branch: ACME-1 --kind prd is ACME-1-x; with ACME-1-x removed from the branch, none
+        def overlap():
+            r, env = lworld("overlap")
+            elsewhere(r, "overlap", {"specifications/ACME-1-x/prd.md": PRD_BODY,
+                                     "specifications/ACME-1-01-x/epic.md": "---\nkind: epic\nkey: ACME-1-01\n---\n"},
+                      branch="prd/ACME-1-x", fetch=True)
+            got = loc(env, "--key", "ACME-1", "--kind", "prd")
+            v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1-x")})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            ok1, why1 = is_loc(got, "branch", "specifications/ACME-1-x", branch="prd/ACME-1-x", printed=[line])
+            elsewhere(r, "overlap-2", {"specifications/ACME-1-x": None}, branch="prd/ACME-1-x", base="prd/ACME-1-x",
+                      fetch=True)
+            got = loc(env, "--key", "ACME-1", "--kind", "prd")
+            ok2, why2 = is_loc(got, "none", printed=[ren("loc.none", V(r, **{"<kind>": "prd"}))])
+            say("loc_legacy_epic_overlap: ACME-1 --kind prd is ACME-1-x, never ACME-1-01-x; without it, none",
+                (ok1 and ok2, why1 + " / " + why2))
+
+        case("loc_legacy_epic_overlap", overlap)
+
+        # loc_carrier_other_key: a folder named for ACME-2 whose carrier asserts ACME-3 is dropped
+        def other_key():
+            r, env = lworld("otherkey")
+            elsewhere(r, "otherkey", {"specifications/PRD-ACME-2-x/prd.md": "---\nkind: prd\nkey: ACME-3\n---\n"},
+                      branch="prd/ACME-2-x", fetch=True)
+            got = loc(env, "--key", "ACME-2")
+            say("loc_carrier_other_key: PRD-ACME-2-x asserting ACME-3: ACME-2 is found nowhere",
+                is_loc(got, "none", printed=[ren("loc.none", V(r, **{"<K>": "ACME-2"}))]))
+
+        case("loc_carrier_other_key", other_key)
+
+        # loc_default_midrun: a /feedback run open on main: loc.default's first sentence and the mid-run line, naming
+        # nothing to run, and nothing written
+        def midrun():
+            r, env = lworld("midrun")
+            elsewhere(r, "midrun", {PRD_MD: PRD_BODY})
+            seed(env, "/feedback", branch="main", keys=[])
+            with in_env(env):
+                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
+            first = {n: open(os.path.join(d, n), "rb").read() for n in sorted(os.listdir(d))}
+            got = loc(env, "--key", "ACME-1")
+            mid = lines.fill(PT.get("rom.midrun", "<none>"), {"<command>": "/feedback", "<branch>": "main",
+                                                               "<keys>": None})
+            ok, why = is_loc(got, "default", PRD_DIR, printed=[ren("loc.default.found", V(r)) + " " + mid])
+            after = {n: open(os.path.join(d, n), "rb").read() for n in sorted(os.listdir(d))}
+            say("loc_default_midrun: a /feedback run open on main: the mid-run form, and nothing written",
+                (ok and after == first, why))
+            got = loc({k: x for k, x in env.items() if k != "CLAUDE_CODE_SESSION_ID"}, "--key", "ACME-1")
+            say("loc_no_session: no session id: it runs, reading no record, its line the plain form",
+                is_loc(got, "default", PRD_DIR, printed=[ren("loc.default", V(r))]))
+
+        case("loc_default_midrun", midrun)
+
+        # loc_default_ignored, loc_paste_quoting_ignored(_glob): an ignore rule hides a copy at a path the pull brings:
+        # rom.ignored above loc.default, its commands one word per path, and, on a glob name, touching that file alone
+        def ignored_copy():
+            for label, path in (("", "docs/kept.md"), ("_hostile", "docs/" + HOSTILE), ("_glob", "docs/" + GLOB)):
+                name = "ign" + label.replace("_", "-")
+                r, env = lworld(name)
+                files = {PRD_MD: PRD_BODY, path: "origin's copy\n"}
+                if label == "_glob":
+                    files["docs/" + SIBLING] = "the sibling\n"
+                    r.write("docs/" + SIBLING, "the sibling\n")
+                    r.commit_all("the sibling")
+                    r.git("push", "-q", "origin", "main")
+                elsewhere(r, name, files)
+                r.write(path, "a copy an ignore rule hides\n")
+                exclude = os.path.join(r.path, ".git", "info", "exclude")
+                with open(exclude, "a", encoding="utf-8") as fh:
+                    fh.write("docs/*\n")
+                n = len(open(exclude, encoding="utf-8").read().splitlines())
+                got = loc(env, "--key", "ACME-1")
+                v = V(r, **{"<path>": path, "<rule>": lines.Shown(".git/info/exclude:%d:docs/*" % n)})
+                want = [ren("rom.ignored", v), ren("loc.default", V(r))]
+                ok, why = is_loc(got, "default", PRD_DIR, printed=want)
+                if label == "":
+                    say("loc_default_ignored: an ignored copy at a path the pull brings: rom.ignored above loc.default",
+                        (ok, why))
+                    continue
+                cmds = [ren("rom.ignored.add", v), ren("rom.ignored.commit", v)]
+                okq, whyq = split_ok((got.get("print") or [""])[0], cmds, r.path, path) if ok else (False, why)
+                good = True
+                if label == "_glob" and okq:
+                    good, dst, whyg = in_copy(r, name, cmds)
+                    listed = subprocess.run(["git", "-C", dst, "ls-files", "-z", "--", ":(literal)" + path,
+                                             ":(literal)docs/" + SIBLING], stdout=subprocess.PIPE).stdout
+                    sib = subprocess.run(["git", "-C", dst, "status", "--porcelain", "-z", "--",
+                                          ":(literal)docs/" + SIBLING], stdout=subprocess.PIPE).stdout
+                    good = good and (path + "\0").encode() in listed and sib == b""
+                    whyq += " / " + whyg
+                say("loc_paste_quoting_ignored%s: the ignored copy's add -f and commit split one word per path, "
+                    ":(literal) inside the quotes%s" % (label, ", touching the named file alone" if label == "_glob"
+                                                         else ""), (okq and good, whyq))
+
+        case("loc_default_ignored", ignored_copy)
+
+        # loc_paste_quoting_folder, loc_paste_quoting_branch: a folder name holding $(, a backtick, quotes and a space,
+        # and a branch name holding $(, backticks and quotes: each named in the line's prose, no command built from
+        # it, nothing run
+        def hostile_names():
+            r, env = lworld("hname")
+            folder = "specifications/PRD-ACME-1-q\"$(touch pwned) `touch pwned2` it's"
+            elsewhere(r, "hname", {folder + "/prd.md": PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
+            got = loc(env, "--key", "ACME-1")
+            v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown(folder)})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            ok, why = is_loc(got, "branch", folder, branch="prd/ACME-1-x", printed=[line])
+            say("loc_paste_quoting_folder: a hostile folder name is named in prose, no command built, nothing run",
+                (ok and "git -C" not in line and not ran(), why))
+            r, env = lworld("hbranch")
+            o = clone(r, "loc-o-hbranch")
+            o.git("switch", "-q", "-c", BAD_BRANCH)
+            o.write(PRD_MD, PRD_BODY)
+            o.commit_all("ACME-1 on a hostile branch")
+            o.git("push", "-q", "origin", "HEAD:refs/heads/" + BAD_BRANCH)
+            r.git("fetch", "-q", "origin")
+            got = loc(env, "--key", "ACME-1")
+            v = V(r, **{"<branch>": lines.Shown(BAD_BRANCH)})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            ok, why = is_loc(got, "branch", PRD_DIR, branch=BAD_BRANCH, printed=[line])
+            say("loc_paste_quoting_branch: a branch named with $(, backticks and quotes is named in prose, nothing run",
+                (ok and not ran(), why))
+
+        case("loc_paste_quoting_names", hostile_names)
+
+        # loc_unread_blob, loc_unread_tree: a partial clone lacking a carrier's blob, or a tree, and fetching nothing
+        # on a read: loc.unread naming the ref, never none; its read, run, fetches what was missing, and locate then
+        # finds the folder
+        def unread():
+            for flt, name, where in (("blob:none", "blob", "branch"), ("tree:0", "tree", "default")):
+                r, env = lworld("ur-" + name)
+                subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+                subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowAnySHA1InWant", "true"], check=True)
+                pc = os.path.join(tmp, "loc-ur-pc-" + name)
+                subprocess.run(["git", "clone", "-q", "--filter=" + flt, "file://" + r.bare, pc], check=True,
+                               stderr=subprocess.DEVNULL)
+                p = Repo(pc)
+                if where == "branch":
+                    elsewhere(r, "ur-" + name, {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x")
+                    p.git("fetch", "-q", "origin")
+                    ref = "origin/prd/ACME-1-x"
+                else:
+                    elsewhere(r, "ur-" + name, {PRD_MD: PRD_BODY})
+                    ref = "origin/main"
+                penv = dict(env, SPECS_PATH=pc)
+                got = loc(penv, "--key", "ACME-1")
+                pv = V(p, **{"<SPECS_PATH>": pc})
+                printed = got.get("print") or [""]
+                fixed = ren("loc.unread", dict(pv, **{"<ref list>": lines.Shown(ref), "<git's first line>": "X"}))
+                head_, tail_ = fixed.split("(X)")
+                ok = (got.get("_rc") == 0 and got.get("where") == "none" and got.get("unread") == [ref]
+                      and len(printed) == 1 and printed[0].startswith(head_.rstrip() + " (")
+                      and printed[0].endswith(tail_))
+                good, why2, again = False, "", {}
+                read = 'git -C "%s" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ' \
+                       "':(literal)./specifications/'" % pc
+                if ok:
+                    done = subprocess.run(["bash", "-c", read], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                    again = loc(penv, "--key", "ACME-1")
+                    good = done.returncode == 0 and again.get("where") == where and again.get("unread") == []
+                    why2 = "%r / again %r" % (done.stderr[-200:], {k: again.get(k) for k in ("where", "unread")})
+                say("loc_unread_%s: a %s clone lacking what the read needs: loc.unread naming %s, never none; its read "
+                    "fetches it, and locate then finds the folder" % (name, flt, ref),
+                    (ok and good and split_ok(printed[0], [read], pc)[0], "%r / %s" % (got, why2)))
+
+        case("loc_unread", unread)
+
+        # loc_default_lift: in session-branch mode, read off the record --started names, the lift stands above the
+        # line, since git will not switch or pull over the session files; under the read-only mount none is named
+        def lift():
+            r, env = lworld("lift")
+            elsewhere(r, "lift", {PRD_MD: PRD_BODY})
+            seed(env, "/create-ard", keys=["ACME-1"], mode="on", session_branch="session/ab")
+            s = (record(env, "/create-ard") or {}).get("started")
+            got = loc(env, "--key", "ACME-1", "--started", s or "none")
+            lv = V(r, **{"<the lift>": lines.AsIs(lines.fill(PT.get("rom.stop.lift", "<none>").replace(
+                '"$SPECS_PATH"', '"<SPECS_PATH>"'), {"<script>": os.path.join(HERE, "session-branch.py"),
+                                                     "<session branch>": "session/ab", "<SPECS_PATH>": r.path}))})
+            say("loc_default_lift: session-branch mode: loc.lift above loc.default",
+                is_loc(got, "default", PRD_DIR, printed=[ren("loc.lift", lv), ren("loc.default", V(r))]))
+
+        case("loc_default_lift", lift)
+
+        # loc_cli_usage: the parser's usage errors, each one not-run line before anything is read
+        def usage():
+            r, env = lworld("usage")
+            bad = [("--key", "acme-1"), ("--key", "ACME-1", "--kind", "ard"), ("--key", "ACME-1", "--started", "x")]
+            got = [loc(env, *a) for a in bad]
+            got.append(cli("--specs", r.path, "locate", "--command", "create-ard", "--key", "ACME-1", env=env))
+            got.append(cli("locate", "--command", "/create-ard", "--key", "ACME-1", env=env))
+            say("loc_cli_usage: a bad key, kind, stamp or command, or no --specs: exit 2, one usage line each",
+                (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") for g in got),
+                 repr([g.get("_err") for g in got])))
+            got = cli("--specs", "", "locate", "--command", "/create-ard", "--key", "ACME-1", env=env)
+            say("loc_unset: SPECS_PATH unset: nothing read, nothing printed, none",
+                is_loc(got, "none", fetched=False, printed=[]))
+
+        case("loc_cli_usage", usage)
+
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
         anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
@@ -23571,7 +24247,7 @@ def selftest(groups=None):
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
-              ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck),
+              ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

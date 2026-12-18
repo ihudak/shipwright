@@ -276,7 +276,7 @@ reads was already independently verified by `/prd-ground`'s own agents.
   instruction was given. A slice needs no instruction at
   all — its walk takes recommendations from one but does not require it.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level `resolve-address`
-  bounds (three below `specifications/`, plus its legacy fallback) — stops the run with `BRD_SPLIT_NOT_FOUND`. That stop names both ways a folder
+  bounds (three below `specifications/`, plus its legacy fallback) — stops the run with `BRD_SPLIT_NOT_FOUND`. Where the folder is elsewhere in this clone (on a branch, or on a default branch your checkout has not caught up with), that stop says where it is and what brings it into your checkout; otherwise it names both ways a folder
   comes to exist rather than asserting one: `/brd-intake` for a BRD with a source document of its
   own, `/brd-split` on the parent for a slice. With no folder there is no `brd-link.md` to say
   which of the two the key was meant to be, and a key's segment count is a naming convention, not a

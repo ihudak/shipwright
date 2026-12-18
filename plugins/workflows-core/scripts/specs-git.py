@@ -31,6 +31,8 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
                [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
+  specs-git.py --specs "<value>" locate --command /<name> --key <K> [--kind brd|prd|epic] [--started <stamp>]
+               [--no-fetch] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -86,10 +88,13 @@ names (specs_git_handoff.py): §6.2's reuse question, which it asks no one, else
 question's first option, switches to the branch the question named -- asking first where another run of the session
 is open on HEAD's branch -- and returns §6.1's read of it. ignored is
 phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, a copy of which stands untracked in the
-repository at --specs and an ignore rule hides, the rule that does. The sibling modules (state, lines, tail, handoff)
-load only where a subcommand needs them, so a copy of this script without them still runs the primitives above:
-specs_git_handoff.py only for require-on-main, branch-check, ignored, and where a start --rerun reaches a move of the
-checkout.
+repository at --specs and an ignore rule hides, the rule that does. locate is workflows-core:addressing §3's *A
+not-found stop looks on the refs first*: where the folder of --key is on the refs -- HEAD's commit, the default branch
+at origin after a capped fetch of it, the local default branch, or another branch -- read by resolve-key's filter on
+each ref's tree, and the one line a not-found stop prints. The sibling modules (state, lines, tail, handoff) load only
+where a subcommand needs them, so a copy of this script without them still runs the primitives above:
+specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, and where a start --rerun reaches a move
+of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -141,12 +146,14 @@ is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail,
-require-on-main and branch-check take is never checked first, so empty, a file or a subdirectory each reaches it.
+require-on-main, branch-check and locate take is never checked first, so empty, a file or a subdirectory each reaches
+it.
 Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
 through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
 paths), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
---switch, which makes §6.2's switch. Output is one JSON object
+--switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it. Output
+is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
@@ -170,7 +177,10 @@ the call, as one ends a capped call: a capped pull it ends, or a read a signal r
 signal named). branch-check writes nothing but with --switch: it exits 2 on a usage error, where no session id is
 set, and on a git failure, and otherwise 0, its stops in its JSON; --switch exits 2 only before its first write -- a
 protection its answer ends, or the switch -- and after it returns its JSON, save where a signal ends the call. ignored
-writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0.
+writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0. locate writes
+nothing but its fetch, needs no session id and reads no record but the one --started names: it exits 2 on a usage
+error, where no default branch can be named, and on a git failure outside its reads of the refs, which name a ref they
+could not read in place of failing; otherwise 0, its line in its JSON.
 """
 
 import argparse
@@ -6137,7 +6147,8 @@ def _handoff_host():
     (_signal_of), the signal that ended a call, where one did; today (_today), a remedy's <YYYY-MM-DD>; carrier
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
-    subdirectory names (RESERVED), never a unit's folder; and not_run (NotRun)."""
+    subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
+    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6148,7 +6159,8 @@ def _handoff_host():
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
-                                 reserved=lambda name: RESERVED.match(name) is not None, not_run=NotRun)
+                                 reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
+                                 key_re=KEY_RE, not_run=NotRun)
 
 
 def _run_capped(seconds, argv, env):
@@ -6272,6 +6284,29 @@ def ignored_cli(a):
     return {"ignored": _load_module("specs_git_handoff").ignored(_handoff_host(), a.specs, paths)}
 
 
+def locate_cli(a):
+    """The locate subcommand (workflows-core:addressing §3's *A not-found stop looks on the refs first*): its flags
+    checked, then specs_git_handoff.locate, whose JSON it returns. Before anything is read, each is a usage error: a
+    --command outside /<name>; a --key addressing §1's grammar does not hold; a --kind other than brd, prd or epic (the
+    parser's); and a --started that is no started stamp. It needs neither a session id nor --started: it runs at a
+    not-found stop, often before the run's start, and reads the record --started names only where it is given and a
+    session id is set. --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted
+    whole, as end reads it. --no-fetch: no fetch of the default branch."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    if not KEY_RE.fullmatch(a.key):
+        raise NotRun("usage: --key takes a key workflows-core:addressing §1's grammar holds")
+    if a.started is not None and not state.STARTED_RE.fullmatch(a.started):
+        raise NotRun("usage: --started takes a started stamp start returned, got %s" % a.started)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return _load_module("specs_git_handoff").locate(_handoff_host(), a.specs, a.command, a.key, a.kind,
+                                                     not a.no_fetch, a.started, notice)
+
+
 def tail_cli(a):
     """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
     {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
@@ -6305,7 +6340,8 @@ class Parser(argparse.ArgumentParser):
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
     ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail, "
-                                    "require-on-main and branch-check, SPECS_PATH as set, empty where it is unset")
+                                    "require-on-main, branch-check and locate, SPECS_PATH as set, empty where it is "
+                                    "unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
     sub = ap.add_subparsers(dest="cmd")
@@ -6411,6 +6447,13 @@ def main():
     p = sub.add_parser("ignored")
     p.add_argument("--path", action="append", default=[])
     p.add_argument("--paths-from", action="append", default=[])
+    p = sub.add_parser("locate")
+    p.add_argument("--command", required=True)
+    p.add_argument("--key", required=True)
+    p.add_argument("--kind", choices=("brd", "prd", "epic"))
+    p.add_argument("--started")
+    p.add_argument("--no-fetch", action="store_true")
+    p.add_argument("--misrooted-stdin", action="store_true")
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)
@@ -6474,6 +6517,11 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: branch-check needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(branch_check_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "locate":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: locate needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(locate_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:

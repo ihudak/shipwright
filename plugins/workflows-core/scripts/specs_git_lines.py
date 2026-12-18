@@ -13,9 +13,10 @@ fenced block, which the call prints as three; tail_pins() finds each one there, 
 where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
 Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
-workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom.); ph_pins()
-finds each one there, and fill() takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside
-the single quotes of a command such a line prints, in B78's form.
+workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.) -- save
+the loc. lines locate prints, workflows-core:addressing §3's; ph_pins() finds each one in its reference, and fill()
+takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside the single quotes of a command
+such a line prints, in B78's form.
 
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
@@ -497,7 +498,8 @@ TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "c
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
 
 # The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), each the exact text of one
-# line or finding of that reference, as it writes it (a table cell's \| read as |); ph_pins() finds each one there. A
+# line or finding of that reference, as it writes it (a table cell's \| read as |) -- save the loc. lines, the exact
+# text of workflows-core:addressing §3's; ph_pins() finds each one in its reference. A
 # <path> a line shows is written by shown_path; one inside single quotes in a command is written by sq_path, given as
 # its occurrence of <path> in a list, in the template's order (fill), so a path holding $(, a backtick, a quote or a
 # space is one word where the line is pasted.
@@ -685,6 +687,28 @@ PH_T = {
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
     "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
+    # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
+    # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
+    # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
+    # that could not be read.
+    "loc.head": "Not found here: <folder> is in this checkout's last commit, but its working tree no longer holds it as that commit does: it was removed or changed here, and that is not committed. Bring it back from that commit, then re-run; do not author <folder> again.",
+    "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date (git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>, on <default>), then re-run.",
+    "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run.",
+    "loc.default.merge": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[ (switch to it first: <the switch>)], merge origin's in (git -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin <default>), settling any conflict and committing the merge, then re-run.",
+    "loc.default.here": "Not found here: <folder> is on your <default> here, which this checkout is not on. Switch to it (<the switch>), then re-run.",
+    # The first sentence of loc.default and of loc.default.here, which stands alone before the mid-run line
+    # (rom.midrun, one per open run) or loc.misrooted, in place of the line's second.
+    "loc.default.found": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled.",
+    "loc.default.here.found": "Not found here: <folder> is on your <default> here, which this checkout is not on.",
+    # The line above a loc.default form in session-branch mode; <the lift> rom.stop.lift rendered.
+    "loc.lift": "Lift the session files first (<the lift>), since git will not switch or pull over them; the re-run puts them back.",
+    "loc.misrooted": "This run carries specs_git: misrooted, so nothing is named here to run: do what its misrooted notice says, then re-run.",
+    # Its first bracket holds no placeholder: the renderer keeps it where no fetch ran or it failed, and drops it
+    # otherwise, before fill().
+    "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
+    "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen; where one may exist, fetch it (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
+    "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This reads every version of specifications/ on every branch, local and origin's, and on HEAD, so git fetches what the clone lacks: git -C \"<SPECS_PATH>\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./specifications/'; then re-run.",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then
@@ -1132,18 +1156,23 @@ def tail_pins(texts):
     return failures
 
 
-def ph_pins(ph):
-    """One failure per PH_T template workflows-core:phase-handoff, <ph>'s text, does not hold, each compared
-    whitespace-collapsed on both sides, as pins() compares T's, a table cell's \\| read as |. A template whose id T or
-    TAIL_T holds too fails, since fill() takes theirs, and so does one whose id opens with none of the gates' prefixes
-    (rom., bc., loc.)."""
+def ph_pins(ph, addressing=""):
+    """One failure per PH_T template its reference does not hold -- workflows-core:phase-handoff, <ph>'s text, for a
+    rom. or bc. id; workflows-core:addressing, <addressing>'s, for a loc. id (§3's *A not-found stop looks on the refs
+    first*) -- each compared whitespace-collapsed on both sides, as pins() compares T's, a table cell's \\| read as |.
+    A template whose id T or TAIL_T holds too fails, since fill() takes theirs, and so does one whose id opens with none
+    of the gates' prefixes (rom., bc., loc.)."""
     failures = []
     source = _collapse(ph.replace("\\|", "|"))
+    loc = _collapse(addressing or "")
     for tid, text in PH_T.items():
         if tid in T or tid in TAIL_T:
             failures.append("%s: T or TAIL_T holds this id too, and fill() takes theirs" % tid)
         elif not tid.startswith(("rom.", "bc.", "loc.")):
             failures.append("%s: no gate's prefix begins this id" % tid)
+        elif tid.startswith("loc."):
+            if _collapse(text) not in loc:
+                failures.append("%s: not found in addressing.md" % tid)
         elif _collapse(text) not in source:
             failures.append("%s: not found in phase-handoff.md" % tid)
     return failures
