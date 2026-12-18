@@ -149,7 +149,7 @@ entry-point files and every generated file, skill files included.
 
 `check-citations` gates the callers: the split list in the loader skill equals the declared
 set; where any entry point is declared, a paragraph of the loader skill opens with `These entry
-points read their own file: `<ref> <entry>`, ...`, the declared pairs alphabetical, as the split
+points have a file of their own: `<ref> <entry>`, ...`, the declared pairs alphabetical, as the split
 list is, and carries two sentences word for word: ENTRY_PATH, giving each file's path, which the
 entry-point rules do not repeat, and ENTRY_TRIGGER, which has a request on such a reference read
 the loader's entry-point rules, `${CLAUDE_PLUGIN_ROOT}/skills/reference/entry-files.md`
@@ -164,7 +164,7 @@ point(s) of `<ref>` run(s) in a script.**` (ROUTED_LEAD), on a reference that de
 each entry point it requests, `args: "<ref> <entry>"`, to the specs-git skill, which runs it in a script: each
 such entry point is a declared one, since that skill's fallback reads its file, the count word names how many
 the paragraph routes, the paragraph carries ROUTED_SENTENCE word for word, the sentence that sends the request
-there, and the entry-point rules carry ROUTED_FALLBACK for each routed pair; the census `routed entry point(s):
+there, and the entry-point rules carry ROUTED_FALLBACK for each routed pair and for no other; the census `routed entry point(s):
 ...` is printed, and the out-of-file check judges a routed entry point's citations as any other's, since its
 file still serves them (the specs-repo-git paragraph opens the same way, on a reference that declares no
 entry-point file, and is not read); an entry-point declaration check-parts fails stops it
@@ -415,8 +415,8 @@ SKILL_OPENING_LEAD = "These references load by part:"
 # opening with it carries ENTRY_PATH and ENTRY_TRIGGER word for word: the entry-point rules name no path, so
 # ENTRY_PATH is where a run learns where each file is, and ENTRY_TRIGGER is the one sentence that puts every
 # entry-point rule in front of a request on such a reference.
-ENTRY_OPENING = "These entry points read their own file: {list}."
-ENTRY_OPENING_LEAD = "These entry points read their own file:"
+ENTRY_OPENING = "These entry points have a file of their own: {list}."
+ENTRY_OPENING_LEAD = "These entry points have a file of their own:"
 ENTRY_PATH = "Each one's file is `${CLAUDE_PLUGIN_ROOT}/%s/<the reference>/<the entry point>.md`." % PARTS_DIR
 ENTRY_TRIGGER = ("A request on one of their references, with or without a second argument, reads the entry-point rules, "
                  "%s, with or before its other reads, unless their text is in this conversation word for word, and "
@@ -429,7 +429,7 @@ ENTRY_HOLDS_LEAD = "The file for `{pair}` holds"
 # script: it opens with ROUTED_LEAD for a reference that declares entry-point files, its count word naming how many it
 # routes; each routed entry point is named by its request, `args: "<ref> <entry>"`, and is a declared one, whose file
 # that skill's fallback reads; the paragraph carries ROUTED_SENTENCE word for word; and the entry-point rules carry
-# ROUTED_FALLBACK for each routed pair. The specs-repo-git paragraph opens the same way, on a reference that declares
+# ROUTED_FALLBACK for each routed pair and for no other. The specs-repo-git paragraph opens the same way, on a reference that declares
 # no entry-point file, so it is not read here.
 ROUTED_SKILL = "workflows-core:specs-git"
 ROUTED_LEAD = re.compile(r"^\*\*(One entry point|Two entry points|Three entry points|Four entry points) of "
@@ -1742,6 +1742,14 @@ def cmd_check_citations(root, verbose):
                     if not any(fallback in p for p in rule_paras):
                         problems.append("%s: lacks \"%s\" -- the loader routes `%s` to that skill, whose fallback reads "
                                         "that file" % (ENTRY_RULES_REL, fallback, pair))
+                # ... and the reverse: a fallback sentence for a pair no routing paragraph routes is false, since a
+                # request of that entry point reads its file and no skill's fallback is in play.
+                head, tail = ROUTED_FALLBACK.split("{pair}")
+                said = re.compile(re.escape(head) + r"([^`]+)" + re.escape(tail))
+                for pair in sorted({m for p in rule_paras for m in said.findall(p)} - set(routed)):
+                    problems.append("%s: says \"%s\", but no paragraph of the loader routes `%s` to that skill -- a "
+                                    "request of it reads its file" % (ENTRY_RULES_REL, ROUTED_FALLBACK.format(pair=pair),
+                                                                      pair))
                 for n, r in entries.items():
                     for e, d in r.entries.items():
                         pair = "%s %s" % (n, e)
@@ -2964,15 +2972,15 @@ CASES = [
     ]),
     ('entry_skill_list_mismatch', "the loader's entry list names an entry point no declaration gives a file", [
         Step(['check-citations'], 1, [SK + ': no paragraph opens with the entry list the declarations give, "These entry '
-                                           'points read their own file: `gamma check-it`."',
-                                      'it reads "These entry points read their own file: `gamma check-it` and `gamma '
+                                           'points have a file of their own: `gamma check-it`."',
+                                      'it reads "These entry points have a file of their own: `gamma check-it` and `gamma '
                                       'other`."'], errors=1),
     ]),
     # entry_minimal's tree, its loader skill carrying no entry list at all; its entry-point rules are right.
     ('entry_skill_list_missing', "a loader skill naming no entry point beside a declared one fails", [
         Step(['check-citations'], 1, [SK + ': no paragraph opens with the entry list the declarations give, "These entry '
-                                           'points read their own file: `gamma check-it`." -- no paragraph opens with '
-                                           '"These entry points read their own file:"'], errors=1),
+                                           'points have a file of their own: `gamma check-it`." -- no paragraph opens with '
+                                           '"These entry points have a file of their own:"'], errors=1),
     ]),
     # The layout before the entry-point rules moved out of the loader's body: entry_minimal's tree, its
     # loader skill holding the held list and naming no rules file, and no entry-files.md. Each of the three
@@ -3027,6 +3035,14 @@ CASES = [
              pre=lambda root: (_variant(ER, 'routed_green')(root) or _variant(
                  SK, 'routed_green', ('**One entry point of `gamma` runs in a script.**',
                                       '**Two entry points of `gamma` run in a script.**'))(root))),
+    ]),
+    # routed_green's tree with the loader's routing paragraph deleted: its entry-point rules still say the file is what
+    # the specs-git skill's fallback reads, which is false where nothing routes the entry point.
+    ('routed_fallback_unrouted', 'an entry-point rules fallback sentence for an entry point no paragraph routes fails', [
+        Step(['check-citations'], 1, [ER + ': says "The file for `gamma check-it` is what the `specs-git` skill\'s '
+                                           'fallback reads.", but no paragraph of the loader routes `gamma check-it` to '
+                                           'that skill -- a request of it reads its file'], errors=1,
+             absent=['routed entry point(s)']),
     ]),
     # The held list, red beside entry_minimal's green: entry_minimal's tree, its entry-point rules naming
     # what check-it's file holds with §2 added, which the declaration does not hold, ...

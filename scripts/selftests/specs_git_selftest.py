@@ -24219,6 +24219,45 @@ def selftest(groups=None):
             check(skill.count(old_) >= 1 and any(want in p for p in got),
                   "k_gates_by_hand_after_hand_start: a by-hand path off its rule fails (%s: %r)" % (label, got))
 
+        # k_gate_pre_start (R-AM): a gate call a command makes before its start -- /fix's branch-check, at its
+        # key-dir stop's side -- passes no --started, which no start JSON yet holds; and the usage error such a call
+        # meets where the session holds an earlier record of the command leaves nothing to correct, so the gate runs
+        # by hand, never "correct and make again"
+        PRE_STARTED = ("where a `start` call of your run has printed one; a call your command makes before its start "
+                       "passes none")
+        PRE_USAGE = "save on a call your command makes before its start"
+        PRE_HAND = "so take that gate by hand, as *A run whose start ran by hand* says"
+
+        def pre_start_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            subs_ = {s.split("\n", 1)[0].strip().strip("`"): s for s in sections.get("Gates", "").split("\n### ")[1:]}
+            problems = []
+            bullet = next((l for l in subs_.get("require-on-main", "").splitlines() if l.startswith("- `--started")), "")
+            if PRE_STARTED not in bullet:
+                problems.append("require-on-main's --started bullet does not pass none before the start")
+            if "as for `require-on-main`" not in next((l for l in subs_.get("branch-check", "").splitlines()
+                                                       if l.startswith("- `--command") and "--started" in l), ""):
+                problems.append("branch-check does not take --started as require-on-main does")
+            usage = next((p for p in sections.get("Gates", "").split("\n\n") if p.startswith("**What a call returns.**")), "")
+            u = usage.find("A usage error")
+            if not (0 <= u < usage.find(PRE_USAGE) < usage.find(PRE_HAND)):
+                problems.append("the usage-error rule does not send a pre-start call's missing --started to the gate "
+                                "by hand")
+            if "on every call" in sections.get("Gates", ""):
+                problems.append("Gates still passes --started on every call")
+            return problems
+
+        got = pre_start_problems(skill)
+        check(got == [], "k_gate_pre_start: a gate call before the start passes no --started, and its usage error runs "
+                         "the gate by hand (%r)" % got)
+        for label, old_, new_, want in (
+                ("always", PRE_STARTED, "on every call", "does not pass none before"),
+                ("correct and make again", PRE_USAGE, "save on no call", "does not send a pre-start call"),
+                ("no by-hand path", PRE_HAND, "so correct it", "does not send a pre-start call")):
+            got = pre_start_problems(skill.replace(old_, new_))
+            check(skill.count(old_) == 1 and any(want in p for p in got),
+                  "k_gate_pre_start: a pre-start call off its rule fails (%s: %r)" % (label, got))
+
         # k_docs_write_unattended (read-only; the global constraints' /docs-write rule): /docs-write's one start request
         # stands above its ## Phase 2, its consent, so a start's question never fires after the consent; it requests no
         # require-on-main, branch-check or handoff, and makes no --rerun, so it makes no moving call. Another session's
@@ -24273,7 +24312,11 @@ def selftest(groups=None):
                 return ["%s's re-run of the preflight does not stand above its ## Phase 1" % name]
             if whole.count(RERUN) != head.count(RERUN):
                 return ["%s re-runs the preflight below its ## Phase 1" % name]
-            return []
+            # the request a re-run makes -- a start request, or a start's --rerun, however a sentence words it -- is
+            # made above ## Phase 1 alone
+            at = text[:m.start()].count("\n")
+            return ["%s:%d requests a start, or a --rerun, below its ## Phase 1" % (name, i + 1)
+                    for i, l in enumerate(text.splitlines()) if i > at and (START_REQUEST.search(l) or "--rerun" in l)]
 
         for name in ("document.md", "release-notes.md"):
             text = read("..", "docs-workflows", "commands", name)
@@ -24283,7 +24326,11 @@ def selftest(groups=None):
             for label, bad, want in (
                     ("moved below", text.replace(RERUN, "runs it again with", 1)
                      + ("\n" + RERUN + " it.\n" if at else ""), "does not stand above"),
-                    ("a second below", text + "\n" + RERUN + " it.\n", "below its ## Phase 1")):
+                    ("a second below", text + "\n" + RERUN + " it.\n", "below its ## Phase 1"),
+                    ("a start request below, worded otherwise", text + '\nRe-enter the slice: `Skill(skill: '
+                     '"workflows-core:specs-git", args: "start")`.\n', "requests a start, or a --rerun, below"),
+                    ("a --rerun below", text + "\nMake that start again with `--rerun`.\n",
+                     "requests a start, or a --rerun, below")):
                 got = rerun_problems(name, bad)
                 check(text.count(RERUN) >= 1 and any(want in p for p in got),
                       "k_rerun_phase0: %s with its re-run off Phase 0 fails (%s: %r)" % (name, label, got))
