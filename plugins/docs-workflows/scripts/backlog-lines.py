@@ -9031,10 +9031,10 @@ DW_PATH = os.path.join(HERE, os.pardir, "commands", "docs-write.md")
 DV_PATH = os.path.join(HERE, os.pardir, "commands", "docs-verify.md")
 DC_PATH = os.path.join(HERE, os.pardir, "commands", "docs-capture.md")
 BR_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "backlog-run.md")
-# ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents and skills -- python3
-# in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it reads its
-# files. Each case finds a program in a command's or a reference's bytes by INLINE_LEAD and runs it with INLINE_FLAGS,
-# as its command does; case_inline_programs_utf8 holds every program in those files to the lead.
+# ARGV-LOCALE: the lead of every inline program in docs-workflows' commands, references, agents, skills and hooks --
+# python3 in isolated mode and in UTF-8 mode, so a program decodes its arguments as UTF-8 whatever the locale, as it
+# reads its files. Each case finds a program in a command's or a reference's bytes by INLINE_LEAD and runs it with
+# INLINE_FLAGS, as its command does; case_inline_programs_utf8 holds every program in those files to the lead.
 INLINE_FLAGS = ("-I", "-X", "utf8")
 INLINE_LEAD = "python3 %s -c '" % " ".join(INLINE_FLAGS)
 UB_PATH = os.path.join(HERE, os.pardir, "references", "docs-iteration", "unit-brief.md")
