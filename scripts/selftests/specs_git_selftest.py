@@ -2605,6 +2605,32 @@ def selftest(groups=None):
         check(there and srg.count(there) == 1 and [f.split(":", 1)[0] for f in got] == ["row.there"],
               "l_pins_all: a landing row missing from SRG is reported (%r)" % got)
 
+        # l_ph_pins: every PH_T template is in phase-handoff.md, a table cell's \| read as |; a word changed fails its
+        # template alone, and row A's line with its rm double-quoted again fails rom.untracked
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+        ph_pins = getattr(lines, "ph_pins", None)
+        got = ph_pins(ph) if ph_pins else ["ph_pins: missing"]
+        check(got == [], "l_ph_pins: every PH_T template is found in phase-handoff.md (%r)" % got)
+        g1_words = "which it reads as part of that amendment"
+        got = ph_pins(ph.replace(g1_words, "which it takes as part of that amendment")) if ph_pins else []
+        check(ph.count(g1_words) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.pass.amending-g1"],
+              "l_ph_pins: a word of row B's G1 line changed fails rom.pass.amending-g1 alone (%r)" % got)
+        rm_b78 = "<remove it (rm -- \"<SPECS_PATH>\"/'<path>')"
+        got = ph_pins(ph.replace(rm_b78, "<remove it (rm -- \"<SPECS_PATH>/<path>\")")) if ph_pins else []
+        check(ph.count(rm_b78) == 1 and [f.split(":", 1)[0] for f in got] == ["rom.untracked"],
+              "l_ph_pins: row A's rm double-quoted again fails rom.untracked (%r)" % got)
+        ph_t = getattr(lines, "PH_T", {})
+        ph_ids = ["rom.pass.amending", "rom.pass.amending-g1", "rom.untracked", "rom.degraded", "rom.choice.repair",
+                  "rom.choice.repair.no-remote", "rom.choice.cancel"]
+        ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
+                                                "cprime", "cdoubleprime", "c", "c.misrooted", "c.read-only", "d", "e",
+                                                "e.unchecked")]
+        missing = [i for i in ph_ids if i not in ph_t]
+        check(not missing and all("\n" not in t for t in ph_t.values()),
+              "l_ph_ids: every require-on-main line the interface names is a PH_T template, each one line (missing %r)"
+              % missing)
+
         # l_ids
         ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default"]
         ids += ["g2.%s.%s" % (v, part) for v in ("session", "self", "no-identity", "implement")
@@ -14981,6 +15007,574 @@ def selftest(groups=None):
 
         case("ask_handoff_lazy", lazy)
 
+    def scenarios_rom(tmp):
+        """phase-handoff §3's require-on-main as `specs-git.py require-on-main` runs it (specs_git_handoff.py): §3.3's
+        twelve rows in their order, the first that holds deciding, each on a world of its own -- a bare origin and a
+        clone with the PRD on main, pushed (world) -- the record the run's start would have saved seeded where a case
+        needs one; row B's three ways a branch is the run's own, G1's ending among them [M1]; row C's question and its
+        two calls, built as data, which Task 8's flags run; a gated path held as data, and every command a line prints
+        single-quoting it in B78's form (PASTE-QUOTING); a partial clone read with no fetch; and the CLI's session and
+        --started rules. Every expected line is rendered from the pins (PH_T), a path's single-quoted form by this
+        group's own sq, never by the code under test."""
+        state, lines = _flow()
+        PT = getattr(lines, "PH_T", {})
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+        SPEC = "spec/ACME-1-01-x"
+        EPIC = "specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/specification.md"
+        BODY = "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n"  # world's PRD, byte for byte
+        EDITED = BODY + "\nAn edit not committed.\n"
+        REFINED = BODY + "\nRefined on main.\n"
+        KEYS = ("ACME-1-01",)
+        FIELDS_OUT = {"row", "stopped", "on_main", "branch", "pr", "degraded", "files", "finding", "remedy", "rerun",
+                      "print", "ask", "repair"}
+        git_bin = shutil.which("git")
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def sq(p):
+            """<p> inside B78's single quotes, a printable path's form: each ' written '\\''."""
+            return p.replace("'", "'\\''")
+
+        def fill(tid, values):
+            return lines.fill(PT[tid], values) if tid in PT else "<no template %s>" % tid
+
+        def rom(env, *args, path=PRD, specs=None, stdin=None, command="/specify"):
+            return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "require-on-main", "--command", command,
+                       "--path=" + path, *args, env=env, stdin=stdin)
+
+        def is_row(got, row, stopped, on_main):
+            return (got.get("_rc") == 0 and got.get("row") == row and got.get("stopped") is stopped
+                    and got.get("on_main") == on_main
+                    and {k for k in got if not k.startswith("_")} == FIELDS_OUT)
+
+        def stamp(env, command="/specify"):
+            return (record(env, command) or {}).get("started")
+
+        def rworld(name):
+            return world(tmp, "rom-" + name)
+
+        def run_branch(r, prd=None, epic=True):
+            """HEAD on SPEC, cut from main, with one commit of its own -- the Epic's specification, and the PRD as <prd>
+            where given -- so unmerged."""
+            r.git("switch", "-q", "-c", SPEC)
+            if epic:
+                r.write(EPIC, "# Spec\n")
+            if prd is not None:
+                r.write(PRD, prd)
+            r.commit_all("ACME-1-01 work")
+
+        def main_changes(r, name, files):
+            """origin's main moved by another clone, <files> {path: body} committed and pushed there, then fetched
+            here: origin/main holds them, the local main does not."""
+            o = clone(r, "rom-" + name)
+            for p, body in files.items():
+                o.write(p, body)
+            o.commit_all("ACME-1 changed on main")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+
+        def own_seed(env, **fields):
+            seed(env, "/specify", keys=list(KEYS), **fields)
+            return stamp(env)
+
+        def ph_choices(none):
+            """§3.3's repair offer array, by remote (<none>: the array for remote: none), <default> filled: main."""
+            s33 = ph[ph.index("\n### 3.3 "):ph.index("\n### 3.4 ")]
+            found = [json.loads(line.strip()[len("choices: "):]) for line in s33.split("\n")
+                     if line.strip().startswith("choices: [") and "Cancel" in line]
+            return [o.replace("<default>", "main") for o in found[1 if none else 0]] if len(found) == 2 else None
+
+        def untracked_line(r, path, form):
+            alt = lines.placeholder("rom.untracked", "<remove it")
+            quoted = [lines.AsIs(sq(path))] * (4 if form == 0 else 3)
+            return fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": "main",
+                                          "<SPECS_PATH>": r.path, alt: form})
+
+        def commands(line):
+            """The commands row A's line prints, each split as a shell splits it: the rm, where the line holds one,
+            then the add and the commit."""
+            out = []
+            if "(rm -- " in line:
+                out.append(shlex.split("rm -- " + line.split("(rm -- ", 1)[1].split("), which loses nothing", 1)[0]))
+            tail = line.split(" (git -C ", 1)[1]
+            add, commit = tail.split(", then git -C ", 1)
+            out.append(shlex.split("git -C " + add))
+            out.append(shlex.split("git -C " + commit[:-len(").")]))
+            return out
+
+        # rom_h: no git repository, and SPECS_PATH unset: row H, unmanaged, silent
+        def h():
+            d = os.path.join(tmp, "rom-h-plain")
+            os.makedirs(d)
+            home = os.path.join(tmp, "home-rom-h")
+            os.makedirs(home)
+            env = {"HOME": home, "CLAUDE_CODE_SESSION_ID": "rom-h", "SPECS_PATH": d}
+            got, unset = rom(env), rom(env, specs="")
+            check(is_row(got, "H", False, "unmanaged") and got.get("print") == [] and got.get("finding") is None
+                  and is_row(unset, "H", False, "unmanaged") and unset.get("print") == [],
+                  "rom_h: no git repository, or SPECS_PATH unset, is row H, unmanaged and silent (%r, %r)" % (got, unset))
+
+        case("rom_h", h)
+
+        # rom_i_flag: a run carrying blocked, its notice re-emitted; rom_i_state: a detached HEAD and no flag
+        def i():
+            r, env = rworld("i-flag")
+            block = "⚠ SPECS REPO — THIS RUN'S ARTIFACTS WILL NOT BE COMMITTED\n\nFound:    a detached HEAD"
+            s = own_seed(env, specs_git="blocked", guard="G0", guard_block=block, branch=None)
+            got = rom(env, "--started", s, "--prefix", "spec")
+            finding = fill("rom.finding.i", {"<path>": PRD})
+            check(is_row(got, "I", True, None) and got.get("finding") == finding and got.get("print") == [finding, block]
+                  and got.get("files") == [PRD],
+                  "rom_i_flag: a run carrying specs_git: blocked stops on row I, re-emitting its notice (%r)" % got)
+            r2, env2 = rworld("i-state")
+            r2.git("switch", "-q", "--detach")
+            got2 = rom(env2, "--prefix", "spec")
+            check(is_row(got2, "I", True, None) and got2.get("print") == [finding],
+                  "rom_i_state: a detached HEAD with no flag stops on row I (%r)" % got2)
+
+        case("rom_i", i)
+
+        # rom_g: <default-ref> does not exist
+        def g_():
+            r, env = rworld("g")
+            r.git("update-ref", "-d", "refs/remotes/origin/main")
+            got = rom(env, "--prefix", "spec")
+            finding = fill("rom.finding.g", {"<default-ref>": "origin/main", "<path>": PRD, "<default>": "main"})
+            check(is_row(got, "G", True, None) and got.get("print") == [finding] and got.get("finding") == finding,
+                  "rom_g: a <default-ref> that does not exist stops on row G (%r)" % got)
+
+        case("rom_g", g_)
+
+        # rom_a, and row A's untracked copy in B78's two forms, and an ignored copy with no line
+        def a():
+            r, env = rworld("a")
+            got = rom(env, "--prefix", "spec")
+            check(is_row(got, "A", False, "pass") and got.get("print") == [] and got.get("files") == []
+                  and got.get("finding") is None and got.get("degraded") is None and got.get("ask") is None
+                  and got.get("remedy") == [] and got.get("rerun") is None and got.get("repair") is None
+                  and got.get("branch") is None and got.get("pr") is None,
+                  "rom_a: the path on main, the copy here the same: row A, pass, silent (%r)" % got)
+
+            def untracked(name, body, attributes=None, exclude=False):
+                r, env = rworld(name)
+                r.git("switch", "-q", "-c", "work", r.git("rev-list", "--max-parents=0", "HEAD"))
+                if attributes:
+                    with open(os.path.join(r.path, ".git", "info", "attributes"), "w", encoding="utf-8") as fh:
+                        fh.write(attributes)
+                if exclude:
+                    with open(os.path.join(r.path, ".git", "info", "exclude"), "a", encoding="utf-8") as fh:
+                        fh.write("/" + PRD + "\n")
+                r.write(PRD, body)
+                return r, rom(env, "--prefix", "spec")
+
+            r, got = untracked("a-bytes", BODY)
+            line = untracked_line(r, PRD, 0)
+            check(is_row(got, "A", False, "pass") and got.get("print") == [line]
+                  and commands(line) == [["rm", "--", r.path + "/" + PRD], ["git", "-C", r.path, "add", "--", PRD],
+                                         ["git", "-C", r.path, "commit", "-m", "Add " + PRD, "--", PRD]],
+                  "rom_a_untracked_line_default_bytes: an untracked copy of main's bytes prints B78's remove form, its "
+                  "rm single-quoted (%r)" % got)
+            r, got = untracked("a-filter", BODY.replace("\n", "\r\n"), attributes="*.md text\n")
+            line = untracked_line(r, PRD, 1)
+            check(is_row(got, "A", False, "pass") and got.get("print") == [line] and "rm --" not in line,
+                  "rom_a_untracked_line_filtered: a copy identical only through git's filters prints B78's commit "
+                  "form (%r)" % got)
+            r, got = untracked("a-ignored", BODY, exclude=True)
+            check(is_row(got, "A", False, "pass") and got.get("print") == [],
+                  "rom_a_ignored_no_line: an ignored identical copy passes with no line (%r)" % got)
+
+        case("rom_a", a)
+
+        # Row B: the three ways the branch is the run's own, and what each leaves out
+        def b():
+            plain = fill("rom.pass.amending", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
+            widened = fill("rom.pass.amending-g1", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
+            r, env = rworld("b-own")
+            s = own_seed(env, branch="main")
+            run_branch(r, prd=EDITED)
+            got = rom(env, "--started", s, "--prefix", "spec", "--own-branch", SPEC)
+            check(is_row(got, "B", False, "pass_amending") and got.get("print") == [plain] and got.get("branch") == SPEC,
+                  "rom_b_own_branch: HEAD on the branch --own-branch names, its key the run's: row B (%r)" % got)
+            bare = rom(env, "--started", s, "--prefix", "spec")
+            check(bare.get("row") == "C",
+                  "rom_b_own_branch: without --own-branch, and the record naming main, the branch is no one's: row C "
+                  "(%r)" % bare)
+
+            r, env = rworld("b-b3")
+            run_branch(r, prd=EDITED)
+            s = own_seed(env, branch=SPEC)
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "B", False, "pass_amending") and got.get("print") == [plain],
+                  "rom_b_b3: the record's guard null and its branch HEAD's, as B3 kept it: row B (%r)" % got)
+
+            r, env = rworld("b-g1")
+            run_branch(r)
+            r.write(PRD, EDITED)
+            s = own_seed(env, branch=SPEC, guard="G1", guard_paths=[PRD])
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "B", False, "pass_amending") and got.get("print") == [widened]
+                  and got.get("branch") == SPEC,
+                  "rom_b_g1_widened: G1 ended the preflight on HEAD's unmerged branch, key-resolved, prefix the "
+                  "caller's, the file dirty there: row B, its G1 line (%r)" % got)
+            named = rom(env, "--started", s, "--prefix", "spec", "--own-branch", SPEC)
+            check(is_row(named, "B", False, "pass_amending") and named.get("print") == [plain],
+                  "rom_b_g1_widened: where --own-branch names the branch too, the plain line (%r)" % named)
+            other = rom(env, "--started", s, "--prefix", "design")
+            cprime = fill("rom.finding.cprime", {"<path>": PRD, "<default>": "main", "<path list>": lines.Shown(PRD)})
+            check(is_row(other, "C′", True, None) and other.get("files") == [PRD] and other.get("print") == [cprime],
+                  "rom_b_g1_other_prefix: the branch's prefix not the caller's: not widened, row C′ (%r)" % other)
+
+            r, env = rworld("b-g1-merged")
+            run_branch(r)
+            r.git("push", "-q", "origin", SPEC + ":main")
+            r.git("fetch", "-q", "origin")
+            r.write(PRD, EDITED)
+            s = own_seed(env, branch=SPEC, guard="G1", guard_paths=[PRD])
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "C′", True, None) and got.get("files") == [PRD] and got.get("print") == [cprime],
+                  "rom_b_g1_merged_not_widened: G1 on a branch merged into main: not the run's own, row C′ (%r)" % got)
+
+        case("rom_b", b)
+
+        # Row B′: the default branch changed the path after the run's own branch forked
+        def bprime():
+            first = fill("rom.finding.bprime.first", {"<path>": PRD, "<default>": "main", "<branch>": SPEC})
+            last = fill("rom.finding.bprime.last", {"<path>": PRD, "<default>": "main", "<branch>": SPEC})
+            r, env = rworld("bp-g1")
+            run_branch(r)
+            r.write("notes/mine.txt", "mine\n")  # the dirt that ended the preflight at G1
+            s = own_seed(env, branch=SPEC, guard="G1", guard_paths=["notes/mine.txt"])
+            main_changes(r, "bp-g1-o", {PRD: REFINED})
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "B′", True, None) and got.get("finding") == first and got.get("print") == [first]
+                  and got.get("branch") == SPEC and got.get("files") == [PRD],
+                  "rom_bprime_g1_widened: the G1 branch, main having changed the path since the fork: B′, its first "
+                  "finding (%r)" % got)
+            r, env = rworld("bp-first")
+            run_branch(r)
+            s = own_seed(env, branch=SPEC)
+            main_changes(r, "bp-first-o", {PRD: REFINED})
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "B′", True, None) and got.get("finding") == first and got.get("print") == [first],
+                  "rom_bprime_first: the branch has not changed the path: B′'s first finding (%r)" % got)
+            r, env = rworld("bp-last")
+            run_branch(r, prd=EDITED)
+            s = own_seed(env, branch=SPEC)
+            main_changes(r, "bp-last-o", {PRD: REFINED})
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "B′", True, None) and got.get("finding") == last and got.get("print") == [last],
+                  "rom_bprime_last: the branch changed the path too: B′'s last finding (%r)" % got)
+
+        case("rom_bprime", bprime)
+
+        # Rows C′ and C″
+        def cprimes():
+            def cp(name, files):
+                return fill("rom.finding.cprime", {"<path>": PRD, "<default>": "main",
+                                                   "<path list>": lines.Shown(", ".join(files))})
+            r, env = rworld("cp-switch")
+            other_key(r)
+            r.write("README.md", "readme on the branch\n")
+            r.commit_all("B-2 readme")
+            r.write("README.md", "readme, dirty\n")
+            main_changes(r, "cp-switch-o", {PRD: REFINED})
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "C′", True, None) and got.get("files") == ["README.md"]
+                  and got.get("print") == [cp(PRD, ["README.md"])],
+                  "rom_cprime_switch: a dirty file the switch would not carry: row C′, naming it (%r)" % got)
+            r, env = rworld("cp-pull")
+            other_key(r)
+            main_changes(r, "cp-pull-o", {PRD: REFINED, "README.md": "readme, refined on main\n"})
+            r.write("README.md", "readme, dirty\n")
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "C′", True, None) and got.get("files") == ["README.md"],
+                  "rom_cprime_pull: a dirty file the switch carries and the pull's commits change: row C′ (%r)" % got)
+            r, env = rworld("cp-gated")
+            other_key(r)
+            r.write(PRD, EDITED)
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "C′", True, None) and got.get("files") == [PRD] and got.get("print") == [cp(PRD, [PRD])],
+                  "rom_cprime_gated_edit: the gated file's own edit off the default branch: row C′, naming it (%r)" % got)
+            cdp = fill("rom.finding.cdoubleprime", {"<path>": PRD, "<default-ref>": "origin/main", "<default>": "main"})
+            r, env = rworld("cdp-uncommitted")
+            r.write(PRD, EDITED)
+            got = rom(env, "--prefix", "spec")
+            check(is_row(got, "C″", True, None) and got.get("files") == [PRD] and got.get("print") == [cdp],
+                  "rom_cdoubleprime_uncommitted: on main, an edit not committed: row C″ (%r)" % got)
+            r, env = rworld("cdp-unpushed")
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1 edited, not pushed")
+            got = rom(env, "--prefix", "spec")
+            check(is_row(got, "C″", True, None) and got.get("print") == [cdp],
+                  "rom_cdoubleprime_unpushed: on main, a commit origin does not hold: row C″ (%r)" % got)
+
+        case("rom_cprimes", cprimes)
+
+        # Row C: the offer, by remote; --no-repair; misrooted from any source
+        def c():
+            finding = fill("rom.finding.c", {"<path>": PRD, "<default-ref>": "origin/main"})
+            ended = "2026-01-02T03:04:05Z"
+
+            def c_world(name):
+                r, env = rworld(name)
+                other_key(r)
+                main_changes(r, name + "-o", {PRD: REFINED})
+                return r, env
+
+            r, env = c_world("c-offer")
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec", "--ended", ended)
+            ask = got.get("ask") or {}
+            on = ask.get("on") or {}
+            base = ["python3", me, "--specs", r.path, "require-on-main", "--command", "/specify", "--started", s,
+                    "--path=" + PRD, "--prefix", "spec", "--ended", ended]
+            check(is_row(got, "C", True, None) and got.get("print") == [] and got.get("files") == [PRD]
+                  and got.get("finding") == finding and ask.get("kind") == "repair" and ask.get("print") == [finding]
+                  and ask.get("choices") == ph_choices(False) and ph_choices(False) is not None
+                  and shlex.split((on.get("1") or {}).get("run") or "") == base + ["--repair"]
+                  and shlex.split((on.get("2") or {}).get("run") or "") == base + ["--repair-declined"]
+                  and (on.get("1") or {}).get("timeout_ms") == 600000 and (on.get("2") or {}).get("timeout_ms") == 600000,
+                  "rom_c_offer: row C asks, kind repair, with §3.3's origin array and its two calls (%r)" % got)
+            r2, env2 = rworld("c-offer-none")
+            r2.git("switch", "-q", "-c", "prd/B-2-y")
+            r2.write(PRD, EDITED)
+            r2.commit_all("B-2 changed the PRD")
+            r2.git("remote", "remove", "origin")
+            got2 = rom(env2, "--prefix", "spec")
+            check(is_row(got2, "C", True, None) and (got2.get("ask") or {}).get("choices") == ph_choices(True)
+                  and (got2.get("ask") or {}).get("print") == [fill("rom.finding.c", {
+                      "<path>": PRD, "<default-ref>": "refs/heads/main"})],
+                  "rom_c_offer: with no origin, §3.3's array for a repair that runs no pull (%r)" % got2)
+            got = rom(env, "--started", s, "--prefix", "spec", "--no-repair")
+            check(is_row(got, "C", True, None) and got.get("ask") is None and got.get("print") == [finding],
+                  "rom_c_no_repair: --no-repair: row C, no question (%r)" % got)
+
+            def misrooted(name, first, **kw):
+                return fill("rom.finding.c.misrooted", {"<path>": PRD, "<default-ref>": "origin/main",
+                                                        "<that notice's first line>": first})
+            r, env = c_world("c-misrooted")
+            s = own_seed(env, branch="prd/B-2-y", specs_git="misrooted",
+                         misrooted_notice=["SPECS_PATH_INSIDE_TREE: SPECS_PATH is misplaced", "a second line"])
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "C", True, None) and got.get("ask") is None
+                  and got.get("print") == [misrooted("c", "SPECS_PATH_INSIDE_TREE: SPECS_PATH is misplaced")],
+                  "rom_c_misrooted: the record's flag: no offer, the stop naming the flag and its notice (%r)" % got)
+            r, env = c_world("c-carried")
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec", "--misrooted-stdin",
+                      stdin=b"\nEnvironment changed: started in A, now B\nmore of it\n")
+            check(is_row(got, "C", True, None) and got.get("ask") is None
+                  and got.get("print") == [misrooted("c", "Environment changed: started in A, now B")],
+                  "rom_c_misrooted_carried: --misrooted-stdin, the record clean: no offer, the stop naming the flag "
+                  "and that notice's first line (%r)" % got)
+            r, env = c_world("c-env")
+            s = own_seed(env, branch="prd/B-2-y",
+                         env_line="Environment: SPECS_PATH=/elsewhere (origin none), REPOS_PATH=unset")
+            got = rom(env, "--started", s, "--prefix", "spec")
+            want = misrooted("c", "")
+            head_, tail_ = want.split("()")
+            line = (got.get("print") or [""])[0]
+            check(is_row(got, "C", True, None) and got.get("ask") is None
+                  and line.startswith(head_ + "(Environment changed: started in SPECS_PATH=/elsewhere (origin none)")
+                  and line.endswith(tail_),
+                  "rom_c_env_changed: the SPECS_PATH half of a fresh Environment: line differs from the record's: "
+                  "misrooted, no offer (%r)" % got)
+
+        case("rom_c", c)
+
+        # Rows D, E and F: the plugin-branch scan and the pull-request probe, with a fake gh on PATH
+        def de():
+            def de_world(name):
+                r, env = rworld(name)
+                r.git("switch", "-q", "-c", SPEC)
+                r.write(EPIC, "# Spec\n")
+                r.commit_all("ACME-1-01 spec")
+                r.git("push", "-q", "-u", "origin", SPEC)
+                r.git("switch", "-q", "main")
+                r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
+                return r, env
+
+            def gh_dir(name, body):
+                d = os.path.join(tmp, "rom-gh-" + name)
+                os.makedirs(d)
+                hook(os.path.join(d, "gh"), body)
+                return d
+
+            log = os.path.join(tmp, "rom-gh-d.log")
+            r, env = de_world("d")
+            gh = gh_dir("d", 'printf "%%s\\n" "$GH_PROMPT_DISABLED $*" >> %s\n'
+                             'printf \'[{"number": 7, "url": "https://github.com/acme/specs/pull/7"}]\\n\'\n'
+                        % shlex.quote(log))
+            got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+            finding = fill("rom.finding.d", {"<path>": EPIC, "<branch>": SPEC, "<n>": 7})
+            logged = open(log, encoding="utf-8").read() if os.path.exists(log) else None
+            check(is_row(got, "D", True, None) and got.get("pr") == 7 and got.get("branch") == SPEC
+                  and got.get("print") == [finding]
+                  and logged == "1 pr list -R acme/specs --head %s --state open --json number,url\n" % SPEC,
+                  "rom_d_pr_open: on a plugin branch with a pull request open: row D, pr set, gh asked with -R and "
+                  "GH_PROMPT_DISABLED (%r, %r)" % (got, logged))
+            unchecked = fill("rom.finding.e.unchecked", {"<path>": EPIC, "<branch>": SPEC})
+            nogh = os.path.join(tmp, "rom-nogh")
+            os.makedirs(nogh)
+            os.symlink(git_bin, os.path.join(nogh, "git"))
+            got = rom(dict(env, PATH=nogh), "--prefix", "spec", path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("pr") is None and got.get("print") == [unchecked],
+                  "rom_d_gh_missing: no gh on PATH: row E's wording with §3.5's note (%r)" % got)
+            r, env = de_world("e")
+            gh = gh_dir("e", "printf '[]\\n'\n")
+            got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("branch") == SPEC
+                  and got.get("print") == [fill("rom.finding.e", {"<path>": EPIC, "<branch>": SPEC})],
+                  "rom_e_no_pr: no open pull request: row E (%r)" % got)
+            gh = gh_dir("e-fails", "echo 'gh: not logged in' >&2\nexit 1\n")
+            got = rom(dict(env, PATH=gh + os.pathsep + os.environ["PATH"]), "--prefix", "spec", path=EPIC)
+            check(is_row(got, "E", True, None) and got.get("print") == [unchecked],
+                  "rom_e_gh_fails: gh fails: row E's wording with §3.5's note (%r)" % got)
+            got = rom(env, "--prefix", "spec", path="specifications/PRD-ACME-1-x/EPIC-ACME-1-09-z/specification.md")
+            check(is_row(got, "F", False, "absent") and got.get("print") == [] and got.get("branch") is None,
+                  "rom_f: on no branch this plugin hands off: row F, absent (%r)" % got)
+
+        case("rom_de", de)
+
+        # The degraded states: a read-only mount, offline, a nested tree, a partial clone, a shallow clone
+        def degraded():
+            clause = PT.get("rom.degraded")
+            r, env = rworld("ro")
+            other_key(r)
+            main_changes(r, "ro-o", {PRD: REFINED})
+            s = own_seed(env, branch="prd/B-2-y")
+            git_dir = os.path.join(r.path, ".git")
+            if os.geteuid() == 0:  # root writes a 0555 directory: the mount cannot be shown read-only here
+                got = None
+            else:
+                os.chmod(git_dir, 0o555)
+                try:
+                    got = rom(env, "--started", s, "--prefix", "spec")
+                finally:
+                    os.chmod(git_dir, 0o755)
+            ro = fill("rom.finding.c.read-only", {"<path>": PRD, "<default-ref>": "origin/main"})
+            check(got is None or (is_row(got, "C", True, None) and got.get("ask") is None
+                                  and got.get("print") == [ro, clause] and got.get("degraded") == clause),
+                  "rom_read_only: a read-only mount: row C with no offer, naming the mount, and the degraded clause "
+                  "(%r)" % got)
+            r, env = rworld("offline")
+            s = own_seed(env, offline=True)
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check(is_row(got, "A", False, "pass") and got.get("degraded") == clause and got.get("print") == [clause]
+                  and clause,
+                  "rom_offline: a preflight that could not fetch: the verdict, and the degraded clause (%r)" % got)
+            bare = os.path.join(tmp, "rom-nested.git")
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+            top = new_repo(tmp, "rom-nested")
+            top.write("specs/" + PRD, BODY)
+            top.commit_all("ACME-1 Add the PRD")
+            top.git("remote", "add", "origin", bare)
+            top.git("push", "-q", "-u", "origin", "main")
+            home = os.path.join(tmp, "home-rom-nested")
+            os.makedirs(home)
+            env = {"HOME": home, "CLAUDE_CODE_SESSION_ID": "rom-nested", "SPECS_PATH": os.path.join(top.path, "specs")}
+            got = rom(env, "--prefix", "spec")
+            check(is_row(got, "A", False, "pass"),
+                  "rom_nested_tree: a specs tree inside a larger repository reads <ref>:./<path> from SPECS_PATH: row "
+                  "A (%r)" % got)
+            r, env = rworld("partial")
+            subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            pc = os.path.join(tmp, "rom-partial-pc")
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + r.bare, pc], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            main_changes(r, "partial-o", {PRD: REFINED})
+            subprocess.run(["git", "-C", pc, "fetch", "-q", "origin"], check=True, stderr=subprocess.DEVNULL)
+            oid = Repo(pc).git("rev-parse", "origin/main:" + PRD)
+
+            def lacks():
+                return subprocess.run(["git", "-C", pc, "cat-file", "-e", oid], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")
+                                      ).returncode != 0
+            before = lacks()
+            got = rom(dict(env, SPECS_PATH=pc), "--prefix", "spec")
+            finding = got.get("finding") or ""
+            check(before and lacks() and is_row(got, "G", True, None)
+                  and finding.startswith("git could not read %s here (" % PRD)
+                  and finding.endswith("), so it cannot be checked against main") and got.get("print") == [finding],
+                  "rom_partial_clone: a partial clone lacking origin/main's blob: no fetch made, row G as §3.6 says "
+                  "(%r, lacked %r)" % (got, before))
+            r, env = rworld("shallow")
+            run_branch(r, prd=EDITED)
+            r.git("push", "-q", "-u", "origin", SPEC)
+            r.git("switch", "-q", "main")
+            main_changes(r, "shallow-o", {"README.md": "main moved on\n"})
+            sh = os.path.join(tmp, "rom-shallow-clone")
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-single-branch", "file://" + r.bare, sh],
+                           check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            Repo(sh).git("switch", "-q", SPEC)
+            env_sh = dict(env, SPECS_PATH=sh)
+            s = own_seed(env_sh, branch=SPEC)
+            got = rom(env_sh, "--started", s, "--prefix", "spec")
+            nobase = fill("rom.finding.bprime.no-base", {"<path>": PRD, "<default>": "main", "<branch>": SPEC})
+            check(is_row(got, "B′", True, None) and got.get("print") == [nobase],
+                  "rom_shallow: a shallow clone where merge-base finds no fork point: B′'s no-fork-point finding, as "
+                  "§3.6 says (%r)" % got)
+
+        case("rom_degraded", degraded)
+
+        # rom_hostile_paths: a path holding $(, a backtick, ", ' and a space is one word in every command printed
+        def hostile():
+            H = "specifications/PRD-ACME-1-x/it's $(touch pwned) `touch pwned2` \"q\" x.md"
+            r, env = rworld("hostile")
+            r.write(H, "hostile\n")
+            r.commit_all("ACME-1 a hostile name")
+            r.git("push", "-q", "origin", "main")
+            r.git("switch", "-q", "-c", "work", r.git("rev-list", "--max-parents=0", "HEAD"))
+            r.write(H, "hostile\n")
+            got = rom(env, "--prefix", "spec", path=H)
+            line = (got.get("print") or [""])[0]
+            check(is_row(got, "A", False, "pass") and line == untracked_line(r, H, 0)
+                  and commands(line) == [["rm", "--", r.path + "/" + H], ["git", "-C", r.path, "add", "--", H],
+                                         ["git", "-C", r.path, "commit", "-m", "Add " + H, "--", H]],
+                  "rom_hostile_paths: row A's line single-quotes the path in each command, one word each (%r)" % got)
+            os.remove(os.path.join(r.path, H))
+            r.git("switch", "-q", "-c", "prd/B-2-y", "main")
+            r.write(H, "changed on the branch\n")
+            r.commit_all("B-2 changed it")
+            got = rom(env, "--prefix", "spec", path=H)
+            words = shlex.split(((got.get("ask") or {}).get("on") or {}).get("1", {}).get("run") or "")
+            check(is_row(got, "C", True, None) and "--path=" + H in words
+                  and got.get("finding") == fill("rom.finding.c", {"<path>": H, "<default-ref>": "origin/main"})
+                  and not any(os.path.exists(os.path.join(d, n)) for d in (tmp, r.path, os.getcwd())
+                              for n in ("pwned", "pwned2")),
+                  "rom_hostile_paths: row C's call carries the path as one --path= word, and nothing ran (%r)" % got)
+
+        case("rom_hostile_paths", hostile)
+
+        # The CLI: no session id exits 2; a record of the command and no --started is a usage error
+        def cli_rules():
+            r, env = rworld("nosession")
+            got = rom({k: v for k, v in env.items() if k != "CLAUDE_CODE_SESSION_ID"}, "--prefix", "spec")
+            check(one_not_run_line(got) and got["_err"].strip()
+                  == "specs-git: not run (no session id: run this entry point by hand from its reference)",
+                  "rom_no_session_exit2: with no session id, exit 2 and the by-hand line (%r)" % got)
+            r, env = rworld("nostarted")
+            seed(env, "/create-ard", keys=["ACME-1"])
+            other = rom(env, "--prefix", "spec")
+            seed(env, "/specify", keys=["ACME-1"])
+            got = rom(env, "--prefix", "spec")
+            want = ("specs-git: not run (usage: --started is required where this session holds a record of /specify: "
+                    "pass the started field of the JSON your run's start call printed; a run whose start ran by hand "
+                    "runs this gate by hand, from workflows-core:phase-handoff §3)")
+            check(other.get("_rc") == 0 and one_not_run_line(got) and got["_err"].strip() == want,
+                  "rom_no_started_usage: a record of the command and no --started is a usage error naming the start "
+                  "JSON's started and the by-hand path; another command's record is not (%r, %r)" % (other, got))
+
+        case("rom_cli", cli_rules)
+
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
         anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
@@ -19719,8 +20313,8 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, ask, tail, tail_feedback, tail_followups, tail_cost, tail_resume, tail_end, skill, "
-               "selftest")
+               "replay, start, midrun, ask, rom, tail, tail_feedback, tail_followups, tail_cost, tail_resume, tail_end, "
+               "skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
         # group passes in CI too.
@@ -19800,7 +20394,7 @@ def selftest(groups=None):
               ("state", scenarios_state),
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
-              ("ask", scenarios_ask),
+              ("ask", scenarios_ask), ("rom", scenarios_rom),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

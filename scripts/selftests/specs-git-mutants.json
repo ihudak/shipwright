@@ -1614,5 +1614,37 @@
     "old": "        _before_move(run, \"ask.rerun.replay\", head)  # the replay moves HEAD's branch, and the checkout with it",
     "new": "        pass  # the replay moves HEAD's branch, and the checkout with it",
     "fails": "ask_rerun_replay_before:"
+  },
+  {
+    "id": "rom_rom_b_g1_merged_not_widened",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return None if merged else way",
+    "new": "    return way",
+    "fails": "rom_b_g1_merged_not_widened:"
+  },
+  {
+    "id": "rom_rom_bprime_first",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            tid = \"rom.finding.bprime.first\" if first else \"rom.finding.bprime.last\"",
+    "new": "            tid = \"rom.finding.bprime.last\" if first else \"rom.finding.bprime.first\"",
+    "fails": "rom_bprime_first:"
+  },
+  {
+    "id": "rom_rom_nested_tree",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return \"%s:./%s\" % (ref, path)",
+    "new": "    return \"%s:%s\" % (ref, path)",
+    "fails": "rom_nested_tree:"
+  },
+  {
+    "id": "rom_rom_c_misrooted_carried",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if notice is not None:",
+    "new": "    if False:",
+    "fails": "rom_c_misrooted_carried:"
   }
 ]

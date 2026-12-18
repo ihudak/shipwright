@@ -12,6 +12,11 @@ the reference its id's prefix names in TAIL_SOURCES -- save cost.lower-bound, th
 fenced block, which the call prints as three; tail_pins() finds each one there, and fill() takes an id TAIL_T holds
 where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
+Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
+workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom.); ph_pins()
+finds each one there, and fill() takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside
+the single quotes of a command such a line prints, in B78's form.
+
 A template that is a piece of another line says, in the comment above it, how a renderer puts it in.
 """
 
@@ -491,6 +496,45 @@ TAIL_T = {
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
 
+# The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), each the exact text of one
+# line or finding of that reference, as it writes it (a table cell's \| read as |); ph_pins() finds each one there. A
+# <path> a line shows is written by shown_path; one inside single quotes in a command is written by sq_path, given as
+# its occurrence of <path> in a list, in the template's order (fill), so a path holding $(, a backtick, a quote or a
+# space is one word where the line is pasted.
+PH_T = {
+    # §3.3 row B's pass line, and the line row B prints where the branch is the run's own by G1's ending alone and
+    # <path> holds an uncommitted change on it [M1].
+    "rom.pass.amending": "reading <path> from your in-progress <branch>, which amends the approved version on <default>",
+    "rom.pass.amending-g1": "reading <path> from your in-progress <branch>, which amends the approved version on <default>; <path> holds uncommitted changes this run did not make, which it reads as part of that amendment",
+    # §3.3 row A's untracked-copy line, in B78's two forms: the first alternative where §2.2's *An untracked copy that
+    # holds the default branch's bytes* finds the copy holding <default-ref>'s bytes, the second where git's filters
+    # alone make it identical. <path>: shown twice, then sq_path in every command.
+    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -- '<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- '<path>').",
+    # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
+    # with origin.
+    "rom.degraded": "offline — ancestry checked against the last-fetched ref",
+    # §3.3's finding of each stopping row: what its stop names as found.
+    "rom.finding.i": "HEAD is detached, or on a branch whose name no command may name, so <path> is not checked",
+    "rom.finding.g": "<default-ref> does not exist here, so <path> cannot be checked against <default>",
+    "rom.finding.g.unread": "git could not read <path> here (<git's first line>), so it cannot be checked against <default>",
+    "rom.finding.bprime.no-base": "<path> differs from <default>'s copy, and this clone holds no commit <branch> and <default> share, so whether <default> changed <path> after <branch> was cut cannot be told",
+    "rom.finding.bprime.first": "<path> changed on <default> after <branch> was cut, and <branch> has not changed it",
+    "rom.finding.bprime.last": "<path> changed on <default> after <branch> was cut, and <branch> changed it too, so its copy lacks what <default> changed — commit what <branch> holds uncommitted at <path> first, adding it with add -f where an ignore rule hides it, since git will not merge over any other uncommitted copy and overwrites an ignored one without a word, and where the merge stops on <path> itself, settle it by hand: it is a document both sides changed",
+    "rom.finding.cprime": "<path> differs from <default>'s copy, and the switch to <default>, or the pull after it where origin exists, would not carry these files, or would carry them unsettled: <path list>",
+    "rom.finding.cdoubleprime": "<path> differs from <default-ref>'s copy by a change made here on <default> — not committed, or committed and not pushed — which no switch or pull settles",
+    "rom.finding.c": "<path> here differs from <default-ref>'s copy",
+    "rom.finding.c.misrooted": "<path> here differs from <default-ref>'s copy, and this run carries specs_git: misrooted (<that notice's first line>), so no switch or pull is offered",
+    "rom.finding.c.read-only": "<path> here differs from <default-ref>'s copy, and $SPECS_PATH is mounted read-only here, so no switch or pull is offered",
+    "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
+    "rom.finding.e": "<path> is on branch <branch> and was never handed off",
+    # §3.5: row E's wording plus its note, where the pull-request probe could not answer.
+    "rom.finding.e.unchecked": "<path> is on branch <branch> and was never handed off, as far as this run can tell — whether a pull request is open from <branch> could not be checked",
+    # §3.3's repair offer, by remote: origin's array, then none's, each presented verbatim.
+    "rom.choice.repair": "Switch to <default> and pull --ff-only, then continue (Recommended)",
+    "rom.choice.repair.no-remote": "Switch to <default>, then continue (Recommended)",
+    "rom.choice.cancel": "Cancel",
+}
+
 # A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
 _BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
 
@@ -586,6 +630,26 @@ def shell_path(path):
         else:
             out.append(c)
     return ShellWords("$'" + "".join(out) + "'")
+
+
+def sq_path(path):
+    """A path as B78's form writes it inside single quotes, in a command a line prints for the operator to paste
+    (phase-handoff §3.2): each ' written '\\'' -- the quote closed, an escaped quote, the quote opened again -- so a
+    path holding $(, a backtick, a " or a space is one word that runs nothing. A character that keeps the path from
+    being a printable value is spliced in as a $'…' word, each byte \\xHH, between two single-quoted ones -- '…'$'\\x0a''…'
+    -- so the line never breaks and bash and zsh read back the path itself. An AsIs: the text between the template's
+    own two quotes."""
+    out = []
+    for c in path:
+        if c == "'":
+            out.append("'\\''")
+        elif 0xDC80 <= ord(c) <= 0xDCFF:  # os.fsdecode's stand-in for a byte that is not UTF-8
+            out.append("'$'\\x%02x''" % (ord(c) - 0xDC00))
+        elif _unprintable(c):
+            out.append("'$'%s''" % "".join("\\x%02x" % b for b in c.encode("utf-8", "surrogatepass")))
+        else:
+            out.append(c)
+    return AsIs("".join(out))
 
 
 def shell_paths(paths):
@@ -704,10 +768,10 @@ def _spans(text):
 
 
 def placeholder(tid, start):
-    """The placeholder of T[tid] -- or of TAIL_T[tid] where T holds no <tid> -- that is <start>, or the one placeholder
-    it begins — any key fill() takes for that template, an alternation's whole text and the placeholders inside its
-    alternatives included. ValueError where none, or more than one, matches."""
-    spans = _spans(T[tid] if tid in T else TAIL_T[tid])
+    """The placeholder of T[tid] -- or of TAIL_T[tid], else PH_T[tid], where T holds no <tid> -- that is <start>, or the
+    one placeholder it begins — any key fill() takes for that template, an alternation's whole text and the
+    placeholders inside its alternatives included. ValueError where none, or more than one, matches."""
+    spans = _spans(T[tid] if tid in T else TAIL_T[tid] if tid in TAIL_T else PH_T[tid])
     if start in spans:
         return start
     found = sorted({s for s in spans if s.startswith(start)})
@@ -769,7 +833,7 @@ def _render(t, values, used, root):
 
 
 def fill(template_or_id, values):
-    """Render a template (or the one T, else TAIL_T, names by that id) with <values>, keyed by placeholder as the
+    """Render a template (or the one T, else TAIL_T, else PH_T, names by that id) with <values>, keyed by placeholder as the
     template writes it ("<branch>"). In order: (<N> files) by count_files; a list marker — "[, …]", "<P>[, <P>…]", or
     ", …" straight after <P> — dropped, <P> taking its whole list joined by ", "; an optional segment, any balanced […]
     not opening "[SEC#", kept without its brackets where every placeholder in it has a value that is not None and
@@ -783,7 +847,7 @@ def fill(template_or_id, values):
     and an alternation given anything but an int naming one of its alternatives, raises ValueError naming it, so no
     placeholder reaches a user; so does a TAIL_T id whose template holds a bare N, which fill_count() renders. A
     template holding a repeated clause ("; …") is never filled whole: left_behind() renders addressing §3's."""
-    t = T.get(template_or_id, TAIL_T.get(template_or_id, template_or_id))
+    t = T.get(template_or_id, TAIL_T.get(template_or_id, PH_T.get(template_or_id, template_or_id)))
     if template_or_id not in T and template_or_id in TAIL_T and _BARE_N.search(t):
         raise ValueError("fill: %s's count is a bare N; render it with fill_count" % template_or_id)
     if "; …" in t:
@@ -905,4 +969,21 @@ def tail_pins(texts):
             failures.append("%s: no prefix of TAIL_SOURCES begins this id" % tid)
         elif _collapse(text) not in sources.get(name, ""):
             failures.append("%s: not found in %s" % (tid, name))
+    return failures
+
+
+def ph_pins(ph):
+    """One failure per PH_T template workflows-core:phase-handoff, <ph>'s text, does not hold, each compared
+    whitespace-collapsed on both sides, as pins() compares T's, a table cell's \\| read as |. A template whose id T or
+    TAIL_T holds too fails, since fill() takes theirs, and so does one whose id opens with none of the gates' prefixes
+    (rom., bc., loc.)."""
+    failures = []
+    source = _collapse(ph.replace("\\|", "|"))
+    for tid, text in PH_T.items():
+        if tid in T or tid in TAIL_T:
+            failures.append("%s: T or TAIL_T holds this id too, and fill() takes theirs" % tid)
+        elif not tid.startswith(("rom.", "bc.", "loc.")):
+            failures.append("%s: no gate's prefix begins this id" % tid)
+        elif _collapse(text) not in source:
+            failures.append("%s: not found in phase-handoff.md" % tid)
     return failures

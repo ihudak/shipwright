@@ -26,6 +26,8 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                [--misrooted-stdin] [--session-branch-created <sha7>] [--declined <p>]... [--declined-from <file>]...
                [--resume] [--started <stamp>]
                [--superseded] [--profile full|no-resume|refusal|none]
+  specs-git.py --specs "<value>" require-on-main --command /<name> [--started <stamp>] --path=<p> [--prefix <pfx>]...
+               [--own-branch <b>] [--no-repair] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -70,9 +72,12 @@ next call. In session-branch mode (specs-repo-git §8) start and end run session
 in process: start wraps each move of the checkout in lift and put-back and ends the preflight with put-back, end
 commits on the session branch and pushes it, and neither hands out a replay. A start's --ended stamps answer its
 question: a first start's, asked before it saves anything, and a --rerun's, asked before each move of the checkout it
-makes where another run of the session is open on HEAD's branch (specs-repo-git §3.5). The sibling modules (state,
-lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
-primitives above: specs_git_handoff.py only where a start --rerun reaches a move of the checkout.
+makes where another run of the session is open on HEAD's branch (specs-repo-git §3.5). require-on-main is
+phase-handoff §3's gate on one gated path, read for the run whose record --started names (specs_git_handoff.py): the
+row of §3.3 that holds, with what it prints and, on row C, the repair's question, which it asks no one. The sibling
+modules (state, lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them
+still runs the primitives above: specs_git_handoff.py only for require-on-main and where a start --rerun reaches a
+move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -123,11 +128,11 @@ a directory there, it writes and prints nothing, and where SPECS_PATH is unset o
 is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
-where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end and tail
-take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but start, end, replay,
-land and tail writes the working tree, the index or a ref -- tail only files, through the tail module's _write_entry --
-save handoff-stage, which writes the index (update-index over the declared paths), and handoff-commit, which commits
-them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
+where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail and
+require-on-main take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but
+start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files, through the tail
+module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared paths), and
+handoff-commit, which commits them on HEAD's branch and restores the index. Output is one JSON object on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before it saves its record, its first write; after it, a failure is exit 0
@@ -143,7 +148,8 @@ exit 0 with error set, --retry-held printing beside it what it had done; where a
 keeps its journal entry for end --resume or the next preflight's held stage, which finish it only where its move is
 verified. snapshot exits 2 only before it prints. tail exits 2 only before its first write: on a usage error, an
 input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
-it, a failure is exit 0 with error set.
+it, a failure is exit 0 with error set. require-on-main writes nothing: it exits 2 on a usage error and where no
+session id is set, and otherwise 0, its row in its JSON.
 """
 
 import argparse
@@ -6099,13 +6105,66 @@ def _handoff_host():
     """What specs_git_handoff.py's functions take as host, as _tail_host() is the tail's, so that the module imports
     nothing from this script and a test can pass a fake: the state and lines modules; open_runs_of, end_protection and
     ask_runs, §3.5's open-run test, its answer and its question's runs; open_run (_open_run); head_branch
-    (_head_branch), branch_key, branch_merged and owner_repo_of; env_line and redact_text; sb, session-branch.py; and
+    (_head_branch), branch_key, branch_merged and owner_repo_of; gate, §3.1's, and resolve_default, §3.2's; env_line,
+    specs_half (_specs_half) and env_values (_values), the Environment: line, the half two compare by and the values
+    env.changed names, as end reads them; redact_text and first_line (_first_line); run_capped (_run_capped), a call
+    capped by bounded.py; script, this script's path, which a call a gate hands out names; sb, session-branch.py; and
     not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
-                                 branch_merged=branch_merged, owner_repo_of=owner_repo_of, env_line=env_line,
-                                 redact_text=redact_text, sb=sb, not_run=NotRun)
+                                 branch_merged=branch_merged, owner_repo_of=owner_repo_of, gate=gate,
+                                 resolve_default=resolve_default, env_line=env_line, specs_half=_specs_half,
+                                 env_values=_values, redact_text=redact_text, first_line=_first_line,
+                                 run_capped=_run_capped, script=SG_SCRIPT, sb=sb, not_run=NotRun)
+
+
+def _run_capped(seconds, argv, env):
+    """<argv> run by bounded.py, capped at <seconds> as workflows-core:bounded-run caps a call, with <env> added to the
+    environment, its output captured: a CompletedProcess, 124 where the cap ended it, 127 where its program is not
+    found."""
+    return subprocess.run([sys.executable, os.path.join(HERE, "bounded.py"), str(seconds), *argv],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          env=dict(os.environ, **env))
+
+
+def require_on_main_cli(a):
+    """The require-on-main subcommand (phase-handoff §3): its flags checked, then specs_git_handoff.require_on_main,
+    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath). Before anything is read, each
+    is a usage error: a --command outside /<name>; a --path= not given once, empty, absolute, or leaving SPECS_PATH;
+    a --prefix outside specs-repo-git §2.2's eleven; an --own-branch outside §3.2's safe class; a --started or --ended
+    that is no started stamp; and a call with no --started where the session holds a record of --command, so a run
+    that lost its stamp never reads its own record as no one's. With no session id it does not run (exit 2): row B
+    and the open-run test need the run's record, so the run follows the reference by hand. --misrooted-stdin: the
+    notice that set misrooted outside the script, read from stdin and redacted whole, as end reads it."""
+    state = _load_module("specs_git_state")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    norm = posixpath.normpath(a.path[0]) if len(a.path) == 1 and a.path[0] else ""
+    if not norm or norm.startswith("/") or norm == ".." or norm.startswith("../") or "\0" in a.path[0]:
+        raise NotRun("usage: require-on-main takes one --path=<path>, relative to SPECS_PATH and inside it")
+    for prefix in a.prefix:
+        if prefix not in PREFIXES:
+            raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
+    if a.own_branch is not None and not branch_key(a.own_branch, [])["plugin_branch"]:
+        raise NotRun("usage: --own-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
+    for stamp in ([a.started] if a.started is not None else []) + a.ended:
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: run this entry point by hand from its reference")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand runs this gate by hand, "
+                     "from workflows-core:phase-handoff §3" % a.command)
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return _load_module("specs_git_handoff").require_on_main(
+        _handoff_host(), a.specs, a.command, norm, a.prefix, a.started, a.own_branch, a.no_repair, notice, a.ended)
 
 
 def tail_cli(a):
@@ -6223,6 +6282,15 @@ def main():
     p.add_argument("--retry-held", action="store_true")
     p.add_argument("--drop-held")
     sub.add_parser("snapshot")
+    p = sub.add_parser("require-on-main")
+    p.add_argument("--command", required=True)
+    p.add_argument("--started")
+    p.add_argument("--path", action="append", default=[])
+    p.add_argument("--prefix", action="append", default=[])
+    p.add_argument("--own-branch")
+    p.add_argument("--no-repair", action="store_true")
+    p.add_argument("--misrooted-stdin", action="store_true")
+    p.add_argument("--ended", action="append", default=[])
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)
@@ -6276,6 +6344,11 @@ def main():
                                  a.session_branch_created, declined_paths, a.resume, a.started,
                                  a.superseded, unread, a.profile), indent=2,
                              ensure_ascii=False))
+            return 0
+        if a.cmd == "require-on-main":  # the --specs exception, as start's: SPECS_PATH as set, row H where no repository
+            if a.specs is None:
+                raise NotRun("usage: require-on-main needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(require_on_main_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:
