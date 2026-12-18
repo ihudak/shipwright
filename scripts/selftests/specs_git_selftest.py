@@ -14930,15 +14930,19 @@ def selftest(groups=None):
             last = following(answered, w["env"]) if move == "replay" else answered
             fb_rec = record(w["env"], "/feedback") or {}
             own_after = record(w["env"], "/document") or {}
+            # each stamp once, oldest first, as _earlier_stamps keeps them: stamps are whole seconds, so an asking
+            # re-run that started in its first start's second holds that start's stamp, and the record lists it once
+            earlier = list(dict.fromkeys([w["first"], got.get("started")]))
             check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
                   and hands_out and last.get("error") is None
                   and moved(w, move, before) and fb_rec.get("protects") is False
                   and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document"
                   and own_after.get("started") == answered.get("started")
-                  and own_after.get("started_before") == [w["first"], got.get("started")]
+                  and own_after.get("started_before") == earlier
                   and (own_after.get("parked"), own_after.get("protects")) == (False, True),
                   "ask_rerun_finished: %s: the answer call makes the move, and /feedback's record reads protects: false "
-                  "(%r, %r)" % (move, answered, fb_rec))
+                  "(%r, %r; the run's started_before %r, want %r)" % (move, answered, fb_rec,
+                                                                      own_after.get("started_before"), earlier))
 
         for w10_move in ("switch-back", "catch-up", "merged-leave", "replay", "b2", "b4"):
             for w10_order in ("before", "after"):
