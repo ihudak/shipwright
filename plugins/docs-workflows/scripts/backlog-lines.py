@@ -11658,6 +11658,35 @@ def case_top_return_filtered(tmp):
             _true("`backlog-run.md` \u00a75 step 6" in fh.read(), "%s runs the filter by its section" % path)
 
 
+def case_top_return_filter_dir_pinned(tmp):
+    """The re-review's NIT D: each command's paragraph that runs backlog-run.md section 5 step 6's filter on a return
+    from <top>, read from the command's own bytes as the stop-line cases read theirs, names as the filter's directory
+    the run's scratch directory (backlog-run.md section 9), which no agent is handed: docs-verify.md and
+    docs-capture.md by those words, docs-write.md as <scratch>/<unit id> under it; and docs-capture.md says it is
+    never <walk dir>, whose handoffs the composer and the screenshot reader are handed. A paragraph that reverts to
+    <walk dir>, or to any directory an agent reads, fails here."""
+    scratch = "the run's scratch directory (`backlog-run.md` \u00a79)"
+    for path, opens in ((DV_PATH, scratch), (DC_PATH, scratch),
+                        (DW_PATH, "`<scratch>/<unit id>` \u2014 `<scratch>` " + scratch)):
+        name = os.path.basename(path)
+        with open(path, encoding="utf-8") as fh:
+            paras = [ln for ln in fh.read().split("\n")
+                     if ln.strip().startswith("**A return from a clone that is `<top>`**")]
+        _eq(len(paras), 1, "%s runs the filter on <top>'s return in one paragraph" % name)
+        para = paras[0]
+        _true("`backlog-run.md` \u00a75 step 6" in para, "%s: that paragraph runs section 5 step 6" % name)
+        _eq(para.count("its directory "), 1, "%s names the filter's directory once" % name)
+        at = para.index("its directory ") + len("its directory ")
+        _true(para.startswith(opens, at), "%s: the filter's directory is the run's scratch directory" % name)
+        clause = para[at:para.index(" and `<k>` counting", at)]
+        _true("<walk dir>" not in clause.replace("never `<walk dir>`", ""),
+              "%s: the filter's directory is never <walk dir>" % name)
+    with open(DC_PATH, encoding="utf-8") as fh:
+        dc = fh.read()
+    _true("never `<walk dir>`, whose handoffs the composer and the screenshot reader are handed" in dc,
+          "docs-capture.md says why the filter's directory is never <walk dir>")
+
+
 def case_export_out_refused(tmp):
     """--out existing, a link, a dangling link or under a linked parent; --manifest existing, under a linked parent or
     --out itself, however spelled: exit 2 each, nothing run or written. --manifest planted as a link while the export
@@ -21366,6 +21395,7 @@ CASES = (case_bf_sample_in_shape, case_crlf_ok, case_quoted_scalars_in, case_blo
          case_export_whole_tree, case_export_links_not_followed, case_export_submodule_skipped,
          case_export_name_out_of_class, case_export_ignore_files_renamed, case_export_large_file_skipped,
          case_export_over_cap, case_export_commit_absent, case_export_paths_at_ref, case_export_path_states, case_export_omit, case_top_return_filtered,
+         case_top_return_filter_dir_pinned,
          case_export_out_refused, case_export_bare_repo_refused, case_export_bad_args, case_export_no_filter_run,
          case_export_timeout, case_export_name_collision, case_export_renamed_in_any_case,
          case_export_parent_ignore_files, case_export_blob_absent,
