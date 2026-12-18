@@ -1798,5 +1798,37 @@
     "old": "    if getattr(ctx, \"diverged\", False):",
     "new": "    if False:",
     "fails": "rr_default_diverged:"
+  },
+  {
+    "id": "bcheck_bc_behind_midrun_after",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    runs = _others_open(ctx)  # §6.1's mid-run read, the call's own open-run test: it writes nothing",
+    "new": "    runs = [x for x in _others_open(ctx) if (x[1].get(\"started\") or \"\") < (ctx.started or \"\")]",
+    "fails": "bc_behind_midrun_after:"
+  },
+  {
+    "id": "bcheck_bc_ignored_stop",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    words, first = _bc_warn(ctx, changed)",
+    "new": "    words, first = \"\", []",
+    "fails": "bc_ignored_stop:"
+  },
+  {
+    "id": "bcheck_bc_switch_other_open_after",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ask = others_open(host, ctx.top, host.state.session_id(), started, ctx.ended, move)[0]",
+    "new": "        ask = others_open(host, ctx.top, host.state.session_id(), started, ctx.ended, move)[0] if (ctx.rec or {}).get(\"midrun\") else None",
+    "fails": "bc_switch_other_open_after:"
+  },
+  {
+    "id": "bcheck_bc_behind_not_builds_sibling",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    named = any(rest == ks or (rest.startswith(ks + \"-\") and rest[len(ks) + 1:].isdigit()) for ks in names)",
+    "new": "    named = True",
+    "fails": "bc_behind_not_builds_sibling:"
   }
 ]

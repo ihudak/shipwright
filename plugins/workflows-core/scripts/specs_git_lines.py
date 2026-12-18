@@ -649,6 +649,39 @@ PH_T = {
     "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
     "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
     "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
+    # phase-handoff §6's branch-check (specs_git_handoff.branch_check, branch_switch). A stop is bc.stop, <the stop>
+    # its finding, " — ", the form's words and, after a space, rom.stop.rerun; a §6.1 form that names a merge is
+    # *Row B′'s remedy*'s (rom.stop.bprime.*, its read-only opening rom.stop.read-only), and one that names a switch is
+    # bc.nobuild's. <the switch> is rom.stop.switch or rom.stop.switch.make, rendered.
+    "bc.stop": "Branch check: stopped — <the stop>",
+    "bc.finding": "<n> path(s) under <root> changed on <default> after <branch> was cut: <path list>[ and <m> more]",
+    # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
+    "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
+    # §6.1's second bullet: its opening, then its plain, lift, misrooted and read-only forms.
+    "bc.nobuild": "this run builds nothing on <branch>:",
+    "bc.nobuild.switch": "switch to <default> ('<the switch>'); the re-run's preflight brings <default> up to date, and its handoff cuts this run's own branch from it.",
+    "bc.nobuild.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, then switch to <default> ('<the switch>'); the re-run puts them back.",
+    "bc.nobuild.misrooted": "this run carries specs_git: misrooted, so no switch is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "bc.nobuild.read-only": "$SPECS_PATH is mounted read-only here, so no switch can run in it:",
+    "bc.nobuild.read-only.switch": "switch the repository it shows to <default> where it can be written ('<the switch>').",
+    # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
+    # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
+    "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git overwrites without a word where a merge or a switch writes it, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
+    # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
+    "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
+    "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
+    "bc.offline": "Branch check: origin could not be fetched at this run's start, so <branch> may already be merged there — check its pull request before you switch to it.",
+    "bc.reuse.stop": "Branch check: stopped — <branch> holds open work under <root>, which this run's handoff would switch onto: merge its pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run.",
+    # §6.2's *Switch*, the --switch call: <the move> in ask.wait; its lines, and its stops' words after bc.stop's lead.
+    "bc.switch.move": "the switch to <branch>",
+    "bc.already": "Branch check: <branch> is checked out already, so nothing was switched",
+    "bc.switch.ignored": "the switch to <branch> would overwrite without a word a copy an ignore rule hides here, so nothing was switched:",
+    "bc.refused": "git would not switch to <branch> (<git's first line>), and nothing was moved or removed<: commit or remove what git names yourself, then re-run | ; re-run once the cause is fixed>.",
+    "bc.switch.skipped": "the switch to <branch> was skipped (<the lift's line>), and nothing was moved or removed; re-run once the cause is fixed.",
+    "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
+    "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
+    "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then

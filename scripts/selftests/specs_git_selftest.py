@@ -2641,6 +2641,13 @@ def selftest(groups=None):
         check(not missing and all("\n" not in t for t in ph_t.values()),
               "l_ph_ids: every require-on-main line the interface names is a PH_T template, each one line (missing %r)"
               % missing)
+        bc_ids = ["bc." + i for i in (
+            "stop", "finding", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
+            "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
+            "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
+            "switch.skipped", "session-not-run", "switched", "unread")]
+        missing = [i for i in bc_ids if i not in ph_t]
+        check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
 
         # l_ids
         ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default"]
@@ -17625,6 +17632,862 @@ def selftest(groups=None):
         case("rr_retest_unread", retest_unread)
 
 
+    def scenarios_bcheck(tmp):
+        """phase-handoff §6's branch-check as `specs-git.py branch-check` runs it (specs_git_handoff.branch_check and
+        branch_switch, Task 9): §6's gate, a detached HEAD passing silently; §6.1 per root -- its paths less the session
+        files, the name test and the stack test (another prefix's branch of the run's chain, with or without rule 4's
+        suffix, that changed a file of the chain, an off-chain unit's folder excluded), a sibling's branch and a
+        sibling kept through a shared key building nothing -- and its stop in the form the state selects: plain, lift,
+        misrooted (from the record or carried on stdin), read-only, or, where another run of the session is open on
+        HEAD's branch, started before the run or after it, the mid-run form, a read that writes nothing; D15's line for
+        each ignored copy the merge or the switch would meet, its commands first in remedy; every stop ending with the
+        re-run clause, apart in rerun. §6.2: the reuse question, kind reuse, its array as B78 words it, the offline
+        line above it, its first option's --switch call and its second's Stop line; none under --reuse-later,
+        misrooted or on a read-only mount, nor where rule 1's ls-remote says the host deleted the branch. The --switch
+        call: the moving question first (kind moving, the wait line naming the switch to <branch>), its answer ending
+        the open run's protection; D15's read over the paths the switch writes; switch, or switch --no-track -c where
+        only origin's ref exists; git's refusal in B78's words, each copy holding the default branch's bytes named;
+        a switch onto HEAD's own branch no move. PASTE-QUOTING (B78's form, R-V) on every stop form that names a path:
+        a path holding $(, a backtick, ", ' and a space one word under shlex, "$SPECS_PATH" double-quoted, and, on a
+        path holding *, ? and [ too, each line that changes the tree or the index run in a copy beside a sibling the
+        name matches as a pattern, touching that file alone. Every expected line is rendered from the pins (PH_T) by
+        this group's own renderer, never by the code under test."""
+        state, lines = _flow()
+        PT = getattr(lines, "PH_T", {})
+        D = "specifications/PRD-ACME-1-x"
+        E1 = D + "/EPIC-ACME-1-01-y"
+        E2 = D + "/EPIC-ACME-1-02-z"
+        OWN = "spec/ACME-1-x"
+        W = "<writable path>"
+        S_BRANCH = "session/ab"
+        SB_SCRIPT = os.path.join(HERE, "session-branch.py")
+        HOSTILE = "it's $(touch pwned) `touch pwned2` \"q\" x.md"
+        GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
+        SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
+        FIELDS_OUT = {"stopped", "finding", "switched", "remedy", "rerun", "print", "ask"}
+        root_user = os.geteuid() == 0  # root writes a 0555 directory: no mount can be shown read-only here
+        with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+            srg = fh.read()
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def say(name, result):
+            ok, why = result
+            check(ok, "%s (%s)" % (name, why))
+
+        def fenced(text, opening, holding):
+            """The JSON array of the first `choices: [` line of <text> after <opening> that holds <holding>."""
+            try:
+                part = text[text.index(opening):]
+            except ValueError:
+                return None
+            for line in part.split("\n"):
+                line = line.strip()
+                if line.startswith("choices: [") and holding in line:
+                    return json.loads(line[len("choices: "):])
+            return None
+
+        MOVING = fenced(srg, "\n### 3.5 ", "move nothing and wait")
+        REUSE = fenced(ph, "\n### 6.2 ", "Switch to <branch>")
+
+        def sq(p):
+            return p.replace("'", "'\\''")
+
+        def ren(tid, v):
+            """PH_T[tid] as a stop prints it, rendered here: "$SPECS_PATH" as v's <SPECS_PATH>, double-quoted; a <path>
+            right after a ' (or './, ':(literal), ':(literal)./) single-quoted by sq, any other as it stands."""
+            if tid not in PT:
+                return "<no template %s>" % tid
+            t = PT[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
+            vals = dict(v)
+            if "<path>" in t and vals.get("<path>") is not None:
+                p = vals["<path>"]
+                pre = [next((q[1:] for q in ("':(literal)./", "':(literal)", "'./", "'") if t[:m.start()].endswith(q)),
+                            None) for m in re.finditer(re.escape("<path>"), t)]
+                vals["<path>"] = [lines.Shown(p) if q is None else lines.AsIs(sq(p)) for q in pre]
+            return lines.fill(t, vals)
+
+        def V(r, branch, **more):
+            v = {"<default>": "main", "<default-ref>": "origin/main", "<branch>": branch, "<command>": "/specify",
+                 "<SPECS_PATH>": r.path}
+            v.update(more)
+            return v
+
+        def finding(v, root, paths):
+            return lines.fill(PT.get("bc.finding", "<no template>"), dict(v, **{
+                "<n>": len(paths), "<root>": lines.Shown(root), "<path list>": lines.Shown(", ".join(paths[:10])),
+                "<m>": len(paths) - 10 if len(paths) > 10 else None}))
+
+        def merge_form(v, lift=False, read_only=False):
+            """(words, commands) of *Row B′'s remedy* in a branch-check stop: plain, lift or read-only."""
+            if read_only:
+                return (ren("rom.stop.read-only", v) + " " + ren("rom.stop.bprime.plain", v),
+                        [ren("rom.stop.merge", v), ren("rom.stop.push-merge", v)])
+            if lift:
+                lv = dict(v, **{"<script>": SB_SCRIPT, "<session branch>": S_BRANCH})
+                return (ren("rom.stop.bprime.lift", lv),
+                        [ren("rom.stop.lift", lv), ren("rom.stop.merge", v), ren("rom.stop.push-merge", v)])
+            return ren("rom.stop.bprime.plain", v), [ren("rom.stop.merge", v), ren("rom.stop.push-merge", v)]
+
+        def switch_form(v, lift=False, read_only=False):
+            """(opening, body, commands) of §6.1's second bullet: plain, lift or read-only; the switch as it stands."""
+            sw = ren("rom.stop.switch", v)
+            sv = dict(v, **{"<the switch>": lines.AsIs(sw)})
+            if read_only:
+                return (ren("bc.nobuild.read-only", v) + " ", ren("bc.nobuild.read-only.switch", sv), [sw])
+            if lift:
+                lv = dict(sv, **{"<script>": SB_SCRIPT, "<session branch>": S_BRANCH})
+                return ren("bc.nobuild", v) + " ", ren("bc.nobuild.lift", lv), [ren("rom.stop.lift", lv), sw]
+            return ren("bc.nobuild", v) + " ", ren("bc.nobuild.switch", sv), [sw]
+
+        def warned(v, copies):
+            """(words, commands) for the ignored copies [(path, rule)]: each one's line, joined by "; ", then "; then "."""
+            words = "; ".join(ren("bc.ignored", dict(v, **{"<path>": p, "<rule>": lines.Shown(rule)}))
+                              for p, rule in copies)
+            cmds = [c for p, _ in copies for c in (ren("rom.ignored.add", dict(v, **{"<path>": p})),
+                                                     ren("rom.ignored.commit", dict(v, **{"<path>": p})))]
+            return words, cmds
+
+        def bc_ok(got, texts, remedy, v, lead=(), switched=None, rerun=True):
+            """(ok, why): a branch-check JSON that stopped with the stops <texts> (each ending with the re-run clause
+            where <rerun>), printed under <lead>, remedy <remedy>, no ask."""
+            clause = ren("rom.stop.rerun", v)
+            want = list(lead) + [lines.fill(PT.get("bc.stop", "<the stop>"), {"<the stop>": lines.AsIs(t)})
+                                 for t in texts]
+            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                  and got.get("stopped") is True and got.get("finding") == "\n".join(texts)
+                  and got.get("print") == want and got.get("remedy") == remedy and got.get("ask") is None
+                  and got.get("rerun") == (clause if rerun else None) and got.get("switched") == switched)
+            if ok:
+                return True, ""
+            gp = got.get("print") or []
+            k = next((i for i in range(max(len(want), len(gp))) if i >= len(want) or i >= len(gp) or want[i] != gp[i]),
+                     None)
+            return False, "first print line apart %r: got %r, want %r; remedy %r, want %r; rerun %r; err %r" % (
+                k, gp[k] if k is not None and k < len(gp) else None, want[k] if k is not None and k < len(want) else None,
+                got.get("remedy"), remedy, got.get("rerun"), got.get("_err", "")[-300:])
+
+        def stop(v, f, words):
+            return f + " — " + words + " " + ren("rom.stop.rerun", v)
+
+        def passed(got, lead=(), switched=None):
+            return (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                    and got.get("stopped") is False and got.get("finding") is None and got.get("print") == list(lead)
+                    and got.get("remedy") == [] and got.get("rerun") is None and got.get("ask") is None
+                    and got.get("switched") == switched)
+
+        def bworld(name, epics=False):
+            """world, and, with <epics>, the two Epics' epic.md committed on main beside the PRD and pushed."""
+            r, env = world(tmp, "bc-" + name)
+            if epics:
+                r.write(E1 + "/epic.md", "---\nkind: epic\nkey: ACME-1-01\n---\n")
+                r.write(E2 + "/epic.md", "---\nkind: epic\nkey: ACME-1-02\n---\n")
+                r.commit_all("ACME-1 the Epics")
+                r.git("push", "-q", "origin", "main")
+            return r, env
+
+        def main_changes(r, name, files):
+            """<files> committed on origin's main from another clone, and fetched here: main moves on, HEAD stays."""
+            o = clone(r, "bc-" + name)
+            for p, body in files.items():
+                o.write(p, body)
+            o.commit_all("ACME-1 changed on main")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")
+
+        def branch_at(r, name, files, base="main", local=True):
+            """<name> cut from origin's <base> in another clone, <files> committed on it and pushed; here fetched, and
+            made a local branch where <local> -- with no checkout, so HEAD's reflog shows no move."""
+            o = clone(r, "bc-br-" + name.replace("/", "-") + "-" + os.path.basename(r.path))
+            o.git("switch", "-q", "-c", name, "origin/" + base)
+            for p, body in files.items():
+                o.write(p, body)
+            o.commit_all("%s work" % name)
+            o.git("push", "-q", "-u", "origin", name)
+            r.git("fetch", "-q", "origin")
+            if local:
+                r.git("branch", "-q", "--no-track", name, "origin/" + name)
+
+        def on_branch(r, name, files):
+            r.git("switch", "-q", "-c", name)
+            for p, body in files.items():
+                r.write(p, body)
+            r.commit_all("%s work" % name)
+            r.git("push", "-q", "-u", "origin", name)
+
+        def stamp(env, command="/specify"):
+            return (record(env, command) or {}).get("started")
+
+        def own(env, **fields):
+            seed(env, "/specify", keys=["ACME-1"], **fields)
+            return stamp(env)
+
+        def backdate(env, command, seconds):
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                rec = state.load(session, command)
+                rec["started"] = time.strftime(state.STAMP, time.gmtime(time.time() - seconds))
+                state.save(session, command, rec)
+            return rec["started"]
+
+        def session_files(env):
+            with in_env(env):
+                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
+            out = {}
+            for n in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+                with open(os.path.join(d, n), "rb") as fh:
+                    out[n] = fh.read()
+            return out
+
+        def hide(r, pattern):
+            exclude = os.path.join(r.path, ".git", "info", "exclude")
+            with open(exclude, "a", encoding="utf-8") as fh:
+                fh.write(pattern + "\n")
+            with open(exclude, encoding="utf-8") as fh:
+                n = len(fh.read().splitlines())
+            return ".git/info/exclude:%d:%s" % (n, pattern)
+
+        def read_only(r, call):
+            if root_user:
+                return None
+            git_dir = os.path.join(r.path, ".git")
+            os.chmod(git_dir, 0o555)
+            try:
+                return call()
+            finally:
+                os.chmod(git_dir, 0o755)
+
+        def bc(env, *args, folders=(D,), command="/specify", stdin=None):
+            return cli("--specs", env["SPECS_PATH"], "branch-check", "--command", command,
+                       *["--folder=" + f for f in folders], *args, env=env, stdin=stdin)
+
+        def on(got, k):
+            return (((got.get("ask") or {}).get("on") or {}).get(k) or {}).get("run") or "false"
+
+        def standing(r):
+            return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
+                    r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"))
+
+        def ran():
+            return [n for d in (tmp, os.getcwd()) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
+
+        def pasted(cmds, path, specs):
+            """PASTE-QUOTING: every command of <cmds> splits as a shell splits it, at least one names <path>, each
+            naming it holds it as one word -- the path, <specs>/<path>, or :(literal)<path> after git's -- -- and each
+            git -C names <specs> double-quoted; nothing ran. (ok, why)."""
+            head, tail = path.split("'")[0], path.rsplit(" ", 1)[-1]
+            if not any(head in c and tail in c for c in cmds):
+                return False, "no command names the path: %r" % cmds
+            for c in cmds:
+                try:
+                    words = shlex.split(c)
+                except ValueError as e:
+                    return False, "%r does not split: %s" % (c, e)
+                forms = (path, specs + "/" + path, ":(literal)" + path)
+                if head in c and tail in c and not any(w in forms for w in words):
+                    return False, "%r: the path is not one word (%r)" % (c, words)
+                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words else []
+                if any(path in w and not w.startswith(":(literal)") for w in after):
+                    return False, "%r: a pathspec without :(literal) (%r)" % (c, after)
+                if " -C " in c and '-C "%s" ' % specs not in c:
+                    return False, "%r: the specs path is not double-quoted" % c
+            return not ran(), "ran: %r" % ran()
+
+        def touched(path, rel):
+            full = os.path.join(path, rel)
+            body = open(full, "rb").read() if os.path.lexists(full) else None
+            idx = subprocess.run(["git", "-C", path, "ls-files", "-s", "--", ":(literal)" + rel],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+            head = subprocess.run(["git", "-C", path, "rev-parse", "-q", "--verify", "HEAD:" + rel],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+            return body, idx, head
+
+        def alone(r, name, cmds, named, siblings):
+            """<cmds> run in order with bash in a copy of <r>'s checkout, their "<path>" the copy's: (ok, why) -- each
+            exits 0, every file of <named> changes, no file of <siblings> does, and nothing ran."""
+            dst = os.path.join(tmp, "bc-copy-" + name)
+            shutil.copytree(r.path, dst, symlinks=True)
+            before = {p: touched(dst, p) for p in list(named) + list(siblings)}
+            for c in cmds:
+                line = c.replace('"%s"' % r.path, '"%s"' % dst)
+                done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                if done.returncode != 0:
+                    return False, "%r exited %d: %s" % (line[-160:], done.returncode,
+                                                        done.stderr.decode("utf-8", "replace")[-200:])
+            still = [p for p in named if touched(dst, p) == before[p]]
+            moved = [p for p in siblings if touched(dst, p) != before[p]]
+            return not (still or moved or ran()), "named left as they were %r; siblings changed %r; ran %r" % (
+                still, moved, ran())
+
+        NEW_EPIC = E1 + "/specification.md"
+
+        def name_world(name, **fields):
+            """HEAD on spec/ACME-1-x, the run's own branch by the name test, with a commit of its own; origin's main
+            adds an Epic's specification under the root after it was cut. (r, env, started, v, finding)."""
+            r, env = bworld(name)
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, name + "-o", {NEW_EPIC: "a specification\n"})
+            s = own(env, branch=OWN, **fields)
+            v = V(r, OWN)
+            return r, env, s, v, finding(v, D, [NEW_EPIC])
+
+        def sibling_world(name, **fields):
+            """/specify on Epic 01 (prefix spec), HEAD on Epic 02's ard/ branch, which stamped the PRD folder's
+            grounding and wrote its own ARD; origin's main changes the PRD after it was cut: a sibling Epic's branch,
+            which builds nothing. (r, env, started, v, finding)."""
+            r, env = bworld(name, epics=True)
+            on_branch(r, "ard/ACME-1-02-z", {D + "/grounding/code-grounding.md": "consumed_by: ACME-1-02\n",
+                                             E2 + "/ard.md": "an ARD\n"})
+            main_changes(r, name + "-o", {D + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n\nRefined.\n"})
+            s = own(env, branch="ard/ACME-1-02-z", **fields)
+            v = V(r, "ard/ACME-1-02-z")
+            return r, env, s, v, finding(v, D, [D + "/prd.md"])
+
+        # bc_behind_builds_name: HEAD is the name §2.2 gives the prefix and the first folder -- the run's own branch
+        def builds_name():
+            r, env, s, v, f = name_world("name")
+            words, cmds = merge_form(v)
+            say("bc_behind_builds_name: HEAD the run's own branch by the name test, behind main under the root: Row B′'s "
+                "remedy, its merge and push in remedy, the re-run clause last",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, words)], cmds, v))
+
+        case("bc_behind_builds_name", builds_name)
+
+        # bc_behind_builds_stack, bc_behind_suffix: an earlier phase's branch of a unit above -- prd/ for the PRD
+        # folder above the Epic -- that changed a file of the chain, with and without rule 4's suffix
+        def builds_stack():
+            for label, branch in (("bc_behind_builds_stack", "prd/ACME-1-x"), ("bc_behind_suffix", "prd/ACME-1-x-2")):
+                r, env = bworld(label[3:].replace("_", "-"), epics=True)
+                on_branch(r, branch, {D + "/grounding/code-grounding.md": "a finding\n"})
+                main_changes(r, label + "-o", {E2 + "/specification.md": "Epic 02's specification\n"})
+                s = own(env, branch=branch)
+                v = V(r, branch)
+                words, cmds = merge_form(v)
+                say("%s: HEAD %s, a unit above the Epic, changed the PRD folder's grounding: it builds on it, Row B′'s "
+                    "remedy" % (label, branch),
+                    bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)),
+                          [stop(v, finding(v, D, [E2 + "/specification.md"]), words)], cmds, v))
+
+        case("bc_behind_builds_stack", builds_stack)
+
+        # bc_behind_not_builds_sibling: a sibling Epic's ard/ branch, whatever it changed -- the PRD folder's grounding
+        # among it -- builds nothing: the switch onto main
+        def not_builds_sibling():
+            r, env, s, v, f = sibling_world("sibling")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_not_builds_sibling: a sibling Epic's ard/ branch that stamped the PRD folder's grounding "
+                "builds nothing: the switch onto main",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)), [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_not_builds_sibling", not_builds_sibling)
+
+        # bc_behind_not_builds_shared_key: /specify on Epic 02 standing on Epic 01's spec/ branch, kept through the PRD
+        # key: the run's own prefix, not its name -- it builds nothing
+        def not_builds_shared_key():
+            r, env = bworld("shared", epics=True)
+            on_branch(r, "spec/ACME-1-01-y", {E1 + "/specification.md": "Epic 01's specification\n",
+                                              D + "/grounding/code-grounding.md": "consumed_by: ACME-1-01\n"})
+            main_changes(r, "shared-o", {D + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n\nRefined.\n"})
+            s = own(env, branch="spec/ACME-1-01-y")
+            v = V(r, "spec/ACME-1-01-y")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_not_builds_shared_key: a sibling's spec/ branch kept through the PRD key builds nothing",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E2,)),
+                      [stop(v, finding(v, D, [D + "/prd.md"]), opening + body)], cmds, v))
+
+        case("bc_behind_not_builds_shared_key", not_builds_shared_key)
+
+        # bc_behind_lift: in session-branch mode each form names the lift first
+        def lift_forms():
+            r, env, s, v, f = name_world("lift", mode="on", session_branch=S_BRANCH)
+            words, cmds = merge_form(v, lift=True)
+            say("bc_behind_lift: a branch it builds on: Row B′'s remedy's lift form",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, words)], cmds, v))
+            r, env, s, v, f = sibling_world("lift-sib", mode="on", session_branch=S_BRANCH)
+            opening, body, cmds = switch_form(v, lift=True)
+            say("bc_behind_lift: a branch it builds nothing on: the lift, then the switch",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)), [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_lift", lift_forms)
+
+        # bc_behind_misrooted: the record's specs_git: misrooted -- no merge and no switch named
+        def misrooted_forms():
+            notice = ["⚠ SPECS_PATH notice"]
+            r, env, s, v, f = name_world("mis", specs_git="misrooted", misrooted_notice=notice)
+            say("bc_behind_misrooted: a branch it builds on, under misrooted: no merge named, remedy empty",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, ren("rom.stop.bprime.misrooted", v))],
+                      [], v))
+            r, env, s, v, f = sibling_world("mis-sib", specs_git="misrooted", misrooted_notice=notice)
+            say("bc_behind_misrooted: a branch it builds nothing on, under misrooted: no switch named, remedy empty",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)),
+                      [stop(v, f, ren("bc.nobuild.misrooted", v))], [], v))
+
+        case("bc_behind_misrooted", misrooted_forms)
+
+        # bc_misrooted_carried: a misrooted notice the run carries from outside the script, on stdin
+        def misrooted_carried():
+            r, env, s, v, f = sibling_world("carried")
+            got = bc(env, "--started", s, "--prefix", "spec", "--misrooted-stdin", folders=(E1,),
+                     stdin=b"SPECS_PATH is inside the specifications/ directory\n")
+            say("bc_misrooted_carried: --misrooted-stdin sets misrooted for the call: no switch named",
+                bc_ok(got, [stop(v, f, ren("bc.nobuild.misrooted", v))], [], v))
+
+        case("bc_misrooted_carried", misrooted_carried)
+
+        # bc_behind_read_only: on a read-only mount every command names <writable path>
+        def read_only_forms():
+            r, env, s, v, f = name_world("ro")
+            got = read_only(r, lambda: bc(env, "--started", s, "--prefix", "spec"))
+            vw = dict(v, **{"<SPECS_PATH>": W})
+            words, cmds = merge_form(vw, read_only=True)
+            say("bc_behind_read_only: a branch it builds on: the read-only form, its commands naming <writable path>",
+                (True, "") if got is None else bc_ok(got, [stop(v, f, words)], cmds, v))
+            r, env, s, v, f = sibling_world("ro-sib")
+            got = read_only(r, lambda: bc(env, "--started", s, "--prefix", "spec", folders=(E1,)))
+            vw = dict(v, **{"<SPECS_PATH>": W})
+            opening, body, cmds = switch_form(vw, read_only=True)
+            say("bc_behind_read_only: a branch it builds nothing on: the switch named for <writable path>",
+                (True, "") if got is None else bc_ok(got, [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_read_only", read_only_forms)
+
+        # bc_behind_midrun_before, bc_behind_midrun_after: a /feedback run open on HEAD's branch, started before the
+        # run's own first start or after it: the mid-run form, by the call's own read, which writes nothing
+        def midrun_forms():
+            for order, build, tid in (("before", name_world, "bc.midrun.merge"),
+                                      ("after", sibling_world, "bc.midrun.switch")):
+                r, env, s, v, f = build("mr-" + order)
+                head = v["<branch>"]
+                s = backdate(env, "/specify", 300)
+                seed(env, "/feedback", branch=head, keys=[])
+                fb = backdate(env, "/feedback", 600) if order == "before" else stamp(env, "/feedback")
+                first = session_files(env)
+                got = bc(env, "--started", s, "--prefix", "spec", folders=(D,) if build is name_world else (E1,))
+                ok, why = bc_ok(got, [stop(v, f, ren(tid, dict(v, **{"<command>": "/feedback", "<keys>": None})))],
+                                [], v)
+                say("bc_behind_midrun_%s: a /feedback run open on %s, started %s the run's own: the mid-run form, "
+                    "remedy empty, and nothing written" % (order, head, order),
+                    (ok and session_files(env) == first and (fb < s if order == "before" else fb > s),
+                     why or repr((fb, s))))
+
+        case("bc_behind_midrun", midrun_forms)
+
+        # bc_session_files_ignored: main changed session files alone under the root: nothing left, it passes
+        def session_files_ignored():
+            r, env = bworld("sess")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, "sess-o", {D + "/dev-workflows/resume.md": "a pointer\n",
+                                       D + "/dev-workflows/feedback/w.md": "an entry\n"})
+            s = own(env, branch=OWN)
+            say("bc_session_files_ignored: main changed only session files under the root: it passes",
+                (passed(bc(env, "--started", s, "--prefix", "spec")), "a stop or a line"))
+
+        case("bc_session_files_ignored", session_files_ignored)
+
+        # bc_two_roots: folders under two roots, each behind: one stop per root, each naming its own paths
+        def two_roots():
+            r, env = bworld("two")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            other = "specifications/PRD-B-2-y"
+            main_changes(r, "two-o", {NEW_EPIC: "a specification\n", other + "/prd.md": "B-2's PRD\n"})
+            s = own(env, branch=OWN)
+            v = V(r, OWN)
+            words, cmds = merge_form(v)
+            say("bc_two_roots: two roots behind: a stop for each, in the folders' order, each naming its own paths",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(D, other)),
+                      [stop(v, finding(v, D, [NEW_EPIC]), words), stop(v, finding(v, other, [other + "/prd.md"]), words)],
+                      cmds + cmds, v))
+
+        case("bc_two_roots", two_roots)
+
+        # bc_no_root: a folder outside $SPECS_PATH/specifications/ has no root, and passes
+        def no_root():
+            r, env, s, v, f = name_world("noroot")
+            elsewhere = os.path.join(tmp, "bc-elsewhere", "PRD-ACME-9-x")
+            os.makedirs(elsewhere, exist_ok=True)
+            for folder in (elsewhere, "notes"):
+                say("bc_no_root: the folder %s has no root under specifications/: it passes" % folder,
+                    (passed(bc(env, "--started", s, "--prefix", "spec", folders=(folder,))), "a stop or a line"))
+
+        case("bc_no_root", no_root)
+
+        # bc_detached_passes: a detached HEAD fails §6's gate, and passes silently
+        def detached():
+            r, env, s, v, f = name_world("detached")
+            r.git("switch", "-q", "--detach")
+            say("bc_detached_passes: a detached HEAD behind main: it passes, printing nothing",
+                (passed(bc(env, "--started", s, "--prefix", "spec")), "a stop or a line"))
+
+        case("bc_detached_passes", detached)
+
+        def reuse_world(name, local=True, files=None, **fields):
+            """HEAD on main; spec/ACME-1-x, the branch the handoff would reuse, cut from origin's main and holding open
+            work under the root, pushed -- local here too where <local>. (r, env, started)."""
+            r, env = bworld(name)
+            branch_at(r, OWN, files or {D + "/notes/open.md": "open work\n"}, local=local)
+            return r, env, own(env, branch="main", **fields)
+
+        def reuse_ok(got, offline=False):
+            v = {"<branch>": OWN}
+            ask = got.get("ask") or {}
+            stop_line = lines.fill(PT.get("bc.reuse.stop", "<no template>"), {"<branch>": OWN, "<root>": D,
+                                                                              "<default>": "main"})
+            want_array = [x.replace("<branch>", OWN) for x in REUSE] if REUSE else None
+            words = shlex.split(on(got, "1"))
+            return (got.get("_rc") == 0 and got.get("stopped") is False and got.get("print") == []
+                    and got.get("finding") is None and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                    and ask.get("kind") == "reuse" and want_array is not None
+                    and ask.get("choices") == want_array
+                    and ask.get("choices") == [lines.fill(PT.get("bc.choice.switch", "-"), v),
+                                               lines.fill(PT.get("bc.choice.stop", "-"), v)]
+                    and ask.get("print") == ([lines.fill(PT.get("bc.offline", "-"), v)] if offline else [])
+                    and words[-2:] == ["--switch", OWN] and "branch-check" in words
+                    and (ask.get("on") or {}).get("1", {}).get("timeout_ms") == 600000
+                    and (ask.get("on") or {}).get("2") == {"print": [stop_line], "stop": True}), repr(got)
+
+        # bc_reuse_ask: the branch the handoff would reuse holds open work under the root: the question, kind reuse,
+        # its array as §6.2 words it (B78's "opening one where it has none"), its first option the --switch call, its
+        # second the Stop line
+        def reuse_ask():
+            r, env, s = reuse_world("reuse")
+            say("bc_reuse_ask: an open spec/ branch holding work under the root: the reuse question, as B78 words it",
+                reuse_ok(bc(env, "--started", s, "--prefix", "spec")))
+            r, env, s = reuse_world("reuse-off", offline=True)
+            say("bc_reuse_offline_line: the start could not fetch: the offline line above the question",
+                reuse_ok(bc(env, "--started", s, "--prefix", "spec"), offline=True))
+            for label, args, kw in (("bc_reuse_later", ("--reuse-later",), {}),
+                                    ("bc_reuse_not_misrooted", ("--misrooted-stdin",), {"stdin": b"a notice\n"})):
+                r, env, s = reuse_world(label[9:].replace("_", "-"))
+                say("%s: %s: no question" % (label, args[0]),
+                    (passed(bc(env, "--started", s, "--prefix", "spec", *args, **kw)), "a question or a stop"))
+            r, env, s = reuse_world("reuse-ro")
+            got = read_only(r, lambda: bc(env, "--started", s, "--prefix", "spec"))
+            say("bc_reuse_not_read_only: on a read-only mount: no question",
+                (got is None or passed(got), repr(got)))
+
+        case("bc_reuse_ask", reuse_ask)
+
+        # bc_reuse_remote_deleted: only origin's ref is here, and the host deleted the branch: rule 1's ls-remote
+        # exits 2, so it is absent, and no question is asked
+        def remote_deleted():
+            r, env, s = reuse_world("deleted", local=False)
+            subprocess.run(["git", "-C", r.bare, "update-ref", "-d", "refs/heads/" + OWN], check=True)
+            say("bc_reuse_remote_deleted: origin's ref alone, the branch gone from the host: no question",
+                (passed(bc(env, "--started", s, "--prefix", "spec")), "a question or a stop"))
+
+        case("bc_reuse_remote_deleted", remote_deleted)
+
+        def switched_line(branch=OWN, root=D):
+            return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})
+
+        # bc_switch, bc_switch_remote_only: the question's first option, its --switch call run as given
+        def switch():
+            r, env, s = reuse_world("switch")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            got = shell(on(q, "1"), env)
+            say("bc_switch: the --switch call: switched to the branch, the line saying so, §6.1 passing on it",
+                (passed(got, [switched_line()], OWN) and r.git("symbolic-ref", "--short", "HEAD") == OWN, repr(got)))
+            r, env, s = reuse_world("remote-only", local=False)
+            q = bc(env, "--started", s, "--prefix", "spec")
+            got = shell(on(q, "1"), env)
+            say("bc_switch_remote_only: only origin's ref: switch --no-track -c, no upstream written",
+                (passed(got, [switched_line()], OWN) and r.git("symbolic-ref", "--short", "HEAD") == OWN
+                 and r.git("config", "--get", "branch.%s.merge" % OWN, check=False) == "", repr(got)))
+
+        case("bc_switch", switch)
+
+        # bc_switch_session_branch: session-branch mode, the overlay over main holding a session file the branch holds
+        # otherwise, over which git refuses the switch: lifted before it, put back after, nothing stranded
+        def switch_session_branch():
+            def sb_cli(r, env, *args):
+                subprocess.run([sys.executable, SB_SCRIPT, "--specs", r.path, *args], stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, env=dict(os.environ, **env), check=True)
+
+            fw = D + "/dev-workflows/feedback/w.md"
+            r, env = bworld("sb")
+            r.git("config", "workflows.sessionBranch", "true")
+            env["GIT_USER_INITIALS"] = "ab"
+            r.write(fw, "v0\n")
+            r.commit_all("NOISSUE v0")
+            r.git("push", "-q", "origin", "main")
+            branch_at(r, OWN, {fw: "vS\n", D + "/notes/open.md": "open work\n"})
+            r.write(fw, "v1\n")
+            sb_cli(r, env, "commit", "--branch", S_BRANCH, "--default-ref", "origin/main", "--message", "NOISSUE w")
+            s = own(env, branch="main", mode="on", session_branch=S_BRANCH)
+            q = bc(env, "--started", s, "--prefix", "spec")
+            got = shell(on(q, "1"), env)
+            with open(os.path.join(r.path, fw), encoding="utf-8") as fh:
+                overlay = fh.read()
+            say("bc_switch_session_branch: session-branch mode: the session files lifted, the switch made, then put back "
+                "over the branch from session/ab",
+                (passed(got, [switched_line()], OWN) and r.git("symbolic-ref", "--short", "HEAD") == OWN
+                 and overlay == "v1\n" and r.git("show", "%s:%s" % (S_BRANCH, fw)) == "v1", repr((got, overlay))))
+
+        case("bc_switch_session_branch", switch_session_branch)
+
+        # bc_switch_already: HEAD is the branch already: nothing moves, the line says so, switched null
+        def already():
+            r, env, s = reuse_world("already")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            r.git("switch", "-q", OWN)
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            line = lines.fill(PT.get("bc.already", "<no template>"), {"<branch>": OWN})
+            say("bc_switch_already: the --switch call with HEAD on the branch already: no move, the line saying so",
+                (passed(got, [line]) and standing(r) == before, repr(got)))
+            bad = on(q, "1").replace("--switch " + OWN, "--switch prd/ACME-1-x")
+            got = shell(bad, env)
+            say("bc_switch_already: --switch naming a branch of another prefix than --prefix is a usage error",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: "), repr(got)))
+
+        case("bc_switch_already", already)
+
+        def refused_shape(text, v, alt):
+            """Whether <text> is bc.refused with alternative <alt>, git's first line any error: line."""
+            t = PT.get("bc.refused")
+            if t is None:
+                return False
+            head_, tail_ = lines.fill(t, dict(v, **{"<git's first line>": "\0", lines.placeholder(
+                "bc.refused", "<: commit"): alt})).split("\0")
+            return text.startswith(head_ + "error:") and text.endswith(tail_)
+
+        # bc_switch_refused: git refuses the switch over an uncommitted change: B78's stop, its clause naming what to
+        # commit or remove, nothing moved
+        def refused():
+            r, env, s = reuse_world("refused", files={D + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\nOpen.\n"})
+            q = bc(env, "--started", s, "--prefix", "spec")
+            r.write(D + "/prd.md", "an edit not committed\n")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            text = got.get("finding") or ""
+            say("bc_switch_refused: git refuses the switch: B78's stop, nothing moved",
+                (got.get("_rc") == 0 and got.get("stopped") is True and refused_shape(text, {"<branch>": OWN}, 0)
+                 and got.get("print") == [lines.fill(PT.get("bc.stop", "-"), {"<the stop>": lines.AsIs(text)})]
+                 and got.get("remedy") == [] and got.get("rerun") is None and got.get("switched") is None
+                 and standing(r) == before, repr(got)))
+
+        case("bc_switch_refused", refused)
+
+        def copy_world(name, copy, sibling=None):
+            """HEAD on prd/B-2-y, cut before origin's main added <copy>; spec/ACME-1-x cut from main after it, holding
+            open work; an untracked copy of <copy> here with main's bytes (and <sibling> beside it, untracked)."""
+            r, env = bworld(name)
+            other_key(r)
+            main_changes(r, name + "-o", {copy: "main's copy\n"})
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"})
+            r.write(copy, "main's copy\n")
+            if sibling:
+                r.write(sibling, "a sibling\n")
+            return r, env, own(env, branch="prd/B-2-y")
+
+        # bc_switch_refused_default_copy (B78): git refuses over an untracked copy of a path the target holds, whose
+        # bytes are main's: the stop names it, its rm in remedy
+        def refused_copy():
+            copy = D + "/notes/copy.md"
+            r, env, s = copy_world("rcopy", copy)
+            q = bc(env, "--started", s, "--prefix", "spec")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            text = got.get("finding") or ""
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": copy}
+            words = ren("rom.stop.default-copy", v)
+            say("bc_switch_refused_default_copy: the copy of main's bytes named in §2.2's words, its rm in remedy",
+                (got.get("stopped") is True and text.endswith("; " + words + ".")
+                 and refused_shape(text[:-len("; " + words + ".")] + ".", {"<branch>": OWN}, 0)
+                 and got.get("remedy") == [ren("rom.stop.rm-copy", v)] and standing(r) == before, repr(got)))
+
+        case("bc_switch_refused_default_copy", refused_copy)
+
+        def open_world(name, order):
+            """reuse_world with a /feedback run open on main, started before or after the run's own."""
+            r, env = bworld(name)
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"})
+            if order == "before":
+                seed(env, "/feedback", branch="main", keys=[])
+                fb = backdate(env, "/feedback", 600)
+                own(env, branch="main", midrun={"command": "/feedback", "started": fb, "branch": "main", "keys": []})
+                s = backdate(env, "/specify", 300)
+            else:
+                own(env, branch="main")
+                s = backdate(env, "/specify", 300)
+                seed(env, "/feedback", branch="main", keys=[])
+                fb = stamp(env, "/feedback")
+            return r, env, s, fb
+
+        # bc_switch_other_open_before, bc_switch_other_open_after: the --switch call asks first, kind moving, nothing
+        # moved or written; bc_switch_ended: its answer call ends /feedback's protection, then switches
+        def other_open():
+            for order in ("before", "after"):
+                r, env, s, fb = open_world("open-" + order, order)
+                q = bc(env, "--started", s, "--prefix", "spec")
+                first, before = session_files(env), standing(r)
+                got = shell(on(q, "1"), env)
+                ask = got.get("ask") or {}
+                runs = "/feedback, started %s" % fb
+                wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": "main", "<the move>": lines.fill(
+                    PT.get("bc.switch.move", "<no template>"), {"<branch>": OWN})})
+                one = (ask.get("on") or {}).get("1") or {}
+                base = shlex.split(on(q, "1"))
+                ok = (got.get("_rc") == 0 and got.get("stopped") is False and got.get("print") == []
+                      and got.get("switched") is None and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                      and ask.get("kind") == "moving" and MOVING is not None and ask.get("choices") == MOVING
+                      and ask.get("runs") == [{"command": "/feedback", "started": fb, "keys": [], "branch": "main"}]
+                      and ask.get("print") == [lines.fill("ask.open-run.moving", {
+                          "<branch>": "main", "<runs>": runs, "<this command>": "/specify"})]
+                      and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                      and shlex.split(one.get("run") or "") == base[:-2] + ["--ended", fb, "--switch", OWN]
+                      and one.get("timeout_ms") == 600000
+                      and standing(r) == before and session_files(env) == first
+                      and (fb < s if order == "before" else fb > s))
+                say("bc_switch_other_open_%s: a /feedback run open on main, started %s the run's own: the --switch call "
+                    "asks first, kind moving, the wait line naming the switch to the branch; nothing moved or written"
+                    % (order, order), (ok, repr((got, base, fb, s))))
+                if order == "after":
+                    done = shell(one.get("run") or "false", env)
+                    fb_rec = record(env, "/feedback") or {}
+                    say("bc_switch_ended: the moving question answered Finished or abandoned: /feedback's protection "
+                        "ended by /specify, then the switch made",
+                        (passed(done, [switched_line()], OWN) and fb_rec.get("protects") is False
+                         and (fb_rec.get("ask_ended_by") or {}).get("command") == "/specify",
+                         repr((done, fb_rec.get("protects"), fb_rec.get("ask_ended_by")))))
+
+        case("bc_switch_other_open", other_open)
+
+        # bc_ignored_stop (D15's first bullet): an ignored copy at a path main added under the root opens the form,
+        # its commit first in remedy, the copy left as it was
+        def ignored_stop():
+            hidden = D + "/notes/hidden.md"
+            r, env = bworld("ig")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, "ig-o", {hidden: "main's\n"})
+            rule = hide(r, "/" + hidden)
+            r.write(hidden, "an ignored copy\n")
+            s = own(env, branch=OWN)
+            v = V(r, OWN)
+            words, cmds = merge_form(v)
+            pre, first = warned(v, [(hidden, rule)])
+            ok, why = bc_ok(bc(env, "--started", s, "--prefix", "spec"),
+                            [stop(v, finding(v, D, [hidden]), pre + "; then " + words)], first + cmds, v)
+            with open(os.path.join(r.path, hidden), encoding="utf-8") as fh:
+                body = fh.read()
+            say("bc_ignored_stop: an ignored copy the merge would overwrite: its commit opens the form, first in remedy",
+                (ok and body == "an ignored copy\n", why or repr(body)))
+
+        case("bc_ignored_stop", ignored_stop)
+
+        # bc_ignored_switch: an ignored copy at a path the --switch call's target holds: nothing moved, the stop names
+        # its commit, the copy left as it was
+        def ignored_switch():
+            hidden = D + "/notes/hidden.md"
+            r, env, s = reuse_world("igs", files={hidden: "the branch's\n"})
+            q = bc(env, "--started", s, "--prefix", "spec")
+            rule = hide(r, "/" + hidden)
+            r.write(hidden, "an ignored copy\n")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            v = V(r, OWN)
+            words, cmds = warned(v, [(hidden, rule)])
+            text = lines.fill(PT.get("bc.switch.ignored", "-"), {"<branch>": OWN}) + " " + words + ". " + ren(
+                "rom.stop.rerun", v)
+            ok, why = bc_ok(got, [text], cmds, v)
+            with open(os.path.join(r.path, hidden), encoding="utf-8") as fh:
+                body = fh.read()
+            say("bc_ignored_switch: an ignored copy the switch would overwrite: nothing moved, its commit named",
+                (ok and standing(r) == before and body == "an ignored copy\n", why or repr(body)))
+
+        case("bc_ignored_switch", ignored_switch)
+
+        # PASTE-QUOTING (B78's form, R-V): each stop form that names a path -- the ignored copy's commit in §6.1's merge
+        # and switch forms and in --switch's stop, and the refused switch's rm of a copy of main's bytes
+        def paste_quoting():
+            for label, build in (("merge", name_world), ("nobuild", sibling_world)):
+                for name in (HOSTILE, GLOB):
+                    glob = name == GLOB
+                    hidden, sib = D + "/notes/" + name, D + "/notes/" + SIBLING
+                    r, env, s, v, f = build("pq-%s-%s" % (label, "glob" if glob else "hostile"))
+                    main_changes(r, "pq-%s-%s-o2" % (label, glob), {hidden: "main's\n"})
+                    hide(r, "/specifications/PRD-ACME-1-x/notes/it*")
+                    r.write(hidden, "an ignored copy\n")
+                    if glob:
+                        r.write(sib, "an ignored sibling\n")
+                    got = bc(env, "--started", s, "--prefix", "spec", folders=(D,) if build is name_world else (E1,))
+                    two = (got.get("remedy") or [])[:2]
+                    result = pasted(two, hidden, r.path) if len(two) == 2 else (False, repr(got.get("remedy")))
+                    if glob and result[0]:
+                        result = alone(r, "pq-" + label, two, [hidden], [sib])
+                    say("bc_paste_quoting_ignored_%s%s: the ignored copy's add -f and commit in the %s form%s" % (
+                        label, "_glob" if glob else "", label,
+                        " take the named file alone" if glob else ", the path one word"),
+                        (got.get("stopped") is True and result[0], result[1]))
+            # the lift form (a branch it builds on) and the read-only form (one it builds nothing on), whose commands
+            # name "<writable path>"
+            for label, build, fields, ro in (("lift", name_world, {"mode": "on", "session_branch": S_BRANCH}, False),
+                                             ("read_only", sibling_world, {}, True)):
+                hidden = D + "/notes/" + HOSTILE
+                r, env, s, v, f = build("pq-" + label, **fields)
+                main_changes(r, "pq-%s-o2" % label, {hidden: "main's\n"})
+                hide(r, "/specifications/PRD-ACME-1-x/notes/it*")
+                r.write(hidden, "an ignored copy\n")
+                args = ("--started", s, "--prefix", "spec")
+                folders = (D,) if build is name_world else (E1,)
+                got = read_only(r, lambda: bc(env, *args, folders=folders)) if ro else bc(env, *args, folders=folders)
+                two = ((got or {}).get("remedy") or [])[:2]
+                result = (True, "") if got is None else (
+                    pasted(two, hidden, W if ro else r.path) if len(two) == 2 else (False, repr(got.get("remedy"))))
+                say("bc_paste_quoting_ignored_%s: the ignored copy's add -f and commit in the %s form, the path one word"
+                    % (label, label.replace("_", "-")), (got is None or (got.get("stopped") is True and result[0]),
+                                                         result[1]))
+            for name in (HOSTILE, GLOB):
+                glob = name == GLOB
+                hidden, sib = D + "/notes/" + name, D + "/notes/" + SIBLING
+                r, env, s = reuse_world("pq-sw-" + ("glob" if glob else "hostile"), files={hidden: "the branch's\n"})
+                q = bc(env, "--started", s, "--prefix", "spec")
+                hide(r, "/specifications/PRD-ACME-1-x/notes/it*")
+                r.write(hidden, "an ignored copy\n")
+                if glob:
+                    r.write(sib, "an ignored sibling\n")
+                got = shell(on(q, "1"), env)
+                cmds = got.get("remedy") or []
+                result = pasted(cmds, hidden, r.path) if len(cmds) == 2 else (False, repr(got))
+                if glob and result[0]:
+                    result = alone(r, "pq-sw", cmds, [hidden], [sib])
+                say("bc_paste_quoting_switch_ignored%s: the --switch stop's add -f and commit%s" % (
+                    "_glob" if glob else "", " take the named file alone" if glob else ", the path one word"),
+                    (got.get("stopped") is True and result[0], result[1]))
+                copy, csib = D + "/notes/c/" + name, D + "/notes/c/" + SIBLING
+                r, env, s = copy_world("pq-rc-" + ("glob" if glob else "hostile"), copy, csib if glob else None)
+                q = bc(env, "--started", s, "--prefix", "spec")
+                got = shell(on(q, "1"), env)
+                cmds = got.get("remedy") or []
+                result = pasted(cmds, copy, r.path) if len(cmds) == 1 else (False, repr(got))
+                if glob and result[0]:
+                    result = alone(r, "pq-rc", cmds, [copy], [csib])
+                say("bc_paste_quoting_refused_copy%s: the refused switch's rm of a copy of main's bytes%s" % (
+                    "_glob" if glob else "", " removes the named file alone" if glob else ", the path one word"),
+                    (got.get("stopped") is True and result[0], result[1]))
+
+        case("bc_paste_quoting", paste_quoting)
+
+        # bc_no_session_exit2, bc_no_started_usage: the record, by --started
+        def session_rules():
+            r, env, s, v, f = name_world("nosess")
+            got = bc({k: x for k, x in env.items() if k != "CLAUDE_CODE_SESSION_ID"}, "--prefix", "spec")
+            say("bc_no_session_exit2: no session id: exit 2, the run follows the reference by hand",
+                (one_not_run_line(got) and got["_err"] == "specs-git: not run (no session id: run this entry point by "
+                 "hand from its reference)\n", repr(got)))
+            got = bc(env, "--prefix", "spec")
+            say("bc_no_started_usage: a record of the command and no --started: a usage error naming started",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --started is required")
+                 and "started field" in got["_err"], repr(got)))
+
+        case("bc_session_rules", session_rules)
+
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
         anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
@@ -22363,7 +23226,7 @@ def selftest(groups=None):
             check(False, "s_nested: a nested run was asked for every group, or for group selftest")
             return
         ALL = ("status, branch_merged, branch_key, push_scope, owner_repo, handoff, mode, state, lines, gate, end, land, "
-               "replay, start, midrun, ask, rom, rom_stop, rom_repair, tail, tail_feedback, tail_followups, tail_cost, "
+               "replay, start, midrun, ask, rom, rom_stop, rom_repair, bcheck, tail, tail_feedback, tail_followups, tail_cost, "
                "tail_resume, tail_end, skill, selftest")
         # Every run started here is marked nested, so a break in group selection fails rather than recursing, and
         # every run but s_group_refused_in_ci's has GITHUB_ACTIONS empty, outside CI's refusal of --group, so this
@@ -22445,7 +23308,7 @@ def selftest(groups=None):
               ("lines", scenarios_lines), ("gate", scenarios_gate), ("end", scenarios_end), ("land", scenarios_land),
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
-              ("rom_repair", scenarios_rom_repair),
+              ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),
