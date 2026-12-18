@@ -399,6 +399,18 @@ T = {
     "ask.choice.finished": "Finished or abandoned — end its protection and go on",
     "ask.choice.stop": "Still in progress — stop <this command> here",
     "ask.stopped": "Run stopped: <runs> is still in progress on <branch>, so <this command> did not start. Finish that run, then type <this command> again; if you stopped it and will not go back to it, type <this command> again and answer \"Finished or abandoned\".",
+    # §3.5's *A re-run asks before it moves*: the moving question, which a start --rerun returns in its JSON's ask
+    # (specs_git_handoff.others_open). ask.open-run.moving is the line above its array; the array is
+    # ask.choice.finished, then ask.choice.wait; ask.wait is the line the run prints on its second option, its
+    # <the move> one of the ask.rerun.* names below, each filled with its <target>.
+    "ask.open-run.moving": "Another run of this session is still open on <branch>: <runs>. <this command> moves nothing under a run still in progress, so say whether it is.",
+    "ask.choice.wait": "Still in progress — move nothing and wait",
+    "ask.wait": "Nothing moved: <runs> is still in progress on <branch>, so <the move> waits. Say when to go on, and the run makes it again.",
+    "ask.rerun.switch-back": "the re-run's switch back of <target>",
+    "ask.rerun.catch-up": "the re-run's catch-up of <target>",
+    "ask.rerun.merged-leave": "the re-run's merged-branch leave of <target>",
+    "ask.rerun.b2": "the re-run's B2 leave of <target>",
+    "ask.rerun.b4": "the re-run's B4 leave of <target>",
 
     # addressing §3 specs-root-check's stop, each form the text inside its label.
     "root.one-line": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, which <is itself a specifications/ directory | is inside the specifications/ directory | is itself a specs folder, asserting key <key> | holds the specs folder <subdirectory> directly> — every folder lives under $SPECS_PATH/specifications/, so this run would look for and create folders in the wrong place; it wrote nothing under that path, and its cost and feedback are reported here instead. Set SPECS_PATH to <the value the walk found | the directory that holds specifications/> where it is set, and re-run.[ <the value the walk found> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",

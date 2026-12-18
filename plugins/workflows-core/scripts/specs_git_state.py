@@ -37,7 +37,8 @@ protects is true, save on a record a later start of the same command with the sa
 recorded none, parked or marked so (stop_protecting) -- a restart, after which it no longer protects its branch, and
 the later run's own record protects it while that run stands (§3.5); one parked by a later start whose key set
 differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
-§3.5, *A pipeline command asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
+§3.5, *A pipeline command asks first*, or a re-run's before one of its moves, *A re-run asks before it moves*),
+which then holds ask_ended_by. park sets it by the two starts' key sets (the
 start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
 as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
 re-run of the record at <command>.json saves a new record, its protects true. parked is true on a record park moved aside,
@@ -388,7 +389,8 @@ def park(session, command, protects=False, ended_by=None):
     sets differ -- that run stays protected, and the later run is typed under it -- else false, a restart: it protects
     nothing from then on, and the later run's own record protects the branch while it stands. <ended_by>, where given
     ({command, at}), is written as its ask_ended_by: a start's question was answered "Finished or abandoned" for that
-    run (§3.5, *A pipeline command asks first*). Its new path, or None where no record stood."""
+    run, at its start or before a re-run's move (§3.5, *A pipeline command asks first* and *A re-run asks before it
+    moves*). Its new path, or None where no record stood."""
     src = path(session, command)
     rec = _read(src)
     if rec is None:
@@ -405,7 +407,8 @@ def park(session, command, protects=False, ended_by=None):
 def stop_protecting(target, ended_by=None):
     """The record file <target> -- a parked record of an open run whose command a later start typed again with the
     same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a start's
-    question was answered "Finished or abandoned" for (§3.5, *A pipeline command asks first*), written as its
+    question, at its start or before a re-run's move, was answered "Finished or abandoned" for (§3.5, *A pipeline
+    command asks first* and *A re-run asks before it moves*), written as its
     ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
     rec = _read(target)
     if rec is None:

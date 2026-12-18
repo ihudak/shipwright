@@ -1590,5 +1590,21 @@
     "old": "        run[\"record_path\"], run[\"started\"] = state.stamped(session, command, stamp), stamp",
     "new": "        run[\"record_path\"], run[\"started\"] = state.path(session, command), stamp",
     "fails": "ask_in_progress_end_same_command:"
+  },
+  {
+    "id": "ask_rerun_catchup_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    found = host.open_runs_of(state, session, head, specs, time.time(), own=own)",
+    "new": "    found = [x for x in host.open_runs_of(state, session, head, specs, time.time(), own=own) if x[1].get(\"started\") < (state.earlier(state.find(session, move[\"command\"], own_started)[1]) + [own_started])[0]]",
+    "fails": "ask_rerun_catchup_after:"
+  },
+  {
+    "id": "ask_rerun_switch_back_before",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _before_move(run, \"ask.rerun.switch-back\", left)",
+    "new": "            pass",
+    "fails": "ask_rerun_switch_back_before:"
   }
 ]

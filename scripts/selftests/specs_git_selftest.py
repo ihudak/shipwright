@@ -2616,6 +2616,8 @@ def selftest(groups=None):
                   "row.here", "row.midrun-kept", "pre.here.finished", "g1.landing.not_done.unlanded",
                   "g1.not_done.uncommitted"]
         pinned += ["ask.open-run", "ask.run", "ask.choice.finished", "ask.choice.stop", "ask.stopped"]
+        pinned += ["ask.open-run.moving", "ask.choice.wait", "ask.wait"]
+        pinned += ["ask.rerun." + m for m in ("switch-back", "catch-up", "merged-leave", "b2", "b4")]
         pinned += ["reason.land." + r for r in ("dropped", "edited", "forms", "deleted", "folder-gone", "register",
                                                 "moved", "checked-out", "no-preflight", "no-snapshot", "unfinished")]
         ids += pinned
@@ -13298,22 +13300,36 @@ def selftest(groups=None):
             o.git("push", "-q", "origin", "main")
             return o.git("rev-parse", "HEAD")
 
+        def unpushed(r):
+            """A commit of the user's own on main, pushed nowhere, HEAD left on main: a unit for the re-run's flush --
+            its push's, which push-scope holds back -- past --budget 0, and no move of the checkout. A catch-up (ahead)
+            is a move, which a re-run asks first where another run of the session is open on HEAD's branch (SRG §3.5's
+            *A re-run asks before it moves*)."""
+            r.write("specifications/PRD-ACME-1-x/notes-local.md", "l\n")
+            r.commit_all("ACME-1 Local notes")
+
         # I1: a re-run is a run typed mid-run only where its first start was one -- it carries that start's open run
-        # and tests it again, and never takes one that started since
+        # and tests it again, and never takes one that started since. Such a run still holds the re-run's moves (SRG
+        # §3.5's *A re-run asks before it moves*): the switch back asks first, the re-run's midrun null while that run
+        # stands open, and the answer call switches back as any B4 re-run
         def t_midrun_rerun():
             r, env = mworld("t-midrun-rerun-later", branch=LB)
             first = start_(env, "/document", "--key", "ACME-1")
             start_(env, "/feedback", "--key", "ACME-1")
             r.write(FUP, "- [ ] feedback's\n")
-            again = start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun")
+            asked = start_(env, "/document", "--key", "ACME-1", "--key", "B-2", "--rerun")
+            again = shell((((asked.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env)
             r.write(FB, "fb\n")
             e = run_end(env, "/document")
             line = e.get("line") or ""
-            check(first.get("b4_left") == LB and again.get("midrun") is None and again.get("b4_left") is None
+            check(first.get("b4_left") == LB and (asked.get("ask") or {}).get("kind") == "moving"
+                  and [x.get("command") for x in asked["ask"].get("runs") or []] == ["/feedback"]
+                  and asked.get("midrun") is None and again.get("midrun") is None and again.get("b4_left") is None
                   and on(r) == LB and e.get("row") == "pushed-plugin" and "still open" not in line
                   and "was open" not in line,
-                  "t_midrun_rerun: a re-run under a run started since its first start switches back as any B4 re-run, "
-                  "and its end has no mid-run wording (%r, %r)" % (again, e))
+                  "t_midrun_rerun: a re-run under a run started since its first start takes no midrun from it, asks "
+                  "before its switch back, then switches back as any B4 re-run, and its end has no mid-run wording "
+                  "(%r, %r, %r)" % (asked, again, e))
             for name, ended in (("t-midrun-rerun-standing", False), ("t-midrun-rerun-ended", True)):
                 r, env = mworld(name)
                 start_(env, "/specify", "--key", "ACME-1")
@@ -13363,7 +13379,7 @@ def selftest(groups=None):
             b = backdate(env, "/prompt", 120)
             declined_(env, "/prompt", "--started", b, "--path", "notes.md")
             b_raw = raw(env, "/prompt")
-            ahead(r, "t-park-rerun-other")  # a catch-up for the re-run's flush: a second unit, past --budget 0
+            unpushed(r)  # a second unit for the re-run's flush, past --budget 0, while the second run stands open
             calls = follow(start_(env, "/prompt", "--key", "ACME-1", "--key", "B-2", "--rerun", "--started", a,
                                   "--budget", "0"), env)
             new = calls[-1].get("started")
@@ -13427,7 +13443,7 @@ def selftest(groups=None):
             start_(env, "/prompt", "--key", "ACME-1")
             backdate(env, "/prompt", 120)
             b_raw = raw(env, "/prompt")
-            ahead(r, "t-rerun-stopped-parked-other")
+            unpushed(r)  # a second unit for the re-run's flush, past --budget 0, while the second run stands open
             stopped = start_(env, "/prompt", *RERUN_KEYS, "--rerun", "--started", a, "--budget", "0")
             after_stop = names_of(env, "/prompt")
             calls = follow(start_(env, "/prompt", *RERUN_KEYS, "--resume", "--started", a), env)
@@ -14671,6 +14687,221 @@ def selftest(groups=None):
                   % stop_end_same)
 
         case("ask_w9", w9)
+
+        # W10 (L6; P5 as the controller ruled; SRG §3.5's *A re-run asks before it moves*): each move a start --rerun
+        # makes -- the switch back, the catch-up, the merged-branch leave, B2's leave and B4's -- asks first where a
+        # /feedback run is open on HEAD's branch, started before the re-run's first start (_before, backdated) or after
+        # it (_after): kind moving, the moving array, the wait line naming that move, the answer call the same re-run
+        # with --ended, the re-run's record saved, HEAD and every local branch where they stood. In each _after world
+        # the answer call makes the move and ends /feedback's protection (ask_rerun_finished); in B4's it holds the
+        # re-run's own record to the fields a re-run with nothing open leaves (ask_rerun_no_identity_change).
+        SPEC = "spec/ACME-1-01-x"
+        LABEL = {"switch-back": "switch_back", "catch-up": "catchup", "merged-leave": "merged_leave", "b2": "b2",
+                 "b4": "b4"}
+
+        def moving_choices():
+            """The moving array, read out of SRG §3.5's fenced block."""
+            try:
+                s35 = srg[srg.index("\n### 3.5 "):srg.index("\n### 3.6 ")]
+            except ValueError:
+                return None
+            for line in s35.split("\n"):
+                if line.startswith("choices: [") and "move nothing and wait" in line:
+                    return json.loads(line[len("choices: "):])
+            return None
+
+        MOVING_CHOICES = moving_choices()
+        check(MOVING_CHOICES is not None and len(MOVING_CHOICES) == 2,
+              "ask_moving_choices_read: SRG §3.5 holds the moving array in a fenced line (%r)" % MOVING_CHOICES)
+
+        def standing(r):
+            """HEAD's branch and commit, and every local branch with its commit: what a move changes."""
+            return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
+                    r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"))
+
+        def spec_branch(r):
+            """SPEC, with one commit of its own, pushed with -u, HEAD left on it."""
+            r.git("switch", "-q", "-c", SPEC)
+            r.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/specification.md", "s\n")
+            r.commit_all("ACME-1-01 Add the specification")
+            r.git("push", "-q", "-u", "origin", SPEC)
+
+        def origin_moves(r, name, merge):
+            """origin's main moved on from another clone: fast-forwarded onto SPEC's tip where <merge>, else one
+            commit ahead of the main this clone holds."""
+            o = clone(r, name)
+            if merge:
+                o.git("merge", "-q", "--ff-only", "origin/" + SPEC)
+            else:
+                o.write("specifications/PRD-ACME-1-x/notes.md", "n\n")
+                o.commit_all("ACME-1 Add notes")
+            o.git("push", "-q", "origin", "main")
+
+        def rerun_world(move, order, open_run=True):
+            """The world of <move>: /document's first start, a /feedback run open on the branch HEAD then stands on
+            -- started after that start, or, for <order> before, backdated before it; none where not <open_run> --
+            then what makes <move> the re-run's first: for the switch back, B4 left SPEC and the re-run's keys name it;
+            for the catch-up, origin's main a commit ahead; for the merged-branch leave and B2, SPEC kept by B3 and
+            since merged on origin, a session file dirty for the leave alone; for B4, SPEC kept by B3 and no key of the
+            re-run naming it. A dict of the world: r, env, first (the first start's started), fb (/feedback's
+            started), args (the re-run call's), keys (its --key words), target, head (HEAD's branch at the move)."""
+            r, env = aworld("ask-%s-%s%s" % (move, order, "" if open_run else "-twin"))
+            if move != "catch-up":
+                spec_branch(r)
+                age(r)
+            first_keys = {"switch-back": ["ACME-2"], "catch-up": ["ACME-1"]}.get(move, ["ACME-1-01"])
+            first = start_(env, "/document", *[w for k in first_keys for w in ("--key", k)]).get("started")
+            fb = None
+            if open_run:
+                fb = start_(env, "/feedback").get("started")
+                if order == "before":
+                    fb = backdate(env, "/feedback", 600)
+            if move == "catch-up":
+                origin_moves(r, "ask-catch-up-%s%s-o" % (order, "" if open_run else "-twin"), merge=False)
+            elif move in ("merged-leave", "b2"):
+                origin_moves(r, "ask-%s-%s%s-o" % (move, order, "" if open_run else "-twin"), merge=True)
+                if move == "merged-leave":
+                    r.write(FB, "the run's entry\n")
+            rerun_keys = {"switch-back": ["ACME-2", "ACME-1-01"], "catch-up": ["ACME-1"], "b4": ["ACME-2"]}.get(
+                move, ["ACME-1-01"])
+            keys = [w for k in rerun_keys for w in ("--key", k)]
+            return {"r": r, "env": env, "first": first, "fb": fb, "keys": keys,
+                    "args": keys + ["--started", first or "", "--rerun"],
+                    "target": "main" if move == "catch-up" else SPEC,
+                    "head": SPEC if move in ("merged-leave", "b2", "b4") else "main"}
+
+        def moving_ok(w, move, got, before):
+            """Whether <got>, the re-run's JSON in the world <w>, is the moving question naming /feedback and <move>,
+            with nothing moved and the re-run's record saved."""
+            ask = got.get("ask") or {}
+            runs = "/feedback, started %s" % w["fb"]
+            pins = {"<branch>": w["head"], "<runs>": runs, "<this command>": "/document"}
+            the_move = lines.fill("ask.rerun." + move, {"<target>": w["target"]})
+            wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": w["head"], "<the move>": the_move})
+            one = (ask.get("on") or {}).get("1") or {}
+            words = shlex.split(one.get("run") or "")
+            own = record(w["env"], "/document") or {}
+            return (got.get("_rc") == 0 and got.get("error") is None and got.get("next") is None
+                    and ask.get("kind") == "moving"
+                    and ask.get("runs") == [{"command": "/feedback", "started": w["fb"], "keys": [], "branch": w["head"]}]
+                    and ask.get("print") == [lines.fill("ask.open-run.moving", pins)]
+                    and ask.get("choices") == MOVING_CHOICES
+                    and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                    and one.get("timeout_ms") == 600000 and words[:2] == ["python3", me]
+                    and words[2:] == (["--specs", w["r"].path, "start", "--command", "/document"] + w["keys"]
+                                      + ["--started", w["first"], "--rerun", "--ended", w["fb"]])
+                    and standing(w["r"]) == before
+                    and got.get("started") and own.get("started") == got.get("started")
+                    and (got.get("print") or [None])[0] == env_line(w["r"].path))
+
+        def moved(w, move, before):
+            """Whether <move> was made in the world <w>: HEAD's branch after it, and, for the catch-up, main at
+            origin's tip."""
+            r = w["r"]
+            head_now = r.git("symbolic-ref", "-q", "--short", "HEAD", check=False)
+            if move == "catch-up":
+                return head_now == "main" and r.git("rev-parse", "main") == r.git("rev-parse", "origin/main")
+            return standing(r) != before and head_now == (SPEC if move == "switch-back" else "main")
+
+        def w10(move, order):
+            w = rerun_world(move, order)
+            before = standing(w["r"])
+            got = start_(w["env"], "/document", *w["args"])
+            label = "ask_rerun_%s_%s" % (LABEL[move], order)
+            check(moving_ok(w, move, got, before),
+                  "%s: the re-run's %s asks first, nothing moved, its record saved (%r)" % (label, move, got))
+            if order != "after":
+                return
+            own = record(w["env"], "/document") or {}
+            fb_rec = record(w["env"], "/feedback") or {}
+            if move == "b4":
+                twin = rerun_world(move, order, open_run=False)
+                twin_got = start_(twin["env"], "/document", *twin["args"])
+                twin_own = record(twin["env"], "/document") or {}
+                check(twin_got.get("ask") is None and twin_got.get("started")
+                      and own.get("started") == got.get("started") and own.get("started_before") == [w["first"]]
+                      and twin_own.get("started_before") == [twin["first"]]
+                      and (own.get("parked"), own.get("protects")) == (twin_own.get("parked"), twin_own.get("protects"))
+                      and (own.get("parked"), own.get("protects")) == (False, True)
+                      and fb_rec.get("started") == w["fb"] and fb_rec.get("protects") is True
+                      and fb_rec.get("parked") is False and fb_rec.get("ask_ended_by") is None,
+                      "ask_rerun_no_identity_change: the asked re-run's record keeps the started, started_before, "
+                      "parked and protects a re-run with nothing open leaves, and /feedback's is untouched (%r, %r, %r)"
+                      % (own, twin_own, fb_rec))
+            before = standing(w["r"])
+            run = (((got.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false"
+            answered = shell(run, w["env"])
+            fb_rec = record(w["env"], "/feedback") or {}
+            own_after = record(w["env"], "/document") or {}
+            check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
+                  and moved(w, move, before) and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document"
+                  and own_after.get("started") == answered.get("started")
+                  and own_after.get("started_before") == [w["first"], got.get("started")]
+                  and (own_after.get("parked"), own_after.get("protects")) == (False, True),
+                  "ask_rerun_finished: %s: the answer call makes the move, and /feedback's record reads protects: false "
+                  "(%r, %r)" % (move, answered, fb_rec))
+
+        for w10_move in ("switch-back", "catch-up", "merged-leave", "b2", "b4"):
+            for w10_order in ("before", "after"):
+                case("ask_rerun_%s_%s" % (LABEL[w10_move], w10_order),
+                     lambda m=w10_move, o=w10_order: w10(m, o))
+
+        # ask_rerun_no_identity_change, a parked run's re-run: /document typed twice, its first run parked by the
+        # question's answer, then that first run's re-run with the second open on main -- the catch-up asks, and the
+        # read parks, takes over and sets aside nothing: the re-run's record saved parked under a stamp of its own and
+        # the file it re-ran from removed, as a parked run's re-run saves them, the second run's <command>.json byte for
+        # byte
+        def parked_rerun():
+            r, env = aworld("ask-parked-rerun")
+            start_(env, "/document", "--key", "ACME-1")
+            a = backdate(env, "/document", 240)
+            asked = start_(env, "/document", "--key", "ACME-1")
+            second = shell((((asked.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env)
+            # the second run started 120 s back, so no stamp of the re-run's ties with it: state.find, which names the
+            # run's own record by its started, takes <command>.json on a tie
+            second["started"] = backdate(env, "/document", 120)
+            session = env["CLAUDE_CODE_SESSION_ID"]
+            with in_env(env):
+                main_path, a_path = state.path(session, "/document"), state.find(session, "/document", a)[0]
+            with open(main_path, "rb") as fh:
+                b_raw = fh.read()
+            origin_moves(r, "ask-parked-rerun-o", merge=False)
+            before = standing(r)
+            got = start_(env, "/document", "--key", "ACME-1", "--key", "ACME-2", "--rerun", "--started", a)
+            with in_env(env):
+                new_path, new_rec = state.find(session, "/document", got.get("started") or a)
+            with open(main_path, "rb") as fh:
+                b_now = fh.read()
+            ask = got.get("ask") or {}
+            check(second.get("started") and ask.get("kind") == "moving"
+                  and [x.get("started") for x in ask.get("runs") or []] == [second.get("started")]
+                  and standing(r) == before and b_now == b_raw and isinstance(new_rec, dict)
+                  and new_rec.get("started") == got.get("started") and new_path not in (main_path, a_path)
+                  and new_rec.get("parked") is True and new_rec.get("protects") is False
+                  and new_rec.get("started_before") == [a] and not os.path.exists(a_path),
+                  "ask_rerun_no_identity_change: a parked run's re-run asks before its catch-up, its record parked "
+                  "under its own stamp, the second run's <command>.json byte for byte (%r, %r)" % (got, new_rec))
+
+        case("ask_rerun_no_identity_change_parked", parked_rerun)
+
+        # ask_handoff_lazy: specs_git_handoff.py loads only where a re-run reaches a move, so a copy of the script
+        # without it still runs a primitive and a first start
+        def lazy():
+            lone = os.path.join(tmp, "ask-lazy")
+            os.makedirs(lone)
+            for name in ("specs-git.py", "session-branch.py", "specs_git_state.py", "specs_git_lines.py"):
+                shutil.copy(os.path.join(HERE, name), os.path.join(lone, name))
+            r, env = aworld("ask-lazy-w")
+            script = os.path.join(lone, "specs-git.py")
+            status_got = cli("--specs", r.path, "status", script=script, env=env)
+            first = cli("--specs", r.path, "start", "--command", "/document", "--key", "ACME-1", script=script, env=env)
+            check(status_got.get("_rc") == 0 and "artifact" in status_got
+                  and first.get("_rc") == 0 and first.get("started") and first.get("error") is None,
+                  "ask_handoff_lazy: status and a first start run without specs_git_handoff.py (%r, %r)"
+                  % (status_got, first))
+
+        case("ask_handoff_lazy", lazy)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
@@ -19035,6 +19266,26 @@ def selftest(groups=None):
                                   ("no *Ending early*", "*Ending early*", "*Ending*")):
             check(skill.count(old_) >= 1 and not stop_end_ok(skill.replace(old_, new_)),
                   "k_stop_end_no_preflight: a stop end off its rule fails (%s)" % label)
+
+        # k_wait_ends_turn (P8; SRG §3.5's *A re-run asks before it moves*): a moving question's second option, where
+        # ask.on["2"] holds wait, prints its lines and ends the turn, moving nothing; the user's next message makes the
+        # call that asked again, exactly as it was made -- never with --ended, which only the first option's call carries
+        WAIT_STEP = ('where `ask.on["2"]` holds `wait`, print every entry of `ask.on["2"].print`, verbatim, as your next '
+                     'output, and end your turn')
+        AGAIN = "make the call that returned the `ask` again, exactly as it was made"
+
+        def wait_ok(text):
+            sec = question_section(text)
+            step, again = sec.find(WAIT_STEP), sec.find(AGAIN)
+            return 0 <= step < again and "the user's next message" in sec[step:again]
+
+        check(wait_ok(skill), "k_wait_ends_turn: the wait option prints its lines, ends the turn, and the next message "
+                              "makes the same call again")
+        for label, old_, new_ in (("no turn end", ", and end your turn", ", and go on"),
+                                  ("another call", AGAIN, "make the call `ask.on[\"1\"].run` names"),
+                                  ("held as stop", 'holds `wait`', 'holds `stop`')):
+            check(skill.count(old_) >= 1 and not wait_ok(skill.replace(old_, new_)),
+                  "k_wait_ends_turn: a wait branch off its rule fails (%s)" % label)
 
         # k_loader_routes
         para = next((p for p in loader.split("\n\n") if "workflows-core:specs-git" in p), "")
