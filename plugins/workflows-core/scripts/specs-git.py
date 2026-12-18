@@ -179,8 +179,8 @@ set, and on a git failure, and otherwise 0, its stops in its JSON; --switch exit
 protection its answer ends, or the switch -- and after it returns its JSON, save where a signal ends the call. ignored
 writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0. locate writes
 nothing but its fetch, needs no session id and reads no record but the one --started names: it exits 2 on a usage
-error, where no default branch can be named, and on a git failure outside its reads of the refs, which name a ref they
-could not read in place of failing; otherwise 0, its line in its JSON.
+error, and before its fetch where no default branch can be named or git fails; past its fetch a read that fails is
+named in its line and it exits 0, save where a signal ends the call.
 """
 
 import argparse

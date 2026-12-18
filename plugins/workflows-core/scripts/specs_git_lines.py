@@ -696,15 +696,24 @@ PH_T = {
     "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run.",
     "loc.default.merge": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and your <default> holds commits origin's lacks, so no fast-forward brings it in. On <default>[ (switch to it first: <the switch>)], merge origin's in (git -C \"<SPECS_PATH>\" pull --no-rebase --no-autostash origin <default>), settling any conflict and committing the merge, then re-run.",
     "loc.default.here": "Not found here: <folder> is on your <default> here, which this checkout is not on. Switch to it (<the switch>), then re-run.",
+    # Where the local <default> is ahead of <default-ref> and lacks the folder: commits of its own took it out.
+    "loc.default.removed": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it. Bring it back on your <default> — from <default-ref>, or by dropping those commits — and re-run from there; do not author <folder> again.",
     # The first sentence of loc.default and of loc.default.here, which stands alone before the mid-run line
     # (rom.midrun, one per open run) or loc.misrooted, in place of the line's second.
     "loc.default.found": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled.",
     "loc.default.here.found": "Not found here: <folder> is on your <default> here, which this checkout is not on.",
+    # The first sentence of loc.none and of loc.unread, which stands alone before loc.misrooted.
+    "loc.none.found": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>].",
+    "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told.",
+    # Where a read after the fetch that guards or chooses a loc.default form fails: the ignored-copy read's line, above
+    # the form, and the line after loc.default.found where the read of how the local <default> stands fails.
+    "loc.ignored.unread": "Whether an ignore rule hides a copy the command below would overwrite could not be read here (<git's first line>); git overwrites such a copy without a word, so look first (git -C \"<SPECS_PATH>\" status --short --ignored).",
+    "loc.move.unread": "Which move brings it in could not be read here (<git's first line>), so none is named: bring <default> into this checkout as origin holds it, then re-run.",
     # The line above a loc.default form in session-branch mode; <the lift> rom.stop.lift rendered.
     "loc.lift": "Lift the session files first (<the lift>), since git will not switch or pull over them; the re-run puts them back.",
     "loc.misrooted": "This run carries specs_git: misrooted, so nothing is named here to run: do what its misrooted notice says, then re-run.",
-    # Its first bracket holds no placeholder: the renderer keeps it where no fetch ran or it failed, and drops it
-    # otherwise, before fill().
+    # Its first bracket holds no placeholder: the renderer keeps it on every line, since no fetch made here refreshes the
+    # branch it names (ruling R-AH), before fill().
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
     "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen; where one may exist, fetch it (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",

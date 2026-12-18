@@ -190,7 +190,7 @@ own instead, as `/document`'s and `/release-notes`' `*_BRD_NOT_SLICED`, `*_FOLDE
 `*_PRD_NO_KEY` and `*_NO_PRD` do. (The
 folder read is an inline step each command performs, not an agent returning a status — this rule
 described a dispatch that no longer exists.)
-**Nor is a folder that `locate` finds elsewhere in the clone** — on a branch, or on a default branch the checkout has not caught up with (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*): a not-found stop that calls it prints its line, which names what brings the folder in, and stops there, asking for no key, since re-entering a key that names a folder that exists cannot help. At such a stop the list is asked only where `locate` found none, or where the address was an `@<path>`.
+**Nor is a folder that `locate` finds elsewhere in the clone** — in the checkout's last commit, its working tree no longer holding it, on another branch, or on the default branch at origin — **nor one it cannot tell of**, where part of the clone could not be read (`workflows-core:addressing` §3, *A not-found stop looks on the refs first*): a not-found stop that calls it prints its line, which names what to do, and stops there, asking for no key, since re-entering a key cannot help where a folder for it may exist, and a mistyped key is put right by re-running with the right one. At such a stop the list is asked only where `locate` found none and read every ref, or where the address was an `@<path>`.
 
 ## Required path environment variable unset
 

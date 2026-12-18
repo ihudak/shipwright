@@ -2652,8 +2652,9 @@ def selftest(groups=None):
         # phase-handoff.md; a word of loc.default changed in addressing.md fails that template alone, and so does a
         # missing addressing text fail every loc. one
         loc_ids = ["loc." + i for i in ("head", "default", "default.switch", "default.merge", "default.here",
-                                        "default.found", "default.here.found", "lift", "misrooted", "branch", "none",
-                                        "none.no-origin", "unread")]
+                                        "default.removed", "default.found", "default.here.found", "none.found",
+                                        "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
+                                        "none", "none.no-origin", "unread")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -19028,14 +19029,15 @@ def selftest(groups=None):
         case("loc_head", head)
 
         # loc_branch_local, loc_branch_remote: a plugin branch only this clone holds, and one only origin's ref holds:
-        # loc.branch, no bracket where the fetch ran, and no pull request where gh cannot be asked
+        # loc.branch, its as-far-as clause on every line (R-AH: no fetch refreshes the branch it names), and no pull
+        # request where gh cannot be asked
         def branch():
             r, env = lworld("branch-local")
             here_branch(r, "prd/ACME-1-x", {PRD_MD: PRD_BODY})
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": "prd/ACME-1-x"})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
-            say("loc_branch_local: a local prd/ branch holds it: loc.branch, fetched, no bracket",
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
+            say("loc_branch_local: a local prd/ branch holds it: loc.branch, fetched, as far as this clone knows (R-AH)",
                 is_loc(got, "branch", PRD_DIR, branch="prd/ACME-1-x", printed=[line]))
             r, env = lworld("branch-remote")
             elsewhere(r, "branch-remote", {PRD_MD: PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
@@ -19098,7 +19100,7 @@ def selftest(groups=None):
                 elsewhere(r, name, {"specifications/ACME-1_billing/idea.md": body}, branch="prd/ACME-1-x", fetch=True)
                 got = loc(env, "--key", "ACME-1")
                 v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1_billing")})
-                line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+                line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
                 say("loc_legacy%s: an unprefixed ACME-1_billing/ %s: found by §5's fallback" % (
                     "_carrier" if carrier else "", "asserting ACME-1" if carrier else "with no carrier"),
                     is_loc(got, "branch", "specifications/ACME-1_billing", branch="prd/ACME-1-x", printed=[line]))
@@ -19117,7 +19119,7 @@ def selftest(groups=None):
                       fetch=True)
             got = loc(env, "--key", "ACME-1-01", "--kind", "epic")
             v = V(r, **{"<branch>": "epics/ACME-1-x", "<folder>": lines.Shown(e)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
             say("loc_epic: EPIC-ACME-1-01-y on epics/ACME-1-x, --kind epic: loc.branch",
                 is_loc(got, "branch", e, branch="epics/ACME-1-x", printed=[line]))
             r, env = lworld("kind")
@@ -19237,7 +19239,7 @@ def selftest(groups=None):
                       branch="prd/ACME-1-x", fetch=True)
             got = loc(env, "--key", "ACME-1", "--kind", "prd")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown("specifications/ACME-1-x")})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
             ok1, why1 = is_loc(got, "branch", "specifications/ACME-1-x", branch="prd/ACME-1-x", printed=[line])
             elsewhere(r, "overlap-2", {"specifications/ACME-1-x": None}, branch="prd/ACME-1-x", base="prd/ACME-1-x",
                       fetch=True)
@@ -19333,7 +19335,7 @@ def selftest(groups=None):
             elsewhere(r, "hname", {folder + "/prd.md": PRD_BODY}, branch="prd/ACME-1-x", fetch=True)
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": "prd/ACME-1-x", "<folder>": lines.Shown(folder)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
             ok, why = is_loc(got, "branch", folder, branch="prd/ACME-1-x", printed=[line])
             say("loc_paste_quoting_folder: a hostile folder name is named in prose, no command built, nothing run",
                 (ok and "git -C" not in line and not ran(), why))
@@ -19346,7 +19348,7 @@ def selftest(groups=None):
             r.git("fetch", "-q", "origin")
             got = loc(env, "--key", "ACME-1")
             v = V(r, **{"<branch>": lines.Shown(BAD_BRANCH)})
-            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", ""), v)
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]", " (as far as this clone knows)"), v)
             ok, why = is_loc(got, "branch", PRD_DIR, branch=BAD_BRANCH, printed=[line])
             say("loc_paste_quoting_branch: a branch named with $(, backticks and quotes is named in prose, nothing run",
                 (ok and not ran(), why))
@@ -19410,6 +19412,137 @@ def selftest(groups=None):
                 is_loc(got, "default", PRD_DIR, printed=[ren("loc.lift", lv), ren("loc.default", V(r))]))
 
         case("loc_default_lift", lift)
+
+        # loc_default_ahead_here, loc_default_removed(_off): a local main ahead of origin's -- holding the folder, HEAD
+        # off main: loc.default.here, whose switch alone brings it in; lacking it, commits of its own having removed it,
+        # HEAD on main or off it: loc.default.removed, naming no pull, which would bring nothing
+        def default_ahead():
+            r, env = lworld("ahead-here")
+            r.git("switch", "-q", "-c", "feat/x")
+            r.git("switch", "-q", "main")
+            r.write(PRD_MD, PRD_BODY)
+            r.commit_all("ACME-1")
+            r.git("push", "-q", "origin", "main")
+            r.write("notes/local.md", "a commit of this main's own\n")
+            r.commit_all("local main")
+            r.git("switch", "-q", "feat/x")
+            got = loc(env, "--key", "ACME-1")
+            sw = 'git -C "%s" switch main' % r.path
+            ok, why = is_loc(got, "default", PRD_DIR, printed=[ren("loc.default.here",
+                                                                   V(r, **{"<the switch>": lines.AsIs(sw)}))])
+            good, dst, why2 = in_copy(r, "ahead-here", [sw])
+            say("loc_default_ahead_here: main ahead of origin's and holding it, HEAD on feat/x: loc.default.here, and "
+                "the switch alone brings it in", (ok and good and holds(dst, PRD_MD), why + " / " + why2))
+            for off in (False, True):
+                name = "removed" + ("-off" if off else "")
+                r, env = lworld(name)
+                r.git("switch", "-q", "-c", "feat/x")
+                r.git("switch", "-q", "main")
+                r.write(PRD_MD, PRD_BODY)
+                r.commit_all("ACME-1")
+                r.git("push", "-q", "origin", "main")
+                r.git("rm", "-q", "-r", "--", PRD_DIR)
+                r.commit_all("drop the folder here")
+                if off:
+                    r.git("switch", "-q", "feat/x")
+                got = loc(env, "--key", "ACME-1")
+                pulled = subprocess.run(["git", "-C", r.path, "merge-base", "--is-ancestor", "origin/main", "main"]
+                                        ).returncode == 0
+                say("loc_default_removed%s: main ahead of origin's, a commit of its own removed the folder%s: "
+                    "loc.default.removed, naming no pull" % ("_off" if off else "", ", HEAD off main" if off else ""),
+                    (pulled and is_loc(got, "default", PRD_DIR, printed=[ren("loc.default.removed", V(r))])[0]
+                     and "pull" not in " ".join(got.get("print") or []), repr(got.get("print"))))
+
+        case("loc_default_ahead", default_ahead)
+
+        # loc_seed_slice (R-AG): a BRD-route slice -- PRD-ACME-1-x, whose brd-link.md asserts kind brd -- holding a
+        # prd.md on a brd/ branch is found by the seed's call, which passes no --kind
+        def seed_slice():
+            r, env = lworld("seed-slice")
+            sl = "specifications/BRD-ACME-x/PRD-ACME-1-x"
+            elsewhere(r, "seed-slice", {sl + "/brd-link.md": "---\nkind: brd\nkey: ACME-1\nparent: ACME\n---\n",
+                                        sl + "/prd.md": PRD_BODY}, branch="brd/ACME-1-x", fetch=True)
+            got = loc(env, "--key", "ACME-1", command="/create-prd")
+            v = V(r, **{"<branch>": "brd/ACME-1-x", "<folder>": lines.Shown(sl)})
+            line = lines.fill(PT.get("loc.branch", "<none>").replace("[ (as far as this clone knows)]",
+                                                                      " (as far as this clone knows)"), v)
+            say("loc_seed_slice: a slice asserting kind brd, on brd/ACME-1-x, is found with no --kind",
+                is_loc(got, "branch", sl, branch="brd/ACME-1-x", printed=[line]))
+
+        case("loc_seed_slice", seed_slice)
+
+        # loc_after_fetch_*: a read that fails after the fetch never ends the call -- the refs listing (the other
+        # branches unread), the ancestry read (loc.move.unread) and the moved paths' read (loc.ignored.unread above the
+        # line), each failure injected by a git on PATH that refuses that one subcommand; exit 0 each time
+        def after_fetch():
+            real = shutil.which("git")
+
+            def failing(word):
+                d = os.path.join(tmp, "loc-git-" + word)
+                os.makedirs(d)
+                hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = %s ] && { echo "fatal: injected %s" >&2; '
+                                             'exit 128; }; done\nexec %s "$@"\n' % (word, word, shlex.quote(real)))
+                return d
+
+            r, env = lworld("af-refs")
+            fenv = dict(env, PATH=failing("for-each-ref") + os.pathsep + os.environ["PATH"])
+            got = loc(fenv, "--key", "ACME-1")
+            want = ren("loc.unread", V(r, **{"<ref list>": lines.Shown("the other branches"),
+                                             "<git's first line>": "fatal: injected for-each-ref"}))
+            say("loc_after_fetch_refs: the other branches cannot be listed: loc.unread naming them, exit 0",
+                is_loc(got, "none", unread=["the other branches"], printed=[want]))
+            r, env = lworld("af-mb")
+            elsewhere(r, "af-mb", {PRD_MD: PRD_BODY})
+            fenv = dict(env, PATH=failing("merge-base") + os.pathsep + os.environ["PATH"])
+            got = loc(fenv, "--key", "ACME-1")
+            want = ren("loc.default.found", V(r)) + " " + ren("loc.move.unread", V(r, **{
+                "<git's first line>": "fatal: injected merge-base"}))
+            say("loc_after_fetch_ancestry: the ancestry read fails: loc.default.found and loc.move.unread, exit 0",
+                is_loc(got, "default", PRD_DIR, printed=[want]))
+            r, env = lworld("af-diff")
+            elsewhere(r, "af-diff", {PRD_MD: PRD_BODY})
+            fenv = dict(env, PATH=failing("diff") + os.pathsep + os.environ["PATH"])
+            got = loc(fenv, "--key", "ACME-1")
+            want = [ren("loc.ignored.unread", V(r, **{"<git's first line>": "fatal: injected diff"})),
+                    ren("loc.default", V(r))]
+            ok, why = is_loc(got, "default", PRD_DIR, printed=want)
+            say("loc_after_fetch_ignored: the moved paths cannot be read: loc.ignored.unread above loc.default, its look "
+                "splitting, exit 0", (ok and split_ok(want[0], ['git -C "%s" status --short --ignored' % r.path],
+                                                      r.path)[0], why))
+
+        case("loc_after_fetch", after_fetch)
+
+        # loc_ignored_many: a move writing 3,000 paths of about 800 bytes each -- some 2.4 MB of pathspecs, past the
+        # 2 MB a Linux argument list takes: ignored's read takes them in batches, exit 0, the one ignored copy among
+        # them warned of
+        def ignored_many():
+            r, env = lworld("many")
+            deep = "bulk/%s/%s/%s/%s" % ("d" * 200, "e" * 200, "f" * 200, "g" * 180)
+            files = {PRD_MD: PRD_BODY}
+            files.update({"%s-%04d.md" % (deep, i): "x\n" for i in range(3000)})
+            elsewhere(r, "many", files)
+            hidden = "%s-%04d.md" % (deep, 2999)
+            r.write(hidden, "a copy an ignore rule hides\n")
+            exclude = os.path.join(r.path, ".git", "info", "exclude")
+            with open(exclude, "a", encoding="utf-8") as fh:
+                fh.write("bulk/*\n")
+            n = len(open(exclude, encoding="utf-8").read().splitlines())
+            got = loc(env, "--key", "ACME-1")
+            v = V(r, **{"<path>": hidden, "<rule>": lines.Shown(".git/info/exclude:%d:bulk/*" % n)})
+            say("loc_ignored_many: 3,001 paths of some 800 bytes moved: exit 0, the hidden copy among them warned of",
+                is_loc(got, "default", PRD_DIR, printed=[ren("rom.ignored", v), ren("loc.default", V(r))]))
+
+        case("loc_ignored_many", ignored_many)
+
+        # loc_none_misrooted: under misrooted, loc.none keeps its first sentence and names no fetch
+        def none_misrooted():
+            r, env = lworld("none-mis")
+            got = loc(env, "--key", "ACME-1", "--misrooted-stdin", stdin=b"SPECS_PATH_INSIDE_TREE: SPECS_PATH is /x\n")
+            want = [ren("loc.none.found", V(r)) + " " + PT.get("loc.misrooted", "<none>")]
+            say("loc_none_misrooted: misrooted: loc.none's first sentence and loc.misrooted, no fetch named",
+                is_loc(got, "none", fetched=False, printed=want))
+
+        case("loc_none_misrooted", none_misrooted)
 
         # loc_cli_usage: the parser's usage errors, each one not-run line before anything is read
         def usage():

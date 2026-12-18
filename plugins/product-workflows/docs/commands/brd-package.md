@@ -100,7 +100,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   then `/brd-package <SLICE-KEY>` on it; where the root already carries package artifacts,
   the stop names those files and leaves them in place, unread.
 - **An existing BRD folder.** No folder for `<BRD-KEY>` — searched at every level
-  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND` — where the folder is elsewhere in this clone (on a branch, or on a default branch your checkout has not caught up with), saying where it is and what brings it into your checkout, and otherwise naming both ways a folder comes to exist
+  `resolve-address` bounds (three below `specifications/`) — stops with `BRD_PACKAGE_NOT_FOUND` — where the folder is elsewhere in this clone (in your checkout's last commit, on another branch, or on the default branch at origin), or the clone could not be read to tell, saying which and what to do, and otherwise naming both ways a folder comes to exist
   rather than asserting one.
 - **A specs checkout not behind for the BRD.** Before the torn-write test below and the register
   gate, the run checks the branch the specs checkout stands on. Where it is a plugin branch the default
