@@ -37,8 +37,8 @@ protects is true, save on a record a later start of the same command with the sa
 recorded none, parked or marked so (stop_protecting) -- a restart, after which it no longer protects its branch, and
 the later run's own record protects it while that run stands (§3.5); one parked by a later start whose key set
 differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
-§3.5, *A pipeline command asks first*, or a re-run's before one of its moves, *A re-run asks before it moves*),
-which then holds ask_ended_by. park sets it by the two starts' key sets (the
+§3.5, *A pipeline command asks first*), or a re-run's before one of its moves (*A re-run asks before it moves*), or
+the one row C's repair asks before its switch (phase-handoff §3.3's *Row C's repair*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
 start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
 as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
 re-run of the record at <command>.json saves a new record, its protects true. parked is true on a record park moved aside,
@@ -53,8 +53,8 @@ record over that one, removes it. call_returned is false from the first write of
 no --started -- calls whose run learns the stamp only from their JSON -- until that call returns its JSON, an error's
 included; a named call or a re-run, whose run holds a stamp already, never writes it false. So a record such a call
 left where the harness stopped it keeps it false -- until a later start parks it and an end restores it (unpark),
-which marks it true. ask_ended_by is null, or {command, at}: the command whose start's question was answered
-"Finished or abandoned" for this record's run, and the stamp of the answer call that ended its protection (park or
+which marks it true. ask_ended_by is null, or {command, at}: the command whose question -- its start's, its
+re-run's or its row C repair's -- was answered "Finished or abandoned" for this record's run, and the stamp of the answer call that ended its protection (park or
 stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
 switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
@@ -140,7 +140,7 @@ FIELDS = {
     "budget": None,  # a start call's --budget where it was not the default; never part of args
     "end_commit": None,
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
-    "ask_ended_by": None,  # {command, at}: the start whose question's answer ended this run's protection (§3.5)
+    "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
 }
 
@@ -393,9 +393,9 @@ def park(session, command, protects=False, ended_by=None):
     command typed twice (specs-repo-git §3.5), for that run's own end. <protects>: true where the two starts' run key
     sets differ -- that run stays protected, and the later run is typed under it -- else false, a restart: it protects
     nothing from then on, and the later run's own record protects the branch while it stands. <ended_by>, where given
-    ({command, at}), is written as its ask_ended_by: a start's question was answered "Finished or abandoned" for that
-    run, at its start or before a re-run's move (§3.5, *A pipeline command asks first* and *A re-run asks before it
-    moves*). Its new path, or None where no record stood."""
+    ({command, at}), is written as its ask_ended_by: a question was answered "Finished or abandoned" for that run, at a
+    start, before a re-run's move or before row C's repair (§3.5, *A pipeline command asks first* and *A re-run asks
+    before it moves*; phase-handoff §3.3's *Row C's repair*). Its new path, or None where no record stood."""
     src = path(session, command)
     rec = _read(src)
     if rec is None:
@@ -411,10 +411,10 @@ def park(session, command, protects=False, ended_by=None):
 
 def stop_protecting(target, ended_by=None):
     """The record file <target> -- a parked record of an open run whose command a later start typed again with the
-    same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a start's
-    question, at its start or before a re-run's move, was answered "Finished or abandoned" for (§3.5, *A pipeline
-    command asks first* and *A re-run asks before it moves*), written as its
-    ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
+    same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a question,
+    at a start, before a re-run's move or before row C's repair, was answered "Finished or abandoned" for (§3.5, *A
+    pipeline command asks first* and *A re-run asks before it moves*; phase-handoff §3.3's *Row C's repair*), written
+    as its ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
     rec = _read(target)
     if rec is None:
         return False

@@ -1715,8 +1715,8 @@
     "id": "rom_stop_rom_midrun_c_after",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)",
-    "new": "    return [x for x in ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own) if (x[1].get(\"started\") or \"\") < (ctx.started or \"\")]",
+    "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own)",
+    "new": "    return [x for x in ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own) if (x[1].get(\"started\") or \"\") < (ctx.started or \"\")]",
     "fails": "rom_midrun_c_after:"
   },
   {
@@ -1766,5 +1766,29 @@
     "old": "    if a.repair and norm in (held or []):",
     "new": "    if a.repair and held:",
     "fails": "rr_repair_other_path:"
+  },
+  {
+    "id": "rom_repair_rr_pull_on_default",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ctx.switched = before != default",
+    "new": "        ctx.switched = True",
+    "fails": "rr_pull_on_default:"
+  },
+  {
+    "id": "rom_repair_rr_failed_pull",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                if ahead.returncode == 1:",
+    "new": "                if False:",
+    "fails": "rr_failed_pull:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_nested",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own)",
+    "new": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)",
+    "fails": "rom_midrun_nested:"
   }
 ]

@@ -2635,8 +2635,8 @@ def selftest(groups=None):
                   "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
                   "rom.ignored.commit", "rom.repair.move", "rom.repair.session-not-run", "rom.stop.not-done.c.moved"]
         ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
-                                                "cprime", "cdoubleprime", "c", "c.misrooted", "c.read-only", "c.refused",
-                                                "c.pull", "d", "e", "e.unchecked")]
+                                                "cprime", "cdoubleprime", "cdoubleprime.diverged", "c", "c.misrooted",
+                                                "c.read-only", "c.refused", "c.pull", "d", "e", "e.unchecked")]
         missing = [i for i in ph_ids if i not in ph_t]
         check(not missing and all("\n" not in t for t in ph_t.values()),
               "l_ph_ids: every require-on-main line the interface names is a PH_T template, each one line (missing %r)"
@@ -16677,6 +16677,34 @@ def selftest(groups=None):
             say("rom_midrun_other_branch: a run open on another branch leaves the row's own form",
                 stop_ok(got, "C", finding, [C("rom.stop.switch"), C("rom.stop.c.pull")], v))
 
+            # rom_midrun_nested (R-Y): a specs tree below its repository's top level, every record's top that top
+            # level, as start writes it, and a /feedback run open on HEAD's branch: the mid-run form, read by the
+            # repository's top level, never by SPECS_PATH as set
+            bare = os.path.join(tmp, "rs-mr-nested.git")
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+            top = new_repo(tmp, "rs-mr-nested")
+            top.bare = bare
+            top.write("specs/" + PRD, BODY)
+            top.commit_all("ACME-1 Add the PRD")
+            top.git("remote", "add", "origin", bare)
+            top.git("push", "-q", "-u", "origin", "main")
+            top.git("switch", "-q", "-c", "prd/B-2-y")
+            top.write("specs/specifications/PRD-B-2-y/prd.md", "---\nkind: prd\nkey: B-2\n---\n")
+            top.commit_all("B-2 Add the PRD")
+            main_changes(top, "mr-nested-o", {"specs/" + PRD: REFINED})
+            specs = os.path.join(top.path, "specs")
+            home = os.path.join(tmp, "home-rs-mr-nested")
+            os.makedirs(home)
+            env = {"HOME": home, "CLAUDE_CODE_SESSION_ID": "rs-mr-nested", "SPECS_PATH": specs}
+            s = own(env, branch="prd/B-2-y", top=os.path.realpath(top.path))
+            seed(env, "/feedback", branch="prd/B-2-y", keys=[], top=os.path.realpath(top.path))
+            v = {"<path>": PRD, "<default>": "main", "<default-ref>": "origin/main", "<branch>": "prd/B-2-y",
+                 "<command>": "/specify", "<SPECS_PATH>": specs}
+            got = rom(env, "--started", s, "--prefix", "spec", "--no-repair")
+            say("rom_midrun_nested: a specs tree below its repository's top level, a /feedback run open on its branch: "
+                "the mid-run form", stop_ok(got, "C", lines.fill(PT["rom.finding.c"], v), [S("rom.midrun", **{
+                    "<command>": "/feedback", "<branch>": "prd/B-2-y", "<keys>": None})], v))
+
         case("rom_midrun", midrun_rows)
 
         # D15 (L7): the ignored copy's read, before every switch, merge or pull a stop names -- WARNS, the rom.stop.
@@ -17223,8 +17251,34 @@ def selftest(groups=None):
 
         case("rr_makes_default", makes_default)
 
-        # rr_failed_pull: the local main diverged from origin's, so the pull --ff-only fails after the switch: row C's
-        # stop, repair failed, its finding naming the pull and git's line, HEAD left on main
+        def cdp_diverged(r, days, commits):
+            """C″'s stop for a main that holds <commits> origin's lacks, none touching the PRD: the merge pull, the note
+            naming them, the push, the protected branch's alternative on update/<day>, for each day of <days>."""
+            note = lines.Shown("; ".join(lines.shown_path(redact_text(r.git("log", "--oneline", "-1", c)))
+                                         for c in commits))
+            return [[S("rom.stop.cdoubleprime.pull.say"), C("rom.stop.cdoubleprime.pull"),
+                     S("rom.stop.cdoubleprime.publishes", **{"<commits>": note}), C("rom.stop.cdoubleprime.push"),
+                     S("rom.stop.cdoubleprime.protected.say"),
+                     C("rom.stop.cdoubleprime.branch", **{"<new-branch>": "update/" + d}),
+                     C("rom.stop.cdoubleprime.push-new", **{"<new-branch>": "update/" + d})] for d in days]
+
+        def any_day(results):
+            return next((x for x in results if x[0]), results[0])
+
+        def unreachable(r):
+            """origin's repository moved away from the URL the clone names, which stays as it was -- so the run's
+            Environment: line does too: the pull fails, git exiting by itself, and origin/main keeps what this clone
+            fetched."""
+            os.rename(r.bare, r.bare + ".gone")
+
+        def pull_shaped(finding, v):
+            head_, tail_ = lines.fill(PT["rom.finding.c.pull"], dict(v, **{"<git's first line>": "\0"})).split("\0") \
+                if "rom.finding.c.pull" in PT else ("\0", "\0")
+            return finding.startswith(head_) and finding.endswith(tail_) and "does not appear to be a git" in finding
+
+        # rr_failed_pull (R-AA): the local main holds a commit origin's lacks, so git refuses the pull --ff-only after
+        # the switch: the repair re-tests and returns C″ -- the merge pull, the note on the commit, the push -- never a
+        # Fix: repeating the pull that failed; repair failed, HEAD left on main
         def failed_pull():
             def diverge(r):
                 r.git("switch", "-q", "main")
@@ -17234,20 +17288,71 @@ def selftest(groups=None):
 
             r, env, s = c_world("pull", diverge)
             q = gate(env, "--started", s)
+            got, days, _ = dated(lambda: shell(on(q, "1"), env))
+            v = V(r)
+            finding = lines.fill(PT["rom.finding.cdoubleprime.diverged"], v) \
+                if "rom.finding.cdoubleprime.diverged" in PT else None
+            ok, why = any_day([stop_ok(got, "C″", finding, items, v, "failed")
+                               for items in cdp_diverged(r, days, [r.git("rev-parse", "main")])])
+            say("rr_failed_pull: git refuses the pull as no fast-forward, main holding a commit origin's lacks: the "
+                "re-test's C″, the merge pull before the push, no --ff-only pull named, HEAD left on main, repair failed",
+                (question(q) and ok and r.git("symbolic-ref", "--short", "HEAD") == "main" and repaired(env) == [PRD]
+                 and not any("--ff-only" in c for c in got.get("remedy") or []), why or repr(q.get("row"))))
+
+        case("rr_failed_pull", failed_pull)
+
+        # rr_failed_pull_otherwise: the pull fails on no divergence -- origin cannot be reached -- after the switch off
+        # B: row C's stop, its finding naming the pull and git's line, Not done the moved form, HEAD left on main
+        def failed_pull_otherwise():
+            r, env, s = c_world("pull-other")
+            q = gate(env, "--started", s)
+            unreachable(r)
             got = shell(on(q, "1"), env)
             v = V(r)
             finding = got.get("finding") or ""
-            head_, tail_ = lines.fill(PT["rom.finding.c.pull"], dict(v, **{"<git's first line>": "\0"})).split("\0") \
-                if "rom.finding.c.pull" in PT else ("\0", "\0")
-            shaped = finding.startswith(head_) and finding.endswith(tail_) and "fast-forward" in finding
-            ok, why = (stop_ok(got, "C", finding, repair, v, "failed", not_done="rom.stop.not-done.c.moved") if shaped
-                       else (False, repr(finding)))
-            say("rr_failed_pull: the pull fails after the switch: row C's stop, its finding naming the pull's failure, "
-                "HEAD left on main, repair failed",
-                (question(q) and ok and r.git("symbolic-ref", "--short", "HEAD") == "main" and repaired(env) == [PRD],
-                 why or repr((q.get("row"), repaired(env)))))
+            ok, why = (stop_ok(got, "C", finding, repair, v, "failed", not_done="rom.stop.not-done.c.moved")
+                       if pull_shaped(finding, v) else (False, repr(finding)))
+            say("rr_failed_pull_otherwise: the pull fails reaching origin after the switch: row C's stop, its finding "
+                "naming the pull's failure, the moved Not done, HEAD left on main, repair failed",
+                (question(q) and ok and r.git("symbolic-ref", "--short", "HEAD") == "main", why or repr(q.get("row"))))
 
-        case("rr_failed_pull", failed_pull)
+        case("rr_failed_pull_otherwise", failed_pull_otherwise)
+
+        # rr_pull_on_default (I1): HEAD already on a main behind origin's, so row C asks and the repair's switch moves
+        # nothing; its pull fails: row C's stop, Not done the plain form -- nothing was switched or pulled
+        def pull_on_default():
+            r, env = rworld("on-default")
+            main_changes(r, "on-default-o", {PRD: REFINED})
+            s = own_seed(env, branch="main")
+            q = gate(env, "--started", s)
+            unreachable(r)
+            got = shell(on(q, "1"), env)
+            v = V(r, **{"<branch>": "main"})
+            finding = got.get("finding") or ""
+            ok, why = (stop_ok(got, "C", finding, repair, v, "failed") if pull_shaped(finding, v)
+                       else (False, repr(finding)))
+            say("rr_pull_on_default: HEAD on a main behind origin's, the pull failing: row C's stop, its finding naming "
+                "the pull, never saying the repair switched, Not done nothing switched or pulled, repair failed",
+                (question(q) and ok and "switched to" not in finding, why or repr(q.get("row"))))
+
+        case("rr_pull_on_default", pull_on_default)
+
+        # rr_default_diverged: the gate on a main that holds a commit origin's lacks, none touching the PRD, which
+        # origin's changed: C″'s second finding and its commands, never row C's offer of a pull --ff-only
+        def default_diverged():
+            r, env = rworld("diverged")
+            main_changes(r, "diverged-o", {PRD: REFINED})
+            r.write("notes/local.md", "a commit of this clone's own\n")
+            r.commit_all("NOISSUE local")
+            got, days, _ = dated(lambda: gate(env))
+            v = V(r, **{"<branch>": "main"})
+            finding = lines.fill(PT["rom.finding.cdoubleprime.diverged"], v) \
+                if "rom.finding.cdoubleprime.diverged" in PT else None
+            say("rr_default_diverged: HEAD on a main holding a commit origin's lacks, none touching the PRD: C″, its "
+                "finding naming the divergence, the merge pull and the push, no offer",
+                any_day([stop_ok(got, "C″", finding, items, v, None) for items in cdp_diverged(r, days, [head(r)])]))
+
+        case("rr_default_diverged", default_diverged)
 
         # rr_refused_default_copy (B78): an untracked copy holding main's bytes, at a path main holds and B dropped,
         # appears after the question: git refuses the switch, and the stop names the copy ahead of the commands, its rm
@@ -17449,8 +17554,9 @@ def selftest(groups=None):
             bad = cli("--specs", r.path, "require-on-main", "--command", "/specify", "--started", s, "--path=" + PRD,
                       "--prefix", "spec", "--repair", env=env)
             say("rr_repair_twice_same_path: a path whose repair this run made: no second offer, row C's stop, and a "
-                "--repair call for it a usage error, nothing moved",
-                (ok and one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: ")
+                "--repair call for it the usage error naming that repair, nothing moved",
+                (ok and one_not_run_line(bad) and bad["_err"].startswith(
+                    "specs-git: not run (usage: --repair: this run has made row C's repair of that path already")
                  and standing(r) == before, why or repr(bad)))
             other = "specifications/PRD-ACME-1-x/other.md"
             r, env, s = c_world("other", gate_repaired=[other])

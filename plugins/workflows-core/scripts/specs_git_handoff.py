@@ -462,10 +462,11 @@ def _on_ref(ctx):
     if files:  # C′
         return done("C′", lines.fill("rom.finding.cprime", dict(values, **{"<path list>": lines.shown_list(files)})),
                     files, form=lambda: _form_cprime(ctx, files))
-    if on_default and (gated or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref, "--",
-                                               _spec(path))) != "0"):  # C″
-        return done("C″", lines.fill("rom.finding.cdoubleprime", values), [path],
-                    form=lambda: _form_cdoubleprime(ctx))
+    if on_default:  # C″: a change to the path made here, or a <default> holding commits <default-ref> lacks
+        mine = gated or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref, "--", _spec(path))) != "0"
+        if mine or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref)) != "0":
+            tid = "rom.finding.cdoubleprime" if mine else "rom.finding.cdoubleprime.diverged"
+            return done("C″", lines.fill(tid, values), [path], form=lambda: _form_cdoubleprime(ctx))
     # C: the repair offer, or its stop where none can be made
     flag = _misrooted_of(ctx)
     if flag is not None:
@@ -518,17 +519,19 @@ def _repair(ctx):
     and G are read (_require_on_main). On a read-only mount or under misrooted from any source (_misrooted_of) it makes
     no repair and returns the gate's read (_again, repair null). Otherwise, in this order: D15's read of a copy of the
     gated path an ignore rule hides (_hidden), and the reads its stop needs, made before anything is written, so a
-    failure of them exits 2 with nothing done; others_open, specs-repo-git §3.5's open-run test over every record of
-    the session but the run's own, whichever started first -- the moving question (kind moving, <the move>
-    rom.repair.move, its answer call this call with cumulative --ended) returned where a run it finds is named by none
-    of the call's --ended stamps, row C's JSON around it, print empty, nothing moved or written; where every one is,
-    their protection ended there, the call's first write, after which it never exits 2. Then a copy D15 read stops it
-    on row C, moving nothing (repair failed), the copy's commit opening the Fix: (_stop); else gate_repaired records
-    the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull
-    that failed, row C's stop with no re-test, its finding rom.finding.c.refused or .pull naming git's line, the copies
-    §2.2 names first where git refused (ctx.copies); otherwise the re-test (_again), its row returned, repair made where
-    it does not stop and failed where it does -- row G's, its Fix: the re-run clause alone, where the re-test's read
-    fails. Each line a lift or a put-back that could not run printed (rom.repair.session-not-run) opens print."""
+    failure of them exits 2 with nothing done; others_open, specs-repo-git §3.5's open-run test over every record of the
+    session but the run's own, whichever started first -- the moving question (kind moving, <the move> rom.repair.move,
+    its answer call this call with cumulative --ended) returned where a run it finds is named by none of the call's
+    --ended stamps, row C's JSON around it, print empty, nothing moved or written; where every one is, their protection
+    ended there, the call's first write, after which it exits 2 only where a signal ends it. Then a copy D15 read stops
+    it on row C, moving nothing (repair failed), the copy's commit opening the Fix: (_stop); else gate_repaired records
+    the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull that
+    failed on anything but a local <default> holding commits <default-ref> lacks, row C's stop with no re-test, its
+    finding rom.finding.c.refused or .pull naming git's line, the copies §2.2 names first where git refused
+    (ctx.copies); otherwise -- such a divergence among them, which the re-test reads as C″ -- the re-test (_again), its
+    row returned, repair made where it does not stop and failed where it does -- row G's, its Fix: the re-run clause
+    alone, where a read of the re-test raises (a partial clone's that fails is its own row G, _unread). Each line a lift
+    or a put-back that could not run printed (rom.repair.session-not-run) opens print."""
     host, lines, done = ctx.host, ctx.lines, ctx.done
     if ctx.read_only or _misrooted_of(ctx) is not None:
         return _again(ctx, None)
@@ -546,6 +549,8 @@ def _repair(ctx):
         return done("C", finding, [ctx.path], form=lambda: _form_c(ctx), repair="failed")
     _mark(ctx, gate_repaired=ctx.path)
     why = _moves(ctx)
+    if why is not None and why[0] == "diverged":  # no fast-forward can bring <default> level: the re-test names it
+        why = None
     if why is not None:
         stage, line, refused = why
         if refused:
@@ -556,7 +561,9 @@ def _repair(ctx):
     else:
         try:
             out = _again(ctx, "made")
-        except Exception as e:  # past the first write nothing exits 2: the re-test's read failed, row G's finding
+        except Exception as e:  # past the first write no read exits 2: the re-test's read raised, row G's finding
+            if host.signal_of(e) is not None:  # a signal ends the call, as it ends a capped one
+                raise
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out = done("G", lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": first})),
                        [ctx.path], form=lambda: [], repair="failed")
@@ -603,7 +610,10 @@ def _moves(ctx):
     and put-back (_session_of, specs-git.py's _Session.wrap). None where all went through; else (stage, line, refused):
     stage "switch" -- git refused it (refused true), or a second unpreserved skipped it, line then its lift found line
     -- or "pull" -- git refused it, or its cap ended it (refused false, line text.pull-capped) -- line git's first error
-    line, redacted. ctx.switched is set once the switch went through."""
+    line, redacted; or "diverged" where the pull failed and the local <default> holds commits <default-ref> lacks
+    (merge-base --is-ancestor exits 1, a read of refs, never of git's words), which no fast-forward can bring level.
+    ctx.switched is set where the switch went through from another branch, never on a switch onto the branch HEAD
+    already stood on."""
     host, sb, lines, root, default, ref = ctx.host, ctx.sb, ctx.lines, ctx.root, ctx.default, ctx.ref
     origin = ctx.remote == "origin"
 
@@ -612,15 +622,19 @@ def _moves(ctx):
             sb.git(root, "branch", "--no-track", default, ref, check=False)
             if origin:
                 sb.git(root, "branch", "--set-upstream-to=" + ref, default, check=False)
+        before = host.head_branch(root)
         r = sb.git(root, "switch", "--no-guess", default, check=False)
         if r.returncode != 0:
             return "switch", host.first_line(r, error=True), True
-        ctx.switched = True
+        ctx.switched = before != default
         if origin:
             p = sb.git_bounded(root, PULL_CAP, "pull", "--ff-only", "--no-rebase", "origin", default)
             if p.returncode == 124:
                 return "pull", lines.T["text.pull-capped"], False
             if p.returncode != 0:
+                ahead = sb.git(root, "merge-base", "--is-ancestor", "refs/heads/" + default, ref, check=False)
+                if ahead.returncode == 1:
+                    return "diverged", None, False
                 return "pull", host.first_line(p, error=True), True
         return None
 
@@ -748,16 +762,18 @@ def _say(ctx, tid, extra=None, quotes=(), tree=None):
 
 
 def _others_open(ctx):
-    """§4.4's *Under an open run* (R4): the runs of this session open on HEAD's branch -- specs-repo-git §3.5's
-    open-run test (host.open_runs_of) over every record of the session but the gate's own run's, the one state.find
-    names by --started, whichever run started first -- as (path, record), oldest first; none where HEAD is on no branch
-    a command may name, which no run is open on. A read: it ends no run's protection and writes nothing."""
+    """§4.4's *Under an open run* (R4): the runs of this session open on HEAD's branch -- specs-repo-git §3.5's open-run
+    test (host.open_runs_of) over every record of the session but the gate's own run's, the one state.find names by
+    --started, whichever run started first, each record's top level held to the repository's (ctx.top, the gate's),
+    never to SPECS_PATH as set, which in a specs tree below that top level is not one -- as (path, record), oldest
+    first; none where HEAD is on no branch a command may name, which no run is open on. A read: it ends no run's
+    protection and writes nothing."""
     if ctx.head is None:
         return []
     state = ctx.host.state
     session = state.session_id()
     own = state.find(session, ctx.command, ctx.started)[0] if ctx.started else None
-    return ctx.host.open_runs_of(state, session, ctx.head, ctx.root, time.time(), own=own)
+    return ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own)
 
 
 def _hidden(ctx, tree=None):

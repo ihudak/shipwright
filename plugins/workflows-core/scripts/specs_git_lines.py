@@ -522,13 +522,16 @@ PH_T = {
     "rom.finding.bprime.last": "<path> changed on <default> after <branch> was cut, and <branch> changed it too, so its copy lacks what <default> changed",
     "rom.finding.cprime": "<path> differs from <default>'s copy, and the switch to <default>, or the pull after it where origin exists, would not carry these files, or would carry them unsettled: <path list>",
     "rom.finding.cdoubleprime": "<path> differs from <default-ref>'s copy by a change made here on <default> — not committed, or committed and not pushed — which no switch or pull settles",
+    # C″'s, where no commit <default> here holds that <default-ref> lacks touches <path>, and its working copy is HEAD's.
+    "rom.finding.cdoubleprime.diverged": "<path> differs from <default-ref>'s copy by a change <default> here lacks, and <default> here holds commits <default-ref> lacks, so no fast-forward pull brings it level",
     "rom.finding.c": "<path> here differs from <default-ref>'s copy",
     "rom.finding.c.misrooted": "<path> here differs from <default-ref>'s copy, and this run carries specs_git: misrooted (<that notice's first line>), so no switch or pull is offered",
     "rom.finding.c.read-only": "<path> here differs from <default-ref>'s copy, and $SPECS_PATH is mounted read-only here, so no switch or pull is offered",
     # §3.3's *Row C's repair*: row C's finding where the --repair call stopped at its switch -- git's first line, or
-    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, after its switch.
-    "rom.finding.c.refused": "<path> here differs from <default-ref>'s copy, and git refused the repair's switch to <default> (<git's first line>)",
-    "rom.finding.c.pull": "<path> here differs from <default-ref>'s copy, and the repair switched to <default>, but its pull failed (<git's first line>)",
+    # specs-repo-git §8.3's lift found line where a second unpreserved skipped it -- or at its pull, failed on anything
+    # but a local <default> holding commits <default-ref> lacks, which the re-test reads as C″.
+    "rom.finding.c.refused": "<path> here differs from <default-ref>'s copy, and the repair could not switch to <default> (<git's first line>)",
+    "rom.finding.c.pull": "<path> here differs from <default-ref>'s copy, and the repair's pull of <default> failed (<git's first line>)",
     "rom.finding.d": "<path> is on branch <branch> with PR #<n> open, not merged",
     "rom.finding.e": "<path> is on branch <branch> and was never handed off",
     # §3.5: row E's wording plus its note, where the pull-request probe could not answer.

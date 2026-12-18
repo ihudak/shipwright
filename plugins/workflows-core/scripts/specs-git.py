@@ -156,8 +156,10 @@ verified. snapshot exits 2 only before it prints. tail exits 2 only before its f
 input it cannot read or one its call does not take among them, or a record its attempt could not be saved in; after
 it, a failure is exit 0 with error set. require-on-main writes nothing but with --repair: it exits 2 on a usage error
 and where no session id is set, and otherwise 0, its row in its JSON; --repair exits 2 only before its first write --
-a protection its answer ends, the run's record, or a move -- and after it returns its row whatever it meets. ignored
-writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0.
+a protection its answer ends, the run's record, or a move -- and after it returns its row, save where a signal ends
+the call, as one ends a capped call: a capped pull it ends, or a read a signal recorded meanwhile ends (exit 2, the
+signal named). ignored writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and
+otherwise 0.
 """
 
 import argparse
@@ -3677,11 +3679,12 @@ def open_runs_of(state, session, head, top, now, own=None):
 
 def end_protection(state, session, command, found, stamps):
     """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended)
-    -- a first start's, or a start --rerun's before a move (specs_git_handoff.others_open): for each (path, record) of
-    <found> whose started <stamps> names, the run's protection ended, nothing deleted -- this command's own record at
-    <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
-    record there; any other record, parked or not, marked protects: false where it lies (state.stop_protecting) -- each
-    gaining ask_ended_by, {command: <command>, at: now}, so the run's own end still finds it by --started (P3). The
+    -- a first start's, a start --rerun's before a move, or a require-on-main --repair call's before row C's repair
+    (specs_git_handoff.others_open): for each (path, record) of <found> whose started <stamps> names, the run's
+    protection ended, nothing deleted -- a record of this command at <command>.json parked, parked: true and protects:
+    false (state.park), since a start of this command saves its own record there, and a re-run's or a repair's answer
+    parks it alike; any other record, parked or not, marked protects: false where it lies (state.stop_protecting) --
+    each gaining ask_ended_by, {command: <command>, at: now}, so the run's own end still finds it by --started (P3). The
     stamps it ended, in <found>'s order."""
     main = state.path(session, command)
     by = {"command": command, "at": time.strftime(state.STAMP, time.gmtime())}
@@ -3700,7 +3703,8 @@ def end_protection(state, session, command, found, stamps):
 def ask_runs(lines, head, found):
     """§3.5's question's runs, for the open runs <found> ((path, record), oldest first) on HEAD's branch <head>: (each
     run's command, started, key set and <head>; <runs>, each rendered by ask.run and joined by "; ") -- the start's
-    question's (_ask_start) and a re-run's before a move (specs_git_handoff.others_open)."""
+    question's (_ask_start), and the moving question's, a re-run's before a move or row C's repair's before its switch
+    (specs_git_handoff.others_open)."""
     runs = [{"command": rec.get("command"), "started": rec.get("started"),
              "keys": [k for k in rec.get("keys") or [] if k], "branch": head} for _, rec in found]
     shown = "; ".join(lines.fill("ask.run", {"<command>": r["command"], "<started>": r["started"],
@@ -6118,8 +6122,8 @@ def _handoff_host():
     env.changed names, as end reads them; redact_text and first_line (_first_line); run_capped (_run_capped), a call
     capped by bounded.py; script, this script's path, which a call a gate hands out names; sb, session-branch.py, and
     session_branch_script, its path, which a stop's lift names; session (_Session) and session_subject, §8.3's lift
-    and put-back around row C's repair's moves and §4 step 4's message; today (_today), a remedy's <YYYY-MM-DD>; and
-    not_run (NotRun)."""
+    and put-back around row C's repair's moves and §4 step 4's message; signal_of (_signal_of), the signal that ended a
+    call, where one did; today (_today), a remedy's <YYYY-MM-DD>; and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6128,7 +6132,8 @@ def _handoff_host():
                                  env_values=_values, redact_text=redact_text, first_line=_first_line,
                                  run_capped=_run_capped, script=SG_SCRIPT, sb=sb,
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
-                                 session_subject=session_subject, today=_today, not_run=NotRun)
+                                 session_subject=session_subject, signal_of=_signal_of, today=_today,
+                                 not_run=NotRun)
 
 
 def _run_capped(seconds, argv, env):
@@ -6179,7 +6184,7 @@ def require_on_main_cli(a):
     held = (state.find(session, a.command, a.started)[1] or {}).get("gate_repaired") if a.started else None
     if a.repair and norm in (held or []):
         raise NotRun("usage: --repair: this run has made row C's repair of that path already, and makes it once for "
-                     "each path (workflows-core:phase-handoff §3.3's *Row C's repair*); its gate stops on row C instead")
+                     "each path (workflows-core:phase-handoff §3.3's *Row C's repair*)")
     notice = None
     if a.misrooted_stdin:
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
