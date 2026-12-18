@@ -30,18 +30,18 @@ VERSION = 1
 
 def others_open(host, specs, session, own_started, ended, move):
     """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's, row
-    C's repair (phase-handoff §3.3's *Row C's repair*), or branch-check's switch (§6.2's *Switch*): the open-run test (host.open_runs_of) on HEAD's branch in the
-    repository whose top level is <specs>, over every record of the session <session> but the run's own -- the one
-    state.find names by <own_started> for move["command"], none where <own_started> is None, a run with no record --
-    whichever run started first. Where every run it finds is named by a stamp of <ended> (the call's --ended), (None,
-    the stamps whose protection it ended, host.end_protection -- none where it found none), and the move goes on.
-    Otherwise (ask, []), nothing written: ask is the question, kind moving; runs, each run it found that no stamp names,
-    as the start's question names them (host.ask_runs); print, ask.open-run.moving, the line above the array; choices,
-    the moving array, ask.choice.finished then ask.choice.wait; and on, what each option leads to -- "1" the answer
-    call, move["call"] given every stamp of <ended> and then each run of this ask's, each once, in move["timeout_ms"],
-    and "2" the wait, ask.wait naming the move, and wait: true. <move> is {command, the move, call, timeout_ms}: the
-    command now running, the move's name as ask.wait's <the move> takes it, rendered, and the answer call's builder,
-    which takes the stamps, and timeout."""
+    C's repair (phase-handoff §3.3's *Row C's repair*), or branch-check's switch (§6.2's *Switch*): the open-run test
+    (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the session
+    <session> but the run's own -- the one state.find names by <own_started> for move["command"], none where
+    <own_started> is None, a run with no record -- whichever run started first. Where every run it finds is named by a
+    stamp of <ended> (the call's --ended), (None, the stamps whose protection it ended, host.end_protection -- none
+    where it found none), and the move goes on. Otherwise (ask, []), nothing written: ask is the question, kind moving;
+    runs, each run it found that no stamp names, as the start's question names them (host.ask_runs); print,
+    ask.open-run.moving, the line above the array; choices, the moving array, ask.choice.finished then ask.choice.wait;
+    and on, what each option leads to -- "1" the answer call, move["call"] given every stamp of <ended> and then each
+    run of this ask's, each once, in move["timeout_ms"], and "2" the wait, ask.wait naming the move, and wait: true.
+    <move> is {command, the move, call, timeout_ms}: the command now running, the move's name as ask.wait's <the move>
+    takes it, rendered, and the answer call's builder, which takes the stamps, and timeout."""
     state, lines = host.state, host.lines
     head = host.head_branch(specs)
     own = state.find(session, move["command"], own_started)[0] if own_started else None
@@ -1099,12 +1099,19 @@ def _bc_chain(ctx, root):
     return chain
 
 
-def _bc_on_chain(path, root, chain):
-    """Whether <path>, under <root>, lies in no unit's folder off the chain: no folder on its way down from the root
-    whose name opens EPIC- or PRD- is outside <chain> (§6.1's stack test)."""
+def _bc_on_chain(ctx, path, root, chain):
+    """Whether <path>, under <root>, lies in no other unit's folder off the chain (§6.1's stack test): no folder on its
+    way down from the root, outside <chain>, whose name opens EPIC- or PRD-; nor, in a tree written before the
+    prefixes (workflows-core:addressing §5), an unprefixed one outside §2's register of reserved names
+    (host.reserved) in which §4 finds a carrier (host.carrier) -- the positive evidence §4.1 places such a folder by."""
     parts = path.split("/")
     for k in range(len(root.split("/")), len(parts) - 1):
-        if parts[k].startswith(("EPIC-", "PRD-")) and "/".join(parts[:k + 1]) not in chain:
+        folder = "/".join(parts[:k + 1])
+        if folder in chain:
+            continue
+        if parts[k].startswith(("EPIC-", "PRD-")):  # another unit's folder, by its kind prefix
+            return False
+        if not ctx.host.reserved(parts[k]) and ctx.host.carrier(os.path.join(ctx.root, folder)):  # a legacy one
             return False
     return True
 
@@ -1116,11 +1123,12 @@ def _bc_paths(ctx, root, *revs):
                                       ":(literal)./" + root + "/"))
 
 
-def _bc_builds(ctx, root):
+def _bc_builds(ctx, root, no_base=False):
     """§6.1's *It does*: a prefix was passed, and HEAD is the name §2.2 gives it and the first folder (the name test), or
     an earlier phase's branch of the run's chain under <root> that changed a file of it since it forked (the stack
     test): another prefix's, named for a folder of the chain, with or without rule 4's -<n> suffix, and of the paths
-    <default-ref>...HEAD prints there, less the session files, one in no off-chain unit's folder."""
+    <default-ref>...HEAD prints there, less the session files, one in no off-chain unit's folder (_bc_on_chain). On
+    *No fork point* (<no_base>) that diff cannot be read, and a branch named so counts as one the run builds on."""
     host, head, prefix = ctx.host, ctx.head, ctx.prefix
     if not prefix:
         return False
@@ -1136,22 +1144,30 @@ def _bc_builds(ctx, root):
     named = any(rest == ks or (rest.startswith(ks + "-") and rest[len(ks) + 1:].isdigit()) for ks in names)
     if not named:
         return False
-    return any(not ctx.sb.classify(p) and _bc_on_chain(p, root, chain)
+    if no_base:
+        return True
+    return any(not ctx.sb.classify(p) and _bc_on_chain(ctx, p, root, chain)
                for p in _bc_paths(ctx, root, "%s...HEAD" % ctx.ref))
 
 
 def _bc_stop(ctx, root, changed, left):
-    """§6.1's stop for <root>, its paths <changed> and, of them, <left> outside the session files: (its words, from the
-    finding to the form's last word, and the commands it names) -- the mid-run form where another run of the session
-    is open on HEAD's branch (_others_open, a read); else misrooted; else the form naming a merge (Row B′'s remedy)
-    or a switch, read-only, lift or plain, opened, where an ignored copy stands at a path of <changed> (ignored), by
-    each copy's commit (bc.ignored)."""
+    """§6.1's stop for <root>, its paths <changed> and, of them, <left> outside the session files -- both None on *No
+    fork point*: (its words, from the finding to the form's last word, and the commands it names) -- the mid-run form
+    where another run of the session is open on HEAD's branch (_others_open, a read); else misrooted; else the form
+    naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain, opened, where an ignored copy stands at a
+    path of <changed> (ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's by the deepening
+    (bc.deepen)."""
     host, lines = ctx.host, ctx.lines
-    finding = lines.fill("bc.finding", {
-        "<n>": len(left), "<root>": lines.Shown(lines.shown_path(root)), "<default>": ctx.default,
-        "<branch>": ctx.head, "<path list>": lines.shown_list(left[:10]), "<m>": len(left) - 10 if len(left) > 10
-        else None})
-    builds = _bc_builds(ctx, root)
+    no_base = changed is None
+    root_shown = lines.Shown(lines.shown_path(root))
+    if no_base:
+        finding = lines.fill("bc.finding.no-base", {"<branch>": ctx.head, "<default>": ctx.default,
+                                                    "<root>": root_shown})
+    else:
+        finding = lines.fill("bc.finding", {
+            "<n>": len(left), "<root>": root_shown, "<default>": ctx.default, "<branch>": ctx.head,
+            "<path list>": lines.shown_list(left[:10]), "<m>": len(left) - 10 if len(left) > 10 else None})
+    builds = _bc_builds(ctx, root, no_base)
     runs = _others_open(ctx)  # §6.1's mid-run read, the call's own open-run test: it writes nothing
     if runs:
         tid = "bc.midrun.merge" if builds else "bc.midrun.switch"
@@ -1182,7 +1198,10 @@ def _bc_stop(ctx, root, changed, left):
             cmds = [lift.text, sw.text]
         else:
             opening, body, cmds = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the), [sw.text]
-    words, first = _bc_warn(ctx, changed)
+    words, first = _bc_warn(ctx, changed or [])
+    if no_base and builds:
+        deepen = _render(ctx, "rom.stop.bprime.deepen")
+        words, first = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)}), [deepen]
     return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds
 
 
@@ -1200,8 +1219,9 @@ def _bc_warn(ctx, paths):
 
 def _bc_behind(ctx):
     """§6.1 on HEAD's branch, once for each root in the order the folders were given: [(the stop's words, its
-    commands)] for each root behind <default-ref> -- none where HEAD is no plugin branch, and none for a root where
-    merge-base HEAD <default-ref> finds no fork point or where no path is left once the session files are taken out."""
+    commands)] for each root behind <default-ref>, or where merge-base HEAD <default-ref> finds no fork point (*No fork
+    point*, which cannot be told) -- none where HEAD is no plugin branch, and none for a root where no path is left once
+    the session files are taken out."""
     host, sb = ctx.host, ctx.sb
     ctx.head = host.head_branch(ctx.root)
     ctx.values["<branch>"] = ctx.head
@@ -1211,7 +1231,8 @@ def _bc_behind(ctx):
     for root in ctx.roots:
         mb = sb.git(ctx.root, "merge-base", "HEAD", ctx.ref, check=False)
         if mb.returncode == 1 or (mb.returncode == 0 and not sb.text(mb)):
-            continue  # no fork point (§3.6's *A shallow clone*): nothing to compare
+            stops.append(_bc_stop(ctx, root, None, None))  # *No fork point* (§3.6's *A shallow clone*): no diff to read
+            continue
         if mb.returncode != 0:
             raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
         changed = _bc_paths(ctx, root, sb.text(mb), ctx.ref)
@@ -1311,7 +1332,9 @@ def _bc_reuse(ctx):
     except host.not_run:
         pass
     mb = ctx.sb.git(ctx.root, "merge-base", ref, ctx.ref, check=False)
-    if mb.returncode != 0 or not _bc_paths(ctx, root, ctx.sb.text(mb), ref):
+    if mb.returncode not in (0, 1):
+        raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
+    if mb.returncode == 1 or not _bc_paths(ctx, root, ctx.sb.text(mb), ref):  # no fork point: nothing to list
         return None
     v = {"<branch>": name}
     stop = lines.fill("bc.reuse.stop", dict(v, **{"<root>": lines.Shown(lines.shown_path(root)),

@@ -141,12 +141,12 @@ is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail,
-require-on-main and branch-check take is never checked first, so empty, a file or a subdirectory each reaches it. Nothing here but
-start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files, through the tail
-module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared paths),
-handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which makes
-row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check --switch,
-which makes §6.2's switch. Output is one JSON object
+require-on-main and branch-check take is never checked first, so empty, a file or a subdirectory each reaches it.
+Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
+through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
+paths), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
+makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
+--switch, which makes §6.2's switch. Output is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
@@ -3694,9 +3694,9 @@ def end_protection(state, session, command, found, stamps):
     branch-check --switch call's before its switch (specs_git_handoff.others_open): for each (path, record) of <found>
     whose started <stamps> names, the run's protection ended, nothing deleted -- a record of this command at
     <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
-    record there, and a re-run's, a repair's or a switch's answer parks it alike; any other record, parked or not, marked protects: false where it lies (state.stop_protecting) --
-    each gaining ask_ended_by, {command: <command>, at: now}, so the run's own end still finds it by --started (P3). The
-    stamps it ended, in <found>'s order."""
+    record there, and a re-run's, a repair's or a switch's answer parks it alike; any other record, parked or not,
+    marked protects: false where it lies (state.stop_protecting) -- each gaining ask_ended_by, {command: <command>,
+    at: now}, so the run's own end still finds it by --started (P3). The stamps it ended, in <found>'s order."""
     main = state.path(session, command)
     by = {"command": command, "at": time.strftime(state.STAMP, time.gmtime())}
     ended = []
@@ -6136,7 +6136,8 @@ def _handoff_host():
     and put-back around row C's repair's moves and branch-check's switch, and §4 step 4's message; signal_of
     (_signal_of), the signal that ended a call, where one did; today (_today), a remedy's <YYYY-MM-DD>; carrier
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
-    which branch-check reads a folder's <KEY>-<slug>; and not_run (NotRun)."""
+    which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
+    subdirectory names (RESERVED), never a unit's folder; and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6146,7 +6147,8 @@ def _handoff_host():
                                  run_capped=_run_capped, script=SG_SCRIPT, sb=sb,
                                  session_branch_script=os.path.join(HERE, "session-branch.py"), session=_Session,
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
-                                 carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()), not_run=NotRun)
+                                 carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
+                                 reserved=lambda name: RESERVED.match(name) is not None, not_run=NotRun)
 
 
 def _run_capped(seconds, argv, env):

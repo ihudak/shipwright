@@ -2642,7 +2642,7 @@ def selftest(groups=None):
               "l_ph_ids: every require-on-main line the interface names is a PH_T template, each one line (missing %r)"
               % missing)
         bc_ids = ["bc." + i for i in (
-            "stop", "finding", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
+            "stop", "finding", "finding.no-base", "deepen", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
             "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
             "switch.skipped", "session-not-run", "switched", "unread")]
@@ -18473,6 +18473,265 @@ def selftest(groups=None):
                     (got.get("stopped") is True and result[0], result[1]))
 
         case("bc_paste_quoting", paste_quoting)
+
+        # bc_behind_no_fork_point (review I1): a clone one commit deep, so merge-base HEAD origin/main finds none --
+        # the stop's own finding, the deepening before the merge where it builds on the branch (by the name test, or
+        # a branch named for the chain, whose changes cannot be read), none before the switch where it does not; the
+        # deepening run as printed, the re-run reads what main changed
+        def shallow(r, env, name, branch):
+            path = os.path.join(tmp, "bc-shallow-" + name)
+            subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-single-branch", "file://" + r.bare, path],
+                           check=True, stderr=subprocess.DEVNULL)
+            sh = Repo(path)
+            sh.git("config", "user.email", "s@example.invalid")
+            sh.git("config", "user.name", "s")
+            sh.git("switch", "-q", branch)
+            return sh, dict(env, SPECS_PATH=path)
+
+        def no_base(v, root=D):
+            return lines.fill(PT.get("bc.finding.no-base", "<no template>"), {
+                "<branch>": v["<branch>"], "<default>": "main", "<root>": root})
+
+        def deepened(v):
+            deepen = ren("rom.stop.bprime.deepen", v)
+            return ren("bc.deepen", dict(v, **{"<the deepening>": lines.AsIs(deepen)})) + "; then ", deepen
+
+        def no_fork_point():
+            r, env, s0, v0, f0 = name_world("nofork")
+            sh, env2 = shallow(r, env, "name", OWN)
+            s = own(env2, branch=OWN)
+            v = V(sh, OWN)
+            pre, deepen = deepened(v)
+            words, cmds = merge_form(v)
+            got = bc(env2, "--started", s, "--prefix", "spec")
+            say("bc_behind_no_fork_point: the run's own branch with no fork point in a shallow clone: it stops, the "
+                "deepening before the merge, first in remedy",
+                bc_ok(got, [stop(v, no_base(v), pre + words)], [deepen] + cmds, v))
+            done = subprocess.run(["bash", "-c", deepen], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            got = bc(env2, "--started", s, "--prefix", "spec")
+            say("bc_behind_no_fork_point: the deepening run as printed: the re-run reads the paths main changed",
+                (done.returncode == 0 and bc_ok(got, [stop(v, finding(v, D, [NEW_EPIC]), words)], cmds, v)[0],
+                 repr((done.stderr[-200:], got.get("finding")))))
+            r, env, s0, v0, f0 = sibling_world("nofork-sib")
+            sh, env2 = shallow(r, env, "sib", "ard/ACME-1-02-z")
+            s = own(env2, branch="ard/ACME-1-02-z")
+            v = V(sh, "ard/ACME-1-02-z")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_no_fork_point: a branch it builds nothing on: the switch, no deepening",
+                bc_ok(bc(env2, "--started", s, "--prefix", "spec", folders=(E1,)),
+                      [stop(v, no_base(v), opening + body)], cmds, v))
+            r, env = bworld("nofork-stack", epics=True)
+            on_branch(r, "prd/ACME-1-x", {D + "/grounding/code-grounding.md": "a finding\n"})
+            main_changes(r, "nofork-stack-o", {E2 + "/specification.md": "Epic 02's\n"})
+            sh, env2 = shallow(r, env, "stack", "prd/ACME-1-x")
+            s = own(env2, branch="prd/ACME-1-x")
+            v = V(sh, "prd/ACME-1-x")
+            pre, deepen = deepened(v)
+            words, cmds = merge_form(v)
+            say("bc_behind_no_fork_point: a branch named for the chain, whose changes cannot be read: it builds on it, "
+                "the deepening before the merge",
+                bc_ok(bc(env2, "--started", s, "--prefix", "spec", folders=(E1,)), [stop(v, no_base(v), pre + words)],
+                      [deepen] + cmds, v))
+
+        case("bc_behind_no_fork_point", no_fork_point)
+
+        # bc_behind_stack_off_chain (review minor 1): prd/ACME-1-x, named for the chain, changed only Epic 02's folder
+        # -- off the chain of /specify on Epic 01 -- by its EPIC- prefix, or, in a tree written before the prefixes,
+        # an unprefixed folder its carrier places: it builds nothing on it
+        def off_chain():
+            r, env = bworld("offchain")
+            r.write(E1 + "/epic.md", "---\nkind: epic\nkey: ACME-1-01\n---\n")
+            r.commit_all("ACME-1 Epic 01")
+            r.git("push", "-q", "origin", "main")
+            on_branch(r, "prd/ACME-1-x", {E2 + "/specification.md": "Epic 02's, its folder carrying no epic.md\n"})
+            main_changes(r, "offchain-o", {D + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n\nRefined.\n"})
+            s = own(env, branch="prd/ACME-1-x")
+            v = V(r, "prd/ACME-1-x")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_stack_off_chain: a branch named for the chain that changed only an EPIC- folder off it "
+                "builds nothing on it", bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)),
+                                              [stop(v, finding(v, D, [D + "/prd.md"]), opening + body)], cmds, v))
+            L = "specifications/ACME-9-x"
+            r, env = bworld("legacy")
+            r.write(L + "/prd.md", "---\nkind: prd\nkey: ACME-9\n---\n")
+            r.write(L + "/ACME-9-01-y/epic.md", "---\nkind: epic\nkey: ACME-9-01\n---\n")
+            r.write(L + "/ACME-9-02-z/epic.md", "---\nkind: epic\nkey: ACME-9-02\n---\n")
+            r.commit_all("ACME-9 a tree written before the prefixes")
+            r.git("push", "-q", "origin", "main")
+            on_branch(r, "prd/ACME-9-x", {L + "/ACME-9-02-z/specification.md": "Epic 02's\n"})
+            main_changes(r, "legacy-o", {L + "/prd.md": "---\nkind: prd\nkey: ACME-9\n---\n\nRefined.\n"})
+            s = own(env, branch="prd/ACME-9-x")
+            v = V(r, "prd/ACME-9-x")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_stack_off_chain_legacy: in a tree written before the prefixes, a branch named for the chain "
+                "that changed only an unprefixed Epic folder off it, which its carrier places, builds nothing on it",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(L + "/ACME-9-01-y",)),
+                      [stop(v, finding(v, L, [L + "/prd.md"]), opening + body)], cmds, v))
+
+        case("bc_behind_stack_off_chain", off_chain)
+
+        # bc_root_glob (R-V): a root whose name holds [ and ] beside a sibling the name matches as a pattern: the
+        # check reads the named root alone
+        def root_glob():
+            G, GS = "specifications/PRD-ACME-1-[ab]x", "specifications/PRD-ACME-1-ax"
+            r, env = bworld("rootglob")
+            for p in (G, GS):
+                r.write(p + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n")
+            r.commit_all("ACME-1 two roots")
+            r.git("push", "-q", "origin", "main")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, "rootglob-o", {GS + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\nThe sibling's.\n"})
+            s = own(env, branch=OWN)
+            first = bc(env, "--started", s, "--prefix", "spec", folders=(G,))
+            main_changes(r, "rootglob-o2", {G + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\nThe root's.\n"})
+            got = bc(env, "--started", s, "--prefix", "spec", folders=(G,))
+            v = V(r, OWN)
+            opening, body, cmds = switch_form(v)
+            say("bc_root_glob: a root named PRD-ACME-1-[ab]x: a change under its sibling PRD-ACME-1-ax alone passes, "
+                "and the root's own change is the only path named",
+                (passed(first) and bc_ok(got, [stop(v, finding(v, G, [G + "/prd.md"]), opening + body)], cmds, v)[0],
+                 repr((first.get("finding"), got.get("finding")))))
+
+        case("bc_root_glob", root_glob)
+
+        # bc_paste_quoting_switch_calls (R-V): the --switch calls the reuse question's and the moving question's
+        # on["1"] hand out, on a SPECS_PATH holding $(, a backtick, ", ', a space and [ab]?* beside a directory the
+        # pattern matches: each word one under shlex, nothing run, and each call, run as given, does what it says
+        def switch_calls():
+            name = "bc-hq it's $(touch pwned) `touch pwned2` \"q\" [ab]?*"
+            os.makedirs(os.path.join(tmp, "bc-hq it's $(touch pwned) `touch pwned2` \"q\" az1"), exist_ok=True)
+            bare = os.path.join(tmp, "bc-hq.git")
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", bare], check=True)
+            r = new_repo(tmp, name)
+            r.write(PRD, "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n")
+            r.commit_all("ACME-1 Add the PRD")
+            r.git("remote", "add", "origin", bare)
+            r.git("push", "-q", "-u", "origin", "main")
+            r.bare = bare
+            home = os.path.join(tmp, "home-bc-hq")
+            os.makedirs(home)
+            env = {"HOME": home, "CLAUDE_CODE_SESSION_ID": "bc-hq", "SPECS_PATH": r.path}
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"})
+            s = own(env, branch="main")
+            folder = os.path.join(r.path, D)
+            q = bc(env, "--started", s, "--prefix", "spec", folders=(folder,))
+
+            def words_ok(run, ended):
+                try:
+                    w = shlex.split(run)
+                except ValueError as e:
+                    return False, "does not split: %s" % e
+                want = (["--specs", r.path, "branch-check", "--command", "/specify", "--started", s,
+                         "--folder=" + folder, "--prefix", "spec"] + [x for fb in ended for x in ("--ended", fb)]
+                        + ["--switch", OWN])
+                return w[2:] == want and not ran(), repr((w, ran()))
+
+            ok, why = words_ok(on(q, "1"), [])
+            say("bc_paste_quoting_switch_calls: the reuse question's --switch call, SPECS_PATH and --folder= each one "
+                "word, nothing run", (q.get("ask", {}).get("kind") == "reuse" and ok, why or repr(q)))
+            seed(env, "/feedback", branch="main", keys=[])
+            fb = stamp(env, "/feedback")
+            got = shell(on(q, "1"), env)
+            ok, why = words_ok(on(got, "1"), [fb])
+            say("bc_paste_quoting_switch_calls: the moving question's --switch call with --ended, each word one, "
+                "nothing run", ((got.get("ask") or {}).get("kind") == "moving" and ok, why or repr(got)))
+            done = shell(on(got, "1"), env)
+            say("bc_paste_quoting_switch_calls: that call, run as given, switches to the branch and runs nothing",
+                (passed(done, [switched_line()], OWN) and r.git("symbolic-ref", "--short", "HEAD") == OWN
+                 and not ran(), repr(done)))
+
+        case("bc_paste_quoting_switch_calls", switch_calls)
+
+        # bc_switch_refused_copies (review minor 2, ruling R-AD): of the untracked copies git refuses over, the stop
+        # names one the target holds whose bytes are main's -- never one holding the target's own bytes, nor a copy of
+        # a path main holds and the target does not
+        def refused_copies():
+            A, B, C3 = D + "/notes/a.md", D + "/notes/b.md", D + "/notes/c.md"
+            r, env = bworld("copies")
+            other_key(r)
+            main_changes(r, "copies-o", {A: "A on main\n", B: "B on main\n", C3: "C on main\n"})
+            o = clone(r, "bc-copies-br")
+            o.git("switch", "-q", "-c", OWN, "origin/main")
+            o.write(B, "B on the branch\n")
+            o.git("rm", "-q", "--", C3)
+            o.write(D + "/notes/open.md", "open work\n")
+            o.commit_all("spec work")
+            o.git("push", "-q", "-u", "origin", OWN)
+            r.git("fetch", "-q", "origin")
+            r.git("branch", "-q", "--no-track", OWN, "origin/" + OWN)
+            for p, body in ((A, "A on main\n"), (B, "B on the branch\n"), (C3, "C on main\n")):
+                r.write(p, body)
+            s = own(env, branch="prd/B-2-y")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A}
+            words = ren("rom.stop.default-copy", v)
+            text = got.get("finding") or ""
+            say("bc_switch_refused_copies: the copy of main's bytes the target holds is named, the one holding the "
+                "target's bytes and the one of a path the target lacks are not",
+                (got.get("stopped") is True and text.endswith("; " + words + ".") and text.count(" is untracked here") == 1
+                 and got.get("remedy") == [ren("rom.stop.rm-copy", v)] and standing(r) == before, repr(got)))
+
+        case("bc_switch_refused_copies", refused_copies)
+
+        # bc_switch_unread, bc_switch_session_not_run, bc_switch_skipped (in process, review minor 3): §6.1's read
+        # failing after the switch stops on bc.unread, never exit 2; a session-branch.py call that cannot run is
+        # printed first; a second unpreserved skipping the switch stops, nothing moved
+        def in_process():
+            mod = _load_module("specs_git_handoff")
+            r, env, s = reuse_world("unread")
+            host = _handoff_host()
+            keep = mod._bc_behind
+
+            def boom(ctx):
+                raise NotRun("git diff: fatal: a read that failed\nsecond line")
+
+            mod._bc_behind = boom
+            try:
+                with in_env(env):
+                    got = mod.branch_switch(host, r.path, "/specify", [D], s, "spec", OWN)
+            except Exception as e:  # an exit 2 past the first write: the check fails, never crashes
+                got = {"_raised": "%s: %s" % (type(e).__name__, e)}
+            finally:
+                mod._bc_behind = keep
+            v = V(r, OWN)
+            text = lines.fill(PT.get("bc.unread", "<no template>"), {
+                "<branch>": OWN, "<default>": "main", "<root>": D,
+                "<git's first line>": "git diff: fatal: a read that failed"}) + " " + ren("rom.stop.rerun", v)
+            say("bc_switch_unread: §6.1's read fails after the switch: bc.unread and the re-run clause, never exit 2",
+                bc_ok(dict(got, _rc=0), [text], [], v, lead=[switched_line()], switched=OWN))
+
+            class Fake:
+                def __init__(self, report, skip):
+                    self.report, self.skip = report, skip
+
+                def wrap(self, move):
+                    if self.skip:
+                        return False, "lift found notes/x.md not yet on session/ab"
+                    self.report("lift: could not run")
+                    return True, move()
+
+            for label, skip in (("bc_switch_session_not_run", False), ("bc_switch_skipped", True)):
+                r, env, s = reuse_world(label[10:].replace("_", "-"), mode="on", session_branch=S_BRANCH)
+                host = _handoff_host()
+                host.session = lambda lines_, *a, _skip=skip: Fake(a[5], _skip)
+                before = standing(r)
+                with in_env(env):
+                    got = mod.branch_switch(host, r.path, "/specify", [D], s, "spec", OWN)
+                if skip:
+                    text = lines.fill(PT.get("bc.switch.skipped", "<no template>"), {
+                        "<branch>": OWN, "<the lift's line>": "lift found notes/x.md not yet on session/ab"})
+                    ok, why = bc_ok(dict(got, _rc=0), [text], [], V(r, OWN), rerun=False)
+                    say("bc_switch_skipped: a second unpreserved skips the switch: the stop says so, nothing moved",
+                        (ok and standing(r) == before, why))
+                else:
+                    line = lines.fill(PT.get("bc.session-not-run", "<no template>"), {
+                        "<the first line of its stderr>": "lift: could not run"})
+                    say("bc_switch_session_not_run: a lift that cannot run is printed first, then the switch's line",
+                        (passed(dict(got, _rc=0), [line, switched_line()], OWN), repr(got)))
+
+        case("bc_switch_in_process", in_process)
 
         # bc_no_session_exit2, bc_no_started_usage: the record, by --started
         def session_rules():

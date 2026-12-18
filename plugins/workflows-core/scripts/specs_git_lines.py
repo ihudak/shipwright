@@ -655,6 +655,9 @@ PH_T = {
     # bc.nobuild's. <the switch> is rom.stop.switch or rom.stop.switch.make, rendered.
     "bc.stop": "Branch check: stopped — <the stop>",
     "bc.finding": "<n> path(s) under <root> changed on <default> after <branch> was cut: <path list>[ and <m> more]",
+    # §6.1's *No fork point*: its finding, and the deepening a form naming a merge opens with, then "; then ".
+    "bc.finding.no-base": "this clone holds no commit <branch> and <default> share, so whether <default> changed anything under <root> after <branch> was cut cannot be told",
+    "bc.deepen": "deepen this clone first ('<the deepening>'), since git refuses to merge histories that share no commit",
     # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
     "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",

@@ -1811,7 +1811,7 @@
     "id": "bcheck_bc_ignored_stop",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    words, first = _bc_warn(ctx, changed)",
+    "old": "    words, first = _bc_warn(ctx, changed or [])",
     "new": "    words, first = \"\", []",
     "fails": "bc_ignored_stop:"
   },
@@ -1830,5 +1830,61 @@
     "old": "    named = any(rest == ks or (rest.startswith(ks + \"-\") and rest[len(ks) + 1:].isdigit()) for ks in names)",
     "new": "    named = True",
     "fails": "bc_behind_not_builds_sibling:"
+  },
+  {
+    "id": "bcheck_bc_behind_no_fork_point",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            stops.append(_bc_stop(ctx, root, None, None))  # *No fork point* (§3.6's *A shallow clone*): no diff to read",
+    "new": "            pass",
+    "fails": "bc_behind_no_fork_point:"
+  },
+  {
+    "id": "bcheck_bc_behind_stack_off_chain",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if parts[k].startswith((\"EPIC-\", \"PRD-\")):  # another unit's folder, by its kind prefix",
+    "new": "        if False:",
+    "fails": "bc_behind_stack_off_chain:"
+  },
+  {
+    "id": "bcheck_bc_behind_stack_off_chain_legacy",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if not ctx.host.reserved(parts[k]) and ctx.host.carrier(os.path.join(ctx.root, folder)):  # a legacy one",
+    "new": "        if False:",
+    "fails": "bc_behind_stack_off_chain_legacy:"
+  },
+  {
+    "id": "bcheck_bc_switch_refused_copies",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p)]",
+    "new": "                if _holds(host, root, ref, p) and _default_bytes(host, root, ref, p)]",
+    "fails": "bc_switch_refused_copies:"
+  },
+  {
+    "id": "bcheck_bc_switch_refused_copies_bytes",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p)]",
+    "new": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, target or ref, p)]",
+    "fails": "bc_switch_refused_copies:"
+  },
+  {
+    "id": "bcheck_bc_switch_unread",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    except Exception as e:  # past the first write no read exits 2: the stop says the check could not be read",
+    "new": "    except ZeroDivisionError as e:",
+    "fails": "bc_switch_unread:"
+  },
+  {
+    "id": "bcheck_bc_paste_quoting_switch_calls",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts + [\"--switch\", branch]])",
+    "new": "    return \" \".join([\"python3\", shlex.quote(ctx.host.script)] + [p for p in parts + [\"--switch\", branch]])",
+    "fails": "bc_paste_quoting_switch_calls:"
   }
 ]
