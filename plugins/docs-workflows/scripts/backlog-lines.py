@@ -11666,11 +11666,20 @@ def case_top_return_filter_dir_pinned(tmp):
     from <top>, read from the command's own bytes as the stop-line cases read theirs, names as the filter's directory
     the run's scratch directory (backlog-run.md section 9), which no agent is handed: docs-verify.md and
     docs-capture.md by those words, docs-write.md as <scratch>/<unit id> under it; and docs-capture.md says it is
-    never <walk dir>, whose handoffs the composer and the screenshot reader are handed. A paragraph that reverts to
-    <walk dir>, or to any directory an agent reads, fails here."""
+    never <walk dir>, whose handoffs the composer and the screenshot reader are handed. Each clause, from its
+    'its directory ' up to its ' and `<k>` counting', is held to its text whole, so a paragraph that names another
+    directory -- <walk dir>, or any directory an agent reads -- in place of the scratch directory or beside it fails
+    here, and an edit to the clause's words edits this case with it."""
     scratch = "the run's scratch directory (`backlog-run.md` \u00a79)"
-    for path, opens in ((DV_PATH, scratch), (DC_PATH, scratch),
-                        (DW_PATH, "`<scratch>/<unit id>` \u2014 `<scratch>` " + scratch)):
+    dash = " " + chr(0x2014)
+    made = dash + " made now where the run has not made it, as *Scratch paths* says, its `%s` stop with it" + dash
+    for path, clause in ((DV_PATH, scratch + made % "DOCS_VERIFY_SCRATCH"),
+                         (DC_PATH, scratch + made % "DOCS_CAPTURE_SCRATCH" + " never `<walk dir>`, whose handoffs the"
+                                   " composer and the screenshot reader are handed,"),
+                         (DW_PATH, "`<scratch>/<unit id>`" + dash + " `<scratch>` " + scratch + ", which, where the run"
+                                   " has not made it, it makes now as unit test 7 makes it, that test's"
+                                   " `DOCS_WRITE_SCRATCH` stop with it, and `command mkdir -p -- '<scratch>/<unit id>'`"
+                                   " first" + dash)):
         name = os.path.basename(path)
         with open(path, encoding="utf-8") as fh:
             paras = [ln for ln in fh.read().split("\n")
@@ -11680,10 +11689,9 @@ def case_top_return_filter_dir_pinned(tmp):
         _true("`backlog-run.md` \u00a75 step 6" in para, "%s: that paragraph runs section 5 step 6" % name)
         _eq(para.count("its directory "), 1, "%s names the filter's directory once" % name)
         at = para.index("its directory ") + len("its directory ")
-        _true(para.startswith(opens, at), "%s: the filter's directory is the run's scratch directory" % name)
-        clause = para[at:para.index(" and `<k>` counting", at)]
-        _true("<walk dir>" not in clause.replace("never `<walk dir>`", ""),
-              "%s: the filter's directory is never <walk dir>" % name)
+        _true(" and `<k>` counting" in para[at:], "%s: the directory's clause ends at <k>'s" % name)
+        _eq(para[at:para.index(" and `<k>` counting", at)], clause,
+            "%s: the filter's directory is the run's scratch directory, and no other" % name)
     with open(DC_PATH, encoding="utf-8") as fh:
         dc = fh.read()
     _true("never `<walk dir>`, whose handoffs the composer and the screenshot reader are handed" in dc,
