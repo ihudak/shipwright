@@ -411,6 +411,7 @@ T = {
     "ask.rerun.merged-leave": "the re-run's merged-branch leave of <target>",
     "ask.rerun.b2": "the re-run's B2 leave of <target>",
     "ask.rerun.b4": "the re-run's B4 leave of <target>",
+    "ask.rerun.replay": "the re-run's replay of <target>",
 
     # addressing §3 specs-root-check's stop, each form the text inside its label.
     "root.one-line": "SPECS_PATH_INSIDE_TREE: SPECS_PATH is <value>, which <is itself a specifications/ directory | is inside the specifications/ directory | is itself a specs folder, asserting key <key> | holds the specs folder <subdirectory> directly> — every folder lives under $SPECS_PATH/specifications/, so this run would look for and create folders in the wrong place; it wrote nothing under that path, and its cost and feedback are reported here instead. Set SPECS_PATH to <the value the walk found | the directory that holds specifications/> where it is set, and re-run.[ <the value the walk found> is not the top level of its repository (<that repository's top level>), and a specs tree inside a larger repository is unsupported: this plugin switches branches and commits in that repository.]",

@@ -4018,8 +4018,9 @@ def _closing_put_back(run):
 
 def _before_move(run, tid, target):
     """specs-repo-git §3.5's *A re-run asks before it moves*, on a start --rerun call (run["rerun"]), before one of the
-    moves its stages make -- _fetch's switch back, _flush's catch-up and merged-branch leave, _disposition's B2 and B4,
-    each before the lift that wraps it in session-branch mode and any budget check made for it:
+    moves its stages make -- _fetch's switch back, _flush's catch-up and merged-branch leave and the replay its
+    rejected push of HEAD's branch hands out, _disposition's B2 and B4 -- each before the lift that wraps it in
+    session-branch mode and any budget check made for it:
     specs_git_handoff.others_open, the module loaded here and nowhere else, over every record of the session but this
     run's own, whichever started first, the move named by the template <tid> (ask.rerun.*) filled with <target>. Where
     a run it finds is named by none of the call's --ended stamps (run["ended"]), _Asked, its answer call the same start
@@ -4354,7 +4355,9 @@ def _flush(run):
     midrun), nothing moves under the open run (P20): no catch-up, and, outside session-branch mode, no merged-branch
     leave, no commit on HEAD and no retry of HEAD's push -- the dirty files may be that run's work in progress; in the
     mode, whose commit never lands on HEAD, the mode's commit and push as always. On a start --rerun the catch-up's
-    pull and the merged-branch leave each ask first (_before_move), before the stage's budget check."""
+    pull and the merged-branch leave each ask first (_before_move), before the stage's budget check, and so does the
+    replay of HEAD's branch, which sb.replay makes by moving the branch and the checkout with it (read-tree -m -u):
+    tested only where the push was rejected, before next names that replay."""
     rec, specs, lines = run["rec"], run["specs"], run["lines"]
     rec["settle_todo"] = None  # computed on entering the settle loop, after this branch's replay, if any
     checked = []
@@ -4414,6 +4417,7 @@ def _flush(run):
     unit()
     done = _push(run, head)
     if done["outcome"] == "rejected":
+        _before_move(run, "ask.rerun.replay", head)  # the replay moves HEAD's branch, and the checkout with it
         _save(run)
         return _replay_next(specs, run["command"], head, done["set_upstream"], "start", started=run.get("started"))
     _advance(run, "settle")

@@ -2617,7 +2617,7 @@ def selftest(groups=None):
                   "g1.not_done.uncommitted"]
         pinned += ["ask.open-run", "ask.run", "ask.choice.finished", "ask.choice.stop", "ask.stopped"]
         pinned += ["ask.open-run.moving", "ask.choice.wait", "ask.wait"]
-        pinned += ["ask.rerun." + m for m in ("switch-back", "catch-up", "merged-leave", "b2", "b4")]
+        pinned += ["ask.rerun." + m for m in ("switch-back", "catch-up", "merged-leave", "replay", "b2", "b4")]
         pinned += ["reason.land." + r for r in ("dropped", "edited", "forms", "deleted", "folder-gone", "register",
                                                 "moved", "checked-out", "no-preflight", "no-snapshot", "unfinished")]
         ids += pinned
@@ -13807,22 +13807,33 @@ def selftest(groups=None):
 
         # N2: every start-side next repeats --started -- the flush's replay and the resume after it, the held stage's
         # replay of <default>, and the settle loop's queued replay -- so a parked run's re-run never touches the second
-        # run's <command>.json and ends at done on its own record
+        # run's <command>.json and ends at done on its own record. The flush's replay is of HEAD's branch, a move of
+        # the checkout, which a re-run asks before it hands out while the second run stands open there (SRG §3.5's *A
+        # re-run asks before it moves*): that case is asked, the second's record byte for byte at the question, and
+        # its answer call's chain is the one followed -- the answer ending the second's protection, which parks its
+        # <command>.json (P3)
         def t_park_rerun_replays():
             def chain(name, setup, keys=("--key", "ACME-1")):
                 r, env = mworld(name, branch=LB if name.endswith("held") else None)
                 start_(env, "/prompt", *keys)
                 a = backdate(env, "/prompt", 240)
                 start_(env, "/prompt", *keys)
-                backdate(env, "/prompt", 120)
+                b = backdate(env, "/prompt", 120)
                 b_raw = raw(env, "/prompt")
                 setup(r, name)
                 calls = follow(start_(env, "/prompt", *keys, "--rerun", "--started", a), env)
+                asked = calls[-1] if calls[-1].get("ask") else None
+                b_same = raw(env, "/prompt") == b_raw
+                if asked:
+                    one = ((asked["ask"].get("on") or {}).get("1") or {}).get("run") or "false"
+                    calls = follow(shell(one, env), env)
                 new = calls[0].get("started") or a
                 nexts = [c["next"]["run"] for c in calls if (c.get("next") or {}).get("run")]
                 path = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new))
                 rec = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
-                return r, nexts, new, rec, raw(env, "/prompt") == b_raw, calls
+                with in_env(env):
+                    second = state.find(env["CLAUDE_CODE_SESSION_ID"], "/prompt", b)[1] or {}
+                return r, nexts, new, rec, b_same, calls, asked, b, second
 
             def local_commit(r, branch, path):  # an unpushed session-file commit on <branch>, HEAD left where it was
                 here = on(r)
@@ -13856,12 +13867,23 @@ def selftest(groups=None):
                     ("t-park-rerun-held", held, ("--key", "B-2"), "replay --for start --command /prompt --branch main"),
                     ("t-park-rerun-settle", settle, ("--key", "ACME-1"),
                      "replay --for start --command /prompt --branch prd/C-3-z")):
-                r, nexts, new, rec, b_same, calls = chain(name, setup, keys)
+                r, nexts, new, rec, b_same, calls, asked, b, second = chain(name, setup, keys)
+                ask = (asked or {}).get("ask") or {}
+                if name.endswith("flush"):
+                    move = lines.fill("ask.rerun.replay", {"<target>": "main"})
+                    ended = (ask.get("kind") == "moving" and [x.get("started") for x in ask.get("runs") or []] == [b]
+                             and move in ((ask.get("on") or {}).get("2") or {}).get("print", [""])[0]
+                             and second.get("parked") is True and second.get("protects") is False
+                             and (second.get("ask_ended_by") or {}).get("command") == "/prompt")
+                else:
+                    ended = asked is None
                 check(len(nexts) >= 2 and any(want in x for x in nexts) and any("--resume" in x for x in nexts)
                       and all(("--started " + new) in x for x in nexts) and b_same and rec.get("stage") == "done"
-                      and calls[-1].get("error") is None,
+                      and calls[-1].get("error") is None and ended,
                       "t_park_rerun_replays: %s -- each next repeats --started, the chain ends at done on the re-run's "
-                      "own record, the second's untouched (%r)" % (name, nexts))
+                      "own record, the second's untouched%s (%r, %r)"
+                      % (name, " at the replay's question, then ended by its answer" if name.endswith("flush") else "",
+                         nexts, ask))
 
         case("t_park_rerun_replays", t_park_rerun_replays)
 
@@ -14689,15 +14711,18 @@ def selftest(groups=None):
         case("ask_w9", w9)
 
         # W10 (L6; P5 as the controller ruled; SRG §3.5's *A re-run asks before it moves*): each move a start --rerun
-        # makes -- the switch back, the catch-up, the merged-branch leave, B2's leave and B4's -- asks first where a
-        # /feedback run is open on HEAD's branch, started before the re-run's first start (_before, backdated) or after
-        # it (_after): kind moving, the moving array, the wait line naming that move, the answer call the same re-run
-        # with --ended, the re-run's record saved, HEAD and every local branch where they stood. In each _after world
-        # the answer call makes the move and ends /feedback's protection (ask_rerun_finished); in B4's it holds the
-        # re-run's own record to the fields a re-run with nothing open leaves (ask_rerun_no_identity_change).
+        # makes -- the switch back, the catch-up, the merged-branch leave, the replay of HEAD's branch its flush hands
+        # out on a rejected push (ruling R-S), B2's leave and B4's -- asks first where a /feedback run is open on HEAD's
+        # branch, started before the re-run's first start (_before, backdated) or after it (_after): kind moving, the
+        # moving array, the wait line naming that move, the answer call the same re-run with --ended, the re-run's
+        # record saved, HEAD and every local branch where they stood. In each _after world the answer call makes the
+        # move -- for the replay, hands it out, and the replay makes it -- and ends /feedback's protection
+        # (ask_rerun_finished); in B4's it holds the re-run's own record to the fields a re-run with nothing open leaves
+        # (ask_rerun_no_identity_change). A replay world asked by a --rerun --resume call shows its answer call going on
+        # from the stage the asking call saved (ruling R-T).
         SPEC = "spec/ACME-1-01-x"
-        LABEL = {"switch-back": "switch_back", "catch-up": "catchup", "merged-leave": "merged_leave", "b2": "b2",
-                 "b4": "b4"}
+        LABEL = {"switch-back": "switch_back", "catch-up": "catchup", "merged-leave": "merged_leave", "replay": "replay",
+                 "b2": "b2", "b4": "b4"}
 
         def moving_choices():
             """The moving array, read out of SRG §3.5's fenced block."""
@@ -14737,15 +14762,17 @@ def selftest(groups=None):
                 o.commit_all("ACME-1 Add notes")
             o.git("push", "-q", "origin", "main")
 
-        def rerun_world(move, order, open_run=True):
+        def rerun_world(move, order, open_run=True, tag=""):
             """The world of <move>: /document's first start, a /feedback run open on the branch HEAD then stands on
             -- started after that start, or, for <order> before, backdated before it; none where not <open_run> --
             then what makes <move> the re-run's first: for the switch back, B4 left SPEC and the re-run's keys name it;
             for the catch-up, origin's main a commit ahead; for the merged-branch leave and B2, SPEC kept by B3 and
-            since merged on origin, a session file dirty for the leave alone; for B4, SPEC kept by B3 and no key of the
-            re-run naming it. A dict of the world: r, env, first (the first start's started), fb (/feedback's
-            started), args (the re-run call's), keys (its --key words), target, head (HEAD's branch at the move)."""
-            r, env = aworld("ask-%s-%s%s" % (move, order, "" if open_run else "-twin"))
+            since merged on origin, a session file dirty for the leave alone; for the replay, SPEC kept by B3, origin's
+            SPEC a commit of another clone ahead (other) and a session-file commit of this run's on SPEC, unpushed, so
+            the flush's push is rejected; for B4, SPEC kept by B3 and no key of the re-run naming it. A dict of the
+            world: r, env, first (the first start's started), fb (/feedback's started), args (the re-run call's), keys
+            (its --key words), target, head (HEAD's branch at the move), other. <tag> tells a world's name apart."""
+            r, env = aworld("ask-%s-%s%s%s" % (move, order, "" if open_run else "-twin", tag))
             if move != "catch-up":
                 spec_branch(r)
                 age(r)
@@ -14762,13 +14789,23 @@ def selftest(groups=None):
                 origin_moves(r, "ask-%s-%s%s-o" % (move, order, "" if open_run else "-twin"), merge=True)
                 if move == "merged-leave":
                     r.write(FB, "the run's entry\n")
+            other = None
+            if move == "replay":
+                o = clone(r, "ask-replay-%s%s-o" % (order, tag))
+                o.git("switch", "-q", SPEC)
+                o.write("specifications/PRD-ACME-1-x/EPIC-ACME-1-01-x/notes.md", "o\n")
+                o.commit_all("ACME-1-01 Other work")
+                o.git("push", "-q", "origin", SPEC)
+                other = o.git("rev-parse", "HEAD")
+                r.write(FB, "the run's entry\n")
+                r.commit_all("ACME-1-01 Add dev-workflows session artifacts (/document)")
             rerun_keys = {"switch-back": ["ACME-2", "ACME-1-01"], "catch-up": ["ACME-1"], "b4": ["ACME-2"]}.get(
                 move, ["ACME-1-01"])
             keys = [w for k in rerun_keys for w in ("--key", k)]
-            return {"r": r, "env": env, "first": first, "fb": fb, "keys": keys,
+            return {"r": r, "env": env, "first": first, "fb": fb, "keys": keys, "other": other,
                     "args": keys + ["--started", first or "", "--rerun"],
                     "target": "main" if move == "catch-up" else SPEC,
-                    "head": SPEC if move in ("merged-leave", "b2", "b4") else "main"}
+                    "head": SPEC if move in ("merged-leave", "replay", "b2", "b4") else "main"}
 
         def moving_ok(w, move, got, before):
             """Whether <got>, the re-run's JSON in the world <w>, is the moving question naming /feedback and <move>,
@@ -14789,19 +14826,32 @@ def selftest(groups=None):
                     and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
                     and one.get("timeout_ms") == 600000 and words[:2] == ["python3", me]
                     and words[2:] == (["--specs", w["r"].path, "start", "--command", "/document"] + w["keys"]
-                                      + ["--started", w["first"], "--rerun", "--ended", w["fb"]])
+                                      + ["--started", w["first"], "--rerun"] + (["--resume"] if "--resume" in w["args"]
+                                                                                else []) + ["--ended", w["fb"]])
                     and standing(w["r"]) == before
                     and got.get("started") and own.get("started") == got.get("started")
                     and (got.get("print") or [None])[0] == env_line(w["r"].path))
 
         def moved(w, move, before):
             """Whether <move> was made in the world <w>: HEAD's branch after it, and, for the catch-up, main at
-            origin's tip."""
+            origin's tip; for the replay, SPEC holding the other clone's commit, HEAD still on it."""
             r = w["r"]
             head_now = r.git("symbolic-ref", "-q", "--short", "HEAD", check=False)
             if move == "catch-up":
                 return head_now == "main" and r.git("rev-parse", "main") == r.git("rev-parse", "origin/main")
+            if move == "replay":
+                return (standing(r) != before and head_now == SPEC and w["other"] is not None
+                        and subprocess.run(["git", "-C", r.path, "merge-base", "--is-ancestor", w["other"], SPEC],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0)
             return standing(r) != before and head_now == (SPEC if move == "switch-back" else "main")
+
+        def following(got, env):
+            """<got>'s next, and each call it leads to, run as the skill runs them, until one names none: the last
+            JSON."""
+            n = 0
+            while (got.get("next") or {}).get("run") and n < 8:
+                got, n = shell(got["next"]["run"], env), n + 1
+            return got
 
         def w10(move, order):
             w = rerun_world(move, order)
@@ -14831,9 +14881,13 @@ def selftest(groups=None):
             before = standing(w["r"])
             run = (((got.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false"
             answered = shell(run, w["env"])
+            hands_out = move != "replay" or ("replay --for start" in ((answered.get("next") or {}).get("run") or "")
+                                             and standing(w["r"]) == before)
+            last = following(answered, w["env"]) if move == "replay" else answered
             fb_rec = record(w["env"], "/feedback") or {}
             own_after = record(w["env"], "/document") or {}
             check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
+                  and hands_out and last.get("error") is None
                   and moved(w, move, before) and fb_rec.get("protects") is False
                   and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document"
                   and own_after.get("started") == answered.get("started")
@@ -14842,10 +14896,34 @@ def selftest(groups=None):
                   "ask_rerun_finished: %s: the answer call makes the move, and /feedback's record reads protects: false "
                   "(%r, %r)" % (move, answered, fb_rec))
 
-        for w10_move in ("switch-back", "catch-up", "merged-leave", "b2", "b4"):
+        for w10_move in ("switch-back", "catch-up", "merged-leave", "replay", "b2", "b4"):
             for w10_order in ("before", "after"):
                 case("ask_rerun_%s_%s" % (LABEL[w10_move], w10_order),
                      lambda m=w10_move, o=w10_order: w10(m, o))
+
+        # ask_rerun_finished, the replay asked by a --rerun --resume call, as the skill remakes a re-run the harness
+        # stopped (ruling R-T): the answer call carries --resume too, so it goes on from the stage the asking call saved
+        # -- the same record, its started unchanged -- makes the test again, ends /feedback's protection, and hands
+        # out the replay
+        def replay_resumed():
+            w = rerun_world("replay", "after", tag="-resumed")
+            w["args"] = w["args"] + ["--resume"]
+            before = standing(w["r"])
+            got = start_(w["env"], "/document", *w["args"])
+            check(moving_ok(w, "replay", got, before),
+                  "ask_rerun_replay_after: asked by a --rerun --resume call, its answer call carries --resume (%r)" % got)
+            run = (((got.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false"
+            answered = shell(run, w["env"])
+            fb_rec = record(w["env"], "/feedback") or {}
+            check(answered.get("_rc") == 0 and answered.get("ask") is None and answered.get("error") is None
+                  and answered.get("started") == got.get("started")
+                  and "replay --for start" in ((answered.get("next") or {}).get("run") or "")
+                  and standing(w["r"]) == before and fb_rec.get("protects") is False
+                  and (fb_rec.get("ask_ended_by") or {}).get("command") == "/document",
+                  "ask_rerun_finished: replay, resumed: the answer call carrying --resume goes on with the asking "
+                  "call's record, tests again, ends the protection and hands out the replay (%r, %r)" % (answered, fb_rec))
+
+        case("ask_rerun_replay_resumed", replay_resumed)
 
         # ask_rerun_no_identity_change, a parked run's re-run: /document typed twice, its first run parked by the
         # question's answer, then that first run's re-run with the second open on main -- the catch-up asks, and the
