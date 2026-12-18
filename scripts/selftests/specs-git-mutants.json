@@ -1662,5 +1662,21 @@
     "old": "    if not partial:",
     "new": "    if True:",
     "fails": "rom_partial_clone_tree:"
+  },
+  {
+    "id": "rom_stop_rom_paste_quoting_bprime_plain",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- '<path>'\",",
+    "new": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- \\\"<path>\\\"\",",
+    "fails": "rom_paste_quoting_bprime_plain:"
+  },
+  {
+    "id": "rom_stop_rom_stop_d_other_worktree",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]",
+    "new": "            other = []",
+    "fails": "rom_stop_d_other_worktree:"
   }
 ]

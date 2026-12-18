@@ -18,6 +18,7 @@ import re
 import shlex
 import shutil
 import time
+import types
 
 VERSION = 1
 
@@ -283,6 +284,8 @@ def _call(host, root, command, path, prefixes, started, own_branch, ended, flag)
     return " ".join(["python3", shlex.quote(host.script)] + [shlex.quote(p) for p in parts + [flag]])
 
 
+
+
 def require_on_main(host, root, command, path, prefixes, started, own_branch=None, no_repair=False,
                     misrooted_notice=None, ended=()):
     """phase-handoff §3's require-on-main for the run of this session and <command>, on the specs tree at <root>
@@ -292,124 +295,423 @@ def require_on_main(host, root, command, path, prefixes, started, own_branch=Non
     finding, remedy, rerun, print, ask, repair}: on_main only on the four rows that do not stop (§3.7); branch the
     carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin exists and
     the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop names;
-    finding the stop's, pinned (PH_T); remedy and rerun the stop's commands and its re-run clause, apart, which
-    phase-handoff §4.4 words (empty here); print the lines to print, degraded last; ask row C's question, kind
-    repair, §3.3's array by remote, its on-calls --repair and --repair-declined -- none under --no-repair
-    (<no_repair>), on a read-only mount, or under misrooted from any source (_misrooted); repair null."""
+    finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the notice
+    row I re-emits under it, the degraded clause last; remedy every command the frame's Fix: names, in its order, and
+    rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
+    --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, or under misrooted
+    from any source (_misrooted) -- whose call prints nothing yet, as Task 5 shaped it; repair null."""
     with _no_lazy_fetch():
-        return _require_on_main(host, root, command, path, prefixes, started, own_branch, no_repair,
-                                misrooted_notice, list(ended))
+        return _require_on_main(types.SimpleNamespace(
+            host=host, sb=host.sb, lines=host.lines, root=root, command=command, path=path, prefixes=list(prefixes),
+            started=started, own_branch=own_branch, no_repair=no_repair, notice=misrooted_notice, ended=list(ended)))
 
 
-def _require_on_main(host, root, command, path, prefixes, started, own_branch, no_repair, misrooted_notice, ended):
-    state, lines = host.state, host.lines
+def _require_on_main(ctx):
+    host, lines = ctx.host, ctx.lines
     out = {"row": None, "stopped": True, "on_main": None, "branch": None, "pr": None, "degraded": None, "files": [],
            "finding": None, "remedy": [], "rerun": None, "print": [], "ask": None, "repair": None}
 
-    def done(row, finding=None, files=(), on_main=None, shown=None, **kw):
+    def done(row, finding=None, files=(), on_main=None, shown=None, form=None, below=(), **kw):
+        """The return: a row that passes prints <shown>; a stopping row prints §4.4's frame, its Fix: the commands
+        <form> builds (_stop), and <below> under it -- save where <shown> is given, row C's question, which prints
+        nothing yet; the degraded clause last on every row but H."""
+        if on_main is None and shown is None:  # built before out changes: a read the form makes may fail (_Unread)
+            ctx.values["<branch>"] = kw.get("branch") or ctx.head
+            shown = _stop(ctx, row, finding, form or (lambda: []), kw) + list(below)
         out.update(row=row, stopped=on_main is None, on_main=on_main, finding=finding, files=list(files), **kw)
-        out["print"] = list(shown if shown is not None else [finding] if finding else [])
+        out["print"] = list(shown or [])
         if out["degraded"] and row != "H":
             out["print"].append(out["degraded"])
         return out
 
-    rec = state.find(state.session_id(), command, started)[1] if started else None
-    g = host.gate(root, notices=False)
+    ctx.done = done
+    ctx.rec = host.state.find(host.state.session_id(), ctx.command, ctx.started)[1] if ctx.started else None
+    rec = ctx.rec or {}
+    g = host.gate(ctx.root, notices=False)
     if g["state"] in ("unset", "not-a-repo"):  # H: the gate of §3.1 fails
         return done("H", on_main="unmanaged")
-    read_only = g["state"] == "read-only"
-    head = host.head_branch(root)
-    if rec and rec.get("default"):
-        d = {k: rec.get(k) for k in ("default", "default_ref", "remote")}
-    else:
-        d = host.resolve_default(root, False)
-    default, ref, remote = d["default"], d["default_ref"], d["remote"]
-    if remote == "origin" and ((rec or {}).get("offline") or read_only):
+    ctx.read_only = g["state"] == "read-only"
+    ctx.head = host.head_branch(ctx.root)
+    d = ({k: rec.get(k) for k in ("default", "default_ref", "remote")} if rec.get("default")
+         else host.resolve_default(ctx.root, False))
+    ctx.default, ctx.ref, ctx.remote = d["default"], d["default_ref"], d["remote"]
+    ctx.values = {"<path>": ctx.path, "<default>": ctx.default, "<default-ref>": ctx.ref, "<branch>": ctx.head,
+                  "<command>": ctx.command}
+    if ctx.remote == "origin" and (rec.get("offline") or ctx.read_only):
         out["degraded"] = lines.PH_T["rom.degraded"]
-    blocked = (rec or {}).get("specs_git") == "blocked"
-    if blocked or head is None:  # I: the flag, its notice re-emitted, or the state with none
-        finding = lines.fill("rom.finding.i", {"<path>": path})
+    blocked = rec.get("specs_git") == "blocked"
+    if blocked or ctx.head is None:  # I: the flag, its notice re-emitted, or the state with none
         notice = [rec["guard_block"]] if blocked and rec.get("guard_block") else []
-        return done("I", finding, [path], shown=[finding] + notice)
-    values = {"<path>": path, "<default>": default, "<default-ref>": ref, "<branch>": head}
-    if not ref or host.sb.git(root, "rev-parse", "--verify", "--quiet", ref, check=False).returncode != 0:
-        return done("G", lines.fill("rom.finding.g", values), [path])
+        return done("I", lines.fill("rom.finding.i", ctx.values), [ctx.path], form=lambda: _form_i(ctx), below=notice)
+    if not ctx.ref or ctx.sb.git(ctx.root, "rev-parse", "--verify", "--quiet", ctx.ref, check=False).returncode != 0:
+        return done("G", lines.fill("rom.finding.g", ctx.values), [ctx.path], form=lambda: _form_g(ctx))
     try:
-        partial = _partial(host, root)
-        if _holds(host, root, ref, path, partial):
-            return _on_ref(host, root, out, done, values, rec, prefixes, own_branch, no_repair, misrooted_notice,
-                           ended, command, started, read_only, remote, d)
-        carrier = _carrier(host, root, path, partial)
+        partial = _partial(host, ctx.root)
+        if _holds(host, ctx.root, ctx.ref, ctx.path, partial):
+            return _on_ref(ctx)
+        carrier = _carrier(host, ctx.root, ctx.path, partial)
     except _Unread as e:  # G: a read failed in a partial clone -- a copy compared, or a tree on the way (§3.6)
-        return done("G", lines.fill("rom.finding.g.unread", dict(values, **{"<git's first line>": str(e)})), [path])
+        return _unread(ctx, e)
     if carrier is None:  # F
         return done("F", on_main="absent")
-    on = dict(values, **{"<branch>": carrier})
-    if remote != "origin":  # no origin, so no pull request can be open
-        return done("E", lines.fill("rom.finding.e", on), [path], branch=carrier)
-    n, checked = _pr(host, root, carrier)
+    on = dict(ctx.values, **{"<branch>": carrier})
+    if ctx.remote != "origin":  # no origin, so no pull request can be open
+        return done("E", lines.fill("rom.finding.e", on), [ctx.path], branch=carrier, form=lambda: _form_de(ctx, "E"))
+    n, checked = _pr(host, ctx.root, carrier)
     if n is not None:
-        return done("D", lines.fill("rom.finding.d", dict(on, **{"<n>": n})), [path], branch=carrier, pr=n)
-    return done("E", lines.fill("rom.finding.e" if checked else "rom.finding.e.unchecked", on), [path], branch=carrier)
+        ctx.values["<n>"] = n
+        return done("D", lines.fill("rom.finding.d", dict(on, **{"<n>": n})), [ctx.path], branch=carrier, pr=n,
+                    form=lambda: _form_de(ctx, "D"))
+    return done("E", lines.fill("rom.finding.e" if checked else "rom.finding.e.unchecked", on), [ctx.path],
+                branch=carrier, form=lambda: _form_de(ctx, "E"))
 
 
-def _on_ref(host, root, out, done, values, rec, prefixes, own_branch, no_repair, notice, ended, command, started,
-            read_only, remote, d):
+def _unread(ctx, e):
+    """Row G on a read that failed in a partial clone (§3.6), its finding naming git's line."""
+    finding = ctx.lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": str(e)}))
+    return ctx.done("G", finding, [ctx.path], form=lambda: _form_g(ctx, unread=True))
+
+
+def _on_ref(ctx):
     """§3.3's rows for a path <default-ref> holds: A, then B′, B, C′, C″ and C, the first that holds deciding."""
-    lines, sb = host.lines, host.sb
-    default, ref, head, path = d["default"], d["default_ref"], values["<branch>"], values["<path>"]
+    host, lines, sb, done = ctx.host, ctx.lines, ctx.sb, ctx.done
+    root, ref, path, values = ctx.root, ctx.ref, ctx.path, ctx.values
+    rec = ctx.rec or {}
     identical, untracked = _matches(host, root, ref, path)
     if identical:  # A, and its line where an untracked copy no ignore rule hides stands there
         if not (untracked and _listed(host, root, path, standard=True)):
             return done("A", on_main="pass")
         form = 0 if _default_bytes(host, root, ref, path) else 1
         quoted = [lines.AsIs(lines.sq_path(path))] * (4 if form == 0 else 3)
-        line = lines.fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": default, "<SPECS_PATH>": root,
+        line = lines.fill("rom.untracked", {"<path>": [path, path] + quoted, "<default>": ctx.default,
+                                            "<SPECS_PATH>": root,
                                             lines.placeholder("rom.untracked", "<remove it"): form})
         return done("A", on_main="pass", shown=[line])
-    way = _owned(host, root, head, rec, prefixes, own_branch, ref)
+    way = _owned(host, root, ctx.head, rec, ctx.prefixes, ctx.own_branch, ref)
     if way is not None:  # B′, then B
         mb = sb.git(root, "merge-base", "HEAD", ref, check=False)
         if mb.returncode not in (0, 1):
             raise _Unread(host.first_line(mb, error=True))
         base = sb.text(mb) if mb.returncode == 0 else None
         if base is None:
-            return done("B′", lines.fill("rom.finding.bprime.no-base", values), [path], branch=head)
+            return done("B′", lines.fill("rom.finding.bprime.no-base", values), [path], branch=ctx.head,
+                        form=lambda: _form_bprime(ctx, "no-base"))
         if _answer(host, root, "diff", "--quiet", base, ref, "--", _spec(path)) == 1:
             first = (_answer(host, root, "diff", "--quiet", base, "--", _spec(path)) == 0
                      and not _listed(host, root, path))
             tid = "rom.finding.bprime.first" if first else "rom.finding.bprime.last"
-            return done("B′", lines.fill(tid, values), [path], branch=head)
-        dirty = _answer(host, root, "diff", "--quiet", "HEAD", "--", _spec(path)) == 1 or _listed(host, root, path)
+            return done("B′", lines.fill(tid, values), [path], branch=ctx.head,
+                        form=lambda: _form_bprime(ctx, "first" if first else "last"))
+        dirty = _dirty(ctx)
         tid = "rom.pass.amending-g1" if way == "g1" and dirty else "rom.pass.amending"
-        return done("B", on_main="pass_amending", shown=[lines.fill(tid, values)], branch=head)
-    on_default = head == default
-    gated = _answer(host, root, "diff", "--quiet", "HEAD", "--", _spec(path)) == 1 or _listed(host, root, path)
-    files = _blocking(host, root, default, ref, remote, (rec or {}).get("mode") or sb.mode(root, default)["mode"])
+        return done("B", on_main="pass_amending", shown=[lines.fill(tid, values)], branch=ctx.head)
+    on_default = ctx.head == ctx.default
+    gated = _dirty(ctx)
+    files = _blocking(host, root, ctx.default, ref, ctx.remote, _mode(ctx)[0])
     if gated and not on_default and path not in files:
         files.append(path)
     if files:  # C′
         return done("C′", lines.fill("rom.finding.cprime", dict(values, **{"<path list>": lines.shown_list(files)})),
-                    files)
+                    files, form=lambda: _form_cprime(ctx, files))
     if on_default and (gated or sb.text(sb.git(root, "rev-list", "--count", "%s..HEAD" % ref, "--",
                                                _spec(path))) != "0"):  # C″
-        return done("C″", lines.fill("rom.finding.cdoubleprime", values), [path])
+        return done("C″", lines.fill("rom.finding.cdoubleprime", values), [path],
+                    form=lambda: _form_cdoubleprime(ctx))
     # C: the repair offer, or its stop where none can be made
-    flag = _misrooted(host, root, rec, notice)
+    flag = _misrooted_of(ctx)
     if flag is not None:
         first = next((n for n in flag if n.strip()), "")
         return done("C", lines.fill("rom.finding.c.misrooted", dict(values, **{"<that notice's first line>": first})),
-                    [path])
-    if read_only:
-        return done("C", lines.fill("rom.finding.c.read-only", values), [path])
+                    [path], form=lambda: _form_c(ctx))
+    if ctx.read_only:
+        return done("C", lines.fill("rom.finding.c.read-only", values), [path], form=lambda: _form_c(ctx))
     finding = lines.fill("rom.finding.c", values)
-    if no_repair:
-        return done("C", finding, [path])
-    prefixes = list(prefixes)
-    choice = "rom.choice.repair" if remote == "origin" else "rom.choice.repair.no-remote"
+    if ctx.no_repair:
+        return done("C", finding, [path], form=lambda: _form_c(ctx))
+    choice = "rom.choice.repair" if ctx.remote == "origin" else "rom.choice.repair.no-remote"
     ask = {"kind": "repair", "print": [finding],
-           "choices": [lines.fill(lines.PH_T[choice], {"<default>": default}), lines.PH_T["rom.choice.cancel"]],
-           "on": {str(k): {"run": _call(host, root, command, path, prefixes, started, own_branch, ended, flag_),
+           "choices": [lines.fill(lines.PH_T[choice], {"<default>": ctx.default}), lines.PH_T["rom.choice.cancel"]],
+           "on": {str(k): {"run": _call(host, root, ctx.command, path, ctx.prefixes, ctx.started, ctx.own_branch,
+                                        ctx.ended, flag_),
                            "timeout_ms": GATE_TIMEOUT_MS}
                   for k, flag_ in ((1, "--repair"), (2, "--repair-declined"))}}
     return done("C", finding, [path], shown=[], ask=ask)
+
+
+def _dirty(ctx):
+    """Whether the gated path holds an uncommitted change here: a working copy that is not HEAD's, staged or not, or an
+    untracked copy, an ignored one included (§3.3, row B's and C′'s reads)."""
+    return (_answer(ctx.host, ctx.root, "diff", "--quiet", "HEAD", "--", _spec(ctx.path)) == 1
+            or _listed(ctx.host, ctx.root, ctx.path))
+
+
+def _mode(ctx):
+    """The run's session-branch mode and its session branch: the record's, else session-branch.py's reading now."""
+    if not hasattr(ctx, "mode"):
+        rec, now = ctx.rec or {}, None
+        mode, branch = rec.get("mode"), rec.get("session_branch")
+        if not mode or (mode == "on" and not branch):
+            now = ctx.sb.mode(ctx.root, ctx.default)
+        ctx.mode = (mode or now["mode"], branch or (now["branch"] if now else None))
+    return ctx.mode
+
+
+def _misrooted_of(ctx):
+    if not hasattr(ctx, "misrooted"):
+        ctx.misrooted = _misrooted(ctx.host, ctx.root, ctx.rec, ctx.notice)
+    return ctx.misrooted
+
+
+# --- §4.4's stops: the frame, and each stopping row's commands in the form the run's state selects ---------------
+
+WRITABLE = "<writable path>"  # §4.4: printed as it stands, in place of "$SPECS_PATH", for the operator to replace
+_ROW_KEY = {"I": "i", "G": "g", "B′": "bprime", "C′": "cprime", "C″": "cdoubleprime", "C": "c", "D": "de", "E": "de"}
+
+
+def _quoted(text, span):
+    """For each occurrence of <span> in <text>, in order: whether it stands inside a command's single quotes, as B78
+    writes a path there -- right after a quote, or a quote and ./ (phase-handoff §3.2)."""
+    out, i = [], text.find(span)
+    while i >= 0:
+        out.append(text[:i].endswith(("'", "'./")))
+        i = text.find(span, i + len(span))
+    return out
+
+
+def _render(ctx, tid, extra=None):
+    """PH_T[<tid>] filled for the stop with the run's values and <extra>: each "$SPECS_PATH" the resolved path, or on a
+    read-only mount <writable path>, double-quoted (§4.4); each <path>, <file> or <worktree> inside a command's single
+    quotes in B78's form (sq_path; a list of files each quoted, one's quotes closed before the next's open), any other
+    shown (shown_path)."""
+    lines = ctx.lines
+    t = lines.PH_T[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
+    values = dict(ctx.values, **(extra or {}))
+    values["<SPECS_PATH>"] = WRITABLE if ctx.read_only else ctx.root
+    for span in ("<path>", "<file>", "<worktree>"):
+        if span in t and values.get(span) is not None:
+            v = values[span]
+            many = list(v) if isinstance(v, (list, tuple)) else [v]
+            values[span] = [lines.AsIs("' '".join(lines.sq_path(p) for p in many)) if q else lines.shown_list(many)
+                            for q in _quoted(t, span)]
+    return lines.fill(t, values)
+
+
+def _cmd(ctx, tid, extra=None):
+    """A Fix: line that is a command: its text, and itself in remedy."""
+    text = _render(ctx, tid, extra)
+    return text, [text]
+
+
+def _say(ctx, tid, extra=None, quotes=()):
+    """A Fix: line of prose, and the commands it quotes (each a PH_T id), for remedy."""
+    return _render(ctx, tid, extra), [_render(ctx, q, extra) for q in quotes]
+
+
+def _stop(ctx, row, finding, form, out):
+    """§4.4's frame for stopping row <row>: the heading; Found:, the finding; Not done:, the row's; Fix:, the lines
+    <form>() builds -- opened, on a read-only mount where they name a command, by the read-only line -- then the re-run
+    clause, each line after the first indented under it; If ignored:, the row's. Sets out's remedy, every command the
+    Fix: part names in its order, and rerun, the re-run clause, in <out>. The frame's lines, in order."""
+    lines = ctx.lines
+    T = lines.PH_T
+    fix = list(form())
+    if ctx.read_only and any(cmds for _, cmds in fix):
+        fix.insert(0, _say(ctx, "rom.stop.read-only"))
+    rerun = _render(ctx, "rom.stop.rerun")
+    out["remedy"] = [c for _, cmds in fix for c in cmds]
+    out["rerun"] = rerun
+    key = _ROW_KEY[row]
+    body = [text for text, _ in fix] + [rerun]
+    indent = " " * T["rom.stop.fix"].index("<fix>")
+    return ([T["rom.stop.heading"],
+             lines.fill(T["rom.stop.found"], {"<finding>": lines.AsIs(finding)}),
+             lines.fill(T["rom.stop.not-done"], {"<not done>": lines.AsIs(_render(ctx, "rom.stop.not-done." + key))}),
+             lines.fill(T["rom.stop.fix"], {"<fix>": lines.AsIs(body[0])})]
+            + [indent + b for b in body[1:]]
+            + [lines.fill(T["rom.stop.if-ignored"], {"<if ignored>": lines.AsIs(
+                _render(ctx, "rom.stop.if-ignored." + {"D": "d", "E": "e"}.get(row, key)))})])
+
+
+def _free(ctx, base, remote):
+    """<base>, else <base>-<m>, <m> the lowest from 2, where refs/heads/ -- and, with <remote>, refs/remotes/origin/ --
+    holds none of that name (specs-repo-git §5's *The Fix names a free branch*; §4.4's C″)."""
+    name, m = base, 2
+    while any(ctx.sb.git(ctx.root, "show-ref", "--verify", "--quiet", r + name, check=False).returncode == 0
+              for r in ("refs/heads/",) + (("refs/remotes/origin/",) if remote else ())):
+        name, m = "%s-%d" % (base, m), m + 1
+    return name
+
+
+def _lines_of(ctx, *args):
+    return [x for x in ctx.sb.text(ctx.sb.git(ctx.root, *args, check=False)).split("\n") if x]
+
+
+def _switch(ctx):
+    """The switch onto <default> a stop names, in the form §3.3's *A switch onto <default> that a stop names* selects:
+    as it stands where a local <default> exists; where none does and <default-ref> names a commit, the line that
+    makes the branch first; none where neither."""
+    if ctx.sb.rev(ctx.root, "refs/heads/" + ctx.default):
+        return _cmd(ctx, "rom.stop.switch")
+    if ctx.ref and ctx.sb.rev(ctx.root, ctx.ref):
+        return _cmd(ctx, "rom.stop.switch.make")
+    return None
+
+
+def _lift(ctx):
+    """The session files' lift, where the run carries session_branch (*Row B′'s remedy*); else None."""
+    mode, branch = _mode(ctx)
+    if mode != "on" or not branch:
+        return None
+    return _cmd(ctx, "rom.stop.lift", {"<script>": ctx.host.session_branch_script, "<session branch>": branch})
+
+
+def _form_i(ctx):
+    """§4.4's I: the rescue where the detached HEAD holds commits no branch or remote-tracking ref holds, and always on
+    a branch outside the safe class; then the switch onto <default>."""
+    sb, root = ctx.sb, ctx.root
+    unsafe = sb.git(root, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0 and ctx.head is None
+    keep = not _lines_of(ctx, "for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/heads",
+                         "refs/remotes")
+    fix = []
+    if unsafe or keep:
+        name = _free(ctx, "rescue/" + ctx.host.today(), False)
+        fix.append(_cmd(ctx, "rom.stop.i.rescue", {"<YYYY-MM-DD>": name[len("rescue/"):]}))
+    if ctx.default:
+        sw = _switch(ctx)
+        fix += [sw] if sw else []
+    return fix
+
+
+def _form_g(ctx, unread=False):
+    """§4.4's G: on a read that failed in a partial clone, the read that fetches what it lacks; else, where
+    <default-ref> does not exist, the first cause that holds -- <default> with no commit here; origin never fetched, or
+    the start's fetch failed; origin/HEAD unset and <default> neither main nor master; origin not holding <default>."""
+    if unread:
+        return [_say(ctx, "rom.stop.g.read.say"), _cmd(ctx, "rom.stop.g.read")]
+    sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
+    on = sb.git(root, "symbolic-ref", "--short", "-q", "HEAD", check=False)
+    if (on.returncode == 0 and sb.text(on) == ctx.default
+            and sb.git(root, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode != 0):
+        return [_cmd(ctx, "rom.stop.g.commit")] + ([_cmd(ctx, "rom.stop.g.push")] if origin else [])
+    if not origin:
+        return []
+    set_head = (ctx.default not in ("main", "master")
+                and sb.git(root, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD", check=False).returncode != 0)
+    if not _lines_of(ctx, "for-each-ref", "--count=1", "refs/remotes/origin") or (ctx.rec or {}).get("offline"):
+        return [_cmd(ctx, "rom.stop.g.fetch")] + ([_cmd(ctx, "rom.stop.g.set-head")] if set_head else [])
+    if set_head:
+        return [_cmd(ctx, "rom.stop.g.set-head")]
+    return [_cmd(ctx, "rom.stop.g.push")]
+
+
+def _form_bprime(ctx, finding):
+    """§4.4's B′: *Row B′'s remedy* in the form the run's state selects -- misrooted, lift or plain -- its text after
+    `<finding> — ` one line, the commands it quotes in remedy; before it, on a form that names a merge, the deepening on
+    No fork point (<finding> no-base) and, on the last finding where <path> holds an uncommitted copy, that copy's
+    commit; after it, on the last finding, the line on a merge that stops on <path> itself."""
+    if _misrooted_of(ctx) is not None:
+        return [_say(ctx, "rom.stop.bprime.misrooted")]
+    fix = []
+    if finding == "no-base":
+        fix.append(_cmd(ctx, "rom.stop.bprime.deepen"))
+    if finding == "last" and _dirty(ctx):
+        fix += [_say(ctx, "rom.stop.bprime.keep"), _cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.bprime.commit")]
+    lift = _lift(ctx)
+    if lift:
+        extra = {"<script>": ctx.host.session_branch_script, "<session branch>": _mode(ctx)[1]}
+        fix.append(_say(ctx, "rom.stop.bprime.lift", extra, ("rom.stop.lift", "rom.stop.merge", "rom.stop.push-merge")))
+    else:
+        fix.append(_say(ctx, "rom.stop.bprime.plain", None, ("rom.stop.merge", "rom.stop.push-merge")))
+    if finding == "last":
+        fix.append(_say(ctx, "rom.stop.bprime.settle"))
+    return fix
+
+
+def _form_cprime(ctx, files):
+    """§4.4's C′: each untracked file among <files> that holds <default-ref>'s bytes named first in §2.2's words;
+    then the three ways, all printed -- commit, set aside, discard (restore over the tracked ones, an rm for each
+    untracked one, an ignored one included)."""
+    host, root, ref = ctx.host, ctx.root, ctx.ref
+    untracked = set(ctx.sb.nul_list(ctx.sb.git(root, "ls-files", "--others", "-z", "--",
+                                               *[_spec(f) for f in files])))
+    fix = []
+    for f in files:
+        if (f in untracked and _listed(host, root, f, standard=True) and _holds(host, root, ref, f)
+                and _default_bytes(host, root, ref, f)):
+            fix.append(_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)))
+    every = {"<file>": files}
+    fix += [_say(ctx, "rom.stop.cprime.commit.say"), _cmd(ctx, "rom.stop.cprime.add", every),
+            _cmd(ctx, "rom.stop.cprime.commit", every), _say(ctx, "rom.stop.cprime.stash.say"),
+            _cmd(ctx, "rom.stop.cprime.stash", every), _say(ctx, "rom.stop.cprime.discard.say")]
+    tracked = [f for f in files if f not in untracked]
+    if tracked:
+        fix.append(_cmd(ctx, "rom.stop.cprime.restore", {"<file>": tracked}))
+    fix += [_cmd(ctx, "rom.stop.rm", {"<file>": [f]}) for f in files if f in untracked]
+    return fix
+
+
+def _form_cdoubleprime(ctx):
+    """§4.4's C″: the change's commit where it is not committed; with origin, the pull where origin holds a commit the
+    local <default> lacks (the session files lifted first), the note on the other commits the push publishes, the push,
+    and the protected branch's alternative on a free update/<YYYY-MM-DD>."""
+    root, default, ref = ctx.root, ctx.default, ctx.ref
+    fix = [_cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.cdoubleprime.commit")] if _dirty(ctx) else []
+    if ctx.remote != "origin":
+        return fix
+    local = "refs/heads/" + default
+    if _lines_of(ctx, "rev-list", "%s..%s" % (local, ref)):
+        lift = _lift(ctx)
+        fix += ([lift] if lift else []) + [_say(ctx, "rom.stop.cdoubleprime.pull.say"),
+                                           _cmd(ctx, "rom.stop.cdoubleprime.pull")]
+    mine = set(_lines_of(ctx, "rev-list", "%s..%s" % (ref, local), "--", _spec(ctx.path)))
+    others = [c for c in _lines_of(ctx, "rev-list", "%s..%s" % (ref, local)) if c not in mine]
+    if others:
+        shown = "; ".join(ctx.sb.text(ctx.sb.git(root, "log", "--oneline", "-1", c)) for c in others)
+        fix.append(_say(ctx, "rom.stop.cdoubleprime.publishes", {"<commits>": shown}))
+    new = _free(ctx, "update/" + ctx.host.today(), True)
+    fix += [_cmd(ctx, "rom.stop.cdoubleprime.push"), _say(ctx, "rom.stop.cdoubleprime.protected.say"),
+            _cmd(ctx, "rom.stop.cdoubleprime.branch", {"<new-branch>": new}),
+            _cmd(ctx, "rom.stop.cdoubleprime.push-new", {"<new-branch>": new})]
+    return fix
+
+
+def _form_c(ctx):
+    """§4.4's C, where the offer was not made or did not hold: under misrooted, no command; else the repair the run did
+    not make -- the lift where the run carries session_branch, the switch onto <default>, and the pull where origin
+    exists."""
+    if _misrooted_of(ctx) is not None:
+        return [_say(ctx, "rom.stop.c.misrooted")]
+    fix = [x for x in (_lift(ctx), _switch(ctx)) if x]
+    return fix + ([_cmd(ctx, "rom.stop.c.pull")] if ctx.remote == "origin" else [])
+
+
+def _form_de(ctx, row):
+    """§4.4's D and E: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
+    or the local one is ahead alone; on diverged branches the merge of origin's commits first, on <branch>, or in the
+    worktree that has it checked out; nothing where the local branch is behind or in sync, or there is none -- then
+    the forge's step; with no origin (E), the switch onto <default> and the merge."""
+    if ctx.remote != "origin":
+        return [_cmd(ctx, "rom.stop.switch"), _cmd(ctx, "rom.stop.e.merge")]
+    sb, root, branch = ctx.sb, ctx.root, ctx.values["<branch>"]
+    fix = []
+    if sb.rev(root, "refs/heads/" + branch):
+        mine, theirs = "refs/heads/" + branch, "refs/remotes/origin/" + branch
+        ahead = sb.rev(root, theirs) is None or _lines_of(ctx, "rev-list", "%s..%s" % (theirs, mine))
+        behind = sb.rev(root, theirs) is not None and _lines_of(ctx, "rev-list", "%s..%s" % (mine, theirs))
+        if ahead and not behind:
+            fix.append(_cmd(ctx, "rom.stop.push-branch"))
+        elif ahead and behind:
+            here = os.path.realpath(sb.text(sb.git(root, "rev-parse", "--show-toplevel")))
+            other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]
+            if other:
+                wt = {"<worktree>": other[0]}
+                fix += [_cmd(ctx, "rom.stop.d.wt.pull", wt), _say(ctx, "rom.stop.d.settle"),
+                        _cmd(ctx, "rom.stop.d.wt.push", wt)]
+            else:
+                away = ctx.head != branch
+                lift = _lift(ctx) if away else None
+                fix += ([lift] if lift else []) + ([_cmd(ctx, "rom.stop.d.switch")] if away else [])
+                fix += [_cmd(ctx, "rom.stop.d.pull"), _say(ctx, "rom.stop.d.settle"),
+                        _cmd(ctx, "rom.stop.push-branch")]
+                fix += [_cmd(ctx, "rom.stop.d.back", {"<the branch the run stands on>": ctx.head})] if away else []
+    return fix + [_say(ctx, "rom.stop.d.forge" if row == "D" else "rom.stop.e.forge")]

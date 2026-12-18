@@ -519,7 +519,7 @@ PH_T = {
     "rom.finding.g.unread": "git could not read <path> here (<git's first line>), so it cannot be checked against <default>",
     "rom.finding.bprime.no-base": "<path> differs from <default>'s copy, and this clone holds no commit <branch> and <default> share, so whether <default> changed <path> after <branch> was cut cannot be told",
     "rom.finding.bprime.first": "<path> changed on <default> after <branch> was cut, and <branch> has not changed it",
-    "rom.finding.bprime.last": "<path> changed on <default> after <branch> was cut, and <branch> changed it too, so its copy lacks what <default> changed — commit what <branch> holds uncommitted at <path> first, adding it with add -f where an ignore rule hides it, since git will not merge over any other uncommitted copy and overwrites an ignored one without a word, and where the merge stops on <path> itself, settle it by hand: it is a document both sides changed",
+    "rom.finding.bprime.last": "<path> changed on <default> after <branch> was cut, and <branch> changed it too, so its copy lacks what <default> changed",
     "rom.finding.cprime": "<path> differs from <default>'s copy, and the switch to <default>, or the pull after it where origin exists, would not carry these files, or would carry them unsettled: <path list>",
     "rom.finding.cdoubleprime": "<path> differs from <default-ref>'s copy by a change made here on <default> — not committed, or committed and not pushed — which no switch or pull settles",
     "rom.finding.c": "<path> here differs from <default-ref>'s copy",
@@ -533,6 +533,94 @@ PH_T = {
     "rom.choice.repair": "Switch to <default> and pull --ff-only, then continue (Recommended)",
     "rom.choice.repair.no-remote": "Switch to <default>, then continue (Recommended)",
     "rom.choice.cancel": "Cancel",
+    # §4.4's frame, which a stop on a stopping row prints (specs_git_handoff._stop): its heading, then one line per
+    # part, each filled with the part's text; a Fix: line after the first stands under it, indented to <fix>.
+    "rom.stop.heading": "⚠ PHASE HANDOFF — THIS RUN STOPPED BEFORE READING ITS INPUT",
+    "rom.stop.found": "Found:    <finding>",
+    "rom.stop.not-done": "Not done: <not done>",
+    "rom.stop.fix": "Fix:      <fix>",
+    "rom.stop.if-ignored": "If ignored: <if ignored>",
+    # The Fix: part's last line, the re-run clause (rerun), and its first on a read-only mount where it names a command.
+    "rom.stop.rerun": "Then re-run <command>.",
+    "rom.stop.read-only": "$SPECS_PATH is mounted read-only here, so run this where the repository it shows can be written:",
+    # §4.4's Not done and If ignored, by row: pieces of the frame, put in its <not done> and <if ignored>.
+    "rom.stop.not-done.i": "<command> did not check <path> and did not go on: the phase that reads it did not start, and nothing was switched or committed.",
+    "rom.stop.if-ignored.i": "the next run of <command> stops here again, until HEAD is on a branch a command may name.",
+    "rom.stop.not-done.g": "<command> did not check <path> against <default> and did not go on: the phase that reads it did not start, and nothing was fetched, pushed or committed.",
+    "rom.stop.if-ignored.g": "the next run of <command> stops here again, until <path> can be checked against <default> here.",
+    "rom.stop.not-done.bprime": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was merged.",
+    "rom.stop.if-ignored.bprime": "the next run of <command> stops here again, until <branch> holds what <default> changed in <path>.",
+    "rom.stop.not-done.cprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and no switch or pull was offered, since git would refuse it or carry these files unsettled.",
+    "rom.stop.if-ignored.cprime": "the next run of <command> stops here again, until these files are committed, set aside or discarded.",
+    "rom.stop.not-done.cdoubleprime": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was committed, pushed or discarded.",
+    "rom.stop.if-ignored.cdoubleprime": "the next run of <command> stops here again, until <path> here is <default-ref>'s copy.",
+    "rom.stop.not-done.c": "<command> did not read <path> and did not go on: the phase that reads it did not start, and nothing was switched or pulled.",
+    "rom.stop.if-ignored.c": "the next run of <command> stops here again, offering the repair where it can, until <path> here is <default-ref>'s copy.",
+    "rom.stop.not-done.de": "<command> did not read <path> from <branch> and did not go on: the phase that reads it did not start, and nothing was pushed or merged.",
+    "rom.stop.if-ignored.d": "the next run of <command> stops here again, until pull request #<n> is merged into <default>.",
+    "rom.stop.if-ignored.e": "the next run of <command> stops here again, until <branch> is merged into <default>.",
+    # §4.4's commands and the prose lines among them, each a Fix: line of its own (_render: each "$SPECS_PATH" the
+    # resolved path, or <writable path>, double-quoted; a <path>, <file> or <worktree> in single quotes in B78's form).
+    # The switch onto <default> in §3.3's two forms (*A switch onto <default> that a stop names*), and the lift.
+    "rom.stop.switch": "git -C \"$SPECS_PATH\" switch <default>",
+    "rom.stop.switch.make": "git -C \"$SPECS_PATH\" branch --no-track <default> <default-ref> && git -C \"$SPECS_PATH\" branch --set-upstream-to=<default-ref> <default>; git -C \"$SPECS_PATH\" switch --no-guess <default>",
+    "rom.stop.lift": "python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
+    # §2.2's words for an untracked copy that holds the default branch's bytes, and the rm they quote (C′).
+    "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it (rm -- \"<SPECS_PATH>\"/'<path>') loses nothing",
+    "rom.stop.rm-copy": "rm -- \"<SPECS_PATH>\"/'<path>'",
+    # I
+    "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
+    # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on <default-ref> and HEAD, so git fetches what it lacks:",
+    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null <default-ref> HEAD -- './<path>'",
+    "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty -m 'Start the specs repository'",
+    "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
+    "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
+    "rom.stop.g.push": "git -C \"$SPECS_PATH\" push -u origin <default>",
+    # B′: *Row B′'s remedy*'s forms, each its text after `<finding> — ` -- a line quoting the commands after it -- and
+    # the lines §4.4 puts around it.
+    "rom.stop.bprime.plain": "merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge <default-ref>'); where git stops on a conflict in a file the plugin commits beside the documents, keep every line either side holds — a line one side changed in place, such as a ticked follow-up, in its changed form, and a heading both sides wrote, once — and either side of dev-workflows/resume.md, which a run rewrites whole, then commit the merge, before the re-run. You push the merge — 'git -C \"$SPECS_PATH\" push origin <branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, so the session commits later runs make on <branch> stay unpushed until then.",
+    "rom.stop.bprime.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not merge over them, then merge <default> into <branch> ('git -C \"$SPECS_PATH\" merge <default-ref>'); the re-run puts them back. You push the merge — 'git -C \"$SPECS_PATH\" push origin <branch>', where <branch> is on origin — or the next handoff of <branch> does; this plugin pushes only commits of its own, and session files go to <session branch>, not to <branch>.",
+    "rom.stop.bprime.misrooted": "this run carries specs_git: misrooted, so no merge is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "rom.stop.merge": "git -C \"$SPECS_PATH\" merge <default-ref>",
+    "rom.stop.push-merge": "git -C \"$SPECS_PATH\" push origin <branch>",
+    "rom.stop.bprime.deepen": "git -C \"$SPECS_PATH\" fetch --unshallow origin",
+    "rom.stop.bprime.keep": "Commit what <branch> holds uncommitted at <path> first, since git will not merge over any other uncommitted copy and overwrites an ignored one without a word — add -f takes it where an ignore rule hides it:",
+    "rom.stop.add": "git -C \"$SPECS_PATH\" add -f -- '<path>'",
+    "rom.stop.bprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Keep the uncommitted work before merging <default>' -- '<path>'",
+    "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
+    # C′: the three ways, all printed; <file> every file a command takes.
+    "rom.stop.cprime.commit.say": "Either commit them:",
+    "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- '<file>'",
+    "rom.stop.cprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Save work before switching to <default>' -- '<file>'",
+    "rom.stop.cprime.stash.say": "or set them aside:",
+    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -u -- '<file>'",
+    "rom.stop.cprime.discard.say": "or discard them — restore reverts a tracked file, staged or not, and rm removes an untracked one:",
+    "rom.stop.cprime.restore": "git -C \"$SPECS_PATH\" restore --staged --worktree -- '<file>'",
+    "rom.stop.rm": "rm -- \"$SPECS_PATH\"/'<file>'",
+    # C″
+    "rom.stop.cdoubleprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Commit the change made here on <default>' -- '<path>'",
+    "rom.stop.cdoubleprime.pull.say": "origin holds commits your <default> lacks, so it refuses the push until they are merged in; settle any conflict and commit the merge before the push:",
+    "rom.stop.cdoubleprime.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <default>",
+    "rom.stop.cdoubleprime.publishes": "The push, or the pull request below, publishes these commits of your <default> too: <commits>",
+    "rom.stop.cdoubleprime.push": "git -C \"$SPECS_PATH\" push origin <default>",
+    "rom.stop.cdoubleprime.protected.say": "Or, where <default> is protected, put the commit on a branch of its own and open a pull request from it into <default>, in the forge — that needs no pull:",
+    "rom.stop.cdoubleprime.branch": "git -C \"$SPECS_PATH\" switch --no-track -c <new-branch>",
+    "rom.stop.cdoubleprime.push-new": "git -C \"$SPECS_PATH\" push -u origin <new-branch>",
+    # C
+    "rom.stop.c.misrooted": "this run carries specs_git: misrooted, so no switch or pull is named here: set SPECS_PATH as this run's misplaced-SPECS_PATH notice says.",
+    "rom.stop.c.pull": "git -C \"$SPECS_PATH\" pull --ff-only --no-rebase origin <default>",
+    # D and E
+    "rom.stop.push-branch": "git -C \"$SPECS_PATH\" push -u origin <branch>",
+    "rom.stop.d.switch": "git -C \"$SPECS_PATH\" switch <branch>",
+    "rom.stop.d.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <branch>",
+    "rom.stop.d.settle": "Where the pull stops on a conflict, settle it and commit the merge before going on.",
+    "rom.stop.d.back": "git -C \"$SPECS_PATH\" switch <the branch the run stands on>",
+    "rom.stop.d.wt.pull": "git -C '<worktree>' pull --no-rebase --no-autostash origin <branch>",
+    "rom.stop.d.wt.push": "git -C '<worktree>' push -u origin <branch>",
+    "rom.stop.d.forge": "Then merge pull request #<n> in the forge.",
+    "rom.stop.e.forge": "Then open a pull request from <branch> into <default> and merge it, in the forge.",
+    "rom.stop.e.merge": "git -C \"$SPECS_PATH\" merge <branch>",
 }
 
 # A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.

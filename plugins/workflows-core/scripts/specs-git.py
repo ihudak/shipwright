@@ -6108,15 +6108,18 @@ def _handoff_host():
     (_head_branch), branch_key, branch_merged and owner_repo_of; gate, §3.1's, and resolve_default, §3.2's; env_line,
     specs_half (_specs_half) and env_values (_values), the Environment: line, the half two compare by and the values
     env.changed names, as end reads them; redact_text and first_line (_first_line); run_capped (_run_capped), a call
-    capped by bounded.py; script, this script's path, which a call a gate hands out names; sb, session-branch.py; and
-    not_run (NotRun)."""
+    capped by bounded.py; script, this script's path, which a call a gate hands out names; sb, session-branch.py, and
+    session_branch_script, its path, which a stop's lift names; today (_today), a remedy's <YYYY-MM-DD>; and not_run
+    (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
                                  branch_merged=branch_merged, owner_repo_of=owner_repo_of, gate=gate,
                                  resolve_default=resolve_default, env_line=env_line, specs_half=_specs_half,
                                  env_values=_values, redact_text=redact_text, first_line=_first_line,
-                                 run_capped=_run_capped, script=SG_SCRIPT, sb=sb, not_run=NotRun)
+                                 run_capped=_run_capped, script=SG_SCRIPT, sb=sb,
+                                 session_branch_script=os.path.join(HERE, "session-branch.py"), today=_today,
+                                 not_run=NotRun)
 
 
 def _run_capped(seconds, argv, env):
