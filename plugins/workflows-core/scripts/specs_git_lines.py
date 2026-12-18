@@ -572,9 +572,9 @@ PH_T = {
     # I
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
-    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on <default-ref> and HEAD, so git fetches what it lacks:",
-    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null <default-ref> HEAD -- ':(literal)./<path>'",
-    "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty -m 'Start the specs repository'",
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on every branch, local and origin's, and on HEAD, so git fetches what it lacks:",
+    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'",
+    "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty --only -m 'Start the specs repository'",
     "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
     "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
     "rom.stop.g.push": "git -C \"$SPECS_PATH\" push -u origin <default>",
@@ -595,7 +595,7 @@ PH_T = {
     "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<file>'",
     "rom.stop.cprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Save work before switching to <default>' -- ':(literal)<file>'",
     "rom.stop.cprime.stash.say": "or set them aside:",
-    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -u -- ':(literal)<file>'",
+    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -a -- ':(literal)<file>'",
     "rom.stop.cprime.discard.say": "or discard them — restore reverts a tracked file, staged or not, and rm removes an untracked one:",
     "rom.stop.cprime.restore": "git -C \"$SPECS_PATH\" restore --staged --worktree -- ':(literal)<file>'",
     "rom.stop.rm": "rm -- \"$SPECS_PATH\"/'<file>'",

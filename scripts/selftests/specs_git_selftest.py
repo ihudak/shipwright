@@ -15887,6 +15887,19 @@ def selftest(groups=None):
             v = V(Repo(empty))
             say("rom_stop_g_no_commit: a clone of an empty origin, no commit yet: the empty commit, then its push",
                 stop_ok(rom(env, "--prefix", "spec"), "G", gf(v), [C("rom.stop.g.commit"), C("rom.stop.g.push")], v))
+            for key, value in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+                Repo(empty).git("config", key, value)
+            Repo(empty).write("staged.md", "staged before the first commit\n")
+            Repo(empty).git("add", "--", "staged.md")
+            got = rom(env, "--prefix", "spec")
+            ok, why = stop_ok(got, "G", gf(v), [C("rom.stop.g.commit"), C("rom.stop.g.push")], v)
+            made = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], cwd=tmp,
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            tree = Repo(empty).git("ls-tree", "-r", "--name-only", "HEAD", check=False) if made else None
+            staged = Repo(empty).git("diff", "--cached", "--name-only") if made else None
+            say("rom_stop_g_no_commit_staged: a file staged before the first commit: the printed commit, run, takes "
+                "nothing the index holds, the file still staged and so in no push",
+                (ok and made and tree == "" and staged == "staged.md", why or repr((made, tree, staged))))
             lone = os.path.join(tmp, "rs-g-lone")
             subprocess.run(["git", "init", "-q", "-b", "main", lone], check=True)
             env = dict(env, SPECS_PATH=lone, CLAUDE_CODE_SESSION_ID="rs-g-lone")
@@ -15918,6 +15931,27 @@ def selftest(groups=None):
                     "lets the gate read on" % flt,
                     (ok and (got.get("finding") or "").startswith("git could not read %s here (" % PRD) and fixed
                      and after.get("row") == "C", why or repr((fixed, after.get("row"), after.get("finding")))))
+            r, env = rworld("g-carrier")
+            r.git("switch", "-q", "-c", SPEC)
+            r.write(EPIC, "# Spec\n")
+            r.commit_all("ACME-1-01 spec")
+            r.git("push", "-q", "-u", "origin", SPEC)
+            r.git("switch", "-q", "main")
+            subprocess.run(["git", "-C", r.bare, "config", "uploadpack.allowFilter", "true"], check=True)
+            tc = os.path.join(tmp, "rs-g-carrier-tc")
+            subprocess.run(["git", "clone", "-q", "--filter=tree:0", "file://" + r.bare, tc], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            env = dict(env, SPECS_PATH=tc)
+            got = rom(env, "--prefix", "spec", path=EPIC)
+            v = V(Repo(tc), EPIC)
+            ok, why = stop_ok(got, "G", got.get("finding") or "", [S("rom.stop.g.read.say"), C("rom.stop.g.read")], v)
+            fixed = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], cwd=tmp,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            after = rom(env, "--prefix", "spec", path=EPIC)
+            say("rom_stop_g_partial_carrier: a tree-filtered clone lacking a plugin branch's tree, which the scan reads: "
+                "the printed read fetches it, and the re-run reads on to that branch's row",
+                (ok and fixed and after.get("row") in ("D", "E") and after.get("branch") == SPEC,
+                 why or repr((fixed, after.get("row"), after.get("finding")))))
             pc, env = partial("g-blob-h", "blob:none", H)
             got = rom(env, "--prefix", "spec", path=H)
             say("rom_paste_quoting_g_read: the read's path is one word", pasted(got, H, pc) if got.get("row") == "G"
@@ -16136,6 +16170,19 @@ def selftest(groups=None):
             note = [S("rom.stop.cdoubleprime.publishes", **{"<commits>": other})]
             say("rom_stop_cdoubleprime_publishes: a commit of main's that does not touch the path: the note naming it",
                 best(run(env, "--prefix", "spec"), "C″", cdf(v := V(r)), lambda d: note + tail(d), v))
+            r, env = rworld("cdp-shown")
+            r.write("README.md", "another commit of mine\n")
+            r.commit_all("Mirror https://user:token@host.example/x \x1b[31mred")
+            raw = r.git("log", "--oneline", "-1", "HEAD")
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1 edited, not pushed")
+            got = run(env, "--prefix", "spec")
+            line = next((x for x in got.get("print") or [] if "publishes these commits" in x), "")
+            note = [S("rom.stop.cdoubleprime.publishes", **{"<commits>": lines.Shown(lines.shown_path(redact_text(raw)))})]
+            ok, why = best(got, "C″", cdf(v := V(r)), lambda d: note + tail(d), v)
+            say("rom_stop_cdoubleprime_publishes_shown: a subject holding a credentialed URL and a control character: "
+                "printed redacted, the character escaped",
+                (ok and "token" not in line and "\x1b" not in line and "\\u001b" in line, why or repr(line)))
             r, env = rworld("cdp-none")
             r.git("remote", "remove", "origin")
             r.write(PRD, EDITED)
@@ -16401,6 +16448,26 @@ def selftest(groups=None):
                     ("discard: rm", alone(r, "cp-rm", of(got, "rm"), [gu], [su]))):
                 say("rom_paste_quoting_cprime_glob: %s, a sibling the name matches as a pattern untouched" % label,
                     (ok and result[0], result[1] if ok else repr((got.get("row"), got.get("files")))))
+
+            # C′ with the gated copy ignored and untracked: the set-aside, stash push -a, takes it and the tracked file,
+            # and no other ignored or untracked file
+            r, env = rworld("cp-ignored")
+            r.git("switch", "-q", "-c", "prd/B-2-y", r.git("rev-list", "--max-parents=0", "HEAD"))
+            r.write("README.md", "on the branch\n")
+            r.commit_all("B-2 README")
+            r.write("README.md", "on the branch, dirty\n")
+            with open(os.path.join(r.path, ".git", "info", "exclude"), "a", encoding="utf-8") as fh:
+                fh.write("/" + PRD + "\n/notes/other.md\n")
+            r.write(PRD, EDITED)
+            r.write("notes/other.md", "another ignored file\n")
+            r.write("notes/loose.md", "an untracked file\n")
+            got = rom(env, "--prefix", "spec")
+            ok = got.get("row") == "C′" and got.get("files") == ["README.md", PRD]
+            result = alone(r, "cp-ig-stash", of(got, "stash"), ["README.md", PRD], ["notes/other.md", "notes/loose.md"])
+            say("rom_stop_cprime_ignored: an ignored copy of the gated path among C′'s files: the set-aside takes it and "
+                "the tracked file, exits 0, and leaves every other ignored or untracked file",
+                (ok and result[0] and len(of(got, "stash")) == 1, result[1] if ok else repr((got.get("row"),
+                                                                                              got.get("files")))))
 
             # C″: the commit of the change made on main, beside a sibling changed too
             g, sib = "specifications/PRD-ACME-1-x/" + GLOB, "specifications/PRD-ACME-1-x/" + SIBLING

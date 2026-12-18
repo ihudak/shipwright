@@ -587,9 +587,11 @@ def _form_i(ctx):
 
 
 def _form_g(ctx, unread=False):
-    """§4.4's G: on a read that failed in a partial clone, the read that fetches what it lacks; else, where
-    <default-ref> does not exist, the first cause that holds -- <default> with no commit here; origin never fetched, or
-    the start's fetch failed; origin/HEAD unset and <default> neither main nor master; origin not holding <default>."""
+    """§4.4's G: on a read that failed in a partial clone, the read that fetches what it lacks, over every ref the gate
+    reads -- every branch, local and origin's, and HEAD -- since the read that failed may be the plugin-branch scan's;
+    else, where <default-ref> does not exist, the first cause that holds -- <default> with no commit here (an empty
+    commit, --only, so it takes nothing the index holds); origin never fetched, or the start's fetch failed;
+    origin/HEAD unset and <default> neither main nor master; origin not holding <default>."""
     if unread:
         return [_say(ctx, "rom.stop.g.read.say"), _cmd(ctx, "rom.stop.g.read")]
     sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
@@ -656,9 +658,9 @@ def _form_cprime(ctx, files):
 
 def _form_cdoubleprime(ctx):
     """§4.4's C″: the change's commit where it is not committed; with origin, the pull where origin holds a commit the
-    local <default> lacks (the session files lifted first), the note on the other commits the push publishes, the push,
-    and the protected branch's alternative on a free update/<YYYY-MM-DD>."""
-    root, default, ref = ctx.root, ctx.default, ctx.ref
+    local <default> lacks (the session files lifted first), the note on the other commits the push publishes, each
+    subject redacted and shown, the push, and the protected branch's alternative on a free update/<YYYY-MM-DD>."""
+    root, default, ref, lines = ctx.root, ctx.default, ctx.ref, ctx.lines
     fix = [_cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.cdoubleprime.commit")] if _dirty(ctx) else []
     if ctx.remote != "origin":
         return fix
@@ -670,7 +672,10 @@ def _form_cdoubleprime(ctx):
     mine = set(_lines_of(ctx, "rev-list", "%s..%s" % (ref, local), "--", _spec(ctx.path)))
     others = [c for c in _lines_of(ctx, "rev-list", "%s..%s" % (ref, local)) if c not in mine]
     if others:
-        shown = "; ".join(ctx.sb.text(ctx.sb.git(root, "log", "--oneline", "-1", c)) for c in others)
+        # each as log --oneline prints it, a credential a URL in its subject holds stripped and each character that
+        # keeps it from being a printable value escaped (§4.4's C″, as §2.3 shows a path): a subject is any text
+        shown = lines.Shown("; ".join(lines.shown_path(ctx.host.redact_text(ctx.sb.text(
+            ctx.sb.git(root, "log", "--oneline", "-1", c)))) for c in others))
         fix.append(_say(ctx, "rom.stop.cdoubleprime.publishes", {"<commits>": shown}))
     new = _free(ctx, "update/" + ctx.host.today(), True)
     fix += [_cmd(ctx, "rom.stop.cdoubleprime.push"), _say(ctx, "rom.stop.cdoubleprime.protected.say"),
