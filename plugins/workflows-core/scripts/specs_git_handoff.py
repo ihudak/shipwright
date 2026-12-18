@@ -469,11 +469,13 @@ _ROW_KEY = {"I": "i", "G": "g", "B′": "bprime", "C′": "cprime", "C″": "cdo
 
 
 def _quoted(text, span):
-    """For each occurrence of <span> in <text>, in order: whether it stands inside a command's single quotes, as B78
-    writes a path there -- right after a quote, or a quote and ./ (phase-handoff §3.2)."""
+    """For each occurrence of <span> in <text>, in order: None where it stands outside a command's single quotes, else
+    what stands between the quote and it -- "", "./", ":(literal)" or ":(literal)./" -- as B78 writes a path there,
+    a pathspec with :(literal) inside the quotes (phase-handoff §3.2)."""
     out, i = [], text.find(span)
     while i >= 0:
-        out.append(text[:i].endswith(("'", "'./")))
+        pre = next((q for q in ("':(literal)./", "':(literal)", "'./", "'") if text[:i].endswith(q)), None)
+        out.append(None if pre is None else pre[1:])
         i = text.find(span, i + len(span))
     return out
 
@@ -481,8 +483,9 @@ def _quoted(text, span):
 def _render(ctx, tid, extra=None):
     """PH_T[<tid>] filled for the stop with the run's values and <extra>: each "$SPECS_PATH" the resolved path, or on a
     read-only mount <writable path>, double-quoted (§4.4); each <path>, <file> or <worktree> inside a command's single
-    quotes in B78's form (sq_path; a list of files each quoted, one's quotes closed before the next's open), any other
-    shown (shown_path)."""
+    quotes in B78's form (sq_path; a list of files each quoted, one's quotes closed before the next's open, each
+    opening as the first does -- with :(literal) where the template's pathspec carries it), any other shown
+    (shown_path)."""
     lines = ctx.lines
     t = lines.PH_T[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
     values = dict(ctx.values, **(extra or {}))
@@ -491,7 +494,8 @@ def _render(ctx, tid, extra=None):
         if span in t and values.get(span) is not None:
             v = values[span]
             many = list(v) if isinstance(v, (list, tuple)) else [v]
-            values[span] = [lines.AsIs("' '".join(lines.sq_path(p) for p in many)) if q else lines.shown_list(many)
+            values[span] = [lines.shown_list(many) if q is None
+                            else lines.AsIs(("' '" + q).join(lines.sq_path(p) for p in many))
                             for q in _quoted(t, span)]
     return lines.fill(t, values)
 

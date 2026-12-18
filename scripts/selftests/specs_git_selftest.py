@@ -15185,8 +15185,9 @@ def selftest(groups=None):
             r, got = untracked("a-bytes", BODY)
             line = untracked_line(r, PRD, 0)
             check(is_row(got, "A", False, "pass") and got.get("print") == [line]
-                  and commands(line) == [["rm", "--", r.path + "/" + PRD], ["git", "-C", r.path, "add", "--", PRD],
-                                         ["git", "-C", r.path, "commit", "-m", "Add " + PRD, "--", PRD]],
+                  and commands(line) == [["rm", "--", r.path + "/" + PRD],
+                                         ["git", "-C", r.path, "add", "--", ":(literal)" + PRD],
+                                         ["git", "-C", r.path, "commit", "-m", "Add " + PRD, "--", ":(literal)" + PRD]],
                   "rom_a_untracked_line_default_bytes: an untracked copy of main's bytes prints B78's remove form, its "
                   "rm single-quoted (%r)" % got)
             r, got = untracked("a-filter", BODY.replace("\n", "\r\n"), attributes="*.md text\n")
@@ -15584,8 +15585,9 @@ def selftest(groups=None):
             got = rom(env, "--prefix", "spec", path=H)
             line = (got.get("print") or [""])[0]
             check(is_row(got, "A", False, "pass") and line == untracked_line(r, H, 0)
-                  and commands(line) == [["rm", "--", r.path + "/" + H], ["git", "-C", r.path, "add", "--", H],
-                                         ["git", "-C", r.path, "commit", "-m", "Add " + H, "--", H]],
+                  and commands(line) == [["rm", "--", r.path + "/" + H],
+                                         ["git", "-C", r.path, "add", "--", ":(literal)" + H],
+                                         ["git", "-C", r.path, "commit", "-m", "Add " + H, "--", ":(literal)" + H]],
                   "rom_hostile_paths: row A's line single-quotes the path in each command, one word each (%r)" % got)
             os.remove(os.path.join(r.path, H))
             r.git("switch", "-q", "-c", "prd/B-2-y", "main")
@@ -15630,7 +15632,8 @@ def selftest(groups=None):
         and a clone with the PRD on main, pushed); each read-only variant's commands naming <writable path>; and, per
         form that names a path, the path held as data and pasted as one word (PASTE-QUOTING, B78's form): a path
         holding $(, a backtick, ", ' and a space, each command shlex.split to it, "$SPECS_PATH" double-quoted, and
-        nothing run. Every expected line is rendered from the pins (PH_T) by this group's own renderer and sq, never
+        nothing run; a pathspec carrying :(literal) (R-V), so that a path holding *, ? and [ too, each line that
+        changes the tree or the index run in a copy of the checkout, touches that file and no sibling it matches. Every expected line is rendered from the pins (PH_T) by this group's own renderer and sq, never
         by the code under test."""
         state, lines = _flow()
         PT = getattr(lines, "PH_T", {})
@@ -15659,7 +15662,8 @@ def selftest(groups=None):
 
         def ren(tid, v):
             """PH_T[tid] as a stop prints it, rendered here: "$SPECS_PATH" as v's <SPECS_PATH>, double-quoted; a
-            <path>, <file> or <worktree> right after a ' (or './) single-quoted by sq, any other as it stands."""
+            <path>, <file> or <worktree> right after a ' (or './, ':(literal), ':(literal)./) single-quoted by sq, a
+            list of files each opening as the first does, any other as it stands."""
             if tid not in PT:
                 return "<no template %s>" % tid
             t = PT[tid].replace('"$SPECS_PATH"', '"<SPECS_PATH>"')
@@ -15667,9 +15671,10 @@ def selftest(groups=None):
             for span in ("<path>", "<file>", "<worktree>"):
                 if span in t and vals.get(span) is not None:
                     many = vals[span] if isinstance(vals[span], list) else [vals[span]]
-                    occ = [m.start() for m in re.finditer(re.escape(span), t)]
-                    vals[span] = [lines.AsIs("' '".join(sq(p) for p in many)) if t[:i].endswith(("'", "'./"))
-                                  else lines.Shown(", ".join(many)) for i in occ]
+                    pre = [next((q[1:] for q in ("':(literal)./", "':(literal)", "'./", "'") if t[:m.start()].endswith(q)),
+                                None) for m in re.finditer(re.escape(span), t)]
+                    vals[span] = [lines.Shown(", ".join(many)) if q is None
+                                  else lines.AsIs(("' '" + q).join(sq(p) for p in many)) for q in pre]
             return lines.fill(t, vals)
 
         def C(tid, **extra):
@@ -15717,19 +15722,29 @@ def selftest(groups=None):
 
         def pasted(got, path, specs):
             """PASTE-QUOTING: each command of remedy splits as a shell splits it, a command naming <path> holding it as
-            one word -- the path, ./<path>, <ref>:./<path> or <specs>/<path> -- and each git -C names <specs>
-            double-quoted; at least one command names it, and nothing ran. (ok, why)."""
-            frag = path.rsplit(" ", 1)[-1]
-            if not any(frag in c for c in got.get("remedy") or []):
+            one word -- the path, ./<path>, <ref>:./<path> or <specs>/<path>, or a pathspec :(literal)<path> or
+            :(literal)./<path> -- a git command's pathspec, after its --, always with :(literal) (R-V), and each
+            git -C names <specs> double-quoted; at least one command names it, and nothing ran. (ok, why)."""
+            head, tail = path.split("'")[0], path.rsplit(" ", 1)[-1]
+
+            def names(c):
+                """Whether command <c> names <path>, however it quotes it: its text before the first ' and after the
+                last space, which no quoting changes, both there."""
+                return head in c and tail in c
+
+            if not any(names(c) for c in got.get("remedy") or []):
                 return False, "no command of remedy names the path: %r" % got.get("remedy")
             for c in got.get("remedy") or []:
                 try:
                     words = shlex.split(c)
                 except ValueError as e:
                     return False, "%r does not split: %s" % (c, e)
-                if frag in c and not any(w in (path, "./" + path, specs + "/" + path) or w.endswith(":./" + path)
-                                         for w in words):
+                forms = (path, "./" + path, specs + "/" + path, ":(literal)" + path, ":(literal)./" + path)
+                if names(c) and not any(w in forms or w.endswith(":./" + path) for w in words):
                     return False, "%r: the path is not one word (%r)" % (c, words)
+                after = words[words.index("--") + 1:] if words[:1] == ["git"] and "--" in words else []
+                if any(path in w and not w.startswith(":(literal)") for w in after):
+                    return False, "%r: a pathspec without :(literal) (%r)" % (c, after)
                 if (" -C " in c and "git -C '" not in c and '-C "%s" ' % specs not in c) or "'" + specs in c:
                     return False, "%r: the specs path is not double-quoted" % c
             ran = [n for d in (tmp, os.getcwd()) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
@@ -16311,6 +16326,130 @@ def selftest(groups=None):
                                                                       C("rom.stop.e.merge")], vw))
 
         case("rom_stop_de", de_rows)
+
+        # R-V: a gated path holding *, ? and [ beside $(, a backtick, ", ' and a space -- every printed pathspec carries
+        # :(literal), so each line that changes the tree or the index, run in a copy of the checkout beside a sibling
+        # the path would match as a pattern, touches the named file and no sibling
+        GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
+        SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
+
+        def glob_rows():
+            def touched(path, rel):
+                """<rel>'s state in the checkout at <path>: its bytes on disk, its index entry, HEAD's blob."""
+                full = os.path.join(path, rel)
+                body = open(full, "rb").read() if os.path.lexists(full) else None
+                idx = subprocess.run(["git", "-C", path, "ls-files", "-s", "--", ":(literal)" + rel],
+                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+                head = subprocess.run(["git", "-C", path, "rev-parse", "-q", "--verify", "HEAD:" + rel],
+                                      stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+                return body, idx, head
+
+            def alone(r, name, cmds, named, siblings):
+                """<cmds>, printed lines run in order with bash in a copy of <r>'s checkout, their "<SPECS_PATH>" the
+                copy's: (ok, why) -- each exits 0, every file of <named> changes, no file of <siblings> does, and
+                nothing ran."""
+                dst = os.path.join(tmp, "rs-copy-" + name)
+                shutil.copytree(r.path, dst, symlinks=True)
+                before = {p: touched(dst, p) for p in list(named) + list(siblings)}
+                for c in cmds:
+                    line = c.replace('"%s"' % r.path, '"%s"' % dst)
+                    done = subprocess.run(["bash", "-c", line], cwd=tmp, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.PIPE)
+                    if done.returncode != 0:
+                        return False, "%r exited %d: %s" % (line[-160:], done.returncode,
+                                                            done.stderr.decode("utf-8", "replace")[-200:])
+                still = [p for p in named if touched(dst, p) == before[p]]
+                moved = [p for p in siblings if touched(dst, p) != before[p]]
+                ran = [n for d in (tmp, dst) for n in ("pwned", "pwned2") if os.path.exists(os.path.join(d, n))]
+                return not (still or moved or ran), "named left as they were %r; siblings changed %r; ran %r" % (
+                    still, moved, ran)
+
+            def verb(c):
+                w = shlex.split(c)
+                return w[3] if w[:1] == ["git"] else w[0]
+
+            def of(got, *verbs):
+                return [c for c in got.get("remedy") or [] if verb(c) in verbs]
+
+            def on_main(r, files):
+                for p, body in files.items():
+                    r.write(p, body)
+                r.commit_all("ACME-1 files on main")
+                r.git("push", "-q", "origin", "main")
+
+            # C′: commit, set aside and discard, over a tracked file and an untracked one, each beside its sibling
+            gt, st, gu, su = ("notes/t/" + GLOB, "notes/t/" + SIBLING, "notes/u/" + GLOB, "notes/u/" + SIBLING)
+            r, env = rworld("cp-glob")
+            on_main(r, {st: "sibling\n"})
+            other_key(r)
+            r.write(gt, "on the branch\n")
+            r.commit_all("B-2 a file of its own")
+            r.write(gt, "on the branch, dirty\n")
+            r.write(st, "sibling, dirty\n")
+            main_changes(r, "cp-glob-o", {PRD: REFINED, gu: "main's u\n"})
+            r.write(gu, "mine, untracked\n")
+            r.write(su, "a sibling, untracked\n")
+            s = own_seed(env, branch="prd/B-2-y")
+            got = rom(env, "--started", s, "--prefix", "spec")
+            ok = got.get("row") == "C′" and got.get("files") == sorted([gt, gu])
+            for label, result in (
+                    ("the tracked file one word", pasted(got, gt, r.path)),
+                    ("the untracked file one word", pasted(got, gu, r.path)),
+                    ("commit: add -f and commit", alone(r, "cp-commit", of(got, "add", "commit"), [gt, gu], [st, su])),
+                    ("set aside: stash push -u", alone(r, "cp-stash", of(got, "stash"), [gt, gu], [st, su])),
+                    ("discard: restore", alone(r, "cp-restore", of(got, "restore"), [gt], [st])),
+                    ("discard: rm", alone(r, "cp-rm", of(got, "rm"), [gu], [su]))):
+                say("rom_paste_quoting_cprime_glob: %s, a sibling the name matches as a pattern untouched" % label,
+                    (ok and result[0], result[1] if ok else repr((got.get("row"), got.get("files")))))
+
+            # C″: the commit of the change made on main, beside a sibling changed too
+            g, sib = "specifications/PRD-ACME-1-x/" + GLOB, "specifications/PRD-ACME-1-x/" + SIBLING
+            r, env = rworld("cdp-glob", g)
+            on_main(r, {sib: "sibling\n"})
+            r.write(g, EDITED)
+            r.write(sib, "sibling, edited\n")
+            got = rom(env, "--prefix", "spec", path=g)
+            result = pasted(got, g, r.path)
+            result = alone(r, "cdp", of(got, "add", "commit"), [g], [sib]) if result[0] else result
+            say("rom_paste_quoting_cdoubleprime_glob: add -f and commit take the named file alone",
+                (got.get("row") == "C″" and result[0], result[1] if got.get("row") == "C″" else repr(got.get("row"))))
+
+            # B′: the uncommitted copy's commit before the merge, beside a sibling changed too
+            r, env = rworld("bp-glob", g)
+            on_main(r, {sib: "sibling\n"})
+            r.git("switch", "-q", "-c", SPEC)
+            r.write(g, EDITED)
+            r.commit_all("ACME-1-01 work")
+            s = own_seed(env, branch=SPEC)
+            main_changes(r, "bp-glob-o", {g: REFINED})
+            r.write(g, EDITED + "More, not committed.\n")
+            r.write(sib, "sibling, edited\n")
+            got = rom(env, "--started", s, "--prefix", "spec", path=g)
+            result = pasted(got, g, r.path)
+            result = alone(r, "bp", of(got, "add", "commit"), [g], [sib]) if result[0] else result
+            say("rom_paste_quoting_bprime_glob: add -f and commit take the named file alone",
+                (got.get("row") == "B′" and result[0], result[1] if got.get("row") == "B′" else repr(got.get("row"))))
+
+            # Row A: an untracked copy of main's bytes, its add and commit, and its rm, beside an untracked sibling
+            r, env = rworld("a-glob", g)
+            on_main(r, {sib: "sibling\n"})
+            r.git("switch", "-q", "-c", "work", r.git("rev-list", "--max-parents=0", "HEAD"))
+            r.write(g, BODY)
+            r.write(sib, "sibling\n")
+            got = rom(env, "--prefix", "spec", path=g)
+            line = (got.get("print") or [""])[0]
+            rm = "rm -- " + line.split("(rm -- ", 1)[1].split("), which loses nothing", 1)[0] if "(rm -- " in line else ""
+            tail = line.split(" (git -C ", 1)[1] if " (git -C " in line else ", then git -C "
+            add, commit = tail.split(", then git -C ", 1)
+            pair = ["git -C " + add, "git -C " + commit[:-len(").")]]
+            shape = ([shlex.split(c)[-1] for c in pair] == [":(literal)" + g] * 2
+                     and shlex.split(rm) == ["rm", "--", r.path + "/" + g])
+            for label, cmds in (("add and commit", pair), ("rm", [rm])):
+                result = alone(r, "a-" + label[:3], cmds, [g], [sib]) if shape else (False, repr(line))
+                say("rom_paste_quoting_a_glob: row A's %s take the named file alone" % label,
+                    (got.get("row") == "A" and result[0], result[1]))
+
+        case("rom_stop_glob", glob_rows)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before

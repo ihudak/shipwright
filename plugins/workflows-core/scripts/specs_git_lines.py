@@ -509,7 +509,7 @@ PH_T = {
     # §3.3 row A's untracked-copy line, in B78's two forms: the first alternative where §2.2's *An untracked copy that
     # holds the default branch's bytes* finds the copy holding <default-ref>'s bytes, the second where git's filters
     # alone make it identical. <path>: shown twice, then sq_path in every command.
-    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -- '<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- '<path>').",
+    "rom.untracked": "Untracked copy: <path> is identical to <default>'s copy, but git does not track it here, so git will refuse any switch or merge onto a branch that holds <path> while it stands. Before one, <remove it (rm -- \"<SPECS_PATH>\"/'<path>'), which loses nothing, or commit it | commit it> (git -C \"<SPECS_PATH>\" add -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Add <path>' -- ':(literal)<path>').",
     # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
     # with origin.
     "rom.degraded": "offline — ancestry checked against the last-fetched ref",
@@ -560,7 +560,8 @@ PH_T = {
     "rom.stop.if-ignored.d": "the next run of <command> stops here again, until pull request #<n> is merged into <default>.",
     "rom.stop.if-ignored.e": "the next run of <command> stops here again, until <branch> is merged into <default>.",
     # §4.4's commands and the prose lines among them, each a Fix: line of its own (_render: each "$SPECS_PATH" the
-    # resolved path, or <writable path>, double-quoted; a <path>, <file> or <worktree> in single quotes in B78's form).
+    # resolved path, or <writable path>, double-quoted; a <path>, <file> or <worktree> in single quotes in B78's form,
+    # a pathspec's with :(literal) inside the quotes, as phase-handoff §3.2 writes it).
     # The switch onto <default> in §3.3's two forms (*A switch onto <default> that a stop names*), and the lift.
     "rom.stop.switch": "git -C \"$SPECS_PATH\" switch <default>",
     "rom.stop.switch.make": "git -C \"$SPECS_PATH\" branch --no-track <default> <default-ref> && git -C \"$SPECS_PATH\" branch --set-upstream-to=<default-ref> <default>; git -C \"$SPECS_PATH\" switch --no-guess <default>",
@@ -572,7 +573,7 @@ PH_T = {
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
     "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on <default-ref> and HEAD, so git fetches what it lacks:",
-    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null <default-ref> HEAD -- './<path>'",
+    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null <default-ref> HEAD -- ':(literal)./<path>'",
     "rom.stop.g.commit": "git -C \"$SPECS_PATH\" commit --allow-empty -m 'Start the specs repository'",
     "rom.stop.g.fetch": "git -C \"$SPECS_PATH\" fetch origin",
     "rom.stop.g.set-head": "git -C \"$SPECS_PATH\" remote set-head origin --auto",
@@ -586,20 +587,20 @@ PH_T = {
     "rom.stop.push-merge": "git -C \"$SPECS_PATH\" push origin <branch>",
     "rom.stop.bprime.deepen": "git -C \"$SPECS_PATH\" fetch --unshallow origin",
     "rom.stop.bprime.keep": "Commit what <branch> holds uncommitted at <path> first, since git will not merge over any other uncommitted copy and overwrites an ignored one without a word — add -f takes it where an ignore rule hides it:",
-    "rom.stop.add": "git -C \"$SPECS_PATH\" add -f -- '<path>'",
-    "rom.stop.bprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Keep the uncommitted work before merging <default>' -- '<path>'",
+    "rom.stop.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<path>'",
+    "rom.stop.bprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Keep the uncommitted work before merging <default>' -- ':(literal)<path>'",
     "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
     # C′: the three ways, all printed; <file> every file a command takes.
     "rom.stop.cprime.commit.say": "Either commit them:",
-    "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- '<file>'",
-    "rom.stop.cprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Save work before switching to <default>' -- '<file>'",
+    "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<file>'",
+    "rom.stop.cprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Save work before switching to <default>' -- ':(literal)<file>'",
     "rom.stop.cprime.stash.say": "or set them aside:",
-    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -u -- '<file>'",
+    "rom.stop.cprime.stash": "git -C \"$SPECS_PATH\" stash push -u -- ':(literal)<file>'",
     "rom.stop.cprime.discard.say": "or discard them — restore reverts a tracked file, staged or not, and rm removes an untracked one:",
-    "rom.stop.cprime.restore": "git -C \"$SPECS_PATH\" restore --staged --worktree -- '<file>'",
+    "rom.stop.cprime.restore": "git -C \"$SPECS_PATH\" restore --staged --worktree -- ':(literal)<file>'",
     "rom.stop.rm": "rm -- \"$SPECS_PATH\"/'<file>'",
     # C″
-    "rom.stop.cdoubleprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Commit the change made here on <default>' -- '<path>'",
+    "rom.stop.cdoubleprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Commit the change made here on <default>' -- ':(literal)<path>'",
     "rom.stop.cdoubleprime.pull.say": "origin holds commits your <default> lacks, so it refuses the push until they are merged in; settle any conflict and commit the merge before the push:",
     "rom.stop.cdoubleprime.pull": "git -C \"$SPECS_PATH\" pull --no-rebase --no-autostash origin <default>",
     "rom.stop.cdoubleprime.publishes": "The push, or the pull request below, publishes these commits of your <default> too: <commits>",

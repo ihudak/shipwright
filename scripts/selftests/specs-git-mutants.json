@@ -1667,8 +1667,8 @@
     "id": "rom_stop_rom_paste_quoting_bprime_plain",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- '<path>'\",",
-    "new": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- \\\"<path>\\\"\",",
+    "old": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- ':(literal)<path>'\",",
+    "new": "    \"rom.stop.add\": \"git -C \\\"$SPECS_PATH\\\" add -f -- \\\":(literal)<path>\\\"\",",
     "fails": "rom_paste_quoting_bprime_plain:"
   },
   {
@@ -1678,5 +1678,13 @@
     "old": "            other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]",
     "new": "            other = []",
     "fails": "rom_stop_d_other_worktree:"
+  },
+  {
+    "id": "rom_stop_rom_paste_quoting_cprime_glob",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"rom.stop.cprime.restore\": \"git -C \\\"$SPECS_PATH\\\" restore --staged --worktree -- ':(literal)<file>'\",",
+    "new": "    \"rom.stop.cprime.restore\": \"git -C \\\"$SPECS_PATH\\\" restore --staged --worktree -- '<file>'\",",
+    "fails": "rom_paste_quoting_cprime_glob: discard: restore"
   }
 ]
