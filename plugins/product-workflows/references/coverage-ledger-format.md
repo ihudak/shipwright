@@ -712,14 +712,13 @@ landing beside it, never in its place. **The readers below, which name what thes
 two files as the stops do**, so what each names is what the named run's stop will read: the
 `prd.md` rung of `workflows-core:phase-handoff` §4.4's *The first missing document*, the remedy
 tables of `/product-workflows:update-prd` Phase 0 step 4, `/product-workflows:epics` Phase 0
-step 1b, `/product-workflows:idea`'s `IDEA_NOT_AN_IDEA_FOLDER` and `/product-workflows:prd-proposal`
-Phase 0 step 5, and the slice offers the BRD-route lane of `workflows-core:next-phase-offer` conditions,
+step 1b, `/product-workflows:idea`'s `IDEA_NOT_AN_IDEA_FOLDER`, `/product-workflows:prd-proposal`
+Phase 0 step 5, `/docs-workflows:document`'s `DOCUMENT_NO_PRD` and `/docs-workflows:release-notes`'
+`RELEASE_NOTES_NO_PRD`, and the slice offers the BRD-route lane of `workflows-core:next-phase-offer` conditions,
 save a file the offering run's own handoff carries, which reaches the default branch with that
 handoff and is read as that run left it — each naming a file the folder holds and `<default-ref>`
 does not by its state and its landing, in place of what a test would name, and printing the landing line where it
-applies. Those are the readers this paragraph names, and no others: `/docs-workflows:document`'s
-`DOCUMENT_NO_PRD` and `/docs-workflows:release-notes`' `RELEASE_NOTES_NO_PRD` read the two files
-from the working tree by their own rows, a defect that plugin's maintainers hold. **A file of the two that the folder holds and `<default-ref>`
+applies. Those are the readers this paragraph names, and no others. **A file of the two that the folder holds and `<default-ref>`
 does not leaves the tests unread** — the table's *not landed* row, tested after the container
 refusal and §5.3's stop, which read the folder's own files, and before the five outcomes: the run
 stops under its `*_BRD_NOT_ELIGIBLE` token in the *not landed* form, which names each such file by
