@@ -45,7 +45,7 @@ The measured times — on 2026-11-13, the full selftest run 98 s, every mutant 5
 ```bash
 time python3 plugins/workflows-core/scripts/specs-git.py --selftest
 (for g in $(python3 plugins/workflows-core/scripts/specs-git.py --selftest --group '?' 2>&1 | sed 's/.*one of: //; s/)$//; s/,//g'); do
-  TIMEFORMAT="$g %1R s"; time python3 plugins/workflows-core/scripts/specs-git.py --selftest --group "$g" > /dev/null
+  TIMEFORMAT="$g %3R s"; time python3 plugins/workflows-core/scripts/specs-git.py --selftest --group "$g" > /dev/null
 done)
 time python3 scripts/selftests/mutants.py
 ```
