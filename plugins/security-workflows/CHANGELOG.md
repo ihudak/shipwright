@@ -14,6 +14,10 @@ GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its sha
 - **The not-found stop looks on the refs first** (`commands/scan.md`, Phase 0's *Resolve the address*): `absent` on a key address first calls `locate` through `workflows-core`'s `specs-git` skill, with no `--started`, since the stop comes before the run's start, and prints its lines; where it found the folder, or could not tell, the run stops there, asking for no key; where it found none, or on an `@<path>` address, it stops with the `key dir not found` rule as before.
 - **The start's *Still in progress*** is named among the run-ending answers that take the tail, and among the stops before the preflight, which skip the preflight too.
 
+### Known limits
+
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: the scan's missing-document form, in its *Next step*, prints the landings `phase-handoff` §4.4's *The first missing document* words — a row's commands, a switch and a commit among them — and still names them while another run of this session is open on HEAD's branch, since that form reads no open run.
+
 Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` this command calls, and `product-workflows` 3.99.13 and `dev-workflows` 4.73.5; see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [0.13.19] — 2026-12-13

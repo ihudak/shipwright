@@ -19,6 +19,7 @@ GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its sha
 ### Known limits
 
 - **CREATE-BEFORE-FETCH**: `/vuln` given a key whose folder is only on an unmerged branch, or on a default branch not pulled here, goes on keyless on `absent`, calling no `locate` and printing no line that says so.
+- **MIDRUN-HANDOFF's stops and landings a caller words itself**: `/implement` Phase 0's landing of `<prd-path>`, which prints row D's or row E's commands itself, and the landings `phase-handoff` §4.4's *The first missing document* words, which `/conformance`, `/design`, `/implement` and `/ready` print in their stops, still name their move or their commit while another run of this session is open on HEAD's branch, since the gate's JSON names no open run and no caller form reads one.
 
 Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` these commands call, and `product-workflows` 3.99.13 and `security-workflows` 0.13.20; see `.claude/rules/plugin-updates-coupling.md`.
 
