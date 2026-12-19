@@ -24258,6 +24258,42 @@ def selftest(groups=None):
             check(skill.count(old_) == 1 and any(want in p for p in got),
                   "k_gate_pre_start: a pre-start call off its rule fails (%s: %r)" % (label, got))
 
+        # k_gate_nonstop_print (R-AP): a require-on-main stop at one of phase-handoff §3.7's six sites that read a
+        # stopping row without stopping is printed nowhere, since its frame says the run stopped before reading its
+        # input and did not go on; §3.7 words the rule first, and the skill's *What a call returns* keeps it
+        NONSTOP_PH = "**None of the six prints the stop it reads.**"
+        NONSTOP_PH_RULE = "each prints none of the call's `print` on a stopping row"
+        NONSTOP_SKILL = ("save a `require-on-main` stop at a site where your command's text reads it without stopping, "
+                         "one of `workflows-core:phase-handoff` §3.7's six: there print none of that `print`")
+        ph = read("references", "phase-handoff.md")
+
+        def nonstop_problems(skill_text, ph_text):
+            problems = []
+            s37 = ph_text[ph_text.find("### 3.7 "):ph_text.find("\n## 4.")]
+            six = s37.find("**Six callers read a stopping row without stopping, by design.**")
+            rule = s37.find(NONSTOP_PH)
+            if not (0 <= six < rule and NONSTOP_PH_RULE in s37[rule:]):
+                problems.append("phase-handoff §3.7 does not say its six sites print none of a stopping row's print")
+            sections = {s.split("\n", 1)[0]: s for s in skill_text.split("\n## ")}
+            usage = next((p for p in sections.get("Gates", "").split("\n\n") if p.startswith("**What a call returns.**")), "")
+            if NONSTOP_SKILL not in usage:
+                problems.append("the skill's *What a call returns* prints a require-on-main stop's frame at a site "
+                                "that goes on")
+            return problems
+
+        got = nonstop_problems(skill, ph)
+        check(ph != "" and got == [], "k_gate_nonstop_print: a stop read without stopping prints none of its frame (%r)"
+              % got)
+        for label, sk_, ph_, want in (
+                ("the skill prints it", skill.replace(NONSTOP_SKILL, "save nothing"), ph, "prints a require-on-main stop"),
+                ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the six prints the stop it reads.**"),
+                 "does not say its six sites"),
+                ("the rule outside 3.7", skill, ph.replace(NONSTOP_PH, "").replace("### 4.4 ", NONSTOP_PH + "\n\n### 4.4 "),
+                 "does not say its six sites")):
+            got = nonstop_problems(sk_, ph_)
+            check(skill.count(NONSTOP_SKILL) == 1 and ph.count(NONSTOP_PH) == 1 and any(want in p for p in got),
+                  "k_gate_nonstop_print: a stop read without stopping off its rule fails (%s: %r)" % (label, got))
+
         # k_docs_write_unattended (read-only; the global constraints' /docs-write rule): /docs-write's one start request
         # stands above its ## Phase 2, its consent, so a start's question never fires after the consent; it requests no
         # require-on-main, branch-check or handoff, and makes no --rerun, so it makes no moving call. Another session's

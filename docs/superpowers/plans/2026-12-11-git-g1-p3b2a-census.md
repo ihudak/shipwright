@@ -438,7 +438,7 @@ Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 comma
 
 ## 9. The citations the routed requests reach (Task 13, I13)
 
-Measured on Task 13's tree — `ca91eb10b` with Task 13's edits — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
+Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix round 1's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
 
 ### 9.1 The counts
 
@@ -456,12 +456,12 @@ Measured on Task 13's tree — `ca91eb10b` with Task 13's edits — from the wor
 
 The loader's paragraph on `phase-handoff` (`plugins/workflows-core/skills/reference/SKILL.md`) now states it, and the entry-point rules (`skills/reference/entry-files.md`) defer to it. A citation of PH — by name, by a request with no second argument, or by its file's path — reads neither the reference nor an entry point's file in two cases:
 
-1. **The request's own sentence.** A citation, in the sentence that makes either request, of that entry point's own section — §3 for `require-on-main`, §6 for `branch-check` — is served by the skill's text and the script's output (`S`): the script runs that section, and the skill says how to call it and read what it returns.
-2. **The files beside the skill.** In a `##` section making the `require-on-main` request, a citation that `gates.md`, `stops.md` or `stops-missing.md` holds, by the line under its title, is served by that file (`G`, `T`, `M`), read for it unless its text is in the conversation word for word. `gates.md` always is once the section's request has run, since the skill reads it before it acts on any `require-on-main` return. A section held in part is held for a citation only where its sentence names a phrase that line quotes for it, as the entry-point rules read a held part. The case is scoped to sections requesting `require-on-main` because those files are what that request's skill reads; a `branch-check` request reads none of them.
+1. **The request's own sentence.** A citation, in the sentence that makes either request, of that entry point's own section itself — §3 for `require-on-main`, §6 for `branch-check`, never one of its subsections — is served by the skill's text and the script's output (`S`): the script runs that section, and the skill says how to call it and read what it returns.
+2. **The files beside the skill.** In a `##` section making the `require-on-main` request, a citation that `gates.md`, `stops.md` or `stops-missing.md` holds, by the line under its title — which the loader's paragraph defers to, naming no section of its own — is served by that file (`G`, `T`, `M`), read for it unless its text is in the conversation word for word. `gates.md` always is once the section's request has run, since the skill reads it before it acts on any `require-on-main` return. A section held in part is held for a citation only where its sentence names a phrase that line quotes for it, as the entry-point rules read a held part. The case is scoped to sections requesting `require-on-main` because those files are what that request's skill reads; a `branch-check` request reads none of them.
 
 Every other citation is served as the entry-point rules say: from any text this run has already read that holds it (an entry-point file, a file beside the skill, or the whole reference); else from the file of an entry point its section requests (`handoff-to-main`'s file, read by that request); else, for `branch-check`'s file or `require-on-main`'s, the file of one the citing file requested in an earlier section — new in this task, since those two requests read no file, so a later citation of a section their files hold would otherwise read the whole reference; else the whole reference.
 
-**§4.4's row F is not one of case 2's phrases.** `stops.md` holds the row-F bullet, under its own phrase *a caller's own stop on a file in the folder*, and the skill reads that file where a command stops citing §4.4's row F; but a citation naming only "§4.4's row F" names no phrase of the file's held-sections line, so it is served by the entry-point rules — `require-on-main.md`, or `stops.md` where the skill has read it. A `row F` phrase would also take `dev-workflows/commands/conformance.md:114/3` and `dev-workflows/commands/ready.md:867/3`, whose sentences name rows D's and E's commands beside row F's, which `stops.md` does not hold.
+**§4.4's row F is not one of case 2's phrases.** `stops.md` holds the row-F bullet, under its own phrase *a caller's own stop on a file in the folder*, but a citation naming only "§4.4's row F" names no phrase of the file's held-sections line, so neither the loader nor the skill, which reads `stops.md` and `stops-missing.md` for a stop citing a phrase their held-sections lines quote, serves it from that file: it is served by the entry-point rules, from `require-on-main.md`. A `row F` phrase would also take `dev-workflows/commands/conformance.md:114/3` and `dev-workflows/commands/ready.md:867/3`, whose sentences name rows D's and E's commands beside row F's, which `stops.md` does not hold.
 
 ### 9.3 The off-limits files
 
@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 27,287 (the output is printed, not read) |
-| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 11,603 |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 27,707 (the output is printed, not read) |
+| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 12,067 |
 | `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
 | `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 52,548 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 228,967 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 391,884 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 229,431 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 392,348 |
 
 ### 9.5 What serves them
 
@@ -497,7 +497,7 @@ Citations by the texts that serve them (a citation naming several §s counts onc
 
 "Read for one of them" counts the citations at which the text is read: for that citation (no suffix in the list), or, for `H`, by its section's `handoff-to-main` request (`/q`); every other citation of that text finds it in the conversation already (`/c`). `T` serves none: every sentence naming one of its held phrases is reached with `require-on-main.md` already in the conversation — *Naming a landing* at `dev-workflows/commands/design.md:178/1` and `/2`, *On a read-only specs mount* at `dev-workflows/commands/conformance.md:114/5` and `product-workflows/commands/brd-reconcile.md:752/1` among them — or, at `product-workflows/commands/update-prd.md:125/1`, outside every section requesting `require-on-main`, the whole reference loaded. Every `W` read is a whole load a command's own sentence makes (`args: "phase-handoff"`) for a section no file the rules name holds there: §4.0's register (`dev-workflows/commands/conformance.md:733/1`, `dev-workflows/commands/ready.md:735/1`, `product-workflows/commands/epics.md:1034/1`); §3.2's *Worktree matches the ref* in a section requesting `branch-check` alone (`product-workflows/commands/idea.md:101/1`, `product-workflows/commands/update-prd.md:102/1`); and *The first missing document* outside every section requesting `require-on-main` (`docs-workflows/commands/document.md:153/1`, `docs-workflows/commands/release-notes.md:147/1`, `security-workflows/commands/scan.md:569/1`).
 
-The request sections, by what they read after routing — for Task 15's measure:
+The request sections, by what they read after routing — for Task 15's measure. Like `check-citations`, the classification reads each file in the order of its text, so a definition section standing above the phases that invoke it is read first: `/brd-reconcile`'s Phase 0 reads nothing by that order alone — `require-on-main.md` having been read for a citation between it and *The cross-BRD write guard* above it, which a run executes later — so a run that executes Phase 0 first reads `require-on-main.md` there:
 
 | Entry point | Sections | Read nothing | Read `R` | Read `B` | Read `M` | Read `G` | Read `H` | Read `W` |
 |---|---|---|---|---|---|---|---|---|
@@ -508,24 +508,27 @@ The five `require-on-main` sections that read nothing are `ard-resolution.md`'s 
 
 ### 9.6 The list's own check
 
-Run from the worktree's top level; it prints `t13 list check: PASS` on this tree. It runs `check-citations` with a line logging each citation its census counts for `require-on-main` and `branch-check`, numbers the counted sentences of each file line in order (`<file>:<line>/<n>`, as the list does), and fails where a counted citation is not listed or is listed twice, where a listed one is not counted, where a row's `rom` or `bc` column disagrees with the count, where the marks' totals differ from `check-citations`' printed counts, where a row serves a § its sentence does not cite, where `S` serves a § other than the own section of a request its sentence makes, and where `G`, `T` or `M` serves a § that file's held-sections line does not hold for the sentence — held whole, or held in part with one of its quoted phrases in the sentence, each normalised as `check-citations` normalises a rule name.
+Run from the worktree's top level; it prints `t13 list check: PASS` on this tree. It runs `check-citations` with a line logging each citation its census counts, and serves each counted sentence again, in the order `check-citations` reads it, by the loader's paragraph on `phase-handoff` and its entry-point rules, tried in this order: case 1, the request's own section itself (`S`); a lookup from a text this run has already read (`/c`), the smallest that holds it — the skill reading `gates.md` before it acts on any `require-on-main` return, and a `handoff-to-main` request reading its file; case 2, in a section requesting `require-on-main`, the smallest file beside the skill that holds it; `handoff-to-main.md`, read by its section's request (`/q`); the smaller of `branch-check.md` and `require-on-main.md` that holds it, where its section — or, for those two, an earlier section of the citing file — requests that entry point; and the whole reference. It fails where a counted sentence is not listed, is listed twice, or is listed under any row but the one it derives — section, `rom` and `bc` columns, and each § with its code and suffix; where a row omits a § its sentence cites; where the list's marks differ from `check-citations`' printed counts; where `G`, `T` or `M` serves a § that file's held-sections line does not hold for the sentence — held whole, or held in part with one of its quoted phrases in the sentence, each normalised as `check-citations` normalises a rule name; and where §9.4's bytes or a row of §9.5's two tables differ from what it derives. With `T13_PRINT=1` in its environment it prints the list's table instead, the one §9.7 holds.
 
 ```bash
 python3 - <<'PYEOF'
-import contextlib, io, re, sys
-from collections import Counter, OrderedDict
+import contextlib, io, os, re
+from collections import Counter, OrderedDict, defaultdict
 from pathlib import Path
 
 CENSUS = "docs/superpowers/plans/2026-12-11-git-g1-p3b2a-census.md"
-SK = "plugins/workflows-core/skills/specs-git/"
-# check-citations, with a line logging each citation its census counts for an entry-point file.
+SK, EF = "plugins/workflows-core/skills/specs-git/", "plugins/workflows-core/reference-parts/phase-handoff/"
+PH, ROM, BC, H2M = "phase-handoff", "require-on-main", "branch-check", "handoff-to-main"
+# 1. check-citations, with a line logging each citation its census counts for an entry-point file.
 src = open("scripts/reference-parts.py", encoding="utf-8").read()
 A = "                        for e in early:\n                            entry_census[(r, e)][1] += 1\n"
 B = "                    for e in holders:\n                        entry_census[(r, e)][1] += 1\n"
 assert src.count(A) == 1 and src.count(B) == 1, "check-citations' census lines moved: update this recipe"
-src = src.replace(A, A + "                            LOG.append((rel, bi, a, e, line_at(at, a), joined[a:b], [], [t for _, t in calls]))\n")
-src = src.replace(B, B + "                        LOG.append((rel, bi, a, e, line_at(at, a), joined[a:b], "
-                                  "[n for _, n in numbers], [t for _, t in calls]))\n")
+src = src.replace(A, A + "                            LOG.append((rel, bi, a, e, 'early', here_sec, line_at(at, a), "
+                                  "joined[a:b], [], [t for _, t in calls], []))\n")
+src = src.replace(B, B + "                        LOG.append((rel, bi, a, e, ('in' if e in (inside or ()) else 'ie' if inside "
+                                  "else 'la'), here_sec, line_at(at, a), joined[a:b], [n for _, n in numbers], "
+                                  "[t for _, t in calls], sorted(asked[r].get(here_sec, ()))))\n")
 rp = {"__name__": "rp", "__file__": "scripts/reference-parts.py", "LOG": []}
 exec(compile(src, "reference-parts.py", "exec"), rp)
 out = io.StringIO()
@@ -533,72 +536,135 @@ with contextlib.redirect_stdout(out):
     rc = rp["cmd_check_citations"](Path(".").resolve(), False)
 census = {m.group(1): (int(m.group(2)), int(m.group(3))) for m in re.finditer(
     r"entry-point file phase-handoff (\S+): (\d+) request section\(s\), (\d+) citation\(s\) checked", out.getvalue())}
-ROUTED = {"require-on-main": "rom", "branch-check": "bc"}
-sent = OrderedDict()   # (file, block, offset) -> sentence
-for rel, bi, a, e, line, text, nums, calls in rp["LOG"]:
-    if e in ROUTED:
-        s = sent.setdefault((rel, bi, a), {"line": line, "text": text, "nums": nums, "calls": calls, "modes": {}})
-        s["modes"][ROUTED[e]] = None
-ids, n = {}, Counter()
-for (rel, bi, a), s in sent.items():
-    key = (rel[len("plugins/"):], s["line"])
+# 2. Each counted sentence, in the order check-citations reads them, served as the loader's paragraph on
+# phase-handoff and its entry-point rules say.
+PATH = {"S": SK + "SKILL.md", "G": SK + "gates.md", "T": SK + "stops.md", "M": SK + "stops-missing.md",
+        "B": EF + "branch-check.md", "H": EF + "handoff-to-main.md", "R": EF + "require-on-main.md",
+        "W": "plugins/workflows-core/references/phase-handoff.md"}
+SIZE = {c: os.path.getsize(p) for c, p in PATH.items()}
+ent = rp["load_entries"](Path(".").resolve())[PH]
+DECL = {"R": ent.entries[ROM], "B": ent.entries[BC], "H": ent.entries[H2M], "G": ent.skills["gates"],
+        "T": ent.skills["stops"], "M": ent.skills["stops-missing"]}
+FILE = {ROM: "R", BC: "B", H2M: "H"}
+holds = lambda c, n, text: c == "W" or rp["holds_cited"](DECL[c], n, text)
+sent, first = OrderedDict(), defaultdict(dict)
+for rel, bi, a, e, mode, sec, line, text, nums, calls, secreq in rp["LOG"]:
+    s = sent.setdefault((rel, bi, a), {"rel": rel, "sec": sec, "line": line, "text": text, "nums": nums,
+                                       "calls": calls, "secreq": set(secreq), "modes": {}})
+    s["modes"][e] = mode
+    if mode == "in" and e in (ROM, BC):
+        first[rel][e] = min(first[rel].get(e, sec), sec)
+conv = defaultdict(set)   # per file, the texts a run has read so far
+for s in sent.values():
+    C, t = conv[s["rel"]], " ".join(s["text"].split())
+    req = {c[1] for c in s["calls"] if len(c) == 2 and c[0] == PH}
+    whole = any(c == [PH] for c in s["calls"])
+    after = lambda e: e in first[s["rel"]] and (s["sec"] is None or first[s["rel"]][e] < s["sec"])
+    served = []
+    for n in list(dict.fromkeys(s["nums"])) or ["-"]:
+        if n == "-":
+            code = "S" if req & {ROM, BC} else "H" if H2M in req else "W" if whole else "?"
+            served.append((n, code, "" if code == "S" else "c" if code in C else ""))
+        elif (n == "3" and ROM in req) or (n == "6" and BC in req):   # case 1: the request's own sentence
+            served.append((n, "S", ""))
+        elif [c for c in "GTMBHRW" if c in C and holds(c, n, t)]:     # a lookup, from a text already read
+            served.append((n, min((c for c in "GTMBHRW" if c in C and holds(c, n, t)), key=SIZE.get), "c"))
+        elif ROM in s["secreq"] and [c for c in "GTM" if holds(c, n, t)]:   # case 2: a file beside the skill
+            served.append((n, min((c for c in "GTM" if holds(c, n, t)), key=SIZE.get), ""))
+        elif H2M in s["secreq"] and holds("H", n, t):                 # handoff-to-main's file, read by its request
+            served.append((n, "H", "q"))
+        elif [FILE[e] for e in (BC, ROM) if (e in s["secreq"] or after(e)) and holds(FILE[e], n, t)]:
+            served.append((n, min((FILE[e] for e in (BC, ROM) if (e in s["secreq"] or after(e))
+                                   and holds(FILE[e], n, t)), key=SIZE.get), ""))
+        else:                                                         # anywhere else: the whole reference
+            served.append((n, "W", ""))
+    for n, code, how in served:
+        if code != "S" and how in ("", "q"):
+            C.add(code)
+    C |= {"H"} if H2M in req else set()
+    C |= {"G"} if ROM in req else set()   # the skill reads gates.md before it acts on the return
+    s["served"] = served
+MODE = {"in": "in", "ie": "ie", "la": "la"}
+rows, n = OrderedDict(), Counter()
+for s in sent.values():
+    if not set(s["modes"]) & {ROM, BC}:
+        continue
+    key = (s["rel"][len("plugins/"):], s["line"])
     n[key] += 1
-    ids["%s:%d/%d" % (key + (n[key],))] = s
-# The list.
+    cell = " ".join("%s:%s%s" % ("§" + m if m != "-" else "–", c, "/" + h if h else "") for m, c, h in s["served"])
+    rows["%s:%d/%d" % (key + (n[key],))] = (s, "| `%s:%d/%d` | %s | %s | %s | %s |" % (
+        key + (n[key],) + ("–" if s["sec"] is None else s["sec"], s["modes"].get(ROM, ""), s["modes"].get(BC, ""), cell)))
+if os.environ.get("T13_PRINT"):
+    print("| Citation | Section | rom | bc | Cited → served by |\n|---|---|---|---|---|")
+    print("\n".join(r for _, r in rows.values()))
+    raise SystemExit(0)
+# 3. The list, row by row: each counted sentence once, with the code and suffix of each § it cites.
 body = open(CENSUS, encoding="utf-8").read()
 START, END = "<!-- t13-list:" + "start -->", "<!-- t13-list:" + "end -->"   # split, so this recipe holds neither
-table = body[body.index(START):body.index(END)]
-rows = {}
+listed = {}
 problems = []
-for m in re.finditer(r"^\| `([^`]+)` \| (\S+) \| (\S*) \| (\S*) \| (.*?) \|$", table, re.M):
-    if m.group(1) in rows:
-        problems.append("listed twice: " + m.group(1))
-    rows[m.group(1)] = m
-for cid in sorted(set(ids) - set(rows)):
+for line in body[body.index(START):body.index(END)].splitlines():
+    m = re.match(r"^\| `([^`]+)` \|", line)
+    if m:
+        if m.group(1) in listed:
+            problems.append("listed twice: " + m.group(1))
+        listed[m.group(1)] = line
+for cid in sorted(set(rows) - set(listed)):
     problems.append("counted, not listed: " + cid)
-for cid in sorted(set(rows) - set(ids)):
+for cid in sorted(set(listed) - set(rows)):
     problems.append("listed, not counted: " + cid)
-marks = Counter()
-for cid, m in rows.items():
-    for col, ent in ((3, "rom"), (4, "bc")):
-        if m.group(col):
-            marks[ent] += 1
-        if cid in ids and bool(m.group(col)) != (ent in ids[cid]["modes"]):
-            problems.append("%s: its %s column disagrees with check-citations' count" % (cid, ent))
-for ent, e in (("rom", "require-on-main"), ("bc", "branch-check")):
-    if marks[ent] != census[e][1]:
-        problems.append("%s marks %d, check-citations counts %d" % (ent, marks[ent], census[e][1]))
-# The files beside the skill: each § the list serves from one, checked against that file's held-sections line.
+for cid in sorted(set(rows) & set(listed)):
+    s, want = rows[cid]
+    if listed[cid] != want:
+        problems.append("%s: listed %r, derived %r" % (cid, listed[cid], want))
+    cited = set(re.findall(r"§([\d.]+):", listed[cid]))
+    for num in sorted(set(s["nums"]) - cited):
+        problems.append("%s: its sentence cites §%s, which the row omits" % (cid, num))
+marks = Counter(e for s, _ in rows.values() for e in s["modes"] if e in (ROM, BC))
+for e in (ROM, BC):
+    if marks[e] != census[e][1]:
+        problems.append("%s: the list marks %d, check-citations counts %d" % (e, marks[e], census[e][1]))
+# 4. Each § served from a file beside the skill, checked against that file's held-sections line.
 held = {}
-for code, name in (("G", "gates.md"), ("T", "stops.md"), ("M", "stops-missing.md")):
-    line = next(l for l in open(SK + name, encoding="utf-8") if l.startswith("This file holds "))
+for code in "GTM":
+    line = next(l for l in open(PATH[code], encoding="utf-8") if l.startswith("This file holds "))
     line = line[len("This file holds "):line.index(" of `phase-handoff`")]
-    part = {s: re.findall(r'"([^"]+)"', p) for s, p in re.findall(r"§(\d+(?:\.\d+)*) \(([^)]*)\)", line)}
-    whole = [s for s in re.findall(r"§(\d+(?:\.\d+)*)", re.sub(r"\([^)]*\)", "", line)) if s not in part]
-    held[code] = (whole, part)
+    part = {x: re.findall(r'"([^"]+)"', p) for x, p in re.findall(r"§(\d+(?:\.\d+)*) \(([^)]*)\)", line)}
+    held[code] = ([x for x in re.findall(r"§(\d+(?:\.\d+)*)", re.sub(r"\([^)]*\)", "", line)) if x not in part], part)
 checked = Counter()
-for cid, m in rows.items():
-    if cid not in ids:
-        continue
-    s = ids[cid]
-    req = {t[1] for t in s["calls"] if len(t) == 2 and t[0] == "phase-handoff"}
-    for num, code in re.findall(r"§([\d.]+):([A-Z])", m.group(5)):
-        if num not in s["nums"]:
-            problems.append("%s: serves §%s, which check-citations reads in no citation of its sentence" % (cid, num))
-        if code == "S" and not ((num == "3" and "require-on-main" in req) or (num == "6" and "branch-check" in req)):
-            problems.append("%s: serves §%s by the skill, but its sentence makes no request whose own section it is"
-                            % (cid, num))
+for cid, (s, _) in rows.items():
+    for num, code, how in s["served"]:
         if code in held:
             whole, part = held[code]
-            ok = any(num == w or num.startswith(w + ".") for w in whole) or \
-                any(rp["norm"](p) in rp["norm"](s["text"]) for p in part.get(num, ()))
             checked[code] += 1
-            if not ok:
-                problems.append("%s: serves §%s from %s, whose held-sections line does not hold it for this sentence"
-                                % (cid, num, code))
+            if not (any(num == w or num.startswith(w + ".") for w in whole)
+                    or any(rp["norm"](p) in rp["norm"](s["text"]) for p in part.get(num, ()))):
+                problems.append("%s: serves §%s from %s, whose held-sections line does not hold it" % (cid, num, code))
+# 5. §9.4's bytes and §9.5's tables, derived again.
+for code, size in SIZE.items():
+    if not re.search(r"^\| `%s` \| [^|]+ \| %s\b" % (code, format(size, ",")), body, re.M):
+        problems.append("§9.4 does not give %s's bytes as %s" % (code, format(size, ",")))
+for code in "SGTMBHRW":
+    cols = []
+    for e in (ROM, BC):
+        mine = [s for s, _ in rows.values() if e in s["modes"] and code in {c for _, c, _ in s["served"]}]
+        cols += [str(len(mine)), "—" if code == "S" else
+                 str(sum(1 for s in mine if any(c == code and h in ("", "q") for _, c, h in s["served"])))]
+    want = "| `%s` | %s |" % (code, " | ".join(cols))
+    if want not in body:
+        problems.append("§9.5 lacks the row %r" % want)
+reads = defaultdict(set)
+for s, _ in rows.values():
+    reads[(s["rel"], s["sec"])] |= {c for _, c, h in s["served"] if c != "S" and h in ("", "q")}
+for e in (ROM, BC):
+    secs = {(s["rel"], s["sec"]) for s, _ in rows.values() if s["modes"].get(e) == "in"}
+    cells = [len(secs), sum(1 for k in secs if not reads[k])] + [sum(1 for k in secs if c in reads[k]) for c in "RBMGHW"]
+    want = "| `%s` | %s |" % (e, " | ".join(map(str, cells)))
+    if want not in body:
+        problems.append("§9.5 lacks the row %r" % want)
 print("check-citations exit %d; sections/citations: %s" % (rc, census))
 print("listed %d, counted %d; marked rom %d, bc %d; skill-file citations checked: %s"
-      % (len(rows), len(ids), marks["rom"], marks["bc"], dict(checked)))
+      % (len(listed), len(rows), marks[ROM], marks[BC], dict(sorted(checked.items()))))
 for p in problems:
     print("FAIL " + p)
 print("t13 list check: " + ("FAIL" if problems or rc else "PASS"))
@@ -609,7 +675,7 @@ Its output on this tree:
 
 ```text
 check-citations exit 0; sections/citations: {'require-on-main': (21, 333), 'branch-check': (29, 383), 'handoff-to-main': (25, 147)}
-listed 384, counted 384; marked rom 333, bc 383; skill-file citations checked: {'M': 10, 'G': 24}
+listed 384, counted 384; marked rom 333, bc 383; skill-file citations checked: {'G': 24, 'M': 10}
 t13 list check: PASS
 ```
 

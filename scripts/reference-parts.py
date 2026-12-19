@@ -235,7 +235,8 @@ carrying a § reference that belongs to a citation of <ref>, by the rule above, 
 numbered § references of <ref>. Each passes where it lies under a § the entry holds whole, or is a §
 held in part and the sentence holds one of that section's phrases, each normalised as a rule name is --
 the entry being the section's own, or one the file requested in an earlier section, whose file is in
-the conversation by then;
+the conversation by then -- or, for an entry point routed to a skill, whose request reads no file, is read
+for that citation, as the loader's entry-point rules say;
 any other fails, `ERROR <file>:<line>: cites workflows-core:<ref> §<n>, which the <entry> file does not
 hold, in a section that reads only that file -- ...`. A sentence citing <ref> by no § reference of it,
 with no request of the entry point among its calls, cites no section and fails the same way, `with no
@@ -247,8 +248,9 @@ holds nothing. Before the first `##` section requesting an entry point in its fi
 calls load the whole reference: a run loads the whole reference there, ahead of the request, and the
 file then saves nothing. A § reference in a sentence citing nothing is not read there, since the
 citation it leans on is. After the first section requesting an entry point, the file's text is in the
-conversation, so the loader serves a citation of a section it holds there from that text, as a lookup,
-and reads the whole reference for any other: so, outside every section requesting it and until the
+conversation -- or, for an entry point routed to a skill, whose request reads no file, the loader's
+entry-point rules have a citation of a section it holds read it there -- so the loader serves such a
+citation from that file, as a lookup, and reads the whole reference for any other: so, outside every section requesting it and until the
 file's first whole load of <ref> -- the first sentence whose calls load it whole, by the forms above --
 each sentence citing <ref> is judged as one inside a requesting section is, against every entry point
 the file has already requested, and fails `ERROR <file>:<line>: cites workflows-core:<ref> §<n>, which
