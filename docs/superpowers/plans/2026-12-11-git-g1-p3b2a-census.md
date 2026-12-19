@@ -461,7 +461,7 @@ The loader's paragraph on `phase-handoff` (`plugins/workflows-core/skills/refere
 
 Every other citation is served as the entry-point rules say: from any text this run has already read that holds it (an entry-point file, a file beside the skill, or the whole reference); else from the file of an entry point its section requests (`handoff-to-main`'s file, read by that request); else, for `branch-check`'s file or `require-on-main`'s, the file of one the citing file requested in an earlier section — new in this task, since those two requests read no file, so a later citation of a section their files hold would otherwise read the whole reference; else the whole reference.
 
-**§4.4's row F is not one of case 2's phrases.** `stops.md` holds the row-F bullet, under its own phrase *a caller's own stop on a file in the folder*, but a citation naming only "§4.4's row F" names no phrase of the file's held-sections line, so neither the loader nor the skill, which reads `stops.md` and `stops-missing.md` for a stop citing a phrase their held-sections lines quote, serves it from that file: it is served by the entry-point rules, from `require-on-main.md`. A `row F` phrase would also take `dev-workflows/commands/conformance.md:114/3` and `dev-workflows/commands/ready.md:867/3`, whose sentences name rows D's and E's commands beside row F's, which `stops.md` does not hold.
+**§4.4's row F is not one of case 2's phrases.** `stops.md` holds the row-F bullet, under its own phrase *a caller's own stop on a file in the folder*, but a citation naming only "§4.4's row F" names no phrase of the file's held-sections line, so neither the loader nor the skill, which reads `stops.md` and `stops-missing.md` for a stop citing a phrase their held-sections lines quote, serves it from that file: it is served by the entry-point rules, from `require-on-main.md`. A `row F` phrase would also take `dev-workflows/commands/conformance.md:114/3` and `dev-workflows/commands/ready.md:867/3`, whose sentences name rows D's and E's commands beside row F's, which `stops.md` did not hold at Task 13. **Since the final review's fix wave** (its I1) `stops.md` holds rows C″, D and E too and `stops-missing.md` row G, each under a phrase of its own that no counted sentence names, and `stops-missing.md` is read with `stops.md`, which holds the rows and *Naming a landing* its paragraphs name; §9.4's bytes are that wave's, and §9.6's check, run on its tree, still prints PASS, the classification unchanged.
 
 ### 9.3 The off-limits files
 
@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 29,143 (the output is printed, not read) |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 29,462 (the output is printed, not read) |
 | `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 13,836 |
-| `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,035 |
-| `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,406 |
-| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,716 |
+| `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 27,008 |
+| `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 27,882 |
+| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,759 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,385 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 234,272 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 400,060 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 234,980 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 401,235 |
 
 ### 9.5 What serves them
 
