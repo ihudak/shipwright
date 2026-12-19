@@ -1910,5 +1910,13 @@
     "old": "    want = bool(fetch) and not read_only and notice is None",
     "new": "    want = False and not read_only and notice is None",
     "fails": "loc_default:"
+  },
+  {
+    "id": "rom_repair_rr_moved_line",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if getattr(ctx, \"switched\", False) and out.get(\"stopped\"):",
+    "new": "    if False:",
+    "fails": "rr_failed_pull:"
   }
 ]

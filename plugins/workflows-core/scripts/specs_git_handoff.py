@@ -562,7 +562,8 @@ def _repair(ctx):
     does -- row G's, its Fix: the re-run clause alone, where a read of the re-test raises (a partial clone's that fails
     is its own row G, _unread). Each line a lift, its commit or a put-back that could not run printed
     (rom.repair.session-not-run) opens print; every stop after a switch off another branch says so in its Not done
-    (ctx.switched, _stop)."""
+    (ctx.switched, _stop), and in the line rom.repair.moved after those lines, above its frame, which a caller that
+    withholds the frame (phase-handoff §3.7's sites that go on past a stopping row) still prints."""
     host, lines, done = ctx.host, ctx.lines, ctx.done
     if ctx.read_only or _misrooted_of(ctx) is not None:
         return _again(ctx, None)
@@ -598,6 +599,8 @@ def _repair(ctx):
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out = done("G", lines.fill("rom.finding.g.unread", dict(ctx.values, **{"<git's first line>": first})),
                        [ctx.path], form=lambda: [], repair="failed")
+    if getattr(ctx, "switched", False) and out.get("stopped"):
+        out["print"] = [lines.fill("rom.repair.moved", ctx.values)] + out["print"]
     out["print"] = list(ctx.notes) + out["print"]
     return out
 

@@ -752,7 +752,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   into a parent's figures file, defect resolutions into a parent's log, sweep dispositions into a
   dependent's register, and stale-reference corrections into a sibling slice's artifacts are all
   cross-BRD writes, and each runs `require-on-main` against the
-  target first — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
+  target first, offering no switch of the specs checkout, which holds this run's own writes — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
   checks, once per such folder, that the branch the specs checkout stands on is not one the default
   branch has moved past there, and that check stopping counts as the gate stopping. Either one stopping — including on the artifact being on no branch the commands cut — or the target already holding uncommitted changes when the run first comes to write into it, none of them the run's own, means **record,
   never write**, naming the intended change and the branch/PR state — save the parent's defect log,

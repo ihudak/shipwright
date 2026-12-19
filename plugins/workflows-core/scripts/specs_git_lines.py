@@ -544,9 +544,11 @@ PH_T = {
     "rom.choice.cancel": "Cancel",
     # §3.3's *Row C's repair*: <the move> in ask.wait where the --repair call asks before it moves (specs-repo-git
     # §3.5's moving question, specs_git_handoff.others_open); and its line where a session-branch.py call around its
-    # moves cannot run.
+    # moves cannot run; and, above a stop's frame, the line saying its switch moved HEAD off another branch, which a
+    # caller that withholds the frame (§3.7) still prints.
     "rom.repair.move": "row C's repair",
     "rom.repair.session-not-run": "Phase handoff: session-branch.py could not run (<the first line of its stderr>)",
+    "rom.repair.moved": "Phase handoff: row C's repair switched HEAD to <default>, and nothing moved it back.",
     # §4.4's frame, which a stop on a stopping row prints (specs_git_handoff._stop): its heading, then one line per
     # part, each filled with the part's text; a Fix: line after the first stands under it, indented to <fix>.
     "rom.stop.heading": "⚠ PHASE HANDOFF — THIS RUN STOPPED BEFORE READING ITS INPUT",

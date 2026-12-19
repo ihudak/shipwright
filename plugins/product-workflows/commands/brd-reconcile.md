@@ -121,8 +121,8 @@ record, and the parent's defect log waits (below).** They are:
 | *The propagation sweep* | sweep dispositions into a **dependent BRD's** `decisions.md` — a sibling slice's among them, where a record there is applied from one of this run's |
 | *The stale cross-reference sweep* | `updated` corrections into any artifact under the parent, including a **sibling slice's** |
 
-**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), recorded by its finding. Before writing into an artifact that belongs to a BRD other than
-the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that artifact. Any **stopping** row → **record, never write**: the intended change, the
+**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), recorded by its finding and never printed while the run goes on, since its line can name a switch of this run's own checkout. Before writing into an artifact that belongs to a BRD other than
+the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that artifact, putting no repair offer on row C there: its switch and pull would move this run's own checkout under the writes the run has made. Any **stopping** row → **record, never write**: the intended change, the
 artifact, and the concrete branch/PR state the gate reported all go into the reconciliation record
 and the final report, and the file is left exactly as it was. Row F (`absent` — the artifact is on no branch this plugin hands off at all) is treated the same way and for the same reason: an artifact nobody has handed off is an
 artifact somebody is still working on. `pass`, `pass_amending` and `unmanaged` → write — save an artifact whose working copy already differs from HEAD's when this run first comes to write into it, on a specs tree that is a git repository (`git -C "$SPECS_PATH" diff --quiet HEAD -- "./<path>"` exits 1, or `git -C "$SPECS_PATH" ls-files --others -- "./<path>"` prints it, `<path>` relative to `$SPECS_PATH`), which is recorded as a stopping row is, naming that uncommitted difference as its state: none of that difference is this run's, and `pass_amending` — row B — owns the branch this run stands on, never another run's uncommitted edit of another BRD's file. **The parent's defect log is the one exception: the run waits for it rather than record.**
@@ -412,7 +412,7 @@ Anything else in that difference — an edit by hand, another session's write, w
    landed is nobody's answer. Where it returns a stopping row or row F, test each older prompt in
    turn, newest first, and proceed on the first that passes — the *Ingest the review* phase gates the
    package it resolves where that is another — and stop as below, on the most recent prompt's return,
-   only where none passes. **On a run that adopts a pass, test each prompt for that pass's own writes before gating it** (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*): a prompt the test takes is not gated, and counts as one that passed. Every deliverable one `handoff-to-main` run
+   only where none passes, printing then that return's stop frame where it carries one — a stopping row's — which the gate withheld when it went on past it. **On a run that adopts a pass, test each prompt for that pass's own writes before gating it** (*The passes a re-run adopts*, *What the passes this run adopts wrote is theirs*): a prompt the test takes is not gated, and counts as one that passed. Every deliverable one `handoff-to-main` run
    stages lands in a single commit, so on that path its presence on `origin/<default>` implies
    `self-review-<YYYYMMDD>.md`, `customer-delivery-note-<YYYYMMDD>.md` and the whole
    `bundle-<YYYYMMDD>/` merged with it — the artifacts `/brd-package`'s handoff stages together —
@@ -1274,7 +1274,7 @@ execute `require-on-main` against the resolved package's `customer-review-prompt
 before the dispatch, and map its return and verify its siblings exactly as that phase does, with the
 same stops — on a run that adopts a pass, after testing the prompt for that pass's own writes as that phase does, a prompt the test takes counting as one that passed (*The passes a re-run adopts*). **Where the package stays undetermined and that phase's gate passed only on an older
 prompt** — the most recent having stopped — nothing shows the review does not answer the most recent
-package, which is not landed: stop with the most recent prompt's return, as that phase would have.
+package, which is not landed: stop with the most recent prompt's return, as that phase would have, printing then that return's stop frame where it carries one, which its gate withheld when it went on past it.
 Not on a `--sent` run, which gates no package.
 
 **Where nothing determines it** — the operator could not tell — `self_review` is omitted, so every

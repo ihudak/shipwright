@@ -438,7 +438,7 @@ Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 comma
 
 ## 9. The citations the routed requests reach (Task 13, I13)
 
-Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix round 1's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
+Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix rounds 1 and 2's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
 
 ### 9.1 The counts
 
@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 27,707 (the output is printed, not read) |
-| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 12,067 |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 28,245 (the output is printed, not read) |
+| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 12,886 |
 | `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
-| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 52,548 |
+| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 53,120 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 229,431 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 392,348 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 230,499 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 393,988 |
 
 ### 9.5 What serves them
 

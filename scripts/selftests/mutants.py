@@ -19,9 +19,10 @@ writing there, and counts its old text in it, overlapping occurrences each count
 runs no mutant and no group, and exits 0 only where none is stale. It finds a mutant whose old text has gone, never a
 check made to assert less, which only a run shows.
 
-The runner copies plugins/workflows-core/, scripts/selftests/, .github/workflows/validate-catalog.yml and the three
-docs-workflows command files the skill group reads (COPIED) into a new temporary directory, at the same relative paths
-and without any __pycache__ directory, writes only under that directory and makes every group run there: it never
+The runner copies plugins/workflows-core/, scripts/selftests/, .github/workflows/validate-catalog.yml, the three
+docs-workflows command files and the product-workflows one the skill group reads (COPIED) into a new temporary
+directory, at the same relative paths and without any __pycache__ directory, writes only under that directory and
+makes every group run there: it never
 writes under the repository, and the directory is removed when it exits, whatever happened. That copy is never run in:
 each run, a baseline's included, is in a fresh copy of it, removed after the run, so nothing a run writes -- a file a
 case leaves, or bytecode -- reaches another run. A SIGTERM, SIGHUP or SIGINT ends the run under way and removes the
@@ -70,7 +71,9 @@ DEFAULT_FILE = os.path.join(ROOT, "scripts", "selftests", "specs-git-mutants.jso
 COPIED = ("plugins/workflows-core", "scripts/selftests", ".github/workflows/validate-catalog.yml",
           # read by the skill group's k_docs_write_unattended and k_rerun_phase0, which edit neither
           "plugins/docs-workflows/commands/docs-write.md", "plugins/docs-workflows/commands/document.md",
-          "plugins/docs-workflows/commands/release-notes.md")
+          "plugins/docs-workflows/commands/release-notes.md",
+          # read by the skill group's k_gate_nonstop_print, which edits it on no copy it runs in
+          "plugins/product-workflows/commands/brd-reconcile.md")
 SCRIPT = "plugins/workflows-core/scripts/specs-git.py"
 MUTABLE = "plugins/workflows-core/scripts/"
 USAGE = "specs-git: not run (usage: --group takes one of: "
