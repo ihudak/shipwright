@@ -1386,10 +1386,11 @@ def branch_check(host, root, command, folders, started, prefix=None, reuse_later
     as set, "" meaning unset) and its <folders>, each absolute or relative to it: §6's gate, passing silently where it
     fails (a detached HEAD among them); §6.2 first (_bc_reuse), its question returned where it asks; else §6.1 on
     HEAD's branch per distinct root (_bc_behind). Every read with GIT_NO_LAZY_FETCH=1, and nothing written. Returns
-    {stopped, finding, switched, remedy, rerun, print, ask} (phase-handoff §6.3): finding each stop's words and the
-    re-run clause, one line per root; remedy every command the stops name, in order; rerun that clause where a stop
-    is made; print bc.stop's line for each; ask §6.2's question, kind reuse, which prints nothing yet. <ended>, the
-    call's --ended stamps, goes on into the question's --switch call."""
+    {stopped, finding, state, switched, remedy, rerun, print, ask} (phase-handoff §6.3): finding each stop's words and
+    the re-run clause, one line per root; state the finding of each stop §6.1 made, alone, with no remedy and no re-run
+    clause, one line per root that stops, or None where §6.1 made none; remedy every command the stops name, in order;
+    rerun that clause where a stop is made; print bc.stop's line for each; ask §6.2's question, kind reuse, which
+    prints nothing yet. <ended>, the call's --ended stamps, goes on into the question's --switch call."""
     with _no_lazy_fetch():
         ctx = _bc_ctx(host, root, command, folders, started, prefix, reuse_later, misrooted_notice, ended)
         if ctx is None:

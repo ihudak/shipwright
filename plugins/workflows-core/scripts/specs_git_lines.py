@@ -717,7 +717,7 @@ PH_T = {
     # Its first bracket holds no placeholder: the renderer keeps it on every line, since no fetch made here refreshes the
     # branch it names (ruling R-AH), before fill().
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
-    "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen; where one may exist, fetch it (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
+    "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
     "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This reads every version of specifications/ on every branch, local and origin's, and on HEAD, so git fetches what the clone lacks: git -C \"<SPECS_PATH>\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./specifications/'; then re-run.",
 }
