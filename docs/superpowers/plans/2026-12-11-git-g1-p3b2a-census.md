@@ -435,3 +435,573 @@ Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 comma
 | `/frames` | none — every stop after the preflight, by list, and Phase 0's stops before it, by list | **edited**: the before-the-preflight list |
 
 **Totals:** 34 read; 19 covered by a phrase they already hold; 13 edited in this batch's files; 2 requests (`document.md`, `release-notes.md`, both `plugins/docs-workflows/`), listed for Task 16's step to DOC-D-G1 and open until that session lands them.
+
+## 9. The citations the routed requests reach (Task 13, I13)
+
+Measured on Task 13's tree — `ca91eb10b` with Task 13's edits — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
+
+### 9.1 The counts
+
+| What | Command | Here | Brief (ruling R-K) |
+|---|---|---|---|
+| `require-on-main` request sections / citations | `python3 scripts/reference-parts.py check-citations \| grep 'entry-point file'` | 21 / 333 | 21 |
+| `branch-check` request sections / citations | the same line | 29 / 383 | 28 (R-K: 29) |
+| routed request sections | the two above, 21 + 29 | 50, in 35 distinct `##` sections, 15 of which request both | 49 (R-K: 50) |
+| `branch-check` callers | `grep -lE 'phase-handoff branch-check' plugins/*/commands/*.md \| wc -l` | 25 | 24 (R-K: 25) |
+| `require-on-main` consumers | `grep -lE 'phase-handoff require-on-main' plugins/*/commands/*.md \| wc -l` | 16 (and `workflows-core:ard-resolution`, whose *Output* is the 21st request section) | 16 |
+
+`check-citations` counts one citation for each sentence and each entry-point file it judges that sentence against: inside a `##` section requesting the entry point (`in` below); inside a section requesting another entry point of PH, the entry point having been requested in an earlier section of the file (`ie`); and outside every requesting section, after the file's first one and before its first load of the whole reference (`la`). So one sentence in a section requesting both gates is two citations, as in `check-citations`. Of the 333 `require-on-main` citations, 187 stand in its 21 request sections, 101 are `ie` and 45 `la`; of the 383 `branch-check` citations, 212, 120 and 51. The list below holds 384 sentences, 333 marked `rom` and 383 marked `bc` — `check-citations`' own totals, which §9.6's check compares.
+
+### 9.2 The routed set
+
+The loader's paragraph on `phase-handoff` (`plugins/workflows-core/skills/reference/SKILL.md`) now states it, and the entry-point rules (`skills/reference/entry-files.md`) defer to it. A citation of PH — by name, by a request with no second argument, or by its file's path — reads neither the reference nor an entry point's file in two cases:
+
+1. **The request's own sentence.** A citation, in the sentence that makes either request, of that entry point's own section — §3 for `require-on-main`, §6 for `branch-check` — is served by the skill's text and the script's output (`S`): the script runs that section, and the skill says how to call it and read what it returns.
+2. **The files beside the skill.** In a `##` section making the `require-on-main` request, a citation that `gates.md`, `stops.md` or `stops-missing.md` holds, by the line under its title, is served by that file (`G`, `T`, `M`), read for it unless its text is in the conversation word for word. `gates.md` always is once the section's request has run, since the skill reads it before it acts on any `require-on-main` return. A section held in part is held for a citation only where its sentence names a phrase that line quotes for it, as the entry-point rules read a held part. The case is scoped to sections requesting `require-on-main` because those files are what that request's skill reads; a `branch-check` request reads none of them.
+
+Every other citation is served as the entry-point rules say: from any text this run has already read that holds it (an entry-point file, a file beside the skill, or the whole reference); else from the file of an entry point its section requests (`handoff-to-main`'s file, read by that request); else, for `branch-check`'s file or `require-on-main`'s, the file of one the citing file requested in an earlier section — new in this task, since those two requests read no file, so a later citation of a section their files hold would otherwise read the whole reference; else the whole reference.
+
+**§4.4's row F is not one of case 2's phrases.** `stops.md` holds the row-F bullet, under its own phrase *a caller's own stop on a file in the folder*, and the skill reads that file where a command stops citing §4.4's row F; but a citation naming only "§4.4's row F" names no phrase of the file's held-sections line, so it is served by the entry-point rules — `require-on-main.md`, or `stops.md` where the skill has read it. A `row F` phrase would also take `dev-workflows/commands/conformance.md:114/3` and `dev-workflows/commands/ready.md:867/3`, whose sentences name rows D's and E's commands beside row F's, which `stops.md` does not hold.
+
+### 9.3 The off-limits files
+
+Read against the routed set before it was written into the loader, the three off-limits `branch-check` callers change in one place only: each request sentence's §6 — `docs-workflows/commands/document.md:197/1`, `docs-workflows/commands/release-notes.md:209/1` and `product-workflows/commands/brd-intake.md:178/1` — is served by the skill's text and the script's output, which run §6, where Task 12's rules had the citation itself read `branch-check.md` (`brd-intake.md`) or look it up in the whole reference its section had loaded (`document.md`, `release-notes.md`). No file of theirs requests `require-on-main`, so case 2 never reaches them, and every other citation they hold is served as before: *The first missing document* in `document.md` and `release-notes.md` by the whole reference their own sentences load (`args: "phase-handoff"`, which `document.md:291` calls the whole reference), and their handoff citations by `handoff-to-main.md`. Nothing fails, `check-citations` passes with the three files unedited, and no request is needed.
+
+### 9.4 The serving texts
+
+| Code | Text | Bytes (`wc -c`) |
+|---|---|---|
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 27,287 (the output is printed, not read) |
+| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 11,603 |
+| `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
+| `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
+| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 52,548 |
+| `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 228,967 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 391,884 |
+
+### 9.5 What serves them
+
+Citations by the texts that serve them (a citation naming several §s counts once under each text it names):
+
+| Text | `rom` citations | read for one of them | `bc` citations | read for one of them |
+|---|---|---|---|---|
+| `S` | 56 | — | 66 | — |
+| `G` | 24 | 1 | 24 | 1 |
+| `T` | 0 | 0 | 0 | 0 |
+| `M` | 10 | 3 | 10 | 3 |
+| `B` | 15 | 7 | 18 | 9 |
+| `H` | 94 | 13 | 114 | 15 |
+| `R` | 169 | 16 | 169 | 16 |
+| `W` | 7 | 3 | 24 | 8 |
+
+"Read for one of them" counts the citations at which the text is read: for that citation (no suffix in the list), or, for `H`, by its section's `handoff-to-main` request (`/q`); every other citation of that text finds it in the conversation already (`/c`). `T` serves none: every sentence naming one of its held phrases is reached with `require-on-main.md` already in the conversation — *Naming a landing* at `dev-workflows/commands/design.md:178/1` and `/2`, *On a read-only specs mount* at `dev-workflows/commands/conformance.md:114/5` and `product-workflows/commands/brd-reconcile.md:752/1` among them — or, at `product-workflows/commands/update-prd.md:125/1`, outside every section requesting `require-on-main`, the whole reference loaded. Every `W` read is a whole load a command's own sentence makes (`args: "phase-handoff"`) for a section no file the rules name holds there: §4.0's register (`dev-workflows/commands/conformance.md:733/1`, `dev-workflows/commands/ready.md:735/1`, `product-workflows/commands/epics.md:1034/1`); §3.2's *Worktree matches the ref* in a section requesting `branch-check` alone (`product-workflows/commands/idea.md:101/1`, `product-workflows/commands/update-prd.md:102/1`); and *The first missing document* outside every section requesting `require-on-main` (`docs-workflows/commands/document.md:153/1`, `docs-workflows/commands/release-notes.md:147/1`, `security-workflows/commands/scan.md:569/1`).
+
+The request sections, by what they read after routing — for Task 15's measure:
+
+| Entry point | Sections | Read nothing | Read `R` | Read `B` | Read `M` | Read `G` | Read `H` | Read `W` |
+|---|---|---|---|---|---|---|---|---|
+| `require-on-main` | 21 | 5 | 14 | 5 | 3 | 1 | 0 | 0 |
+| `branch-check` | 29 | 7 | 12 | 8 | 3 | 0 | 2 | 4 |
+
+The five `require-on-main` sections that read nothing are `ard-resolution.md`'s *Output*, `/brd-reconcile`'s Phase 0 and *Contract mode*, `/design` Phase 2.5 and `/epics` Phase 2.6; the seven `branch-check` sections are the Phase 0 of `/brd-intake`, `/brd-proposal`, `/fix`, `/frames`, `/scan`, `/vuln` and `/brd-reconcile`. `/brd-reconcile`'s Phase 0 reads nothing because the list reads a file in the order of its text, and *The cross-BRD write guard* (line 112), a definition its later phases invoke, stands above it and reads `branch-check.md`, and a citation between the two, outside every section requesting a gate (line 185), reads `require-on-main.md`; `check-citations` judges a file in that order too. The four that read `W` are `/document`'s, `/release-notes`', `/idea`'s and `/update-prd`'s Phase 0, each by a whole load its own sentence makes.
+
+### 9.6 The list's own check
+
+Run from the worktree's top level; it prints `t13 list check: PASS` on this tree. It runs `check-citations` with a line logging each citation its census counts for `require-on-main` and `branch-check`, numbers the counted sentences of each file line in order (`<file>:<line>/<n>`, as the list does), and fails where a counted citation is not listed or is listed twice, where a listed one is not counted, where a row's `rom` or `bc` column disagrees with the count, where the marks' totals differ from `check-citations`' printed counts, where a row serves a § its sentence does not cite, where `S` serves a § other than the own section of a request its sentence makes, and where `G`, `T` or `M` serves a § that file's held-sections line does not hold for the sentence — held whole, or held in part with one of its quoted phrases in the sentence, each normalised as `check-citations` normalises a rule name.
+
+```bash
+python3 - <<'PYEOF'
+import contextlib, io, re, sys
+from collections import Counter, OrderedDict
+from pathlib import Path
+
+CENSUS = "docs/superpowers/plans/2026-12-11-git-g1-p3b2a-census.md"
+SK = "plugins/workflows-core/skills/specs-git/"
+# check-citations, with a line logging each citation its census counts for an entry-point file.
+src = open("scripts/reference-parts.py", encoding="utf-8").read()
+A = "                        for e in early:\n                            entry_census[(r, e)][1] += 1\n"
+B = "                    for e in holders:\n                        entry_census[(r, e)][1] += 1\n"
+assert src.count(A) == 1 and src.count(B) == 1, "check-citations' census lines moved: update this recipe"
+src = src.replace(A, A + "                            LOG.append((rel, bi, a, e, line_at(at, a), joined[a:b], [], [t for _, t in calls]))\n")
+src = src.replace(B, B + "                        LOG.append((rel, bi, a, e, line_at(at, a), joined[a:b], "
+                                  "[n for _, n in numbers], [t for _, t in calls]))\n")
+rp = {"__name__": "rp", "__file__": "scripts/reference-parts.py", "LOG": []}
+exec(compile(src, "reference-parts.py", "exec"), rp)
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    rc = rp["cmd_check_citations"](Path(".").resolve(), False)
+census = {m.group(1): (int(m.group(2)), int(m.group(3))) for m in re.finditer(
+    r"entry-point file phase-handoff (\S+): (\d+) request section\(s\), (\d+) citation\(s\) checked", out.getvalue())}
+ROUTED = {"require-on-main": "rom", "branch-check": "bc"}
+sent = OrderedDict()   # (file, block, offset) -> sentence
+for rel, bi, a, e, line, text, nums, calls in rp["LOG"]:
+    if e in ROUTED:
+        s = sent.setdefault((rel, bi, a), {"line": line, "text": text, "nums": nums, "calls": calls, "modes": {}})
+        s["modes"][ROUTED[e]] = None
+ids, n = {}, Counter()
+for (rel, bi, a), s in sent.items():
+    key = (rel[len("plugins/"):], s["line"])
+    n[key] += 1
+    ids["%s:%d/%d" % (key + (n[key],))] = s
+# The list.
+body = open(CENSUS, encoding="utf-8").read()
+START, END = "<!-- t13-list:" + "start -->", "<!-- t13-list:" + "end -->"   # split, so this recipe holds neither
+table = body[body.index(START):body.index(END)]
+rows = {}
+problems = []
+for m in re.finditer(r"^\| `([^`]+)` \| (\S+) \| (\S*) \| (\S*) \| (.*?) \|$", table, re.M):
+    if m.group(1) in rows:
+        problems.append("listed twice: " + m.group(1))
+    rows[m.group(1)] = m
+for cid in sorted(set(ids) - set(rows)):
+    problems.append("counted, not listed: " + cid)
+for cid in sorted(set(rows) - set(ids)):
+    problems.append("listed, not counted: " + cid)
+marks = Counter()
+for cid, m in rows.items():
+    for col, ent in ((3, "rom"), (4, "bc")):
+        if m.group(col):
+            marks[ent] += 1
+        if cid in ids and bool(m.group(col)) != (ent in ids[cid]["modes"]):
+            problems.append("%s: its %s column disagrees with check-citations' count" % (cid, ent))
+for ent, e in (("rom", "require-on-main"), ("bc", "branch-check")):
+    if marks[ent] != census[e][1]:
+        problems.append("%s marks %d, check-citations counts %d" % (ent, marks[ent], census[e][1]))
+# The files beside the skill: each § the list serves from one, checked against that file's held-sections line.
+held = {}
+for code, name in (("G", "gates.md"), ("T", "stops.md"), ("M", "stops-missing.md")):
+    line = next(l for l in open(SK + name, encoding="utf-8") if l.startswith("This file holds "))
+    line = line[len("This file holds "):line.index(" of `phase-handoff`")]
+    part = {s: re.findall(r'"([^"]+)"', p) for s, p in re.findall(r"§(\d+(?:\.\d+)*) \(([^)]*)\)", line)}
+    whole = [s for s in re.findall(r"§(\d+(?:\.\d+)*)", re.sub(r"\([^)]*\)", "", line)) if s not in part]
+    held[code] = (whole, part)
+checked = Counter()
+for cid, m in rows.items():
+    if cid not in ids:
+        continue
+    s = ids[cid]
+    req = {t[1] for t in s["calls"] if len(t) == 2 and t[0] == "phase-handoff"}
+    for num, code in re.findall(r"§([\d.]+):([A-Z])", m.group(5)):
+        if num not in s["nums"]:
+            problems.append("%s: serves §%s, which check-citations reads in no citation of its sentence" % (cid, num))
+        if code == "S" and not ((num == "3" and "require-on-main" in req) or (num == "6" and "branch-check" in req)):
+            problems.append("%s: serves §%s by the skill, but its sentence makes no request whose own section it is"
+                            % (cid, num))
+        if code in held:
+            whole, part = held[code]
+            ok = any(num == w or num.startswith(w + ".") for w in whole) or \
+                any(rp["norm"](p) in rp["norm"](s["text"]) for p in part.get(num, ()))
+            checked[code] += 1
+            if not ok:
+                problems.append("%s: serves §%s from %s, whose held-sections line does not hold it for this sentence"
+                                % (cid, num, code))
+print("check-citations exit %d; sections/citations: %s" % (rc, census))
+print("listed %d, counted %d; marked rom %d, bc %d; skill-file citations checked: %s"
+      % (len(rows), len(ids), marks["rom"], marks["bc"], dict(checked)))
+for p in problems:
+    print("FAIL " + p)
+print("t13 list check: " + ("FAIL" if problems or rc else "PASS"))
+PYEOF
+```
+
+Its output on this tree:
+
+```text
+check-citations exit 0; sections/citations: {'require-on-main': (21, 333), 'branch-check': (29, 383), 'handoff-to-main': (25, 147)}
+listed 384, counted 384; marked rom 333, bc 383; skill-file citations checked: {'M': 10, 'G': 24}
+t13 list check: PASS
+```
+
+### 9.7 The list
+
+One row for each sentence `check-citations` counts for either routed entry point, in the order it reads them. `Citation` is `<file under plugins/>:<line>/<n>`, the `n`th counted sentence beginning on that line. `Section` is the line of its `##` heading. `rom` and `bc` give how the sentence is counted for `require-on-main` and for `branch-check` — `in`, `ie` or `la` (§9.1), blank where it is not. `Cited → served by` gives each § of PH its sentence cites, by `check-citations`' reading, and the text that serves it (§9.4's codes), `–` standing for a citation naming no §: a request, or a whole load. A code alone is read for that citation, or, for `S`, served by the request's own run; `/c` is in the conversation already, read earlier in the run; `/q` is `handoff-to-main.md`, read by its section's `handoff-to-main` request.
+
+<!-- t13-list:start -->
+| Citation | Section | rom | bc | Cited → served by |
+|---|---|---|---|---|
+| `dev-workflows/commands/conformance.md:59/1` | 37 | in | in | §4.4:M |
+| `dev-workflows/commands/conformance.md:110/1` | 37 | in | in | §6:S |
+| `dev-workflows/commands/conformance.md:112/1` | 37 | in | in | §5:R §3:S |
+| `dev-workflows/commands/conformance.md:112/2` | 37 | in | in | §3.4:R/c |
+| `dev-workflows/commands/conformance.md:114/1` | 37 | in | in | §4.4:M/c |
+| `dev-workflows/commands/conformance.md:114/2` | 37 | in | in | §3.2:R/c |
+| `dev-workflows/commands/conformance.md:114/3` | 37 | in | in | §4.4:R/c §3.5:R/c |
+| `dev-workflows/commands/conformance.md:114/4` | 37 | in | in | §4.4:M/c |
+| `dev-workflows/commands/conformance.md:114/5` | 37 | in | in | §4.4:R/c |
+| `dev-workflows/commands/conformance.md:116/1` | 37 | in | in | §2.2:R/c |
+| `dev-workflows/commands/conformance.md:118/1` | 37 | in | in | §3.2:R/c |
+| `dev-workflows/commands/conformance.md:118/2` | 37 | in | in | §3.2:R/c |
+| `dev-workflows/commands/conformance.md:131/1` | 37 | in | in | §2.2:R/c |
+| `dev-workflows/commands/conformance.md:131/2` | 37 | in | in | §3.5:R/c |
+| `dev-workflows/commands/conformance.md:165/1` | 142 | la | la | §3.2:R/c |
+| `dev-workflows/commands/conformance.md:168/1` | 142 | la | la | §5:R/c |
+| `dev-workflows/commands/conformance.md:175/1` | 142 | la | la | §3.7:G/c |
+| `dev-workflows/commands/conformance.md:733/1` | 704 | la | la | §4.0:W |
+| `dev-workflows/commands/conformance.md:746/1` | 744 | ie | ie | §4.3:W/c |
+| `dev-workflows/commands/conformance.md:749/1` | 744 | ie | ie | §4.0:H/c §4.3:H/c |
+| `dev-workflows/commands/conformance.md:790/1` | 744 | ie | ie | §2:H/c §2.9:H/c §2.2:H/c |
+| `dev-workflows/commands/conformance.md:795/1` | 744 | ie | ie | §4.1:H/c |
+| `dev-workflows/commands/design.md:64/1` | 36 | in | in | §4.4:M |
+| `dev-workflows/commands/design.md:142/1` | 36 | in | in | §6:S |
+| `dev-workflows/commands/design.md:149/1` | 36 | in | in | §3.2:R |
+| `dev-workflows/commands/design.md:149/2` | 36 | in | in | §3:S §3.7:R/c §4.4:M/c §3.3:R/c |
+| `dev-workflows/commands/design.md:150/1` | 36 | in | in | §4.4:M/c |
+| `dev-workflows/commands/design.md:158/1` | 36 | in | in | §4.4:R/c |
+| `dev-workflows/commands/design.md:165/1` | 36 | in | in | §3:S §3.4:R/c §3.7:G/c |
+| `dev-workflows/commands/design.md:178/1` | 36 | in | in | §4.4:R/c |
+| `dev-workflows/commands/design.md:178/2` | 36 | in | in | §4.4:R/c |
+| `dev-workflows/commands/design.md:181/1` | 36 | in | in | §3.3:R/c §3.2:R/c §4.4:R/c |
+| `dev-workflows/commands/design.md:185/1` | 36 | in | in | §4.4:M/c |
+| `dev-workflows/commands/design.md:191/1` | 36 | in | in | §3.2:R/c |
+| `dev-workflows/commands/design.md:201/1` | 36 | in | in | §6:S |
+| `dev-workflows/commands/design.md:313/1` | 306 | in | ie | §3:S §3.7:G/c |
+| `dev-workflows/commands/design.md:319/1` | 306 | in | ie | §3.4:R/c §3.7:G/c |
+| `dev-workflows/commands/design.md:321/1` | 306 | in | ie | §5:R/c |
+| `dev-workflows/commands/design.md:332/1` | 306 | in | ie | §4.4:M/c |
+| `dev-workflows/commands/design.md:351/1` | 340 | la | la | §4.4:M/c |
+| `dev-workflows/commands/design.md:790/1` | 782 | ie | in | §4.3:H/q |
+| `dev-workflows/commands/design.md:793/1` | 782 | ie | in | §2:H/c §2.2:H/c |
+| `dev-workflows/commands/design.md:795/1` | 782 | ie | in | §4.1:H/c §4.3:H/c |
+| `dev-workflows/commands/design.md:795/2` | 782 | ie | in | §4.3:H/c |
+| `dev-workflows/commands/design.md:797/1` | 782 | ie | in | §2.2:H/c §2.3:H/c §2.6:H/c |
+| `dev-workflows/commands/design.md:808/1` | 782 | ie | in | §6:S §6.2:B |
+| `dev-workflows/commands/design.md:935/1` | 910 | la | la | §3.3:R/c §3.4:R/c |
+| `dev-workflows/commands/fix.md:71/1` | 26 |  | in | §6:S |
+| `dev-workflows/commands/implement.md:93/1` | 20 | in | in | §6:B |
+| `dev-workflows/commands/implement.md:94/1` | 20 | in | in | §4.4:R §3.3:R |
+| `dev-workflows/commands/implement.md:195/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:208/1` | 20 | in | in | §6:S |
+| `dev-workflows/commands/implement.md:227/1` | 20 | in | in | §3.3:R/c |
+| `dev-workflows/commands/implement.md:233/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:234/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:333/1` | 20 | in | in | §3.4:R/c |
+| `dev-workflows/commands/implement.md:370/1` | 20 | in | in | §5:R/c |
+| `dev-workflows/commands/implement.md:370/2` | 20 | in | in | §5:R/c |
+| `dev-workflows/commands/implement.md:370/3` | 20 | in | in | §3:S §3.7:G/c |
+| `dev-workflows/commands/implement.md:375/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:378/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:432/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:445/1` | 20 | in | in | §4.4:R/c |
+| `dev-workflows/commands/implement.md:453/1` | 20 | in | in | §3:S §3.3:R/c |
+| `dev-workflows/commands/implement.md:782/1` | 765 | la | la | §3.2:R/c |
+| `dev-workflows/commands/implement.md:1331/1` | 1234 | la | la | §4.4:R/c |
+| `dev-workflows/commands/implement.md:1370/1` | 1234 | la | la | §3.2:R/c |
+| `dev-workflows/commands/implement.md:1496/1` | 1490 | ie | ie | §4.3:H/q §4.1:H/q §3.4:R/c |
+| `dev-workflows/commands/implement.md:1500/1` | 1490 | ie | ie | §2:H/c |
+| `dev-workflows/commands/implement.md:1625/1` | 1577 | la | la | §4.1:H/c |
+| `dev-workflows/commands/implement.md:1752/1` | 1707 | la | la | §2:H/c |
+| `dev-workflows/commands/implement.md:1796/1` | 1759 | la | la | §2.2:B/c §2.3:H/c §2.6:H/c |
+| `dev-workflows/commands/implement.md:1925/1` | 1898 | la | la | §4.4:R/c |
+| `dev-workflows/commands/ready.md:197/1` | 37 |  | in | §6:S |
+| `dev-workflows/commands/ready.md:197/2` | 37 |  | in | §6.1:B §6.3:B §6.2:B |
+| `dev-workflows/commands/ready.md:197/3` | 37 |  | in | §6.2:B/c |
+| `dev-workflows/commands/ready.md:230/1` | 216 | in | ie | §3:S §3.2:R §3.7:G §3.4:R §3.3:R §3.6:R |
+| `dev-workflows/commands/ready.md:230/2` | 216 | in | ie | §3.3:R/c |
+| `dev-workflows/commands/ready.md:371/1` | 330 | la | la | §3.2:R/c |
+| `dev-workflows/commands/ready.md:391/1` | 330 | la | la | §4.4:R/c |
+| `dev-workflows/commands/ready.md:735/1` | 652 | ie | ie | §4.0:W |
+| `dev-workflows/commands/ready.md:763/1` | 652 | ie | ie | §4.3:W/c §4.0:W/c |
+| `dev-workflows/commands/ready.md:763/2` | 652 | ie | ie | §4.0:W/c |
+| `dev-workflows/commands/ready.md:763/3` | 652 | ie | ie | §3.4:R/c |
+| `dev-workflows/commands/ready.md:763/4` | 652 | ie | ie | §4.3:H/c |
+| `dev-workflows/commands/ready.md:766/1` | 652 | ie | ie | §2:H/c §2.9:H/c §2.2:H/c |
+| `dev-workflows/commands/ready.md:769/1` | 652 | ie | ie | §2.2:H/c §4.1:H/c |
+| `dev-workflows/commands/ready.md:774/1` | 652 | ie | ie | §4.1:H/c §4.3:H/c |
+| `dev-workflows/commands/ready.md:776/1` | 652 | ie | ie | §2.2:B/c §2.3:H/c §2.6:H/c |
+| `dev-workflows/commands/ready.md:867/1` | 652 | ie | ie | §4.4:R/c |
+| `dev-workflows/commands/ready.md:867/2` | 652 | ie | ie | §3.2:R/c |
+| `dev-workflows/commands/ready.md:867/3` | 652 | ie | ie | §4.4:R/c §3.5:R/c |
+| `dev-workflows/commands/ready.md:867/4` | 652 | ie | ie | §4.4:R/c |
+| `dev-workflows/commands/ready.md:889/1` | 652 | ie | ie | §2.4:H/c §2.7:H/c |
+| `dev-workflows/commands/ready.md:895/1` | 652 | ie | ie | §4.3:H/c |
+| `dev-workflows/commands/vuln.md:49/1` | 46 |  | in | §6:S |
+| `docs-workflows/commands/document.md:153/1` | 66 |  | in | §4.4:W |
+| `docs-workflows/commands/document.md:161/1` | 66 |  | in | §4.4:W/c |
+| `docs-workflows/commands/document.md:197/1` | 66 |  | in | §6:S |
+| `docs-workflows/commands/document.md:197/2` | 66 |  | in | §6:W/c |
+| `docs-workflows/commands/document.md:291/1` | 66 |  | in | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:147/1` | 37 |  | in | §4.4:W |
+| `docs-workflows/commands/release-notes.md:155/1` | 37 |  | in | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:209/1` | 37 |  | in | §6:S |
+| `docs-workflows/commands/release-notes.md:782/1` | 753 |  | ie | §4.3:W/c |
+| `docs-workflows/commands/release-notes.md:786/1` | 753 |  | ie | §4.1:H/c §4.3:H/c |
+| `docs-workflows/commands/release-notes.md:796/1` | 753 |  | ie | §2:H/c |
+| `docs-workflows/commands/release-notes.md:863/1` | 753 |  | ie | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:863/2` | 753 |  | ie | –:W/c |
+| `docs-workflows/commands/release-notes.md:868/1` | 753 |  | ie | §4.4:W/c |
+| `product-workflows/commands/brd-intake.md:178/1` | 29 |  | in | §6:S |
+| `product-workflows/commands/brd-intake.md:2070/1` | 2068 |  | ie | §4.3:H/q |
+| `product-workflows/commands/brd-intake.md:2088/1` | 2068 |  | ie | §4.1:H/c |
+| `product-workflows/commands/brd-intake.md:2092/1` | 2068 |  | ie | §2.2:H/c §2.6:H/c |
+| `product-workflows/commands/brd-intake.md:2103/1` | 2068 |  | ie | §2:H/c §2.3:H/c §4.1:H/c |
+| `product-workflows/commands/brd-intake.md:2113/1` | 2068 |  | ie | §2.9:H/c §2.2:H/c §4.1:H/c |
+| `product-workflows/commands/brd-intake.md:2123/1` | 2068 |  | ie | §4.1:H/c §4.3:H/c |
+| `product-workflows/commands/brd-intake.md:2136/1` | 2068 |  | ie | §2.9:H/c §1:H/c |
+| `product-workflows/commands/brd-intake.md:2307/1` | 2303 |  | la | §4.1:H/c |
+| `product-workflows/commands/brd-interview.md:205/1` | 172 | in | in | §3.2:R |
+| `product-workflows/commands/brd-interview.md:287/1` | 172 | in | in | §6:S |
+| `product-workflows/commands/brd-interview.md:289/1` | 172 | in | in | §5:R/c §3:S |
+| `product-workflows/commands/brd-interview.md:299/1` | 172 | in | in | §3.7:G/c §3.3:R/c |
+| `product-workflows/commands/brd-interview.md:312/1` | 172 | in | in | §3.4:R/c |
+| `product-workflows/commands/brd-interview.md:352/1` | 172 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-interview.md:365/1` | 172 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-interview.md:432/1` | 172 | in | in | §3.7:G/c §3.3:R/c §5:R/c |
+| `product-workflows/commands/brd-interview.md:466/1` | 172 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-interview.md:548/1` | 172 | in | in | §3:S |
+| `product-workflows/commands/brd-interview.md:558/1` | 172 | in | in | §3.7:G/c |
+| `product-workflows/commands/brd-interview.md:4237/1` | 4148 | ie | ie | §4.3:H/q §2.1:H/q |
+| `product-workflows/commands/brd-interview.md:4239/1` | 4148 | ie | ie | §4.3:H/c §4.1:H/c §3.4:R/c |
+| `product-workflows/commands/brd-interview.md:4247/1` | 4148 | ie | ie | §2.1:H/c |
+| `product-workflows/commands/brd-interview.md:4250/1` | 4148 | ie | ie | §2.1:H/c |
+| `product-workflows/commands/brd-interview.md:4260/1` | 4148 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-interview.md:4264/1` | 4148 | ie | ie | §2.2:H/c §2.6:H/c |
+| `product-workflows/commands/brd-interview.md:4276/1` | 4148 | ie | ie | §2:H/c §2.9:H/c §2.2:H/c |
+| `product-workflows/commands/brd-interview.md:4311/1` | 4148 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-interview.md:4327/1` | 4148 | ie | ie | §4.1:H/c §2.4:H/c |
+| `product-workflows/commands/brd-interview.md:4339/1` | 4148 | ie | ie | §2.3:H/c §2.6:H/c |
+| `product-workflows/commands/brd-interview.md:4624/1` | 4353 | la | la | §2.3:H/c §2.6:H/c |
+| `product-workflows/commands/brd-interview.md:4633/1` | 4353 | la | la | §3.4:R/c §3.7:G/c |
+| `product-workflows/commands/brd-interview.md:4766/1` | 4762 | la | la | §4.1:H/c |
+| `product-workflows/commands/brd-package.md:156/1` | 130 | in | in | §3.2:R |
+| `product-workflows/commands/brd-package.md:158/1` | 130 | in | in | §2.2:R/c |
+| `product-workflows/commands/brd-package.md:236/1` | 130 | in | in | §6:S |
+| `product-workflows/commands/brd-package.md:245/1` | 130 | in | in | §6:B §6.2:B |
+| `product-workflows/commands/brd-package.md:275/1` | 130 | in | in | §5:R/c §3:S |
+| `product-workflows/commands/brd-package.md:279/1` | 130 | in | in | §4.0:R/c |
+| `product-workflows/commands/brd-package.md:287/1` | 130 | in | in | §3.7:G/c §4.4:R/c §3.3:R/c |
+| `product-workflows/commands/brd-package.md:323/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:337/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:355/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:357/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:386/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:390/1` | 130 | in | in | §3.2:R/c |
+| `product-workflows/commands/brd-package.md:398/1` | 130 | in | in | §3:S §3.7:G/c §4.4:R/c |
+| `product-workflows/commands/brd-package.md:455/1` | 130 | in | in | §3:S |
+| `product-workflows/commands/brd-package.md:457/1` | 130 | in | in | §3.7:G/c |
+| `product-workflows/commands/brd-package.md:524/1` | 130 | in | in | §4.0:R/c |
+| `product-workflows/commands/brd-package.md:683/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:737/1` | 130 | in | in | §3.2:R/c |
+| `product-workflows/commands/brd-package.md:743/1` | 130 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-package.md:787/1` | 130 | in | in | §3.2:R/c |
+| `product-workflows/commands/brd-package.md:1940/1` | 1926 | ie | ie | §2.1:H/q §4.3:H/q |
+| `product-workflows/commands/brd-package.md:1943/1` | 1926 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-package.md:2542/1` | 2540 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-package.md:2547/1` | 2540 | ie | ie | §2:H/c §2.9:H/c |
+| `product-workflows/commands/brd-package.md:2560/1` | 2540 | ie | ie | §2.1:H/c |
+| `product-workflows/commands/brd-package.md:2561/1` | 2540 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-package.md:2562/1` | 2540 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-package.md:2565/1` | 2540 | ie | ie | §2.8:H/c |
+| `product-workflows/commands/brd-package.md:2569/1` | 2540 | ie | ie | §4.1:H/c §4.3:H/c |
+| `product-workflows/commands/brd-package.md:2573/1` | 2540 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-package.md:2762/1` | 2758 | la | la | §4.1:H/c |
+| `product-workflows/commands/brd-proposal.md:169/1` | 72 |  | in | §6:S |
+| `product-workflows/commands/brd-proposal.md:314/1` | 229 |  | la | §6.1:B |
+| `product-workflows/commands/brd-proposal.md:578/1` | 576 | in | ie | §3:S |
+| `product-workflows/commands/brd-proposal.md:590/1` | 576 | in | ie | §4.4:R |
+| `product-workflows/commands/brd-proposal.md:631/1` | 576 | in | ie | §3.4:R/c |
+| `product-workflows/commands/brd-proposal.md:1042/1` | 1035 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/brd-proposal.md:1058/1` | 1035 | ie | ie | §2:H/c §2.9:H/c §1:B/c |
+| `product-workflows/commands/brd-proposal.md:1213/1` | 1179 | la | la | §4.1:H/c |
+| `product-workflows/commands/brd-reconcile.md:124/1` | 112 | in | in | §6:S §6.3:B |
+| `product-workflows/commands/brd-reconcile.md:124/2` | 112 | in | in | §3:S |
+| `product-workflows/commands/brd-reconcile.md:145/1` | 112 | in | in | §2.2:B/c |
+| `product-workflows/commands/brd-reconcile.md:185/1` | 172 | la | la | §3.3:R |
+| `product-workflows/commands/brd-reconcile.md:269/1` | 208 | in | in | §3.2:R/c |
+| `product-workflows/commands/brd-reconcile.md:352/1` | 208 | in | in | §6:S |
+| `product-workflows/commands/brd-reconcile.md:402/1` | 208 | in | in | §5:R/c §3:S |
+| `product-workflows/commands/brd-reconcile.md:446/1` | 208 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:459/1` | 208 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:670/1` | 208 | in | in | §3:S |
+| `product-workflows/commands/brd-reconcile.md:697/1` | 208 | in | in | §3:S |
+| `product-workflows/commands/brd-reconcile.md:703/1` | 208 | in | in | §3.3:R/c §5:R/c |
+| `product-workflows/commands/brd-reconcile.md:720/1` | 208 | in | in | §3:S |
+| `product-workflows/commands/brd-reconcile.md:725/1` | 208 | in | in | §3.3:R/c |
+| `product-workflows/commands/brd-reconcile.md:731/1` | 208 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:744/1` | 208 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:752/1` | 208 | in | in | §3.6:R/c §4.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:798/1` | 208 | in | in | §5:R/c |
+| `product-workflows/commands/brd-reconcile.md:811/1` | 208 | in | in | §3.2:R/c |
+| `product-workflows/commands/brd-reconcile.md:954/1` | 948 | in | ie | §5:R/c |
+| `product-workflows/commands/brd-reconcile.md:961/1` | 948 | in | ie | §3:S §3.3:R/c |
+| `product-workflows/commands/brd-reconcile.md:1165/1` | 1025 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/brd-reconcile.md:1169/1` | 1025 | ie | ie | §2:H/c §2.9:H/c §2.3:H/c §2.2:B/c |
+| `product-workflows/commands/brd-reconcile.md:1178/1` | 1025 | ie | ie | §2.3:H/c |
+| `product-workflows/commands/brd-reconcile.md:1185/1` | 1025 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-reconcile.md:3898/1` | 3885 | la | la | §5:R/c |
+| `product-workflows/commands/brd-reconcile.md:4352/1` | 4344 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-reconcile.md:4358/1` | 4344 | ie | ie | §2:H/c §2.9:H/c |
+| `product-workflows/commands/brd-reconcile.md:4383/1` | 4344 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-reconcile.md:4717/1` | 4394 | la | la | §3.4:R/c |
+| `product-workflows/commands/brd-split.md:179/1` | 65 | in | in | §6:S |
+| `product-workflows/commands/brd-split.md:181/1` | 65 | in | in | §5:R §3:S |
+| `product-workflows/commands/brd-split.md:187/1` | 65 | in | in | §3.7:G/c §3.3:R/c |
+| `product-workflows/commands/brd-split.md:197/1` | 65 | in | in | §3.4:R/c |
+| `product-workflows/commands/brd-split.md:238/1` | 65 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-split.md:251/1` | 65 | in | in | §4.4:R/c |
+| `product-workflows/commands/brd-split.md:323/1` | 65 | in | in | §5:R/c §3.4:R/c |
+| `product-workflows/commands/brd-split.md:337/1` | 65 | in | in | §3:S |
+| `product-workflows/commands/brd-split.md:345/1` | 65 | in | in | §3.7:G/c §3.3:R/c |
+| `product-workflows/commands/brd-split.md:394/1` | 65 | in | in | §3.7:G/c §3.3:R/c §5:R/c |
+| `product-workflows/commands/brd-split.md:463/1` | 65 | in | in | §4.4:R/c §3.2:R/c |
+| `product-workflows/commands/brd-split.md:1733/1` | 1731 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/brd-split.md:1733/2` | 1731 | ie | ie | §4.0:H/c |
+| `product-workflows/commands/brd-split.md:1733/3` | 1731 | ie | ie | §4.3:H/c §4.1:H/c |
+| `product-workflows/commands/brd-split.md:1747/1` | 1731 | ie | ie | §2:H/c §2.9:H/c |
+| `product-workflows/commands/brd-split.md:1782/1` | 1731 | ie | ie | §2.3:H/c §2.6:H/c |
+| `product-workflows/commands/brd-split.md:1791/1` | 1731 | ie | ie | §2.3:H/c §2.6:H/c |
+| `product-workflows/commands/brd-split.md:1920/1` | 1796 | la | la | §2.3:H/c §2.6:H/c |
+| `product-workflows/commands/brd-split.md:2060/1` | 2039 | la | la | §4.1:H/c |
+| `product-workflows/commands/brd-split.md:2112/1` | 2104 | la | la | §1:H/c |
+| `product-workflows/commands/brd-split.md:2127/1` | 2104 | la | la | §3.5:R/c |
+| `product-workflows/commands/create-ard.md:235/1` | 40 | in | in | §6:S |
+| `product-workflows/commands/create-ard.md:259/1` | 40 | in | in | §5:R |
+| `product-workflows/commands/create-ard.md:262/1` | 40 | in | in | §3.2:R/c |
+| `product-workflows/commands/create-ard.md:293/1` | 40 | in | in | §4.4:R/c |
+| `product-workflows/commands/create-ard.md:315/1` | 40 | in | in | §4.4:R/c |
+| `product-workflows/commands/create-ard.md:339/1` | 40 | in | in | §3:S |
+| `product-workflows/commands/create-ard.md:394/1` | 40 | in | in | §5:R/c |
+| `product-workflows/commands/create-ard.md:400/1` | 40 | in | in | §3.4:R/c |
+| `product-workflows/commands/create-ard.md:406/1` | 40 | in | in | §3.4:R/c |
+| `product-workflows/commands/create-ard.md:416/1` | 40 | in | in | §3.4:R/c |
+| `product-workflows/commands/create-ard.md:419/1` | 40 | in | in | §3:S |
+| `product-workflows/commands/create-ard.md:424/1` | 40 | in | in | §3.7:G/c |
+| `product-workflows/commands/create-ard.md:493/1` | 40 | in | in | §3:S §3.7:G/c |
+| `product-workflows/commands/create-ard.md:495/1` | 40 | in | in | §4.4:R/c |
+| `product-workflows/commands/create-ard.md:517/1` | 512 | la | la | §3:R/c |
+| `product-workflows/commands/create-ard.md:517/2` | 512 | la | la | §3:R/c |
+| `product-workflows/commands/create-ard.md:519/1` | 512 | la | la | §3.2:R/c |
+| `product-workflows/commands/create-ard.md:575/1` | 547 | la | la | §5:R/c |
+| `product-workflows/commands/create-ard.md:590/1` | 547 | la | la | §3.4:R/c |
+| `product-workflows/commands/create-ard.md:633/1` | 547 | la | la | §5:R/c |
+| `product-workflows/commands/create-ard.md:998/1` | 981 | ie | ie | §2.3:H/q |
+| `product-workflows/commands/create-ard.md:1023/1` | 981 | ie | ie | §4.3:H/c §4.1:H/c |
+| `product-workflows/commands/create-ard.md:1023/2` | 981 | ie | ie | §4.0:H/c §4.3:H/c §4.1:H/c |
+| `product-workflows/commands/create-ard.md:1023/3` | 981 | ie | ie | §3.4:R/c |
+| `product-workflows/commands/create-ard.md:1023/4` | 981 | ie | ie | §3.7:G/c §4.1:H/c §4.3:H/c |
+| `product-workflows/commands/create-ard.md:1023/5` | 981 | ie | ie | §2:H/c §2.2:H/c |
+| `product-workflows/commands/create-ard.md:1201/1` | 1195 | la | la | §4.1:H/c |
+| `product-workflows/commands/create-ard.md:1211/1` | 1195 | la | la | §5:R/c |
+| `product-workflows/commands/create-prd.md:87/1` | 26 | in | in | §3.2:R |
+| `product-workflows/commands/create-prd.md:115/1` | 26 | in | in | §3:R/c |
+| `product-workflows/commands/create-prd.md:126/1` | 26 | in | in | §6:S |
+| `product-workflows/commands/create-prd.md:126/2` | 26 | in | in | §6:B |
+| `product-workflows/commands/create-prd.md:126/3` | 26 | in | in | §6.1:B/c §6.2:B/c |
+| `product-workflows/commands/create-prd.md:126/4` | 26 | in | in | §2.2:B/c |
+| `product-workflows/commands/create-prd.md:136/1` | 26 | in | in | §3:S §3.7:R/c |
+| `product-workflows/commands/create-prd.md:136/2` | 26 | in | in | §4.4:R/c |
+| `product-workflows/commands/create-prd.md:136/3` | 26 | in | in | §3.4:R/c |
+| `product-workflows/commands/create-prd.md:136/4` | 26 | in | in | §3.1:R/c |
+| `product-workflows/commands/create-prd.md:404/1` | 26 | in | in | §3.4:R/c |
+| `product-workflows/commands/create-prd.md:423/1` | 26 | in | in | §5:R/c |
+| `product-workflows/commands/create-prd.md:425/1` | 26 | in | in | §3:S §3.7:G/c |
+| `product-workflows/commands/create-prd.md:954/1` | 923 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/create-prd.md:960/1` | 923 | ie | ie | §2:H/c |
+| `product-workflows/commands/create-prd.md:1050/1` | 1046 | la | la | §4.1:H/c |
+| `product-workflows/commands/epics.md:194/1` | 28 | in | in | §6:S |
+| `product-workflows/commands/epics.md:196/1` | 28 | in | in | §3:S |
+| `product-workflows/commands/epics.md:196/2` | 28 | in | in | §3.3:R |
+| `product-workflows/commands/epics.md:204/1` | 28 | in | in | §4.4:R/c |
+| `product-workflows/commands/epics.md:253/1` | 28 | in | in | §3.2:R/c |
+| `product-workflows/commands/epics.md:560/1` | 545 | in | ie | §3:S §3.7:G/c |
+| `product-workflows/commands/epics.md:560/2` | 545 | in | ie | §4.4:R/c §3.3:R/c |
+| `product-workflows/commands/epics.md:560/3` | 545 | in | ie | §3.2:R/c |
+| `product-workflows/commands/epics.md:560/4` | 545 | in | ie | §3.3:R/c |
+| `product-workflows/commands/epics.md:1034/1` | 1000 | la | la | §4.0:W |
+| `product-workflows/commands/epics.md:1064/1` | 1062 | ie | ie | §4.3:W/c |
+| `product-workflows/commands/epics.md:1064/2` | 1062 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/epics.md:1064/3` | 1062 | ie | ie | §4.0:H/c |
+| `product-workflows/commands/epics.md:1064/4` | 1062 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/epics.md:1064/5` | 1062 | ie | ie | §4.3:H/c §3.3:R/c §4.1:H/c |
+| `product-workflows/commands/epics.md:1069/1` | 1062 | ie | ie | §2:H/c §2.2:H/c §2.9:H/c |
+| `product-workflows/commands/epics.md:1069/2` | 1062 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/idea.md:101/1` | 33 |  | in | §3.2:W |
+| `product-workflows/commands/idea.md:168/1` | 33 |  | in | §6:S |
+| `product-workflows/commands/idea.md:686/1` | 676 |  | ie | §4.3:W/c §4.1:W/c |
+| `product-workflows/commands/idea.md:696/1` | 676 |  | ie | §4.1:H/c |
+| `product-workflows/commands/idea.md:701/1` | 676 |  | ie | §2:H/c §2.9:H/c |
+| `product-workflows/commands/idea.md:713/1` | 676 |  | ie | §2.4:H/c §2.7:H/c §2.6:H/c §2.2:H/c |
+| `product-workflows/commands/prd-ground.md:142/1` | 43 | in | in | §3.2:R |
+| `product-workflows/commands/prd-ground.md:144/1` | 43 | in | in | §3.2:R/c |
+| `product-workflows/commands/prd-ground.md:144/2` | 43 | in | in | §3:R/c |
+| `product-workflows/commands/prd-ground.md:144/3` | 43 | in | in | §3.1:R/c |
+| `product-workflows/commands/prd-ground.md:144/4` | 43 | in | in | §3.3:R/c §3.1:R/c |
+| `product-workflows/commands/prd-ground.md:275/1` | 43 | in | in | §6:S |
+| `product-workflows/commands/prd-ground.md:292/1` | 43 | in | in | §3:S |
+| `product-workflows/commands/prd-ground.md:292/2` | 43 | in | in | §3:R/c |
+| `product-workflows/commands/prd-ground.md:294/1` | 43 | in | in | §4.0:R/c |
+| `product-workflows/commands/prd-ground.md:297/1` | 43 | in | in | §3.4:R/c |
+| `product-workflows/commands/prd-ground.md:308/1` | 43 | in | in | §3.3:R/c |
+| `product-workflows/commands/prd-ground.md:383/1` | 43 | in | in | §3.3:R/c |
+| `product-workflows/commands/prd-ground.md:490/1` | 43 | in | in | §4.4:R/c |
+| `product-workflows/commands/prd-ground.md:544/1` | 43 | in | in | §3.3:R/c |
+| `product-workflows/commands/prd-ground.md:611/1` | 43 | in | in | §3:S |
+| `product-workflows/commands/prd-ground.md:612/1` | 43 | in | in | §3.7:G/c §3.3:R/c |
+| `product-workflows/commands/prd-ground.md:1377/1` | 1363 | la | la | §3.2:R/c |
+| `product-workflows/commands/prd-ground.md:3695/1` | 3693 | ie | ie | §4.3:H/q §4.1:H/q |
+| `product-workflows/commands/prd-ground.md:3703/1` | 3693 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/prd-ground.md:3703/2` | 3693 | ie | ie | §2.2:H/c §2.6:H/c |
+| `product-workflows/commands/prd-ground.md:3707/1` | 3693 | ie | ie | §2:H/c §2.9:H/c §1:H/c |
+| `product-workflows/commands/prd-ground.md:3720/1` | 3693 | ie | ie | §2.2:H/c |
+| `product-workflows/commands/prd-ground.md:3724/1` | 3693 | ie | ie | §2.9:H/c |
+| `product-workflows/commands/prd-ground.md:3759/1` | 3693 | ie | ie | §2.9:H/c §2.2:H/c §4.1:H/c |
+| `product-workflows/commands/prd-ground.md:4209/1` | 4096 | la | la | §4.1:H/c |
+| `product-workflows/commands/prd-proposal.md:106/1` | 80 | in | in | §3.2:R |
+| `product-workflows/commands/prd-proposal.md:198/1` | 80 | in | in | §6:S |
+| `product-workflows/commands/prd-proposal.md:200/1` | 80 | in | in | §3:S |
+| `product-workflows/commands/prd-proposal.md:260/1` | 80 | in | in | §3.2:R/c |
+| `product-workflows/commands/prd-proposal.md:346/1` | 80 | in | in | §3.2:R/c |
+| `product-workflows/commands/prd-proposal.md:875/1` | 868 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/prd-proposal.md:898/1` | 868 | ie | ie | §2:H/c §2.9:H/c §1:H/c §2.3:H/c |
+| `product-workflows/commands/prd-proposal.md:1059/1` | 1055 | la | la | §4.1:H/c |
+| `product-workflows/commands/specify.md:307/1` | 36 | in | in | §6:S |
+| `product-workflows/commands/specify.md:331/1` | 36 | in | in | §4.4:M |
+| `product-workflows/commands/specify.md:353/1` | 36 | in | in | §4.4:R |
+| `product-workflows/commands/specify.md:377/1` | 36 | in | in | §3:S |
+| `product-workflows/commands/specify.md:432/1` | 36 | in | in | §5:R/c |
+| `product-workflows/commands/specify.md:436/1` | 36 | in | in | §3.4:R/c |
+| `product-workflows/commands/specify.md:442/1` | 36 | in | in | §3.4:R/c |
+| `product-workflows/commands/specify.md:451/1` | 36 | in | in | §3.4:R/c |
+| `product-workflows/commands/specify.md:454/1` | 36 | in | in | §3:S |
+| `product-workflows/commands/specify.md:459/1` | 36 | in | in | §3.7:G/c |
+| `product-workflows/commands/specify.md:535/1` | 36 | in | in | §3:S §3.7:G/c |
+| `product-workflows/commands/specify.md:537/1` | 36 | in | in | §4.4:R/c |
+| `product-workflows/commands/specify.md:698/1` | 631 | ie | in | §4.4:R/c |
+| `product-workflows/commands/specify.md:721/1` | 631 | ie | in | §6.1:B |
+| `product-workflows/commands/specify.md:724/1` | 631 | ie | in | §3.3:R/c |
+| `product-workflows/commands/specify.md:735/1` | 631 | ie | in | §3.4:R/c |
+| `product-workflows/commands/specify.md:847/1` | 631 | ie | in | §6:S |
+| `product-workflows/commands/specify.md:850/1` | 631 | ie | in | §6:S |
+| `product-workflows/commands/specify.md:861/1` | 631 | ie | in | §5:R/c |
+| `product-workflows/commands/specify.md:895/1` | 631 | ie | in | §3.2:R/c |
+| `product-workflows/commands/specify.md:943/1` | 631 | ie | in | §5:R/c |
+| `product-workflows/commands/specify.md:1381/1` | 1352 | ie | in | §4.3:H/q |
+| `product-workflows/commands/specify.md:1386/1` | 1352 | ie | in | §2:H/c §2.2:H/c |
+| `product-workflows/commands/specify.md:1394/1` | 1352 | ie | in | §6:S |
+| `product-workflows/commands/specify.md:1536/1` | 1510 | la | la | §4.1:H/c |
+| `product-workflows/commands/specify.md:1545/1` | 1510 | la | la | §5:R/c |
+| `product-workflows/commands/specify.md:1575/1` | 1510 | la | la | §3.4:R/c §3.3:R/c |
+| `product-workflows/commands/update-prd.md:44/1` | 25 |  | in | §6:S |
+| `product-workflows/commands/update-prd.md:102/1` | 25 |  | in | §3.2:W |
+| `product-workflows/commands/update-prd.md:123/1` | 25 |  | in | §4.0:W/c |
+| `product-workflows/commands/update-prd.md:125/1` | 25 |  | in | §4.4:W/c |
+| `product-workflows/commands/update-prd.md:224/1` | 219 |  | ie | §4.3:W/c |
+| `product-workflows/commands/update-prd.md:224/2` | 219 |  | ie | §2:H/c |
+| `product-workflows/commands/update-spec.md:44/1` | 35 | in | in | §6:S §6.2:B |
+| `product-workflows/commands/update-spec.md:46/1` | 35 | in | in | §3:S |
+| `product-workflows/commands/update-spec.md:68/1` | 66 | la | la | §2.2:B/c |
+| `product-workflows/commands/update-spec.md:82/1` | 78 | la | la | §3.2:R |
+| `product-workflows/commands/update-spec.md:155/1` | 151 | ie | ie | §4.3:H/q |
+| `product-workflows/commands/update-spec.md:159/1` | 151 | ie | ie | §2:H/c |
+| `product-workflows/commands/update-spec.md:159/2` | 151 | ie | ie | §4.1:H/c |
+| `security-workflows/commands/scan.md:99/1` | 73 |  | in | §6:S |
+| `security-workflows/commands/scan.md:569/1` | 480 |  | la | §4.4:W |
+| `workflows-core/commands/frames.md:148/1` | 37 |  | in | §6:S |
+| `workflows-core/commands/frames.md:374/1` | 345 |  | ie | §4.3:H/q |
+| `workflows-core/commands/frames.md:375/1` | 345 |  | ie | §4.3:H/c |
+| `workflows-core/commands/frames.md:375/2` | 345 |  | ie | §2:H/c §2.9:H/c |
+| `workflows-core/commands/frames.md:472/1` | 427 |  | la | §2:H/c §4.3:H/c |
+| `workflows-core/commands/frames.md:509/1` | 479 |  | la | §4.1:H/c §4.3:H/c |
+| `workflows-core/commands/frames.md:516/1` | 479 |  | la | §4.1:H/c |
+| `workflows-core/references/ard-resolution.md:109/1` | 77 | in |  | §3:S |
+<!-- t13-list:end -->
