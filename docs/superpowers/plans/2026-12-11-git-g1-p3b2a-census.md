@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 29,085 (the output is printed, not read) |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 29,143 (the output is printed, not read) |
 | `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 13,836 |
-| `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
-| `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
-| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,113 |
+| `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,035 |
+| `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,406 |
+| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,716 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,385 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 234,085 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 398,894 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 234,272 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 400,060 |
 
 ### 9.5 What serves them
 
@@ -671,7 +671,7 @@ print("t13 list check: " + ("FAIL" if problems or rc else "PASS"))
 PYEOF
 ```
 
-Its output on this tree:
+**Re-derived by Task 15's review round on `1c91ba4c3`** (Task 14's edits to PH and the skill's files had moved six of §9.4's byte figures — `S`, `T`, `M`, `B`, `R` and `W` — so the recipe failed on them; they are corrected above, and §9.5 and §9.7 did not change). Its output on this tree:
 
 ```text
 check-citations exit 0; sections/citations: {'require-on-main': (21, 335), 'branch-check': (29, 389), 'handoff-to-main': (25, 149)}
