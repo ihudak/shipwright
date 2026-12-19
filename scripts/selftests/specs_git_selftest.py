@@ -24277,9 +24277,10 @@ def selftest(groups=None):
         # (/brd-reconcile's Phase 0 gate on its most recent prompt), never once a repair taken since may have moved the
         # checkout, where the run gates again first, and never once the run has written a file of its own, where the
         # caller stops in its own words, the frame's false heading alone the reason (§4.4; /brd-reconcile's *Ingest the
-        # review*, whose gate may pass, whose row F keeps every step of Phase 0's landing under its own code, whose
-        # stop on a package its review's handoff switched out of the folder lands it from the branch noted before that
-        # handoff, and whose stop prints that handoff's line last, as its *Not done* says); §3.4's row says so; the
+        # review*, whose gate may pass, whose row F keeps every step of Phase 0's landing under its own code and never
+        # calls the review's own branch one this plugin does not hand off, whose stop on a package file its review's
+        # handoff switched out of the folder lands it from the branch noted before that handoff, and whose stop prints
+        # that handoff's line last, as its *Not done* says); §3.4's row says so; the
         # skill names which branch-check forms move the checkout; the cross-BRD write guard puts no repair offer on row
         # C and records a branch-check stop by its state alone -- the JSON's state, §6.1's finding: the branch, and the
         # paths or that the clone cannot tell -- never by its finding, and Phases 12 and 14 name what clears such a
@@ -24325,7 +24326,9 @@ def selftest(groups=None):
                     "prompt in the folder")
         ROWF_PR_CMD = ("the pull request's among them, and, where the form prints no command, the one saying that the pull "
                        "request is all that is left")
-        EDGE_CMD = "**Where the folder no longer holds that prompt**"
+        EDGE_CMD = "**Where the review's handoff took a file of that package out of the folder**"
+        EDGE_FILE_CMD = "`<prior>` holds committed a file of the package that the folder does not hold"
+        OWNBRANCH_CMD = "that form's `, a branch this plugin does not hand off` is left out"
         EDGE_SWITCH_CMD = "its commands open with `git -C \"<SPECS_PATH>\" switch <prior>`"
         PRIOR_CMD = "having noted first the branch HEAD stands on"
         NOTDONE_CMD = "which the last line of this stop reports"
@@ -24406,9 +24409,12 @@ def selftest(groups=None):
             if not (0 <= own < rowf < cmd_text.find(ROWF_PR_CMD)):
                 problems.append("brd-reconcile.md's *Ingest the review* drops a step of row F's landing")
             edge = cmd_text.find(EDGE_CMD)
-            if not (0 <= rowf < edge < cmd_text.find(EDGE_SWITCH_CMD)):
+            if not (0 <= rowf < edge < cmd_text.find(EDGE_FILE_CMD) < cmd_text.find(EDGE_SWITCH_CMD)):
                 problems.append("brd-reconcile.md's *Ingest the review* reads a package its review's handoff switched "
                                 "out of the folder as one never built")
+            if not 0 <= rowf < cmd_text.find(OWNBRANCH_CMD) < edge:
+                problems.append("brd-reconcile.md's *Ingest the review* calls the review's own branch one this plugin "
+                                "does not hand off")
             if not 0 <= cmd_text.find(PRIOR_CMD) < own:
                 problems.append("brd-reconcile.md's review handoff notes no branch for *Ingest the review*'s stop")
             if not (0 <= own < cmd_text.find(HANDOFF_LINE_CMD) < cmd_text.find(NOTDONE_CMD)):
@@ -24483,6 +24489,10 @@ def selftest(groups=None):
                  "as one never built"),
                 ("Ingest's edge case names no branch", skill, ph,
                  reconcile.replace(EDGE_SWITCH_CMD, "its commands are that form's"), "as one never built"),
+                ("Ingest's edge case reads the prompt alone", skill, ph,
+                 reconcile.replace(EDGE_FILE_CMD, "`<prior>` holds the prompt"), "as one never built"),
+                ("Ingest names the review's branch another's", skill, ph,
+                 reconcile.replace(OWNBRANCH_CMD, "that form is printed as it stands"), "calls the review's own branch"),
                 ("no branch noted", skill, ph, reconcile.replace(PRIOR_CMD, "having noted nothing"),
                  "notes no branch"),
                 ("Ingest names an unprinted line", skill, ph,

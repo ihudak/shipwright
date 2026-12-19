@@ -477,8 +477,8 @@ Read against the routed set before it was written into the loader, the three off
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
 | `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,113 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 232,797 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 397,279 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 232,810 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 397,292 |
 
 ### 9.5 What serves them
 
