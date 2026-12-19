@@ -701,9 +701,11 @@ PH_T = {
     # Where the local <default> is ahead of <default-ref> and lacks the folder: commits of its own took it out.
     "loc.default.removed": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it. Bring it back on your <default> — from <default-ref>, or by dropping those commits — and re-run from there; do not author <folder> again.",
     # The first sentence of loc.default and of loc.default.here, which stands alone before the mid-run line
-    # (rom.midrun, one per open run) or loc.misrooted, in place of the line's second.
+    # (rom.midrun, one per open run) or loc.misrooted, in place of the line's second; and loc.default.removed's, which
+    # stands alone before the mid-run line.
     "loc.default.found": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled.",
     "loc.default.here.found": "Not found here: <folder> is on your <default> here, which this checkout is not on.",
+    "loc.default.removed.found": "Not found here: <folder> is on <default> at origin, but commits on your <default> here that origin's lacks removed it.",
     # The first sentence of loc.none and of loc.unread, which stands alone before loc.misrooted.
     "loc.none.found": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>].",
     "loc.unread.found": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told.",

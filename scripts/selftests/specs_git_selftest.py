@@ -2653,7 +2653,8 @@ def selftest(groups=None):
         # phase-handoff.md; a word of loc.default changed in addressing.md fails that template alone, and so does a
         # missing addressing text fail every loc. one
         loc_ids = ["loc." + i for i in ("head", "default", "default.switch", "default.merge", "default.here",
-                                        "default.removed", "default.found", "default.here.found", "none.found",
+                                        "default.removed", "default.found", "default.here.found",
+                                        "default.removed.found", "none.found",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
                                         "none", "none.no-origin", "unread")]
         missing = [i for i in loc_ids if i not in ph_t]
@@ -14626,6 +14627,45 @@ def selftest(groups=None):
 
         case("ask_w1", w1)
 
+        # ask_end_after_reads (the final review's I2): the answer call ends the named run's protection after every read
+        # that decides the start's writes, immediately before its first save -- so a read failing after the question's
+        # test, the mid-run search's (open_runs_of's second call, made to raise here, in this process), raises with no
+        # run's protection ended and nothing saved: the exit 2 it leads to did nothing. The same answer then starts
+        def end_after_reads():
+            r, env = aworld("ask-end-late")
+            spec = start_(env, "/specify", "--key", "ACME-1")
+            stamp = spec.get("started")
+            real, calls, raised = g["open_runs_of"], [], []
+
+            def failing(*a, **kw):
+                calls.append(1)
+                if len(calls) == 2:
+                    raise OSError("injected: the mid-run search could not read the records")
+                return real(*a, **kw)
+
+            g["open_runs_of"] = failing
+            try:
+                with in_env(env):
+                    try:
+                        g["start"](r.path, "/create-ard", keys=("ACME-1",), ended=(stamp,))
+                    except OSError as e:
+                        raised.append(str(e))
+            finally:
+                g["open_runs_of"] = real
+            rec_spec = record(env, "/specify") or {}
+            check(raised and len(calls) == 2 and rec_spec.get("protects") is not False
+                  and rec_spec.get("ask_ended_by") is None and record(env, "/create-ard") is None,
+                  "ask_end_after_reads: a read failing after the question's test ends no run's protection and saves "
+                  "nothing (%r)" % ((raised, len(calls), rec_spec.get("protects"), rec_spec.get("ask_ended_by")),))
+            again = start_(env, "/create-ard", "--key", "ACME-1", "--ended", stamp)
+            rec_spec = record(env, "/specify") or {}
+            check(again.get("started") and again.get("ask") is None and again.get("midrun") is None
+                  and rec_spec.get("protects") is False
+                  and (rec_spec.get("ask_ended_by") or {}).get("command") == "/create-ard",
+                  "ask_end_after_reads: the answer made again ends the protection and starts (%r)" % again)
+
+        case("ask_end_after_reads", end_after_reads)
+
         # W3: /specify and /epics both open on main, then /create-ard (got3)
         def w3():
             r, env = aworld("ask-w3")
@@ -16130,6 +16170,23 @@ def selftest(groups=None):
                 "run, the deepening finds the fork point",
                 (ok and deepened and after.get("finding") != got.get("finding") and after.get("row") in ("B′", "B"),
                  why or repr((deepened, after.get("row"), after.get("finding")))))
+            # rom_stop_bprime_no_fork_point_complete (the final review's M3): a complete clone whose own branch shares
+            # no commit with main -- an orphan branch -- has no fork point either, and git refuses fetch --unshallow
+            # there, so the stop names no deepening, only the plain form
+            r, env = rworld("bp-orphan")
+            r.git("switch", "-q", "--orphan", SPEC)
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1-01 work, on a branch of its own history")
+            s = own_seed(env, branch=SPEC)
+            v = V(r, branch=SPEC)
+            got = rom(env, "--started", s, "--prefix", "spec")
+            ok, why = stop_ok(got, "B′", bpf("rom.finding.bprime.no-base", v),
+                              [S("rom.stop.bprime.plain", ("rom.stop.merge", "rom.stop.push-merge"))], v)
+            shallow = r.git("rev-parse", "--is-shallow-repository")
+            say("rom_stop_bprime_no_fork_point_complete: a complete clone, an orphan branch, no fork point: no "
+                "deepening, the plain form alone",
+                (ok and shallow == "false" and "unshallow" not in " ".join(got.get("remedy") or []),
+                 why or repr((shallow, got.get("remedy")))))
             for name, ro in (("rom_paste_quoting_bprime_plain", False), ("rom_paste_quoting_bprime_read_only", True)):
                 r, env, s = bp("bp-h-" + str(ro), H)
                 call = lambda: rom(env, "--started", s, "--prefix", "spec", path=H)
@@ -17549,6 +17606,54 @@ def selftest(groups=None):
 
         case("rr_ignored", ignored_copy)
 
+        # rr_ignored_open (the final review's M4): the same copy, with a /feedback run open on B -- the --repair call
+        # asks no moving question for a repair the copy stops: row C's stop, its Fix: the mid-run form, repair failed,
+        # nothing moved or written, /feedback's protection standing
+        def ignored_open():
+            def drop(r):
+                r.git("rm", "-q", "--", ":(literal)" + PRD)
+                r.commit_all("B-2 drops the PRD")
+
+            r, env, s = c_world("ignored-open", drop)
+            q = gate(env, "--started", s)
+            seed(env, "/feedback", branch=B, keys=[])
+            hide(r, "/" + PRD)
+            r.write(PRD, "an ignored copy\n")
+            before, first = standing(r), session_files(env)
+            got = shell(on(q, "1"), env)
+            v = V(r)
+            ok, why = stop_ok(got, "C", lines.fill(PT["rom.finding.c"], v),
+                              [S("rom.midrun", **{"<command>": "/feedback", "<branch>": B, "<keys>": None})], v,
+                              "failed")
+            fb_rec = record(env, "/feedback") or {}
+            say("rr_ignored_open: an ignored copy appears before the answer, a /feedback run open on B: --repair asks "
+                "nothing, stops on row C in the mid-run form, repair failed, nothing moved or written",
+                (question(q) and ok and got.get("ask") is None and standing(r) == before
+                 and session_files(env) == first and fb_rec.get("protects") is not False and repaired(env) == [],
+                 why or repr((got.get("ask"), fb_rec.get("protects")))))
+            # rr_ignored_answer: the copy appears after the moving question; its answer call (--ended) honours the
+            # answer first -- /feedback's protection ended -- then the copy stops it, its commit opening the Fix:
+            r, env, s = c_world("ignored-answer", drop)
+            q = gate(env, "--started", s)
+            seed(env, "/feedback", branch=B, keys=[])
+            asked = shell(on(q, "1"), env)
+            rule = hide(r, "/" + PRD)
+            r.write(PRD, "an ignored copy\n")
+            before = standing(r)
+            got = shell(on(asked, "1"), env)
+            v = V(r)
+            ok, why = stop_ok(got, "C", lines.fill(PT["rom.finding.c"], v), [
+                S("rom.ignored", ("rom.ignored.add", "rom.ignored.commit"),
+                  **{"<rule>": lines.Shown(lines.shown_path(rule))})] + repair, v, "failed")
+            fb_rec = record(env, "/feedback") or {}
+            say("rr_ignored_answer: the copy appears after the moving question: its answer ends /feedback's "
+                "protection, then the copy stops the repair, its commit opening the Fix:, nothing moved",
+                (((asked.get("ask") or {}).get("kind") == "moving") and ok and standing(r) == before
+                 and fb_rec.get("protects") is False and (fb_rec.get("ask_ended_by") or {}).get("command") == "/specify"
+                 and repaired(env) == [], why or repr((asked.get("ask"), fb_rec.get("protects")))))
+
+        case("rr_ignored_open", ignored_open)
+
         # rr_misrooted_carried: --misrooted-stdin on the --repair call: no repair, row C's misrooted stop
         def misrooted():
             r, env, s = c_world("misrooted")
@@ -18568,6 +18673,21 @@ def selftest(groups=None):
                 "the deepening before the merge",
                 bc_ok(bc(env2, "--started", s, "--prefix", "spec", folders=(E1,)), [stop(v, no_base(v), pre + words)],
                       [deepen] + cmds, v))
+            # bc_behind_no_fork_point_complete (the final review's M3): a complete clone, the run's own branch an
+            # orphan sharing no commit with main: no fork point, and no deepening, which git refuses on such a clone
+            r, env = bworld("nofork-orphan")
+            r.git("switch", "-q", "--orphan", OWN)
+            r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n")  # the carrier the name test reads
+            r.write(D + "/notes/own.md", "the branch's own\n")
+            r.commit_all("an orphan branch")
+            r.git("push", "-q", "-u", "origin", OWN)
+            s = own(env, branch=OWN)
+            v = V(r, OWN)
+            words, cmds = merge_form(v)
+            got = bc(env, "--started", s, "--prefix", "spec")
+            ok, why = bc_ok(got, [stop(v, no_base(v), words)], cmds, v)
+            say("bc_behind_no_fork_point_complete: a complete clone, an orphan branch: it stops, the merge form with "
+                "no deepening", (ok and r.git("rev-parse", "--is-shallow-repository") == "false", why))
 
         case("bc_behind_no_fork_point", no_fork_point)
 
@@ -19468,6 +19588,39 @@ def selftest(groups=None):
                      and "pull" not in " ".join(got.get("print") or []), repr(got.get("print"))))
 
         case("loc_default_ahead", default_ahead)
+
+        # loc_default_removed_midrun, loc_move_unread_midrun (the final review's I3, ledger 258): under a /feedback run
+        # open on main, the line for a main ahead of origin's that removed the folder, which names a change to main, and
+        # the one where the ancestry read fails, which names a move it cannot read, are held as a move is: the first
+        # sentence and the mid-run line, naming nothing to run
+        def midrun_held():
+            mid = lines.fill(PT.get("rom.midrun", "<none>"), {"<command>": "/feedback", "<branch>": "main",
+                                                               "<keys>": None})
+            r, env = lworld("removed-midrun")
+            r.write(PRD_MD, PRD_BODY)
+            r.commit_all("ACME-1")
+            r.git("push", "-q", "origin", "main")
+            r.git("rm", "-q", "-r", "--", PRD_DIR)
+            r.commit_all("drop the folder here")
+            seed(env, "/feedback", branch="main", keys=[])
+            got = loc(env, "--key", "ACME-1")
+            say("loc_default_removed_midrun: main ahead of origin's, a commit of its own removed the folder, a "
+                "/feedback run open on main: the removal's first sentence and the mid-run line",
+                is_loc(got, "default", PRD_DIR, printed=[ren("loc.default.removed.found", V(r)) + " " + mid]))
+            real = shutil.which("git")
+            d = os.path.join(tmp, "loc-git-mb-midrun")
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), 'for a in "$@"; do [ "$a" = merge-base ] && { echo "fatal: injected '
+                                         'merge-base" >&2; exit 128; }; done\nexec %s "$@"\n' % shlex.quote(real))
+            r, env = lworld("mb-midrun")
+            elsewhere(r, "mb-midrun", {PRD_MD: PRD_BODY})
+            seed(env, "/feedback", branch="main", keys=[])
+            got = loc(dict(env, PATH=d + os.pathsep + os.environ["PATH"]), "--key", "ACME-1")
+            say("loc_move_unread_midrun: the ancestry read fails, a /feedback run open on main: loc.default.found and "
+                "the mid-run line, no move.unread",
+                is_loc(got, "default", PRD_DIR, printed=[ren("loc.default.found", V(r)) + " " + mid]))
+
+        case("loc_default_midrun_held", midrun_held)
 
         # loc_seed_slice (R-AG): a BRD-route slice -- PRD-ACME-1-x, whose brd-link.md asserts kind brd -- holding a
         # prd.md on a brd/ branch is found by the seed's call, which passes no --kind
@@ -23980,6 +24133,53 @@ def selftest(groups=None):
         named = "${CLAUDE_PLUGIN_ROOT}/" + rel
         check(os.path.isfile(os.path.join(HERE, "..", rel)) and named in skill and named in loader,
               "k_key_set_file: %s exists, and the skill and the loader both name it" % rel)
+
+        # k_stop_rows (the final review's I1): a run reads stops.md, or stops-missing.md with stops.md beside it, in
+        # place of require-on-main.md's §4.4, so each holds the bullet of every row its paragraphs name -- `row <X>`,
+        # `rows <X> and <Y>`, `row <X> or <Y>`, lowercase, for each <X> phase-handoff §4.4 gives exact commands of its
+        # own (a bullet `- **<X> — `); `*Row B′'s remedy*` and `*Row C's repair*` name §3.3's paragraphs, never a row's
+        # bullet -- and the skill and the loader both have stops-missing.md read with stops.md. Each variant below
+        # takes one part of that away and must fail
+        ph_text = read("references", "phase-handoff.md")
+        try:
+            s44 = ph_text[ph_text.index("\n### 4.4 "):ph_text.index("\n## 5. ")]
+        except ValueError:
+            s44 = ""
+        row_x = r"[A-Z][′″]?(?![A-Za-z′″])"
+        bullet = re.compile(r"(?m)^- \*\*([A-Z][′″]?) — ")
+        named_row = re.compile(r"\brows? (%s)(?:,? (?:and|or) (%s))?" % (row_x, row_x))
+        forms = set(bullet.findall(s44))
+        pair = ("`stops-missing.md` is read with `stops.md`, which holds the parts of §4.4 its paragraphs name and it "
+                "does not")
+        stop_files = {n: read("skills", "specs-git", n) for n in ("stops.md", "stops-missing.md")}
+
+        def stop_row_problems(files, skill_text, loader_text):
+            problems = [] if forms else ["phase-handoff §4.4 gives no row a bullet of its own, so this reads nothing"]
+            for n, text in files.items():
+                if not text:
+                    problems.append("skills/specs-git/%s could not be read" % n)
+                    continue
+                with_ = [n] + (["stops.md"] if n == "stops-missing.md" else [])
+                held = set().union(*(bullet.findall(files.get(w, "")) for w in with_))
+                named = {x for m in named_row.finditer(text) for x in m.groups() if x in forms}
+                problems += ["%s names row %s, which %s does not hold" % (n, x, " with ".join(with_))
+                             for x in sorted(named - held)]
+            problems += ["%s does not have stops-missing.md read with stops.md" % who
+                         for who, t in (("the skill", skill_text), ("the loader", loader_text))
+                         if pair not in " ".join(t.split())]
+            return problems
+
+        got = stop_row_problems(stop_files, skill, loader)
+        check(not got and {"C″", "D", "E", "F", "G"} <= forms,
+              "k_stop_rows: each stop file holds every §4.4 row its paragraphs name (%s)" % "; ".join(got))
+        no_d = dict(stop_files, **{"stops.md": "\n".join(x for x in stop_files["stops.md"].split("\n")
+                                                         if not x.startswith("- **D — "))})
+        for label, variant in (("row D's bullet gone from stops.md", (no_d, skill, loader)),
+                               ("stops-missing.md read alone", ({"stops-missing.md": stop_files["stops-missing.md"]},
+                                                                skill, loader)),
+                               ("the skill's pairing gone", (stop_files, skill.replace(pair, ""), loader)),
+                               ("the loader's pairing gone", (stop_files, skill, loader.replace(pair, "")))):
+            check(stop_row_problems(*variant) != [], "k_stop_rows: a variant without its part fails (%s)" % label)
 
         # k_key_set_quotes: run-key-set.md quotes specs-repo-git word for word -- each of its quotations found,
         # whitespace-collapsed, in §3 up to §3.3, and each paragraph of §3.2 from *Run key set* to its end equal to one of

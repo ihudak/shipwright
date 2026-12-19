@@ -4761,28 +4761,33 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
           budget=DEFAULT_BUDGET, started=None, ended=()):
     """specs-repo-git §3's specs-preflight for the run of this session and <command>, on <specs> (SPECS_PATH as set,
     "" meaning unset), with the run key set <keys>. A call that is not a resume prints the Environment: line and §3.1's
-    notices (reads only), then saves a fresh record at stage fetch -- its first write -- takes the run's snapshot
+    notices (reads only), then saves a fresh record at stage fetch -- its first save -- takes the run's snapshot
     (_take_snapshot), save on a --rerun, and prunes -- having read, before that save, the open run this one is typed
     under, if any (rec["midrun"]), and parked this command's own record where it is an open run (replaced's parked:
-    true), save on a --rerun or on a resume that does not meet the record as a plain start does (below); a failure before that save raises, so the caller exits 2 with nothing done, and after it every outcome is returned, an exception as error and the pre.stopped line, after
-    _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
+    true), save on a --rerun or on a resume that does not meet the record as a plain start does (below). Every read
+    that decides what it writes is made before its first write, and the writes it makes before that save -- the
+    protection a question's answer ends (end_protection), the park, a restart's stop_protecting -- come immediately
+    before it, one after another: a failure before them raises, so the caller exits 2 with nothing done; a write among
+    them that the disk refuses raises too, those before it made, each a write the by-hand start takes as made
+    (specs-repo-git §3.5's *By hand*); and after that save every outcome is returned, an exception as error and the
+    pre.stopped line, after _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
     first start -- a plain start, or a --rerun or --resume that finds no record of its own, the skill's remake of a
     first start the harness stopped among them (L8) -- of a command outside ASK_EXEMPT, the open-run test runs over
     every record of the session but the run's own (open_runs_of) before anything is saved; where a run it finds is
     named by none of the stamps <ended> (--ended), the call does nothing, saves nothing and prints nothing, and returns
-    the question (_ask_start); where every one is named, it ends their protection (end_protection) and starts as a
-    plain start, typed mid-run under none of them, its replaced naming a record of this command it parked so (§3.5's
-    *A pipeline command asks first*). A --rerun that finds its record is never asked at its start; it asks before each
-    move of the checkout its stages make instead, after its first save (_before_move, §3.5's *A re-run asks before
-    it moves*), and its <ended> answer that question: at each move, where every run the test finds is named, their
-    protection is ended there and the move made; where one is not, the call ends with nothing moved, its record saved,
-    the question in its JSON's ask (_start_result). <ended> with a --resume given --started that finds its run's
-    record is a usage error: it is no first start and no --rerun, and is never asked. The
-    stages (START_STAGES) then run from the record's own, each saved on entering it and resumable from its start.
-    <resume> goes on with the saved stage only where state.resumable holds for this call's arguments; otherwise the
-    call runs fresh. A resume with no <started> or <rerun> uses <command>.json only where that record is marked
-    call_returned false with this call's arguments; any other, marked true or lacking the mark, it meets as a plain
-    start does. <rerun> opens on this command's record, keeping what _carry
+    the question (_ask_start); where every one is named, it ends their protection (end_protection), after every read and
+    immediately before its first save, and starts as a plain start, typed mid-run under none of them, its replaced
+    naming a record of this command it parked so (§3.5's *A pipeline command asks first*). A --rerun that finds its
+    record is never asked at its start; it asks before each move of the checkout its stages make instead, after its
+    first save (_before_move, §3.5's *A re-run asks before it moves*), and its <ended> answer that question: at each
+    move, where every run the test finds is named, their protection is ended there and the move made; where one is not,
+    the call ends with nothing moved, its record saved, the question in its JSON's ask (_start_result). <ended> with a
+    --resume given --started that finds its run's record is a usage error: it is no first start and no --rerun, and is
+    never asked. The stages (START_STAGES) then run from the record's own, each saved on entering it and resumable from
+    its start. <resume> goes on with the saved stage only where state.resumable holds for this call's arguments;
+    otherwise the call runs fresh. A resume with no <started> or <rerun> uses <command>.json only where that record is
+    marked call_returned false with this call's arguments; any other, marked true or lacking the mark, it meets as a
+    plain start does. <rerun> opens on this command's record, keeping what _carry
     keeps -- the open run its first start was typed under among them, tested again as end tests it (_midrun_stands),
     and dropped where it no longer stands; a re-run reads no other record for one, save where it finds no record of its
     own (dropped, or a session id changed since), when it reads them as a first start does, taking no snapshot as no
@@ -4856,19 +4861,21 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         # --rerun or a --resume that finds its run's record (L8) -- of a command outside ASK_EXEMPT, every record of
         # the session but the run's own that the open-run test passes on HEAD's branch, any command's, this one's
         # whatever its key set. One named by no --ended: nothing done, the question returned. All named: each one's
-        # protection ended (end_protection) -- this command's <command>.json parked, so <old> is gone from there --
-        # and the start goes on as a plain start, the midrun search below finding none of them
-        ended_main = None
+        # protection is to end (end_protection, <ending>) -- this command's <command>.json parked, so <old> is gone
+        # from there -- and the start goes on as a plain start, the midrun search and _restarts below passing over
+        # each of them; end_protection runs after every read, beside the park, immediately before the first save
+        ended_main, ending = None, []
         if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:
             found = open_runs_of(state, session, head, g["top"], now, own=None if plain else at)
             unnamed = [(full, o) for full, o in found if o.get("started") not in ended]
             if unnamed:
                 return _ask_start(lines, command, head, unnamed, args, None if budget == DEFAULT_BUDGET else budget,
                                   started, asked_rerun, asked_resume, ended)
-            end_protection(state, session, command, found, ended)
+            ending = found
             ended_main = next((o for full, o in found if full == main), None)
             if ended_main is not None and at == main:
                 old = None
+        ending_at = {full for full, _ in ending}
         rec = state.new(command, session=session, specs=specs, env_line=env, gate=g["state"], top=g["top"],
                         keys=list(keys), commit_key=commit_key, register_rebuild=register_rebuild, args=args,
                         stage="fetch")
@@ -4905,7 +4912,7 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
                 own_path = None if plain else at  # a plain start's run has no record yet: every one is another run's
                 mine = {full for full, _ in state.mine(session, command)}
                 found = [(full, o) for full, o in open_runs_of(state, session, head, g["top"], now, own=own_path)
-                         if full not in mine or _keys_differ(o, keys)]
+                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]
                 # every other command's before this one's where two started together, as 1.84.0 read them
                 found.sort(key=lambda pair: (str(pair[1].get("started") or ""), pair[0] in mine))
                 opened = found[0][1] if found else None
@@ -4914,10 +4921,11 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
                                      "branch": head, "keys": list(opened.get("keys") or [])}
             park = plain and old is not None and at == main and _open_run(old, head, g["top"], now)
             if plain:
-                restarts = _restarts(state, session, command, keys, head, g["top"], now)
+                restarts = [full for full in _restarts(state, session, command, keys, head, g["top"], now)
+                            if full not in ending_at]
         if at != main:  # the run --started names keeps its record apart from <command>.json, under a stamp of its own
             rec.update(parked=(old or {}).get("parked") is True, protects=(old or {}).get("protects") is not False)
-            apart, run["record_path"] = at, state.stamped(session, command, rec["started"])
+            apart = at  # its stamp of its own is taken beside the writes below, once end_protection has parked
         run["rec"], run["print"] = rec, [env] + list(g["lines"])
     # Every next this call returns names the record by its own started, named by this call or not (_resume_next)
     run["started"] = run["rec"]["started"]
@@ -4932,11 +4940,15 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     if started is None and not rerun:
         run["rec"]["call_returned"] = False
     if fresh:
+        # the writes, each read that decides them made above: the question's answer, then the park, then a restart's
+        end_protection(state, session, command, ending, ended)
+        if apart is not None:
+            run["record_path"] = state.stamped(session, command, run["rec"]["started"])
         if park and state.park(session, command, protects=_keys_differ(old, keys)):  # immediately before the first save
             replaced["parked"] = True
         for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
             state.stop_protecting(full)
-        state.save(session, command, run["rec"], at=run["record_path"])  # the first write: exit 2 only before it
+        state.save(session, command, run["rec"], at=run["record_path"])  # the first save, the writes just before it
         if apart and old is not None and apart != run["record_path"]:
             state.remove(session, command, at=apart)
     nxt = error = asked = None

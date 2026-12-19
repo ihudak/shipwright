@@ -552,8 +552,10 @@ def _repair(ctx):
     session but the run's own, whichever started first -- the moving question (kind moving, <the move> rom.repair.move,
     its answer call this call with cumulative --ended) returned where a run it finds is named by none of the call's
     --ended stamps, row C's JSON around it, print empty, nothing moved or written; where every one is, their protection
-    ended there, the call's first write, after which it exits 2 only where a signal ends it. Then a copy D15 read stops
-    it on row C, moving nothing (repair failed), the copy's commit opening the Fix: (_stop); else gate_repaired records
+    ended there, the call's first write, after which it exits 2 only where a signal ends it -- save that a call carrying
+    no --ended makes no open-run test where D15's read found a copy, so it asks nothing for a move it will not make.
+    Then a copy D15 read stops it on row C, moving nothing (repair failed), the copy's commit opening the Fix: -- or,
+    under a run still open on HEAD's branch, the mid-run form, naming nothing (_stop); else gate_repaired records
     the path (_mark), the moves run (_moves), and: a switch refused, or skipped by a second unpreserved, or a pull its
     cap ended or that failed with the local <default> holding no commit <default-ref> lacks, row C's stop with no
     re-test, its finding rom.finding.c.refused or .pull naming git's line, the copies §2.2 names first where git refused
@@ -574,7 +576,10 @@ def _repair(ctx):
             "call": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started,
                                          ctx.own_branch, stamps, "--repair"),
             "timeout_ms": GATE_TIMEOUT_MS}
-    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]
+    # D15's copy stops the repair before any move, so a call carrying no answer asks nothing where one stands; an
+    # answer call (--ended) honours its answer first, the protection it named ended before that stop
+    held = not ctx.ended and _hidden(ctx) is not None
+    ask = None if held else others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]
     if ask is not None:
         return done("C", finding, [ctx.path], shown=[], ask=ask)
     if _hidden(ctx) is not None:  # D15: the switch and the pull would overwrite it without a word
@@ -952,15 +957,24 @@ def _form_g(ctx, unread=False):
     return [_cmd(ctx, "rom.stop.g.push")]
 
 
+def _shallow(ctx, root):
+    """Whether the clone whose top level is <root> is shallow -- rev-parse --is-shallow-repository printing true --
+    the one clone in which No fork point's deepening (rom.stop.bprime.deepen) can reach the fork point: git refuses
+    fetch --unshallow on a complete clone, whose branch and <default> share no history at any depth."""
+    r = ctx.sb.git(root, "rev-parse", "--is-shallow-repository", check=False)
+    return r.returncode == 0 and ctx.sb.text(r) == "true"
+
+
 def _form_bprime(ctx, finding):
     """§4.4's B′: *Row B′'s remedy* in the form the run's state selects -- misrooted, lift or plain -- its text after
     `<finding> — ` one line, the commands it quotes in remedy; before it, on a form that names a merge, the deepening on
-    No fork point (<finding> no-base) and, on the last finding where <path> holds an uncommitted copy, that copy's
-    commit; after it, on the last finding, the line on a merge that stops on <path> itself."""
+    No fork point (<finding> no-base) where the clone is shallow (_shallow) and, on the last finding where <path> holds
+    an uncommitted copy, that copy's commit; after it, on the last finding, the line on a merge that stops on <path>
+    itself."""
     if _misrooted_of(ctx) is not None:
         return [_say(ctx, "rom.stop.bprime.misrooted")]
     fix = []
-    if finding == "no-base":
+    if finding == "no-base" and _shallow(ctx, ctx.root):
         fix.append(_cmd(ctx, "rom.stop.bprime.deepen"))
     if finding == "last" and _dirty(ctx):
         fix += [_say(ctx, "rom.stop.bprime.keep"), _cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.bprime.commit")]
@@ -1188,7 +1202,7 @@ def _bc_stop(ctx, root, changed, left):
     where another run of the session is open on HEAD's branch (_others_open, a read); else misrooted; else the form
     naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain, opened, where an ignored copy stands at a
     path of <changed> (ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's by the deepening
-    (bc.deepen)."""
+    (bc.deepen) where the clone is shallow (_shallow)."""
     host, lines = ctx.host, ctx.lines
     no_base = changed is None
     root_shown = lines.Shown(lines.shown_path(root))
@@ -1232,7 +1246,7 @@ def _bc_stop(ctx, root, changed, left):
         else:
             opening, body, cmds = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the), [sw.text]
     words, first = _bc_warn(ctx, changed or [])
-    if no_base and builds:
+    if no_base and builds and _shallow(ctx, ctx.root):
         deepen = _render(ctx, "rom.stop.bprime.deepen")
         words, first = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)}), [deepen]
     return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds, finding
@@ -1656,9 +1670,12 @@ def _loc_move(ctx, here, shown):
     """The print of a where: default line (addressing §3's *Its lines* and *A line by the run's state*). <here>: the
     local <default> holds the folder -- loc.default.here; else <default-ref> does, and the line is chosen by how the
     local <default> stands to it (_loc_ancestor, each way): behind it, or no local <default>, loc.default with HEAD on
-    <default> and loc.default.switch with it off; ahead of it, loc.default.removed, which names no command; neither,
-    loc.default.merge. A line that names a move is held as phase-handoff §4.4 holds one: its first sentence and one
-    mid-run line per run open on HEAD's branch, or loc.misrooted, in place of its second, naming nothing to run; else,
+    <default> and loc.default.switch with it off; ahead of it, loc.default.removed, which names no command but a change
+    to that <default>; neither, loc.default.merge. Where another run of the session is open on HEAD's branch, every one
+    of these lines is held as phase-handoff §4.4 holds a move -- the removal's, its first sentence
+    loc.default.removed.found, and the line where the ancestry read fails among them, those reads made before the
+    open-run test: its first sentence and one mid-run line per run, naming nothing to run. Else a line that names a
+    move takes loc.misrooted in place of its second sentence under misrooted; else,
     above it, the read-only line on a read-only mount, an ignored copy's line (rom.ignored) for each copy an ignore rule
     hides at a path the switch or the pull writes -- the paths git diff --name-only gives between HEAD and each ref it
     moves onto, every path of that ref where HEAD names no commit -- or loc.ignored.unread where those reads fail, and,
@@ -1670,21 +1687,25 @@ def _loc_move(ctx, here, shown):
     local = "refs/heads/" + ctx.default
     has_local = sb.rev(root, local) is not None
     on = ctx.head is not None and ctx.head == ctx.default
-    tid = "loc.default.here"
+    tid, behind, ahead, unread = "loc.default.here", False, False, None
     if not here:
         try:
             behind = not has_local or _loc_ancestor(ctx, local, ctx.ref)
             ahead = has_local and not behind and _loc_ancestor(ctx, ctx.ref, local)
         except _Unread as e:
-            return [_render(ctx, found, v) + " " + _render(ctx, "loc.move.unread", {"<git's first line>": str(e)})]
-        if ahead:
-            return [_render(ctx, "loc.default.removed", v)]
-        tid = ("loc.default" if on else "loc.default.switch") if behind else "loc.default.merge"
+            unread = str(e)
     runs = _loc_runs(ctx)
-    if runs:
-        return [" ".join([_render(ctx, found, v)] + [_say(ctx, "rom.midrun", {
+    if runs:  # each line here moves or changes the checkout's <default>: held, the removal's and unread's too
+        first = "loc.default.removed.found" if ahead else found
+        return [" ".join([_render(ctx, first, v)] + [_say(ctx, "rom.midrun", {
             "<command>": rec.get("command"), "<branch>": ctx.head,
             "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}).text for _, rec in runs])]
+    if unread is not None:
+        return [_render(ctx, found, v) + " " + _render(ctx, "loc.move.unread", {"<git's first line>": unread})]
+    if ahead:
+        return [_render(ctx, "loc.default.removed", v)]
+    if not here:
+        tid = ("loc.default" if on else "loc.default.switch") if behind else "loc.default.merge"
     if ctx.misrooted is not None:
         return [_render(ctx, found, v) + " " + lines.PH_T["loc.misrooted"]]
     sw = None if on else _switch(ctx)

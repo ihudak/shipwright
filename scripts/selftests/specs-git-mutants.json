@@ -1755,8 +1755,8 @@
     "id": "rom_repair_rr_other_open_after",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]",
-    "new": "    ask = others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0] if (ctx.rec or {}).get(\"midrun\") else None",
+    "old": "    ask = None if held else others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]",
+    "new": "    ask = None if held else others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0] if (ctx.rec or {}).get(\"midrun\") else None",
     "fails": "rr_other_open_after:"
   },
   {
@@ -1934,5 +1934,85 @@
     "old": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding",
     "new": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding + \" — \" + body",
     "fails": "bc_behind_builds_name:"
+  },
+  {
+    "id": "ask_end_protection_late",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            ending = found",
+    "new": "            ending = found if end_protection(state, session, command, found, ended) is None else found",
+    "fails": "ask_end_after_reads: a read failing after the question's test ends no run's protection"
+  },
+  {
+    "id": "ask_midrun_ending_kept",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                         if full not in ending_at and (full not in mine or _keys_differ(o, keys))]",
+    "new": "                         if (full not in mine or _keys_differ(o, keys))]",
+    "fails": "ask_finished:"
+  },
+  {
+    "id": "locate_runs_after_ancestry",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    runs = _loc_runs(ctx)",
+    "new": "    runs = [] if ahead or unread is not None else _loc_runs(ctx)",
+    "fails": "loc_default_removed_midrun:"
+  },
+  {
+    "id": "locate_unread_midrun",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    runs = _loc_runs(ctx)",
+    "new": "    runs = [] if unread is not None else _loc_runs(ctx)",
+    "fails": "loc_move_unread_midrun:"
+  },
+  {
+    "id": "locate_removed_found",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        first = \"loc.default.removed.found\" if ahead else found",
+    "new": "        first = found",
+    "fails": "loc_default_removed_midrun:"
+  },
+  {
+    "id": "rom_stop_deepen_complete",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if finding == \"no-base\" and _shallow(ctx, ctx.root):",
+    "new": "    if finding == \"no-base\":",
+    "fails": "rom_stop_bprime_no_fork_point_complete:"
+  },
+  {
+    "id": "rom_stop_shallow_never",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return r.returncode == 0 and ctx.sb.text(r) == \"true\"",
+    "new": "    return False",
+    "fails": "rom_stop_bprime_no_fork_point:"
+  },
+  {
+    "id": "bcheck_deepen_complete",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if no_base and builds and _shallow(ctx, ctx.root):",
+    "new": "    if no_base and builds:",
+    "fails": "bc_behind_no_fork_point_complete:"
+  },
+  {
+    "id": "rr_ignored_asks_first",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    held = not ctx.ended and _hidden(ctx) is not None",
+    "new": "    held = False",
+    "fails": "rr_ignored_open:"
+  },
+  {
+    "id": "rr_ignored_answer_dropped",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    held = not ctx.ended and _hidden(ctx) is not None",
+    "new": "    held = _hidden(ctx) is not None",
+    "fails": "rr_ignored_answer:"
   }
 ]
