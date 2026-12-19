@@ -89,7 +89,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" br
 - `--misrooted-stdin` — as above.
 - `--switch <branch>` and `--ended <stamp>` — never yours to add: §6.2's question's first option, `ask.on["1"].run`, carries `--switch`, and a moving question's answer call carries `--ended`.
 
-Its JSON: where `stopped` is true, the run ends before its work, as your command's *Ending early* ends a `branch-check` stop, save where your command's text reads the stop without stopping (§6.3), which then prints no stop line of it (*What a call returns*); `finding`, each stop's text, a line for each root that stops; `switched`, the branch §6.2's switch moved HEAD to, or null; and `remedy` and `rerun`, as for `require-on-main`.
+Its JSON: where `stopped` is true, the run ends before its work, as your command's *Ending early* ends a `branch-check` stop, save where your command's text reads the stop without stopping (§6.3), which then prints no stop line of it (*What a call returns*); `finding`, each stop's text, a line for each root that stops; `state`, the finding of each stop §6.1 made, alone, with no remedy and no re-run clause, a line for each root that stops, which a site reading the stop without stopping records in place of `finding` where its text says so; `switched`, the branch §6.2's switch moved HEAD to, or null; and `remedy` and `rerun`, as for `require-on-main`.
 
 ### `locate`
 

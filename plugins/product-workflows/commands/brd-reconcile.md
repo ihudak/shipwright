@@ -121,7 +121,7 @@ record, and the parent's defect log waits (below).** They are:
 | *The propagation sweep* | sweep dispositions into a **dependent BRD's** `decisions.md` — a sibling slice's among them, where a record there is applied from one of this run's |
 | *The stale cross-reference sweep* | `updated` corrections into any artifact under the parent, including a **sibling slice's** |
 
-**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), never printed while the run goes on, since its line can name a switch of this run's own checkout, and recorded — in the reconciliation record and the final report, as a stopping row's state is — by its state alone, never by its `finding`, which names that remedy and the re-run clause: `branch-check stopped on <root>: the default branch changed files there after the branch this run stands on was cut, or this clone cannot tell whether it did`, `<root>` the root that check read. Before writing into an artifact that belongs to a BRD other than
+**The rule, once, for the three that record.** Where that artifact's BRD lies under a root folder other than this run's — a dependent BRD's — first execute `branch-check` (`Skill(skill: "workflows-core:reference", args: "phase-handoff branch-check")`, §6) on that BRD's folder, once for each such root, with no `prefix`; a stop it makes is a stopping row here (§6.3), never printed while the run goes on, since its line can name a switch of this run's own checkout, and recorded — in the reconciliation record and the final report, as a stopping row's state is — by its state alone, never by its `finding`, which names that remedy and the re-run clause: `branch-check stopped: <state>`, `<state>` the call's `state` — or, the check run by hand, its finding as the check words it — which names the branch this run stands on and the paths under that root the default branch changed after it was cut, or says this clone cannot tell whether it did. Before writing into an artifact that belongs to a BRD other than
 the one this run was given, execute `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) against that artifact, putting no repair offer on row C there: its switch and pull would move this run's own checkout under the writes the run has made. Any **stopping** row → **record, never write**: the intended change, the
 artifact, and the concrete branch/PR state the gate reported all go into the reconciliation record
 and the final report, and the file is left exactly as it was. Row F (`absent` — the artifact is on no branch this plugin hands off at all) is treated the same way and for the same reason: an artifact nobody has handed off is an
@@ -4293,7 +4293,7 @@ changed, why, which ids, and what still needs a human:
   `superseded` or `withdrawn` where this run's change would have moved the position had it still
   stood, with the same three; every dependent recorded-not-written, with a re-run of
   `/product-workflows:brd-reconcile <BRD-KEY> @<review-file>` on this same review as the fix — `--contract @<the contract-answer record>` after a contract-mode pass — once
-  that dependent's register is on the default branch; every file a pass this run adopts wrote into
+  that dependent's register is on the default branch — or, for one the cross-BRD write guard's branch check stopped on, once the branch the re-run starts on holds what the default branch changed under that dependent's root: the default branch merged into it, the clone deepened first with `git -C "<SPECS_PATH>" fetch --unshallow origin` where it could not tell, or the re-run started from the default branch once this run's pull request is merged; every file a pass this run adopts wrote into
   whose working copy differs from HEAD's and which *Handoff* does not declare
   — a dependent BRD's `decisions.md` that one of its `- **Swept:**` lines reading `written` names, or
   in which *The propagation sweep* found its write with no line, an artifact that one of its
@@ -4788,7 +4788,7 @@ says so; a `[CD#n]` the
 will-change rule held open stays `open` until its prerequisite ships, a `--rebaseline` grounding
 pass supersedes the findings it rests on with successors no longer `will-change`, and a later
 interview round puts its question against them; and a dependent BRD recorded-not-written stays unswept until its own register is on the
-default branch.
+default branch — or, where the cross-BRD write guard's branch check stopped on it, until the branch a re-run starts on holds what the default branch changed under that dependent's root.
 
 ### Context hygiene
 

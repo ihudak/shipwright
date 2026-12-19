@@ -1918,5 +1918,21 @@
     "old": "    if getattr(ctx, \"switched\", False) and out.get(\"stopped\"):",
     "new": "    if False:",
     "fails": "rr_failed_pull:"
+  },
+  {
+    "id": "bcheck_bc_state",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                   state=\"\\n\".join(found for _, _, found in stops) or None, switched=switched,",
+    "new": "                   state=None, switched=switched,",
+    "fails": "bc_behind_builds_name:"
+  },
+  {
+    "id": "bcheck_bc_state_remedy",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding",
+    "new": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding + \" — \" + body",
+    "fails": "bc_behind_builds_name:"
   }
 ]

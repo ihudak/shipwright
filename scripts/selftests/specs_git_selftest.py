@@ -17692,7 +17692,8 @@ def selftest(groups=None):
         HOSTILE = "it's $(touch pwned) `touch pwned2` \"q\" x.md"
         GLOB = "it's $(touch pwned) `touch pwned2` \"q\" [ab]?*.md"
         SIBLING = "it's $(touch pwned) `touch pwned2` \"q\" az1.md"  # what GLOB matches, read as a pattern
-        FIELDS_OUT = {"stopped", "finding", "switched", "remedy", "rerun", "print", "ask"}
+        FIELDS_OUT = {"stopped", "finding", "state", "switched", "remedy", "rerun", "print", "ask"}
+        STATES = {}  # each §6.1 stop text stop() builds -> its finding alone, the state §6.3 has the JSON hold apart
         root_user = os.geteuid() == 0  # root writes a 0555 directory: no mount can be shown read-only here
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
             srg = fh.read()
@@ -17784,12 +17785,15 @@ def selftest(groups=None):
 
         def bc_ok(got, texts, remedy, v, lead=(), switched=None, rerun=True):
             """(ok, why): a branch-check JSON that stopped with the stops <texts> (each ending with the re-run clause
-            where <rerun>), printed under <lead>, remedy <remedy>, no ask."""
+            where <rerun>), printed under <lead>, remedy <remedy>, no ask; its state each §6.1 stop's finding alone, a
+            line for each, and null where <texts> holds none -- a stop §6.2's switch makes."""
             clause = ren("rom.stop.rerun", v)
             want = list(lead) + [lines.fill(PT.get("bc.stop", "<the stop>"), {"<the stop>": lines.AsIs(t)})
                                  for t in texts]
+            state = "\n".join(STATES[t] for t in texts if t in STATES) or None
             ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
                   and got.get("stopped") is True and got.get("finding") == "\n".join(texts)
+                  and got.get("state") == state
                   and got.get("print") == want and got.get("remedy") == remedy and got.get("ask") is None
                   and got.get("rerun") == (clause if rerun else None) and got.get("switched") == switched)
             if ok:
@@ -17797,16 +17801,20 @@ def selftest(groups=None):
             gp = got.get("print") or []
             k = next((i for i in range(max(len(want), len(gp))) if i >= len(want) or i >= len(gp) or want[i] != gp[i]),
                      None)
-            return False, "first print line apart %r: got %r, want %r; remedy %r, want %r; rerun %r; err %r" % (
+            return False, ("first print line apart %r: got %r, want %r; remedy %r, want %r; rerun %r; state %r, want "
+                           "%r; err %r") % (
                 k, gp[k] if k is not None and k < len(gp) else None, want[k] if k is not None and k < len(want) else None,
-                got.get("remedy"), remedy, got.get("rerun"), got.get("_err", "")[-300:])
+                got.get("remedy"), remedy, got.get("rerun"), got.get("state"), state, got.get("_err", "")[-300:])
 
         def stop(v, f, words):
-            return f + " — " + words + " " + ren("rom.stop.rerun", v)
+            text = f + " — " + words + " " + ren("rom.stop.rerun", v)
+            STATES[text] = f
+            return text
 
         def passed(got, lead=(), switched=None):
             return (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
-                    and got.get("stopped") is False and got.get("finding") is None and got.get("print") == list(lead)
+                    and got.get("stopped") is False and got.get("finding") is None and got.get("state") is None
+                    and got.get("print") == list(lead)
                     and got.get("remedy") == [] and got.get("rerun") is None and got.get("ask") is None
                     and got.get("switched") == switched)
 
@@ -24273,8 +24281,10 @@ def selftest(groups=None):
         # stop on a package its review's handoff switched out of the folder lands it from the branch noted before that
         # handoff, and whose stop prints that handoff's line last, as its *Not done* says); §3.4's row says so; the
         # skill names which branch-check forms move the checkout; the cross-BRD write guard puts no repair offer on row
-        # C and records a branch-check stop by its state alone, never by its finding. PH words each rule first; the
-        # skill's *What a call returns* and /brd-reconcile's sites keep them
+        # C and records a branch-check stop by its state alone -- the JSON's state, §6.1's finding: the branch, and the
+        # paths or that the clone cannot tell -- never by its finding, and Phases 12 and 14 name what clears such a
+        # dependent, the branch a re-run starts on holding what the default branch changed there. PH words each rule
+        # first; the skill's *What a call returns* and its branch-check JSON note, and /brd-reconcile's sites keep them
         NONSTOP_PH = "**None of the six prints the frame of a return it goes on past.**"
         NONSTOP_PH_RULE = "it prints every other line of the call's `print`"
         BYHAND_PH = ("where its repair's switch moved HEAD off another branch it prints the line §4.4 gives a `--repair` "
@@ -24293,7 +24303,9 @@ def selftest(groups=None):
         OWN_PH = "**Nor is a stop a caller makes on a stopping row after it has written a file of its own in the run**"
         HEADING_PH = "is false, and that alone keeps the frame unprinted"
         BC_PH = "**Neither prints the stop it goes on past.**"
-        RECORD_PH = "The guard records the stop by its state alone, in its own words"
+        RECORD_PH = ("The guard records the stop by its state alone — `branch-check stopped: <state>`, `<state>` the "
+                     "call's `state`")
+        STATE_PH = "state: <the finding of each stop §6.1 made, alone, or null>"
         NONSTOP_SKILL = ("save a stop your command's text goes on past, at a site that reads a stop without stopping: a "
                          "`require-on-main` stop at one of `workflows-core:phase-handoff` §3.7's six, or a `branch-check` "
                          "stop at one of its §6.3's two; and a `require-on-main` stop your command's text makes in its "
@@ -24322,6 +24334,14 @@ def selftest(groups=None):
         INGEST_CMD = "**A stop in this phase is its own, never a frame the gate printed.**"
         GUARD_CMD = "putting no repair offer on row C there"
         RECORD_CMD = "by its state alone, never by its `finding`"
+        STATE_CMD = "`branch-check stopped: <state>`, `<state>` the call's `state`"
+        CLEARS_CMD = ("or, for one the cross-BRD write guard's branch check stopped on, once the branch the re-run starts "
+                      "on holds what the default branch changed under that dependent's root")
+        CLEARS14_CMD = ("or, where the cross-BRD write guard's branch check stopped on it, until the branch a re-run "
+                        "starts on holds what the default branch changed under that dependent's root")
+        STATE_SKILL = ("`state`, the finding of each stop §6.1 made, alone, with no remedy and no re-run clause, a line "
+                       "for each root that stops, which a site reading the stop without stopping records in place of "
+                       "`finding`")
         ph = read("references", "phase-handoff.md")
         reconcile = read("..", "product-workflows", "commands", "brd-reconcile.md")
 
@@ -24359,6 +24379,8 @@ def selftest(groups=None):
             if not (0 <= lead < s63.find(BC_PH) < s63.find(RECORD_PH)):
                 problems.append("phase-handoff §6.3 has its two sites print, or the guard record, the stop line they "
                                 "go on past")
+            if not 0 <= s63.find(STATE_PH) < lead:
+                problems.append("phase-handoff §6.3's JSON holds no state apart from the stop's remedy")
             sections = {s.split("\n", 1)[0]: s for s in skill_text.split("\n## ")}
             usage = next((p for p in sections.get("Gates", "").split("\n\n") if p.startswith("**What a call returns.**")), "")
             if NONSTOP_SKILL not in usage:
@@ -24368,6 +24390,8 @@ def selftest(groups=None):
                 problems.append("the skill never prints a withheld stop where the run stops on it later in its phase")
             elif REGATE_SKILL not in usage[usage.find(LATER_SKILL):]:
                 problems.append("the skill prints a withheld stop after a repair has moved the checkout")
+            if STATE_SKILL not in sections.get("Gates", ""):
+                problems.append("the skill names no state for a branch-check stop a site records")
             if FORMS_SKILL not in usage:
                 problems.append("the skill misstates which forms of a branch-check stop move the run's own checkout")
             if LATER_CMD not in cmd_text:
@@ -24396,6 +24420,12 @@ def selftest(groups=None):
                                 "review*")
             if RECORD_CMD not in cmd_text:
                 problems.append("brd-reconcile.md's cross-BRD write guard records a branch-check stop by its finding")
+            elif STATE_CMD not in cmd_text[cmd_text.find(RECORD_CMD):cmd_text.find("## The passes a re-run adopts")]:
+                problems.append("brd-reconcile.md's cross-BRD write guard records no branch, case or paths of a "
+                                "branch-check stop")
+            if CLEARS_CMD not in cmd_text or CLEARS14_CMD not in cmd_text:
+                problems.append("brd-reconcile.md names a fix that does not clear a dependent its branch check "
+                                "stopped on")
             return problems
 
         got = nonstop_problems(skill, ph, reconcile)
@@ -24438,6 +24468,9 @@ def selftest(groups=None):
                 ("branch-check prints it", skill, ph.replace(BC_PH, "**Both print it.**"), reconcile, "§6.3"),
                 ("the guard records the finding", skill, ph.replace(RECORD_PH, "The guard records the finding"),
                  reconcile, "§6.3"),
+                ("no state in 6.3", skill, ph.replace(STATE_PH, "finding: <again>"), reconcile, "holds no state"),
+                ("the skill names no state", skill.replace(STATE_SKILL, "nothing more"), ph, reconcile,
+                 "names no state"),
                 ("Phase 0 prints nothing", skill, ph, reconcile.replace(LATER_CMD, "and nothing more"),
                  "Phase 0 stops on a withheld return"),
                 ("Phase 0 prints after a move", skill, ph, reconcile.replace(REGATE_CMD, "whatever the walk did"),
@@ -24464,7 +24497,13 @@ def selftest(groups=None):
                 ("Ingest offers it", skill, ph, reconcile.replace(GUARD_CMD, "as any caller does", 1),
                  "offers row C's repair"),
                 ("the guard's text records the finding", skill, ph, reconcile.replace(RECORD_CMD, "by its finding"),
-                 "records a branch-check stop by its finding")):
+                 "records a branch-check stop by its finding"),
+                ("the guard records no state", skill, ph,
+                 reconcile.replace(STATE_CMD, "`branch-check stopped on <root>`"), "records no branch"),
+                ("Phase 12 waits on the register", skill, ph, reconcile.replace(CLEARS_CMD, "or for any other"),
+                 "does not clear"),
+                ("Phase 14 waits on the register", skill, ph, reconcile.replace(CLEARS14_CMD, "or for any other"),
+                 "does not clear")):
             got = nonstop_problems(sk_, ph_, cmd_)
             check(skill.count(NONSTOP_SKILL) == 1 and ph.count(NONSTOP_PH) == 1 and reconcile.count(INGEST_CMD) == 1
                   and any(want in p for p in got),

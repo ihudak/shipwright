@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 28,861 (the output is printed, not read) |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 29,085 (the output is printed, not read) |
 | `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 13,836 |
 | `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
-| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 53,690 |
+| `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,113 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
 | `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 232,797 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 396,856 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 397,279 |
 
 ### 9.5 What serves them
 

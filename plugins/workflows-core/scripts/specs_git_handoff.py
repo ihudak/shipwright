@@ -1085,8 +1085,9 @@ LS_REMOTE_CAP = 30  # seconds: §2.2 rule 1's ls-remote, capped as an ls-remote 
 
 
 def _bc_out(**kw):
-    """branch-check's JSON: §6.3's three fields and, where the script runs it, print, ask, remedy and rerun."""
-    out = {"stopped": False, "finding": None, "switched": None, "remedy": [], "rerun": None, "print": [], "ask": None}
+    """branch-check's JSON: §6.3's four fields and, where the script runs it, print, ask, remedy and rerun."""
+    out = {"stopped": False, "finding": None, "state": None, "switched": None, "remedy": [], "rerun": None,
+           "print": [], "ask": None}
     out.update(kw)
     return out
 
@@ -1182,7 +1183,8 @@ def _bc_builds(ctx, root, no_base=False):
 
 def _bc_stop(ctx, root, changed, left):
     """§6.1's stop for <root>, its paths <changed> and, of them, <left> outside the session files -- both None on *No
-    fork point*: (its words, from the finding to the form's last word, and the commands it names) -- the mid-run form
+    fork point*: (its words, from the finding to the form's last word, the commands it names, and the finding alone,
+    which §6.3's state holds) -- the mid-run form
     where another run of the session is open on HEAD's branch (_others_open, a read); else misrooted; else the form
     naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain, opened, where an ignored copy stands at a
     path of <changed> (ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's by the deepening
@@ -1203,9 +1205,10 @@ def _bc_stop(ctx, root, changed, left):
         tid = "bc.midrun.merge" if builds else "bc.midrun.switch"
         return finding + " — " + " ".join(lines.fill(tid, {
             "<command>": rec.get("command"), "<branch>": ctx.head,
-            "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs), []
+            "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs), [], finding
     if _misrooted_of(ctx) is not None:
-        return finding + " — " + _render(ctx, "rom.stop.bprime.misrooted" if builds else "bc.nobuild.misrooted"), []
+        return (finding + " — " + _render(ctx, "rom.stop.bprime.misrooted" if builds else "bc.nobuild.misrooted"), [],
+                finding)
     lift = None if ctx.read_only else _lift(ctx)
     if builds:
         opening = _render(ctx, "rom.stop.read-only") + " " if ctx.read_only else ""
@@ -1232,7 +1235,7 @@ def _bc_stop(ctx, root, changed, left):
     if no_base and builds:
         deepen = _render(ctx, "rom.stop.bprime.deepen")
         words, first = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)}), [deepen]
-    return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds
+    return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds, finding
 
 
 def _bc_warn(ctx, paths):
@@ -1249,7 +1252,7 @@ def _bc_warn(ctx, paths):
 
 def _bc_behind(ctx):
     """§6.1 on HEAD's branch, once for each root in the order the folders were given: [(the stop's words, its
-    commands)] for each root behind <default-ref>, or where merge-base HEAD <default-ref> finds no fork point (*No fork
+    commands, its finding)] for each root behind <default-ref>, or where merge-base HEAD <default-ref> finds no fork point (*No fork
     point*, which cannot be told) -- none where HEAD is no plugin branch, and none for a root where no path is left once
     the session files are taken out."""
     host, sb = ctx.host, ctx.sb
@@ -1274,11 +1277,13 @@ def _bc_behind(ctx):
 
 def _bc_result(ctx, stops, lead=(), switched=None):
     """The JSON for §6.1's <stops> (_bc_behind), printed under the lines <lead>: each stop's words and the re-run
-    clause, after bc.stop's lead, one line per root."""
+    clause, after bc.stop's lead, one line per root; and state, each stop's finding alone, one line per root -- no
+    remedy and no re-run clause, so a caller that goes on past the stop can record what it found (§6.3)."""
     rerun = _render(ctx, "rom.stop.rerun")
-    texts = [words + " " + rerun for words, _ in stops]
-    return _bc_out(stopped=bool(stops), finding="\n".join(texts) or None, switched=switched,
-                   remedy=[c for _, cmds in stops for c in cmds], rerun=rerun if stops else None,
+    texts = [words + " " + rerun for words, _, _ in stops]
+    return _bc_out(stopped=bool(stops), finding="\n".join(texts) or None,
+                   state="\n".join(found for _, _, found in stops) or None, switched=switched,
+                   remedy=[c for _, cmds, _ in stops for c in cmds], rerun=rerun if stops else None,
                    print=list(lead) + [ctx.lines.fill("bc.stop", {"<the stop>": ctx.lines.AsIs(t)}) for t in texts])
 
 

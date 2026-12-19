@@ -755,7 +755,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   target first — offering no switch of the specs checkout, which holds this run's own writes by then, save at the parent's defect log, which is gated before anything is written and settled before any answer is confirmed (above) — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
   checks, once per such folder, that the branch the specs checkout stands on is not one the default
   branch has moved past there, and that check stopping counts as the gate stopping. Either one stopping — including on the artifact being on no branch the commands cut — or the target already holding uncommitted changes when the run first comes to write into it, none of them the run's own, means **record,
-  never write**, naming the intended change and the branch/PR state — save the parent's defect log,
+  never write**, naming the intended change and the branch/PR state — for that check, the branch the specs checkout stands on and the paths under that folder the default branch changed since it was cut, or that the clone cannot tell, and never a command to move the checkout while the run goes on — save the parent's defect log,
   which the run settles before confirming any answer and waits on rather than record (above).
   Recording never stops the run: letting
   a dependent's open pull request block the prerequisite's own customer loop would let any downstream
@@ -1020,7 +1020,7 @@ is named as waiting behind the re-package, since `/brd-interview` puts its quest
 it opens — [`/brd-package`](brd-package.md) where questions remain for
 the customer, [`/prd-ground --rebaseline`](prd-ground.md) where the review challenged a code claim,
 and a second `/brd-reconcile` pass on this same review once a dependent recorded-not-written has its
-own register on the default branch.
+own register on the default branch — or, where the check of the branch the specs checkout stood on stopped on that dependent's folder, once the branch the second pass starts on holds what the default branch changed there: the default branch merged into it, or that pass started from the default branch once this run's pull request is merged.
 
 **Advancing and re-entering are two lists, and a run gets exactly one of them.** Phase 14 decides
 whether the slice can advance from what the run left behind — any reopened decision, any `[C]` still held for the
