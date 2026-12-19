@@ -6,7 +6,7 @@ The runnable version of everything here lives in the plugin's own coverage-model
 
 ## Surfaces: what the audit counts
 
-A **surface** is a thing in the product that documentation can be about, found by scanning the code — or, for two of the seven kinds, `decision` and `release`, by reading the committed documents in the specs tree. Each kind is derived from a different place:
+A **surface** is a thing in the product that documentation can be about, found by scanning the code — or, for two of the seven kinds, `decision` and `release`, by reading the documents on the specs repository's default branch. Each kind is derived from a different place:
 
 | Surface kind | Found as | What it earns |
 |---|---|---|
@@ -15,8 +15,8 @@ A **surface** is a thing in the product that documentation can be about, found b
 | `concept` | Domain models, the vocabulary the code itself uses, state machines | An explanation page |
 | `reference` | API endpoints, configuration keys, jobs, data schemas, the CLI | A reference page |
 | `service` | Deployables, containers, external integrations | An engineering architecture page |
-| `decision` | Architecture decision records already in the specs repo | An engineering decision record |
-| `release` | Release-notes drafts under the specs tree, grouped by version | A "What's new" page per release version, a public one under its major's hub page, plus its maintenance page |
+| `decision` | Architecture decision records already on the specs repo's default branch | An engineering decision record |
+| `release` | Release-notes drafts on the specs repo's default branch, grouped by version — a heading outside the release-version class, such as `Release 2.4`, counted and given no surface | A "What's new" page per release version, a public one under its major's hub page, plus its maintenance page |
 
 **Roles are a dimension, not an extra.** "What can somebody in this role actually do?" is the question user documentation exists to answer, which is why a walkthrough is always written for a role rather than for a generic user.
 

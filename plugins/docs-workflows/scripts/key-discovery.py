@@ -59,21 +59,72 @@ outside the same documentation set -- a renamed file as its old path and its new
 --docs-named and --exclude as scan does, and [] where "docs" is null or its "rule" is "left-out"
 or "whole".
 
+It decodes every argument as UTF-8 whatever the locale (ARGV-LOCALE). Python before 3.15 decodes
+its arguments by the locale's codec unless its UTF-8 mode is on, and its callers run it without
+-X utf8. So where UTF-8 mode is off and the file system encoding is not UTF-8 -- a locale that is
+neither UTF-8 nor C or POSIX -- it starts itself again in UTF-8 mode, under -X utf8, first thing,
+before the rest of the script runs, keeping every flag it ran with and handing on each argument as
+the bytes it came in (_utf8_restart_argv); the new process compiles the script again, since Python
+compiles a script whole before it runs a line of it. Under a UTF-8 locale it does not start again:
+its arguments are decoded as UTF-8 already, UTF-8 mode on or off. -X utf8 given in any form keeps
+it as it is, -X utf8=0 among them; PYTHONUTF8=0 in the environment does not, since the command-line
+-X utf8 the start adds overrides it. --selftest calls main in this process and starts nothing again.
+
 Exit 0: it ran -- a clone or a search it could not reach is a field of the result. Exit 2: it
 could not run; the cause is on stderr. Python standard library only.
 """
+
+import codecs
+import os
+import sys
+
+
+def _utf8_restart_argv(argv, orig_argv, executable, utf8_mode, xoptions, fs_encoding, os_name):
+    """ARGV-LOCALE: the words to start this script again in Python's UTF-8 mode, or None where it runs as it is.
+
+    Before 3.15 Python decodes each argument by the locale's codec unless its UTF-8 mode is on, and the callers run
+    this script with no -X utf8: under a locale that is neither UTF-8 nor C or POSIX, a non-ASCII path given as an
+    argument and the same path read as UTF-8 from git are two strings. So the script starts itself again, first
+    thing, under -X utf8: the interpreter it ran on, -X utf8, then every word orig_argv gives after the interpreter --
+    each flag it ran with, the script and its arguments --
+    each as the bytes it came in: encoded by fs_encoding with surrogateescape, os.fsencode's own encoding in a real
+    run, which undoes the decoding the arguments took (case_utf8_restart holds it under ISO-8859-15, where a UTF-8
+    encoding would hand on other bytes). None where UTF-8 mode is on, as it is by default from 3.15; where the file
+    system encoding is UTF-8 already, so the arguments were decoded as UTF-8; where -X utf8 was given in any form, so
+    a start never repeats and an explicit -X utf8=0 is kept; off POSIX, where no locale codec decodes the arguments;
+    and where the interpreter cannot be named, or orig_argv does not end in argv, the words this script was given --
+    it was not run as a script. main never calls it, so --selftest, which calls main in this process, starts nothing
+    again (case_utf8_restart). backlog-lines.py holds the same function."""
+    if os_name != "posix" or utf8_mode or "utf8" in xoptions or not executable:
+        return None
+    if not orig_argv or not argv or len(orig_argv) <= len(argv) or list(orig_argv[-len(argv):]) != list(argv):
+        return None
+    try:
+        if codecs.lookup(fs_encoding).name == "utf-8":
+            return None
+        return [w.encode(fs_encoding, "surrogateescape") for w in [executable, "-X", "utf8"] + list(orig_argv[1:])]
+    except (LookupError, TypeError, UnicodeError):
+        return None
+
+
+if __name__ == "__main__":  # ARGV-LOCALE: first thing, so a start runs none of the rest of the script twice
+    _restart = _utf8_restart_argv(sys.argv, getattr(sys, "orig_argv", None), sys.executable, sys.flags.utf8_mode,
+                                  getattr(sys, "_xoptions", {}), sys.getfilesystemencoding(), os.name)
+    if _restart is not None:
+        try:
+            os.execv(_restart[0], _restart)
+        except OSError:  # not started again: the script runs as it is, its arguments decoded by the locale's codec
+            pass
 
 import argparse
 import contextlib
 import itertools
 import io
 import json
-import os
 import posixpath
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -114,8 +165,11 @@ FAMILY_DOC_PATHS = (
     ("glob", "**/mkdocs.*.yml"),
     ("glob", "**/docusaurus.config.[jt]s"),
     ("glob", "**/docusaurus.config.[cm]js"),
+    ("glob", "**/docusaurus.config.[cm]ts"),
     ("glob", "**/sidebars.[jt]s"),
     ("glob", "**/sidebars.[cm]js"),
+    ("glob", "**/sidebars.[cm]ts"),
+    ("glob", "**/.vitepress/config.*"),
     ("glob", "**/_category_.json"),
     ("glob", "**/_category_.yml"),
     ("glob", "**/antora.yml"),
@@ -846,6 +900,93 @@ def case_cli(tmp):
     assert rc == 0 and set(json.loads(out)["docs"]) == {"root", "top", "repo", "rule", "reason", "content_paths",
                                                         "rejected", "clones", "docs_only"}, out
 
+# What a child interpreter prints of its UTF-8 mode and its file system encoding, for the ARGV-LOCALE cases.
+UTF8_PROBE = "import sys; print(sys.flags.utf8_mode, sys.getfilesystemencoding())"
+
+
+def _single_byte_locale(env):
+    """ARGV-LOCALE: the first locale `locale -a` lists under which this interpreter, its UTF-8 mode off, decodes its
+    arguments by a single-byte codec -- ISO-8859-1 or -15, say, where each byte of a UTF-8 é reads as a character of
+    its own -- probed in that order, at most 25 names, those whose name says UTF-8 and C and POSIX passed over; or
+    None where locale is absent or none of those probed is one."""
+    try:
+        listed = subprocess.run(["locale", "-a"], capture_output=True, stdin=subprocess.DEVNULL, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    names = [n for n in listed.decode("ascii", "replace").split()
+             if n not in ("C", "POSIX") and not re.search(r"utf-?8", n, re.I)]
+    for name in names[:25]:
+        ran = subprocess.run([sys.executable, "-c", UTF8_PROBE], env=dict(env, LC_ALL=name, LANG=name),
+                             capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+        got = ran.stdout.split()
+        try:
+            codec = codecs.lookup(got[1].decode("ascii")).name if len(got) == 2 and got[0] == b"0" else None
+        except LookupError:
+            codec = None
+        if codec not in (None, "utf-8", "ascii") and len(b"\xc3\xa9".decode(codec, "replace")) == 2:
+            return name
+    return None
+
+
+def case_utf8_restart(tmp):
+    """ARGV-LOCALE: started with no -X utf8 under a codec that is not UTF-8, the script starts itself again in UTF-8
+    mode before main: _utf8_restart_argv gives the interpreter, -X utf8, then every word after the interpreter, each
+    as the bytes it came in -- a process under ISO-8859-15 or ASCII holding the words as that codec decoded them, and
+    the bytes handed on the original UTF-8 ones -- and None where UTF-8 mode is on, the file system encoding is UTF-8
+    in any spelling, -X utf8 was given in any form, off POSIX, with no interpreter, under an unknown codec, or where
+    orig_argv does not end in the script's argv. And, run under the C locale and under the first single-byte locale
+    locale -a offers (skipped, and said so, where there is none), each with coercion and UTF-8 mode off,
+    scan --docs-content docs/café, handed as its UTF-8 bytes, prints that content path as UTF-8; where the probe shows
+    the locale's codec is not UTF-8, the same run given -X utf8=0, which the script keeps, does not print it so --
+    whether it exits or prints another path -- so the start is what decodes it."""
+    exe, script = "/usr/bin/python3", "/plugin/scripts/key-discovery.py"
+    raw = [script.encode(), b"scan", b"--docs-content", b"docs/caf\xc3\xa9"]
+    want = [exe.encode(), b"-X", b"utf8", b"-B"] + raw
+    for codec in ("iso8859-15", "ascii"):
+        held = [w.decode(codec, "surrogateescape") for w in raw]
+        assert _utf8_restart_argv(held, [exe, "-B"] + held, exe, 0, {}, codec, "posix") == want, codec
+    argv = [w.decode("ascii", "surrogateescape") for w in raw]
+    orig = [exe, "-B"] + argv
+    for args in ((argv, orig, exe, 1, {}, "ascii", "posix"),  # UTF-8 mode on
+                 (argv, orig, exe, 0, {}, "UTF8", "posix"),  # a UTF-8 file system encoding
+                 (argv, orig, exe, 0, {"utf8": True}, "ascii", "posix"),  # -X utf8 given
+                 (argv, orig, exe, 0, {"utf8": "0"}, "ascii", "posix"),  # -X utf8=0 given
+                 (argv, orig, exe, 0, {}, "ascii", "nt"),  # off POSIX
+                 (argv, orig, "", 0, {}, "ascii", "posix"),  # no interpreter
+                 (argv, None, exe, 0, {}, "ascii", "posix"),  # no orig_argv
+                 (argv, [exe, "-c", "x"], exe, 0, {}, "ascii", "posix"),  # orig_argv shorter than argv
+                 (argv, [exe, "other.py"] + argv[1:], exe, 0, {}, "ascii", "posix"),  # not ending in argv
+                 (argv, orig, exe, 0, {}, "no-such-codec", "posix")):  # an unknown codec
+        assert _utf8_restart_argv(*args) is None, args[3:]
+    script = os.path.abspath(__file__)
+    r = _repo(tmp, "r")
+    _commit(r, "[ACME-7]")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LC_", "LANG", "PYTHON"))}
+    env.update({"PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"})
+    legs = [("C", dict(env, LC_ALL="C", LANG="C"))]
+    single = _single_byte_locale(env)
+    if single is None:
+        print("     case_utf8_restart: locale -a offers no single-byte locale here, so the leg under one is skipped")
+    else:
+        legs.append((single, dict(env, LC_ALL=single, LANG=single)))
+    for loc, leg in legs:
+        probe = subprocess.run([sys.executable, "-c", UTF8_PROBE], env=leg, capture_output=True,
+                               stdin=subprocess.DEVNULL, timeout=60).stdout.split()
+        assert len(probe) == 2, (loc, probe)
+        needs = probe[0] == b"0" and codecs.lookup(probe[1].decode("ascii")).name != "utf-8"
+        for flags in ([], ["-X", "utf8=0"]):
+            ran = subprocess.run([sys.executable, *flags, script, "scan", "--key", "ACME-7", "--repo", r, "--scope",
+                                  "head", "--no-github", "--docs-root", r, "--docs-content", "docs/café"], env=leg,
+                                 capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+            try:
+                paths = json.loads(ran.stdout.decode("utf-8"))["docs"]["content_paths"] if ran.returncode == 0 else None
+            except (ValueError, KeyError, TypeError):
+                paths = None
+            if not flags or not needs:
+                assert ran.returncode == 0 and paths == ["docs/café"], (loc, flags, ran.returncode, ran.stderr, paths)
+            else:
+                assert paths != ["docs/café"], (loc, "given -X utf8=0, the content path read as UTF-8", paths)
+
 
 def case_refusals_exit_2(tmp):
     r = _repo(tmp, "r")
@@ -1132,6 +1273,23 @@ def case_docs_navigation_at_any_depth(tmp):
     assert docs["rule"] == "paths" and docs["content_paths"] == ["website/docs", "website/mkdocs.yml"], docs
     assert [d["sha"] for d in docs["docs_only"]] == [config, sidebar], docs["docs_only"]
     assert [c["sha"] for c in out["commits"]] == [component], out["commits"]
+
+
+def case_docs_code_forms(tmp):
+    """The code forms /docs-write names as holding a site's navigation are documentation, save astro.config.*: a commit
+    naming the key that touches website/sidebars.mts and a page, one touching website/docusaurus.config.cts and one
+    touching site/.vitepress/config.mts are each read as documentation; one touching astro.config.mjs is code."""
+    r = _repo(tmp, "mono")
+    _commit(r, "base", ("src/app.py", "website/docs/a.md"))
+    sidebar = _commit(r, "ACME-7 sidebar entry", ("website/sidebars.mts", "website/docs/a.md"))
+    config = _commit(r, "ACME-7 navbar link", "website/docusaurus.config.cts")
+    vitepress = _commit(r, "ACME-7 vitepress nav", "site/.vitepress/config.mts")
+    astro = _commit(r, "ACME-7 astro nav", "astro.config.mjs")
+    out = discover(["ACME-7"], [r], "head", github=False, docs_root=r, docs_content=["website/docs"])
+    docs = out["docs"]
+    assert docs["rule"] == "paths" and docs["content_paths"] == ["website/docs"], docs
+    assert [d["sha"] for d in docs["docs_only"]] == [vitepress, config, sidebar], docs["docs_only"]
+    assert [c["sha"] for c in out["commits"]] == [astro], out["commits"]
 
 
 def case_docs_named_repository_is_read_whole(tmp):

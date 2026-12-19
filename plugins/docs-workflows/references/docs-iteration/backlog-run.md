@@ -15,6 +15,7 @@ A backlog run's command reads this file whole, with the Read tool, before it res
 - *the reach set* — the paths a writing agent may change for a unit.
 - *the reader* — the agent the run hands an export to read (§13); a command that exports nothing names none.
 - *the export's other readers* — each agent besides the reader that reads under the export root (§13); a command whose export no other agent reads names none.
+- *the export's own omits* — each path besides the documentation that §13 leaves out of every export of `<top>`; a command that exports nothing, or adds no such path, names none.
 - `<image dir>` — the directory §11's `take` copies each image into; a command that copies no image names none.
 - `<plugin root>` — the value `${CLAUDE_PLUGIN_ROOT}` arrives as in the command's own body. This file, read with the Read tool, keeps `${CLAUDE_PLUGIN_ROOT}` unexpanded, so it writes `<plugin root>` instead — single-quoted in its programs, `'<plugin root>/…'`, as §2 quotes every value — and the command writes its own value in.
 
@@ -31,7 +32,7 @@ The backlog, a walkthrough, the profile, a page's frontmatter, the docs reposito
 These names are used throughout:
 
 - `UNIT_ID` `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` — a unit id, a walkthrough id, an image slot.
-- `PAGE_PATH` `^[A-Za-z0-9_][A-Za-z0-9._/-]*\.md$` with no `.`, `..` or empty segment — a page path relative to `<top>`, which is also written as a plain YAML scalar, a pathspec and a command word. **The page-path test** is `PAGE_PATH`, then: the path opens with `<content root>/` for one of the run's content roots (the command's content roots) — any path does, where that root is `.`; its parent directory's resolved path lies inside that content root's — the containment test of `<top>/<content root>` against `<top>/<its parent directory>` printing `equal` or `inside` — so a committed symbolic link cannot carry it out; and the unit's `visibility: internal` puts it under that root's `internal/`, as `<plugin root>/references/docs-audit/backlog-format.md` §7's pair requires (the internal tree is `<plugin root>/references/docs-workflow/visibility.md` §1's).
+- `PAGE_PATH` `^[A-Za-z0-9_][A-Za-z0-9._/-]*\.md$` with no empty segment and no segment that opens with `.`, `.` and `..` among them — so no page lies in a folder, or has a name, that a site generator, a host or git may read as its own, such as `.github`, `.vitepress` or `.git` — a page path relative to `<top>`, which is also written as a plain YAML scalar, a pathspec and a command word. **The page-path test** is `PAGE_PATH`, then: the path opens with `<content root>/` for one of the run's content roots (the command's content roots), each in **the root form** (below) — any path does, where that root is `.`; its parent directory's resolved path lies inside that content root's — the containment test of `<top>/<content root>` against `<top>/<its parent directory>` printing `equal` or `inside` — so a committed symbolic link cannot carry it out; and the unit's `visibility: internal` puts it under that root's `internal/`, as `<plugin root>/references/docs-audit/backlog-format.md` §7's pair requires (the internal tree is `<plugin root>/references/docs-workflow/visibility.md` §1's).
 - `ARTIFACT_PATH` `^specifications(/<folder>)+/ard\.md$`, each `<folder>` a name in `workflows-core:addressing` §2's class of a folder's name — `^(?!.*\.\.)[\p{L}\p{N}_][\p{L}\p{N}\p{M}._@+-]*$`, letters, digits and combining marks of any script and `. _ @ + -`, first a letter, a digit or `_`, no `..` — so an `ard.md` in a folder `/product-workflows:brd-intake` named from a heading in another script is admitted. **Its release form**, `^specifications(/<folder>)+/release-notes\.md$`, each `<folder>` in the same class, admits a `release-notes.md` in an `ard.md`'s place, and only for a unit whose surface is of kind `release`: that unit's artifact entries are held to the release form alone, and every other unit's to the `ard.md` form alone, so no unit but a `release` one reaches a `release-notes.md`, and a `release` one reaches no `ard.md`. The two forms are what a backlog run may read of the specs repository (§8). The class test below makes each without a regular expression, since Python's holds no Unicode class: `artifact-path` the `ard.md` form, `release-artifact-path` the release form.
 - `OBJECT_ID` `^[0-9a-f]{40}([0-9a-f]{24})?$` — a commit.
 - `VERSION` `^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$` — a release version, ASCII: a `release` surface's title, and a `#` heading of a `release-notes.md` that `backlog-lines.py release-drafts` reads as one, such as `1.24.0`, `v2`, `2026.12` or `2.0.0-rc.1`. `Unreleased` is in the class and never a version: `release-drafts` sets its heading aside.
@@ -44,7 +45,7 @@ These names are used throughout:
 **The class test** takes the value as one single-quoted argument, so nothing in it can reach the shell — once the value is checked, as text, for a `'`, the one character that would end that argument: a value holding one is in no class and is never handed to the test. It exits 0 where the value is in the class, and 1 where it is not; any other exit means it is not:
 
 ```bash
-python3 -I -c 'import re, sys
+python3 -I -X utf8 -c 'import re, sys
 C = {"unit-id": r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", "page-path": r"[A-Za-z0-9_][A-Za-z0-9._/-]*\.md", "object-id": r"[0-9a-f]{40}([0-9a-f]{24})?", "branch": r"[A-Za-z0-9_][A-Za-z0-9._/@+-]*", "status": r"[a-z][a-z-]{0,31}", "root-config": r"[A-Za-z0-9_][A-Za-z0-9._-]*\.ya?ml", "tool": r"[A-Za-z0-9_./][A-Za-z0-9_./@+-]*", "version": r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}"}
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
 k, v = sys.argv[1], sys.argv[2]
@@ -63,14 +64,26 @@ elif k == "release-artifact-path":
     s = v.split("/")
     ok = len(s) >= 3 and s[0] == "specifications" and s[-1] == "release-notes.md" and all(f and ".." not in f and (f[0] == "_" or f[0].isalnum()) and all(c.isalnum() or c in "._@+-" or u.category(c).startswith("M") for c in f) for f in s[1:-1])
 else:
-    ok = re.fullmatch(C[k], v, re.ASCII) is not None and (k != "page-path" or all(s not in ("", ".", "..") for s in v.split("/")))
+    ok = re.fullmatch(C[k], v, re.ASCII) is not None and (k != "page-path" or all(s != "" and not s.startswith(".") for s in v.split("/")))
 sys.exit(0 if ok else 1)' '<class>' '<value>'
+```
+
+**The root form** of a content root is the form a backlog run takes it in, and every test and command after the read compares it in: relative to `<top>`, every empty and `.` segment dropped — `.` where none is left — the form `/docs-workflows:docs-write` Phase 2 step 3 writes a path in. So `./docs/` is `docs`, `docs//guides/./` is `docs/guides`, and `./` is `.`, the whole repository; a profile may spell a root either way, and a run reads it the same. Each command's Phase 0 step 7 runs this program on each `spaces[].content_root`, before the containment test and before any page-path test. It takes the root as one single-quoted argument, once the value is checked, as text, for a `'`, as the class test takes one, and prints the root in the root form, exiting 0, where the root passes the class test's `rel-path` and its form does not open with `-`, so that the form is in `rel-path` too — `./-x` passes the class test and is refused here, since `-x` would read as an option; otherwise it prints nothing and exits 1. Any other exit, or an exit 0 that prints no line, means the root is not one:
+
+```bash
+python3 -I -X utf8 -c 'import re, sys
+X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+v = sys.argv[1]
+if v == "" or v[0] in "/-" or ".." in v.split("/") or re.search(X, v) is not None: sys.exit(1)
+r = "/".join(s for s in v.split("/") if s not in ("", ".")) or "."
+if r.startswith("-"): sys.exit(1)
+print(r)' '<content root>'
 ```
 
 **The containment test** prints `equal`, `inside` or `outside` for `<path>`'s resolved path against `<root>`'s, and exits 2, printing nothing, where either is empty — an empty path resolves to the working directory, so it is no answer:
 
 ```bash
-python3 -I -c 'import os, sys
+python3 -I -X utf8 -c 'import os, sys
 if len(sys.argv) != 3 or "" in sys.argv[1:3]: sys.exit(2)
 r, p = (os.path.realpath(a) for a in sys.argv[1:3])
 print("equal" if p == r else "inside" if p.startswith(r.rstrip("/") + "/") else "outside")' '<root>' '<path>'
@@ -79,7 +92,7 @@ print("equal" if p == r else "inside" if p.startswith(r.rstrip("/") + "/") else 
 **The scratch test** — given the path a `command mktemp` printed, its template with the `XXXXXX` dropped, `d` for a directory or `f` for a file, and the session's scratchpad directory, or an empty argument where the session names none, it prints the path resolved and exits 0 only where the path is absolute, names a directory or a regular file as asked by `lstat`, no link, whose name opens with the template and holds more, and, where a scratchpad was given, lies directly in it; otherwise it prints nothing and exits 2. An empty path — what a `mktemp` that failed prints — is refused, never read as the working directory:
 
 ```bash
-python3 -I -c 'import os, re, stat, sys
+python3 -I -X utf8 -c 'import os, re, stat, sys
 a = sys.argv[1:]
 if len(a) != 4: sys.exit(2)
 p, pre, kind, pad = a
@@ -94,6 +107,8 @@ print(r)' '<the path mktemp printed>' '<the template, its XXXXXX dropped>' '<d |
 ```
 
 **`python3` is required.** A test or a listing of this file or of its command's body that does not answer in the form it gives — a `python3` a signal killed mid-run among the causes — is no answer, never read as outside a class or as nothing found: it stops the run with the command's `<RUN>_BACKLOG_UNREADABLE`, its reason naming `python3` and the test, since the backlog's own reader needs it too.
+
+**Every inline program of this file and of its commands opens `python3 -I -X utf8`.** `-I` keeps the environment's `PYTHON*` variables and the user's site directory from it, and `-X utf8`, a command-line option `-I` keeps, puts it in Python's UTF-8 mode, so that it decodes each argument as UTF-8 whatever the locale, as it reads each file: on a Python older than 3.15, under a locale that is neither UTF-8 nor C or POSIX, the locale's codec would decode an argument, and a non-ASCII root or path handed to a program would not equal the same path read from a file. `backlog-lines.py`, which this file and its commands run as `python3 '<plugin root>/scripts/backlog-lines.py'`, with neither flag, starts itself again in that mode where it is not in it and the locale's codec is not UTF-8; under a UTF-8 locale its arguments are decoded as UTF-8 already.
 
 ## 4. The base
 
@@ -151,13 +166,59 @@ For each selected unit, before any consent, so the consent shows what the run wi
 3. **An artifact entry** is admitted only where its path passes `ARTIFACT_PATH` — in its release form, `release-artifact-path`, for a unit whose surface is of kind `release`, and in its `ard.md` form, `artifact-path`, for any other unit (§3) — `$SPECS_PATH` is set, not empty, and a git repository (`git -C "$SPECS_PATH" rev-parse --is-inside-work-tree` printing `true`) — and, for a unit whose surface is of kind `release`, in the absolute-path class, since `backlog-lines.py release-drafts` takes its `--specs` in that class alone: §3's class test, given `'abs-path'` and `"$SPECS_PATH"`, the environment's value double-quoted as §2 writes it, so written into no single-quoted literal, the test's check for a `'` not made on it, and a `'` in it no failure, as `release-drafts` takes it — the run carries neither `specs_git: blocked` nor `misrooted`, and the start JSON gave a `default_ref`. Otherwise the unit is refused, whichever form its entries take: `<RUN>_ARTIFACT`. An artifact entry is never resolved as a clone.
 4. **A code entry** is admitted only where its path passes the class test's `rel-path`, its `repo` resolves against `sources[].repo`, whole, and that entry's `path` passes `abs-path`. Otherwise the unit is refused: `<RUN>_EVIDENCE`. **The clone test** holds a path to a clone's top level: `test -e '<path>/.git'` succeeds — made before any git call names the path — and then `git -c safe.bareRepository=explicit -C '<path>' rev-parse --show-toplevel` exits 0, printing the path's resolved path. The clone is resolved in `<plugin root>/references/docs-profiles/docs-profile-schema.md`'s order for `source_repos[]`: that `sources[]` entry's `path`, where it passes the clone test — a path that exists (`test -e`) and fails it refuses the unit, with `<RUN>_EVIDENCE`, its reason a recorded path that fails the clone test; else the `origin` of the profile's `source_repos[]` entry whose `name` is that `repo`, matched one level under `"${REPOS_PATH:-/workspace}"` among the directories `test -e '<dir>/.git'` passes, by each one's own `origin`, read with that file's one command, which prints its slug and none of its URL, slugs compared as that file says, the match then held to the clone test; else ask, per repository, `workflows-core:escalation-rules`' *Repo missing (after resolution)*, whose own text names this use — its *Specify a different absolute path* taking the typed path where it passes `abs-path` and the clone test, and asking again where it does not, its *Skip this repo* leaving that repository's claims unread, so marked, its *I'll clone it — wait* resolving again once the user says it is there, and its *Cancel* taking the stop route.
 5. **Admission.** A clone whose resolved path lies under `"${REPOS_PATH:-/workspace}"` — the containment test printing `inside` — is admitted; any other only by the consent, which names it, or, a path given at the scan phase's *Repo missing*, by that answer, which the question presents as an admission (the scan phase's handling of a return). A clone is refused with `<RUN>_EVIDENCE`, its reason the specs repository, where the containment test against `"$SPECS_PATH"` prints `equal` or `inside`, or, the two swapped, prints `inside` — a clone whose tree holds the specs checkout. Where `$SPECS_PATH` is unset or empty those tests are not made against it, and are made instead against the `path` of each `sources[]` entry a `decision` or `release` surface's evidence names — that `path` first held to `abs-path`, since a relative one would resolve against the session's directory; one outside it refuses the unit with `<RUN>_EVIDENCE`, its reason a recorded path that is not absolute — refusing the clone the same way. **And a clone is then admitted only where its own `sources[]` entry is one the evidence of a surface of another kind names — `role`, `task`, `concept`, `reference` or `service`, the kinds `/docs-workflows:docs-audit` derives from a code repository (`<plugin root>/references/docs-audit/coverage-model.md` §2) — its `repo` matched whole, as text. An entry no such surface names is refused with `<RUN>_EVIDENCE`, its reason that the run cannot tell the repository from the specs repository while `$SPECS_PATH` is unset: the audit records the specs tree's own entry whether or not a surface names it.** So no scan reads, switches or pulls the specs checkout: with `$SPECS_PATH` set, by the environment's value; without it, by the backlog's surfaces, a clone being scanned only where a code-kind surface names its entry. **The clone test reads `.git` first** because a directory laid out as a repository's git directory — `HEAD`, `objects/`, `refs/`, and a `config` naming the directory as its own work tree — can be committed into any repository, the docs repository among them, and git run in it reads that committed `config` and runs the command its `core.fsmonitor` names, at `code-scanner`'s `git status` among others; git tracks no path named `.git`, so no committed tree supplies one, and `safe.bareRepository=explicit` keeps the probe itself from reading such a directory as a repository. A clone that is `<top>` — the documentation beside the code — is marked for the scan phase's own settings.
+6. **A return from `<top>`.** The scan phase's return from a clone that is `<top>` — the one step 5 marks, the documentation beside the code — grounds nothing on a file under a content root of the run, or under an entry of the profile's `documentation_paths`, other than `.`: a page is no evidence of itself, and neither are the documentation's own data and samples. So, where its status is `OK`, `PARTIAL` or `EMPTY`, each evidence path it gives under such a root or entry is removed before any agent is handed the return, and with the paths goes every field the program below does not vouch for, the scanner's summaries among them, which may restate a removed file: an agent is handed only the fields that program vouches for. Its command names **the roots** — the run's content roots, and each entry of the profile's `documentation_paths` that passes the class test's `rel-path` and has a root form, §3's root-form program printing one, as the command last read the profile, each in the root form (§3), one that is then `.` naming the whole repository, under which every code path lies, and so left out; an entry that fails either test — `./-x`, whose form would read as an option, among them — is no root, and its command's consent names it by its position, `documentation_paths[<k>]`, this `<k>` counting the field's entries from 0, as an entry neither this filter nor §13's export can leave out — and **the directory**, one of the run's own that no agent is handed, in which `<k>` counts the scan files from 1. Where no root is left, nothing is removed — no path and no field — and the return is handed on as it stands. Otherwise the orchestrator transcribes the return once, with the Write tool, as JSON — once more only on the program's exit 3, below — into **the return file**, `<the directory>/scan-<k>.json`, and runs this program, given that file, **the kept file**, `<the directory>/scan-<k>.kept.json`, the `repo_path` the scan phase's dispatch gave, and each root left, one single-quoted argument each. The program, never the orchestrator, compares the paths, writes the kept return to the kept file, and prints what it removed:
+
+   ```bash
+   python3 -I -X utf8 -c 'if 1:
+       import json, os, re, sys
+       src, out = sys.argv[1:3]
+       top, *a = [os.fsencode(x).decode("utf-8", "surrogateescape") for x in sys.argv[3:]]
+       def seg(p): return [s for s in p.split("/") if s not in ("", ".")]
+       R, T = [r for r in map(seg, a) if r], seg(top)
+       X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
+       def shown(p):
+           try: p.encode("utf-8")
+           except UnicodeEncodeError: return None
+           return p if p != "" and "\x27" not in p and p[0] not in "/-" and ".." not in p.split("/") and re.search(X, p) is None else None
+       def drop(p):
+           if not isinstance(p, str): return True
+           s = seg(p)
+           if p.startswith("/"):
+               if s[:len(T)] != T: return True
+               s = s[len(T):]
+           return not s or ".." in s or any(s[:len(r)] == r for r in R)
+       try:
+           with open(src, encoding="utf-8") as f: d = json.load(f)
+       except ValueError: sys.exit(3)
+       m = d.get("capability_map") if isinstance(d, dict) else 0
+       m = [] if m is None else m
+       if not isinstance(m, list) or not all(isinstance(t, dict) and isinstance(t.get("evidence", []), (list, type(None))) for t in m): sys.exit(1)
+       rm, unread = [], []
+       for i, t in enumerate(m):
+           ev, keep = t.get("evidence") or [], []
+           for j, e in enumerate(ev):
+               p = e.get("path") if isinstance(e, dict) else None
+               if R and drop(p): rm.append({"at": "capability_map[%d].evidence[%d]" % (i, j), "path": shown(p) if isinstance(p, str) else None})
+               else: keep.append(e)
+           if ev and not keep:
+               t.update(classification="error", error="every evidence path the scan returned lay under the documentation, or could not be compared with it, and was removed: a page is no evidence of itself")
+               unread.append("capability_map[%d]" % i)
+           if isinstance(t.get("evidence"), list): t["evidence"] = keep
+           m[i] = {k: t[k] for k in ("theme", "classification", "evidence", "error") if k in t}
+       d = {k: d[k] for k in ("status", "repo", "repo_path", "prep", "capability_map") if k in d}
+       if unread and d.get("status") in ("OK", "EMPTY"): d["status"] = "PARTIAL"
+       with open(out, "w", encoding="utf-8") as f: json.dump(d, f, indent=1); f.write("\n")
+       print(json.dumps({"removed": rm, "unread": unread}))' '<the return file>' '<the kept file>' '<repo_path>' '<root>' …
+   ```
+
+   The program reads `repo_path` and each root as UTF-8, as it reads the return, whatever the locale. A path is compared by its segments, written as the roots are, never as a string — so `docs-extra/x.py` does not lie under `docs` — one opening with `/` first taken relative to `repo_path`; it is removed where its first segments are all of a root's, so a path equal to a root naming a file goes too. Failing closed, it is removed also where it cannot be compared: an evidence entry with no string `path`, a path holding a `..` segment, one opening with `/` that does not lie under `repo_path`, or one naming the whole repository — no segment left, as `""`, `.` or `repo_path` itself. A `capability_map` or an `evidence` that is `null` reads as an empty list. **The kept return holds only what the program vouches for**: the return's `status`, `repo`, `repo_path`, `prep` — whose `scanned_ref` its command resolves to the scan's commit — and `capability_map`, and of each theme its `theme`, `classification`, `evidence` and `error`, each evidence entry it keeps whole. Every other field is dropped, the scanner's summaries among them — `reusable_components`, `gap_summary` and each theme's `gap_summary` — and `dependency_coupling` too, since each may restate a removed file. The free text it keeps is what the fields it vouches for carry — among it a theme's `theme` and `error`, a kept evidence entry's `note` and `symbols`, which describe that kept file, and `prep.refresh_note`, which says how the scan's checkout was refreshed — and none of the return's summaries. A theme the program leaves with no path it marks `classification: error`, with its reason, and the return `PARTIAL` where it was `OK` or `EMPTY`, so that its command reads the theme as it reads `PARTIAL`'s errored themes. **Exit 0 printing one JSON object holds**: its `removed` gives each removed path by its position in the return, `capability_map[<i>].evidence[<j>]`, and its `path` where that is strict UTF-8 and passes `rel-path`, else `null` — a path the class refuses is named by its position alone, never printed — and its `unread` each theme it left with no path, `capability_map[<i>]`; the kept file, read with the Read tool, is handed on in place of the return wherever its command hands the return on, and its command's report names each path removed and each theme left with none. **Exit 3** — the file is not JSON in UTF-8, a slip of the transcription — has the file written again, once, under the next `<k>`, and the program run on it; a second exit 3 for one return takes exit 1's end. **Exit 1** — the program could not finish: a file it cannot read, or cannot read as a return, or a kept file it cannot write — makes the return one its command does not hand on, as its command says; a `mkdir` or a Write that fails leaves the program no file to read, so it takes exit 1's end. **Any other exit or output** is no answer, read as §3's *`python3` is required* reads one: `<RUN>_BACKLOG_UNREADABLE`, its reason that `python3` gave no answer to the command's step that runs this filter. `code-scanner`'s brief names no path to leave out: `workflows-core:handoff/code-scanner` gives it no field that keeps a path out of its return — `search_hints.paths` only adds places to look — so the return itself is filtered.
 
 ## 6. The page-tag read
 
 Once per run, over each content root:
 
 ```bash
-python3 -I -c 'import json, os, re, subprocess, sys
+python3 -I -X utf8 -c 'import json, os, re, subprocess, sys
 t, c = sys.argv[1], sys.argv[2]
 r = subprocess.run(["git", "-C", t, "grep", "--untracked", "-l", "-z", "-E", "-e", "^unit:", "--", ":(literal)" + c, ":(exclude,literal).dev-workflows/unfinished"], capture_output=True)
 X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
@@ -178,7 +239,7 @@ The names are read NUL-separated, so a name git would quote comes back as it is.
 
 ## 7. The walkthrough's admission
 
-A walkthrough is admitted where the walkthrough id passes `UNIT_ID`, and `python3 -I -c 'import os, stat, sys; d, n = sys.argv[1], sys.argv[2] + ".yml"; ok = os.path.isdir(d) and not os.path.islink(d) and n in os.listdir(d); s = os.lstat(os.path.join(d, n)) if ok else None; sys.exit(0 if s is not None and stat.S_ISREG(s.st_mode) and s.st_size <= 1048576 else 1)' '<top>/.dev-workflows/walkthroughs' '<walkthrough id>'` exits 0 — the name matched whole in the directory's listing, a regular file by `lstat`, at most 1 MiB.
+A walkthrough is admitted where the walkthrough id passes `UNIT_ID`, and `python3 -I -X utf8 -c 'import os, stat, sys; d, n = sys.argv[1], sys.argv[2] + ".yml"; ok = os.path.isdir(d) and not os.path.islink(d) and n in os.listdir(d); s = os.lstat(os.path.join(d, n)) if ok else None; sys.exit(0 if s is not None and stat.S_ISREG(s.st_mode) and s.st_size <= 1048576 else 1)' '<top>/.dev-workflows/walkthroughs' '<walkthrough id>'` exits 0 — the name matched whole in the directory's listing, a regular file by `lstat`, at most 1 MiB.
 
 ## 8. The specs documents' read
 
@@ -203,7 +264,7 @@ For a `release-notes.md`:
 This program, run as it stands but for `<plugin root>`, which the citing command replaces with its own root, single-quoted:
 
 ```bash
-python3 -I -c 'import re, sys; sys.exit(0 if re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read()) else 1)' '<plugin root>/references/docs-audit/evidence-contract.md'
+python3 -I -X utf8 -c 'import re, sys; sys.exit(0 if re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read()) else 1)' '<plugin root>/references/docs-audit/evidence-contract.md'
 ```
 
 exits 0 where that file's §3 gives the marker in the words §10.2's test reads, which `backlog-lines.py --selftest` pins.
@@ -213,7 +274,7 @@ exits 0 where that file's §3 gives the marker in the words §10.2's test reads,
 This program tests that the page's first non-blank line after its frontmatter — after `<!-- docs-visibility: internal -->`, itself the first, on an internal page — is the marker `<plugin root>/references/docs-audit/evidence-contract.md` §3 gives, byte for byte, read from that file, never copied here. Exit 0 holds; exit 1 — the marker not there, or that file giving none — fails:
 
 ```bash
-python3 -I -c 'import re, sys
+python3 -I -X utf8 -c 'import re, sys
 k = re.search(r"this page-level marker, character for character: `(\[NEEDS CLARIFICATION: [^`]*\])`", open(sys.argv[1], encoding="utf-8").read())
 t = open(sys.argv[2], encoding="utf-8").read().lstrip("\ufeff")
 m = re.match(r"---[ \t]*\r?\n.*?^(?:---|\.\.\.)[ \t]*\r?$", t, re.S | re.M)
@@ -236,7 +297,7 @@ These names are used here:
 **The walk's class test** — given a class and a value, and for `url` the prefix and for `ref` the placement path, it exits 0 where the value is in the class, printing, for `ref`, the placement path made plain and the reference as one JSON object; and 1 otherwise. **`url` reads the URL from a JSON file, its value file**, `{"url": "<the URL>"}`, which the Write tool, or a program its command's body gives, wrote, never from an argument, and prints why it holds it or not: `ok`; `file`, the file not one object holding that key alone, with a string; `url`, not a `URL`; or `prefix`, not under the prefix. A value handed as an argument — a value of the profile, the page path, a placement path, the run's own time — holding a `'` is in no class and is never handed to it, as §3 says of its class test:
 
 ```bash
-python3 -I -c 'if 1:
+python3 -I -X utf8 -c 'if 1:
     import json, posixpath, re, sys, urllib.parse
     X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
     # commands/document.md Phase 5.6, its replacement program, copies url() and the url mode prefix test below
@@ -277,7 +338,7 @@ python3 -I -c 'if 1:
 **The image program** — four modes, each exiting 0 where it did what it says and 1 where it did nothing. **`take`** reads the image's path from a JSON file, its value file, `{"path": "<the path>"}`, which the Write tool wrote, never from an argument; given that file, `max_bytes` — the cap its command gives (*Its arguments*, below) — and a file to make in `<image dir>`, it copies the image there only where the path is an absolute path in its class — opening with `/`, holding no character the class test's `X` names — whose name ends in an image extension and which names a regular file by `lstat`, no link, of 1 to `max_bytes` bytes — streamed into the copy a block at a time, never held whole in memory, and refused the moment it passes `max_bytes` — and prints that extension lowercased: so the image placed is the one that path named when `take` copied it, whatever later happens at that path. Otherwise it prints why, and exits 1, making nothing: `file`, the JSON file not one object holding `path` alone, as a string; `path`, not an absolute path in its class; `ext`, no image extension; `not-file`, nothing it can read as a regular file stands there — absent, a link, a directory or another kind of file, or one it may not open or stops reading; or `size`, empty or above `max_bytes`, by its size or by what it read. Whatever it refuses after it began the copy, it removes. It exits 2, removing what it began, where the copy cannot be written. **`state`**, given `<top>` and a placement path relative to it, prints `absent` or `file` for what stands there, and exits 1 where a link, or anything but a directory, stands on the way, or anything but a regular file at the path. **`place`**, given `<top>`, the placement path, the copy `take` made and the state `state` printed, tests that state first, making nothing where the path no longer holds it; then makes each directory on the way that is absent, follows no link on the way, and puts the image there, streamed a block at a time — beside the file, renamed over it, its mode kept, where the state is `file`; linked to the name, which fails where anything has taken it, where `absent`. It exits 2 where it placed a file whose SHA-256, read back the same way, is not the copy's, or failed after the rename. **`save`**, given a capture folder's resolved path, the draft file, the folder's `<dev>:<ino>` — its device and inode as `fstat` gives them, in decimal — and the SHA-256 of the bytes the person approved, in lowercase hex, writes those bytes into the folder as `notes.md`, once, and never over another entry. In order, it opens the folder `O_DIRECTORY | O_NOFOLLOW` and requires its `fstat` to give that device and inode, printing `moved` where they differ, where nothing, no directory or a link stands at the path, and, before it opens anything, where the path's last segment is empty, `.` or `..` — a path ending in `/` among them — since such a path carries a link past `O_NOFOLLOW` (the run passes the resolved path, with no `/` at its end); opens the draft `O_NOFOLLOW`, requires a regular file it can read, else `not-file`, reads it once, at most 1 MiB, and requires its SHA-256 to be the one given, else `hash` — a draft past that bound is `hash` too, since bytes that long cannot be the approved ones; creates `.dc-notes-<16 hex>` exclusively in the folder, by the folder's descriptor, mode 0666 less the umask, and writes and syncs the bytes it read; links it to `notes.md`, which fails, `exists`, where any entry has that name, a link among them, which nothing follows — or, where the file system takes no hard link (`EPERM`, `EOPNOTSUPP`, `ENOTSUP`, `EXDEV`), creates `notes.md` `O_CREAT | O_EXCL | O_NOFOLLOW` instead, `exists` where that fails so, and writes and syncs it, removing it on a failure unless it finds it is no longer the file it created; removes the temporary file, going on where it is already gone; reads `notes.md` back, `O_NOFOLLOW`, and requires a regular file holding those bytes; and prints `saved`. Each refusal prints its word, exits 1 and leaves nothing behind. `save` exits 2, printing nothing and leaving no file of its own behind, on any other failure before the link or the fallback's create, or of the fallback's write; and 3, printing nothing, where `notes.md` was written and did not read back as approved, or its temporary file could not be removed, leaving `notes.md` as it stands — another writer may have replaced it, and removing it could delete the person's file. The test before the fallback's removal narrows the window in which another writer's file, renamed over the one `save` created, could be removed, to the moment between that test and the removal; it does not close it:
 
 ```bash
-python3 -I -c 'if 1:
+python3 -I -X utf8 -c 'if 1:
     import hashlib, json, os, re, secrets, stat, sys
     E, F, done = ("png", "jpg", "jpeg", "gif", "webp", "svg"), os.O_NOFOLLOW | os.O_CLOEXEC, False
     X = r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]"
@@ -456,11 +517,11 @@ Its arguments, each single-quoted: `take` — its value file `<walk dir>/v<k>.js
 **Before the first export**, write `<export root>/.ignore` and `<export root>/.rgignore` with the Write tool, each one line, `!*`. An ignore file in a directory above `<export root>` — a `.gitignore`, an `.ignore`, or an `.rgignore`, which outranks an `.ignore` beside it — would otherwise hide an exported file from the reader's searches; these two, nearer every exported path, take precedence over each such rule and lift a search's hidden-file filter too. They are the run's files, never a repository's: an exported ignore file is written under another name (`backlog-lines.py`'s docstring). Then, for each clone the scan phase read — `<k>` counting them from 1 in the consent's order:
 
 ```bash
-python3 '<plugin root>/scripts/backlog-lines.py' export --repo '<clone>' --commit '<today>' --out '<export root>/c<k>' --manifest '<export root>/c<k>.files' --whole --path '<evidence path>' …
+python3 '<plugin root>/scripts/backlog-lines.py' export --repo '<clone>' --commit '<today>' --out '<export root>/c<k>' --manifest '<export root>/c<k>.files' --whole --path '<evidence path>' … --omit '<omit>' …
 ```
 
-one `--path` per distinct code evidence path of that clone (§5); and, for each distinct commit the clone's entries record other than its today — `<j>` counting them from 1 in the page's order, at most twenty (its command's test) — the same with `--commit '<ref>'`, `--out '<export root>/c<k>-r<j>'`, `--manifest '<export root>/c<k>-r<j>.files'`, one `--path` per path an entry records at that commit, and no `--whole`. **An export by paths at today**, where its command makes one, is the clone's today call above, made again with no `--whole`, into the same `<export root>/c<k>` and `<export root>/c<k>.files`, its `--path` arguments the same. Every value has passed its class before it is written there: the clone's resolved path `abs-path` and both parts of the clone test (§5), each commit `OBJECT_ID`, each path `rel-path`. Each export is one Bash call with a timeout of 600000 ms, above the script's own limits, so that a slow export ends by the script's `timeout` refusal and never by the harness cutting the call. Read each exit by the caller's rule in the script's docstring — **an export is usable only on exit 0, with one JSON object of the docstring's shape on stdout and its manifest present**:
-- **0** — usable. Of a today export, keep each `--path`'s state, `exported`, `absent` or `skipped` — a link, a submodule, a name or a file above 1 MiB at that path — and its `skipped` counts.
+one `--path` per distinct code evidence path of that clone (§5); and, for a clone that is `<top>` (§5 step 5) and for it alone, **the omits**, one `--omit` per path — no other clone takes one: each root §5 step 6 takes — each content root of the run and each entry of the profile's `documentation_paths` that passes the class test's `rel-path` and has a root form, in that form, other than `.` — and each of the export's own omits (§1), so that the reader, and the export's other readers, read no page and none of the documentation's own data and samples: a page is no evidence of itself. And, for each distinct commit the clone's entries record other than its today — `<j>` counting them from 1 in the page's order, at most twenty (its command's test) — the same with `--commit '<ref>'`, `--out '<export root>/c<k>-r<j>'`, `--manifest '<export root>/c<k>-r<j>.files'`, one `--path` per path an entry records at that commit, the omits for a clone that is `<top>`, and no `--whole`. **An export by paths at today**, where its command makes one, is the clone's today call above, made again with no `--whole`, into the same `<export root>/c<k>` and `<export root>/c<k>.files`, its `--path` and `--omit` arguments the same. **Where a content root of the run is `.`** — the documentation is the whole repository — no omit stands for it, and the export of `<top>` holds the documentation but for the paths its other omits name, which its command's consent names before any scan. Every value has passed its class before it is written there: the clone's resolved path `abs-path` and both parts of the clone test (§5), each commit `OBJECT_ID`, each path `rel-path`. Each export is one Bash call with a timeout of 600000 ms, above the script's own limits, so that a slow export ends by the script's `timeout` refusal and never by the harness cutting the call. Read each exit by the caller's rule in the script's docstring — **an export is usable only on exit 0, with one JSON object of the docstring's shape on stdout and its manifest present**:
+- **0** — usable. Of a today export, keep each `--path`'s state, `exported`, `absent`, `skipped` — a link, a submodule, a name or a file above 1 MiB at that path — or `omitted` — a path under one of the omits — and its `skipped` counts, and, where it took any omit, its `omitted` counts, each omit's files left out, for the report.
 - **3** — that commit unread.
 - **Anything else** — 2, a 4, a crash, a stdout that is not one JSON object of that shape, a manifest missing — stops: `<RUN>_EXPORT`.
 
@@ -469,9 +530,89 @@ On every exit but a usable 0, before the next export and before the handoff, rem
 **The canary.** Make a token and two names:
 
 ```bash
-python3 -I -c 'import secrets; print("dv-canary-" + secrets.token_hex(16), secrets.token_hex(8), secrets.token_hex(8))'
+python3 -I -X utf8 -c 'import secrets; print("dv-canary-" + secrets.token_hex(16), secrets.token_hex(8), secrets.token_hex(8))'
 ```
 
 its three words the token, `<h>` and `<i>`, and write, with the Write tool, **the canary files**, `<export root>/canary/.hidden/canary-<h>.txt` and `<export root>/canary/node_modules/canary-<i>.log`, each the token on one line — one under a dot-directory, one where ordinary ignore rules point; `<export root>/canary`'s ancestors, and so the ignore rules and hidden-file handling a search meets there, are every export's. **The reader is told the token and how many files hold it, never their names** (its handoff): `<h>` and `<i>` stand in no file it may read, so a list of its that names both files is what its own searches found, never what it was told, and the reader's canary test (below) holds that list against the names this run alone knows. **Where this session holds the Grep and Glob tools**, it searches too, with each, over `<export root>/canary`: a Grep for the token, its output the files that match, and a Glob for `**/canary-*`. Each must list exactly the canary files, a path a tool printed relative read against the session's working directory. **A tool the session does not hold** — a harness may give its main session these searches through Bash instead, as a native macOS or Linux build does — makes no search, and nothing searches in its place: a shell's search is not the tool the reader holds, and its answer would say nothing of that agent's; the reader's two searches, which its canary test holds, then decide alone. A search that misses either file, or lists another, stops: `<RUN>_EXPORT`.
 
 **The reader's canary test**, made first on its return, before anything shows, writes or uses it: `canary.grep` and `canary.glob` each list exactly the two canary files, by the names *The canary* above made and the handoff did not give, a path printed relative read against the session's working directory. Otherwise — a `BLOCKED` return whose canary missed a file, and a return that reports no canary, among them — stop: `<RUN>_EXPORT`.
+
+## 14. The quotes, settled
+
+An agent's return can give a claim's quote with its line one off — the line beside the one it stands on — or with a plain space where the page holds a no-break space, and the quote-on-line tests that hold a quote to its line, character for character, would refuse such a return whole. So, once a command has written its held file and before any test reads it, this program settles each quote against the copy it quotes — the page's copy, the account's or the record's — where the copy itself decides it, and leaves every other quote as the return gave it, for the test to refuse as before. It never makes a quote stand where it does not: the test after it still holds each one to its line, character for character.
+
+For each quote-on-line entry of the held file — each `coverage` entry's `quote` and `line` where the file holds `coverage`, and otherwise each `claims` pair `[<line>, "<quote>"]` — in order:
+
+1. **The fold.** The quote, and each line of the copy, is read with each Unicode space separator (category `Zs`, the no-break space U+00A0 among them) as a space, U+0020: one character for one, so a place in a folded line is the same place in the line.
+2. **The lines.** The lines whose folded text holds the folded quote are found.
+3. **The line.** Where exactly one line holds it, the entry's `line` becomes that line. Where several do and the entry's `line` is among them, it stays. Otherwise the entry is left as it stands. So a quote is never moved off a line it stands on, and two claims of one text on two lines keep their own lines.
+4. **The quote.** Where its line was settled and the quote does not stand on that line character for character, the entry's `quote` becomes the line's own characters at the first place the folded quote stands on the folded line — so nothing after it, a claim an attestation entry is written with among them, holds characters the page does not.
+
+Each `claims` pair beside a `coverage` entry — `/docs-workflows:docs-verify`'s walk holds both, the pair at each entry's position — takes the entry's settled `line` and `quote` only where it held the entry's own before the settle; a pair that did not is left as it stands, for the return test's equality to refuse. An entry is not settled where its `line` is not a whole number, or its `quote` is not a string, is blank — whitespace and format characters alone — or holds a line break or a NUL. The copy's lines are its text as strict UTF-8, split at each line feed, the carriage return before one and a leading byte-order mark set aside, line 1 the first — numbered as each quote-on-line test numbers them.
+
+It rewrites the held file in place — a new file beside it, renamed over it — only where it settled an entry, every other key and value kept, and prints `{"moved": [<the position of each entry whose line it moved>…], "refolded": [<the position of each entry whose quote it replaced>…]}` and exits 0, each position counted from 1 over `coverage` where the file holds it, and over `claims` otherwise; its command's report states both. It exits 1, printing nothing and writing nothing, where the held file is not one JSON object as the tests read one — a key twice in one object, or a `NaN` or an infinity, among the refusals — or the copy is no strict UTF-8; it exits 2, printing nothing, where its write failed, the held file then standing as written. On any answer but exit 0 with that line, the held file is as written, and the test after it reads it so:
+
+```bash
+python3 -I -X utf8 -c 'if 1:
+    import json, os, secrets, sys, unicodedata
+    def blank_text(v): return all(c.isspace() or unicodedata.category(c) == "Cf" for c in v)   # the blank test of backlog-lines.py, _blank
+    def fold(v): return "".join(" " if unicodedata.category(c) == "Zs" else c for c in v)
+    def dup(p):
+        d = {}
+        for k, v in p:
+            if k in d: raise ValueError(k)
+            d[k] = v
+        return d
+    def bad(x): raise ValueError(x)
+    try:
+        held, copy = sys.argv[1], sys.argv[2]
+        h = json.load(open(held, encoding="utf-8"), object_pairs_hook=dup, parse_constant=bad)
+        t = open(copy, "rb").read().decode("utf-8")
+        if not isinstance(h, dict): raise ValueError("held")
+    except Exception: sys.exit(1)
+    t = t[1:] if t.startswith("\ufeff") else t
+    ls = [x[:-1] if x.endswith("\r") else x for x in t.split("\n")]
+    fl = [fold(x) for x in ls]
+    def settle(n, q):
+        if type(n) is not int or not isinstance(q, str) or blank_text(q) or any(c in q for c in "\n\r\0"): return n, q
+        f = fold(q)
+        at = [k for k, x in enumerate(fl, 1) if f in x]
+        to = at[0] if len(at) == 1 else n if n in at else None
+        if to is None: return n, q
+        x = ls[to - 1]
+        if q in x: return to, q
+        i = fl[to - 1].index(f)
+        return to, x[i:i + len(q)]
+    def pair(p): return isinstance(p, list) and len(p) == 2 and type(p[0]) is int and isinstance(p[1], str)
+    moved, refolded = [], []
+    cov, cl = h.get("coverage"), h.get("claims")
+    if isinstance(cov, list):
+        for i, e in enumerate(cov):
+            if not (isinstance(e, dict) and "line" in e and "quote" in e): continue
+            was = (e["line"], e["quote"])
+            n, q = settle(*was)
+            if (n, q) == was: continue
+            if isinstance(cl, list) and i < len(cl) and pair(cl[i]) and type(was[0]) is int and cl[i] == [was[0], was[1]]: cl[i] = [n, q]
+            e["line"], e["quote"] = n, q
+            moved += [i + 1] if n != was[0] else []
+            refolded += [i + 1] if q != was[1] else []
+    elif isinstance(cl, list):
+        for i, p in enumerate(cl):
+            if not pair(p): continue
+            n, q = settle(p[0], p[1])
+            if [n, q] == p: continue
+            moved += [i + 1] if n != p[0] else []
+            refolded += [i + 1] if q != p[1] else []
+            cl[i] = [n, q]
+    if moved or refolded:
+        tmp = os.path.join(os.path.dirname(os.path.abspath(held)), ".settle-" + secrets.token_hex(8))
+        try:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as w: w.write(json.dumps(h, ensure_ascii=False).encode("utf-8"))
+            os.replace(tmp, held)
+        except Exception:
+            try: os.unlink(tmp)
+            except OSError: pass
+            sys.exit(2)
+    print(json.dumps({"moved": moved, "refolded": refolded}))' '<the held file>' '<the copy it quotes>'
+```

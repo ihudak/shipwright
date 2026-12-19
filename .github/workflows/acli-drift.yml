@@ -108,10 +108,25 @@ jobs:
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/out"
+          # Both files are a third-party binary's text, and the issue renders markdown: neither may
+          # close the code that holds it, or an @-mention or a link in it would render and notify. The
+          # version line loses every backtick and control character, so its code span cannot close
+          # early; the output's fence is one backtick longer than the longest backtick run in it, and
+          # at least four, so no line of it can close the fence. The excerpt loses its NUL bytes and is
+          # counted byte by byte (LC_ALL=C, -a): grep reads a file holding NUL or bytes invalid in the
+          # locale as binary and prints no match, which would leave the fence at four.
           version="the download did not get as far as running acli; see the run"
           if [ -s "$out/acli-version.txt" ]; then
-            version=$(head -n 1 "$out/acli-version.txt")
+            version=$(head -n 1 "$out/acli-version.txt" | tr -d '`[:cntrl:]' | cut -c 1-200)
           fi
+          excerpt="$RUNNER_TEMP/drift-excerpt.txt"
+          if [ -s "$out/acli-drift.txt" ]; then
+            head -c 60000 "$out/acli-drift.txt" | tr -d '\000' > "$excerpt"
+          else
+            echo "(the check did not run: the download or unpack step failed)" > "$excerpt"
+          fi
+          longest=$({ LC_ALL=C grep -a -o '`\+' "$excerpt" || true; } | LC_ALL=C awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }')
+          fence=$(printf '%*s' $(( longest < 4 ? 4 : longest + 1 )) '' | tr ' ' '`')
           body="$RUNNER_TEMP/issue-body.md"
           {
             echo "The weekly acli drift check failed: $RUN_URL"
@@ -119,14 +134,10 @@ jobs:
             echo "- acli: \`$version\`"
             echo "- check: \`scripts/check-acli-drift.py\` (exit 1 is drift, exit 2 a check that could not run)"
             echo
-            echo '````text'
-            if [ -s "$out/acli-drift.txt" ]; then
-              head -c 60000 "$out/acli-drift.txt"
-            else
-              echo "(the check did not run: the download or unpack step failed)"
-            fi
+            echo "${fence}text"
+            cat "$excerpt"
             echo
-            echo '````'
+            echo "$fence"
             echo
             echo "Fix the skill (\`plugins/acli/skills/acli/SKILL.md\`) or the plugin's README, release the plugin, and close this issue; the next failing run opens a new one."
           } > "$body"
