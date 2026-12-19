@@ -157,9 +157,10 @@ is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
-and the run continues. start exits 2 only before it saves its record, its first write; after it, a failure is exit 0
-with error set and the pre.stopped line, the record saved at the stage it reached. end exits 2 only before its first
-write to the repository; after it, a failure is exit 0
+and the run continues. start exits 2 only before it saves its record, its first write but for the
+writes start's docstring names immediately before that save: where the disk refuses one of them, or the save, the
+writes before it stay made; after it, a failure is exit 0 with error set and the pre.stopped line, the record saved
+at the stage it reached. end exits 2 only before its first write to the repository; after it, a failure is exit 0
 with error set and the end.stopped line, and the record stays for end --resume. replay exits 2 only before it finds
 its record; after it, a failure is exit 0 with error set and the stopped line, and the record stays as it stood; a
 replay a signal ended prints nothing and ends by that signal, the record as it stood for the --timed-out call. land
@@ -4768,9 +4769,9 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     that decides what it writes is made before its first write, and the writes it makes before that save -- the
     protection a question's answer ends (end_protection), the park, a restart's stop_protecting -- come immediately
     before it, one after another: a failure before them raises, so the caller exits 2 with nothing done; a write among
-    them that the disk refuses raises too, those before it made, each a write the by-hand start takes as made
-    (specs-repo-git §3.5's *By hand*); and after that save every outcome is returned, an exception as error and the
-    pre.stopped line, after _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
+    them that the disk refuses raises too, and so does that save, those before the refused write made, each a write
+    the by-hand start takes as made (specs-repo-git §3.5's *By hand*); and after that save every outcome is returned,
+    an exception as error and the pre.stopped line, after _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
     first start -- a plain start, or a --rerun or --resume that finds no record of its own, the skill's remake of a
     first start the harness stopped among them (L8) -- of a command outside ASK_EXEMPT, the open-run test runs over
     every record of the session but the run's own (open_runs_of) before anything is saved; where a run it finds is

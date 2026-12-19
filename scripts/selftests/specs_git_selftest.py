@@ -24149,8 +24149,8 @@ def selftest(groups=None):
         bullet = re.compile(r"(?m)^- \*\*([A-Z][′″]?) — ")
         named_row = re.compile(r"\brows? (%s)(?:,? (?:and|or) (%s))?" % (row_x, row_x))
         forms = set(bullet.findall(s44))
-        pair = ("`stops-missing.md` is read with `stops.md`, which holds the parts of §4.4 its paragraphs name and it "
-                "does not")
+        pair = ("`stops-missing.md` is read with `stops.md`, which holds the parts of §4.4 that `stops-missing.md`'s "
+                "paragraphs name and `stops-missing.md` does not")
         stop_files = {n: read("skills", "specs-git", n) for n in ("stops.md", "stops-missing.md")}
 
         def stop_row_problems(files, skill_text, loader_text):
