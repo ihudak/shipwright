@@ -438,7 +438,7 @@ Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 comma
 
 ## 9. The citations the routed requests reach (Task 13, I13)
 
-Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix rounds 1 to 3's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree. **Re-derived on 2026-12-19 on the merge of `origin/main` `43d95e635` into the branch** (the docs-workflows to-fix release: docs-workflows 1.56.0, workflows-core 1.114.6, product-workflows 3.99.12), by §9.6's recipe: main's edits to `docs-workflows/commands/document.md` and `release-notes.md` moved their counted sentences' lines and added four `branch-check` citations there (two of §4.4, two of §3.2), main's Phase 6 edit to `product-workflows/commands/create-prd.md` added two sentences counted `la` for both gates, and main's §4.0 and §5 edits to PH changed three serving texts' bytes; §9.1's citation counts, §9.3's line numbers, §9.4's `H`, `R` and `W` bytes, §9.5's `B`, `H` and `W` rows and one line number in its notes, §9.6's output and §9.7's list are this tree's. The sections, the callers and §9.5's second table did not move.
+Measured on Task 13's tree — `d3c543a80` with Task 13's edits and its fix rounds 1 to 3's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree. **Re-derived on 2026-12-19 on the merge of `origin/main` `43d95e635` into the branch** (the docs-workflows to-fix release: docs-workflows 1.56.0, workflows-core 1.114.6, product-workflows 3.99.12), by §9.6's recipe: main's edits to `docs-workflows/commands/document.md` and `release-notes.md` moved their counted sentences' lines and added four `branch-check` citations there (two of §4.4, two of §3.2), main's Phase 6 edit to `product-workflows/commands/create-prd.md` added two sentences counted `la` for both gates, and main's §4.0 and §5 edits to PH changed three serving texts' bytes; §9.1's citation counts, §9.3's line numbers, §9.4's `H`, `R` and `W` bytes, §9.5's `B`, `H` and `W` rows and one line number in its notes, §9.6's output and §9.7's list are this tree's. The sections, the callers and §9.5's second table did not move.
 
 ### 9.1 The counts
 
@@ -671,7 +671,7 @@ print("t13 list check: " + ("FAIL" if problems or rc else "PASS"))
 PYEOF
 ```
 
-**Re-derived by Task 15's review round on `1c91ba4c3`** (Task 14's edits to PH and the skill's files had moved six of §9.4's byte figures — `S`, `T`, `M`, `B`, `R` and `W` — so the recipe failed on them; they are corrected above, and §9.5 and §9.7 did not change). Its output on this tree:
+**Re-derived by Task 15's review round on `b132ddbcb`** (Task 14's edits to PH and the skill's files had moved six of §9.4's byte figures — `S`, `T`, `M`, `B`, `R` and `W` — so the recipe failed on them; they are corrected above, and §9.5 and §9.7 did not change). Its output on this tree:
 
 ```text
 check-citations exit 0; sections/citations: {'require-on-main': (21, 335), 'branch-check': (29, 389), 'handoff-to-main': (25, 149)}
