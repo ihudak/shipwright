@@ -438,19 +438,19 @@ Read on Task 3's tree: the `**Ending early.**` paragraph of each of the 34 comma
 
 ## 9. The citations the routed requests reach (Task 13, I13)
 
-Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix rounds 1 to 3's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree.
+Measured on Task 13's tree — `ca91eb10b` with Task 13's edits and its fix rounds 1 to 3's — from the worktree's top level. Task 12 routed `phase-handoff require-on-main` and `phase-handoff branch-check` to the `specs-git` skill; this section lists every citation of PH that `check-citations` counts for those two entry points, with the text that serves it after routing, and the check that holds the list to the tree. **Re-derived on 2026-12-19 on the merge of `origin/main` `43d95e635` into the branch** (the docs-workflows to-fix release: docs-workflows 1.56.0, workflows-core 1.114.6, product-workflows 3.99.12), by §9.6's recipe: main's edits to `docs-workflows/commands/document.md` and `release-notes.md` moved their counted sentences' lines and added four `branch-check` citations there (two of §4.4, two of §3.2), main's Phase 6 edit to `product-workflows/commands/create-prd.md` added two sentences counted `la` for both gates, and main's §4.0 and §5 edits to PH changed three serving texts' bytes; §9.1's citation counts, §9.3's line numbers, §9.4's `H`, `R` and `W` bytes, §9.5's `B`, `H` and `W` rows and one line number in its notes, §9.6's output and §9.7's list are this tree's. The sections, the callers and §9.5's second table did not move.
 
 ### 9.1 The counts
 
 | What | Command | Here | Brief (ruling R-K) |
 |---|---|---|---|
-| `require-on-main` request sections / citations | `python3 scripts/reference-parts.py check-citations \| grep 'entry-point file'` | 21 / 333 | 21 |
-| `branch-check` request sections / citations | the same line | 29 / 383 | 28 (R-K: 29) |
+| `require-on-main` request sections / citations | `python3 scripts/reference-parts.py check-citations \| grep 'entry-point file'` | 21 / 335 | 21 |
+| `branch-check` request sections / citations | the same line | 29 / 389 | 28 (R-K: 29) |
 | routed request sections | the two above, 21 + 29 | 50, in 35 distinct `##` sections, 15 of which request both | 49 (R-K: 50) |
 | `branch-check` callers | `grep -lE 'phase-handoff branch-check' plugins/*/commands/*.md \| wc -l` | 25 | 24 (R-K: 25) |
 | `require-on-main` consumers | `grep -lE 'phase-handoff require-on-main' plugins/*/commands/*.md \| wc -l` | 16 (and `workflows-core:ard-resolution`, whose *Output* is the 21st request section) | 16 |
 
-`check-citations` counts one citation for each sentence and each entry-point file it judges that sentence against: inside a `##` section requesting the entry point (`in` below); inside a section requesting another entry point of PH, the entry point having been requested in an earlier section of the file (`ie`); and outside every requesting section, after the file's first one and before its first load of the whole reference (`la`). So one sentence in a section requesting both gates is two citations, as in `check-citations`. Of the 333 `require-on-main` citations, 187 stand in its 21 request sections, 101 are `ie` and 45 `la`; of the 383 `branch-check` citations, 212, 120 and 51. The list below holds 384 sentences, 333 marked `rom` and 383 marked `bc` — `check-citations`' own totals, which §9.6's check compares.
+`check-citations` counts one citation for each sentence and each entry-point file it judges that sentence against: inside a `##` section requesting the entry point (`in` below); inside a section requesting another entry point of PH, the entry point having been requested in an earlier section of the file (`ie`); and outside every requesting section, after the file's first one and before its first load of the whole reference (`la`). So one sentence in a section requesting both gates is two citations, as in `check-citations`. Of the 335 `require-on-main` citations, 187 stand in its 21 request sections, 101 are `ie` and 47 `la`; of the 389 `branch-check` citations, 216, 120 and 53. The list below holds 390 sentences, 335 marked `rom` and 389 marked `bc` — `check-citations`' own totals, which §9.6's check compares.
 
 ### 9.2 The routed set
 
@@ -465,7 +465,7 @@ Every other citation is served as the entry-point rules say: from any text this 
 
 ### 9.3 The off-limits files
 
-Read against the routed set before it was written into the loader, the three off-limits `branch-check` callers change in one place only: each request sentence's §6 — `docs-workflows/commands/document.md:197/1`, `docs-workflows/commands/release-notes.md:209/1` and `product-workflows/commands/brd-intake.md:178/1` — is served by the skill's text and the script's output, which run §6, where Task 12's rules had the citation itself read `branch-check.md` (`brd-intake.md`) or look it up in the whole reference its section had loaded (`document.md`, `release-notes.md`). No file of theirs requests `require-on-main`, so case 2 never reaches them, and every other citation they hold is served as before: *The first missing document* in `document.md` and `release-notes.md` by the whole reference their own sentences load (`args: "phase-handoff"`, which `document.md:291` calls the whole reference), and their handoff citations by `handoff-to-main.md`. Nothing fails, `check-citations` passes with the three files unedited, and no request is needed.
+Read against the routed set before it was written into the loader, the three off-limits `branch-check` callers change in one place only: each request sentence's §6 — `docs-workflows/commands/document.md:219/1`, `docs-workflows/commands/release-notes.md:232/1` and `product-workflows/commands/brd-intake.md:178/1` — is served by the skill's text and the script's output, which run §6, where Task 12's rules had the citation itself read `branch-check.md` (`brd-intake.md`) or look it up in the whole reference its section had loaded (`document.md`, `release-notes.md`). No file of theirs requests `require-on-main`, so case 2 never reaches them, and every other citation they hold is served as before: *The first missing document* in `document.md` and `release-notes.md` by the whole reference their own sentences load (`args: "phase-handoff"`, which `document.md:313` calls the whole reference), and their handoff citations by `handoff-to-main.md`. Nothing fails, `check-citations` passes with the three files unedited, and no request is needed.
 
 ### 9.4 The serving texts
 
@@ -476,9 +476,9 @@ Read against the routed set before it was written into the loader, the three off
 | `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
 | `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 54,113 |
-| `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 232,810 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 397,292 |
+| `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,385 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 234,085 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 398,894 |
 
 ### 9.5 What serves them
 
@@ -490,12 +490,12 @@ Citations by the texts that serve them (a citation naming several §s counts onc
 | `G` | 24 | 1 | 24 | 1 |
 | `T` | 0 | 0 | 0 | 0 |
 | `M` | 10 | 3 | 10 | 3 |
-| `B` | 15 | 7 | 18 | 9 |
-| `H` | 94 | 13 | 114 | 15 |
+| `B` | 16 | 7 | 19 | 9 |
+| `H` | 96 | 13 | 116 | 15 |
 | `R` | 169 | 16 | 169 | 16 |
-| `W` | 7 | 3 | 24 | 8 |
+| `W` | 7 | 3 | 28 | 8 |
 
-"Read for one of them" counts the citations at which the text is read: for that citation (no suffix in the list), or, for `H`, by its section's `handoff-to-main` request (`/q`); every other citation of that text finds it in the conversation already (`/c`). `T` serves none: every sentence naming one of its held phrases is reached with `require-on-main.md` already in the conversation — *Naming a landing* at `dev-workflows/commands/design.md:178/1` and `/2`, *On a read-only specs mount* at `dev-workflows/commands/conformance.md:114/5` and `product-workflows/commands/brd-reconcile.md:752/1` among them — or, at `product-workflows/commands/update-prd.md:125/1`, outside every section requesting `require-on-main`, the whole reference loaded. Every `W` read is a whole load a command's own sentence makes (`args: "phase-handoff"`) for a section no file the rules name holds there: §4.0's register (`dev-workflows/commands/conformance.md:733/1`, `dev-workflows/commands/ready.md:735/1`, `product-workflows/commands/epics.md:1034/1`); §3.2's *Worktree matches the ref* in a section requesting `branch-check` alone (`product-workflows/commands/idea.md:101/1`, `product-workflows/commands/update-prd.md:102/1`); and *The first missing document* outside every section requesting `require-on-main` (`docs-workflows/commands/document.md:153/1`, `docs-workflows/commands/release-notes.md:147/1`, `security-workflows/commands/scan.md:569/1`).
+"Read for one of them" counts the citations at which the text is read: for that citation (no suffix in the list), or, for `H`, by its section's `handoff-to-main` request (`/q`); every other citation of that text finds it in the conversation already (`/c`). `T` serves none: every sentence naming one of its held phrases is reached with `require-on-main.md` already in the conversation — *Naming a landing* at `dev-workflows/commands/design.md:178/1` and `/2`, *On a read-only specs mount* at `dev-workflows/commands/conformance.md:114/5` and `product-workflows/commands/brd-reconcile.md:752/1` among them — or, at `product-workflows/commands/update-prd.md:125/1`, outside every section requesting `require-on-main`, the whole reference loaded. Every `W` read is a whole load a command's own sentence makes (`args: "phase-handoff"`) for a section no file the rules name holds there: §4.0's register (`dev-workflows/commands/conformance.md:733/1`, `dev-workflows/commands/ready.md:735/1`, `product-workflows/commands/epics.md:1034/1`); §3.2's *Worktree matches the ref* in a section requesting `branch-check` alone (`product-workflows/commands/idea.md:101/1`, `product-workflows/commands/update-prd.md:102/1`); and *The first missing document* outside every section requesting `require-on-main` (`docs-workflows/commands/document.md:153/1`, `docs-workflows/commands/release-notes.md:148/1`, `security-workflows/commands/scan.md:569/1`).
 
 The request sections, by what they read after routing — for Task 15's measure. Like `check-citations`, the classification reads each file in the order of its text, so a definition section standing above the phases that invoke it is read first: `/brd-reconcile`'s Phase 0 reads nothing by that order alone — `require-on-main.md` having been read for a citation between it and *The cross-BRD write guard* above it, which a run executes later — so a run that executes Phase 0 first reads `require-on-main.md` there:
 
@@ -674,8 +674,8 @@ PYEOF
 Its output on this tree:
 
 ```text
-check-citations exit 0; sections/citations: {'require-on-main': (21, 333), 'branch-check': (29, 383), 'handoff-to-main': (25, 147)}
-listed 384, counted 384; marked rom 333, bc 383; skill-file citations checked: {'G': 24, 'M': 10}
+check-citations exit 0; sections/citations: {'require-on-main': (21, 335), 'branch-check': (29, 389), 'handoff-to-main': (25, 149)}
+listed 390, counted 390; marked rom 335, bc 389; skill-file citations checked: {'G': 24, 'M': 10}
 t13 list check: PASS
 ```
 
@@ -784,18 +784,22 @@ One row for each sentence `check-citations` counts for either routed entry point
 | `dev-workflows/commands/vuln.md:49/1` | 46 |  | in | §6:S |
 | `docs-workflows/commands/document.md:153/1` | 66 |  | in | §4.4:W |
 | `docs-workflows/commands/document.md:161/1` | 66 |  | in | §4.4:W/c |
-| `docs-workflows/commands/document.md:197/1` | 66 |  | in | §6:S |
-| `docs-workflows/commands/document.md:197/2` | 66 |  | in | §6:W/c |
-| `docs-workflows/commands/document.md:291/1` | 66 |  | in | §4.4:W/c |
-| `docs-workflows/commands/release-notes.md:147/1` | 37 |  | in | §4.4:W |
-| `docs-workflows/commands/release-notes.md:155/1` | 37 |  | in | §4.4:W/c |
-| `docs-workflows/commands/release-notes.md:209/1` | 37 |  | in | §6:S |
-| `docs-workflows/commands/release-notes.md:782/1` | 753 |  | ie | §4.3:W/c |
-| `docs-workflows/commands/release-notes.md:786/1` | 753 |  | ie | §4.1:H/c §4.3:H/c |
-| `docs-workflows/commands/release-notes.md:796/1` | 753 |  | ie | §2:H/c |
-| `docs-workflows/commands/release-notes.md:863/1` | 753 |  | ie | §4.4:W/c |
-| `docs-workflows/commands/release-notes.md:863/2` | 753 |  | ie | –:W/c |
-| `docs-workflows/commands/release-notes.md:868/1` | 753 |  | ie | §4.4:W/c |
+| `docs-workflows/commands/document.md:169/1` | 66 |  | in | §4.4:W/c |
+| `docs-workflows/commands/document.md:203/1` | 66 |  | in | §3.2:W/c |
+| `docs-workflows/commands/document.md:219/1` | 66 |  | in | §6:S |
+| `docs-workflows/commands/document.md:219/2` | 66 |  | in | §6:W/c |
+| `docs-workflows/commands/document.md:313/1` | 66 |  | in | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:148/1` | 38 |  | in | §4.4:W |
+| `docs-workflows/commands/release-notes.md:156/1` | 38 |  | in | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:164/1` | 38 |  | in | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:198/1` | 38 |  | in | §3.2:W/c |
+| `docs-workflows/commands/release-notes.md:232/1` | 38 |  | in | §6:S |
+| `docs-workflows/commands/release-notes.md:816/1` | 787 |  | ie | §4.3:W/c |
+| `docs-workflows/commands/release-notes.md:820/1` | 787 |  | ie | §4.1:H/c §4.3:H/c |
+| `docs-workflows/commands/release-notes.md:830/1` | 787 |  | ie | §2:H/c |
+| `docs-workflows/commands/release-notes.md:898/1` | 787 |  | ie | §4.4:W/c |
+| `docs-workflows/commands/release-notes.md:898/2` | 787 |  | ie | –:W/c |
+| `docs-workflows/commands/release-notes.md:903/1` | 787 |  | ie | §4.4:W/c |
 | `product-workflows/commands/brd-intake.md:178/1` | 29 |  | in | §6:S |
 | `product-workflows/commands/brd-intake.md:2070/1` | 2068 |  | ie | §4.3:H/q |
 | `product-workflows/commands/brd-intake.md:2088/1` | 2068 |  | ie | §4.1:H/c |
@@ -963,6 +967,8 @@ One row for each sentence `check-citations` counts for either routed entry point
 | `product-workflows/commands/create-prd.md:425/1` | 26 | in | in | §3:S §3.7:G/c |
 | `product-workflows/commands/create-prd.md:954/1` | 923 | ie | ie | §4.3:H/q |
 | `product-workflows/commands/create-prd.md:960/1` | 923 | ie | ie | §2:H/c |
+| `product-workflows/commands/create-prd.md:984/1` | 964 | la | la | §4.1:H/c |
+| `product-workflows/commands/create-prd.md:984/2` | 964 | la | la | §4.1:H/c §2.2:B/c |
 | `product-workflows/commands/create-prd.md:1050/1` | 1046 | la | la | §4.1:H/c |
 | `product-workflows/commands/epics.md:194/1` | 28 | in | in | §6:S |
 | `product-workflows/commands/epics.md:196/1` | 28 | in | in | §3:S |
