@@ -200,7 +200,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   `Package reviewed:` line where it can be — before anything else is read, that line excepted, and an unmerged pull
   request stops the run naming the branch/PR state. Where the package is not yet known it gates the
   most recent prompt, but a newer package not yet landed does not stop a review of an older one: the
-  run tries each older prompt, and gates the package it resolves once it has read the review. The gate is the prompt rather than the
+  run tries each older prompt, and gates the package it resolves once it has read the review. A stop there, after the review is written, offers no switch of the specs checkout and names the package and the commands that land it (`BRD_RECONCILE_PACKAGE_GATE_STOPPED`), as does one on the most recent package where the run cannot tell which package the review answers. The gate is the prompt rather than the
   register because the committed package is what makes a quotation in the returned review checkable
   against the version the customer actually received. Where the gate reports the prompt is on no branch this plugin hands off, the run **splits a state the gate cannot**: no prompt in the folder means no package was
   ever built (`BRD_RECONCILE_NEEDS_PACKAGE`, run `/brd-package`), while a prompt in the folder means
@@ -752,7 +752,7 @@ Typing `cancel` at any question of the walk stops it with `BRD_RECONCILE_CONTRAC
   into a parent's figures file, defect resolutions into a parent's log, sweep dispositions into a
   dependent's register, and stale-reference corrections into a sibling slice's artifacts are all
   cross-BRD writes, and each runs `require-on-main` against the
-  target first, offering no switch of the specs checkout, which holds this run's own writes — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
+  target first — offering no switch of the specs checkout, which holds this run's own writes by then, save at the parent's defect log, which is gated before anything is written and settled before any answer is confirmed (above) — a write into a dependent BRD, under a `BRD-` folder other than this run's, also
   checks, once per such folder, that the branch the specs checkout stands on is not one the default
   branch has moved past there, and that check stopping counts as the gate stopping. Either one stopping — including on the artifact being on no branch the commands cut — or the target already holding uncommitted changes when the run first comes to write into it, none of them the run's own, means **record,
   never write**, naming the intended change and the branch/PR state — save the parent's defect log,
