@@ -200,7 +200,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   `Package reviewed:` line where it can be — before anything else is read, that line excepted, and an unmerged pull
   request stops the run naming the branch/PR state. Where the package is not yet known it gates the
   most recent prompt, but a newer package not yet landed does not stop a review of an older one: the
-  run tries each older prompt, and gates the package it resolves once it has read the review. A stop there, after the review is written, offers no switch of the specs checkout and names the package and the commands that land it (`BRD_RECONCILE_PACKAGE_GATE_STOPPED`), as does one on the most recent package where the run cannot tell which package the review answers. The gate is the prompt rather than the
+  run tries each older prompt, and gates the package it resolves once it has read the review. A stop there, after the review is written, offers no switch of the specs checkout and names the package, what the gate found and what to do about it (`BRD_RECONCILE_PACKAGE_GATE_STOPPED`), as does one on the most recent package where the run cannot tell which package the review answers; its last line is the review's own handoff line, since a stop prints no final report. The gate is the prompt rather than the
   register because the committed package is what makes a quotation in the returned review checkable
   against the version the customer actually received. Where the gate reports the prompt is on no branch this plugin hands off, the run **splits a state the gate cannot**: no prompt in the folder means no package was
   ever built (`BRD_RECONCILE_NEEDS_PACKAGE`, run `/brd-package`), while a prompt in the folder means
@@ -212,7 +212,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   your own, merging it, or, where the default branch is protected, a new `brd/` branch and a pull
   request). The second must **not** send the operator back to `/brd-package`:
   that command will not rewrite a dated bundle, so it stops today and builds a *different* package on
-  any other date. A re-run that adopts a stopped run's pass, as this page's opening describes, does not gate a prompt whose only changes from the default branch's copy are the banners that run's pass records writing, where the branch you stand on holds the default branch's copy.
+  any other date. That split is made before the review is read; once the review is written, a prompt on no branch this plugin hands off stops as `BRD_RECONCILE_PACKAGE_GATE_STOPPED`, in the second stop's words and with its commands, never as the first, since the run found that prompt in the folder before — and where the review's handoff has since switched the specs checkout off a branch of your own that holds the package committed, that stop names the branch and opens its commands with the switch back to it. A re-run that adopts a stopped run's pass, as this page's opening describes, does not gate a prompt whose only changes from the default branch's copy are the banners that run's pass records writing, where the branch you stand on holds the default branch's copy.
 - **The parent's defect log, settled.** On a slice the run writes its defect resolutions into the
   parent's `brd/brd-defect-log.md`, so `require-on-main` runs against that log before any answer is
   confirmed. Where it stops — the log edited in the checkout and not handed off, not on the default

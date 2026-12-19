@@ -471,14 +471,14 @@ Read against the routed set before it was written into the loader, the three off
 
 | Code | Text | Bytes (`wc -c`) |
 |---|---|---|
-| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 28,575 (the output is printed, not read) |
-| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 13,252 |
+| `S` | the skill's text, `plugins/workflows-core/skills/specs-git/SKILL.md`, and the script's output | 28,861 (the output is printed, not read) |
+| `G` | `plugins/workflows-core/skills/specs-git/gates.md` | 13,836 |
 | `T` | `plugins/workflows-core/skills/specs-git/stops.md` | 19,023 |
 | `M` | `plugins/workflows-core/skills/specs-git/stops-missing.md` | 24,394 |
 | `B` | `plugins/workflows-core/reference-parts/phase-handoff/branch-check.md` | 53,690 |
 | `H` | `plugins/workflows-core/reference-parts/phase-handoff/handoff-to-main.md` | 119,430 |
-| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 231,731 |
-| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 395,790 |
+| `R` | `plugins/workflows-core/reference-parts/phase-handoff/require-on-main.md` | 232,797 |
+| `W` | the whole reference, `plugins/workflows-core/references/phase-handoff.md` | 396,856 |
 
 ### 9.5 What serves them
 
@@ -894,11 +894,11 @@ One row for each sentence `check-citations` counts for either routed entry point
 | `product-workflows/commands/brd-reconcile.md:1169/1` | 1025 | ie | ie | §2:H/c §2.9:H/c §2.3:H/c §2.2:B/c |
 | `product-workflows/commands/brd-reconcile.md:1178/1` | 1025 | ie | ie | §2.3:H/c |
 | `product-workflows/commands/brd-reconcile.md:1185/1` | 1025 | ie | ie | §4.1:H/c |
-| `product-workflows/commands/brd-reconcile.md:3898/1` | 3885 | la | la | §5:R/c |
-| `product-workflows/commands/brd-reconcile.md:4352/1` | 4344 | ie | ie | §4.3:H/c |
-| `product-workflows/commands/brd-reconcile.md:4358/1` | 4344 | ie | ie | §2:H/c §2.9:H/c |
-| `product-workflows/commands/brd-reconcile.md:4383/1` | 4344 | ie | ie | §4.1:H/c |
-| `product-workflows/commands/brd-reconcile.md:4717/1` | 4394 | la | la | §3.4:R/c |
+| `product-workflows/commands/brd-reconcile.md:3899/1` | 3886 | la | la | §5:R/c |
+| `product-workflows/commands/brd-reconcile.md:4353/1` | 4345 | ie | ie | §4.3:H/c |
+| `product-workflows/commands/brd-reconcile.md:4359/1` | 4345 | ie | ie | §2:H/c §2.9:H/c |
+| `product-workflows/commands/brd-reconcile.md:4384/1` | 4345 | ie | ie | §4.1:H/c |
+| `product-workflows/commands/brd-reconcile.md:4718/1` | 4395 | la | la | §3.4:R/c |
 | `product-workflows/commands/brd-split.md:179/1` | 65 | in | in | §6:S |
 | `product-workflows/commands/brd-split.md:181/1` | 65 | in | in | §5:R §3:S |
 | `product-workflows/commands/brd-split.md:187/1` | 65 | in | in | §3.7:G/c §3.3:R/c |

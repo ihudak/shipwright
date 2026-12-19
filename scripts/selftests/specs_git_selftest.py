@@ -24266,20 +24266,32 @@ def selftest(groups=None):
         # reading its input (phase-handoff §3.7's six), and branch-check's stop line, which names a move of the run's
         # own checkout (§6.3's two) -- and every other line of the call's print; by hand, a repair that moved HEAD
         # still says so; a return such a site goes on past and stops on later in the same phase prints its frame then
-        # (/brd-reconcile's Phase 0 gate on its most recent prompt), never once the run has written a file of its own,
-        # where the caller stops in its own words (§4.4; /brd-reconcile's *Ingest the review*); the cross-BRD write
-        # guard puts no repair offer on row C and records a branch-check stop by its state alone, never by its finding. PH words
-        # each rule first; the skill's *What a call returns* and /brd-reconcile's sites keep them
+        # (/brd-reconcile's Phase 0 gate on its most recent prompt), never once a repair taken since may have moved the
+        # checkout, where the run gates again first, and never once the run has written a file of its own, where the
+        # caller stops in its own words, the frame's false heading alone the reason (§4.4; /brd-reconcile's *Ingest the
+        # review*, whose gate may pass, whose row F keeps every step of Phase 0's landing under its own code, whose
+        # stop on a package its review's handoff switched out of the folder lands it from the branch noted before that
+        # handoff, and whose stop prints that handoff's line last, as its *Not done* says); §3.4's row says so; the
+        # skill names which branch-check forms move the checkout; the cross-BRD write guard puts no repair offer on row
+        # C and records a branch-check stop by its state alone, never by its finding. PH words each rule first; the
+        # skill's *What a call returns* and /brd-reconcile's sites keep them
         NONSTOP_PH = "**None of the six prints the frame of a return it goes on past.**"
         NONSTOP_PH_RULE = "it prints every other line of the call's `print`"
         BYHAND_PH = ("where its repair's switch moved HEAD off another branch it prints the line §4.4 gives a `--repair` "
                      "call for that")
         LATER_PH = "**A return such a site goes on past and stops on later in the same phase prints its frame then**"
+        LATER_MOVE_PH = "where the run has neither written a file of its own nor moved its checkout since that return"
+        REGATE_PH = ("there it gates the most recent prompt again first, goes on where that gate passes, and otherwise "
+                     "stops on that fresh return, printing its frame")
         INGEST_PH = ("Its *Ingest the review* phase, which comes after its Phase 2 write of the returned review, prints "
-                     "no frame of Phase 0's")
+                     "no frame Phase 0 withheld")
+        INGEST_PASS_PH = "goes on where that gate passes, and otherwise stops in its own words (§4.4)"
+        ROWF_PH = ("At its *Ingest the review* gates, which run after its Phase 2 write of the returned review, a stopping "
+                   "row and row F alike stop as `BRD_RECONCILE_PACKAGE_GATE_STOPPED`")
         GUARD_PH = ("puts no repair offer on row C — its switch and pull would move this run's own checkout under the "
                     "writes the run has made")
         OWN_PH = "**Nor is a stop a caller makes on a stopping row after it has written a file of its own in the run**"
+        HEADING_PH = "is false, and that alone keeps the frame unprinted"
         BC_PH = "**Neither prints the stop it goes on past.**"
         RECORD_PH = "The guard records the stop by its state alone, in its own words"
         NONSTOP_SKILL = ("save a stop your command's text goes on past, at a site that reads a stop without stopping: a "
@@ -24287,11 +24299,26 @@ def selftest(groups=None):
                          "stop at one of its §6.3's two; and a `require-on-main` stop your command's text makes in its "
                          "own words, after writing a file of its own in the run (§4.4 there). There print every entry of "
                          "`print` but that stop's own")
-        LATER_SKILL = ("where your command's text later stops, in the same phase and before it writes a file of its own, on "
-                       "a return it went on past, print the stop you withheld then")
+        LATER_SKILL = ("where your command's text later stops, in the same phase, on a return it went on past, before it "
+                       "writes a file of its own and with no row C repair taken since that return, print the stop you "
+                       "withheld then")
+        REGATE_SKILL = "where one was taken since, its switch can have moved your checkout, so make that return's call again"
+        FORMS_SKILL = ("in its plain and `lift` forms, names a merge or a switch of your run's own checkout, and in its "
+                       "read-only forms one to make where the repository can be written")
         LATER_CMD = ("printing then that return's stop frame where it carries one — a stopping row's — which the gate "
                      "withheld when it went on past it")
+        REGATE_CMD = "save where the walk took row C's repair on an older prompt since that return"
         REPRINT_CMD = "which its gate withheld when it went on past it"
+        ROWF_CMD = ("**On row F** the stop is the message the *Resolve inputs and gate the sent package* phase prints for a "
+                    "prompt in the folder")
+        ROWF_PR_CMD = ("the pull request's among them, and, where the form prints no command, the one saying that the pull "
+                       "request is all that is left")
+        EDGE_CMD = "**Where the folder no longer holds that prompt**"
+        EDGE_SWITCH_CMD = "its commands open with `git -C \"<SPECS_PATH>\" switch <prior>`"
+        PRIOR_CMD = "having noted first the branch HEAD stands on"
+        NOTDONE_CMD = "which the last line of this stop reports"
+        HANDOFF_LINE_CMD = "Every such stop prints last, on a line of its own, the outcome line of the review's handoff"
+        STALE_CMD = ("has landed since", "was not landed when that phase gated it", "that phase's Phase handoff line")
         INGEST_CMD = "**A stop in this phase is its own, never a frame the gate printed.**"
         GUARD_CMD = "putting no repair offer on row C there"
         RECORD_CMD = "by its state alone, never by its `finding`"
@@ -24308,14 +24335,25 @@ def selftest(groups=None):
             if BYHAND_PH not in s37[max(rule, 0):]:
                 problems.append("phase-handoff §3.7's by-hand path says nothing of HEAD after a switching repair")
             later = s37.find(LATER_PH)
-            if not (0 <= rule < later < s37.find(INGEST_PH)):
+            ingest = s37.find(INGEST_PH)
+            if not (0 <= rule < later < ingest):
                 problems.append("phase-handoff §3.7 does not scope a withheld frame's later print to the same phase, "
                                 "before any commit of the run's own")
+            elif not (later < s37.find(LATER_MOVE_PH) < s37.find(REGATE_PH) < ingest):
+                problems.append("phase-handoff §3.7 prints a withheld frame after a repair has moved the checkout")
+            if not 0 <= ingest < s37.find(INGEST_PASS_PH):
+                problems.append("phase-handoff §3.7 leaves out the gate at *Ingest the review* that passes")
+            s34 = ph_text[ph_text.find("### 3.4 "):ph_text.find("### 3.5 ")]
+            if ROWF_PH not in s34:
+                problems.append("phase-handoff §3.4's /brd-reconcile row splits row F at *Ingest the review* as at "
+                                "Phase 0")
             if GUARD_PH not in s37:
                 problems.append("phase-handoff §3.7 lets the cross-BRD write guard offer row C's repair")
             s44 = ph_text[ph_text.find("### 4.4 "):ph_text.find("\n## 5.")]
             if OWN_PH not in s44:
                 problems.append("phase-handoff §4.4 prints the frame of a stop made after the run's own commit")
+            elif HEADING_PH not in s44[s44.find(OWN_PH):]:
+                problems.append("phase-handoff §4.4 rests its own-words stop on more than the frame's heading")
             s63 = ph_text[ph_text.find("### 6.3 "):]
             lead = s63.find("**Two callers read a stop of §6.1 without stopping.**")
             if not (0 <= lead < s63.find(BC_PH) < s63.find(RECORD_PH)):
@@ -24328,10 +24366,31 @@ def selftest(groups=None):
                                 "at an own-words stop")
             elif LATER_SKILL not in usage[usage.find(NONSTOP_SKILL):]:
                 problems.append("the skill never prints a withheld stop where the run stops on it later in its phase")
+            elif REGATE_SKILL not in usage[usage.find(LATER_SKILL):]:
+                problems.append("the skill prints a withheld stop after a repair has moved the checkout")
+            if FORMS_SKILL not in usage:
+                problems.append("the skill misstates which forms of a branch-check stop move the run's own checkout")
             if LATER_CMD not in cmd_text:
                 problems.append("brd-reconcile.md's Phase 0 stops on a withheld return without printing its frame")
-            if REPRINT_CMD in cmd_text or INGEST_CMD not in cmd_text:
+            elif REGATE_CMD not in cmd_text[cmd_text.find(LATER_CMD):]:
+                problems.append("brd-reconcile.md's Phase 0 prints a withheld frame after a repair has moved the "
+                                "checkout")
+            own = cmd_text.find(INGEST_CMD)
+            if REPRINT_CMD in cmd_text or own < 0:
                 problems.append("brd-reconcile.md's *Ingest the review* reprints a frame after its Phase 2 commit")
+            rowf = cmd_text.find(ROWF_CMD)
+            if not (0 <= own < rowf < cmd_text.find(ROWF_PR_CMD)):
+                problems.append("brd-reconcile.md's *Ingest the review* drops a step of row F's landing")
+            edge = cmd_text.find(EDGE_CMD)
+            if not (0 <= rowf < edge < cmd_text.find(EDGE_SWITCH_CMD)):
+                problems.append("brd-reconcile.md's *Ingest the review* reads a package its review's handoff switched "
+                                "out of the folder as one never built")
+            if not 0 <= cmd_text.find(PRIOR_CMD) < own:
+                problems.append("brd-reconcile.md's review handoff notes no branch for *Ingest the review*'s stop")
+            if not (0 <= own < cmd_text.find(HANDOFF_LINE_CMD) < cmd_text.find(NOTDONE_CMD)):
+                problems.append("brd-reconcile.md's *Ingest the review* stop points at a line it never prints")
+            if any(s in cmd_text for s in STALE_CMD):
+                problems.append("brd-reconcile.md's *Ingest the review* words its gate by a landing it did not find")
             if cmd_text.count(GUARD_CMD) < 3:
                 problems.append("brd-reconcile.md offers row C's repair at its cross-BRD write guard or at *Ingest the "
                                 "review*")
@@ -24348,6 +24407,11 @@ def selftest(groups=None):
                  "prints a stop's own lines"),
                 ("no later print in the skill", skill.replace(LATER_SKILL, "print nothing more"), ph, reconcile,
                  "never prints a withheld stop"),
+                ("the skill prints after a move", skill.replace(REGATE_SKILL, "print it all the same"), ph, reconcile,
+                 "after a repair has moved"),
+                ("the skill's forms", skill.replace(FORMS_SKILL, "in most of its forms, names a merge or a switch of "
+                                                                  "your run's own checkout"), ph, reconcile,
+                 "which forms of a branch-check stop"),
                 ("PH words no rule", skill, ph.replace(NONSTOP_PH, "**Each of the six prints its frame.**"), reconcile,
                  "withhold its frame"),
                 ("the rule outside 3.7", skill, ph.replace(NONSTOP_PH, "").replace("### 4.4 ", NONSTOP_PH + "\n\n### 4.4 "),
@@ -24357,6 +24421,16 @@ def selftest(groups=None):
                 ("PH no later print", skill, ph.replace(LATER_PH, "**Nothing more.**"), reconcile, "scope a withheld"),
                 ("PH reprints at Ingest", skill, ph.replace(INGEST_PH, "Its later phases print it too"), reconcile,
                  "scope a withheld"),
+                ("PH prints after a move", skill, ph.replace(LATER_MOVE_PH, "whenever it stops"), reconcile,
+                 "after a repair has moved"),
+                ("PH no re-gate", skill, ph.replace(REGATE_PH, "there it prints the old frame"), reconcile,
+                 "after a repair has moved"),
+                ("PH Ingest never passes", skill, ph.replace(INGEST_PASS_PH, "and stops in its own words (§4.4)"),
+                 reconcile, "leaves out the gate"),
+                ("3.4 splits at Ingest", skill, ph.replace(ROWF_PH, "At its *Ingest the review* gates it splits row F"),
+                 reconcile, "splits row F at"),
+                ("4.4 leans on Not done", skill, ph.replace(HEADING_PH, "is false, and so is its *Not done*"), reconcile,
+                 "more than the frame's heading"),
                 ("the guard offers it", skill, ph.replace(GUARD_PH, "offers row C's repair"), reconcile,
                  "lets the cross-BRD write guard"),
                 ("no own stop in 4.4", skill, ph.replace(OWN_PH, "**Every stop prints its frame**"), reconcile,
@@ -24366,6 +24440,25 @@ def selftest(groups=None):
                  reconcile, "§6.3"),
                 ("Phase 0 prints nothing", skill, ph, reconcile.replace(LATER_CMD, "and nothing more"),
                  "Phase 0 stops on a withheld return"),
+                ("Phase 0 prints after a move", skill, ph, reconcile.replace(REGATE_CMD, "whatever the walk did"),
+                 "Phase 0 prints a withheld frame after"),
+                ("Ingest row F drops its steps", skill, ph,
+                 reconcile.replace(ROWF_PR_CMD, "its commands alone, then `Then re-run`"), "drops a step"),
+                ("Ingest row F the bare commands", skill, ph,
+                 reconcile.replace(ROWF_CMD, "**On row F** the stop prints the commands"), "drops a step"),
+                ("Ingest's edge case", skill, ph, reconcile.replace(EDGE_CMD, "**Where no prompt is there**"),
+                 "as one never built"),
+                ("Ingest's edge case names no branch", skill, ph,
+                 reconcile.replace(EDGE_SWITCH_CMD, "its commands are that form's"), "as one never built"),
+                ("no branch noted", skill, ph, reconcile.replace(PRIOR_CMD, "having noted nothing"),
+                 "notes no branch"),
+                ("Ingest names an unprinted line", skill, ph,
+                 reconcile.replace(HANDOFF_LINE_CMD, "Every such stop prints no handoff line"), "never prints"),
+                ("Ingest's not done points nowhere", skill, ph,
+                 reconcile.replace(NOTDONE_CMD, "as that phase's Phase handoff line says"), "never prints"),
+                ("Ingest says landed since", skill, ph,
+                 reconcile.replace("the gate now lets the run read that prompt", "it has landed since"),
+                 "a landing it did not find"),
                 ("Ingest reprints Phase 0's", skill, ph, reconcile.replace(INGEST_CMD, "**Stop with Phase 0's return.**"),
                  "reprints a frame"),
                 ("Ingest offers it", skill, ph, reconcile.replace(GUARD_CMD, "as any caller does", 1),
