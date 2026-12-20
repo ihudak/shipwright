@@ -17809,8 +17809,8 @@ def selftest(groups=None):
     def scenarios_bcheck(tmp):
         """phase-handoff §6's branch-check as `specs-git.py branch-check` runs it (specs_git_handoff.branch_check and
         branch_switch, Task 9): §6's gate, a detached HEAD passing silently; §6.1 per root -- its paths less the session
-        files, the name test (the run's own name, or that name with rule 4's suffix where branch-key resolves it to a
-        key of the record's key set, never on a call with none) and the stack test (another prefix's branch of the
+        files, the name test (the run's own name, or that name with rule 4's suffix, digits alone, where branch-key
+        resolves it to a key of the record's key set, never on a call with none) and the stack test (another prefix's branch of the
         run's chain, with or without rule 4's
         suffix, that changed a file of the chain, an off-chain unit's folder excluded), a sibling's branch and a
         sibling kept through a shared key building nothing -- and its stop in the form the state selects: plain, lift,
@@ -18150,15 +18150,15 @@ def selftest(groups=None):
         # builds nothing on
         SUFFIXED = OWN + "-2"
 
-        def suffix_world(name):
-            """HEAD on spec/ACME-1-x-2 with a commit of its own, cut from main beside spec/ACME-1-x, a local branch at
-            main's commit, so merged; origin's main adds an Epic's specification under the root after it was cut.
-            (r, env, v, finding)."""
+        def suffix_world(name, branch=SUFFIXED):
+            """HEAD on <branch> (spec/ACME-1-x-2) with a commit of its own, cut from main beside spec/ACME-1-x, a local
+            branch at main's commit, so merged; origin's main adds an Epic's specification under the root after it was
+            cut. (r, env, v, finding)."""
             r, env = bworld(name)
             r.git("branch", "-q", OWN, "main")
-            on_branch(r, SUFFIXED, {D + "/notes/own.md": "the branch's own\n"})
+            on_branch(r, branch, {D + "/notes/own.md": "the branch's own\n"})
             main_changes(r, name + "-o", {NEW_EPIC: "a specification\n"})
-            v = V(r, SUFFIXED)
+            v = V(r, branch)
             return r, env, v, finding(v, D, [NEW_EPIC])
 
         def name_suffix():
@@ -18191,6 +18191,20 @@ def selftest(groups=None):
                 bc_ok(bc(env, "--prefix", "spec"), [stop(v, f, opening + body)], cmds, v))
 
         case("bc_behind_name_suffix_no_record", name_suffix_no_record)
+
+        # bc_behind_name_suffix_not_numeric (Task 1A's review, M1): rule 4's -<n> is digits alone, so the run's own name
+        # followed by -wip is no suffixed own name, whatever key branch-key resolves it to: one it builds nothing on
+        def name_suffix_not_numeric():
+            branch = OWN + "-wip"
+            r, env, v, f = suffix_world("suffix-wip", branch)
+            s = own(env, branch=branch)
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_name_suffix_not_numeric: the run's own name followed by -wip, branch-key resolving it to "
+                "ACME-1 of the run key set: rule 4's suffix is digits alone, so a branch it builds nothing on, the "
+                "switch onto main",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_name_suffix_not_numeric", name_suffix_not_numeric)
 
         # bc_behind_builds_stack, bc_behind_suffix: an earlier phase's branch of a unit above -- prd/ for the PRD
         # folder above the Epic -- that changed a file of the chain, with and without rule 4's suffix

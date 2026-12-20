@@ -1835,7 +1835,7 @@
     "id": "bcheck_bc_behind_not_builds_sibling",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    named = any(rest == ks or (rest.startswith(ks + \"-\") and rest[len(ks) + 1:].isdigit()) for ks in names)",
+    "old": "    named = any(rest == ks or _bc_suffixed(rest, ks) for ks in names)",
     "new": "    named = True",
     "fails": "bc_behind_not_builds_sibling:"
   },
@@ -2030,6 +2030,14 @@
     "old": "        keys = [k for k in ((ctx.rec or {}).get(\"keys\") or []) if k]  # the run key set: none without a record",
     "new": "        keys = [k for k in ((ctx.rec or {}).get(\"keys\") or []) if k] or [host.carrier(os.path.join(ctx.root, first))[1]]",
     "fails": "bc_behind_name_suffix_no_record:"
+  },
+  {
+    "id": "bcheck_bc_behind_name_suffix_not_numeric",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return name.startswith(base + \"-\") and tail != \"\" and tail.strip(\"0123456789\") == \"\"",
+    "new": "    return name.startswith(base + \"-\")",
+    "fails": "bc_behind_name_suffix_not_numeric:"
   },
   {
     "id": "rr_ignored_asks_first",
