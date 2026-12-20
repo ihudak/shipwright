@@ -386,3 +386,93 @@ The quick gates — the ones that read these files — ran again on the final fi
 - `./scripts/check-docs.sh --root .`: `PASS: docs are consistent with the plugin(s) under plugins/dev-workflows plugins/guideline-reviewers plugins/workflows-core plugins/docs-workflows plugins/product-workflows plugins/security-workflows plugins/prose-style`
 
 The fix round's run, on its final files, is in its report to the controller, in the run's workspace (`W/task-17-report.md`), not in the tree, since writing it here would change the files it read. None of the three files holds a mermaid block.
+
+## The landing (2026-12-20)
+
+This section was written last. It comes after the landing's review, that review's fix round and the fix round's re-review, and after the gate chain ran on the head that lands. It covers what the landing changed. Where a figure above differs from the landing's, the landing's figure below supersedes it. Every figure here was measured on `8954c3180` by the command beside it, or is cited to the log that holds it.
+
+### What the landing added
+
+`git log --reverse --format='%h %s' 1e504a78b..HEAD` lists seven commits. `git diff --stat 1e504a78b HEAD` reports `59 files changed, 175 insertions(+), 121 deletions(-)`.
+
+- `a9b6d1b15` fixed the final re-review's N1, N2 and N3, which section 10 records as parked:
+  - N1: §6.1 names the shallow-clone test itself, and the generated `branch-check.md` holds it.
+  - N2: the exit-2 sentences match the start's real writes before its save.
+  - N3: the loader's sentence and its two pronouns are made exact.
+- `31e140759` handled the open requests and released `docs-workflows` 1.56.1:
+  - It made section 9's seven edits: c1, c2a, c2b and d1, e1 and e2, and e3 and e4 in their re-derived form. Each before-text counted 1 and then 0, and each after-text 0 and then 1.
+  - The main controller gave the word on requests (a) and (b), after a sweep of `plugins/docs-workflows/` for any sentence that the two questions falsify. Eight preflight sentences and four sentences on the `/document` and `/release-notes` pages now name the start's question.
+- `5d82f49ac` fixed O1 in the code. A start's refused removal of the parked file after its first save is now returned, as `error` with the `pre.stopped` line, not as exit 2. The new check `t_park_rerun_unlink`, in the `midrun` group, passes with the fix and fails on the code before it.
+- `071b9bf53` did four things:
+  - It named the start's question in the preflight sentence of the 20 commands outside `docs-workflows` that ask it, in SRG §3, and on the `/frames` page. The literal `Prompt-free; it prints its \`Environment:\` line`, counted wrap-insensitively over claim-sweep refinement 4's scope, went from 33 at `1e504a78b` to 5: the five logging commands, which never ask.
+  - It re-dated the five releases to 2026-12-20.
+  - It added `docs-workflows` 1.56.1 to the to-test section's heading.
+  - It recorded the maintainer's approval of BRANCHCHECK-SUFFIX, given by name on 2026-12-19, for batch 2b.
+- `19fd658bd` changed `/dev-workflows:fix` Phase 1b and its docs page to say the diagnosis runs "before Phase 2 asks anything". Before, they said "before it asks anything", which Phase 0's questions and Phase 1's *Nothing to fix* falsified.
+- `a1376a04a` fixed the landing review's F1 to F9:
+  - SRG's *Scope* and §1 rule 7's label, `session-hygiene` §7 and `phase-handoff` §1 rule 7 now name the open-run question wherever they called the two entry points prompt-free.
+  - The `/epics`, environment, `/frames` and `/docs-capture` pages are made true.
+  - The changelogs and the coupling bullet are made exact.
+- `8954c3180` fixed the re-review's two NITs, in `session-hygiene` §7 and on the environment page.
+
+### The reviews
+
+- **The landing review**, on Opus, of `1e504a78b..19fd658bd`: 0 CRITICAL, 0 MAJOR, 2 MINOR and 7 NIT. All nine were fixed in `a1376a04a`. The review is `<scratch>/landing-review.md`.
+- **The scoped re-review**, on Sonnet, of `a1376a04a`: F1 to F9 all fixed, with 2 NIT. Both were fixed in `8954c3180`. That commit was not reviewed again. The re-review is `<scratch>/landing-rereview.md`.
+- The implementer's account of its three rounds is `<scratch>/landing-report.md`.
+
+### Figures above that the landing changed
+
+- **Section 1 (V2, V4).**
+  - `git rev-list --count origin/main..HEAD` gives 62; `HEAD..origin/main` gives 0. `origin/main` is still `43d95e635`, so no merge is owed.
+  - `git diff --stat 43d95e635 HEAD | tail -1` gives `305 files changed, 17622 insertions(+), 795 deletions(-)`.
+  - `plugins/docs-workflows/` now holds 14 of them (`git diff --name-only 43d95e635 HEAD -- plugins/docs-workflows | wc -l`).
+- **Section 2.**
+  - V5: `docs-workflows` is **1.56.1**, in `plugin.json` and the catalog alike, against 1.56.0 on `main`. Every other version is as V5 gives it.
+  - V6: the five headings are `## [1.115.0] — 2026-12-20`, `## [3.99.13] — 2026-12-20`, `## [4.73.5] — 2026-12-20`, `## [0.13.20] — 2026-12-20` and `## [1.56.1] — 2026-12-20`. No `Unreleased` heading stands.
+  - V7: `gates-reference-parts.md` is 8,857 and `plugin-updates-coupling.md` 18,685. `CLAUDE.md` is still 34,460, and every other rules file is as V7 gives it.
+- **Section 3 (V9) and section 11.** The selftest has one more check: `specs-git selftest: PASS (2715 checks)` (*The chain*, below).
+- **Section 5, the HEAD column.**
+  - The changed files: the loader 8,555; the skill 29,528; `branch-check.md` 54,894; `require-on-main.md` 235,011; `handoff-to-main.md` 119,416; PH whole 401,370; SRG whole 321,072.
+  - Unchanged: `entry-files.md` 5,490, `gates.md` 13,836, `stops.md` 27,008, `stops-missing.md` 27,882 and `read-only-repos.md` 23,138.
+  - By section 5's own recipe, *after, at most*:
+    - `/specify` is **75,111** = 3 × 8,555 + 29,528 + 5,490 + 13,836 + 142 + 225 + 225;
+    - `/create-prd` is **66,331** = 2 × 8,555 + 29,528 + 5,490 + 13,836 + 142 + 225;
+    - `/vuln` is **43,715** = 8,555 + 29,528 + 5,490 + 142.
+  - Every file on the gate path is still under one Read's 40,000 bytes, and the RO-SIZE verdict stands with these figures. TF's RO-SIZE and LB18 carry them.
+- **Section 7.**
+  - BC-DEEPEN-POINTER and STOP-FILES-LOADER-WORDS are deleted.
+  - START-PARTIAL-WRITE keeps its head; its N2 and O1 lines are deleted.
+  - RESOLVE-BEFORE-FETCH's sub-bullet on the two `docs-workflows` requests is deleted.
+  - UNRELATED-HISTORIES-MERGE stays open.
+  - BRANCHCHECK-SUFFIX records its approval.
+  - Counted as `grep -c '^- \*\*' docs/superpowers/to-fix.md`, the tree holds 81 entries, against 83 at `1e504a78b` by the same count.
+- **Section 9.**
+  - The seven edits are made, and the word on (a) and (b) is given.
+  - The merge conditions:
+    - (1) is confirmed: the runtime switch of `/document`'s and `/release-notes`' `branch-check`.
+    - (2) and (3) are given.
+  - What it lists as also standing:
+    - `k_docs_write_unattended` and `k_rerun_phase0` pass on the landed `docs-workflows` text, in the chain's selftest.
+    - DOC-D-G1's batch 3 landed first, as the `docs-workflows` to-fix release at `43d95e635`, and this batch merged it at `3d00a36a5`.
+  - (c) to (e) did not land with a `docs-workflows` release of their own. They landed with this batch, as 1.56.1.
+  - The backup ref of ruling R-O, `refs/original/refs/heads/feat/git-g1-p3-batch2a`, is deleted once the branch has landed.
+- **Section 10.** The final re-review's N1, N2, N3 and O1 were fixed at the landing, not parked. O2 stays filed, as UNRELATED-HISTORIES-MERGE.
+- **Section 12.** Four of its bullets no longer hold, and the rest stand:
+  - BC-DEEPEN-POINTER as a pointer with no antecedent;
+  - N1 and N2 shipping in 1.115.0;
+  - `/document`'s and `/release-notes`' `absent` stops calling no `locate`;
+  - DOC-D-G1's word pending.
+
+### The chain
+
+- **The docs self-test** ran in the full chain on `19fd658bd`: `SELFTEST PASS`, its step ending 1,892 s after the chain started. The log is `<scratch>/gates-land-docsselftest-19fd658bd.log`. The rest of that run was stopped, because the landing's fix round was about to edit the tree the rest of the chain would read.
+- **Nothing after `19fd658bd` touches the docs self-test's inputs.** `git diff --name-only 19fd658bd HEAD -- :/scripts/ :/.github/ :/.gitattributes | wc -l` prints 0. That self-test reads only its own fixture tree under `scripts/fixtures/docs/` (`CLAUDE.md`, *Running the gates*), so its result holds for `8954c3180`.
+  - The landing's one change under `scripts/` is the selftest's `t_park_rerun_unlink`, in `5d82f49ac`, which comes before `19fd658bd`.
+- **The other 41 steps** ran on `8954c3180`: `CHAIN_EXIT=0`, 1,290 s, 41 of 41 steps. The log is `<scratch>/gates-land3.log`. Its specs-git selftest printed `specs-git selftest: PASS (2715 checks)`, and its `mutants.py --check` printed `mutants: 252 checked, 0 stale`.
+
+### What the landing does not show
+
+- **No live run.** The to-test section *GIT-G1 Part 3 batch 2a* now heads five releases, and none of its items has been run.
+- **No mutant was re-run for the landing.** It changed no mutant's `old` text (`mutants.py --check`, above), and its one new check, `t_park_rerun_unlink`, has no mutant, as the `midrun` group's convention gives each check none.
+- **`8954c3180` was not reviewed**, and neither was this section.
