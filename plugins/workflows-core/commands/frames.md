@@ -137,7 +137,7 @@ Usage: `/frames <KEY>|@<path> [--skip-costs] [--skip-feedback] [--enforce-model=
 **Specs-repo preflight** — run at the end of step 1's resolution, on `status: found`, with the run key
 set step 1 fixes, before step 1's carrier and kind tests read the folder.
 Invoke `Skill(skill: "workflows-core:specs-git", args: "start")`, which runs the `specs-preflight` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§3) by script, and follow it: flush any leftover session artifacts from an earlier run, retry an artifact commit that failed to push, and settle the branch.
-Prompt-free; it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
+It asks nothing save `workflows-core:specs-repo-git` §3.5's question about another run of this session open on HEAD's branch, before it saves anything (*A pipeline command asks first*); it prints its `Environment:` line, and is otherwise silent unless it acts, a guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`. If a guard fires, emit its §5 notice; if it returns
 `specs_git: blocked` (§3.3 G0) or `specs_git: misrooted` (§3.1), carry that flag for the whole run — the terminal `commit-artifacts`
 step skips on it.
 
