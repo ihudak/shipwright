@@ -17,6 +17,10 @@ GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its sha
 - **The start's *Still in progress* is named where a command says how it ends** (`commands/conformance.md`, `ready.md`, `upgrade.md` and `vuln.md`): it ends the run as a stop before the preflight does, skipping only the preflight.
 - **`docs/reference/session-cost.md` and `docs/reference/session-feedback.md`** say that a command typed under an open run asks first, save the five logging commands, of which the unpushed-commit sentence now speaks, and that answering *Finished or abandoned* ends that run.
 
+### Fixed
+
+- **`/fix` Phase 1b runs its diagnosis before Phase 2 asks anything** (`commands/fix.md` Phase 1b; `docs/commands/fix.md`): both said the diagnosis ran "before it asks anything", which Phase 0 contradicts. Phase 0 asks the session-model gate and now the start's question, and Phase 1's *Nothing to fix* asks for a description. Both now say "before Phase 2 asks anything", which is true; the command's *One question before the first edit* invariant already listed the earlier questions.
+
 ### Known limits
 
 - **CREATE-BEFORE-FETCH**: `/vuln` given a key whose folder is only on an unmerged branch, or on a default branch not pulled here, goes on keyless on `absent`, calling no `locate` and printing no line that says so.
