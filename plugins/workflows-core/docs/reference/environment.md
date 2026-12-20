@@ -88,7 +88,7 @@ Until that pull request merges, your specs checkout shows those files as modifie
 
 **When unset.** The ladder falls through — there is no error, only degradation to a less certain source. Where the target repo's documented convention has no name-or-initials segment, the variable is simply unused for that repo.
 
-**Session branch.** In session-branch mode (see `$SPECS_PATH` above) the same ladder names your session branch, `session/<identity>`, but stops before its prompt, since those steps never ask for an identity: with no identity, the run leaves its session files uncommitted and its `Specs repo:` line says to set this variable.
+**Session branch.** In session-branch mode (see `$SPECS_PATH` above) the same ladder names your session branch, `session/<identity>`, but stops before its prompt, since the steps that commit those files ask you nothing but whether another run of this session is still open: with no identity, the run leaves its session files uncommitted and its `Specs repo:` line says to set this variable.
 
 **When it points somewhere unreadable.** Not applicable — this variable holds a literal string, not a path.
 
