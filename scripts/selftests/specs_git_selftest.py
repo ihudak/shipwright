@@ -13464,6 +13464,47 @@ def selftest(groups=None):
 
         case("t_park_rerun", t_park_rerun)
 
+        # t_park_rerun_unlink (in process for the re-run; O1): a parked run's re-run in a directory that refuses the
+        # unlink of the parked file it re-ran from -- an OSError other than FileNotFoundError, met by the first save's
+        # removal of a file left behind, which passes it over, then by the removal after that save -- returns its JSON
+        # with error set and the pre.stopped line, never exit 2: its new record saved under its own stamp, the file it
+        # re-ran from left behind, as a re-run cut off between that save and that removal leaves it (§3.5)
+        def t_park_rerun_unlink():
+            r, env = mworld("t-park-rerun-unlink")
+            start_(env, "/prompt", "--key", "ACME-1")
+            a = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "ACME-1")
+            backdate(env, "/prompt", 120)
+            old_file = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(a))
+            real_unlink, refused, got, crashed = os.unlink, [], None, None
+
+            def refusing(target, *args, **kw):
+                if os.path.abspath(str(target)) == os.path.abspath(old_file):
+                    refused.append(target)
+                    raise PermissionError(13, "Permission denied", str(target))
+                return real_unlink(target, *args, **kw)
+
+            os.unlink = refusing
+            try:
+                with in_env(env):
+                    got = start(r.path, "/prompt", keys=("ACME-1",), rerun=True, started=a)
+            except BaseException as e:  # the defect: the refusal escaped start, which main turns into exit 2
+                crashed = "%s: %s" % (type(e).__name__, e)
+            finally:
+                os.unlink = real_unlink
+            got = got or {}
+            error = got.get("error") or ""
+            new = got.get("started") or ""
+            check(crashed is None and len(refused) >= 2 and error.startswith("PermissionError")
+                  and lines.fill("pre.stopped", {"<the error>": error}) in (got.get("print") or [])
+                  and new not in ("", a) and os.path.exists(file_of(env, "/prompt", "prompt.%s.json" % stamp_of(new)))
+                  and os.path.exists(old_file),
+                  "t_park_rerun_unlink: a refused unlink after the first save is returned as error with the pre.stopped "
+                  "line, the new record saved and the parked file left behind (%r, %r, %d refusal(s))"
+                  % (crashed, error, len(refused)))
+
+        case("t_park_rerun_unlink", t_park_rerun_unlink)
+
         # A re-run the harness stops before its JSON: the run knows only the stamp of the start before it, which the
         # re-run's record keeps in started_before, so the start --resume --started <that stamp> the skill makes goes on
         # with the re-run's record -- no fresh record beside it; for a parked run's re-run, the second run's

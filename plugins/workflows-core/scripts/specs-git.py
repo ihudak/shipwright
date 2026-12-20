@@ -4950,12 +4950,14 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
         for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
             state.stop_protecting(full)
         state.save(session, command, run["rec"], at=run["record_path"])  # the first save, the writes just before it
-        if apart and old is not None and apart != run["record_path"]:
-            state.remove(session, command, at=apart)
     nxt = error = asked = None
     try:
         try:
             if fresh:
+                # the parked file a re-run re-ran from, removed after the first save: a refusal is returned as error,
+                # as every later failure is, the file left behind as a re-run cut off there leaves it (§3.5)
+                if apart and old is not None and apart != run["record_path"]:
+                    state.remove(session, command, at=apart)
                 if not rerun:
                     _take_snapshot(run)
                 state.prune(keep_session=session)
