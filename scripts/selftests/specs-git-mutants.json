@@ -1819,7 +1819,7 @@
     "id": "bcheck_bc_ignored_stop",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    words, first = _bc_warn(ctx, changed or [])",
+    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds, base))",
     "new": "    words, first = \"\", []",
     "fails": "bc_ignored_stop:"
   },
@@ -2062,6 +2062,38 @@
     "old": "        if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing",
     "new": "        if words:",
     "fails": "bc_switch_ignored_ended:"
+  },
+  {
+    "id": "bcheck_bc_ignored_merge_outside_root",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _bc_diff(ctx, base, ctx.ref)  # the merge: every path <default-ref> changed since the fork",
+    "new": "        return [p for p in _bc_diff(ctx, base, ctx.ref) if p.startswith(ctx.roots[0] + \"/\")]",
+    "fails": "bc_ignored_merge_outside_root:"
+  },
+  {
+    "id": "bcheck_bc_ignored_switch_deleted_kept",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out = _bc_diff(ctx, \"HEAD\", ctx.ref)",
+    "new": "    out = []",
+    "fails": "bc_ignored_switch_deleted_kept:"
+  },
+  {
+    "id": "bcheck_bc_ignored_switch_local_default",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if local and local != ctx.sb.rev(ctx.root, ctx.ref):",
+    "new": "    if False:",
+    "fails": "bc_ignored_switch_local_default:"
+  },
+  {
+    "id": "bcheck_bc_ignored_no_fork_point",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _bc_diff(ctx, \"HEAD\", ctx.ref)  # *No fork point*: every path a merge can write",
+    "new": "        return []",
+    "fails": "bc_ignored_no_fork_point:"
   },
   {
     "id": "rr_ignored_asks_first",

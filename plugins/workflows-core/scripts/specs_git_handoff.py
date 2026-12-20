@@ -1211,14 +1211,40 @@ def _bc_builds(ctx, root, no_base=False):
                for p in _bc_paths(ctx, root, "%s...HEAD" % ctx.ref))
 
 
-def _bc_stop(ctx, root, changed, left):
+def _bc_diff(ctx, *revs):
+    """The paths git diff --name-only <revs> prints, every path in the repository, relative to SPECS_PATH, renames as
+    two paths, NUL-terminated, in git's order."""
+    return ctx.sb.nul_list(ctx.sb.git(ctx.root, "diff", "--name-only", "-z", "--no-renames", "--relative", *revs))
+
+
+def _bc_writes(ctx, builds, base):
+    """§6.1's *An ignored copy the merge or the switch would meet*, its read set: the paths the move a stop names
+    writes, under the root or not, the session files among them. The merge's (<builds>): every path <default-ref>
+    changed since the fork <base>; on *No fork point* (<base> None), every path HEAD and <default-ref> differ on, which
+    holds every path a merge can write. The switch's: every path HEAD and <default-ref> differ on, then, where a local
+    <default> stands at another commit, each further path HEAD and it differ on -- the switch writes the paths HEAD and
+    <default> differ on, the re-run's catch-up those <default> and <default-ref> differ on, and the two diffs hold them
+    between them."""
+    if builds and base:
+        return _bc_diff(ctx, base, ctx.ref)  # the merge: every path <default-ref> changed since the fork
+    if builds:
+        return _bc_diff(ctx, "HEAD", ctx.ref)  # *No fork point*: every path a merge can write
+    out = _bc_diff(ctx, "HEAD", ctx.ref)
+    local = ctx.sb.rev(ctx.root, "refs/heads/" + ctx.default)
+    if local and local != ctx.sb.rev(ctx.root, ctx.ref):
+        seen = set(out)
+        out += [p for p in _bc_diff(ctx, "HEAD", "refs/heads/" + ctx.default) if p not in seen]
+    return out
+
+
+def _bc_stop(ctx, root, changed, left, base=None):
     """§6.1's stop for <root>, its paths <changed> and, of them, <left> outside the session files -- both None on *No
-    fork point*: (its words, from the finding to the form's last word, the commands it names, and the finding alone,
-    which §6.3's state holds) -- the mid-run form
+    fork point*, <base> the fork point otherwise: (its words, from the finding to the form's last word, the commands it
+    names, and the finding alone, which §6.3's state holds) -- the mid-run form
     where another run of the session is open on HEAD's branch (_others_open, a read); else misrooted; else the form
     naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain, opened, where an ignored copy stands at a
-    path of <changed> (ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's by the deepening
-    (bc.deepen) where the clone is shallow (_shallow)."""
+    path that move writes (_bc_writes, ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's,
+    before those, by the deepening (bc.deepen) where the clone is shallow (_shallow)."""
     host, lines = ctx.host, ctx.lines
     no_base = changed is None
     root_shown = lines.Shown(lines.shown_path(root))
@@ -1261,10 +1287,12 @@ def _bc_stop(ctx, root, changed, left):
             cmds = [lift.text, sw.text]
         else:
             opening, body, cmds = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the), [sw.text]
-    words, first = _bc_warn(ctx, changed or [])
+    words, first = _bc_warn(ctx, _bc_writes(ctx, builds, base))
     if no_base and builds and _shallow(ctx, ctx.root):
         deepen = _render(ctx, "rom.stop.bprime.deepen")
-        words, first = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)}), [deepen]
+        opened = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)})
+        words = opened + ("; then " + words if words else "")
+        first = [deepen] + first
     return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds, finding
 
 
@@ -1301,7 +1329,7 @@ def _bc_behind(ctx):
         changed = _bc_paths(ctx, root, sb.text(mb), ctx.ref)
         left = [p for p in changed if not sb.classify(p)]
         if left:
-            stops.append(_bc_stop(ctx, root, changed, left))
+            stops.append(_bc_stop(ctx, root, changed, left, sb.text(mb)))
     return stops
 
 

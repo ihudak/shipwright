@@ -18715,6 +18715,93 @@ def selftest(groups=None):
 
         case("bc_switch_ignored_first", switch_ignored_first)
 
+        # bc_ignored_merge_outside_root, bc_ignored_switch_deleted_kept, bc_ignored_switch_local_default (D15's
+        # branch-check bullet): §6.1's read covers what the move the stop names writes, under the root or not -- for the
+        # merge, every path main changed since the fork, one outside the root among them; for the switch, every path
+        # HEAD and origin's main differ on, one HEAD's branch deleted that main kept among them, and each further path
+        # a local main behind origin's differs on from HEAD, which the switch writes before the catch-up
+        def ignored_outside_root():
+            outside = "specifications/PRD-B-2-y/notes/hidden.md"
+            r, env = bworld("igo")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, "igo-o", {NEW_EPIC: "a specification\n", outside: "main's\n"})
+            rule = hide(r, "/" + outside)
+            r.write(outside, "an ignored copy\n")
+            s = own(env, branch=OWN)
+            v = V(r, OWN)
+            words, cmds = merge_form(v)
+            pre, first = warned(v, [(outside, rule)])
+            ok, why = bc_ok(bc(env, "--started", s, "--prefix", "spec"),
+                            [stop(v, finding(v, D, [NEW_EPIC]), pre + "; then " + words)], first + cmds, v)
+            with open(os.path.join(r.path, outside), encoding="utf-8") as fh:
+                body = fh.read()
+            say("bc_ignored_merge_outside_root: an ignored copy outside the root, at a path main changed since the "
+                "fork, which the merge writes: its commit opens the form, first in remedy",
+                (ok and body == "an ignored copy\n", why or repr(body)))
+
+        case("bc_ignored_merge_outside_root", ignored_outside_root)
+
+        def sib_branch(r, files, removed=(), base="main"):
+            """HEAD on ard/ACME-1-02-z, Epic 02's, cut from <base>: <files> written, <removed> deleted, committed
+            and pushed -- a sibling Epic's branch, one /specify on Epic 01 builds nothing on."""
+            r.git("switch", "-q", "-c", "ard/ACME-1-02-z", base)
+            for p in removed:
+                r.git("rm", "-q", "--", p)
+            for p, body in files.items():
+                r.write(p, body)
+            r.commit_all("ard work")
+            r.git("push", "-q", "-u", "origin", "ard/ACME-1-02-z")
+
+        PRD_REFINED = {D + "/prd.md": "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n\nRefined.\n"}
+
+        def ignored_switch_deleted_kept():
+            kept = D + "/notes/kept.md"
+            r, env = bworld("igk", epics=True)
+            r.write(kept, "main's, kept\n")
+            r.commit_all("ACME-1 notes")
+            r.git("push", "-q", "origin", "main")
+            sib_branch(r, {E2 + "/ard.md": "an ARD\n"}, removed=(kept,))
+            main_changes(r, "igk-o", PRD_REFINED)
+            r.git("update-ref", "refs/heads/main", "refs/remotes/origin/main")  # the local main level with origin's
+            rule = hide(r, "/" + kept)
+            r.write(kept, "an ignored copy\n")
+            s = own(env, branch="ard/ACME-1-02-z")
+            v = V(r, "ard/ACME-1-02-z")
+            opening, body, cmds = switch_form(v)
+            pre, first = warned(v, [(kept, rule)])
+            say("bc_ignored_switch_deleted_kept: an ignored copy at a path HEAD's branch deleted and main kept, which "
+                "the switch writes: its commit follows the form's opening, first in remedy",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)),
+                      [stop(v, finding(v, D, [D + "/prd.md"]), opening + pre + "; then " + body)], first + cmds, v))
+
+        case("bc_ignored_switch_deleted_kept", ignored_switch_deleted_kept)
+
+        def ignored_switch_local_default():
+            gone = D + "/notes/gone.md"
+            r, env = bworld("igl", epics=True)
+            r.write(gone, "main's, removed later\n")
+            r.commit_all("ACME-1 notes")
+            r.git("push", "-q", "origin", "main")
+            o = clone(r, "bc-igl-o")
+            o.git("rm", "-q", "--", gone)
+            o.commit_all("ACME-1 notes removed")
+            o.git("push", "-q", "origin", "main")
+            r.git("fetch", "-q", "origin")  # origin's main no longer holds it; the local main, behind, still does
+            sib_branch(r, {E2 + "/ard.md": "an ARD\n"}, base="origin/main")
+            main_changes(r, "igl-o2", PRD_REFINED)
+            rule = hide(r, "/" + gone)
+            r.write(gone, "an ignored copy\n")
+            s = own(env, branch="ard/ACME-1-02-z")
+            v = V(r, "ard/ACME-1-02-z")
+            opening, body, cmds = switch_form(v)
+            pre, first = warned(v, [(gone, rule)])
+            say("bc_ignored_switch_local_default: an ignored copy at a path only the local main, behind origin's, "
+                "holds, which the switch writes before the catch-up: its commit follows the form's opening",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec", folders=(E1,)),
+                      [stop(v, finding(v, D, [D + "/prd.md"]), opening + pre + "; then " + body)], first + cmds, v))
+
+        case("bc_ignored_switch_local_default", ignored_switch_local_default)
+
         # PASTE-QUOTING (B78's form, R-V): each stop form that names a path -- the ignored copy's commit in §6.1's merge
         # and switch forms and in --switch's stop, and the refused switch's rm of a copy of main's bytes
         def paste_quoting():
@@ -18861,6 +18948,42 @@ def selftest(groups=None):
                 "no deepening", (ok and r.git("rev-parse", "--is-shallow-repository") == "false", why))
 
         case("bc_behind_no_fork_point", no_fork_point)
+
+        # bc_ignored_no_fork_point (D15's branch-check bullet): on *No fork point* there is no <base> to read the
+        # merge's paths from, so a form naming the merge reads every path HEAD and origin's main differ on -- every path
+        # a merge can write -- its copy's commit after the deepening, before the merge; a form naming the switch reads
+        # the switch's paths, which need no fork point
+        def ignored_no_fork_point():
+            hidden = D + "/notes/hidden.md"
+            r, env, s0, v0, f0 = name_world("ignf")
+            main_changes(r, "ignf-o2", {hidden: "main's\n"})
+            sh, env2 = shallow(r, env, "ig-name", OWN)
+            rule = hide(sh, "/" + hidden)
+            sh.write(hidden, "an ignored copy\n")
+            s = own(env2, branch=OWN)
+            v = V(sh, OWN)
+            pre, deepen = deepened(v)
+            words, cmds = merge_form(v)
+            cw, ccmds = warned(v, [(hidden, rule)])
+            say("bc_ignored_no_fork_point: the run's own branch with no fork point in a shallow clone, an ignored copy "
+                "at a path origin's main holds and HEAD does not: the deepening, then its commit, then the merge",
+                bc_ok(bc(env2, "--started", s, "--prefix", "spec"),
+                      [stop(v, no_base(v), pre + cw + "; then " + words)], [deepen] + ccmds + cmds, v))
+            r, env, s0, v0, f0 = sibling_world("ignf-sib")
+            main_changes(r, "ignf-sib-o2", {hidden: "main's\n"})
+            sh, env2 = shallow(r, env, "ig-sib", "ard/ACME-1-02-z")
+            rule = hide(sh, "/" + hidden)
+            sh.write(hidden, "an ignored copy\n")
+            s = own(env2, branch="ard/ACME-1-02-z")
+            v = V(sh, "ard/ACME-1-02-z")
+            opening, body, cmds = switch_form(v)
+            cw, ccmds = warned(v, [(hidden, rule)])
+            say("bc_ignored_no_fork_point: a branch it builds nothing on with no fork point in a shallow clone: the "
+                "switch's paths read all the same, its commit after the form's opening",
+                bc_ok(bc(env2, "--started", s, "--prefix", "spec", folders=(E1,)),
+                      [stop(v, no_base(v), opening + cw + "; then " + body)], ccmds + cmds, v))
+
+        case("bc_ignored_no_fork_point", ignored_no_fork_point)
 
         # bc_behind_stack_off_chain (review minor 1): prd/ACME-1-x, named for the chain, changed only Epic 02's folder
         # -- off the chain of /specify on Epic 01 -- by its EPIC- prefix, or, in a tree written before the prefixes,
