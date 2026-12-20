@@ -1169,8 +1169,10 @@ def _bc_paths(ctx, root, *revs):
 
 
 def _bc_builds(ctx, root, no_base=False):
-    """§6.1's *It does*: a prefix was passed, and HEAD is the name §2.2 gives it and the first folder (the name test), or
-    an earlier phase's branch of the run's chain under <root> that changed a file of it since it forked (the stack
+    """§6.1's *It does*: a prefix was passed, and HEAD is the name §2.2 gives it and the first folder, or that name with
+    rule 4's -<n> suffix where branch-key resolves HEAD to a key of the run key set -- the record's keys, the record
+    --started names, so none on a call with no record, which takes no suffix (the name test); or an earlier phase's
+    branch of the run's chain under <root> that changed a file of it since it forked (the stack
     test): another prefix's, named for a folder of the chain, with or without rule 4's -<n> suffix, and of the paths
     <default-ref>...HEAD prints there, less the session files, one in no off-chain unit's folder (_bc_on_chain). On
     *No fork point* (<no_base>) that diff cannot be read, and a branch named so counts as one the run builds on."""
@@ -1178,8 +1180,14 @@ def _bc_builds(ctx, root, no_base=False):
     if not prefix:
         return False
     first = ctx.folders[0] if ctx.folders else None
-    if first is not None and head == "%s/%s" % (prefix, _bc_ks(host, ctx.root, first)):
-        return True
+    if first is not None:
+        name = "%s/%s" % (prefix, _bc_ks(host, ctx.root, first))
+        if head == name:
+            return True
+        keys = [k for k in ((ctx.rec or {}).get("keys") or []) if k]  # the run key set: none without a record
+        suffixed = head.startswith(name + "-") and head[len(name) + 1:].isdigit()
+        if suffixed and host.branch_key(head, keys)["key"] is not None:  # resolved against the set, never read
+            return True
     other = host.branch_key(head, [])["prefix"]
     if other is None or other == prefix:
         return False

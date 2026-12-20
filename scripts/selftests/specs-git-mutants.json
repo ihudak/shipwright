@@ -2000,6 +2000,38 @@
     "fails": "bc_behind_no_fork_point_complete:"
   },
   {
+    "id": "bcheck_bc_behind_builds_name",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if head == name:",
+    "new": "        if head == name + \"-\":",
+    "fails": "bc_behind_builds_name:"
+  },
+  {
+    "id": "bcheck_bc_behind_name_suffix",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if suffixed and host.branch_key(head, keys)[\"key\"] is not None:  # resolved against the set, never read",
+    "new": "        if False:",
+    "fails": "bc_behind_name_suffix:"
+  },
+  {
+    "id": "bcheck_bc_behind_name_suffix_unresolved",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if suffixed and host.branch_key(head, keys)[\"key\"] is not None:  # resolved against the set, never read",
+    "new": "        if suffixed:",
+    "fails": "bc_behind_name_suffix_unresolved:"
+  },
+  {
+    "id": "bcheck_bc_behind_name_suffix_no_record",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        keys = [k for k in ((ctx.rec or {}).get(\"keys\") or []) if k]  # the run key set: none without a record",
+    "new": "        keys = [k for k in ((ctx.rec or {}).get(\"keys\") or []) if k] or [host.carrier(os.path.join(ctx.root, first))[1]]",
+    "fails": "bc_behind_name_suffix_no_record:"
+  },
+  {
     "id": "rr_ignored_asks_first",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

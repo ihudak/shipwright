@@ -17809,7 +17809,9 @@ def selftest(groups=None):
     def scenarios_bcheck(tmp):
         """phase-handoff §6's branch-check as `specs-git.py branch-check` runs it (specs_git_handoff.branch_check and
         branch_switch, Task 9): §6's gate, a detached HEAD passing silently; §6.1 per root -- its paths less the session
-        files, the name test and the stack test (another prefix's branch of the run's chain, with or without rule 4's
+        files, the name test (the run's own name, or that name with rule 4's suffix where branch-key resolves it to a
+        key of the record's key set, never on a call with none) and the stack test (another prefix's branch of the
+        run's chain, with or without rule 4's
         suffix, that changed a file of the chain, an off-chain unit's folder excluded), a sibling's branch and a
         sibling kept through a shared key building nothing -- and its stop in the form the state selects: plain, lift,
         misrooted (from the record or carried on stdin), read-only, or, where another run of the session is open on
@@ -18140,6 +18142,55 @@ def selftest(groups=None):
                 bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, words)], cmds, v))
 
         case("bc_behind_builds_name", builds_name)
+
+        # bc_behind_name_suffix, bc_behind_name_suffix_unresolved, bc_behind_name_suffix_no_record: HEAD the run's own
+        # name with rule 4's -<n> suffix (BRANCHCHECK-SUFFIX) -- spec/ACME-1-x merged beside it, its local ref left, so
+        # §6.2, which resolves the name without the suffix, asks nothing -- taken by the name test only where branch-key
+        # resolves it to a key of the record's key set: a set that holds none, or no record, leaves it one the run
+        # builds nothing on
+        SUFFIXED = OWN + "-2"
+
+        def suffix_world(name):
+            """HEAD on spec/ACME-1-x-2 with a commit of its own, cut from main beside spec/ACME-1-x, a local branch at
+            main's commit, so merged; origin's main adds an Epic's specification under the root after it was cut.
+            (r, env, v, finding)."""
+            r, env = bworld(name)
+            r.git("branch", "-q", OWN, "main")
+            on_branch(r, SUFFIXED, {D + "/notes/own.md": "the branch's own\n"})
+            main_changes(r, name + "-o", {NEW_EPIC: "a specification\n"})
+            v = V(r, SUFFIXED)
+            return r, env, v, finding(v, D, [NEW_EPIC])
+
+        def name_suffix():
+            r, env, v, f = suffix_world("suffix")
+            s = own(env, branch=SUFFIXED)
+            words, cmds = merge_form(v)
+            say("bc_behind_name_suffix: HEAD the run's own name with rule 4's -2 suffix, branch-key resolving it to "
+                "ACME-1 of the run key set, behind main under the root: the name test takes it, Row B′'s remedy, "
+                "never the switch",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, f, words)], cmds, v))
+
+        case("bc_behind_name_suffix", name_suffix)
+
+        def name_suffix_unresolved():
+            r, env, v, f = suffix_world("suffix-unres")
+            seed(env, "/specify", keys=["ACME-2"], branch=SUFFIXED)
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_name_suffix_unresolved: the run's own name with rule 4's suffix, branch-key resolving it to "
+                "no key of the run key set (ACME-2): a branch it builds nothing on, the switch onto main",
+                bc_ok(bc(env, "--started", stamp(env), "--prefix", "spec"), [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_name_suffix_unresolved", name_suffix_unresolved)
+
+        def name_suffix_no_record():
+            r, env, v, f = suffix_world("suffix-norec")
+            opening, body, cmds = switch_form(v)
+            say("bc_behind_name_suffix_no_record: the run's own name with rule 4's suffix on a call with no record, so "
+                "no run key set to resolve it against: never parsed out of the name, a branch it builds nothing on, "
+                "the switch onto main",
+                bc_ok(bc(env, "--prefix", "spec"), [stop(v, f, opening + body)], cmds, v))
+
+        case("bc_behind_name_suffix_no_record", name_suffix_no_record)
 
         # bc_behind_builds_stack, bc_behind_suffix: an earlier phase's branch of a unit above -- prd/ for the PRD
         # folder above the Epic -- that changed a file of the chain, with and without rule 4's suffix
