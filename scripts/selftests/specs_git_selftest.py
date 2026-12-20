@@ -16055,7 +16055,7 @@ def selftest(groups=None):
                     if gone:
                         shutil.rmtree(wt)
                     v = V(r)
-                    held = (S("rom.stop.switch.prunable", ("rom.stop.switch.prune",),
+                    held = (S("rom.stop.switch.prunable", ("rom.stop.switch.prune-dry", "rom.stop.switch.prune"),
                               **{"<worktree>": wt, "<the branch>": "main"}) if gone
                             else S("rom.stop.switch.held", **{"<worktree>": wt}))
                     got = rom(env, "--prefix", "spec")
@@ -16068,7 +16068,7 @@ def selftest(groups=None):
                     before = subprocess.run(["bash", "-c", switch], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                     after = None
                     if gone:
-                        prune = (got.get("remedy") or ["false"])[0].replace('"%s"' % r.path, '"%s"' % cp)
+                        prune = " && ".join((got.get("remedy") or ["false"])[:2]).replace('"%s"' % r.path, '"%s"' % cp)
                         after = subprocess.run(["bash", "-c", prune + " && " + switch], stdout=subprocess.DEVNULL,
                                                stderr=subprocess.PIPE).returncode
                     say("%s: another worktree %s main: %s before the switch%s" % (
@@ -16276,20 +16276,22 @@ def selftest(groups=None):
             # rom_stop_bprime_no_fork_point_complete (UNRELATED-HISTORIES-MERGE): a complete clone whose own branch
             # shares no commit with main -- an orphan branch -- has no fork point either, and git refuses fetch
             # --unshallow there and the merge alike, so the stop names neither: *Row B′'s remedy*'s form for histories
-            # that share no commit, one Fix: line quoting the switch onto main and the read of what the branch holds,
-            # both in remedy; in a copy of the checkout the merge the old form named is refused, the read runs and
-            # writes nothing, and the switch puts HEAD on main
-            def unrelated(v, read_tid="rom.stop.bprime.read", lift=None):
+            # that share no commit, one Fix: line quoting the switch onto main and the two reads of what the branch
+            # holds -- each path where it differs, and the gated path's diff -- all three in remedy; in a copy of the
+            # checkout the merge the old form named is refused, the reads run and write nothing, and the switch puts
+            # HEAD on main
+            def unrelated(v, lift=None):
                 """The form for histories that share no commit as a raw item: its line, and its commands."""
-                sw, read = ren("rom.stop.switch", v), ren(read_tid, v)
+                sw, lst = ren("rom.stop.switch", v), ren("rom.stop.bprime.list", v)
+                read = ren("rom.stop.bprime.read", v)
                 words = ren("rom.stop.bprime.unrelated", v) + " "
-                cmds = [sw, read]
+                cmds = [sw, lst, read]
                 if lift is not None:
                     lv = dict(v, **{"<script>": SB_SCRIPT, "<session branch>": lift})
                     words += ren("rom.stop.bprime.unrelated.lift", lv) + " "
                     cmds = [ren("rom.stop.lift", lv)] + cmds
-                words += ren("rom.stop.bprime.unrelated.switch", dict(v, **{"<the switch>": lines.AsIs(sw),
-                                                                             "<the read>": lines.AsIs(read)}))
+                words += ren("rom.stop.bprime.unrelated.switch", dict(v, **{
+                    "<the switch>": lines.AsIs(sw), "<the list>": lines.AsIs(lst), "<the read>": lines.AsIs(read)}))
                 return ("raw", words, {}, cmds)
 
             r, env = rworld("bp-orphan")
@@ -16309,11 +16311,12 @@ def selftest(groups=None):
                                    stderr=subprocess.PIPE) for c in got.get("remedy") or []]
             cmds = " ".join(got.get("remedy") or [])
             say("rom_stop_bprime_no_fork_point_complete: a complete clone, an orphan branch, no fork point: no merge "
-                "and no deepening -- the switch onto main and the read, each run as printed",
+                "and no deepening -- the switch onto main and the two reads, each run as printed",
                 (ok and shallow == "false" and "unshallow" not in cmds and " merge " not in cmds
                  and refused.returncode != 0 and b"unrelated histories" in refused.stdout
-                 and len(outs) == 2 and all(o.returncode == 0 for o in outs)
-                 and Repo(cp).git("symbolic-ref", "--short", "HEAD") == "main" and PRD.encode() in outs[1].stdout,
+                 and len(outs) == 3 and all(o.returncode == 0 for o in outs)
+                 and Repo(cp).git("symbolic-ref", "--short", "HEAD") == "main" and PRD.encode() in outs[1].stdout
+                 and PRD.encode() in outs[2].stdout and b"\t" in outs[1].stdout,
                  why or repr((shallow, got.get("remedy"), refused.stdout[-200:], [o.returncode for o in outs]))))
             r, env = rworld("bp-orphan-lift")
             r.git("switch", "-q", "--orphan", SPEC)
@@ -16675,13 +16678,14 @@ def selftest(groups=None):
             shutil.rmtree(wt)
             v = V(r, EPIC, SPEC, **{"<n>": 7, "<the branch the run stands on>": "main"})
             got = d(env)
-            ok, why = stop_ok(got, "D", df(v), [S("rom.stop.switch.prunable", ("rom.stop.switch.prune",),
+            ok, why = stop_ok(got, "D", df(v), [S("rom.stop.switch.prunable",
+                                                  ("rom.stop.switch.prune-dry", "rom.stop.switch.prune"),
                                                   **{"<worktree>": wt, "<the branch>": SPEC}),
                                                 C("rom.stop.d.switch"), C("rom.stop.d.pull"), S("rom.stop.d.settle"),
                                                 C("rom.stop.push-branch"), C("rom.stop.d.back"), forge], v)
             cp = os.path.join(tmp, "rs-d-wt-gone-copy")
             shutil.copytree(r.path, cp, symlinks=True)
-            cmds = [c.replace('"%s"' % r.path, '"%s"' % cp) for c in (got.get("remedy") or [])[:2]]
+            cmds = [c.replace('"%s"' % r.path, '"%s"' % cp) for c in (got.get("remedy") or [])[:3]]
             refused = subprocess.run(["bash", "-c", cmds[-1] if cmds else "true"], stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL).returncode
             through = subprocess.run(["bash", "-c", " && ".join(cmds) or "false"], stdout=subprocess.DEVNULL,
@@ -18087,8 +18091,8 @@ def selftest(groups=None):
                 lv = dict(v, **{"<script>": SB_SCRIPT, "<session branch>": S_BRANCH})
                 words += ren("rom.stop.bprime.unrelated.lift", lv) + " "
                 cmds = [ren("rom.stop.lift", lv)] + cmds
-            words += ren("rom.stop.bprime.unrelated.switch", dict(v, **{"<the switch>": lines.AsIs(sw),
-                                                                         "<the read>": lines.AsIs(read)}))
+            fill = {"<the switch>": lines.AsIs(sw), "<the read>": lines.AsIs(read), "<root>": lines.Shown(root)}
+            words += ren("bc.unrelated.switch", dict(v, **fill))
             return words, cmds
 
         def warned(v, copies):
@@ -18418,7 +18422,7 @@ def selftest(groups=None):
                         shutil.rmtree(wt)
                     opening, body, cmds = switch_form(v)
                     held = ren("bc.prunable" if gone else "bc.held", dict(v, **{"<worktree>": lines.AsIs(sq(wt))}))
-                    prune = [ren("rom.stop.switch.prune", v)] if gone else []
+                    prune = [ren("rom.stop.switch.prune-dry", v), ren("rom.stop.switch.prune", v)] if gone else []
                     got = bc(env, "--started", s, "--prefix", "spec", folders=(E1,))
                     ok, why = bc_ok(got, [stop(v, f, opening + held + "; then " + body)], prune + cmds, v)
                     line = (got.get("print") or [""])[0]
@@ -18430,9 +18434,9 @@ def selftest(groups=None):
                     shutil.copytree(r.path, cp, symlinks=True)
                     switch = 'git -C "%s" switch main' % cp
                     before = subprocess.run(["bash", "-c", switch], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-                    after = (subprocess.run(["bash", "-c", prune[0].replace('"%s"' % r.path, '"%s"' % cp) + " && "
-                                             + switch], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
-                             if gone else None)
+                    after = (subprocess.run(["bash", "-c", " && ".join(prune).replace('"%s"' % r.path, '"%s"' % cp)
+                                             + " && " + switch], stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.DEVNULL).returncode if gone else None)
                     say("%s: the switch onto main where another worktree %s it: %s, then the switch%s" % (
                         label, "listed with its folder gone holds" if gone else "holds",
                         "bc.prunable, its prune first in remedy" if gone else "bc.held",
@@ -18639,6 +18643,55 @@ def selftest(groups=None):
                 (passed(bc(env, "--started", s, "--prefix", "spec")), "a question or a stop"))
 
         case("bc_reuse_remote_deleted", remote_deleted)
+
+        # bc_reuse_unrelated (the review's I1, ruling R-R): §2.2 rule 3 never reuses a branch that shares no commit with
+        # origin's main in a complete clone, so §6.2 finds none to ask about -- its read made before the merge test,
+        # which it never reaches (in process: branch_merged recorded); in a shallow clone a missing fork point proves
+        # nothing, so rule 3 stands -- the merge test is asked -- and, with no paths to list, nothing is asked either
+        def reuse_unrelated():
+            mod = _load_module("specs_git_handoff")
+            for shallow_clone in (False, True):
+                r, env = bworld("reuse-orphan-%s" % shallow_clone)
+                if shallow_clone:
+                    branch_at(r, OWN, {D + "/notes/open.md": "open work\n"}, local=False)
+                    main_changes(r, "reuse-orphan-o", {"notes/main.md": "main moved on\n"})
+                    path = os.path.join(tmp, "bc-reuse-shallow")
+                    subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-single-branch", "file://" + r.bare,
+                                    path], check=True, stderr=subprocess.DEVNULL)
+                    r = Repo(path)
+                    r.git("branch", "-q", "--no-track", OWN, "origin/" + OWN)
+                    env = dict(env, SPECS_PATH=path)
+                else:
+                    r.git("switch", "-q", "--orphan", OWN)
+                    r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n")
+                    r.write(D + "/notes/open.md", "open work, on a branch of its own history\n")
+                    r.commit_all("an orphan branch")
+                    r.git("switch", "-q", "main")
+                s = own(env, branch="main")
+                host, asked = _handoff_host(), []
+                keep = host.branch_merged
+
+                def merged(*a, **k):
+                    asked.append(a)
+                    return keep(*a, **k)
+
+                host.branch_merged = merged
+                try:
+                    with in_env(env):
+                        got = mod.branch_check(host, r.path, "/specify", [D], s, "spec")
+                except Exception as e:  # any failure: the check fails, never crashes
+                    got = {"_raised": "%s: %s" % (type(e).__name__, e)}
+                shallow = r.git("rev-parse", "--is-shallow-repository")
+                fork = subprocess.run(["git", "-C", r.path, "merge-base", OWN, "origin/main"],
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                say("bc_reuse_unrelated: %s, spec/ACME-1-x sharing no commit with origin's main: nothing asked, %s" % (
+                    "a shallow clone" if shallow_clone else "a complete clone",
+                    "the merge test asked, rule 3 standing" if shallow_clone else "the merge test never reached"),
+                    (got.get("ask") is None and got.get("stopped") is False and fork == 1
+                     and shallow == ("true" if shallow_clone else "false") and bool(asked) == shallow_clone,
+                     repr((got.get("ask"), got.get("stopped"), got.get("_raised"), fork, shallow, len(asked)))))
+
+        case("bc_reuse_unrelated", reuse_unrelated)
 
         def switched_line(branch=OWN, root=D):
             return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})
@@ -19680,7 +19733,8 @@ def selftest(groups=None):
                                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                     after = None
                     if gone:
-                        prune = ren("rom.stop.switch.prune", V(r)).replace('"%s"' % r.path, '"%s"' % cp)
+                        prune = " && ".join(ren(t, V(r)) for t in ("rom.stop.switch.prune-dry", "rom.stop.switch.prune")
+                                            ).replace('"%s"' % r.path, '"%s"' % cp)
                         pull = 'git -C "%s" pull --ff-only --no-rebase origin main' % cp
                         after = subprocess.run(["bash", "-c", " && ".join([prune, sw.replace(r.path, cp), pull])],
                                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode

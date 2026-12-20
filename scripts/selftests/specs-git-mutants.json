@@ -2003,7 +2003,7 @@
     "id": "rom_stop_rom_stop_bprime_no_fork_point_complete",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    cmds = ([lift.text] if lift else []) + [sw.text, read]",
+    "old": "    cmds = ([lift.text] if lift else []) + [sw.text] + [text for _, text in reads]",
     "new": "    cmds = ([lift.text] if lift else []) + [sw.text]",
     "fails": "rom_stop_bprime_no_fork_point_complete:"
   },
@@ -2011,8 +2011,8 @@
     "id": "rom_stop_rom_paste_quoting_bprime_unrelated",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        opening, body, cmds, sw, held = _unrelated(ctx, _render(ctx, \"rom.stop.bprime.read\"))",
-    "new": "        opening, body, cmds, sw, held = _unrelated(ctx, ctx.lines.fill(\"rom.stop.bprime.read\", ctx.values))",
+    "old": "                 (\"<the read>\", _render(ctx, \"rom.stop.bprime.read\"))]",
+    "new": "                 (\"<the read>\", ctx.lines.fill(\"rom.stop.bprime.read\", ctx.values))]",
     "fails": "rom_paste_quoting_bprime_unrelated:"
   },
   {
@@ -2027,9 +2027,17 @@
     "id": "bcheck_bc_paste_quoting_unrelated_read",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                                                                 {\"<root>\": lines.AsIs(lines.sq_path(root))}))",
-    "new": "                                                                 {\"<root>\": lines.AsIs(root)}))",
+    "old": "        read = _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(lines.sq_path(root))})",
+    "new": "        read = _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(root)})",
     "fails": "bc_paste_quoting_unrelated_read:"
+  },
+  {
+    "id": "bcheck_bc_reuse_unrelated",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not fork and not _shallow(ctx, ctx.root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>",
+    "new": "    if False:",
+    "fails": "bc_reuse_unrelated: a complete clone"
   },
   {
     "id": "rom_stop_rom_stop_switch_held",

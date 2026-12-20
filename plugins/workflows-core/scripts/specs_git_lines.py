@@ -595,10 +595,12 @@ PH_T = {
     "rom.stop.switch.make": "git -C \"$SPECS_PATH\" branch --no-track <default> <default-ref> && git -C \"$SPECS_PATH\" branch --set-upstream-to=<default-ref> <default>; git -C \"$SPECS_PATH\" switch --no-guess <default>",
     "rom.stop.lift": "python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
     # §3.3's *Another worktree that holds <default>* (specs_git_handoff._held): the line before the switch where a
-    # worktree other than this checkout holds <default>, and, where each that holds it is prunable, the line that
-    # quotes the prune -- also row D's, <the branch> its <branch> (§4.4's D); <worktree> single-quoted in B78's form.
+    # worktree other than this checkout holds <default>, and, where each that holds it is prunable -- git cannot find
+    # it from here -- the line that quotes the prune's dry run, then the prune; also row D's, <the branch> its
+    # <branch> (§4.4's D). <worktree> single-quoted in B78's form.
     "rom.stop.switch.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it.",
-    "rom.stop.switch.prunable": "Another worktree, '<worktree>', is still listed with <the branch> checked out though its folder is gone, and git will not switch to <the branch> here until it is pruned: prune the worktrees whose folders are gone first (git -C \"<SPECS_PATH>\" worktree prune).",
+    "rom.stop.switch.prunable": "Another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <the branch> checked out, and git will not switch to <the branch> here until it is pruned: see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone.",
+    "rom.stop.switch.prune-dry": "git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose",
     "rom.stop.switch.prune": "git -C \"<SPECS_PATH>\" worktree prune",
     # §2.2's words for an untracked copy that holds the default branch's bytes, and the rm they quote (C′).
     "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it (rm -- \"<SPECS_PATH>\"/'<path>') loses nothing",
@@ -626,12 +628,14 @@ PH_T = {
     "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
     # §3.3's *No merge is named where the histories share no commit*: on *No fork point* in a complete clone, in place
     # of the plain, lift and read-only forms (specs_git_handoff._unrelated), the opening, then -- where the run carries
-    # session_branch -- the lift's words and a space, then the switch's words; <the switch> rom.stop.switch or
-    # rom.stop.switch.make rendered, <the read> rom.stop.bprime.read (require-on-main) or bc.read (branch-check).
+    # session_branch -- the lift's words and a space, then the switch's words: row B′'s, quoting rom.stop.bprime.list
+    # as <the list> and rom.stop.bprime.read as <the read>, or branch-check's (bc.unrelated.switch), quoting bc.read;
+    # <the switch> rom.stop.switch or rom.stop.switch.make rendered.
     "rom.stop.bprime.unrelated": "<branch> shares no commit with <default>, so git will not merge them:",
     "rom.stop.bprime.unrelated.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, and the re-run puts them back; then",
-    "rom.stop.bprime.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds, which this read shows without changing anything (<the read>). The re-run's handoff cuts this run's own branch from <default>, save that it reuses <branch> where <branch> bears the name it gives and is unmerged: there, once you have read what <branch> holds, rename <branch> in this clone, and delete it from origin where it is there, before the re-run.",
-    "rom.stop.bprime.read": "git -C \"$SPECS_PATH\" diff <default-ref> <branch> -- ':(literal)./<path>'",
+    "rom.stop.bprime.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds, which these reads show without changing anything: each path where it differs from <default> (<the list>), and how <path> differs (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    "rom.stop.bprime.list": "git -C \"$SPECS_PATH\" diff --name-status <default-ref> refs/heads/<branch>",
+    "rom.stop.bprime.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<path>'",
     # C′: the three ways, all printed; <file> every file a command takes.
     "rom.stop.cprime.commit.say": "Either commit them:",
     "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<file>'",
@@ -676,9 +680,10 @@ PH_T = {
     # §6.1's *No fork point*: its finding, and the deepening a form naming a merge opens with, then "; then ".
     "bc.finding.no-base": "this clone holds no commit <branch> and <default> share, so whether <default> changed anything under <root> after <branch> was cut cannot be told",
     "bc.deepen": "deepen this clone first ('<the deepening>'), since git refuses to merge histories that share no commit",
-    # In a complete clone, the read *Row B′'s remedy*'s forms for histories that share no commit quote (<the read>):
-    # what HEAD's branch holds under <root>, <root> single-quoted.
-    "bc.read": "git -C \"$SPECS_PATH\" diff <default-ref> <branch> -- ':(literal)./<root>/'",
+    # In a complete clone, the switch's words *Row B′'s remedy*'s forms for histories that share no commit take here,
+    # and the read they quote (<the read>): what HEAD's branch holds under <root>, <root> single-quoted.
+    "bc.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds under <root>, which this read shows without changing anything (<the read>); the re-run's handoff cuts this run's own branch from <default>, and never reuses <branch>, which shares no commit with it.",
+    "bc.read": "git -C \"$SPECS_PATH\" diff <default-ref> refs/heads/<branch> -- ':(literal)./<root>/'",
     # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
     "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
@@ -693,9 +698,10 @@ PH_T = {
     # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
     "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git overwrites without a word where a merge or a switch writes it, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
     # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
-    # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune.
+    # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune-dry, then
+    # rom.stop.switch.prune.
     "bc.held": "another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does, so switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it",
-    "bc.prunable": "another worktree, '<worktree>', is still listed with <default> checked out though its folder is gone, and git will not switch to <default> here until it is pruned, so prune the worktrees whose folders are gone first (git -C \"<SPECS_PATH>\" worktree prune)",
+    "bc.prunable": "another worktree, '<worktree>', which git cannot find from here and lists as prunable, has <default> checked out, and git will not switch to <default> here until it is pruned, so see first what a prune would drop (git -C \"<SPECS_PATH>\" worktree prune --dry-run --verbose), then prune (git -C \"<SPECS_PATH>\" worktree prune), which drops every worktree git cannot find from here, so run it only where those folders are really gone",
     # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
     "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
     "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
