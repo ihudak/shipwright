@@ -965,16 +965,41 @@ def _shallow(ctx, root):
     return r.returncode == 0 and ctx.sb.text(r) == "true"
 
 
+def _unrelated(ctx, read):
+    """*Row B′'s remedy*'s forms for histories that share no commit (phase-handoff §3.3's *No merge is named where the
+    histories share no commit*), which name no merge and no deepening: (the opening, rom.stop.bprime.unrelated; the
+    words after it -- off a read-only mount, where the run carries session_branch, rom.stop.bprime.unrelated.lift and
+    a space first -- then rom.stop.bprime.unrelated.switch's, quoting the switch onto <default> in the form §3.3
+    selects (_switch) and <read>, the read of what HEAD's branch holds, rendered; the commands they quote, in their
+    order: the lift's, the switch's, <read>; the switch's _Line, whose tid puts the move in WARNS' reach)."""
+    lines = ctx.lines
+    sw = _switch(ctx)
+    lift = None if ctx.read_only else _lift(ctx)
+    body = ""
+    if lift:
+        body = _render(ctx, "rom.stop.bprime.unrelated.lift", {"<script>": ctx.host.session_branch_script,
+                                                                "<session branch>": _mode(ctx)[1]}) + " "
+    body += _render(ctx, "rom.stop.bprime.unrelated.switch", {"<the switch>": lines.AsIs(sw.text),
+                                                               "<the read>": lines.AsIs(read)})
+    cmds = ([lift.text] if lift else []) + [sw.text, read]
+    return _render(ctx, "rom.stop.bprime.unrelated"), body, cmds, sw
+
+
 def _form_bprime(ctx, finding):
     """§4.4's B′: *Row B′'s remedy* in the form the run's state selects -- misrooted, lift or plain -- its text after
-    `<finding> — ` one line, the commands it quotes in remedy; before it, on a form that names a merge, the deepening on
-    No fork point (<finding> no-base) where the clone is shallow (_shallow) and, on the last finding where <path> holds
-    an uncommitted copy, that copy's commit; after it, on the last finding, the line on a merge that stops on <path>
-    itself."""
+    `<finding> — ` one line, the commands it quotes in remedy; on No fork point (<finding> no-base) in a complete clone
+    (_shallow false), the remedy's form for histories that share no commit in their place (_unrelated), one line, the
+    read rom.stop.bprime.read; else before it, on a form that names a merge, the deepening on No fork point -- a
+    shallow clone, given the test above -- and, on the last finding where <path> holds an uncommitted copy, that copy's
+    commit; after it, on the last finding, the line on a merge that stops on <path> itself."""
     if _misrooted_of(ctx) is not None:
         return [_say(ctx, "rom.stop.bprime.misrooted")]
+    unrelated = finding == "no-base" and not _shallow(ctx, ctx.root)
+    if unrelated:  # git refuses the merge and the deepening alike: the switch, and the read of what HEAD's branch holds
+        opening, body, cmds, sw = _unrelated(ctx, _render(ctx, "rom.stop.bprime.read"))
+        return [_Line(opening + " " + body, cmds, ("rom.stop.bprime.unrelated",) + sw.tids + ("rom.stop.bprime.read",))]
     fix = []
-    if finding == "no-base" and _shallow(ctx, ctx.root):
+    if finding == "no-base":
         fix.append(_cmd(ctx, "rom.stop.bprime.deepen"))
     if finding == "last" and _dirty(ctx):
         fix += [_say(ctx, "rom.stop.bprime.keep"), _cmd(ctx, "rom.stop.add"), _cmd(ctx, "rom.stop.bprime.commit")]
@@ -1242,9 +1267,11 @@ def _bc_stop(ctx, root, changed, left, base=None):
     fork point*, <base> the fork point otherwise: (its words, from the finding to the form's last word, the commands it
     names, and the finding alone, which §6.3's state holds) -- the mid-run form
     where another run of the session is open on HEAD's branch (_others_open, a read); else misrooted; else the form
-    naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain, opened, where an ignored copy stands at a
-    path that move writes (_bc_writes, ignored), by each copy's commit (bc.ignored), and on *No fork point* a merge's,
-    before those, by the deepening (bc.deepen) where the clone is shallow (_shallow)."""
+    naming a merge (Row B′'s remedy) or a switch, read-only, lift or plain -- on *No fork point* in a complete clone, a
+    form that would name the merge being the remedy's for histories that share no commit (_unrelated), which names the
+    switch and bc.read -- opened, where an ignored copy stands at a path that move writes (_bc_writes, ignored), by each
+    copy's commit (bc.ignored), and on *No fork point* a merge's, before those, by the deepening (bc.deepen) where the
+    clone is shallow (_shallow)."""
     host, lines = ctx.host, ctx.lines
     no_base = changed is None
     root_shown = lines.Shown(lines.shown_path(root))
@@ -1266,7 +1293,11 @@ def _bc_stop(ctx, root, changed, left, base=None):
         return (finding + " — " + _render(ctx, "rom.stop.bprime.misrooted" if builds else "bc.nobuild.misrooted"), [],
                 finding)
     lift = None if ctx.read_only else _lift(ctx)
-    if builds:
+    unrelated = no_base and builds and not _shallow(ctx, ctx.root)
+    if unrelated:  # §3.3's form for histories that share no commit: no merge, no deepening; the switch and the read
+        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, "bc.read", {"<root>": lines.AsIs(lines.sq_path(root))}))
+        opening = (_render(ctx, "rom.stop.read-only") + " " if ctx.read_only else "") + opening + " "
+    elif builds:
         opening = _render(ctx, "rom.stop.read-only") + " " if ctx.read_only else ""
         if lift:
             extra = {"<script>": host.session_branch_script, "<session branch>": _mode(ctx)[1]}
@@ -1287,8 +1318,8 @@ def _bc_stop(ctx, root, changed, left, base=None):
             cmds = [lift.text, sw.text]
         else:
             opening, body, cmds = _render(ctx, "bc.nobuild") + " ", _render(ctx, "bc.nobuild.switch", the), [sw.text]
-    words, first = _bc_warn(ctx, _bc_writes(ctx, builds, base))
-    if no_base and builds and _shallow(ctx, ctx.root):
+    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base))
+    if no_base and builds and not unrelated:  # a shallow clone, given the test above: the deepening first
         deepen = _render(ctx, "rom.stop.bprime.deepen")
         opened = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)})
         words = opened + ("; then " + words if words else "")

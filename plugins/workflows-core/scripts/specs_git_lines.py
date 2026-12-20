@@ -618,6 +618,14 @@ PH_T = {
     "rom.stop.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<path>'",
     "rom.stop.bprime.commit": "git -C \"$SPECS_PATH\" commit -m 'Keep the uncommitted work before merging <default>' -- ':(literal)<path>'",
     "rom.stop.bprime.settle": "Where the merge stops on <path> itself, settle it by hand: it is a document both sides changed.",
+    # §3.3's *No merge is named where the histories share no commit*: on *No fork point* in a complete clone, in place
+    # of the plain, lift and read-only forms (specs_git_handoff._unrelated), the opening, then -- where the run carries
+    # session_branch -- the lift's words and a space, then the switch's words; <the switch> rom.stop.switch or
+    # rom.stop.switch.make rendered, <the read> rom.stop.bprime.read (require-on-main) or bc.read (branch-check).
+    "rom.stop.bprime.unrelated": "<branch> shares no commit with <default>, so git will not merge them:",
+    "rom.stop.bprime.unrelated.lift": "lift the session files ('python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>'), since git will not switch over them, and the re-run puts them back; then",
+    "rom.stop.bprime.unrelated.switch": "switch to <default> ('<the switch>') and re-run there, carrying across by hand what <branch> holds, which this read shows without changing anything (<the read>). The re-run's handoff cuts this run's own branch from <default>, save that it reuses <branch> where <branch> bears the name it gives and is unmerged: there, once you have read what <branch> holds, rename <branch> in this clone, and delete it from origin where it is there, before the re-run.",
+    "rom.stop.bprime.read": "git -C \"$SPECS_PATH\" diff <default-ref> <branch> -- ':(literal)./<path>'",
     # C′: the three ways, all printed; <file> every file a command takes.
     "rom.stop.cprime.commit.say": "Either commit them:",
     "rom.stop.cprime.add": "git -C \"$SPECS_PATH\" add -f -- ':(literal)<file>'",
@@ -662,6 +670,9 @@ PH_T = {
     # §6.1's *No fork point*: its finding, and the deepening a form naming a merge opens with, then "; then ".
     "bc.finding.no-base": "this clone holds no commit <branch> and <default> share, so whether <default> changed anything under <root> after <branch> was cut cannot be told",
     "bc.deepen": "deepen this clone first ('<the deepening>'), since git refuses to merge histories that share no commit",
+    # In a complete clone, the read *Row B′'s remedy*'s forms for histories that share no commit quote (<the read>):
+    # what HEAD's branch holds under <root>, <root> single-quoted.
+    "bc.read": "git -C \"$SPECS_PATH\" diff <default-ref> <branch> -- ':(literal)./<root>/'",
     # §6.1's mid-run forms, one sentence per open run, oldest first: <command> and <keys> that run's.
     "bc.midrun.merge": "<command>'s run in this session is still open on <branch>, so no merge is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",
     "bc.midrun.switch": "<command>'s run in this session is still open on <branch>, so no switch is named here: finish or end that run first; if you stopped that run, /clear, typing <command> again[ with <keys>], or HEAD leaving the branch ends it.",

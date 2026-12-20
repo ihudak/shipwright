@@ -1819,7 +1819,7 @@
     "id": "bcheck_bc_ignored_stop",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds, base))",
+    "old": "    words, first = _bc_warn(ctx, _bc_writes(ctx, builds and not unrelated, base))",
     "new": "    words, first = \"\", []",
     "fails": "bc_ignored_stop:"
   },
@@ -1979,8 +1979,8 @@
     "id": "rom_stop_deepen_complete",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if finding == \"no-base\" and _shallow(ctx, ctx.root):",
-    "new": "    if finding == \"no-base\":",
+    "old": "    unrelated = finding == \"no-base\" and not _shallow(ctx, ctx.root)",
+    "new": "    unrelated = False",
     "fails": "rom_stop_bprime_no_fork_point_complete:"
   },
   {
@@ -1995,9 +1995,41 @@
     "id": "bcheck_deepen_complete",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if no_base and builds and _shallow(ctx, ctx.root):",
-    "new": "    if no_base and builds:",
+    "old": "    unrelated = no_base and builds and not _shallow(ctx, ctx.root)",
+    "new": "    unrelated = False",
     "fails": "bc_behind_no_fork_point_complete:"
+  },
+  {
+    "id": "rom_stop_rom_stop_bprime_no_fork_point_complete",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    cmds = ([lift.text] if lift else []) + [sw.text, read]",
+    "new": "    cmds = ([lift.text] if lift else []) + [sw.text]",
+    "fails": "rom_stop_bprime_no_fork_point_complete:"
+  },
+  {
+    "id": "rom_stop_rom_paste_quoting_bprime_unrelated",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        opening, body, cmds, sw = _unrelated(ctx, _render(ctx, \"rom.stop.bprime.read\"))",
+    "new": "        opening, body, cmds, sw = _unrelated(ctx, ctx.lines.fill(\"rom.stop.bprime.read\", ctx.values))",
+    "fails": "rom_paste_quoting_bprime_unrelated:"
+  },
+  {
+    "id": "bcheck_bc_behind_no_fork_point_complete",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        opening = (_render(ctx, \"rom.stop.read-only\") + \" \" if ctx.read_only else \"\") + opening + \" \"",
+    "new": "        opening = opening + \" \"",
+    "fails": "bc_behind_no_fork_point_complete: on a read-only mount"
+  },
+  {
+    "id": "bcheck_bc_paste_quoting_unrelated_read",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(lines.sq_path(root))}))",
+    "new": "        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(root)}))",
+    "fails": "bc_paste_quoting_unrelated_read:"
   },
   {
     "id": "bcheck_bc_behind_builds_name",

@@ -15818,9 +15818,14 @@ def selftest(groups=None):
             return ("say", tid, extra, quotes)
 
         def expected(row, finding, items, v, below=(), degraded=None):
-            """(print, remedy, rerun) for a stop on <row>: the frame of PH_T's rom.stop.* lines, its Fix: <items>."""
+            """(print, remedy, rerun) for a stop on <row>: the frame of PH_T's rom.stop.* lines, its Fix: <items> -- a
+            raw item a line the case rendered itself (tid its text, quotes the commands it quotes, as they print)."""
             fix, remedy = [], []
             for kind, tid, extra, quotes in items:
+                if kind == "raw":
+                    fix.append(tid)
+                    remedy += list(quotes)
+                    continue
                 text = ren(tid, dict(v, **extra))
                 fix.append(text)
                 remedy += [text] if kind == "cmd" else [ren(q, dict(v, **extra)) for q in quotes]
@@ -16211,9 +16216,25 @@ def selftest(groups=None):
                 "run, the deepening finds the fork point",
                 (ok and deepened and after.get("finding") != got.get("finding") and after.get("row") in ("B′", "B"),
                  why or repr((deepened, after.get("row"), after.get("finding")))))
-            # rom_stop_bprime_no_fork_point_complete (the final review's M3): a complete clone whose own branch shares
-            # no commit with main -- an orphan branch -- has no fork point either, and git refuses fetch --unshallow
-            # there, so the stop names no deepening, only the plain form
+            # rom_stop_bprime_no_fork_point_complete (UNRELATED-HISTORIES-MERGE): a complete clone whose own branch
+            # shares no commit with main -- an orphan branch -- has no fork point either, and git refuses fetch
+            # --unshallow there and the merge alike, so the stop names neither: *Row B′'s remedy*'s form for histories
+            # that share no commit, one Fix: line quoting the switch onto main and the read of what the branch holds,
+            # both in remedy; in a copy of the checkout the merge the old form named is refused, the read runs and
+            # writes nothing, and the switch puts HEAD on main
+            def unrelated(v, read_tid="rom.stop.bprime.read", lift=None):
+                """The form for histories that share no commit as a raw item: its line, and its commands."""
+                sw, read = ren("rom.stop.switch", v), ren(read_tid, v)
+                words = ren("rom.stop.bprime.unrelated", v) + " "
+                cmds = [sw, read]
+                if lift is not None:
+                    lv = dict(v, **{"<script>": SB_SCRIPT, "<session branch>": lift})
+                    words += ren("rom.stop.bprime.unrelated.lift", lv) + " "
+                    cmds = [ren("rom.stop.lift", lv)] + cmds
+                words += ren("rom.stop.bprime.unrelated.switch", dict(v, **{"<the switch>": lines.AsIs(sw),
+                                                                             "<the read>": lines.AsIs(read)}))
+                return ("raw", words, {}, cmds)
+
             r, env = rworld("bp-orphan")
             r.git("switch", "-q", "--orphan", SPEC)
             r.write(PRD, EDITED)
@@ -16221,13 +16242,56 @@ def selftest(groups=None):
             s = own_seed(env, branch=SPEC)
             v = V(r, branch=SPEC)
             got = rom(env, "--started", s, "--prefix", "spec")
-            ok, why = stop_ok(got, "B′", bpf("rom.finding.bprime.no-base", v),
-                              [S("rom.stop.bprime.plain", ("rom.stop.merge", "rom.stop.push-merge"))], v)
+            ok, why = stop_ok(got, "B′", bpf("rom.finding.bprime.no-base", v), [unrelated(v)], v)
             shallow = r.git("rev-parse", "--is-shallow-repository")
-            say("rom_stop_bprime_no_fork_point_complete: a complete clone, an orphan branch, no fork point: no "
-                "deepening, the plain form alone",
-                (ok and shallow == "false" and "unshallow" not in " ".join(got.get("remedy") or []),
-                 why or repr((shallow, got.get("remedy")))))
+            cp = os.path.join(tmp, "rs-bp-orphan-copy")
+            shutil.copytree(r.path, cp, symlinks=True)
+            refused = subprocess.run(["git", "-C", cp, "merge", "origin/main"], stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT)
+            outs = [subprocess.run(["bash", "-c", c.replace('"%s"' % r.path, '"%s"' % cp)], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE) for c in got.get("remedy") or []]
+            cmds = " ".join(got.get("remedy") or [])
+            say("rom_stop_bprime_no_fork_point_complete: a complete clone, an orphan branch, no fork point: no merge "
+                "and no deepening -- the switch onto main and the read, each run as printed",
+                (ok and shallow == "false" and "unshallow" not in cmds and " merge " not in cmds
+                 and refused.returncode != 0 and b"unrelated histories" in refused.stdout
+                 and len(outs) == 2 and all(o.returncode == 0 for o in outs)
+                 and Repo(cp).git("symbolic-ref", "--short", "HEAD") == "main" and PRD.encode() in outs[1].stdout,
+                 why or repr((shallow, got.get("remedy"), refused.stdout[-200:], [o.returncode for o in outs]))))
+            r, env = rworld("bp-orphan-lift")
+            r.git("switch", "-q", "--orphan", SPEC)
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1-01 work, on a branch of its own history")
+            s = own_seed(env, branch=SPEC, mode="on", session_branch="session/ab")
+            v = V(r, branch=SPEC)
+            say("rom_stop_bprime_no_fork_point_complete: in session-branch mode the lift first, then the switch and "
+                "the read, no merge",
+                stop_ok(rom(env, "--started", s, "--prefix", "spec"), "B′", bpf("rom.finding.bprime.no-base", v),
+                        [unrelated(v, lift="session/ab")], v))
+            r, env = rworld("bp-orphan-ro")
+            r.git("switch", "-q", "--orphan", SPEC)
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1-01 work, on a branch of its own history")
+            s = own_seed(env, branch=SPEC)
+            got = read_only(r, lambda: rom(env, "--started", s, "--prefix", "spec"))
+            vw = V(r, branch=SPEC, **{"<SPECS_PATH>": W})
+            say("rom_stop_bprime_no_fork_point_complete: on a read-only mount, the read-only line, then the switch "
+                "and the read naming <writable path>, no merge",
+                (True, "") if got is None else stop_ok(got, "B′", bpf("rom.finding.bprime.no-base", vw),
+                                                       [S("rom.stop.read-only"), unrelated(vw)], vw,
+                                                       degraded=degraded))
+            # rom_paste_quoting_bprime_unrelated: the read names the gated path single-quoted, one word under shlex
+            r, env = rworld("bp-orphan-h", H)
+            r.git("switch", "-q", "--orphan", SPEC)
+            r.write(H, EDITED)
+            r.commit_all("ACME-1-01 work, on a branch of its own history")
+            s = own_seed(env, branch=SPEC)
+            v = V(r, H, SPEC)
+            got = rom(env, "--started", s, "--prefix", "spec", path=H)
+            ok, why = stop_ok(got, "B′", bpf("rom.finding.bprime.no-base", v), [unrelated(v)], v)
+            ok2, why2 = pasted(got, H, r.path)
+            say("rom_paste_quoting_bprime_unrelated: the read of the gated path on a branch sharing no commit with "
+                "main: the path one word, nothing run", (ok and ok2, why or why2))
             for name, ro in (("rom_paste_quoting_bprime_plain", False), ("rom_paste_quoting_bprime_read_only", True)):
                 r, env, s = bp("bp-h-" + str(ro), H)
                 call = lambda: rom(env, "--started", s, "--prefix", "spec", path=H)
@@ -17925,6 +17989,24 @@ def selftest(groups=None):
                 return ren("bc.nobuild", v) + " ", ren("bc.nobuild.lift", lv), [ren("rom.stop.lift", lv), sw]
             return ren("bc.nobuild", v) + " ", ren("bc.nobuild.switch", sv), [sw]
 
+        def unrelated_form(v, lift=False, read_only=False, root=D):
+            """(words, commands) of *Row B′'s remedy*'s form for histories that share no commit in a branch-check stop
+            on <root>: its opening -- under the read-only opening on a read-only mount -- then, in session-branch mode,
+            the lift's words, then the switch's words quoting the switch as it stands and bc.read, <root>
+            single-quoted."""
+            sw = ren("rom.stop.switch", v)
+            read = ren("bc.read", dict(v, **{"<root>": lines.AsIs(sq(root))}))
+            words = ren("rom.stop.read-only", v) + " " if read_only else ""
+            words += ren("rom.stop.bprime.unrelated", v) + " "
+            cmds = [sw, read]
+            if lift:
+                lv = dict(v, **{"<script>": SB_SCRIPT, "<session branch>": S_BRANCH})
+                words += ren("rom.stop.bprime.unrelated.lift", lv) + " "
+                cmds = [ren("rom.stop.lift", lv)] + cmds
+            words += ren("rom.stop.bprime.unrelated.switch", dict(v, **{"<the switch>": lines.AsIs(sw),
+                                                                         "<the read>": lines.AsIs(read)}))
+            return words, cmds
+
         def warned(v, copies):
             """(words, commands) for the ignored copies [(path, rule)]: each one's line, joined by "; ", then "; then "."""
             words = "; ".join(ren("bc.ignored", dict(v, **{"<path>": p, "<rule>": lines.Shown(rule)}))
@@ -18931,21 +19013,65 @@ def selftest(groups=None):
                 "the deepening before the merge",
                 bc_ok(bc(env2, "--started", s, "--prefix", "spec", folders=(E1,)), [stop(v, no_base(v), pre + words)],
                       [deepen] + cmds, v))
-            # bc_behind_no_fork_point_complete (the final review's M3): a complete clone, the run's own branch an
-            # orphan sharing no commit with main: no fork point, and no deepening, which git refuses on such a clone
-            r, env = bworld("nofork-orphan")
-            r.git("switch", "-q", "--orphan", OWN)
-            r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n")  # the carrier the name test reads
-            r.write(D + "/notes/own.md", "the branch's own\n")
-            r.commit_all("an orphan branch")
-            r.git("push", "-q", "-u", "origin", OWN)
-            s = own(env, branch=OWN)
-            v = V(r, OWN)
-            words, cmds = merge_form(v)
+            # bc_behind_no_fork_point_complete (UNRELATED-HISTORIES-MERGE): a complete clone, the run's own branch an
+            # orphan sharing no commit with main: no fork point, and git refuses the deepening and the merge alike, so
+            # the form is *Row B′'s remedy*'s for histories that share no commit -- the switch onto main and the read
+            # of what the branch holds under the root, both in remedy, each run as printed in a copy; under the
+            # read-only opening on a read-only mount, and the lift first in session-branch mode
+            def orphan(name, root=D, folders=(D,), **fields):
+                r, env = bworld(name)
+                r.git("switch", "-q", "--orphan", OWN if folders == (D,) else "spec/ACME-1-01-y")
+                r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD\n")  # the carrier the name test reads
+                if folders != (D,):
+                    r.write(folders[0] + "/epic.md", "---\nkind: epic\nkey: ACME-1-01\n---\n")
+                r.write(root + "/notes/own.md", "the branch's own\n")
+                r.commit_all("an orphan branch")
+                branch = r.git("symbolic-ref", "--short", "HEAD")
+                r.git("push", "-q", "-u", "origin", branch)
+                s = own(env, branch=branch, **fields)
+                return r, env, s, V(r, branch)
+
+            r, env, s, v = orphan("nofork-orphan")
+            words, cmds = unrelated_form(v)
             got = bc(env, "--started", s, "--prefix", "spec")
             ok, why = bc_ok(got, [stop(v, no_base(v), words)], cmds, v)
-            say("bc_behind_no_fork_point_complete: a complete clone, an orphan branch: it stops, the merge form with "
-                "no deepening", (ok and r.git("rev-parse", "--is-shallow-repository") == "false", why))
+            cp = os.path.join(tmp, "bc-nofork-orphan-copy")
+            shutil.copytree(r.path, cp, symlinks=True)
+            outs = [subprocess.run(["bash", "-c", c.replace('"%s"' % r.path, '"%s"' % cp)], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE) for c in got.get("remedy") or []]
+            joined = " ".join(got.get("remedy") or [])
+            say("bc_behind_no_fork_point_complete: a complete clone, an orphan branch: it stops, no merge and no "
+                "deepening -- the switch onto main and the read under the root, each run as printed",
+                (ok and r.git("rev-parse", "--is-shallow-repository") == "false" and " merge " not in joined
+                 and "unshallow" not in joined and len(outs) == 2 and all(o.returncode == 0 for o in outs)
+                 and Repo(cp).git("symbolic-ref", "--short", "HEAD") == "main"
+                 and (D + "/notes/own.md").encode() in outs[1].stdout,
+                 why or repr((got.get("remedy"), [(o.returncode, o.stderr[-200:]) for o in outs]))))
+            r, env, s, v = orphan("nofork-orphan-lift", mode="on", session_branch=S_BRANCH)
+            words, cmds = unrelated_form(v, lift=True)
+            say("bc_behind_no_fork_point_complete: in session-branch mode the lift first, then the switch and the read",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, no_base(v), words)], cmds, v))
+            r, env, s, v = orphan("nofork-orphan-ro")
+            got = read_only(r, lambda: bc(env, "--started", s, "--prefix", "spec"))
+            vw = dict(v, **{"<SPECS_PATH>": W})
+            words, cmds = unrelated_form(vw, read_only=True)
+            say("bc_behind_no_fork_point_complete: on a read-only mount, the read-only opening, then the form naming "
+                "<writable path>", (True, "") if got is None else bc_ok(got, [stop(vw, no_base(vw), words)], cmds, vw))
+            # bc_paste_quoting_unrelated_read: the read names the root single-quoted, :(literal) inside its quotes --
+            # one word under shlex on a root holding $(, a backtick, ", ' and a space -- and runs nothing
+            hroot = "specifications/PRD-ACME-1-" + HOSTILE[:-3]
+            r, env, s, v = orphan("nofork-orphan-h", root=hroot, folders=(hroot + "/EPIC-ACME-1-01-y",))
+            got = bc(env, "--started", s, "--prefix", "spec", folders=(hroot + "/EPIC-ACME-1-01-y",))
+            reads = [c for c in got.get("remedy") or [] if " diff " in c]
+            try:
+                words = [shlex.split(c) for c in reads]
+            except ValueError as e:  # a quote the root broke: no word to find
+                words = [["<does not split: %s>" % e]]
+            say("bc_paste_quoting_unrelated_read: the read under a root holding $(, a backtick, \", ' and a space: "
+                "the root one word, nothing run",
+                (got.get("stopped") is True and len(words) == 1 and ":(literal)./" + hroot + "/" in words[0]
+                 and ('-C "%s" ' % r.path) in reads[0] and not os.path.exists(os.path.join(tmp, "pwned")),
+                 repr((got.get("remedy"), got.get("_err", "")[-300:]))))
 
         case("bc_behind_no_fork_point", no_fork_point)
 
