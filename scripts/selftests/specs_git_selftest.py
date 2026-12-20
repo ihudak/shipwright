@@ -16031,6 +16031,63 @@ def selftest(groups=None):
 
         case("rom_stop_i", i_rows)
 
+        # rom_stop_switch_held (WORKTREE-HELD-SWITCH): a stop that names the switch onto main -- row I's, on a detached
+        # HEAD main holds -- where another worktree holds main: the line naming that worktree before the switch, which
+        # git refuses in a copy of the checkout while it does; where that worktree's folder is gone (prunable), the
+        # line quoting the prune, which, run in a copy, lets the switch through; a worktree on a branch whose name only
+        # ends in main holds no main, the ref compared whole; and the worktree's path, holding $(, a backtick, ", ' and
+        # a space, single-quoted in each line, one word under shlex, nothing run
+        def switch_held():
+            def quoted(line):
+                """The worktree's path as the line single-quotes it, read back by shlex: None where it cannot split."""
+                try:
+                    return shlex.split(line[line.index("'"):line.rindex("'") + 1])
+                except ValueError:
+                    return None
+
+            for label, wname in (("rom_stop_switch_held", "rs-held-wt"),
+                                 ("rom_paste_quoting_switch_held", "rs-held-wt it's $(touch pwned) `x` \"q\"")):
+                for gone in (False, True):
+                    r, env = rworld("held-%d-%s" % (len(wname), gone))
+                    r.git("switch", "-q", "--detach")
+                    wt = os.path.join(os.path.realpath(tmp), wname + ("-gone" if gone else ""))
+                    r.git("worktree", "add", "-q", wt, "main")
+                    if gone:
+                        shutil.rmtree(wt)
+                    v = V(r)
+                    held = (S("rom.stop.switch.prunable", ("rom.stop.switch.prune",),
+                              **{"<worktree>": wt, "<the branch>": "main"}) if gone
+                            else S("rom.stop.switch.held", **{"<worktree>": wt}))
+                    got = rom(env, "--prefix", "spec")
+                    ok, why = stop_ok(got, "I", finding_i(v), [held, C("rom.stop.switch")], v)
+                    fix = fix_part(got)
+                    words = quoted(fix[0]) if fix else None
+                    cp = os.path.join(tmp, "rs-held-copy-%d-%s" % (len(wname), gone))
+                    shutil.copytree(r.path, cp, symlinks=True)
+                    switch = 'git -C "%s" switch main' % cp
+                    before = subprocess.run(["bash", "-c", switch], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                    after = None
+                    if gone:
+                        prune = (got.get("remedy") or ["false"])[0].replace('"%s"' % r.path, '"%s"' % cp)
+                        after = subprocess.run(["bash", "-c", prune + " && " + switch], stdout=subprocess.DEVNULL,
+                                               stderr=subprocess.PIPE).returncode
+                    say("%s: another worktree %s main: %s before the switch%s" % (
+                        label, "listed with its folder gone holds" if gone else "holds",
+                        "the line quoting the prune" if gone else "the line naming it",
+                        "; the prune, run, lets the switch through" if gone else "; git refuses the switch meanwhile"),
+                        (ok and words == [wt] and before.returncode != 0
+                         and b"already used by worktree" in before.stderr
+                         and after in ((0,) if gone else (None,)) and not os.path.exists(os.path.join(tmp, "pwned")),
+                         why or repr((words, before.returncode, before.stderr[-160:], after))))
+            r, env = rworld("held-domain")
+            r.git("branch", "-q", "domain", "main")
+            r.git("switch", "-q", "--detach")
+            r.git("worktree", "add", "-q", os.path.join(os.path.realpath(tmp), "rs-held-domain-wt"), "domain")
+            say("rom_stop_switch_held: a worktree on domain, a name that only ends in main, holds no main: the switch "
+                "alone", stop_ok(rom(env, "--prefix", "spec"), "I", finding_i(V(r)), [C("rom.stop.switch")], V(r)))
+
+        case("rom_stop_switch_held", switch_held)
+
         # Row G: <default-ref> that does not exist, by its cause; a read in a partial clone that failed
         def g_rows():
             def gf(v):
@@ -16608,6 +16665,31 @@ def selftest(groups=None):
                 one = all(w[:3] == ["git", "-C", wt] for w in words) and len(words) == 2
                 say(label + ": another worktree has the branch: its pull and push there, no switch",
                     (ok and one and not os.path.exists(os.path.join(tmp, "pwned")), why or repr(words)))
+            # rom_stop_d_prunable (WORKTREE-HELD-SWITCH): the worktree that has the branch is listed with its folder
+            # gone (prunable): git refuses the switch to it until the prune, so the prune's line opens the commands for
+            # no such worktree -- the switch, the pull, the push and the switch back -- and, run in a copy, the prune
+            # lets that switch through
+            r, env = de_world("d-wt-gone", diverge=True)
+            wt = os.path.join(os.path.realpath(tmp), "rs-wt-gone it's $(touch pwned) `x` \"q\"")
+            r.git("worktree", "add", "-q", wt, SPEC)
+            shutil.rmtree(wt)
+            v = V(r, EPIC, SPEC, **{"<n>": 7, "<the branch the run stands on>": "main"})
+            got = d(env)
+            ok, why = stop_ok(got, "D", df(v), [S("rom.stop.switch.prunable", ("rom.stop.switch.prune",),
+                                                  **{"<worktree>": wt, "<the branch>": SPEC}),
+                                                C("rom.stop.d.switch"), C("rom.stop.d.pull"), S("rom.stop.d.settle"),
+                                                C("rom.stop.push-branch"), C("rom.stop.d.back"), forge], v)
+            cp = os.path.join(tmp, "rs-d-wt-gone-copy")
+            shutil.copytree(r.path, cp, symlinks=True)
+            cmds = [c.replace('"%s"' % r.path, '"%s"' % cp) for c in (got.get("remedy") or [])[:2]]
+            refused = subprocess.run(["bash", "-c", cmds[-1] if cmds else "true"], stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL).returncode
+            through = subprocess.run(["bash", "-c", " && ".join(cmds) or "false"], stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL).returncode
+            say("rom_stop_d_prunable: the worktree that has the branch is listed with its folder gone: the prune's "
+                "line, then the switch, pull, push and switch back here; the prune, run, lets the switch through",
+                (ok and refused != 0 and through == 0 and not os.path.exists(os.path.join(tmp, "pwned")),
+                 why or repr((cmds, refused, through))))
             r, env = de_world("e-origin")
             v = V(r, EPIC, SPEC)
             say("rom_stop_e_origin: never handed off, origin: nothing to push, the forge's pull request",
@@ -17052,19 +17134,21 @@ def selftest(groups=None):
                     say("rom_ignored_none: row D's pull in another worktree meets no copy here: an ignored copy "
                         "in this checkout is not warned of",
                         stop_ok(got, "D", lines.fill(PT["rom.finding.d"], v), items, v))
-            # a worktree git still lists (prunable) whose folder is gone: the read there fails, finds no copy, and the
-            # stop prints row D's form for that worktree, as it does where no copy stands -- never not run
+            # a worktree git still lists, locked, whose folder is gone -- locked, so never prunable, and row D's form
+            # for another worktree names it: the read there fails, finds no copy, and the stop prints that form, as it
+            # does where no copy stands -- never not run
             r, env = rworld("ig-d-gone")
             spec_branch(r, "ig-d-gone", epic_local=False)
             wt = os.path.join(os.path.realpath(tmp), "rs-ig-d-gone-wt")
             r.git("worktree", "add", "-q", wt, SPEC)
+            r.git("worktree", "lock", wt)
             r.git("remote", "set-url", "origin", "https://github.com/acme/specs")
             hide(r, "/" + EPIC)
             shutil.rmtree(wt)
             v = V(r, EPIC, SPEC, **{"<n>": 7, "<worktree>": wt})
             got = d(env)
-            say("rom_ignored_none: row D's pull in a worktree git still lists whose folder is gone: no copy read there, "
-                "its stop printed with no ignored copy's line",
+            say("rom_ignored_none: row D's pull in a worktree git still lists, locked, whose folder is gone: no copy "
+                "read there, its stop printed with no ignored copy's line",
                 stop_ok(got, "D", lines.fill(PT["rom.finding.d"], v), [C("rom.stop.d.wt.pull"), S("rom.stop.d.settle"),
                                                                        C("rom.stop.d.wt.push"), S("rom.stop.d.forge")],
                         v))
@@ -18318,6 +18402,48 @@ def selftest(groups=None):
 
         case("bc_behind_not_builds_sibling", not_builds_sibling)
 
+        # bc_switch_held (WORKTREE-HELD-SWITCH): the *It does not* stop where another worktree holds main: bc.held after
+        # the opening, then "; then " and the switch, which git refuses in a copy while that worktree holds main; where
+        # its folder is gone (prunable), bc.prunable, its prune first in remedy, which, run in a copy, lets the switch
+        # through; the worktree's path, holding $(, a backtick, ", ' and a space, single-quoted, one word under shlex,
+        # nothing run
+        def switch_held():
+            for label, wname in (("bc_switch_held", "bc-held-wt"),
+                                 ("bc_paste_quoting_switch_held", "bc-held-wt it's $(touch pwned) `x` \"q\"")):
+                for gone in (False, True):
+                    r, env, s, v, f = sibling_world("held-%d-%s" % (len(wname), gone))
+                    wt = os.path.join(os.path.realpath(tmp), wname + ("-gone" if gone else ""))
+                    r.git("worktree", "add", "-q", wt, "main")
+                    if gone:
+                        shutil.rmtree(wt)
+                    opening, body, cmds = switch_form(v)
+                    held = ren("bc.prunable" if gone else "bc.held", dict(v, **{"<worktree>": lines.AsIs(sq(wt))}))
+                    prune = [ren("rom.stop.switch.prune", v)] if gone else []
+                    got = bc(env, "--started", s, "--prefix", "spec", folders=(E1,))
+                    ok, why = bc_ok(got, [stop(v, f, opening + held + "; then " + body)], prune + cmds, v)
+                    line = (got.get("print") or [""])[0]
+                    try:
+                        words = shlex.split(line[line.index("'"):line.index("', ") + 1])
+                    except ValueError:
+                        words = None
+                    cp = os.path.join(tmp, "bc-held-copy-%d-%s" % (len(wname), gone))
+                    shutil.copytree(r.path, cp, symlinks=True)
+                    switch = 'git -C "%s" switch main' % cp
+                    before = subprocess.run(["bash", "-c", switch], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                    after = (subprocess.run(["bash", "-c", prune[0].replace('"%s"' % r.path, '"%s"' % cp) + " && "
+                                             + switch], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                             if gone else None)
+                    say("%s: the switch onto main where another worktree %s it: %s, then the switch%s" % (
+                        label, "listed with its folder gone holds" if gone else "holds",
+                        "bc.prunable, its prune first in remedy" if gone else "bc.held",
+                        "; the prune, run, lets it through" if gone else "; git refuses it meanwhile"),
+                        (ok and words == [wt] and before.returncode != 0
+                         and b"already used by worktree" in before.stderr
+                         and after in ((0,) if gone else (None,)) and not os.path.exists(os.path.join(tmp, "pwned")),
+                         why or repr((words, before.returncode, after))))
+
+        case("bc_switch_held", switch_held)
+
         # bc_behind_not_builds_shared_key: /specify on Epic 02 standing on Epic 01's spec/ branch, kept through the PRD
         # key: the run's own prefix, not its name -- it builds nothing
         def not_builds_shared_key():
@@ -19518,6 +19644,57 @@ def selftest(groups=None):
                      why + " / " + why2))
 
         case("loc_default_switch", default_switch)
+
+        # loc_default_held (WORKTREE-HELD-SWITCH): loc.default.switch where another worktree holds main: the line naming
+        # that worktree above it, git refusing the switch in a copy meanwhile; where its folder is gone (prunable), the
+        # line quoting the prune, which, run in a copy, lets the switch and the pull bring the folder in; the
+        # worktree's path, holding $(, a backtick, ", ' and a space, single-quoted, one word under shlex, nothing run
+        def default_held():
+            for label, wname in (("loc_default_held", "loc-held-wt"),
+                                 ("loc_paste_quoting_held", "loc-held-wt it's $(touch pwned) `x` \"q\"")):
+                for gone in (False, True):
+                    name = "held-%d-%s" % (len(wname), gone)
+                    r, env = lworld(name)
+                    r.git("switch", "-q", "-c", "prd/B-2-y")
+                    r.write("specifications/PRD-B-2-y/prd.md", "---\nkind: prd\nkey: B-2\n---\n")
+                    r.commit_all("B-2 the PRD")
+                    elsewhere(r, name, {PRD_MD: PRD_BODY})
+                    wt = os.path.join(os.path.realpath(tmp), wname + ("-gone" if gone else ""))
+                    r.git("worktree", "add", "-q", wt, "main")
+                    if gone:
+                        shutil.rmtree(wt)
+                    sw = 'git -C "%s" switch main' % r.path
+                    hv = V(r, **{"<worktree>": lines.AsIs(sq(wt)), "<command>": "/create-ard", "<the branch>": "main"})
+                    held = ren("rom.stop.switch.prunable" if gone else "rom.stop.switch.held", hv)
+                    line = ren("loc.default.switch", V(r, **{"<the switch>": lines.AsIs(sw)}))
+                    got = loc(env, "--key", "ACME-1")
+                    ok, why = is_loc(got, "default", PRD_DIR, printed=[held, line])
+                    first = (got.get("print") or [""])[0]
+                    try:
+                        words = shlex.split(first[first.index("'"):first.index("', ") + 1])
+                    except ValueError:
+                        words = None
+                    cp = os.path.join(tmp, "loc-held-copy-" + name)
+                    shutil.copytree(r.path, cp, symlinks=True)
+                    before = subprocess.run(["bash", "-c", sw.replace('"%s"' % r.path, '"%s"' % cp)],
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                    after = None
+                    if gone:
+                        prune = ren("rom.stop.switch.prune", V(r)).replace('"%s"' % r.path, '"%s"' % cp)
+                        pull = 'git -C "%s" pull --ff-only --no-rebase origin main' % cp
+                        after = subprocess.run(["bash", "-c", " && ".join([prune, sw.replace(r.path, cp), pull])],
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                    say("%s: loc.default.switch where another worktree %s main: %s above it%s" % (
+                        label, "listed with its folder gone holds" if gone else "holds",
+                        "the line quoting the prune" if gone else "the line naming it",
+                        "; the prune, the switch and the pull, run, bring the folder in" if gone
+                        else "; git refuses the switch meanwhile"),
+                        (ok and words == [wt] and before.returncode != 0
+                         and b"already used by worktree" in before.stderr
+                         and after in ((0,) if gone else (None,)) and (not gone or holds(cp, PRD_MD)) and not ran(),
+                         why + " / " + repr((words, before.returncode, after))))
+
+        case("loc_default_held", default_held)
 
         # loc_default_merge: the local main holds a commit origin's lacks, so a fast-forward pull is refused: the merge
         # pull, on main -- and, HEAD off main, with the switch first -- which, run, brings the folder in

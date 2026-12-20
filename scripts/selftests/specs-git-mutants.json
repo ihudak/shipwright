@@ -1683,8 +1683,8 @@
     "id": "rom_stop_rom_stop_d_other_worktree",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]",
-    "new": "            other = []",
+    "old": "            held = _held(ctx, branch)",
+    "new": "            held = None",
     "fails": "rom_stop_d_other_worktree:"
   },
   {
@@ -1931,8 +1931,8 @@
     "id": "bcheck_bc_state_remedy",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding",
-    "new": "    return finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body, first + cmds, finding + \" — \" + body",
+    "old": "            first + hcmds + cmds, finding)",
+    "new": "            first + hcmds + cmds, finding + \" — \" + body)",
     "fails": "bc_behind_builds_name:"
   },
   {
@@ -2011,8 +2011,8 @@
     "id": "rom_stop_rom_paste_quoting_bprime_unrelated",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        opening, body, cmds, sw = _unrelated(ctx, _render(ctx, \"rom.stop.bprime.read\"))",
-    "new": "        opening, body, cmds, sw = _unrelated(ctx, ctx.lines.fill(\"rom.stop.bprime.read\", ctx.values))",
+    "old": "        opening, body, cmds, sw, held = _unrelated(ctx, _render(ctx, \"rom.stop.bprime.read\"))",
+    "new": "        opening, body, cmds, sw, held = _unrelated(ctx, ctx.lines.fill(\"rom.stop.bprime.read\", ctx.values))",
     "fails": "rom_paste_quoting_bprime_unrelated:"
   },
   {
@@ -2027,9 +2027,81 @@
     "id": "bcheck_bc_paste_quoting_unrelated_read",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(lines.sq_path(root))}))",
-    "new": "        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, \"bc.read\", {\"<root>\": lines.AsIs(root)}))",
+    "old": "                                                                 {\"<root>\": lines.AsIs(lines.sq_path(root))}))",
+    "new": "                                                                 {\"<root>\": lines.AsIs(root)}))",
     "fails": "bc_paste_quoting_unrelated_read:"
+  },
+  {
+    "id": "rom_stop_rom_stop_switch_held",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        fix += _held_lines(ctx, held) + [sw] if sw else []",
+    "new": "        fix += [sw] if sw else []",
+    "fails": "rom_stop_switch_held:"
+  },
+  {
+    "id": "rom_stop_rom_paste_quoting_switch_held",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "fails": "rom_paste_quoting_switch_held:"
+  },
+  {
+    "id": "rom_stop_held_exact_ref",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    found = [(folder, prunable) for folder, ref, prunable in _worktrees(ctx) if ref == want]",
+    "new": "    found = [(folder, prunable) for folder, ref, prunable in _worktrees(ctx) if ref and ref.endswith(branch)]",
+    "fails": "rom_stop_switch_held: a worktree on domain"
+  },
+  {
+    "id": "rom_stop_worktrees_prunable",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                elif cur is not None and (field == \"prunable\" or field.startswith(\"prunable \")):",
+    "new": "                elif False:",
+    "fails": "rom_stop_switch_held: another worktree listed with its folder gone"
+  },
+  {
+    "id": "rom_stop_rom_stop_d_prunable",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                fix += _held_lines(ctx, held, branch)  # a prunable worktree's: git refuses the switch until the prune",
+    "new": "                pass",
+    "fails": "rom_stop_d_prunable:"
+  },
+  {
+    "id": "bcheck_bc_switch_held",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + (hw + \"; then \" if hw else \"\") + body,",
+    "new": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body,",
+    "fails": "bc_switch_held:"
+  },
+  {
+    "id": "bcheck_bc_paste_quoting_switch_held",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "fails": "bc_paste_quoting_switch_held:"
+  },
+  {
+    "id": "locate_loc_default_held",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return lead + warn + lifted + named + [text]",
+    "new": "    return lead + warn + lifted + [text]",
+    "fails": "loc_default_held:"
+  },
+  {
+    "id": "locate_loc_paste_quoting_held",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "fails": "loc_paste_quoting_held:"
   },
   {
     "id": "bcheck_bc_behind_builds_name",

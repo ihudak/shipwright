@@ -824,8 +824,9 @@ def _others_open(ctx):
 def _hidden(ctx, tree=None):
     """The rule hiding a copy of the gated path in the checkout at <tree> -- SPECS_PATH's where None -- that stands
     there untracked (ignored), else None; read once per tree. In another worktree a read that fails finds none: git
-    still lists a worktree whose folder is gone (prunable), and no copy stands in a folder that is not there, so the
-    stop prints its form with no ignored copy's line, where the read's failure would have stopped the gate."""
+    lists a locked worktree whose folder is not there, and never marks it prunable, and no copy stands in a folder that
+    is not there, so the stop prints its form with no ignored copy's line, where the read's failure would have stopped
+    the gate."""
     tree = tree or ctx.root
     seen = ctx.__dict__.setdefault("hidden", {})
     if tree not in seen:
@@ -896,15 +897,69 @@ def _lines_of(ctx, *args):
     return [x for x in ctx.sb.text(ctx.sb.git(ctx.root, *args, check=False)).split("\n") if x]
 
 
+def _worktrees(ctx):
+    """git worktree list --porcelain -z, read once per call with GIT_NO_LAZY_FETCH=1, as every read of a gate is
+    (phase-handoff §3.3's *Another worktree that holds <default>*): [(folder, ref, prunable)] for each record but this
+    checkout's, in git's order -- folder its worktree line's, ref its branch line's (None where it carries none: a
+    detached HEAD, a bare repository), prunable whether it carries a prunable line. A record is this checkout's where
+    its folder is, by realpath, the one rev-parse --show-toplevel prints. [] where either read fails: the stop then
+    names its switch alone, and git's refusal names the worktree."""
+    if "worktrees" not in ctx.__dict__:
+        sb, out = ctx.sb, []
+        with _no_lazy_fetch():
+            r = sb.git(ctx.root, "worktree", "list", "--porcelain", "-z", check=False)
+            top = sb.git(ctx.root, "rev-parse", "--show-toplevel", check=False)
+        if r.returncode == 0 and top.returncode == 0:
+            here, cur = os.path.realpath(sb.text(top)), None
+            for field in r.stdout.decode("utf-8", "surrogateescape").split("\0"):
+                if field.startswith("worktree "):
+                    cur = [field[len("worktree "):], None, False]
+                    out.append(cur)
+                elif cur is not None and field.startswith("branch "):
+                    cur[1] = field[len("branch "):]
+                elif cur is not None and (field == "prunable" or field.startswith("prunable ")):
+                    cur[2] = True
+            out = [tuple(w) for w in out if os.path.realpath(w[0]) != here]
+        ctx.worktrees = out
+    return ctx.worktrees
+
+
+def _held(ctx, branch):
+    """A worktree other than this checkout that holds refs/heads/<branch> (_worktrees) -- its branch line that ref,
+    compared whole, never a name read out of other text: ("held", its folder) for the first that carries no prunable
+    line, git refusing a switch to <branch> while it does; else ("prunable", its folder) for the first that carries
+    one, whose folder is gone and which git refuses the switch for until git worktree prune drops it; else None."""
+    want = "refs/heads/" + branch
+    found = [(folder, prunable) for folder, ref, prunable in _worktrees(ctx) if ref == want]
+    live = [folder for folder, prunable in found if not prunable]
+    return ("held", live[0]) if live else ("prunable", found[0][0]) if found else None
+
+
+def _held_lines(ctx, held, branch=None):
+    """The Fix: line §3.3's *Another worktree that holds <default>* puts before a switch for <held> (_held):
+    rom.stop.switch.held for a worktree that holds <default>; rom.stop.switch.prunable, <the branch> <branch> --
+    <default> where None -- for a prunable one, quoting rom.stop.switch.prune, its command in remedy; [] where None.
+    <worktree> single-quoted in B78's form (_render)."""
+    if held is None:
+        return []
+    kind, folder = held
+    if kind == "held":
+        return [_say(ctx, "rom.stop.switch.held", {"<worktree>": folder})]
+    return [_say(ctx, "rom.stop.switch.prunable", {"<worktree>": folder, "<the branch>": branch or ctx.default},
+                 ("rom.stop.switch.prune",))]
+
+
 def _switch(ctx):
     """The switch onto <default> a stop names, in the form §3.3's *A switch onto <default> that a stop names* selects:
-    as it stands where a local <default> exists; where none does and <default-ref> names a commit, the line that
-    makes the branch first; none where neither."""
+    (its _Line -- as it stands where a local <default> exists; where none does and <default-ref> names a commit, the
+    line that makes the branch first -- and the worktree that holds <default>, _held's, that the line naming it goes
+    before the switch for: _held_lines in a stop or a locate line, bc.held or bc.prunable in §6.1's words); (None,
+    None) where neither form, no worktree read then."""
     if ctx.sb.rev(ctx.root, "refs/heads/" + ctx.default):
-        return _cmd(ctx, "rom.stop.switch")
+        return _cmd(ctx, "rom.stop.switch"), _held(ctx, ctx.default)
     if ctx.ref and ctx.sb.rev(ctx.root, ctx.ref):
-        return _cmd(ctx, "rom.stop.switch.make")
-    return None
+        return _cmd(ctx, "rom.stop.switch.make"), _held(ctx, ctx.default)
+    return None, None
 
 
 def _lift(ctx):
@@ -918,7 +973,7 @@ def _lift(ctx):
 def _form_i(ctx):
     """§4.4's I: the rescue where the detached HEAD holds commits no branch or remote-tracking ref holds, or where the
     commit of an ignored copy opens the Fix: (_hidden), one no ref holds, and always on a branch outside the safe
-    class; then the switch onto <default>."""
+    class; then the switch onto <default>, the line naming a worktree that holds it before it (_held_lines)."""
     sb, root = ctx.sb, ctx.root
     unsafe = sb.git(root, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0 and ctx.head is None
     keep = not _lines_of(ctx, "for-each-ref", "--contains", "HEAD", "--format=%(refname)", "refs/heads",
@@ -928,8 +983,8 @@ def _form_i(ctx):
         name = _free(ctx, "rescue/" + ctx.host.today(), False)
         fix.append(_cmd(ctx, "rom.stop.i.rescue", {"<YYYY-MM-DD>": name[len("rescue/"):]}))
     if ctx.default:
-        sw = _switch(ctx)
-        fix += [sw] if sw else []
+        sw, held = _switch(ctx)
+        fix += _held_lines(ctx, held) + [sw] if sw else []
     return fix
 
 
@@ -971,9 +1026,10 @@ def _unrelated(ctx, read):
     words after it -- off a read-only mount, where the run carries session_branch, rom.stop.bprime.unrelated.lift and
     a space first -- then rom.stop.bprime.unrelated.switch's, quoting the switch onto <default> in the form §3.3
     selects (_switch) and <read>, the read of what HEAD's branch holds, rendered; the commands they quote, in their
-    order: the lift's, the switch's, <read>; the switch's _Line, whose tid puts the move in WARNS' reach)."""
+    order: the lift's, the switch's, <read>; the switch's _Line, whose tid puts the move in WARNS' reach; and the
+    worktree that holds <default>, _switch's)."""
     lines = ctx.lines
-    sw = _switch(ctx)
+    sw, held = _switch(ctx)
     lift = None if ctx.read_only else _lift(ctx)
     body = ""
     if lift:
@@ -982,22 +1038,24 @@ def _unrelated(ctx, read):
     body += _render(ctx, "rom.stop.bprime.unrelated.switch", {"<the switch>": lines.AsIs(sw.text),
                                                                "<the read>": lines.AsIs(read)})
     cmds = ([lift.text] if lift else []) + [sw.text, read]
-    return _render(ctx, "rom.stop.bprime.unrelated"), body, cmds, sw
+    return _render(ctx, "rom.stop.bprime.unrelated"), body, cmds, sw, held
 
 
 def _form_bprime(ctx, finding):
     """§4.4's B′: *Row B′'s remedy* in the form the run's state selects -- misrooted, lift or plain -- its text after
     `<finding> — ` one line, the commands it quotes in remedy; on No fork point (<finding> no-base) in a complete clone
     (_shallow false), the remedy's form for histories that share no commit in their place (_unrelated), one line, the
-    read rom.stop.bprime.read; else before it, on a form that names a merge, the deepening on No fork point -- a
-    shallow clone, given the test above -- and, on the last finding where <path> holds an uncommitted copy, that copy's
-    commit; after it, on the last finding, the line on a merge that stops on <path> itself."""
+    read rom.stop.bprime.read, the line naming a worktree that holds <default> before it (_held_lines); else before
+    it, on a form that names a merge, the deepening on No fork point -- a shallow clone, given the test above -- and,
+    on the last finding where <path> holds an uncommitted copy, that copy's commit; after it, on the last finding, the
+    line on a merge that stops on <path> itself."""
     if _misrooted_of(ctx) is not None:
         return [_say(ctx, "rom.stop.bprime.misrooted")]
     unrelated = finding == "no-base" and not _shallow(ctx, ctx.root)
     if unrelated:  # git refuses the merge and the deepening alike: the switch, and the read of what HEAD's branch holds
-        opening, body, cmds, sw = _unrelated(ctx, _render(ctx, "rom.stop.bprime.read"))
-        return [_Line(opening + " " + body, cmds, ("rom.stop.bprime.unrelated",) + sw.tids + ("rom.stop.bprime.read",))]
+        opening, body, cmds, sw, held = _unrelated(ctx, _render(ctx, "rom.stop.bprime.read"))
+        return _held_lines(ctx, held) + [_Line(opening + " " + body, cmds,
+                                               ("rom.stop.bprime.unrelated",) + sw.tids + ("rom.stop.bprime.read",))]
     fix = []
     if finding == "no-base":
         fix.append(_cmd(ctx, "rom.stop.bprime.deepen"))
@@ -1077,21 +1135,28 @@ def _form_c(ctx):
     """§4.4's C, where the offer was not made or did not hold: under misrooted, no command; else the repair the run did
     not make -- where git refused the repair's switch or its pull, first each copy §2.2's paragraph names (ctx.copies,
     _default_copies), in its words, its rm quoted; then the lift where the run carries session_branch, the switch onto
-    <default>, and the pull where origin exists."""
+    <default> -- the line naming a worktree that holds it before it (_held_lines) -- and the pull where origin
+    exists."""
     if _misrooted_of(ctx) is not None:
         return [_say(ctx, "rom.stop.c.misrooted")]
     fix = [_say(ctx, "rom.stop.default-copy", {"<path>": f}, ("rom.stop.rm-copy",)) for f in getattr(ctx, "copies", ())]
-    fix += [x for x in (_lift(ctx), _switch(ctx)) if x]
+    lift = _lift(ctx)
+    fix += [lift] if lift else []
+    sw, held = _switch(ctx)
+    fix += _held_lines(ctx, held) + [sw] if sw else []
     return fix + ([_cmd(ctx, "rom.stop.c.pull")] if ctx.remote == "origin" else [])
 
 
 def _form_de(ctx, row):
     """§4.4's D and E: with origin, the push D's ref test and two lists select -- pushed where origin lacks the branch
     or the local one is ahead alone; on diverged branches the merge of origin's commits first, on <branch>, or in the
-    worktree that has it checked out; nothing where the local branch is behind or in sync, or there is none -- then
-    the forge's step; with no origin (E), the switch onto <default> and the merge."""
+    worktree that has it checked out (_held), or, where each worktree that holds it is prunable, on <branch> after the
+    prune's line (_held_lines); nothing where the local branch is behind or in sync, or there is none -- then the
+    forge's step; with no origin (E), the switch onto <default> in §3.3's form, the line naming a worktree that holds
+    it before it (_switch, _held_lines), and the merge."""
     if ctx.remote != "origin":
-        return [_cmd(ctx, "rom.stop.switch"), _cmd(ctx, "rom.stop.e.merge")]
+        sw, held = _switch(ctx)
+        return _held_lines(ctx, held) + ([sw] if sw else []) + [_cmd(ctx, "rom.stop.e.merge")]
     sb, root, branch = ctx.sb, ctx.root, ctx.values["<branch>"]
     fix = []
     if sb.rev(root, "refs/heads/" + branch):
@@ -1101,14 +1166,14 @@ def _form_de(ctx, row):
         if ahead and not behind:
             fix.append(_cmd(ctx, "rom.stop.push-branch"))
         elif ahead and behind:
-            here = os.path.realpath(sb.text(sb.git(root, "rev-parse", "--show-toplevel")))
-            other = [w for w in sb.checked_out_at(root, branch) if os.path.realpath(w) != here]
-            if other:
-                ctx.moved = other[0]  # the pull runs there: the ignored copy's read is made there (_stop)
-                wt = {"<worktree>": other[0]}
+            held = _held(ctx, branch)
+            if held and held[0] == "held":
+                ctx.moved = held[1]  # the pull runs there: the ignored copy's read is made there (_stop)
+                wt = {"<worktree>": held[1]}
                 fix += [_cmd(ctx, "rom.stop.d.wt.pull", wt), _say(ctx, "rom.stop.d.settle"),
                         _cmd(ctx, "rom.stop.d.wt.push", wt)]
             else:
+                fix += _held_lines(ctx, held, branch)  # a prunable worktree's: git refuses the switch until the prune
                 away = ctx.head != branch
                 lift = _lift(ctx) if away else None
                 fix += ([lift] if lift else []) + ([_cmd(ctx, "rom.stop.d.switch")] if away else [])
@@ -1271,7 +1336,9 @@ def _bc_stop(ctx, root, changed, left, base=None):
     form that would name the merge being the remedy's for histories that share no commit (_unrelated), which names the
     switch and bc.read -- opened, where an ignored copy stands at a path that move writes (_bc_writes, ignored), by each
     copy's commit (bc.ignored), and on *No fork point* a merge's, before those, by the deepening (bc.deepen) where the
-    clone is shallow (_shallow)."""
+    clone is shallow (_shallow); a form naming the switch, after the ignored copies' words, by bc.held or bc.prunable
+    where a worktree other than this checkout holds <default> (_switch, _bc_held), its prune in remedy before the
+    form's own commands."""
     host, lines = ctx.host, ctx.lines
     no_base = changed is None
     root_shown = lines.Shown(lines.shown_path(root))
@@ -1293,9 +1360,11 @@ def _bc_stop(ctx, root, changed, left, base=None):
         return (finding + " — " + _render(ctx, "rom.stop.bprime.misrooted" if builds else "bc.nobuild.misrooted"), [],
                 finding)
     lift = None if ctx.read_only else _lift(ctx)
+    held = None  # the worktree that holds <default>, where the form names the switch onto it (_switch)
     unrelated = no_base and builds and not _shallow(ctx, ctx.root)
     if unrelated:  # §3.3's form for histories that share no commit: no merge, no deepening; the switch and the read
-        opening, body, cmds, _sw = _unrelated(ctx, _render(ctx, "bc.read", {"<root>": lines.AsIs(lines.sq_path(root))}))
+        opening, body, cmds, _sw, held = _unrelated(ctx, _render(ctx, "bc.read",
+                                                                 {"<root>": lines.AsIs(lines.sq_path(root))}))
         opening = (_render(ctx, "rom.stop.read-only") + " " if ctx.read_only else "") + opening + " "
     elif builds:
         opening = _render(ctx, "rom.stop.read-only") + " " if ctx.read_only else ""
@@ -1306,7 +1375,7 @@ def _bc_stop(ctx, root, changed, left, base=None):
             body, cmds = _render(ctx, "rom.stop.bprime.plain"), []
         cmds += [_render(ctx, "rom.stop.merge"), _render(ctx, "rom.stop.push-merge")]
     else:
-        sw = _switch(ctx)
+        sw, held = _switch(ctx)
         the = {"<the switch>": lines.AsIs(sw.text)}
         if ctx.read_only:
             opening, body = _render(ctx, "bc.nobuild.read-only") + " ", _render(ctx, "bc.nobuild.read-only.switch", the)
@@ -1324,7 +1393,21 @@ def _bc_stop(ctx, root, changed, left, base=None):
         opened = _render(ctx, "bc.deepen", {"<the deepening>": lines.AsIs(deepen)})
         words = opened + ("; then " + words if words else "")
         first = [deepen] + first
-    return finding + " — " + opening + (words + "; then " if words else "") + body, first + cmds, finding
+    hw, hcmds = _bc_held(ctx, held)
+    return (finding + " — " + opening + (words + "; then " if words else "") + (hw + "; then " if hw else "") + body,
+            first + hcmds + cmds, finding)
+
+
+def _bc_held(ctx, held):
+    """§6.1's *Another worktree that holds <default>*: for <held> (_held), the words a form naming the switch onto
+    <default> puts after its opening and the ignored copies' words -- bc.held, or, for a prunable worktree, bc.prunable
+    -- and the commands they quote, rom.stop.switch.prune's; ("", []) where None."""
+    if held is None:
+        return "", []
+    kind, folder = held
+    if kind == "held":
+        return _render(ctx, "bc.held", {"<worktree>": folder}), []
+    return _render(ctx, "bc.prunable", {"<worktree>": folder}), [_render(ctx, "rom.stop.switch.prune")]
 
 
 def _bc_warn(ctx, paths):
@@ -1782,8 +1865,9 @@ def _loc_move(ctx, here, shown):
     above it, the read-only line on a read-only mount, an ignored copy's line (rom.ignored) for each copy an ignore rule
     hides at a path the switch or the pull writes -- the paths git diff --name-only gives between HEAD and each ref it
     moves onto, every path of that ref where HEAD names no commit -- or loc.ignored.unread where those reads fail, and,
-    in session-branch mode, loc.lift. Where the ancestry read fails, the first sentence and loc.move.unread. No read
-    here raises past it: the call has fetched."""
+    in session-branch mode, loc.lift, and, where it names a switch and a worktree other than this checkout holds
+    <default> (_switch), the line naming that worktree (_held_lines) last. Where the ancestry read fails, the first
+    sentence and loc.move.unread. No read here raises past it: the call has fetched."""
     lines, sb, root, host = ctx.lines, ctx.sb, ctx.root, ctx.host
     v = {"<folder>": shown}
     found = "loc.default.here.found" if here else "loc.default.found"
@@ -1811,7 +1895,7 @@ def _loc_move(ctx, here, shown):
         tid = ("loc.default" if on else "loc.default.switch") if behind else "loc.default.merge"
     if ctx.misrooted is not None:
         return [_render(ctx, found, v) + " " + lines.PH_T["loc.misrooted"]]
-    sw = None if on else _switch(ctx)
+    sw, held = (None, None) if on else _switch(ctx)
     text = _render(ctx, tid, dict(v, **{"<the switch>": lines.AsIs(sw.text) if sw else None}))
     targets = [local] if here else [ctx.ref] + ([local] if has_local and not on else [])
     lead = [lines.PH_T["rom.stop.read-only"]] if ctx.read_only else []
@@ -1834,7 +1918,8 @@ def _loc_move(ctx, here, shown):
         warn = [_render(ctx, "loc.ignored.unread", {"<git's first line>": first})]
     lift = None if ctx.read_only else _lift(ctx)
     lifted = [_render(ctx, "loc.lift", {"<the lift>": lines.AsIs(lift.text)})] if lift else []
-    return lead + warn + lifted + [text]
+    named = [line.text for line in _held_lines(ctx, held)]  # the line naming a worktree that holds <default>
+    return lead + warn + lifted + named + [text]
 
 
 def _loc_none(ctx, out, unread):

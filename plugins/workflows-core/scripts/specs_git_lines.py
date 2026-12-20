@@ -594,6 +594,12 @@ PH_T = {
     "rom.stop.switch": "git -C \"$SPECS_PATH\" switch <default>",
     "rom.stop.switch.make": "git -C \"$SPECS_PATH\" branch --no-track <default> <default-ref> && git -C \"$SPECS_PATH\" branch --set-upstream-to=<default-ref> <default>; git -C \"$SPECS_PATH\" switch --no-guess <default>",
     "rom.stop.lift": "python3 \"<script>\" --specs \"$SPECS_PATH\" lift --branch <session branch>",
+    # §3.3's *Another worktree that holds <default>* (specs_git_handoff._held): the line before the switch where a
+    # worktree other than this checkout holds <default>, and, where each that holds it is prunable, the line that
+    # quotes the prune -- also row D's, <the branch> its <branch> (§4.4's D); <worktree> single-quoted in B78's form.
+    "rom.stop.switch.held": "Another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does: switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it.",
+    "rom.stop.switch.prunable": "Another worktree, '<worktree>', is still listed with <the branch> checked out though its folder is gone, and git will not switch to <the branch> here until it is pruned: prune the worktrees whose folders are gone first (git -C \"<SPECS_PATH>\" worktree prune).",
+    "rom.stop.switch.prune": "git -C \"<SPECS_PATH>\" worktree prune",
     # §2.2's words for an untracked copy that holds the default branch's bytes, and the rm they quote (C′).
     "rom.stop.default-copy": "<path> is untracked here and holds <default>'s own copy byte for byte, so removing it (rm -- \"<SPECS_PATH>\"/'<path>') loses nothing",
     "rom.stop.rm-copy": "rm -- \"<SPECS_PATH>\"/'<path>'",
@@ -686,6 +692,10 @@ PH_T = {
     # §6.1's *An ignored copy the merge or the switch would meet* (D15): one per copy, joined by "; ", then "; then "
     # before a form's words -- or, in §6.2's switch's stop (bc.switch.ignored), then "." and the re-run clause.
     "bc.ignored": "an ignore rule (<rule>) hides the copy of <path> here, which git overwrites without a word where a merge or a switch writes it, so commit it first (git -C \"<SPECS_PATH>\" add -f -- ':(literal)<path>', then git -C \"<SPECS_PATH>\" commit -m 'Keep the copy an ignore rule hides' -- ':(literal)<path>')",
+    # §6.1's *Another worktree that holds <default>*: before a form's words that name the switch onto <default>, after
+    # the ignored copies' words, then "; then " -- bc.prunable quoting rom.stop.switch.prune.
+    "bc.held": "another worktree, '<worktree>', has <default> checked out, and git will not switch to <default> here while it does, so switch that worktree off <default> before the switch, or run <command> in that worktree instead, with SPECS_PATH set to it",
+    "bc.prunable": "another worktree, '<worktree>', is still listed with <default> checked out though its folder is gone, and git will not switch to <default> here until it is pruned, so prune the worktrees whose folders are gone first (git -C \"<SPECS_PATH>\" worktree prune)",
     # §6.2's question (kind reuse), presented verbatim, its offline line above it and its Stop option's line.
     "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
     "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
