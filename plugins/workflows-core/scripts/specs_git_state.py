@@ -239,8 +239,15 @@ def save(session, command, rec, at=None):
     _remove_left_behind(session, command, rec, target)
 
 
+# The record files this process has written (_write), each counted once it is in place: a caller making several
+# writes one after another tells by it whether one the disk refused came after one it made -- specs-git.py's start,
+# whose writes before its first save exit 2 only where none was made.
+WRITES = [0]
+
+
 def _write(target, rec):
-    """<rec> written to <target> whole or not at all: a temporary file beside it, then replaced."""
+    """<rec> written to <target> whole or not at all: a temporary file beside it, then replaced; counted in WRITES
+    once replaced."""
     directory = os.path.dirname(target)
     os.makedirs(directory, mode=0o700, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-", suffix=".json")
@@ -255,6 +262,7 @@ def _write(target, rec):
         except OSError:
             pass
         raise
+    WRITES[0] += 1
 
 
 def saved_within(rec, minutes=15):

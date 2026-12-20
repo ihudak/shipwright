@@ -157,10 +157,10 @@ is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
-and the run continues. start exits 2 only before it saves its record, its first write but for the
-writes start's docstring names immediately before that save: where the disk refuses one of them, or the save, the
-writes before it stay made; after that save, a failure is exit 0 with error set and the pre.stopped line, the record
-saved at the stage it reached. end exits 2 only before its first write to the repository; after it, a failure is exit 0
+and the run continues. start exits 2 only before its first write: the first of the writes start's docstring
+names immediately before it saves its record, or that save. After it, a failure is exit 0 with error set and the
+pre.stopped line: before that save, the writes made standing and the record unsaved; after it, the record saved at the
+stage it reached. end exits 2 only before its first write to the repository; after it, a failure is exit 0
 with error set and the end.stopped line, and the record stays for end --resume. replay exits 2 only before it finds
 its record; after it, a failure is exit 0 with error set and the stopped line, and the record stays as it stood; a
 replay a signal ended prints nothing and ends by that signal, the record as it stood for the --timed-out call. land
@@ -4677,6 +4677,30 @@ def _start_result(run, nxt, replaced, error, ask=None):
             "started": rec.get("started"), "replaced": replaced, "error": error, "ask": ask}
 
 
+def _start_error(e):
+    """start's error for the exception <e>, on one line: a NotRun's reason, any other's type and text."""
+    said = " ".join(str(e).split())
+    return said if isinstance(e, NotRun) else type(e).__name__ + (": " + said if said else "")
+
+
+def _unsaved_result(run, e, replaced):
+    """start's JSON where the exception <e> -- a write the disk refused, say -- stopped it once it had made one of the
+    writes just before its first save, at one of them or at that save: error set and the pre.stopped line, as after
+    that save (specs-repo-git §1 rule 5), no next, the writes made standing, each a write the by-hand start takes as
+    made (§3.5's *By hand*), and the record unsaved, so the started it returns names no record. No save is tried: where
+    the park was refused, <command>.json still holds the record it was to move aside, which a save there would
+    overwrite. replaced is <replaced> where it says parked and <command>.json no longer holds the record it names --
+    that park made, by the question's answer (end_protection) or by the park -- and null otherwise, since a record is
+    set aside only by the first save, and one whose park was not made stands where it stood."""
+    state, lines = run["state"], run["lines"]
+    error = _start_error(e)
+    _emit(run, lines.fill("pre.stopped", {"<the error>": error}))
+    there = state.load(run["session"], run["command"]) if (replaced or {}).get("parked") else None
+    if not (replaced or {}).get("parked") or (there is not None and there.get("started") == replaced.get("started")):
+        replaced = None
+    return _start_result(run, None, replaced, error)
+
+
 def _ask_start(lines, command, head, found, args, budget, started, rerun, resume, ended):
     """§3.5's *A pipeline command asks first*: start's JSON where a first start of <command> found the runs <found>
     ((path, record), oldest first) open on HEAD's branch <head> and named by none of the stamps <ended> -- nothing done,
@@ -4768,10 +4792,12 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     true), save on a --rerun or on a resume that does not meet the record as a plain start does (below). Every read
     that decides what it writes is made before its first write, and the writes it makes before that save -- the
     protection a question's answer ends (end_protection), the park, a restart's stop_protecting -- come immediately
-    before it, one after another: a failure before them raises, so the caller exits 2 with nothing done; a write among
-    them that the disk refuses raises too, and so does that save, those before the refused write made, each a write
-    the by-hand start takes as made (specs-repo-git §3.5's *By hand*); and after that save every outcome is returned,
-    an exception as error and the pre.stopped line, after _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
+    before it, one after another: a failure before the first write is made -- the first of them, or that save where
+    none comes before it, refused among them -- raises, so the caller exits 2 with nothing done; after it every
+    outcome is returned, an exception as error and the pre.stopped line: one at a later write among them, or at that
+    save, with the writes made before it standing, each a write the by-hand start takes as made (specs-repo-git §3.5's
+    *By hand*), and the record unsaved (_unsaved_result); one after that save with the record saved at the stage it
+    reached, after _stop_stay's ask on a plugin branch (§4 step 1's stay). On a
     first start -- a plain start, or a --rerun or --resume that finds no record of its own, the skill's remake of a
     first start the harness stopped among them (L8) -- of a command outside ASK_EXEMPT, the open-run test runs over
     every record of the session but the run's own (open_runs_of) before anything is saved; where a run it finds is
@@ -4941,15 +4967,24 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
     if started is None and not rerun:
         run["rec"]["call_returned"] = False
     if fresh:
-        # the writes, each read that decides them made above: the question's answer, then the park, then a restart's
-        end_protection(state, session, command, ending, ended)
-        if apart is not None:
-            run["record_path"] = state.stamped(session, command, run["rec"]["started"])
-        if park and state.park(session, command, protects=_keys_differ(old, keys)):  # immediately before the first save
-            replaced["parked"] = True
-        for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
-            state.stop_protecting(full)
-        state.save(session, command, run["rec"], at=run["record_path"])  # the first save, the writes just before it
+        # the writes, each read that decides them made above: the question's answer, then the park, then a restart's,
+        # then the first save. The first of them refused raises, so the caller exits 2 with nothing done; one refused
+        # once an earlier one is made -- state.WRITES counts them -- is returned, as every failure after the first
+        # write is, the writes made standing and the record unsaved (_unsaved_result)
+        written = state.WRITES[0]
+        try:
+            end_protection(state, session, command, ending, ended)
+            if apart is not None:
+                run["record_path"] = state.stamped(session, command, run["rec"]["started"])
+            if park and state.park(session, command, protects=_keys_differ(old, keys)):  # just before the first save
+                replaced["parked"] = True
+            for full in restarts:  # each parked open run of this command with the same key set: a restart (§3.5)
+                state.stop_protecting(full)
+            state.save(session, command, run["rec"], at=run["record_path"])  # the first save, the writes just before it
+        except Exception as e:
+            if state.WRITES[0] == written:
+                raise
+            return _unsaved_result(run, e, replaced)
     nxt = error = asked = None
     try:
         try:
@@ -4970,8 +5005,7 @@ def start(specs, command, keys=(), commit_key=None, register_rebuild=None, rerun
             asked = e.ask    # no closing put-back, the test coming before its move's lift
         _close(run)
     except Exception as e:
-        said = " ".join(str(e).split())
-        error = said if isinstance(e, NotRun) else type(e).__name__ + (": " + said if said else "")
+        error = _start_error(e)
         nxt = asked = None
         try:
             _closing_put_back(run)

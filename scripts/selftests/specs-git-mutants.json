@@ -64,6 +64,54 @@
     "fails": "e_midrun_here_no_resume:"
   },
   {
+    "id": "t_partial_restart",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs_git_state.py",
+    "old": "    WRITES[0] += 1",
+    "new": "    WRITES[0] += 0",
+    "fails": "t_partial_restart:"
+  },
+  {
+    "id": "t_partial_save",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not (replaced or {}).get(\"parked\") or (there is not None and there.get(\"started\") == replaced.get(\"started\")):",
+    "new": "    if True:",
+    "fails": "t_partial_save:"
+  },
+  {
+    "id": "t_partial_park",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            return _unsaved_result(run, e, replaced)",
+    "new": "            return _save(run) or _unsaved_result(run, e, replaced)",
+    "fails": "t_partial_park:"
+  },
+  {
+    "id": "t_partial_ended",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return _start_result(run, None, replaced, error)",
+    "new": "    return _start_result(run, None, replaced, None)",
+    "fails": "t_partial_ended:"
+  },
+  {
+    "id": "t_partial_ended_park",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not (replaced or {}).get(\"parked\") or (there is not None and there.get(\"started\") == replaced.get(\"started\")):",
+    "new": "    if not (replaced or {}).get(\"parked\") or (there is not None and there.get(\"started\") != replaced.get(\"started\")):",
+    "fails": "t_partial_ended_park:"
+  },
+  {
+    "id": "t_partial_first",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            if state.WRITES[0] == written:",
+    "new": "            if False:",
+    "fails": "t_partial_first:"
+  },
+  {
     "id": "status_rename_original",
     "group": "status",
     "file": "plugins/workflows-core/scripts/specs-git.py",
@@ -899,8 +947,8 @@
     "id": "end_refused_chain_unguarded",
     "group": "end",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
-    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's — one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
+    "old": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> && git",
+    "new": "so this is recorded and no later run pushes it; to land the commits on local <branch>, put them on a branch of their own and open a pull request from it, then move local <branch> back to origin's \u2014 one line, whose reset runs only once that branch is made and pushed: git -C \\\"<SPECS_PATH>\\\" branch --no-track session-files-<YYYY-MM-DD> <branch> && git -C \\\"<SPECS_PATH>\\\" push -u origin session-files-<YYYY-MM-DD> ; git",
     "fails": "e_refused_chain: a push origin refuses stops the line before its reset"
   },
   {
@@ -1155,8 +1203,8 @@
     "id": "tc_replay_skip",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "            if claim is None or rec[\"skip\"]:  # unmatched, or carved out and discarded (§13.1's skip)",
-    "new": "            if claim is None:  # unmatched, or carved out and discarded (§13.1's skip)",
+    "old": "            if claim is None or rec[\"skip\"]:  # unmatched, or carved out and discarded (\u00a713.1's skip)",
+    "new": "            if claim is None:  # unmatched, or carved out and discarded (\u00a713.1's skip)",
     "fails": "tc_replay_skip:"
   },
   {
@@ -1171,8 +1219,8 @@
     "id": "tc_defer_unreadable",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    if why is not None:  # never overwritten (cost-emission §13.1)",
-    "new": "    if False:  # never overwritten (cost-emission §13.1)",
+    "old": "    if why is not None:  # never overwritten (cost-emission \u00a713.1)",
+    "new": "    if False:  # never overwritten (cost-emission \u00a713.1)",
     "fails": "tc_defer_unreadable:"
   },
   {
@@ -1259,8 +1307,8 @@
     "id": "tc_skip_kept_tolerated",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
-    "new": "        if not gone[\"ok\"]:  # §5 step 3 tolerates it only where the file is not the list",
+    "old": "        if not gone[\"ok\"] and held is not None:  # \u00a75 step 3 tolerates it only where the file is not the list",
+    "new": "        if not gone[\"ok\"]:  # \u00a75 step 3 tolerates it only where the file is not the list",
     "fails": "tc_skip_unreadable: a deferred file that is a link"
   },
   {
@@ -1275,8 +1323,8 @@
     "id": "tc_skip_list_error",
     "group": "tail_cost",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        if not gone[\"ok\"] and held is not None:  # §5 step 3 tolerates it only where the file is not the list",
-    "new": "        if False:  # §5 step 3 tolerates it only where the file is not the list",
+    "old": "        if not gone[\"ok\"] and held is not None:  # \u00a75 step 3 tolerates it only where the file is not the list",
+    "new": "        if False:  # \u00a75 step 3 tolerates it only where the file is not the list",
     "fails": "tc_skip_unreadable: a deferred record list that cannot be deleted"
   },
   {
@@ -1811,7 +1859,7 @@
     "id": "bcheck_bc_behind_midrun_after",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    runs = _others_open(ctx)  # §6.1's mid-run read, the call's own open-run test: it writes nothing",
+    "old": "    runs = _others_open(ctx)  # \u00a76.1's mid-run read, the call's own open-run test: it writes nothing",
     "new": "    runs = [x for x in _others_open(ctx) if (x[1].get(\"started\") or \"\") < (ctx.started or \"\")]",
     "fails": "bc_behind_midrun_after:"
   },
@@ -1843,7 +1891,7 @@
     "id": "bcheck_bc_behind_no_fork_point",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            stops.append(_bc_stop(ctx, root, None, None))  # *No fork point* (§3.6's *A shallow clone*): no diff to read",
+    "old": "            stops.append(_bc_stop(ctx, root, None, None))  # *No fork point* (\u00a73.6's *A shallow clone*): no diff to read",
     "new": "            pass",
     "fails": "bc_behind_no_fork_point:"
   },
@@ -1932,7 +1980,7 @@
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
     "old": "            first + hcmds + cmds, finding)",
-    "new": "            first + hcmds + cmds, finding + \" — \" + body)",
+    "new": "            first + hcmds + cmds, finding + \" \u2014 \" + body)",
     "fails": "bc_behind_builds_name:"
   },
   {
@@ -2035,7 +2083,7 @@
     "id": "bcheck_bc_reuse_unrelated",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if not fork and not _shallow(ctx, ctx.root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>",
+    "old": "    if not fork and not _shallow(ctx, ctx.root):  # \u00a72.2 rule 3 never reuses a branch sharing no commit with <default>",
     "new": "    if False:",
     "fails": "bc_reuse_unrelated: a complete clone"
   },
@@ -2083,8 +2131,8 @@
     "id": "bcheck_bc_switch_held",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + (hw + \"; then \" if hw else \"\") + body,",
-    "new": "    return (finding + \" — \" + opening + (words + \"; then \" if words else \"\") + body,",
+    "old": "    return (finding + \" \u2014 \" + opening + (words + \"; then \" if words else \"\") + (hw + \"; then \" if hw else \"\") + body,",
+    "new": "    return (finding + \" \u2014 \" + opening + (words + \"; then \" if words else \"\") + body,",
     "fails": "bc_switch_held:"
   },
   {

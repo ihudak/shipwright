@@ -13505,6 +13505,205 @@ def selftest(groups=None):
 
         case("t_park_rerun_unlink", t_park_rerun_unlink)
 
+        # START-PARTIAL-WRITE (in process, as t_park_rerun_unlink): the writes a start makes just before its first save
+        # -- the protection a question's answer ends (end_protection, a park of <command>.json among them), the park, a
+        # restart's stop_protecting -- and that save, one after another. A refusal once an earlier write is made is
+        # returned: error set, the pre.stopped line, no next, the writes made standing, the record unsaved -- so the
+        # started it returns names no record -- and replaced parked only where that park was made. A refusal of the
+        # first write still raises, which main turns into exit 2, with nothing made
+        def refused_start(env, specs, command, onto=None, unlink=None, keys=(), ended=()):
+            """start(<command>) in process, each os.replace onto the path <onto> -- a record's write (state._write) --
+            and each os.unlink of the path <unlink> refused as a disk refuses it: (its JSON or None, what it raised or
+            None, the paths refused)."""
+            real_replace, real_unlink, refused, out = os.replace, os.unlink, [], {}
+
+            def replacing(src, dst, *args, **kw):
+                if onto is not None and os.path.abspath(str(dst)) == onto:
+                    refused.append(str(dst))
+                    raise PermissionError(13, "Permission denied", str(dst))
+                return real_replace(src, dst, *args, **kw)
+
+            def unlinking(target, *args, **kw):
+                if unlink is not None and os.path.abspath(str(target)) == unlink:
+                    refused.append(str(target))
+                    raise PermissionError(13, "Permission denied", str(target))
+                return real_unlink(target, *args, **kw)
+
+            os.replace, os.unlink = replacing, unlinking
+            try:
+                with in_env(env):
+                    out["got"] = start(specs, command, keys=keys, ended=ended)
+            except BaseException as e:  # a refusal that escaped start, which main turns into exit 2
+                out["raised"] = e
+            finally:
+                os.replace, os.unlink = real_replace, real_unlink
+            return out.get("got"), out.get("raised"), refused
+
+        def session_files(env):
+            """{name: bytes} for every file in the session's directory."""
+            sdir = os.path.dirname(file_of(env, "/prompt"))
+            if not os.path.isdir(sdir):
+                return {}
+            return {n: open(os.path.join(sdir, n), "rb").read() for n in sorted(os.listdir(sdir))}
+
+        def holds_started(env, started):
+            """The names of the session's files whose record holds <started>."""
+            got = []
+            for n, b in session_files(env).items():
+                try:
+                    if json.loads(b.decode("utf-8")).get("started") == started:
+                        got.append(n)
+                except ValueError:
+                    pass
+            return got
+
+        def returned(got, raised, env):
+            """Whether start returned its JSON, error set, with the pre.stopped line and no next, and its started names
+            no record of the session."""
+            got = got or {}
+            error = got.get("error") or ""
+            return (raised is None and error.startswith("PermissionError") and got.get("next") is None
+                    and lines.fill("pre.stopped", {"<the error>": error}) in (got.get("print") or [])
+                    and bool(got.get("started")) and not holds_started(env, got.get("started")))
+
+        def jrec(env, name):
+            path = file_of(env, "/prompt", name)
+            return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+
+        def restart_world(name):
+            """K1 typed with /prompt, K2 typed with another key set (K1 parked, still protecting), K1's set typed
+            next: that start parks K2's <command>.json, stops K1's protection (a restart) and saves. (r, env, k1, k2)."""
+            r, env = mworld(name)
+            start_(env, "/prompt", "--key", "ACME-1")
+            k1 = backdate(env, "/prompt", 240)
+            start_(env, "/prompt", "--key", "B-2")
+            k2 = backdate(env, "/prompt", 120)
+            return r, env, k1, k2
+
+        # the restart's stop_protecting refused once the park is made: K2 parked, K1 still protecting
+        def t_partial_restart():
+            r, env, k1, k2 = restart_world("t-partial-restart")
+            p1, p2 = "prompt.%s.json" % stamp_of(k1), "prompt.%s.json" % stamp_of(k2)
+            got, raised, refused = refused_start(env, r.path, "/prompt", onto=file_of(env, "/prompt", p1),
+                                                 keys=("ACME-1",))
+            check(returned(got, raised, env) and refused == [file_of(env, "/prompt", p1)]
+                  and jrec(env, p2).get("parked") is True and jrec(env, p2).get("started") == k2
+                  and jrec(env, p1).get("protects") is True and not os.path.exists(file_of(env, "/prompt"))
+                  and (got or {}).get("replaced") == {"command": "/prompt", "started": k2, "parked": True},
+                  "t_partial_restart: a refused restart after the park is returned as error, the park standing, K1 "
+                  "still protecting, the record unsaved (%r, %r, %r)" % (raised, (got or {}).get("error"), refused))
+
+        case("t_partial_restart", t_partial_restart)
+
+        # the first save refused once the park and the restart are made: both stand, no <command>.json
+        def t_partial_save():
+            r, env, k1, k2 = restart_world("t-partial-save")
+            p1, p2 = "prompt.%s.json" % stamp_of(k1), "prompt.%s.json" % stamp_of(k2)
+            got, raised, refused = refused_start(env, r.path, "/prompt", onto=file_of(env, "/prompt"),
+                                                 keys=("ACME-1",))
+            check(returned(got, raised, env) and refused == [file_of(env, "/prompt")]
+                  and jrec(env, p2).get("parked") is True and jrec(env, p1).get("protects") is False
+                  and not os.path.exists(file_of(env, "/prompt"))
+                  and (got or {}).get("replaced") == {"command": "/prompt", "started": k2, "parked": True},
+                  "t_partial_save: a refused first save after the park and the restart is returned as error, both "
+                  "standing, no record saved (%r, %r, %r)" % (raised, (got or {}).get("error"), refused))
+
+        case("t_partial_save", t_partial_save)
+
+        # the park's removal of <command>.json refused once its parked copy is written: the copy stands, K2's
+        # <command>.json byte for byte, K1 still protecting, replaced null since <command>.json still holds K2
+        def t_partial_park():
+            r, env, k1, k2 = restart_world("t-partial-park")
+            p1, p2 = "prompt.%s.json" % stamp_of(k1), "prompt.%s.json" % stamp_of(k2)
+            before = raw(env, "/prompt")
+            got, raised, refused = refused_start(env, r.path, "/prompt", unlink=file_of(env, "/prompt"),
+                                                 keys=("ACME-1",))
+            check(returned(got, raised, env) and refused == [file_of(env, "/prompt")]
+                  and raw(env, "/prompt") == before and jrec(env, p2).get("parked") is True
+                  and jrec(env, p2).get("started") == k2 and jrec(env, p1).get("protects") is True
+                  and (got or {}).get("replaced") is None,
+                  "t_partial_park: a refused removal after the park's copy is written is returned as error, the copy "
+                  "standing, <command>.json byte for byte, replaced null (%r, %r, %r)"
+                  % (raised, (got or {}).get("error"), refused))
+
+        case("t_partial_park", t_partial_park)
+
+        def ended_world(name, own=False):
+            """Two open runs for a /specify start's answer to end, oldest first: /prompt's and /feedback's, or, with
+            <own>, /prompt's and /specify's own <command>.json. (r, env, the two stamps, oldest first)."""
+            r, env = mworld(name)
+            if own:
+                start_(env, "/specify", "--key", "ACME-1")
+                second = record(env, "/specify")["started"]
+                start_(env, "/prompt")
+                first = backdate(env, "/prompt", 240)
+            else:
+                start_(env, "/prompt")
+                first = backdate(env, "/prompt", 240)
+                start_(env, "/feedback")
+                second = backdate(env, "/feedback", 120)
+            return r, env, first, second
+
+        # the answer's second write refused once its first is made: /prompt's protection ended, /feedback's record
+        # byte for byte
+        def t_partial_ended():
+            r, env, first, second = ended_world("t-partial-ended")
+            fb = file_of(env, "/feedback")
+            before = open(fb, "rb").read()
+            got, raised, refused = refused_start(env, r.path, "/specify", onto=fb, keys=("ACME-1",),
+                                                 ended=(first, second))
+            pr = record(env, "/prompt") or {}
+            check(returned(got, raised, env) and refused == [fb] and open(fb, "rb").read() == before
+                  and pr.get("protects") is False and (pr.get("ask_ended_by") or {}).get("command") == "/specify"
+                  and not os.path.exists(file_of(env, "/specify")) and (got or {}).get("replaced") is None,
+                  "t_partial_ended: a refused second write of the answer is returned as error, the first run's "
+                  "protection ended, the second's record byte for byte (%r, %r, %r)"
+                  % (raised, (got or {}).get("error"), refused))
+
+        case("t_partial_ended", t_partial_ended)
+
+        # the answer's park of <command>.json refused once its stop_protecting of the older run is made: /prompt's
+        # protection ended, /specify's <command>.json byte for byte, no parked copy, replaced null
+        def t_partial_ended_park():
+            r, env, first, second = ended_world("t-partial-ended-park", own=True)
+            parked = file_of(env, "/specify", "specify.%s.json" % stamp_of(second))
+            before = raw(env, "/specify")
+            got, raised, refused = refused_start(env, r.path, "/specify", onto=parked, keys=("ACME-1",),
+                                                 ended=(first, second))
+            pr = record(env, "/prompt") or {}
+            check(returned(got, raised, env) and refused == [parked] and raw(env, "/specify") == before
+                  and not os.path.exists(parked) and pr.get("protects") is False
+                  and (got or {}).get("replaced") is None,
+                  "t_partial_ended_park: a refused park of <command>.json after the answer's first write is returned "
+                  "as error, <command>.json byte for byte, replaced null (%r, %r, %r)"
+                  % (raised, (got or {}).get("error"), refused))
+
+        case("t_partial_ended_park", t_partial_ended_park)
+
+        # the first write refused -- the park's, the answer's first, or the first save where nothing comes before it:
+        # start raises (exit 2), the session's files byte for byte
+        def t_partial_first():
+            got = {}
+            r, env, k1, k2 = restart_world("t-partial-first-park")
+            p2 = file_of(env, "/prompt", "prompt.%s.json" % stamp_of(k2))
+            before = session_files(env)
+            j, raised, refused = refused_start(env, r.path, "/prompt", onto=p2, keys=("ACME-1",))
+            got["park"] = (j, type(raised).__name__, refused == [p2], session_files(env) == before)
+            r, env, first, second = ended_world("t-partial-first-ended")
+            pr = file_of(env, "/prompt")
+            before = session_files(env)
+            j, raised, refused = refused_start(env, r.path, "/specify", onto=pr, keys=("ACME-1",),
+                                               ended=(first, second))
+            got["ended"] = (j, type(raised).__name__, refused == [pr], session_files(env) == before)
+            r, env = mworld("t-partial-first-save")
+            sp = file_of(env, "/specify")
+            j, raised, refused = refused_start(env, r.path, "/specify", onto=sp, keys=("ACME-1",))
+            got["save"] = (j, type(raised).__name__, refused == [sp], session_files(env) == {})
+            check(got == {k: (None, "PermissionError", True, True) for k in ("park", "ended", "save")},
+                  "t_partial_first: a refused first write raises, so the call exits 2, with nothing made (%r)" % got)
+
+        case("t_partial_first", t_partial_first)
+
         # A re-run the harness stops before its JSON: the run knows only the stamp of the start before it, which the
         # re-run's record keeps in started_before, so the start --resume --started <that stamp> the skill makes goes on
         # with the re-run's record -- no fresh record beside it; for a parked run's re-run, the second run's
