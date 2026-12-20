@@ -15,7 +15,7 @@ and must never touch git. This reference supplies the two steps that close the
 loop: a **run-start** flush and branch disposition (`specs-preflight`, §3) and a
 **terminal** commit (`commit-artifacts`, §4).
 
-**Scope.** ONLY the bounded artifact paths of §2.1, ONLY inside `$SPECS_PATH`. Nothing here ever touches a code repo, a docs repo, or the current working directory, where it is not the specs repository. The code repo a run just changed is finished by `dev-workflows:code-handoff` — a different repository, a different remote, and its own `Code repo:` outcome line. Neither entry point here opens a pull request: `specs-preflight` and `commit-artifacts` are prompt-free bookkeeping steps, and opening a pull request is outward-facing. Deliverable handoff — including `gh pr create` where the host supports it — lives in `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §2.6, behind that reference's consent choice. `git push` here is git-protocol, already sanctioned by `docs-workflows:finish-and-handoff` §3.
+**Scope.** ONLY the bounded artifact paths of §2.1, ONLY inside `$SPECS_PATH`. Nothing here ever touches a code repo, a docs repo, or the current working directory, where it is not the specs repository. The code repo a run just changed is finished by `dev-workflows:code-handoff` — a different repository, a different remote, and its own `Code repo:` outcome line. Neither entry point here opens a pull request: `specs-preflight` and `commit-artifacts` are bookkeeping steps that ask nothing save §3.5's open-run question (§1 rule 7), and opening a pull request is outward-facing. Deliverable handoff — including `gh pr create` where the host supports it — lives in `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §2.6, behind that reference's consent choice. `git push` here is git-protocol, already sanctioned by `docs-workflows:finish-and-handoff` §3.
 
 ## 1. Hard rules
 
@@ -69,7 +69,7 @@ loop: a **run-start** flush and branch disposition (`specs-preflight`, §3) and 
 6. **No `Co-Authored-By` trailer.** These are plugin-generated bookkeeping
    files, not authored content, and each artifact already carries its own
    `author:` field (`feedback-emission.md` §1).
-7. **Prompt-free.** Neither entry point asks the user anything, save §3.5's open-run question, where another run of this session is open on HEAD's branch: `specs-preflight` asks it at the first start of a run of any command but the five logging commands, before it saves anything (*A pipeline command asks first*), and on a re-run before each move of the checkout (*A re-run asks before it moves*); the script returns it, and the run presents it. `specs-preflight`
+7. **Prompt-free save §3.5's open-run question.** Neither entry point asks the user anything, save §3.5's open-run question, where another run of this session is open on HEAD's branch: `specs-preflight` asks it at the first start of a run of any command but the five logging commands, before it saves anything (*A pipeline command asks first*), and on a re-run before each move of the checkout (*A re-run asks before it moves*); the script returns it, and the run presents it. `specs-preflight`
    prints its `Environment:` line (§3) and is otherwise silent unless it acts, a
    guard fires, or §3.1 reports a misconfigured `$SPECS_PATH`; `commit-artifacts`
    emits one outcome line (§6).

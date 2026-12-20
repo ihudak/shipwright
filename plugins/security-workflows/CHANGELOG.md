@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [0.13.20] — 2026-12-20
 
-GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `dev-workflows` 4.73.5): `/security-workflows:scan`'s not-found stop looks on the refs first, and the scan names the start's question where it says how it ends. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for that stop. **What changes for you.** With `workflows-core` 1.115.0, `/security-workflows:scan` typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and scans nothing beside one still in progress. Its branch check runs in `workflows-core`'s script: each path in its stop's commands is single-quoted, so that it pastes as one word, and the stop names no merge or switch while another run of this session is open on HEAD's branch. And where a key names no folder in your checkout, the scan looks for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where it finds it or cannot tell, says where it is and what brings it in, or what could not be read, and stops there.
+GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `dev-workflows` 4.73.5, `docs-workflows` 1.56.1): `/security-workflows:scan`'s not-found stop looks on the refs first, and the scan names the start's question where it says how it ends. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for that stop. **What changes for you.** With `workflows-core` 1.115.0, `/security-workflows:scan` typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and scans nothing beside one still in progress. Its branch check runs in `workflows-core`'s script: each path in its stop's commands is single-quoted, so that it pastes as one word, and the stop names no merge or switch while another run of this session is open on HEAD's branch. And where a key names no folder in your checkout, the scan looks for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where it finds it or cannot tell, says where it is and what brings it in, or what could not be read, and stops there.
 
 ### Changed
 
@@ -18,7 +18,7 @@ GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its sha
 
 - **MIDRUN-HANDOFF's stops and landings a caller words itself**: the scan's missing-document form, in its *Next step*, prints the landings `phase-handoff` §4.4's *The first missing document* words — a row's commands, a switch and a commit among them — and still names them while another run of this session is open on HEAD's branch, since that form reads no open run.
 
-Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` this command calls, and `product-workflows` 3.99.13 and `dev-workflows` 4.73.5; see `.claude/rules/plugin-updates-coupling.md`.
+Released with `workflows-core` 1.115.0, whose `specs-git` skill runs the `locate` this command calls, and `product-workflows` 3.99.13, `dev-workflows` 4.73.5 and `docs-workflows` 1.56.1; see `.claude/rules/plugin-updates-coupling.md`.
 
 ## [0.13.19] — 2026-12-13
 

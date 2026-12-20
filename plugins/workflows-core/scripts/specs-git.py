@@ -159,8 +159,8 @@ Exit 2: it could not run (usage, not a repository's top level, a ref that does n
 any other exception), printing one "specs-git: not run (...)" line on stderr; the caller reports it
 and the run continues. start exits 2 only before it saves its record, its first write but for the
 writes start's docstring names immediately before that save: where the disk refuses one of them, or the save, the
-writes before it stay made; after it, a failure is exit 0 with error set and the pre.stopped line, the record saved
-at the stage it reached. end exits 2 only before its first write to the repository; after it, a failure is exit 0
+writes before it stay made; after that save, a failure is exit 0 with error set and the pre.stopped line, the record
+saved at the stage it reached. end exits 2 only before its first write to the repository; after it, a failure is exit 0
 with error set and the end.stopped line, and the record stays for end --resume. replay exits 2 only before it finds
 its record; after it, a failure is exit 0 with error set and the stopped line, and the record stays as it stood; a
 replay a signal ended prints nothing and ends by that signal, the record as it stood for the --timed-out call. land
