@@ -1438,11 +1438,15 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
     in the safe class; a first folder with no root (_bc_root), for which §6.2 asks nothing, is a usage error
     (host.not_run). Where HEAD is <branch> already nothing moves: bc.already, then §6.1. Otherwise, before anything is
     written -- so a failure of them exits 2 with nothing done -- D15's read over the paths the switch writes (diff
-    HEAD <target>, ignored) and the run's mode; then others_open, specs-repo-git §3.5's open-run test over every record
-    of the session but the run's own, whichever started first: the moving question (kind moving, <the move>
-    bc.switch.move, its answer call this call with cumulative --ended) returned where a run it finds is named by none of
-    the call's --ended stamps, nothing moved or written; where every one is, their protection ended there, the call's
-    first write, after which it exits 2 only where a signal ends it (_bc_switch)."""
+    HEAD <target>, ignored) and the run's mode. A copy that read found stops a call carrying no --ended there, before
+    the open-run test that asks, so the operator is never asked to end a run's protection for a switch the copy stops
+    (_bc_switch_ignored): the plain stop, or, where another run of the session is open on HEAD's branch (_others_open,
+    a read that ends nothing), the mid-run form, naming nothing. Otherwise others_open, specs-repo-git §3.5's open-run
+    test over every record of the session but the run's own, whichever started first: the moving question (kind
+    moving, <the move> bc.switch.move, its answer call this call with cumulative --ended) returned where a run it finds
+    is named by none of the call's --ended stamps, nothing moved or written; where every one is, their protection ended
+    there, the call's first write, after which it exits 2 only where a signal ends it (_bc_switch, which stops an
+    answer call on that copy in the plain form, the protection its answer named ended first)."""
     lazy = os.environ.get("GIT_NO_LAZY_FETCH")
     with _no_lazy_fetch():
         ctx = _bc_ctx(host, root, command, folders, started, prefix, False, misrooted_notice, ended)
@@ -1463,6 +1467,8 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
                                     target)) if target else []
         words, cmds = _bc_warn(ctx, brings)
         _mode(ctx)
+        if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing
+            return _bc_switch_ignored(ctx, branch, words, cmds, _others_open(ctx))
         move = {"command": command, "the move": lines.fill("bc.switch.move", {"<branch>": branch}),
                 "call": lambda stamps: _bc_call(ctx, stamps, branch), "timeout_ms": GATE_TIMEOUT_MS}
         ask = others_open(host, ctx.top, host.state.session_id(), started, ctx.ended, move)[0]
@@ -1471,9 +1477,31 @@ def branch_switch(host, root, command, folders, started, prefix, branch, misroot
         return _bc_switch(ctx, branch, target, words, cmds, lazy)
 
 
+def _bc_switch_ignored(ctx, branch, words, cmds, runs):
+    """§6.2's *Switch*, its stop on a copy an ignore rule hides at a path the switch writes (D15's read: <words> and
+    <cmds>, _bc_warn's), nothing moved: bc.switch.ignored, each copy's bc.ignored words, ".", then the re-run clause,
+    the copies' commands in remedy -- or, where <runs> (_others_open's (path, record) for each other run of the session
+    open on HEAD's branch, oldest first) holds any, the mid-run form, naming nothing, since the copy's commit would land
+    on the branch those runs stand on: the same opening, then bc.midrun.switch for each run, <branch> HEAD's, and the
+    re-run clause, remedy empty."""
+    lines = ctx.lines
+    rerun = _render(ctx, "rom.stop.rerun")
+    opening = lines.fill("bc.switch.ignored", {"<branch>": branch})
+    if runs:
+        text = opening + " " + " ".join(lines.fill("bc.midrun.switch", {
+            "<command>": rec.get("command"), "<branch>": ctx.head,
+            "<keys>": " and ".join(k for k in rec.get("keys") or [] if k) or None}) for _, rec in runs) + " " + rerun
+        cmds = []
+    else:
+        text = opening + " " + words + ". " + rerun
+    return _bc_out(stopped=True, finding=text, remedy=list(cmds), rerun=rerun,
+                   print=list(ctx.notes) + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
+
+
 def _bc_switch(ctx, branch, target, words, cmds, lazy):
-    """The --switch call past its first write: where D15's read found a copy (<words>, <cmds>), the stop naming its
-    commit, nothing moved; else the switch -- switch <branch>, or switch --no-track -c <branch> origin/<branch> where
+    """The --switch call past its first write: where D15's read found a copy (<words>, <cmds>) -- on an answer call,
+    the protection its --ended named ended first -- the plain stop naming its commit, nothing moved
+    (_bc_switch_ignored); else the switch -- switch <branch>, or switch --no-track -c <branch> origin/<branch> where
     only origin's ref exists -- with GIT_NO_LAZY_FETCH as the call found it (<lazy>), uncapped, as row C's repair's
     switch, in session-branch mode inside lift and put-back (_session_of, bc.session-not-run). A second unpreserved
     skipping it: bc.switch.skipped. git's refusal: bc.refused, the clause naming what to commit or remove where git
@@ -1489,7 +1517,7 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
                        print=list(ctx.notes) + [lines.fill("bc.stop", {"<the stop>": lines.AsIs(text)})])
 
     if words:
-        return stopped(lines.fill("bc.switch.ignored", v) + " " + words + ". " + rerun, cmds, rerun)
+        return _bc_switch_ignored(ctx, branch, words, cmds, [])
 
     def move():
         with _no_lazy_fetch():

@@ -2040,6 +2040,30 @@
     "fails": "bc_behind_name_suffix_not_numeric:"
   },
   {
+    "id": "bcheck_bc_switch_ignored_before_ask",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing",
+    "new": "        if False:",
+    "fails": "bc_switch_ignored_before_ask:"
+  },
+  {
+    "id": "bcheck_bc_switch_ignored_midrun",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return _bc_switch_ignored(ctx, branch, words, cmds, _others_open(ctx))",
+    "new": "            return _bc_switch_ignored(ctx, branch, words, cmds, [])",
+    "fails": "bc_switch_ignored_midrun:"
+  },
+  {
+    "id": "bcheck_bc_switch_ignored_ended",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if words and not ctx.ended:  # D15's copy stops the switch before any move: a call with no answer asks nothing",
+    "new": "        if words:",
+    "fails": "bc_switch_ignored_ended:"
+  },
+  {
     "id": "rr_ignored_asks_first",
     "group": "rom_repair",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

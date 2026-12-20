@@ -17820,8 +17820,10 @@ def selftest(groups=None):
         re-run clause, apart in rerun. §6.2: the reuse question, kind reuse, its array as B78 words it, the offline
         line above it, its first option's --switch call and its second's Stop line; none under --reuse-later,
         misrooted or on a read-only mount, nor where rule 1's ls-remote says the host deleted the branch. The --switch
-        call: the moving question first (kind moving, the wait line naming the switch to <branch>), its answer ending
-        the open run's protection; D15's read over the paths the switch writes; switch, or switch --no-track -c where
+        call: D15's read over the paths the switch writes, a copy it finds stopping a call with no --ended before any
+        question -- in the mid-run form, naming nothing, under a run open on HEAD's branch -- and an answer call in the
+        plain form; else the moving question first (kind moving, the wait line naming the switch to <branch>), its
+        answer ending the open run's protection; switch, or switch --no-track -c where
         only origin's ref exists; git's refusal in B78's words, each copy holding the default branch's bytes named;
         a switch onto HEAD's own branch no move. PASTE-QUOTING (B78's form, R-V) on every stop form that names a path:
         a path holding $(, a backtick, ", ' and a space one word under shlex, "$SPECS_PATH" double-quoted, and, on a
@@ -18649,6 +18651,69 @@ def selftest(groups=None):
                 (ok and standing(r) == before and body == "an ignored copy\n", why or repr(body)))
 
         case("bc_ignored_switch", ignored_switch)
+
+        # bc_switch_ignored_before_ask, bc_switch_ignored_midrun, bc_switch_ignored_ended (SWITCH-ASKS-BEFORE-D15): the
+        # --switch call's read for an ignored copy stops it before the moving question -- with no run open, the plain
+        # stop, others_open never reached (in process); under a run open on HEAD's branch, the mid-run form, naming
+        # nothing, with no ask, nothing moved and nothing written; and the answer call, carrying --ended, ends the
+        # protection it names, then stops in the plain form
+        def switch_ignored_first():
+            hidden = D + "/notes/hidden.md"
+            mod = _load_module("specs_git_handoff")
+            r, env, s = reuse_world("igb", files={hidden: "the branch's\n"})
+            rule = hide(r, "/" + hidden)
+            r.write(hidden, "an ignored copy\n")
+            v = V(r, OWN)
+            words, cmds = warned(v, [(hidden, rule)])
+            opening = lines.fill(PT.get("bc.switch.ignored", "-"), {"<branch>": OWN})
+            plain = opening + " " + words + ". " + ren("rom.stop.rerun", v)
+            keep, reached = mod.others_open, []
+
+            def asked(*a, **k):
+                reached.append(a)
+                raise AssertionError("others_open reached")
+
+            mod.others_open = asked
+            before = standing(r)
+            try:
+                with in_env(env):
+                    got = mod.branch_switch(_handoff_host(), r.path, "/specify", [D], s, "spec", OWN)
+            except Exception as e:  # others_open reached, or any other failure: the check fails, never crashes
+                got = {"_raised": "%s: %s" % (type(e).__name__, e)}
+            finally:
+                mod.others_open = keep
+            ok, why = bc_ok(dict(got, _rc=0), [plain], cmds, v)
+            say("bc_switch_ignored_before_ask: an ignored copy the switch would overwrite, no run open: the plain stop, "
+                "returned before the open-run test that asks", (ok and not reached and standing(r) == before,
+                                                                why or repr(got)))
+            r, env = bworld("igb-open")
+            branch_at(r, OWN, {hidden: "the branch's\n"})
+            own(env, branch="main")
+            s = backdate(env, "/specify", 300)
+            seed(env, "/feedback", branch="main", keys=[])
+            fb = stamp(env, "/feedback")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            rule = hide(r, "/" + hidden)
+            r.write(hidden, "an ignored copy\n")
+            v = V(r, OWN)
+            first, before = session_files(env), standing(r)
+            got = shell(on(q, "1"), env)
+            mid = ren("bc.midrun.switch", dict(v, **{"<branch>": "main", "<command>": "/feedback", "<keys>": None}))
+            ok, why = bc_ok(got, [opening + " " + mid + " " + ren("rom.stop.rerun", v)], [], v)
+            say("bc_switch_ignored_midrun: an ignored copy the switch would overwrite, a /feedback run open on main: "
+                "the mid-run form, naming nothing, with no ask; nothing moved or written",
+                (ok and standing(r) == before and session_files(env) == first, why or repr(got)))
+            base = shlex.split(on(q, "1"))
+            done = shell(" ".join(shlex.quote(w) for w in base[:-2] + ["--ended", fb, "--switch", OWN]), env)
+            fb_rec = record(env, "/feedback") or {}
+            words, cmds = warned(v, [(hidden, rule)])
+            ok, why = bc_ok(done, [opening + " " + words + ". " + ren("rom.stop.rerun", v)], cmds, v)
+            say("bc_switch_ignored_ended: the answer call, carrying --ended: /feedback's protection ended by /specify, "
+                "then the plain stop naming the copy's commit; nothing moved",
+                (ok and fb_rec.get("protects") is False and (fb_rec.get("ask_ended_by") or {}).get("command") == "/specify"
+                 and standing(r) == before, why or repr((fb_rec.get("protects"), fb_rec.get("ask_ended_by")))))
+
+        case("bc_switch_ignored_first", switch_ignored_first)
 
         # PASTE-QUOTING (B78's form, R-V): each stop form that names a path -- the ignored copy's commit in §6.1's merge
         # and switch forms and in --switch's stop, and the refused switch's rm of a copy of main's bytes
