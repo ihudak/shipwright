@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.2] — 2026-12-21
+
+GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `product-workflows` 3.99.14, `dev-workflows` 4.73.6): `/release-notes` on a PRD branch that `/update-prd` or a `/create-prd` re-run handed off under rule 4's `-<n>` suffix is taken by its Phase 0 branch check as a branch it builds on, and `/release-notes`' own handoff runs in the script. **What changes for you.**
+
+- **`/release-notes` on `prd/<KEY>-<slug>-2` no longer stops with a switch to the default branch (`workflows-core`'s BRANCHCHECK-SUFFIX, fixed).** Where the default branch has changed under the PRD folder, Phase 0's check stops naming the merge of the default branch into that branch rather than a switch away, so the re-run reads the PRD that branch carries, not the pre-update `prd.md` on the default branch that repeated what the update reversed. Phase 3's *The PRD's own branch* and the command page no longer state the limit, and say the run's own handoff joins that branch's pull request whatever suffix its name carries, stacking only where it cuts a branch of its own.
+- **The check names a switch, not a merge, on a branch that shares no commit with the default branch** (`workflows-core`'s UNRELATED-HISTORIES-MERGE): a complete clone takes the switch to the default branch in the merge's place, with a deepening of the clone first where a shallow clone holds no commit the two share; the command and its page say so.
+- **The handoff switches to the script at runtime with this release `[M6]`.** `/release-notes`' handoff request is served by `workflows-core`'s `specs-git` skill, as every other command's is: its consent step, move, commit, push and pull request are calls of `specs-git.py`, and its decline line and the advisory row of `phase-handoff` §4.0 read as DOC-D-G1's batch 3 shipped them.
+
+### Changed
+
+- **`commands/release-notes.md`** (Phase 0's branch check, Phase 3's *The PRD's own branch* and the resumed-run text) and **`docs/commands/release-notes.md`** (the *A specs checkout not behind for the PRD* bullet and the same paragraphs) carry the three changes above; no other file under this plugin changed.
+
+### Known limits
+
+- **`/release-notes` on a branch rule 4 named with a `-<n>` suffix is fixed**: 1.56.0's *Known limits* bullet, that its branch check takes such a branch for one it builds nothing on, is history.
+
+Released with `workflows-core` 1.116.0, whose `branch-check` and `specs-git` skill these changes describe, and `product-workflows` 3.99.14 and `dev-workflows` 4.73.6; see `.claude/rules/plugin-updates-coupling.md`.
+
 ## [1.56.1] — 2026-12-20
 
 GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin, made at the batch's landing (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `dev-workflows` 4.73.5, `security-workflows` 0.13.20): `/docs-workflows:document`'s and `/docs-workflows:release-notes`' not-found stops look on the refs first, and the eight commands that write into `$SPECS_PATH` say what `workflows-core` 1.115.0 does to them at runtime — the question a command typed under another open run of the session asks before its preflight, and the question a re-run asks before it moves. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for those two stops. **What changes for you.** Where a key names no folder in your specs checkout, a keyed `/document` or `/release-notes` run first runs `locate`, which says where the folder is — your checkout's last commit, the default branch, or another branch, with its pull request — and what brings it in, or what part of the clone it could not read, and then stops, asking for no other key, where both stops offered to re-enter the key and named the commands that create a folder in every state, a folder on an unmerged branch included; only where `locate` finds the folder nowhere, or on an `@<path>` address, do they still do so. The rest is text: the questions already reached these commands through `workflows-core` 1.115.0, while their text called the preflight and the re-run prompt-free. **Update `workflows-core` to 1.115.0 with it** (`.claude/rules/plugin-updates-coupling.md`).
