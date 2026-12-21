@@ -28800,10 +28800,20 @@ exit 3
         HB_SCOPE = "where `prepare` or `answer` exits 2 on any other line"
         HB_ACT = "or `act` on one beginning `specs-git: not run (no session id` or `specs-git: not run (no record of this run`"
         USAGE_SCOPE = "A usage error of `prepare`, `answer` or `act`"
-        ACT_EXITS = ("exits 2 on a line that is neither a usage error nor one of the two above, exits 128 or more, or the "
-                     "harness stops it at its timeout")
+        ACT_EXITS = ("exits 2 on a line that is neither a usage error nor one naming `no session id` or `no record of this "
+                     "run`, exits 128 or more, or the harness stops it at its timeout")
         PR_EXITS = "save a usage error naming `--title` or `--body-file`, which you correct and make again"
         PY_HAND = "an `act` call a signal ended, 128 or more, stopped part-way, and any `pr` exit gives §2.6's line"
+        # ... and (fix round 2, R-AJ) the rules round 1's trims dropped, restored and held: pr's fallback line read
+        # from the entry point's file as the by-hand path reads it, skipped where it is in the conversation; the end's
+        # line for an act whose moving question stands; and *Where the script cannot start*'s usage rule leaving pr's
+        # to *Handoff*, which PH §2.6 scopes the same way
+        PR_READ = ("read with the §4.1 and §4.2 texts it names from "
+                   "`${CLAUDE_PLUGIN_ROOT}/reference-parts/phase-handoff/handoff-to-main.md` as *The handoff by hand* reads "
+                   "it, unless in this conversation word for word")
+        ACT_WAIT = "your end prints the handoff's line, §4.1's *Stopped before the handoff ran*"
+        CANNOT_PR = "correct it and make it again, save a `handoff pr` call's, which *Handoff* scopes"
+        PH_PR = "the run corrects one over `--title` or `--body-file`, the two values it adds to the call `next` names"
         bad_title = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",
                         "--title", " a title", "--body-file", os.path.join(tmp, "no-body.md"))
         bad_body = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",
@@ -28864,7 +28874,14 @@ exit 3
                                   (PR_EXITS, subs_.get("handoff pr", ""), "pr's exits are not §2.6's line save a usage "
                                                                           "error over --title or --body-file"),
                                   (PY_HAND, sections.get(PY_SECTION, ""), "the python3 bullet does not keep act's signal "
-                                                                          "and pr's line apart")):
+                                                                          "and pr's line apart"),
+                                  (PR_READ, subs_.get("handoff pr", ""), "pr's fallback line is not read as the by-hand "
+                                                                         "path reads handoff-to-main.md"),
+                                  (ACT_WAIT, subs_.get("handoff act", ""), "act's moving question leaves the handoff's line "
+                                                                           "unnamed"),
+                                  (CANNOT_PR, sections.get("Where the script cannot start", ""),
+                                   "*Where the script cannot start* remakes pr's usage errors"),
+                                  (PH_PR, ph_hand, "PH §2.6 does not scope pr's usage remake as the skill does")):
                 if " ".join(s.split()) not in " ".join(where.split()):
                     problems.append(why)
             return problems
@@ -28907,7 +28924,13 @@ exit 3
                 ("pr's usage remade", skill.replace(hsec, hsec.replace(PR_EXITS, "save a usage error, which you correct and make again")),
                  "pr's exits are not"),
                 ("the python3 bullet", skill.replace(PY_HAND, "a `handoff` call stopped part-way"),
-                 "python3 bullet does not keep")):
+                 "python3 bullet does not keep"),
+                ("pr's read narrowed", skill.replace(hsec, hsec.replace(PR_READ, "from `handoff-to-main.md`")),
+                 "pr's fallback line is not read"),
+                ("the end's line dropped", skill.replace(hsec, hsec.replace(ACT_WAIT, "nothing more")),
+                 "act's moving question leaves"),
+                ("every usage error remade", skill.replace(CANNOT_PR, "correct it and make it again"),
+                 "remakes pr's usage errors")):
             got = handoff_problems(text)
             check(text != skill and any(want in p for p in got),
                   "k_handoff_section: a Handoff section off the handoff's parsers fails (%s: %r)" % (label, got))
