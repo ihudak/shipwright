@@ -1931,16 +1931,16 @@
     "id": "bcheck_bc_switch_refused_copies",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p)]",
-    "new": "                if _holds(host, root, ref, p) and _default_bytes(host, root, ref, p)]",
+    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p):",
+    "new": "                if _holds(host, root, ref, p) and _default_bytes(host, root, ref, p):",
     "fails": "bc_switch_refused_copies:"
   },
   {
     "id": "bcheck_bc_switch_refused_copies_bytes",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p)]",
-    "new": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, target or ref, p)]",
+    "old": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p):",
+    "new": "                if _holds(host, root, target or ref, p) and _default_bytes(host, root, target or ref, p):",
     "fails": "bc_switch_refused_copies:"
   },
   {
@@ -2395,8 +2395,8 @@
     "id": "hact_hact_cut_refused_default_copy",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _ha_copies(ctx, ctx.ref, ctx.declared))",
-    "new": "            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _ha_copies(ctx, ctx.ref))",
+    "old": "            clauses = [_ha_stacked(ctx, stacked)]  # each copy's clause follows, read after §2.3's stage (_ha_finish)",
+    "new": "            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _default_copies(ctx, ctx.ref))",
     "fails": "hact_cut_refused_default_copy:"
   },
   {
@@ -2419,7 +2419,7 @@
     "id": "hact_hact_switch_refused_default_copy",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "            line = _ha_switch_refused(ctx, name, head, why, listed, _ha_copies(ctx, target))",
+    "old": "            line = _ha_switch_refused(ctx, name, head, why, listed, _default_copies(ctx, target))",
     "new": "            line = _ha_switch_refused(ctx, name, head, why, listed, ())",
     "fails": "hact_switch_refused_default_copy:"
   },
@@ -2446,5 +2446,37 @@
     "old": "                             \"or --keyless harvest|promote\" % a.handoff_cmd)",
     "new": "                             \"or --keyless harvest|promote\" % \"prepare\")",
     "fails": "hact_usage:"
+  },
+  {
+    "id": "hact_hact_ignored_declared",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    forced = [p for p in inside if rules.get(p)]",
+    "new": "    forced = []",
+    "fails": "hact_ignored_declared: a declared path an ignore rule hides:"
+  },
+  {
+    "id": "hact_hact_push_rejected",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if p.returncode == 0:",
+    "new": "    if p.returncode in (0, 1):",
+    "fails": "hact_push_rejected:"
+  },
+  {
+    "id": "hact_hact_paste_quoting_unreachable",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return [\"; \" + _render(ctx, \"rom.stop.default-copy\", {\"<path>\": p}) for p in copies]",
+    "new": "    return [\"; \" + ctx.lines.fill(\"rom.stop.default-copy\", dict(ctx.values, **{\"<path>\": p, \"<SPECS_PATH>\": ctx.root})) for p in copies]",
+    "fails": "hact_paste_quoting_unreachable:"
+  },
+  {
+    "id": "bcheck_bc_switch_refused_copy_beside_new",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                continue  # this path read as no copy: <default-ref> holds no blob there, or its read failed",
+    "new": "                return []  # this path read as no copy: <default-ref> holds no blob there, or its read failed",
+    "fails": "bc_switch_refused_copy_beside_new:"
   }
 ]

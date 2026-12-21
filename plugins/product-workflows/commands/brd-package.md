@@ -2595,7 +2595,9 @@ only once the bundle is on the default branch, which no outcome line reports:
   committed where nothing was, the branch pushed, and its pull request merged.
 - **The line carries a *Declaration unaccounted for* clause** — `; <path> was declared but staged by
   nothing — this run put nothing on <branch> for it`, one clause per path (§4.1, whose causes §2.3
-  step 4 names: a path nothing wrote, one git ignores, or a declaration git could not place) → the
+  step 4 names: a path nothing wrote, or a declaration git could not place), or an *Ignored
+  declaration* clause in its second form, ending `and this run put nothing on <branch> for it` (a
+  path an ignore rule hides, whose `add -f` git refused) → the
   item names every such path and says the note is **not** true for it on any outcome: nothing was
   put on the branch for that file, so it is not in the bundle a customer pulls once the pull request
   merges, and no merge makes it so. That is settled per path and stands beside whichever bullet
@@ -2620,8 +2622,8 @@ route, the archive command with an absolute path (*Assemble the bundle*); on the
 that no archive command was produced because the customer pulls the committed bundle — so its
 absence is never read as a step that failed — and the
 condition the *Handoff* phase settled — the branch and the pull request whose merge the note waits
-on, every path that phase's outcome line reported declared but staged by nothing, which no merge
-makes the note true for, or, where it pushed nothing, what must happen first. **This item is the one
+on, every path that phase's outcome line reported declared but staged by nothing, or hidden by an
+ignore rule and not staged, which no merge makes the note true for, or, where it pushed nothing, what must happen first. **This item is the one
 place that condition is printed** — *Send it*'s `description` below repeats it in the dialog, which
 is not printed text — and the Final report points back to it rather than repeating it.
 

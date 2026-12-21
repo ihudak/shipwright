@@ -2702,7 +2702,10 @@ def selftest(groups=None):
                                           "choice.gated-fallback", "choice.advisory", "choice.unread",
                                           "choice.cancel", "gate.unset", "gate.not-a-repo", "gate.read-only",
                                           "gate.blocked", "gate.misrooted", "cut.refused", "switch.refused", "more",
-                                          "stacked")]
+                                          "stacked", "gate.failed", "stage.not-run", "stage.refused", "nothing",
+                                          "commit.failed", "push.failed", "push.refused", "remote.none",
+                                          "remote.unreachable", "substituted", "unfetched", "ignored", "unaccounted",
+                                          "unreadable")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -19783,6 +19786,38 @@ def selftest(groups=None):
 
         case("bc_switch_refused_copies", refused_copies)
 
+        # bc_switch_refused_copy_beside_new (batch 2b, ruling R-Y): beside an untracked file the target adds and the
+        # default branch lacks, which <default-ref> holds no blob at, the copy of main's bytes the target holds is still
+        # named -- each path judged alone, so one that cannot be read as a copy drops no other
+        def refused_copy_beside_new():
+            A, N = D + "/notes/a.md", D + "/notes/new.md"
+            r, env = bworld("copy-new")
+            other_key(r)
+            main_changes(r, "copy-new-o", {A: "A on main\n"})
+            o = clone(r, "bc-copy-new-br")
+            o.git("switch", "-q", "-c", OWN, "origin/main")
+            o.write(N, "N, which only the branch adds\n")
+            o.write(D + "/notes/open.md", "open work\n")
+            o.commit_all("spec work")
+            o.git("push", "-q", "-u", "origin", OWN)
+            r.git("fetch", "-q", "origin")
+            r.git("branch", "-q", "--no-track", OWN, "origin/" + OWN)
+            r.write(A, "A on main\n")
+            r.write(N, "an untracked copy of the branch's new file\n")
+            s = own(env, branch="prd/B-2-y")
+            q = bc(env, "--started", s, "--prefix", "spec")
+            before = standing(r)
+            got = shell(on(q, "1"), env)
+            v = {"<branch>": OWN, "<default>": "main", "<SPECS_PATH>": r.path, "<path>": A}
+            words = ren("rom.stop.default-copy", v)
+            text = got.get("finding") or ""
+            say("bc_switch_refused_copy_beside_new: an untracked copy of a file only the target adds stands beside the "
+                "copy of main's bytes: the stop still names the second, its rm in remedy",
+                (got.get("stopped") is True and text.endswith("; " + words + ".") and text.count(" is untracked here") == 1
+                 and got.get("remedy") == [ren("rom.stop.rm-copy", v)] and standing(r) == before, repr(got)))
+
+        case("bc_switch_refused_copy_beside_new", refused_copy_beside_new)
+
         # bc_switch_unread, bc_switch_session_not_run, bc_switch_skipped (in process, review minor 3): §6.1's read
         # failing after the switch stops on bc.unread, never exit 2; a session-branch.py call that cannot run is
         # printed first; a second unpreserved skipping the switch stops, nothing moved
@@ -21297,8 +21332,10 @@ def selftest(groups=None):
             """A prd.md whose frontmatter names its key, as the folder's carrier must for §2.2's intended name."""
             return "---\nkind: prd\nkey: ACME-1\n---\n\n" + text
         HOSTILE = "a $(touch pwned) `touch pwned2` \"q\" 'b c.md"
+        NEW = D + "/notes/update.md"  # the deliverable ha_world has the run write: in no branch, so no move meets it
         OUT_KEYS = {"row", "print", "ask", "label", "branch", "intended", "how", "substituted", "head", "moved",
-                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error"}
+                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error", "committed", "pushed", "sha",
+                    "paths", "nothing_at", "unaccounted", "unreadable", "ignored", "next"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -21364,6 +21401,66 @@ def selftest(groups=None):
         move = re.search(r"`<the move>` in its wait line being `(the handoff's switch to <branch>)`", ph)
         THE_MOVE = move.group(1) if move else "<no move in PH>"
 
+        def clause_row(case_name):
+            """The clause §4.1's table appends for the row <case_name>, its \\| read as |."""
+            m = re.search(r"^\| %s \| append `(.+?)`" % re.escape(case_name), ph, re.M)
+            return m.group(1).replace("\\|", "|") if m else "<no %s clause in PH>" % case_name
+
+        NOTHING = row("Nothing to commit")
+        COMMIT_FAILED = row("Commit failed")
+        PUSH_FAILED = row("Push failed")
+        PUSH_REFUSED = row("Push refused for access (§2.5)")
+        NO_REMOTE = row("No remote")
+        UNREACHABLE = row("Origin unreachable (§2.5)")
+        SUBST = clause_row("Branch name substituted")
+        UNFETCHED = clause_row("Reused unfetched")
+        IGNORED = clause_row("Ignored declaration (§2.3 step 4)")
+        UNACC = clause_row("Declaration unaccounted for")
+
+        def with_clauses(line, clauses):
+            """<line> with <clauses> before its closing period (§4.1's *Where the appended clauses go*)."""
+            return line[:-1] + "".join(clauses) + "." if line.endswith(".") else line + "".join(clauses)
+
+        def nothing_line(branch, cut, place, current=None, git_line=None, why=None):
+            """§4.1's Nothing to commit line: its first alternation's <cut>th form, its second's <place>th."""
+            text = alt(alt(NOTHING, "<, which this run cut", cut), "<is already on", place)
+            for k, v in (("<git's first line>", git_line), ("<the first line of its stderr>", why),
+                         ("<current>", current or branch)):
+                if v is not None:
+                    text = text.replace(k, v)
+            return text.replace("<branch>", branch).replace("<default-ref>", "origin/main").replace("<default>", "main")
+
+        def beneath(paths):
+            """§4.1's committed paths beneath the line: each shown, two spaces in, …and <n> more after the eighth."""
+            out = ["  " + lines.shown_path(p) for p in paths[:8]]
+            return out + (["  " + MORE.replace("<n>", str(len(paths) - 8))] if len(paths) > 8 else [])
+
+        def pr_next(got, branch, mode, s, specs, label=None):
+            """Whether <got>'s next names handoff pr for <branch> in <mode>, as one line of shell words."""
+            n = got.get("next") or {}
+            try:
+                words = shlex.split(n.get("run") or "")
+            except ValueError:
+                return False
+            want = ["--specs", specs, "handoff", "pr", "--command", "/create-prd", "--started", s, "--branch", branch,
+                    "--mode", mode] + (["--label=" + label] if label is not None else [])
+            return words[:1] == ["python3"] and words[2:] == want and isinstance(n.get("timeout_ms"), int)
+
+        def push_words(line):
+            """The words of the push a line names (git -C "<SPECS_PATH>" push -u origin <branch>), as a shell splits
+            them, or None."""
+            i, j = line.find("run git -C "), line.find(", then open its pull request")
+            try:
+                return shlex.split(line[i + 4:j]) if 0 <= i < j else None
+            except ValueError:
+                return None
+
+        def around(template, slot, text):
+            """(ok, fill): whether <text> is <template> with <slot> filled by some text, and that text."""
+            head_, _, tail_ = template.partition(slot)
+            ok = text.startswith(head_) and text.endswith(tail_) and len(text) >= len(head_) + len(tail_)
+            return ok, (text[len(head_):len(text) - len(tail_)] if ok else None)
+
         def copy_words(path, specs):
             """§2.2's words for the untracked copy at <path>: shown, then single-quoted in its rm (B78's form)."""
             return (COPY.replace("'<path>'", "'" + lines.sq_path(path) + "'").replace("<path>", lines.shown_path(path))
@@ -21419,28 +21516,32 @@ exec '%s' "$@"
         def guarded(name):
             return [x for x in (open(name, encoding="utf-8").read().splitlines() if os.path.exists(name) else [])]
 
-        def ha_world(name, setup=None, answer=1, label="", remote="origin", before=None, keys=("ACME-1",), **fields):
-            """world: HEAD on main, the PRD on origin's main; <setup>(r) run on it; <before>(env) run before the run's
-            record is seeded; /create-prd's record seeded with <keys>, <fields> over it, and its consent entry under
-            <label> answered <answer> (none where None), remote <remote>. (r, env, started)."""
+        def ha_world(name, setup=None, answer=1, label="", remote="origin", before=None, keys=("ACME-1",), wrote=True,
+                     noted=None, **fields):
+            """world: HEAD on main, the PRD on origin's main; <setup>(r) run on it; then, where <wrote>, the run's
+            deliverable NEW written, untracked; <before>(env) run before the run's record is seeded; /create-prd's
+            record seeded with <keys>, <fields> over it, and its consent entry under <label> answered <answer> (none
+            where None), remote <remote> and noted <noted>. (r, env, started)."""
             r, env = world(tmp, "ha-" + name)
             if setup is not None:
                 setup(r)
+            if wrote:
+                r.write(NEW, "this run's update\n")
             if before is not None:
                 before(env)
             seed(env, "/create-prd", keys=list(keys), **fields)
             env = dict(env, GIT_TERMINAL_PROMPT="0", PATH=GPATH)
             s = (record(env, "/create-prd") or {}).get("started")
             if answer is not None:
-                consented(env, s, label, answer, remote)
+                consented(env, s, label, answer, remote, noted)
             return r, env, s
 
-        def consented(env, s, label="", answer=1, remote="origin"):
+        def consented(env, s, label="", answer=1, remote="origin", noted=None):
             with in_env(env):
                 session = env["CLAUDE_CODE_SESSION_ID"]
                 at, rec = state.find(session, "/create-prd", s)
                 entries = dict(rec.get("handoff_consent") or {})
-                entries[label] = {"class": "gated-stopping", "remote": remote, "noted": None, "answer": answer,
+                entries[label] = {"class": "gated-stopping", "remote": remote, "noted": noted, "answer": answer,
                                   "acted": False, "at": s}
                 rec["handoff_consent"] = entries
                 state.save(session, "/create-prd", rec, at=at)
@@ -21474,7 +21575,7 @@ exec '%s' "$@"
         def branches(env):
             return (record(env, "/create-prd") or {}).get("handoff_branches")
 
-        def act(env, s, *args, where=None, prefix="prd", paths=(DECL,), msg=MSG, stdin=None):
+        def act(env, s, *args, where=None, prefix="prd", paths=(DECL, NEW), msg=MSG, stdin=None):
             more = ["--started", s] if s else []
             where = ["--folder=" + D] if where is None else list(where)
             return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", *more,
@@ -21495,12 +21596,17 @@ exec '%s' "$@"
         def shape(got):
             return got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == OUT_KEYS
 
-        def moved(got, branch, how, cut_at=None, substituted=False, clauses=()):
-            """Whether <got> is the call that moved onto <branch> by <how>, nothing printed, acted."""
-            return (shape(got) and got.get("row") is None and got.get("print") == [] and got.get("ask") is None
-                    and got.get("branch") == branch and got.get("how") == how and got.get("moved") is True
-                    and got.get("cut_at") == cut_at and got.get("substituted") is substituted
-                    and got.get("clauses") == list(clauses) and got.get("acted") is True and got.get("error") is None)
+        def moved(got, branch, how, cut_at=None, substituted=False, clauses=(), row="pushed", intended=OWN):
+            """Whether <got> is the call that moved onto <branch> by <how>, acted, then committed the deliverable and
+            ended on <row> -- pushed, printing nothing, by default -- the clauses its line carries <clauses>, after
+            *Branch name substituted*'s where <substituted>."""
+            subst = [SUBST.replace("<intended>", intended).replace("<actual>", branch)] if substituted else []
+            return (shape(got) and got.get("row") == row and (row != "pushed" or got.get("print") == [])
+                    and got.get("ask") is None and got.get("branch") == branch and got.get("how") == how
+                    and got.get("moved") is True and got.get("cut_at") == cut_at and got.get("substituted") is substituted
+                    and got.get("clauses") == subst + list(clauses) and got.get("acted") is True
+                    and got.get("error") is None and got.get("committed") is True
+                    and got.get("pushed") is (row == "pushed"))
 
         def recorded(env, branch, how, label="", prefix="prd"):
             got = branches(env) or []
@@ -21605,21 +21711,22 @@ exec '%s' "$@"
 
         # hact_rule2_new .. hact_keyless_kb: §2.2's rules through the move each makes
         def rules():
-            r, env, s = ha_world("rule2")
+            r, env, s = ha_world("rule2", remote="none")  # no push: so no push -u writes the upstream checked here
             got = act(env, s)
             say("hact_rule2_new: neither ref: rule 2 cuts the intended name at HEAD, main, writing no upstream; recorded",
-                (moved(got, OWN, "create", "head") and head(r) == OWN and got.get("head") == "main"
+                (moved(got, OWN, "create", "head", row="no-remote") and head(r) == OWN and got.get("head") == "main"
                  and upstream(r, OWN) == "" and recorded(env, OWN, "create"), repr(got)))
             r, env, s = ha_world("rule3-local", setup=lambda r: at_branch(r, OWN, {D + "/notes/own.md": "open\n"}))
             got = act(env, s)
             say("hact_rule3_reuse_local: the run's own unmerged branch, local only: rule 3 switches to it",
                 (moved(got, OWN, "reuse") and head(r) == OWN and recorded(env, OWN, "reuse"), repr(got)))
-            r, env, s = ha_world("rule3-remote", setup=lambda r: elsewhere(r, OWN, {D + "/notes/own.md": "open\n"}))
+            r, env, s = ha_world("rule3-remote", setup=lambda r: elsewhere(r, OWN, {D + "/notes/own.md": "open\n"}),
+                                 remote="none")  # no push: so no push -u writes the upstream checked here
             got = act(env, s)
             say("hact_rule3_reuse_remote_only: the branch on origin alone: switch --no-track -c from origin's, no "
                 "upstream written",
-                (moved(got, OWN, "reuse") and head(r) == OWN and upstream(r, OWN) == ""
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/" + OWN), repr(got)))
+                (moved(got, OWN, "reuse", row="no-remote") and head(r) == OWN and upstream(r, OWN) == ""
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", "origin/" + OWN), repr(got)))
 
             def squashed(r):
                 at_branch(r, OWN, {D + "/notes/a.md": "one\n"}, push=True)
@@ -21650,13 +21757,16 @@ exec '%s' "$@"
             say("hact_rule1_remote_deleted: origin's ref alone, the host's branch deleted: ls-remote says so, the name "
                 "cut afresh",
                 (moved(got, OWN, "create", "head") and head(r) == OWN and len(confirmed) == 1
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", "main"), repr((got, confirmed))))
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", "main"), repr((got, confirmed))))
             r, env, s = ha_world("rule1-unreach", setup=deleted, remote="unreachable")
             got = act(env, s)
             asked = [x for x in guarded(GLOG) if r.path + " " in x + " " and "ls-remote" in x]
             say("hact_rule1_unreachable: the consent step found origin unreachable: no ls-remote, the ref counted, so "
                 "rule 3 reuses origin's branch",
-                (moved(got, OWN, "reuse") and head(r) == OWN and asked == [], repr((got, asked))))
+                (moved(got, OWN, "reuse", row="unreachable",
+                       clauses=[alt(UNFETCHED, "< before you push it", 0).replace("<branch>", OWN)
+                                .replace("<default>", "main")])
+                 and head(r) == OWN and asked == [], repr((got, asked))))
             r, env, s = ha_world("rule4", setup=lambda r: r.git("branch", "-q", OWN, "main"))
             got = act(env, s)
             say("hact_rule4_suffix: the intended name merged: rule 4's -2 cut, the substitution reported",
@@ -21673,6 +21783,7 @@ exec '%s' "$@"
                 "alone would reuse -2 (R1)",
                 (moved(got, OWN + "-3", "reuse", None, True) and head(r) == OWN + "-3", repr(got)))
             r, env, s = ha_world("keyless", keys=())
+            r.write("architecture/notes.md", "harvested\n")
             day0 = utc_day()
             got = act(env, s, prefix="kb", where=["--keyless", "harvest"], paths=("architecture/notes.md",))
             day1 = utc_day()
@@ -21695,7 +21806,7 @@ exec '%s' "$@"
             say("hact_cut_default_ref: HEAD on another plugin branch that changed nothing this run builds on: cut at "
                 "origin/main, unstacked",
                 (moved(got, OWN, "create", "default-ref") and head(r) == OWN and got.get("stacked") is None
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/main") and got.get("head") == OTHER,
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", "origin/main") and got.get("head") == OTHER,
                  repr(got)))
             grounding = D + "/grounding/scan.md"
 
@@ -21713,7 +21824,7 @@ exec '%s' "$@"
                 "clause naming it",
                 (moved(got, OWN, "create", "head", clauses=[clause]) and head(r) == OWN
                  and got.get("stacked") == {"from": OTHER, "path": grounding}
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", OTHER), repr(got)))
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", OTHER), repr(got)))
 
             def orphan(r):
                 r.git("switch", "-q", "--orphan", OTHER)
@@ -21726,7 +21837,7 @@ exec '%s' "$@"
             say("hact_cut_orphan_head: HEAD on a plugin branch sharing no commit with origin's main, a complete clone: "
                 "cut at origin/main, untested and unstacked",
                 (moved(got, OWN, "create", "default-ref") and head(r) == OWN
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/main"), repr(got)))
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", "origin/main"), repr(got)))
             r, env, s = ha_world("cut-orphan-refused", setup=orphan)
             r.write(DECL, prd("this run's update\n"))  # origin's main holds it otherwise: git refuses the cut there
             before = standing(r)
@@ -21773,7 +21884,7 @@ exec '%s' "$@"
             say("hact_cut_refused: git refuses the cut at origin/main: cut at HEAD, the Stacked clause's refused form, "
                 "no copy named where the bytes differ",
                 (moved(got, OWN, "create", "head", clauses=[clause]) and head(r) == OWN
-                 and r.git("rev-parse", OWN) == r.git("rev-parse", OTHER), repr(got)))
+                 and r.git("rev-parse", OWN + "~1") == r.git("rev-parse", OTHER), repr(got)))
             hostile = D + "/notes/" + HOSTILE
             r, env, s = ha_world("cut-copy", setup=lambda r: refused_world(r, {hostile: "main's\n", decl2: "decl\n"}))
             r.write(hostile, "main's\n")
@@ -21859,11 +21970,11 @@ exec '%s' "$@"
             say("hact_config_read_only: .git/config unwritable: the cut at origin/main goes through, HEAD on the new "
                 "branch, no upstream",
                 (moved(got, OWN, "create", "default-ref") and head(r) == OWN and upstream(r, OWN) == "", repr(got)))
-            r, env, s = ha_world("cfg-asm")
+            r, env, s = ha_world("cfg-asm", remote="none")  # no push: so no push -u writes the upstream checked here
             r.git("config", "branch.autoSetupMerge", "always")
             got = act(env, s)
             say("hact_autosetupmerge: branch.autoSetupMerge=always: the cut at HEAD writes no upstream",
-                (moved(got, OWN, "create", "head") and upstream(r, OWN) == "", repr(got)))
+                (moved(got, OWN, "create", "head", row="no-remote") and upstream(r, OWN) == "", repr(got)))
 
         case("hact_config", config)
 
@@ -21938,10 +22049,11 @@ exec '%s' "$@"
             before = standing(r)
             got = act(env, s)
             say("hact_reuse_head_not_asked: HEAD on the run's own branch, which rule 3 reuses, another run open there: "
-                "no question, nothing moved, acted and recorded",
+                "no question, nothing moved, acted and recorded, the deliverable committed there",
                 (control == ["/feedback"] and shape(got) and got.get("ask") is None and got.get("moved") is False
                  and got.get("branch") == OWN and got.get("how") == "reuse" and got.get("acted") is True
-                 and standing(r) == before and recorded(env, OWN, "reuse"), repr((control, got))))
+                 and head(r) == OWN and standing(r)[0] == before[0] and got.get("committed") is True
+                 and recorded(env, OWN, "reuse"), repr((control, got))))
             r, env, s = ha_world("acted", setup=lambda r: at_branch(r, OWN, {DECL: prd("the branch's\n")}),
                                  before=feedback_on("main"))
             later(env, s)
@@ -22011,6 +22123,372 @@ exec '%s' "$@"
                  repr([g.get("_err") for g in bad])))
 
         case("hact_session_rules", session_rules)
+
+        # Task 4 of batch 2b: handoff act past the move -- §2.3's stage, §2.4's commit, §2.5's push, §2.3's Nothing
+        # staged with its two tests and B78's two cases, and §4.1's line of every row it prints, read out of PH
+        def hide(r, pattern):
+            """<pattern> appended to <r>'s .git/info/exclude: the rule check-ignore -v names, <source>:<line>:<pattern>."""
+            exclude = os.path.join(r.path, ".git", "info", "exclude")
+            with open(exclude, "a", encoding="utf-8") as fh:
+                fh.write(pattern + "\n")
+            with open(exclude, encoding="utf-8") as fh:
+                n = len(fh.read().splitlines())
+            return ".git/info/exclude:%d:%s" % (n, pattern)
+
+        def entry_branch(env, label=""):
+            got = [e for e in branches(env) or [] if isinstance(e, dict) and e.get("label") == label]
+            return got[0] if len(got) == 1 else {}
+
+        def logged_for(r):
+            """The guard's logged calls made in <r>: each one's arguments, -C <r> first."""
+            return [x for x in guarded(GLOG) if x.startswith("-C %s " % r.path)]
+
+        def tip(r):
+            """The run's branch's commit here, or "" where it has none."""
+            return r.git("rev-parse", "-q", "--verify", "refs/heads/" + OWN, check=False)
+
+        def files_of(r, ref):
+            out = r.git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", ref, check=False)
+            return set(out.split("\0")) - {""}
+
+        def filled(template, r, sha):
+            return (template.replace("<sha7>", sha[:7]).replace("<branch>", OWN).replace("<SPECS_PATH>", r.path)
+                    .replace("<default>", "main"))
+
+        # hact_stage_commit_push, hact_coauthored, hact_remote_none_row, hact_unaccounted, hact_unreachable_row
+        def stage_push():
+            r, env, s = ha_world("scp")
+            got = act(env, s)
+            sha = tip(r)
+            e = entry_branch(env)
+            say("hact_stage_commit_push: the deliverable staged, committed by pathspec and pushed with -u: row pushed, "
+                "no line printed, next naming handoff pr --mode new, the outcome recorded beside the branch",
+                (moved(got, OWN, "create", "head") and got.get("sha") == sha and got.get("paths") == [NEW]
+                 and on_origin(r, OWN) == sha and head(r) == OWN and pr_next(got, OWN, "new", s, r.path)
+                 and files_of(r, OWN) == {NEW} and got.get("unaccounted") == [] and got.get("nothing_at") is None
+                 and {k: e.get(k) for k in ("row", "sha", "paths", "clauses", "line")}
+                 == {"row": "pushed", "sha": sha, "paths": [NEW], "clauses": [], "line": None}, repr((got, e))))
+            body = r.git("log", "-1", "--format=%B", OWN).splitlines()
+            say("hact_coauthored: the commit's message is the run's message file, its Co-Authored-By trailer carried "
+                "(PH §1 rule 6)",
+                (body[:1] == ["ACME-1 Update the PRD"]
+                 and body[-1:] == ["Co-Authored-By: A Model <noreply@example.invalid>"], repr(body)))
+            r, env, s = ha_world("none", remote="none")
+            got = act(env, s)
+            sha = tip(r)
+            say("hact_remote_none_row: remote none: committed, nothing pushed, PH's No remote line, the committed path "
+                "beneath it, no next",
+                (moved(got, OWN, "create", "head", row="no-remote")
+                 and got.get("print") == [filled(NO_REMOTE, r, sha)] + beneath([NEW]) and on_origin(r, OWN) is None
+                 and got.get("next") is None, repr(got)))
+            missing = D + "/notes/missing.md"
+            r, env, s = ha_world("unacc", remote="none")
+            got = act(env, s, paths=(DECL, NEW, missing))
+            sha = tip(r)
+            cl = UNACC.replace("<path>", missing).replace("<branch>", OWN)
+            say("hact_unaccounted: a declared path nothing wrote: unaccounted, its clause before the line's closing "
+                "period, the path that staged committed and named beneath",
+                (moved(got, OWN, "create", "head", row="no-remote", clauses=[cl])
+                 and got.get("unaccounted") == [missing]
+                 and got.get("print") == [with_clauses(filled(NO_REMOTE, r, sha), [cl])] + beneath([NEW]), repr(got)))
+            r, env, s = ha_world("unreach", remote="unreachable")
+            got = act(env, s)
+            sha = tip(r)
+            p = got.get("print") or [""]
+            say("hact_unreachable_row: origin unreachable: committed, nothing pushed, PH's line with the exact push to "
+                "run later, which a shell splits into git -C <SPECS_PATH> push -u origin <branch>",
+                (moved(got, OWN, "create", "head", row="unreachable") and p == [filled(UNREACHABLE, r, sha)] + beneath([NEW])
+                 and push_words(p[0]) == ["git", "-C", r.path, "push", "-u", "origin", OWN]
+                 and on_origin(r, OWN) is None and not [x for x in logged_for(r) if " push " in " %s " % x], repr(got)))
+
+        case("hact_stage_push", stage_push)
+
+        # hact_push_rejected, hact_push_failed, hact_push_refused, hact_commit_failed: §2.5's and §2.4's failures
+        def failures():
+            def unfetched(r):
+                o = clone(r, "ha-o-rejected")
+                o.git("switch", "-q", "-c", OWN, "origin/main")
+                o.write(D + "/notes/theirs.md", "another clone's push\n")
+                o.commit_all("ACME-1 another clone")
+                o.git("push", "-q", "origin", OWN)
+
+            r, env, s = ha_world("rejected", setup=unfetched)
+            theirs = on_origin(r, OWN)
+            got = act(env, s)
+            sha = tip(r)
+            ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
+            calls = logged_for(r)
+            replay = [x for x in calls if any(" %s " % w in " %s " % x for w in ("fetch", "pull", "merge", "rebase"))]
+            say("hact_push_rejected: origin holds the branch at a commit this clone never fetched: the push rejected, "
+                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched, "
+                "pulled, merged or rebased",
+                (moved(got, OWN, "create", "head", row="push-failed") and ok and (reason or "").startswith("! [rejected]")
+                 and (got.get("print") or [])[1:] == beneath([NEW]) and on_origin(r, OWN) == theirs
+                 and len([x for x in calls if " push " in " %s " % x]) == 1 and replay == [], repr((got, calls))))
+            r, env, s = ha_world("pushfail")
+            shutil.rmtree(r.bare)  # origin's URL unchanged, so the environment is the start's; the push fails
+            got = act(env, s)
+            sha = tip(r)
+            ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
+            say("hact_push_failed: a push git cannot make: PH's Push failed line, its reason git's fatal: line, the "
+                "commit kept on the local branch",
+                (moved(got, OWN, "create", "head", row="push-failed") and ok and (reason or "").startswith("fatal:")
+                 and got.get("sha") == sha, repr(got)))
+            r, env, s = ha_world("refused")
+            hook(os.path.join(r.bare, "hooks", "pre-receive"),
+                 "echo 'Permission to acme/specs.git denied to someone.' >&2\nexit 1\n")
+            got = act(env, s)
+            sha = tip(r)
+            line = filled(PUSH_REFUSED, r, sha).replace("<git's first error line>",
+                                                        "remote: Permission to acme/specs.git denied to someone.")
+            say("hact_push_refused: origin refuses this identity: PH's Push refused for access line, git's line naming "
+                "the refusal, the exact push to run once access is fixed",
+                (moved(got, OWN, "create", "head", row="push-refused") and got.get("print") == [line] + beneath([NEW]),
+                 repr(got)))
+            r, env, s = ha_world("commitfail")
+            hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "echo 'pre-commit: not today' >&2\nexit 1\n")
+            got = act(env, s)
+            line = COMMIT_FAILED.replace("<the first line of git's error or the hook's output>",
+                                         "pre-commit: not today").replace("<branch>", OWN)
+            say("hact_commit_failed: a hook refuses the commit: PH's Commit failed line, the deliverable left staged, "
+                "nothing pushed",
+                (shape(got) and got.get("row") == "commit-failed" and got.get("print") == [line]
+                 and got.get("committed") is False and got.get("pushed") is False and head(r) == OWN
+                 and r.git("diff", "--cached", "--name-only") == NEW and on_origin(r, OWN) is None, repr(got)))
+
+        case("hact_failures", failures)
+
+        # hact_nothing_switch_back, hact_nothing_kept, hact_nothing_at_<default, branch_unmerged, changed_after_cut,
+        # behind>, hact_nothing_reused_on_origin, hact_nothing_earlier_session, hact_republish: §2.3's Nothing staged
+        def nothing():
+            def nothing_shape(got):
+                return (shape(got) and got.get("row") == "nothing" and got.get("committed") is False
+                        and got.get("pushed") is False)
+
+            r, env, s = ha_world("nothing", wrote=False)
+            got = act(env, s, paths=(DECL,))
+            line = nothing_line(OWN, 0, 0)
+            say("hact_nothing_switch_back: nothing to commit on the branch this run cut: switched back to main, the "
+                "branch removed with branch -d, PH's line's removed form, no next",
+                (nothing_shape(got) and head(r) == "main" and got.get("print") == [line] and got.get("next") is None
+                 and r.git("rev-parse", "-q", "--verify", "refs/heads/" + OWN, check=False) == ""
+                 and any(x.endswith(" branch -d " + OWN) for x in logged_for(r)), repr(got)))
+            say("hact_nothing_at_default: the deliverable equal to origin's main: nothing_at default, the line saying it "
+                "is already on main", (got.get("nothing_at") == "default" and got.get("print") == [line], repr(got)))
+
+            def moved_on(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.write("specifications/PRD-B-2-y/later.md", "main moves on\n")
+                r.commit_all("B-2 main moves on")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("nothing-kept", setup=moved_on, wrote=False)
+            got = act(env, s, paths=(DECL,))
+            ok, first = around(nothing_line(OWN, 1, 0), "<git's first line>", (got.get("print") or [""])[0])
+            say("hact_nothing_kept: the branch cut at origin/main holds commits the branch switched back to lacks: "
+                "branch -d refuses, the branch kept, PH's line naming git's refusal",
+                (nothing_shape(got) and ok and (first or "").startswith("error:") and head(r) == OTHER
+                 and r.git("rev-parse", "-q", "--verify", "refs/heads/" + OWN, check=False) != ""
+                 and len(got.get("print") or []) == 1, repr(got)))
+
+            def own_head(r, files, push=False):
+                at_branch(r, OWN, files, push=push)
+                r.git("switch", "-q", OWN)
+
+            changed = {DECL: prd("the branch's update\n")}
+            r, env, s = ha_world("nothing-unmerged", setup=lambda r: own_head(r, changed), wrote=False, remote="none")
+            got = act(env, s, paths=(DECL,))
+            say("hact_nothing_at_branch_unmerged: on the run's own branch, which changed the deliverable, nothing to "
+                "commit, no origin: the line saying it sits on that branch, unmerged",
+                (nothing_shape(got) and got.get("nothing_at") == "branch-unmerged"
+                 and got.get("print") == [nothing_line(OWN, 3, 1)] and got.get("next") is None and head(r) == OWN,
+                 repr(got)))
+
+            def cut_before(r):
+                at_branch(r, OWN, {D + "/notes/own.md": "open\n"}, push=True)
+                r.write(DECL, prd("main's update\n"))
+                r.commit_all("ACME-1 main changes the PRD")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", OWN)
+
+            r, env, s = ha_world("nothing-after-cut", setup=cut_before, wrote=False)
+            got = act(env, s, paths=(DECL,))
+            say("hact_nothing_at_changed_after_cut: main changed the deliverable after the run's own branch was cut, "
+                "and that branch has not: the line saying so, no probe",
+                (nothing_shape(got) and got.get("nothing_at") == "changed-after-cut"
+                 and got.get("print") == [nothing_line(OWN, 3, 2)] and got.get("next") is None, repr(got)))
+
+            def behind(r):
+                o = clone(r, "ha-o-behind")
+                o.write(DECL, prd("origin's update\n"))
+                o.commit_all("ACME-1 origin moves on")
+                o.git("push", "-q", "origin", "main")
+                r.git("fetch", "-q", "origin")
+
+            r, env, s = ha_world("nothing-unplaced", wrote=False, default_ref="origin/gone")
+            got = act(env, s, paths=(DECL,))
+            ok, why = around(nothing_line(OWN, 0, 4), "<the first line of its stderr>", (got.get("print") or [""])[0])
+            say("hact_nothing_unplaced: §2.3's tests cannot run (<default-ref> resolves to no commit): the branch cut "
+                "and removed, the line saying the deliverable could not be placed and why, nothing_at unplaced",
+                (nothing_shape(got) and ok and why == "origin/gone does not resolve to a commit"
+                 and got.get("nothing_at") == "unplaced" and head(r) == "main", repr(got)))
+            r, env, s = ha_world("nothing-behind", setup=behind, wrote=False)
+            got = act(env, s, paths=(DECL,))
+            say("hact_nothing_at_behind: the local main behind origin's, which changed the deliverable: switched back "
+                "to main, the line saying the local main is behind origin/main",
+                (nothing_shape(got) and got.get("nothing_at") == "behind" and head(r) == "main"
+                 and got.get("print") == [nothing_line(OWN, 0, 3)], repr(got)))
+            for name, args, mode in (("nothing-reused", (), "reused"), ("nothing-earlier", ("--effect-started",),
+                                                                        "earlier")):
+                r, env, s = ha_world(name, setup=lambda r: own_head(r, changed, True), wrote=False)
+                got = act(env, s, *args, paths=(DECL,))
+                e = entry_branch(env)
+                say("hact_nothing_%s: the run's own branch on origin, the deliverable on it unmerged, nothing to commit "
+                    "or re-publish%s: no line printed, next naming handoff pr --mode %s, the Nothing to commit line "
+                    "recorded for it" % ("reused_on_origin" if mode == "reused" else "earlier_session",
+                                         ", the effect found started" if args else "", mode),
+                    (nothing_shape(got) and got.get("print") == [] and got.get("nothing_at") == "branch-unmerged"
+                     and pr_next(got, OWN, mode, s, r.path) and e.get("row") == "nothing"
+                     and e.get("line") == nothing_line(OWN, 3, 1), repr((got, e))))
+
+            def unpushed(r):
+                own_head(r, changed, True)
+                r.write(DECL, prd("an update an earlier handoff committed and could not push\n"))
+                r.commit_all("ACME-1 the earlier handoff's commit")
+
+            r, env, s = ha_world("republish", setup=unpushed, wrote=False)
+            got = act(env, s, paths=(DECL,))
+            at = tip(r)
+            say("hact_republish: nothing staged on a reused branch holding a deliverable commit origin lacks: "
+                "re-published, row pushed with its tip, nothing committed, no path beneath, next --mode new",
+                (shape(got) and got.get("row") == "pushed" and got.get("committed") is False
+                 and got.get("pushed") is True and got.get("sha") == at and got.get("paths") == []
+                 and got.get("print") == [] and on_origin(r, OWN) == at and pr_next(got, OWN, "new", s, r.path),
+                 repr(got)))
+
+        case("hact_nothing", nothing)
+
+        # hact_reused_unfetched_clause, hact_ignored_declared [M7], hact_hostile_paths, hact_paths_from
+        def clauses_and_paths():
+            own = {D + "/notes/own.md": "open\n"}
+            r, env, s = ha_world("unfetched-unreach", setup=lambda r: at_branch(r, OWN, own), remote="unreachable")
+            got = act(env, s)
+            sha = tip(r)
+            cl = alt(UNFETCHED, "< before you push it", 0).replace("<branch>", OWN).replace("<default>", "main")
+            say("hact_reused_unfetched_clause: a branch reused on a merge test against origin/main as last fetched, "
+                "origin unreachable: the clause, its before-you-push form, on the Origin unreachable line",
+                (moved(got, OWN, "reuse", row="unreachable", clauses=[cl])
+                 and got.get("print") == [with_clauses(filled(UNREACHABLE, r, sha), [cl])] + beneath([NEW]),
+                 repr(got)))
+            r, env, s = ha_world("unfetched-origin", setup=lambda r: at_branch(r, OWN, own), noted="fetch-failed")
+            got = act(env, s)
+            cl = alt(UNFETCHED, "< before you push it", 1).replace("<branch>", OWN).replace("<default>", "main")
+            say("hact_reused_unfetched_clause: origin answers though the fetch failed: pushed, the clause without its "
+                "before-you-push form, recorded for handoff pr's line",
+                (moved(got, OWN, "reuse", clauses=[cl]) and entry_branch(env).get("clauses") == [cl], repr(got)))
+            hidden = D + "/notes/secret.md"
+            r, env, s = ha_world("ignored", remote="none")
+            rule = hide(r, "secret.md")
+            r.write(hidden, "kept out of git by a rule\n")
+            got = act(env, s, paths=(DECL, NEW, hidden))
+            sha = tip(r)
+            cl = alt(IGNORED, "<this run staged", 0).replace("<rule>", rule).replace("<path>", hidden)
+            say("hact_ignored_declared: a declared path an ignore rule hides: staged with git add -f and committed, the "
+                "Ignored declaration clause naming its rule, nothing unaccounted [M7]",
+                (moved(got, OWN, "create", "head", row="no-remote", clauses=[cl])
+                 and got.get("ignored") == [{"path": hidden, "rule": rule, "staged": True}]
+                 and got.get("unaccounted") == [] and files_of(r, OWN) == {NEW, hidden}
+                 and got.get("print") == [with_clauses(filled(NO_REMOTE, r, sha), [cl])] + beneath([NEW, hidden])
+                 and any(" add -f -- :(literal)%s" % hidden in x for x in logged_for(r)), repr(got)))
+            if os.geteuid() != 0:  # root reads a file whatever its mode: git would add it
+                r, env, s = ha_world("ignored-refused", remote="none")
+                rule = hide(r, "secret.md")
+                r.write(hidden, "unreadable\n")
+                os.chmod(os.path.join(r.path, hidden), 0)
+                try:
+                    got = act(env, s, paths=(DECL, NEW, hidden))
+                finally:
+                    os.chmod(os.path.join(r.path, hidden), 0o644)
+                sha = tip(r)
+                cl = (alt(IGNORED, "<this run staged", 1).replace("<rule>", rule).replace("<path>", hidden)
+                      .replace("<branch>", OWN))
+                p = got.get("print") or [""]
+                ok, first = around(with_clauses(filled(NO_REMOTE, r, sha), [cl]), "<git's first line>", p[0])
+                say("hact_ignored_declared: git refuses the add -f of a path an ignore rule hides: nothing staged for "
+                    "it, the clause's second form naming git's line, the rest committed [M7]",
+                    (shape(got) and got.get("row") == "no-remote" and ok and (first or "").startswith("error:")
+                     and p[1:] == beneath([NEW]) and got.get("unaccounted") == []
+                     and got.get("ignored") == [{"path": hidden, "rule": rule, "staged": False}], repr(got)))
+            hostile = [D + "/notes/" + HOSTILE, "-lead.md", D + "/notes/line\nfeed.md"]
+            r, env, s = ha_world("hostile", remote="none")
+            for p in hostile:
+                r.write(p, "a name a customer gave\n")
+            got = act(env, s, paths=[DECL] + hostile)
+            sha = tip(r)
+            ran = [x for x in (os.path.join(d, n) for d in (r.path, os.getcwd(), tmp) for n in ("pwned", "pwned2"))
+                   if os.path.exists(x)]
+            say("hact_hostile_paths: declared paths holding $(, a backtick, quotes, a space, a leading - and a line "
+                "feed: staged and committed as themselves, none run, each shown escaped beneath the line",
+                (moved(got, OWN, "create", "head", row="no-remote") and got.get("paths") == hostile
+                 and files_of(r, OWN) == set(hostile) and ran == []
+                 and got.get("print") == [filled(NO_REMOTE, r, sha)] + beneath(hostile), repr((got, ran))))
+            listed = [D + "/notes/a b.md", D + "/notes/c\nd.md"]
+            lst = os.path.join(tmp, "ha-list-of-paths")
+            with open(lst, "wb") as fh:
+                fh.write(b"".join(p.encode("utf-8") + b"\0" for p in listed))
+            r, env, s = ha_world("paths-from", wrote=False)
+            for p in listed:
+                r.write(p, "copied in\n")
+            got = act(env, s, "--paths-from=" + lst, paths=(DECL,))
+            say("hact_paths_from: --paths-from's NUL-terminated paths staged, committed and pushed beside --path='s, in "
+                "the order declared",
+                (moved(got, OWN, "create", "head") and got.get("paths") == listed and files_of(r, OWN) == set(listed),
+                 repr(got)))
+
+        case("hact_clauses_and_paths", clauses_and_paths)
+
+        # hact_paste_quoting_<form>: every row that can carry B78's clause -- after a cut git refused at origin/main
+        # over an untracked copy of main's bytes -- names the copy's rm as one word, and every one that names the push
+        # names it as its words, in B78's form
+        def paste_quoting():
+            hostile = D + "/notes/" + HOSTILE
+            refusal = "error: The following untracked working tree files would be overwritten by checkout:"
+            stacked = (alt(STACKED, "<it changed", 1).replace("<HEAD's branch>", OTHER)
+                       .replace("<default-ref>", "origin/main").replace("<git's first line>", refusal))
+
+            def copy_refused(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.write(hostile, "main's\n")
+                r.commit_all("ACME-1 main moves on")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", OTHER)
+
+            for form, kw in (("pushed", {}), ("commit_failed", {}), ("push_failed", {}), ("push_refused", {}),
+                             ("no_remote", {"remote": "none"}), ("unreachable", {"remote": "unreachable"})):
+                r, env, s = ha_world("pq-" + form.replace("_", "-"), setup=copy_refused, **kw)
+                r.write(hostile, "main's\n")
+                if form == "commit_failed":
+                    hook(os.path.join(r.path, ".git", "hooks", "pre-commit"), "exit 1\n")
+                elif form == "push_failed":
+                    shutil.rmtree(r.bare)
+                elif form == "push_refused":
+                    hook(os.path.join(r.bare, "hooks", "pre-receive"), "echo 'Permission denied' >&2\nexit 1\n")
+                got = act(env, s)
+                clauses = got.get("clauses") or []
+                want = [stacked, "; " + copy_words(hostile, r.path)]
+                text = (clauses[1] if len(clauses) == 2 else "") if form == "pushed" else (got.get("print") or [""])[0]
+                ok, why = rm_words(text, r.path, hostile)
+                words = push_words(text) if form in ("push_failed", "push_refused", "unreachable") else None
+                say("hact_paste_quoting_%s: the %s row after the cut git refused at origin/main: the Stacked clause, then "
+                    "B78's clause for the copy of main's bytes, its rm one word as a shell splits it%s" % (
+                        form, form.replace("_", " "), ", and the push it names its words" if words is not None else ""),
+                    (shape(got) and got.get("row") == form.replace("_", "-") and clauses == want and ok
+                     and (form == "pushed" or text.endswith(want[-1] + "."))
+                     and (words is None or words == ["git", "-C", r.path, "push", "-u", "origin", OWN]),
+                     repr((got, why, words))))
+
+        case("hact_paste_quoting", paste_quoting)
 
         # hact_never_destructive: no call of this group's worlds made a command PH §1 rule 4 forbids -- under the guard,
         # which refuses each and was shown to (its reset above), and logged at least one switch

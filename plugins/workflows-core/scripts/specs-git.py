@@ -66,7 +66,8 @@ redacted, or with --undo, that file written back as HEAD holds it where the reda
 run's start recorded, redacted. declined appends paths to the run's state record (specs_git_state.py, one file per session and command, outside
 every repository), creating the record where the command's start never ran. handoff-stage, handoff-commit and
 handoff-diff are phase-handoff's path work over a handoff's declared paths: §2.3's staging and its account of every
-declared path, §2.4's commit by pathspec and its index restore, and the two-dot or three-dot diff §2.2 and §2.3 test.
+declared path -- one an ignore rule hides staged with add -f, its rule named [M7] -- §2.4's commit by pathspec and its
+index restore, and the two-dot or three-dot diff §2.2 and §2.3 test.
 Every path command here takes its paths as data -- each --path=<path> (the = form, so a path opening with - is never
 read as an option), then each NUL-terminated entry of each --paths-from file -- and hands them to git as :(literal)
 pathspecs in an argument list, never in a shell word, so a name a customer or a designer gave a file, holding a space,
@@ -108,7 +109,10 @@ asks no one, and the handoff's entry in the record's handoff_consent under --lab
 offered line alone. handoff answer records the option the user picked in that entry. handoff act is phase-handoff
 §2's handoff-to-main on that answer, 1, for the same run and label: §2.1's gate, §2.2's branch, and the switch or cut
 onto it -- asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*) --
-marking that entry acted and recording the branch in the record's handoff_branches. The sibling modules (state,
+marking that entry acted and recording the branch in the record's handoff_branches; then §2.3's stage, §2.4's commit
+with the run's --message-file and §2.5's push, capped, or §2.3's *Nothing staged*, and §4.1's line of the row it ends
+on, save where §2.6 runs, whose call, handoff pr, it names in next, recording beside the branch what that call's line
+carries. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
 primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
 start --rerun reaches a move of the checkout.
@@ -167,12 +171,14 @@ require-on-main, branch-check, locate and handoff take is never checked first, s
 it.
 Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
 through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
-paths), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
+paths, and add -f over a declared path an ignore rule hides), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
 --switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it, as
 handoff prepare's does, where the run's start could not fetch; handoff prepare and handoff answer write the run's
 record, and prepare ends the protections its moving question's answer names; handoff act writes the run's record,
-ends the protections its moving question's answer names, and makes §2.2's switch or cut of the specs checkout. Output
+ends the protections its moving question's answer names, makes §2.2's switch or cut of the specs checkout, then
+§2.3's stage, §2.4's commit, §2.5's push of the branch to origin, and, where nothing is to commit on a branch it cut,
+the switch back and branch -d (§2.3). Output
 is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
@@ -430,16 +436,30 @@ def _declared(paths, files=(), unread=None):
     return out
 
 
-def handoff_stage(root, declared):
+def _hidden_rules(root, paths):
+    """specs_git_handoff.ignored's read over <paths>, for handoff_stage's step 4: {path: <source>:<line>:<pattern>} for
+    each an ignore rule hides. The module is loaded only here, where a declared path is otherwise unaccounted for, so
+    a copy of this script without it still stages; where it cannot be loaded, or its read fails, no rule is read and
+    each such path stays unaccounted, as before step 4 staged one (phase-handoff §2.3)."""
+    try:
+        return _load_module("specs_git_handoff").ignored(_handoff_host(), root, paths)
+    except NotRun:
+        return {}
+
+
+def handoff_stage(root, declared, hidden=None):
     """phase-handoff §2.3 steps 1-4 over <declared>: status -z with every untracked file, each record's path classified
     against the declared paths (a rename's or copy's original consumed with its record, as status() does), the
     declared paths it reports staged with update-index --add --remove --replace, each path passed literally after --,
     which takes a path whose removal is already staged as nothing to do, where add -A refused it, and stages a folder
-    become a file and a file become a folder, and every other declared path
-    accounted for only where HEAD holds it as a blob (cat-file -t). staged: what update-index was given; unaccounted:
-    the declared paths neither staged nor on HEAD as a blob -- one nothing wrote, one git ignores, a directory, an
-    absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it stands; error:
-    update-index's first line where it failed."""
+    become a file and a file become a folder, and every other declared path accounted for only where HEAD holds it as
+    a blob (cat-file -t) -- save one an ignore rule hides [M7]: the rules of those left, inside the repository, read by
+    <hidden>(root, paths) ({path: rule}; _hidden_rules where None), each path a rule hides staged with add -f by
+    :(literal) pathspec, in one call after update-index. staged: what update-index was given, then what add -f staged;
+    unaccounted: the declared paths neither staged, nor on HEAD as a blob, nor hidden by a rule -- one nothing wrote, a
+    directory, an absolute path, a glob; unreadable: each record that is not two status bytes and a space, as it
+    stands; ignored: {path, rule} for each declared path a rule hides; ignored_error: add -f's first line where it
+    refused, none of those then staged; error: update-index's first line where it failed, nothing then staged."""
     if not declared:
         raise NotRun("usage: handoff-stage needs at least one --path or --paths-from entry")
     fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
@@ -458,17 +478,31 @@ def handoff_stage(root, declared):
         if record[0] in "RC" or record[1] in "RC":
             i += 1  # the original path, consumed with its record
     staged = [p for p in declared if p in reported]
-    out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "error": None}
+    out = {"staged": staged, "unaccounted": [], "unreadable": unreadable, "ignored": [], "ignored_error": None,
+           "error": None}
     if staged:
         r = sb.git(root, "update-index", "--add", "--remove", "--replace", "--", *staged, check=False)  # literal
         if r.returncode != 0:
             return dict(out, staged=[], error=_first_line(r, error=True))
+    left = []
     for p in declared:
         if p in reported:
             continue
         t = sb.git(root, "cat-file", "-t", "HEAD:" + p, check=False)
         if t.returncode != 0 or sb.text(t) != "blob":
-            out["unaccounted"].append(p)
+            left.append(p)
+    inside = [p for p in left if not (p.startswith("/") or posixpath.normpath(p) == ".."
+                                      or posixpath.normpath(p).startswith("../"))]
+    rules = (hidden or _hidden_rules)(root, inside) if inside else {}
+    forced = [p for p in inside if rules.get(p)]
+    if forced:  # §2.3 step 4: a deliverable an ignore rule hides is the run's to hand off all the same [M7]
+        r = sb.git(root, "add", "-f", "--", *_literal(forced), check=False)
+        out["ignored"] = [{"path": p, "rule": rules[p]} for p in forced]
+        if r.returncode == 0:
+            out["staged"] = staged + forced
+        else:
+            out["ignored_error"] = _first_line(r, error=True)
+    out["unaccounted"] = [p for p in left if p not in forced]
     return out
 
 
@@ -481,8 +515,8 @@ def _folder(root, path):
 
 
 def handoff_commit(root, declared, message_file):
-    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 step 3 staged that git still lists as
-    staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
+    """phase-handoff §2.4's commit, by pathspec, never the index: the paths §2.3 staged (step 3, and step 4's add -f)
+    that git still lists as staged -- each declared path equal, whole, to a path the index lists as staged, so a declared directory matches
     nothing under it and a path outside the repository reaches no command, save one the working tree holds as a folder
     (_folder), whose staged removal the files under it carry -- committed by :(literal) pathspec with the
     message read from <message_file> (-F), then the index restore specs-repo-git §4 step 4 gives: the paths the commit
@@ -6243,8 +6277,9 @@ def _handoff_host():
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
     subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
     of a name and §1's grammar, by which locate reads a carrier off a ref's tree; handoff_diff, phase-handoff §2.2's
-    three-dot test of the branch a cut leaves, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD is
-    one no command may name; and not_run (NotRun)."""
+    three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
+    handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
+    is one no command may name; and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6256,7 +6291,8 @@ def _handoff_host():
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
-                                 key_re=KEY_RE, handoff_diff=handoff_diff,
+                                 key_re=KEY_RE, handoff_diff=handoff_diff, handoff_stage=handoff_stage,
+                                 handoff_commit=handoff_commit,
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 

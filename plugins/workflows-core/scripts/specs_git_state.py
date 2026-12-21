@@ -73,7 +73,11 @@ that last wrote it -- written afresh by each prepare call for its label, the cho
 [] until a handoff act call stands on the branch phase-handoff §2.2 settled for its handoff: each entry is {label,
 branch, how, prefix, at} -- label the handoff's ("" where none), branch the branch, how create, suffix or reuse as
 §2.2's rules settled it, prefix the call's --prefix, at the stamp of that call -- one per label, a later call for the
-label replacing it.
+label replacing it; once that call has reached §4.1's row, the entry also holds what handoff pr's line carries (§2.2's
+*Where the script runs the handoff*): row, the row reached; sha, the commit made or the tip a re-publish pushed, else
+null; paths, the paths the commit carried; clauses, §4.1's clauses the line carries; line, §2.3's Nothing to commit
+line where §2.6's *An earlier session's push* or *A reused branch with no pull request* names handoff pr, else null;
+and nothing_at, where §2.3's two tests placed a deliverable nothing committed, else null.
 tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
@@ -160,7 +164,7 @@ FIELDS = {
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
     "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at}: each handoff's consent step (§4.3)
-    "handoff_branches": [],  # {label, branch, how, prefix, at}: the branch each handoff act stands on (§2.2)
+    "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
 }
 
 

@@ -12,7 +12,9 @@ default branch; resolve_branch, phase-handoff §2.2's branch read without a move
 handoff's consent step share; handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
 which move nothing; and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
-the branch recorded in the run's record. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
+the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
+commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
+next where §2.6 runs. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
 where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
 copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
 specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -736,17 +738,28 @@ def _mark(ctx, gate_repaired=None, **fields):
 
 
 def _default_copies(ctx, target=None):
-    """§2.2's *An untracked copy that holds the default branch's bytes*, once git refused a move: row C's repair's
-    switch or pull, its target <default-ref>, or branch-check's switch, its target <target>, the ref it named: each
-    path ls-files --others --exclude-standard lists that the target holds (_holds) and whose bytes on disk, no link,
-    are <default-ref>'s (_default_bytes) -- the copies a stop names ahead of its commands. None where a read fails: the
-    stop then names the commands alone."""
+    """§2.2's *An untracked copy that holds the default branch's bytes*, the one reading of it -- row C's repair's
+    switch or pull, its target <default-ref>; branch-check's switch and the handoff's (§2.2 rule 3), their target
+    <target>, the ref each named; the handoff's cut git refused at <default-ref>, taken once §2.3 has staged, so a
+    deliverable that was such a copy is tracked by then and never named -- once git refused the move: each path
+    ls-files --others --exclude-standard lists that the target holds (_holds) and whose bytes on disk, no link, are
+    <default-ref>'s (_default_bytes), each judged alone: a path <default-ref> holds no blob at, or whose read fails, is
+    no such copy, and the others are still named (ruling R-Y). Read with GIT_NO_LAZY_FETCH=1; none where the listing
+    fails, the stop or the line then naming none."""
     host, root, ref = ctx.host, ctx.root, ctx.ref
-    try:
-        return [p for p in host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "--exclude-standard", "-z"))
-                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p)]
-    except (host.not_run, _Unread, OSError):
-        return []
+    found = []
+    with _no_lazy_fetch():
+        try:
+            listed = host.sb.nul_list(host.sb.git(root, "ls-files", "--others", "--exclude-standard", "-z"))
+        except (host.not_run, OSError):
+            return []
+        for p in listed:
+            try:
+                if _holds(host, root, target or ref, p) and _default_bytes(host, root, ref, p):
+                    found.append(p)
+            except (host.not_run, _Unread, OSError):
+                continue  # this path read as no copy: <default-ref> holds no blob there, or its read failed
+    return found
 
 
 # --- §4.4's stops: the frame, and each stopping row's commands in the form the run's state selects ---------------
@@ -2366,17 +2379,30 @@ def handoff_answer(host, root, command, started, label, option):
 
 
 # --- phase-handoff §2's handoff-to-main, as the script runs it: handoff_act -- §2.1's gate, §2.2's branch and the move
-# that asks first (*The move asks first*), and the record of the branch; the stage, the commit and the push follow it
+# that asks first (*The move asks first*), and the record of the branch; then _ha_finish -- §2.3's stage, §2.4's commit,
+# §2.5's push, §2.3's *Nothing staged* and §4.1's line, §2.6 handed to handoff pr
 # ---------------------------------------------------------------------------------------------------------------------
 
 def _ha_out(**kw):
-    """handoff act's JSON: row (gate-failed or switch-refused where the handoff ended here, else null), print, ask,
-    label, branch, intended, how, substituted, head (HEAD's branch before the move, §2.2's noted branch), moved,
-    cut_at (head or default-ref, for a cut), stacked, clauses (§4.1's clauses this call settles for the outcome line,
-    each opening "; "), remote and noted (the consent step's probe, carried), acted and error."""
+    """handoff act's JSON: row -- gate-failed or switch-refused where the handoff ended before the move or at it; past
+    it, §4.1's row §2.3 to §2.5 reached: pushed, nothing, commit-failed, push-failed, push-refused, no-remote,
+    unreachable, or gate-failed where §2.3's stage could not run or git refused it; null only beside an ask -- print,
+    the lines to print where the handoff ended here (session-branch.py's could-not-run lines, then the row's line, the
+    clauses before its closing period, then the paths the commit carried, two spaces in), none of the row's where next
+    names handoff pr, which prints it; ask; label, branch, intended, how, substituted, head (HEAD's branch before the
+    move, §2.2's noted branch), moved, cut_at (head or default-ref, for a cut), stacked; clauses, §4.1's clauses the
+    row's line carries, each opening "; ", in *Where the appended clauses go*'s order; remote and noted (the consent
+    step's probe, carried); acted and error; committed and pushed; sha, the commit §2.4 made, or the tip a re-publish
+    pushed; paths, the paths the commit carried, in the order §2.3 staged them; nothing_at, where nothing was
+    committed, where §2.3's two tests place the deliverable -- default, branch-unmerged, changed-after-cut, behind, or
+    unplaced where a test could not run; unaccounted and unreadable, §2.3 step 4's; ignored, {path, rule, staged} for
+    each declared path an ignore rule hides [M7]; next, {run, timeout_ms}, the handoff pr call that runs §2.6, or
+    null."""
     out = {"row": None, "print": [], "ask": None, "label": None, "branch": None, "intended": None, "how": None,
            "substituted": False, "head": None, "moved": False, "cut_at": None, "stacked": None, "clauses": [],
-           "remote": None, "noted": None, "acted": False, "error": None}
+           "remote": None, "noted": None, "acted": False, "error": None, "committed": False, "pushed": False,
+           "sha": None, "paths": [], "nothing_at": None, "unaccounted": [], "unreadable": [], "ignored": [],
+           "next": None}
     out.update(kw)
     return out
 
@@ -2521,31 +2547,6 @@ def _ha_stacked(ctx, stacked):
     return lines.fill("hand.stacked", dict(v, **{"<HEAD's branch>": stacked["from"], alt: k}))
 
 
-def _ha_copies(ctx, target, staged=()):
-    """§2.2's *An untracked copy that holds the default branch's bytes*, taken as the line that names them prints: each
-    path ls-files --others --exclude-standard lists, save one of <staged> -- a declared path §2.3 stages before the
-    outcome line prints, so tracked by then -- that the move's target <target> holds (_holds) and whose bytes on
-    disk, no link, are <default-ref>'s (_default_bytes), each judged alone: a path <default-ref> holds no blob at, or
-    whose read fails, is no such copy, and the others are still named. Read with GIT_NO_LAZY_FETCH=1; none where the
-    listing fails."""
-    host, sb, root = ctx.host, ctx.sb, ctx.root
-    found = []
-    with _no_lazy_fetch():
-        try:
-            listed = sb.nul_list(sb.git(root, "ls-files", "--others", "--exclude-standard", "-z"))
-        except (host.not_run, OSError):
-            return []
-        for p in listed:
-            if p in staged:
-                continue
-            try:
-                if _holds(host, root, target, p) and _default_bytes(host, root, ctx.ref, p):
-                    found.append(p)
-            except (host.not_run, _Unread, OSError):
-                continue
-    return found
-
-
 def _ha_copy_clauses(ctx, copies):
     """§4.1's Untracked default copy clause for each of <copies>, each opening "; ": §2.2's words, the path shown, and
     single-quoted in the rm it names, "<SPECS_PATH>" the resolved path, double-quoted (B78's form)."""
@@ -2593,6 +2594,283 @@ def _ha_switch_refused(ctx, branch, head, why, listed=(), copies=()):
     return text[:-1] + "".join(clauses) + "." if clauses else text
 
 
+PUSH_CAP = 60  # seconds: §2.5's push, as the script runs it, capped as the preflight caps a push
+# §2.5's *A push refused for access*: the words of git's error that say this identity may not write to origin.
+_ACCESS = re.compile(r"Permission denied|Permission to \S+ denied|denied to |(?:returned error|HTTP)[: ]+403\b"
+                     r"|\b403 Forbidden")
+
+
+def _ha_with(line, clauses):
+    """<line> with <clauses> at its end, before its closing period where it ends in one (§4.1's *Where the appended
+    clauses go*)."""
+    return line[:-1] + "".join(clauses) + "." if clauses and line.endswith(".") else line + "".join(clauses)
+
+
+def _ha_beneath(lines, paths):
+    """§4.1's committed paths beneath the line: each shown, two spaces in, the first eight and hand.more after them."""
+    out = ["  " + lines.shown_path(p) for p in paths[:8]]
+    return out + (["  " + lines.fill("hand.more", {"<n>": len(paths) - 8})] if len(paths) > 8 else [])
+
+
+def _ha_hidden(ctx):
+    """§2.3 step 4's read of the rules that hide a declared path [M7]: ignored, as the gates make it; where it fails,
+    no rule, each such path then unaccounted, as before step 4 staged one."""
+    def read(root, paths):
+        try:
+            return ignored(ctx.host, root, paths)
+        except ctx.host.not_run:
+            return {}
+    return read
+
+
+def _ha_push(ctx, branch):
+    """§2.5's push as the script runs it: push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the
+    call found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
+    (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
+    the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
+    -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing is fetched,
+    pulled, merged or pushed again (PH §1 rule 4)."""
+    host, sb, lines = ctx.host, ctx.sb, ctx.lines
+    with _as_called(ctx):
+        p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
+    if p.returncode == 0:
+        return "pushed", None
+    if p.returncode == 124:
+        return "failed", lines.T["text.push-capped"]
+    said = [x.strip() for x in host.redact_text(b"\n".join((p.stderr or b"", p.stdout or b"")).decode(
+        "utf-8", "replace")).splitlines() if x.strip()]
+    access = next((x for x in said if _ACCESS.search(x)), None)
+    if access is not None:
+        return "refused", access
+    why = next((x for x in said if x.startswith("!") or x.lower().startswith(("error:", "fatal:"))), None)
+    return "failed", why or (said[0] if said else "git exited %d" % p.returncode)
+
+
+def _ha_switch_back(ctx, name, head):
+    """§2.3's *Nothing staged*, for a branch this run cut: the switch back to <head>, §2.2's noted branch -- in
+    session-branch mode inside lift and put-back (_session_of, rom.repair.session-not-run) -- then branch -d <name>,
+    never -D; with GIT_NO_LAZY_FETCH as the call found it. (form, git's first line): 0, removed (a -d that exits 0 and
+    then cannot write .git/config removed it all the same); 1, kept, git refusing the -d; 2, the switch back refused,
+    or skipped by a lift, its lift found line in git's place, the run left on <name>."""
+    sb, host, root = ctx.sb, ctx.host, ctx.root
+
+    def back():
+        return sb.git(root, "switch", head, check=False)
+
+    with _as_called(ctx):
+        sess = _session_of(ctx, "rom.repair.session-not-run")
+        moved, r = (True, back()) if sess is None else sess.wrap(back)
+        if not moved:
+            return 2, r
+        if r.returncode != 0:
+            return 2, host.first_line(r, error=True)
+        d = sb.git(root, "branch", "-d", name, check=False)
+    if d.returncode != 0:
+        return 1, host.first_line(d, error=True)
+    return 0, None
+
+
+_PLACES = ("default", "branch-unmerged", "changed-after-cut", "behind", "unplaced")  # hand.nothing's second alternation
+
+
+def _ha_place(ctx):
+    """§2.3's two tests over the declared paths on the branch the run now stands on (host.handoff_diff, read with
+    GIT_NO_LAZY_FETCH=1): (default, None) where diff --quiet <default-ref> finds no difference; (branch-unmerged,
+    None) where diff --quiet <default-ref>...HEAD finds one; otherwise (behind, None) on <default> itself, and
+    (changed-after-cut, None) on any other branch -- or (unplaced, the reason) where either test could not run, and is
+    read as passing neither."""
+    host, root = ctx.host, ctx.root
+    with _no_lazy_fetch():
+        try:
+            if not host.handoff_diff(root, ctx.declared, ctx.ref or "", False)["differ"]:
+                return "default", None
+            if host.handoff_diff(root, ctx.declared, ctx.ref or "", True)["differ"]:
+                return "branch-unmerged", None
+            return ("behind" if host.head_branch(root) == ctx.default else "changed-after-cut"), None
+        except (host.not_run, OSError) as e:
+            return "unplaced", _ha_first(host.redact_text(str(e))) or type(e).__name__
+
+
+def _ha_republish(ctx, name, remote):
+    """§2.3's re-publish test for a reused branch: where <remote> is origin or unreachable, the commits
+    refs/heads/<name> holds that <default-ref> lacks and that origin's copy of the branch lacks too --
+    refs/remotes/origin/<name> where it exists, which §2.2 rule 1 counted for a branch rule 3 or 4 reused -- that are
+    not session-file commits as specs-repo-git §4 step 5's push-scope tests one (one parent, and every path a session
+    file, at least one). Read with GIT_NO_LAZY_FETCH=1; none where <remote> is none, or a read fails."""
+    sb, root = ctx.sb, ctx.root
+    if remote not in ("origin", "unreachable") or not ctx.ref:
+        return []
+    with _no_lazy_fetch():
+        try:
+            nots = [ctx.ref] + (["refs/remotes/origin/" + name] if sb.rev(root, "refs/remotes/origin/" + name) else [])
+            found = []
+            for c in sb.text(sb.git(root, "rev-list", "refs/heads/" + name, "--not", *nots)).split():
+                parents = len(sb.text(sb.git(root, "rev-list", "--parents", "-n", "1", c)).split()) - 1
+                files = sb.nul_list(sb.git(root, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root",
+                                           "--no-renames", c))
+                if parents != 1 or not files or not all(sb.classify(f) for f in files):
+                    found.append(c)
+        except (ctx.host.not_run, OSError):
+            return []
+    return found
+
+
+def _ha_pr_call(ctx, branch, mode):
+    """next: the handoff pr call that runs §2.6 for <branch> in <mode> -- new after a push, earlier and reused for
+    §2.6's *An earlier session's push* and *A reused branch with no pull request* -- as one line of shell words, every
+    value quoted, this call's --specs, --command, --started and --label= carried; the run adds the title and the body
+    file (§2.7), which the script never writes."""
+    parts = ["--specs", ctx.root, "handoff", "pr", "--command", ctx.command]
+    parts += ["--started", ctx.started] if ctx.started else []
+    parts += ["--branch", branch, "--mode", mode]
+    parts += ["--label=" + ctx.label] if ctx.label is not None else []
+    return {"run": " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts]),
+            "timeout_ms": GATE_TIMEOUT_MS}
+
+
+def _ha_outcome(ctx, fields):
+    """<fields> -- row, sha, paths, clauses, line, nothing_at -- written into the run's record, on its handoff_branches
+    entry for the handoff's label, beside the branch: what handoff pr's line carries. None, or the reason the record
+    could not be saved."""
+    def put(rec):
+        for e in rec.get("handoff_branches") or []:
+            if isinstance(e, dict) and e.get("label") == (ctx.label or ""):
+                e.update(fields)
+    return _ha_save(ctx, put)
+
+
+def _ha_finish(ctx, done, created, refused):
+    """phase-handoff §2.3 to §2.5 on the branch the handoff stands on, in the act call that reached it (§2.2's *Where
+    the script runs the handoff*), <done> the JSON so far, <created> whether the call cut that branch, <refused>
+    whether git refused its cut at <default-ref>. §2.3's stage (host.handoff_stage, the declared paths, an ignored
+    one staged with add -f [M7], _ha_hidden), with GIT_NO_LAZY_FETCH as the call found it -- where it cannot run, or
+    git refuses its update-index, Gate failed (hand.gate.failed, hand.stage.not-run or hand.stage.refused), the
+    branch left as it stands; then, where the cut was refused, the Untracked default copy clauses, the copies read now
+    (_default_copies at <default-ref>), so a deliverable §2.3 staged is tracked and never named. Where it staged a
+    path, §2.4's commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
+    it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
+    No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
+    pushed, which prints no row and names handoff pr --mode new in next; refused, Push refused for access; failed,
+    Push failed. Nothing to commit and nothing to re-publish: a branch the call cut is left by the switch back and
+    branch -d (_ha_switch_back), then §2.3's two tests (_ha_place) on the branch the run stands on; where the branch
+    was reused, origin holds it, and remote is origin, B78's two cases name handoff pr in next and print no row --
+    earlier where the caller found the effect started, else reused where the deliverable sits on the branch unmerged
+    -- otherwise hand.nothing is the line. Each row's line carries §4.1's clauses before its closing period, in *Where
+    the appended clauses go*'s order: Branch name substituted (never where the branch was removed), Stacked and
+    Untracked default copy (never on Nothing to commit), Reused unfetched (its before-you-push form on Origin
+    unreachable), Ignored declaration, Declaration unaccounted for and Record unreadable, each path escaped (§2.3);
+    the paths the commit carried beneath it. The outcome -- row, sha, paths, clauses, and, for B78's two cases, the
+    Nothing to commit line -- is recorded beside the branch (_ha_outcome), for handoff pr."""
+    host, sb, lines, root = ctx.host, ctx.sb, ctx.lines, ctx.root
+    name, head, how = done["branch"], done["head"], done["how"]
+    remote = done.get("remote") or (ctx.rec or {}).get("remote") or "origin"
+    stacked = list(done.get("clauses") or [])
+    subst = ([lines.fill("hand.substituted", {"<intended>": done["intended"], "<actual>": name})]
+             if done.get("substituted") else [])
+    unfetched = how == "reuse" and (remote == "unreachable" or done.get("noted") == "fetch-failed")
+    st, why = None, None
+    with _as_called(ctx):
+        try:
+            st = host.handoff_stage(root, ctx.declared, _ha_hidden(ctx))
+        except (host.not_run, OSError) as e:
+            why = _ha_first(host.redact_text(str(e))) or type(e).__name__
+    copies = _ha_copy_clauses(ctx, _default_copies(ctx, ctx.ref)) if refused else []  # once §2.3 has staged (R-Y)
+    st = st or {"staged": [], "unaccounted": [], "unreadable": [], "ignored": [], "ignored_error": None, "error": None}
+    err = st.get("ignored_error")
+    hidden = [dict(e, staged=err is None) for e in st.get("ignored") or []]
+
+    def clauses_for(row, branch, removed=False):
+        out = ([] if removed else list(subst)) + ([] if row == "nothing" else stacked + copies)
+        if unfetched:
+            out.append(lines.fill("hand.unfetched", {"<branch>": name, "<default>": ctx.default, lines.placeholder(
+                "hand.unfetched", "< before"): 0 if row == "unreachable" else 1}))
+        for e in hidden:
+            v = {"<rule>": lines.Shown(lines.shown_path(e["rule"])), "<path>": e["path"],
+                 lines.placeholder("hand.ignored", "<this run"): 0 if err is None else 1}
+            if err is not None:
+                v.update({"<git's first line>": err, "<branch>": branch})
+            out.append(lines.fill("hand.ignored", v))
+        out += [lines.fill("hand.unaccounted", {"<path>": p, "<branch>": branch}) for p in st["unaccounted"]]
+        out += [lines.fill("hand.unreadable", {"<record>": lines.Shown(lines.shown_path(x))})
+                for x in st["unreadable"]]
+        return out
+
+    def end(row, line, clauses, paths=(), record_line=None, **more):
+        printed = list(ctx.notes) + ([_ha_with(line, clauses)] + _ha_beneath(lines, list(paths))
+                                     if line is not None else [])
+        error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "clauses": clauses,
+                                  "line": record_line, "nothing_at": more.get("nothing_at")})
+        out = dict(done, row=row, print=printed, clauses=clauses, paths=list(paths), unaccounted=st["unaccounted"],
+                   unreadable=st["unreadable"], ignored=hidden, error=error or done.get("error"), **more)
+        return _ha_out(**out)
+
+    def gate(tid, slot, text):
+        reason = lines.fill(tid, {slot: text})
+        return end("gate-failed", lines.fill("hand.gate.failed", {"<reason>": reason}), clauses_for("gate-failed", name))
+
+    if why is not None:  # §2.3: the staging could not run
+        return gate("hand.stage.not-run", "<the first line of its stderr>", why)
+    if st.get("error"):  # git refused step 3's update-index: nothing staged
+        return gate("hand.stage.refused", "<git's first line>", st["error"])
+
+    def publish(sha, paths, committed):
+        v = {"<sha7>": (sha or "")[:7], "<branch>": name}
+        if remote == "none":
+            return end("no-remote", _render(ctx, "hand.remote.none", v), clauses_for("no-remote", name), paths,
+                       sha=sha, committed=committed)
+        if remote == "unreachable":
+            return end("unreachable", _render(ctx, "hand.remote.unreachable", v), clauses_for("unreachable", name),
+                       paths, sha=sha, committed=committed)
+        outcome, reason = _ha_push(ctx, name)
+        if outcome == "pushed":
+            return end("pushed", None, clauses_for("pushed", name), paths, sha=sha, committed=committed, pushed=True,
+                       next=_ha_pr_call(ctx, name, "new"))
+        if outcome == "refused":
+            return end("push-refused", _render(ctx, "hand.push.refused", dict(v, **{"<git's first error line>": reason})),
+                       clauses_for("push-refused", name), paths, sha=sha, committed=committed)
+        return end("push-failed", _render(ctx, "hand.push.failed", dict(v, **{"<reason>": reason})),
+                   clauses_for("push-failed", name), paths, sha=sha, committed=committed)
+
+    commit = None
+    if st["staged"]:
+        with _as_called(ctx):
+            try:
+                commit = host.handoff_commit(root, ctx.declared, ctx.given.get("message_file") or "")
+            except (host.not_run, OSError) as e:
+                commit = {"status": "failed", "error": _ha_first(host.redact_text(str(e))) or type(e).__name__}
+        if commit["status"] == "failed":
+            return end("commit-failed", lines.fill("hand.commit.failed", {
+                "<the first line of git's error or the hook's output>": commit["error"], "<branch>": name}),
+                clauses_for("commit-failed", name))
+    if commit is not None and commit["status"] == "committed":
+        carried = set(commit["paths"])
+        return publish(commit["sha"], [p for p in st["staged"] if p in carried], True)
+    # §2.3's *Nothing staged*: nothing to commit
+    if created and done.get("moved"):
+        form, git_line = _ha_switch_back(ctx, name, head)
+        current = name if form == 2 else head
+    else:
+        form, git_line, current = 3, None, name
+        if how == "reuse" and _ha_republish(ctx, name, remote):
+            return publish(sb.rev(root, "refs/heads/" + name), [], False)
+    place, failed = _ha_place(ctx)
+    clauses = clauses_for("nothing", current, removed=form == 0)
+    v = {"<branch>": name, lines.placeholder("hand.nothing", "<, which"): form, "<default>": ctx.default,
+         "<current>": current, lines.placeholder("hand.nothing", "<is already"): _PLACES.index(place),
+         "<default-ref>": ctx.ref}
+    if git_line is not None:
+        v["<git's first line>"] = git_line
+    if failed is not None:
+        v["<the first line of its stderr>"] = failed
+    line = lines.fill("hand.nothing", v)
+    if how == "reuse" and remote == "origin" and sb.rev(root, "refs/remotes/origin/" + name):
+        mode = "earlier" if ctx.effect_started else "reused" if place == "branch-unmerged" else None
+        if mode is not None:  # §2.6's B78 cases: handoff pr prints the row
+            return end("nothing", None, clauses, record_line=_ha_with(line, clauses), nothing_at=place,
+                       next=_ha_pr_call(ctx, name, mode))
+    return end("nothing", line, clauses, nothing_at=place)
+
+
 def handoff_act(host, root, command, started, prefix, folder=None, keyless=None, label=None, recorded=None,
                 effect_started=False, declared=(), inputs=(), given=None, misrooted_notice=None, ended=()):
     """phase-handoff §2's handoff-to-main for the run of this session and <command> whose record <started> names, on
@@ -2614,12 +2892,14 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     3's switch, switch <branch>, or switch --no-track -c <branch> origin/<branch> where only origin's ref exists, git's
     refusal §4.1's Switch refused row (_ha_switch_refused: the paths it listed, each copy holding <default-ref>'s bytes
     that the branch's ref holds); or the cut (_ha_cut), at <default-ref> or HEAD, a refusal at <default-ref> cut at HEAD
-    instead, stacked, with the Untracked default copy clause for each copy still untracked when the line prints
-    (_ha_copies, the declared paths left out, since §2.3 stages them) -- save from an orphan HEAD, whose refused cut at
-    <default-ref> is cut nowhere else -- and a refusal with no cut left to fall back to §4.1's Gate failed row
-    (hand.cut.refused). A lift that skips the move is the Switch refused row, the lift's line in git's place. Once on the
-    branch, the record's handoff_branches gains it (_ha_record). Returns _ha_out's fields; error where the record could
-    not be saved, the call going on. Past its first write -- an ended protection, the acted mark -- it exits 0."""
+    instead, stacked, the Untracked default copy clause for each copy still untracked when the line prints, read once
+    §2.3 has staged (_ha_finish) -- save from an orphan HEAD, whose refused cut at <default-ref> is cut nowhere else --
+    and a refusal with no cut left to fall back to §4.1's Gate failed row (hand.cut.refused). A lift that skips the
+    move is the Switch refused row, the lift's line in git's place. Once on the branch -- moved there, or HEAD's already
+    -- the record's handoff_branches gains it (_ha_record), and the call goes on past the move (_ha_finish): §2.3's
+    stage, §2.4's commit and §2.5's push, or §2.3's *Nothing staged*, the row's line, and handoff pr in next where §2.6
+    runs. Returns _ha_out's fields; error where the record could not be saved, the call going on. Past its first write
+    -- an ended protection, the acted mark -- it exits 0, save where a signal ends it."""
     lines, state, sb = host.lines, host.state, host.sb
     session = state.session_id()
     rec = state.find(session, command, started)[1] or {}
@@ -2662,7 +2942,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
         if name == head:  # the branch settled is HEAD's: nothing moves, nothing is asked
             error = _ha_acted(ctx)
             error = _ha_record(ctx, name, how) or error
-            return _ha_out(acted=True, error=error, **out)
+            return _ha_finish(ctx, dict(out, acted=True, error=error), False, False)
         at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_cut_at(ctx, head)
         _mode(ctx)  # read before the first write, so a failure of it exits 2 with nothing done
         move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
@@ -2695,19 +2975,19 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
         if how == "reuse":
             with _no_lazy_fetch():
                 listed = _ha_listed(ctx, r, target)
-            line = _ha_switch_refused(ctx, name, head, why, listed, _ha_copies(ctx, target))
+            line = _ha_switch_refused(ctx, name, head, why, listed, _default_copies(ctx, target))
             return _ha_out(row="switch-refused", print=list(ctx.notes) + [line], **done)
         return _ha_out(row="gate-failed", print=list(ctx.notes) + [lines.fill("hand.cut.refused", {
             "<branch>": name, "<git's first line>": why})], **done)
     clauses = []
     if how != "reuse":
-        if first is not None:  # git refused the cut at <default-ref>: cut at HEAD, stacked, the copies named
+        if first is not None:  # git refused the cut at <default-ref>: cut at HEAD, stacked; the copies once staged
             stacked = {"from": head, "refused": first}
             done["cut_at"] = "head"
-            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _ha_copies(ctx, ctx.ref, ctx.declared))
+            clauses = [_ha_stacked(ctx, stacked)]  # each copy's clause follows, read after §2.3's stage (_ha_finish)
         else:
             done["cut_at"] = "default-ref" if at else "head"
             clauses = [_ha_stacked(ctx, stacked)] if stacked else []
     done.update(moved=True, stacked=stacked if how != "reuse" else None, clauses=clauses)
     done["error"] = _ha_record(ctx, name, how) or done["error"]
-    return _ha_out(print=list(ctx.notes), **done)
+    return _ha_finish(ctx, done, how != "reuse", first is not None)

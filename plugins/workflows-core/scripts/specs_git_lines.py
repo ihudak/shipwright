@@ -757,6 +757,25 @@ PH_T = {
     "hand.more": "…and <n> more",
     # §4.1's Stacked on another phase's branch clause, which the outcome line appends (handoff act's clauses).
     "hand.stacked": "; cut from <HEAD's branch>, whose unmerged commits this pull request carries — <it changed <path>, which this run builds on | git refused the switch to <default-ref>: <git's first line> | the test of what it changed could not run (<why>)>",
+    # handoff act past the move (§2.3-§2.5): §4.1's rows it prints -- Gate failed, its reason one of §2.3's two; Nothing
+    # to commit, its two alternations picked by what became of the branch the run cut and where §2.3's two tests place
+    # the deliverable; Commit failed; Push failed and Push refused for access (§2.5's script form); No remote and
+    # Origin unreachable -- the committed paths beneath each that committed, two spaces in; and the clauses §4.1
+    # appends, each opening "; ", before the line's closing period, in *Where the appended clauses go*'s order.
+    "hand.gate.failed": "Phase handoff: NOT handed off — <reason>",
+    "hand.stage.not-run": "the staging could not run (<the first line of its stderr>)",
+    "hand.stage.refused": "git would not stage the deliverable (<git's first line>)",
+    "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",
+    "hand.commit.failed": "Phase handoff: NOT handed off — the commit failed (<the first line of git's error or the hook's output>). The deliverable is staged on <branch>, not committed. Nothing was pushed, and no pull request was opened.",
+    "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. Once the cause is fixed, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).",
+    "hand.push.refused": "Phase handoff: committed <sha7> on <branch> — push REFUSED: this identity may not push to origin (<git's first error line>). The phase is NOT handed off; <sha7> stays on local <branch>. Once you have push access, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>.",
+    "hand.remote.none": "Phase handoff: committed <sha7> on <branch> — this specs repo has no origin remote, so nothing was pushed and no PR was opened. The phase is NOT handed off.",
+    "hand.remote.unreachable": "Phase handoff: committed <sha7> on <branch> — origin could not be fetched at this run's start, and did not answer before this offer, so nothing was pushed and no PR was opened. The phase is NOT handed off; <sha7> stays on local <branch>. Once origin can be reached, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>.",
+    "hand.substituted": "; branch name <intended> was taken, used <actual>",
+    "hand.unfetched": "; <branch> was reused on a merge test against origin/<default> as last fetched, and may already be merged on origin — check its pull request< before you push it | >",
+    "hand.ignored": "; an ignore rule (<rule>) hides <path> here, so <this run staged it with git add -f | git would not stage it with git add -f (<git's first line>), and this run put nothing on <branch> for it>",
+    "hand.unaccounted": "; <path> was declared but staged by nothing — this run put nothing on <branch> for it",
+    "hand.unreadable": "; a status record could not be read as a path (<record>) — nothing was staged for it",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
