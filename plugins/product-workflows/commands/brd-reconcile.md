@@ -399,6 +399,8 @@ Anything else in that difference — an edit by hand, another session's write, w
      of the record must be able to tell the two apart, because only one of them was assembled under
      `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`'s rules.
 
+   **The known set of packages, noted before the ordinary gate's first call.** Where `--sent` was not given, list the dated prompts the folder holds — each `customer-review-prompt-<YYYYMMDD>.md` in it, eight digits for the date, one per package built — before the gate below makes its first call, and note for the whole run each one's date, its path relative to `$SPECS_PATH`, and the commit its prompt can be read from again: the one `git -C "$SPECS_PATH" rev-parse --verify --quiet HEAD` prints, where HEAD holds the prompt as the folder does — `git -C "$SPECS_PATH" cat-file -e 'HEAD:./<path>' 2>/dev/null` and `git -C "$SPECS_PATH" diff --quiet HEAD -- ':(literal)./<path>'` each exiting 0, `<path>` single-quoted with each `'` in it written `'\''` — and otherwise none, as for an untracked copy, a copy changed since HEAD's, or a specs tree that is no git repository. That list is the **known set of packages**, which *Ingest the review* resolves the package the review answers against: a switch this run makes later — a row C repair at a gate of this phase, or the review's handoff (*Canonicalise the returned review*, step 5), which can reuse a branch lacking a prompt the folder holds now — changes what the folder holds, and never that set. A `--sent` run notes none, since it resolves no package (step 8).
+
    **The ordinary gate, where `--sent` was not given.** This command **consumes** `$SPECS_PATH` deliverables it did not
    write, so per `workflows-core:phase-handoff` §5 rule 2 it executes
    `require-on-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff require-on-main")`, §3) here, before anything else reads a file — save the read that tells which package to gate, of the review's section-1 `Package reviewed:` line, below. Execute it against the
@@ -1240,33 +1242,16 @@ Dispatch `customer-review-reader` **once**, at `detection_model`:
 **Resolve the self-review of the package this review answers, before the dispatch.** An `[SR#n]` is
 scoped to one dated self-review, and every package numbers its findings from `[SR#1]` again
 (`/product-workflows:brd-package`), so the same id names a different finding in each: the reader
-may be handed only the file of the package the review answers, and never another. The known set
-is the dated `customer-review-prompt-<YYYYMMDD>.md` files in the folder, one per package built, and
-the package is resolved against it, reading section 1 as this command reads it for the review's date
-(the *Canonicalise the returned review* phase, step 1), in this order:
+may be handed only the file of the package the review answers, and never another. The known set is the one Phase 0 step 6 noted before its ordinary gate's first call — the **known set of packages**, one dated prompt per package built — and never the dated prompts the folder holds now: a switch the run has made since, the *Canonicalise the returned review* phase's handoff among them, can have taken a prompt out of the folder, and a package resolved against what that switch left could be another package. A package of the known set is **on file** where this run can still read its prompt: where the folder holds it — `test -e "$SPECS_PATH"/'<path>'` exiting 0 — there; where the folder no longer does, at the commit Phase 0 noted for it, where that commit holds it — `git -C "$SPECS_PATH" cat-file -e '<commit>:./<path>' 2>/dev/null` exiting 0 — every read this phase makes of that prompt then being of `git -C "$SPECS_PATH" show '<commit>:./<path>'`'s standard output, read-only; and otherwise — no commit noted for it, or one that does not hold it — nowhere, so it is not on file. `<path>` is the prompt's path the known set noted, single-quoted with each `'` in it written `'\''`, and `<commit>` the commit it noted. The package is resolved against the known set, reading section 1 as this command reads it for the review's date (the *Canonicalise the returned review* phase, step 1), in this order:
 
-1. **The `Package reviewed: <BRD-KEY> <YYYYMMDD>` line** `/product-workflows:brd-package` prints
-   into the prompt and the review's section 1 repeats (`customer-review-schema.md` §4), where
-   section 1 carries it, its key is this BRD's, and its date names exactly one prompt on file.
-2. **Otherwise a date section 1 names among the documents it lists as available** — the prompt's or
-   the bundle's — where exactly one such date names exactly one prompt on file.
-3. **Otherwise the only package on file**, where there is one.
-4. **Otherwise ask the operator** — section 1 names no package, names a date that matches no prompt
-   on file, or names dates that match two — with the dated prompts printed above the prompt, most
-   recent first, and the date or dates section 1 named, if any, beside them. Two or three prompts
-   on file: every one, then the decline —
+1. **The `Package reviewed: <BRD-KEY> <YYYYMMDD>` line** `/product-workflows:brd-package` prints into the prompt and the review's section 1 repeats (`customer-review-schema.md` §4), where section 1 carries it, its key is this BRD's, and its date names exactly one package of the known set — that package where it is on file, and step 4 where it is not, no step between resolving another.
+2. **Otherwise a date section 1 names among the documents it lists as available** — the prompt's or the bundle's — where exactly one such date names exactly one package of the known set — that package where it is on file, and step 4 where it is not.
+3. **Otherwise the known set's only package**, where it holds one and that one is on file.
+4. **Otherwise ask the operator** — section 1 names no package, names a date that matches no package of the known set, names dates that match two, or names a package that is not on file, or the known set's only package is not on file — with the packages on file printed above the question, most recent first, the date or dates section 1 named, if any, beside them, and, beneath them, each package of the known set that is not on file, saying that this run found its prompt in the folder before the review's handoff and can read it nowhere now, so it is not offered. One to three packages on file: every one, then the decline —
    `choices: ["<BRD-KEY> package <YYYYMMDD-1>", "<BRD-KEY> package <YYYYMMDD-2>", "Cannot tell — leave it undetermined"]`,
-   with a third package before the decline where there is one. Four or more: the three most recent
-   and the overflow option, the full list staying in the prose above it and the packages the array
-   leaves out named in the overflow option's `description`, most recent first, after
-   `Not shown as an option:`, as `workflows-core:epic-picker`'s *The cap* sets out —
+   with a third package before the decline where there is one, and the second left out where only one is on file. Four or more: the three most recent and the overflow option, the full list staying in the prose above it and the packages the array leaves out named in the overflow option's `description`, most recent first, after `Not shown as an option:`, as `workflows-core:epic-picker`'s *The cap* sets out —
    `choices: ["<BRD-KEY> package <YYYYMMDD-1>", "<BRD-KEY> package <YYYYMMDD-2>", "<BRD-KEY> package <YYYYMMDD-3>", "Another package (you'll be prompted for its date)"]`,
-   where declining is a free-text answer. No option is marked `(Recommended)`, and the question's
-   own text says so: which package the customer answered is theirs to know, and the run has nothing
-   to rank by. *Another package* asks for
-   its date in plain text; that answer, and a free-text one, is
-   resolved only against the dated prompts on file, never parsed into a date that names none; one
-   that names no package on file, or declines, leaves the package undetermined.
+   where declining is a free-text answer. No option is marked `(Recommended)`, and the question's own text says so: which package the customer answered is theirs to know, and the run has nothing to rank by. *Another package* asks for its date in plain text; that answer, and a free-text one, is resolved only against the packages on file, never parsed into a date that names none; one that names no package on file, or declines, leaves the package undetermined. **Where no package is on file** — the known set holds none, or none it holds can be read now — nothing is asked: the package stays undetermined, and the run says so, naming each package of the known set whose prompt it can read nowhere now.
 
 **Gate the resolved package where the *Resolve inputs and gate the sent package* phase did not.** Where the package resolved above is not the one whose prompt that phase's `require-on-main` passed, execute `require-on-main` against the resolved package's `customer-review-prompt-<YYYYMMDD>.md` now, before the dispatch, putting no repair offer on row C there, and map its return and verify its siblings as that phase does — on a run that adopts a pass, after testing the prompt for that pass's own writes as that phase does, a prompt the test takes counting as one that passed (*The passes a re-run adopts*) — save that a stopping row or row F stops as *A stop in this phase* (below) says, never with that phase's stops. **Where the package stays undetermined and that phase's gate passed only on an older prompt** — the most recent having stopped — nothing shows the review does not answer the most recent package, whose prompt that phase's gate would not let the run read: execute `require-on-main` against the most recent prompt again, putting no repair offer on row C there, and map its return by `stopped` first — `pass`, `pass_amending` or `unmanaged`: the gate now lets the run read that prompt, so go on as *Where nothing determines it* says; a stopping row or row F: stop as *A stop in this phase* says. Not on a `--sent` run, which gates no package.
 
@@ -1278,7 +1263,7 @@ the package is resolved against it, reading section 1 as this command reads it f
 
 **Where the review's handoff took a file of that package out of the folder** — HEAD no longer stands on `<prior>`, the branch the *Canonicalise the returned review* phase noted HEAD stood on before that handoff, and `<prior>` holds committed a file of the package that the folder does not hold, `git -C "$SPECS_PATH" cat-file -e '<prior>:./<path>' 2>/dev/null` exiting 0 and `test -e "$SPECS_PATH"/'<path>'` exiting non-zero, `<path>` its path relative to `$SPECS_PATH` — neither the row-F message's uncommitted form (above), whose `add` would name a file the folder does not hold, nor the *Resolve inputs and gate the sent package* phase's split, which reads a folder holding no prompt as no package ever built, is printed: the stop is that message's committed form, with the changes above, as it reads with HEAD on `<prior>`: its `<branch>` is `<prior>`; its commands open with `git -C "<SPECS_PATH>" switch <prior>`, on a line of its own, which puts the package back in its folder, the session files lifted before it where the run carries `session_branch`, as row D's commands lift them before their switch; and each read that form makes of HEAD is made of `<prior>`, and each of a working copy is made of the copy that switch would leave — a file `<prior>` holds as `<prior>` holds it, and one it lacks as the folder holds it now. **Where the folder no longer holds that prompt otherwise** — which the *Resolve inputs and gate the sent package* phase found there, so the package was built — the stop carries a stopping row's four parts, what was found reading `BRD_RECONCILE_PACKAGE_GATE_STOPPED: <BRD-KEY>'s package <YYYYMMDD> could not be read as <default> holds it, so this run cannot read the review against it: its prompt, which this run found in <BRD-dir>, is in that folder no longer, and this run cannot tell where it is now.` and what to do naming no command: `Put that prompt back in <BRD-dir>, from wherever it is now, then re-run /product-workflows:brd-reconcile <BRD-KEY>.`
 
-**Where nothing determines it** — the operator could not tell — `self_review` is omitted, so every
+**Where nothing determines it** — the operator could not tell, or no package was on file to ask about — `self_review` is omitted, so every
 `[SR#n]` answer in the review comes back `unmatched`, and each is listed under *what still needs a
 human* as an answer to a finding of an undetermined package, never matched against another
 package's file; the *Confirm every candidate* phase's re-point refuses an `[SR#n]` on this run for
@@ -1291,7 +1276,7 @@ record's last line.** A `/product-workflows:brd-interview` run between that pack
 may have written a later `- **Proposed answer:**` or `- **Proposal withdrawn:**` line beneath a
 question the package carried, in its round record alone (`decision-register-format.md` §9), so the
 record's last such line need not be what the customer saw. From the resolved package's
-`customer-review-prompt-<YYYYMMDD>.md`, take each question its part 7 puts with a proposed answer:
+`customer-review-prompt-<YYYYMMDD>.md` — as the folder holds it, or, where the folder no longer does, as the commit the known set of packages noted for it holds it (*Resolve the self-review of the package this review answers*, above) — take each question its part 7 puts with a proposed answer:
 a `### 7.2` table row's question `<round>/<position>`, proposed answer (a `\|` in a cell read as
 `|`) and the decision its *Why* cell names first, a bare id or `<BRD-KEY> [VD#n]`; and a
 `### 7.1` question's proposed answer. Match each to its line in the round record its
@@ -4161,9 +4146,9 @@ changed, why, which ids, and what still needs a human:
   assembled under `${CLAUDE_PLUGIN_ROOT}/references/bundle-packaging.md`'s rules — a later reader
     weighing what a quotation was checkable against needs to know which of the two they are holding.
   Name the package the review answers by its date, how it was determined — the `Package reviewed`
-  line, a date section 1 named, the only package on file, or the operator's pick — and the
+  line, a date section 1 named, the known set's only package, or the operator's pick — and the
   `self-review-<YYYYMMDD>.md` its `[SR#n]` ids were resolved against, or say that it could not be
-  determined and why — a later pass resolves
+  determined and why, and, either way, each package of the known set whose prompt *Ingest the review* could read nowhere, where there was one — a later pass resolves
   an `[SR#n]` through this line and no other (*Confirm every candidate*). **In contract mode** say instead, plainly, that no package was reconciled: the answers were quoted from contract documents the customer issued or signed, recorded on the operator's confirmation (`${CLAUDE_PLUGIN_ROOT}/references/decision-register-format.md` §10), and name each document with its version or date — so a later reader can tell this pass from one over a returned review.
 - **The review** — in contract mode, **the contract-answer record** in its place: its path; each entry's question, document, version or date, place and whether its passage was checked against a file; every answer the walk dropped, with its question; on a `@<record>` run, every entry skipped as already reconciled or as already recorded, with the `[CD#n]` that records it, and every entry left — the operator's *Leave it*, or a test of §10's that now fails, with that test; and every contract-answer record no pass names that this run left unfrozen (*Contract mode*, *A record no pass names*). Otherwise the canonicalised copy by path, the original path it arrived on, the mode the
   reader worked in and what decided it, the verdict, the readiness statement **quoted verbatim** (it

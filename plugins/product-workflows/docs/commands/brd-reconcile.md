@@ -452,9 +452,8 @@ was offered or what it settles.
 matchable rather than merely asserted: `interview/customer-questions.md`, `decisions.md`, and the
 `self-review-<date>.md` of the package the review answers — named by the `Package reviewed` line
 the prompt prints and the review's section 1 repeats, else by a date section 1 names that matches
-exactly one package, else the only package on file, else the operator's pick from the dated
-prompts on file. Every package numbers its escalated findings from `[SR#1]` again, so no other
-package's file is ever handed over: where the operator cannot tell either, no self-review is
+exactly one package, else the one package, where the run found only one, else the operator's pick. The packages are those whose dated prompts the run found in the slice's folder before it gated the package, never what the folder holds after a later switch of the checkout — the review's own handoff can reuse a branch that lacks a newer prompt — and a prompt such a switch took out of the folder is read, without writing anything, from the commit the run found it at. A package whose prompt the run can read nowhere any more — one that was not committed as the folder held it, and has since gone from the folder — is never resolved to, even where the review names it: the operator is asked instead, and that package is named above the question and not offered. Every package numbers its escalated findings from `[SR#1]` again, so no other
+package's file is ever handed over: where the operator cannot tell either, or no package can be read to ask about, no self-review is
 passed, and every `[SR#n]` answer comes back `unmatched` and goes to a human. A
 reader given only the first two returns every escalated
 finding's answer as `unmatched` — an answer the customer gave, reported as matching nothing, which is
