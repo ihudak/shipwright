@@ -2350,5 +2350,21 @@
     "old": "    if keys:",
     "new": "    if False:",
     "fails": "bc_reuse_own_suffix:"
+  },
+  {
+    "id": "hprep_hprep_flags_not_a_repo",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not repo and not flagged:  # PH §4.3: no repository to probe, and no flag to name",
+    "new": "    if not repo:",
+    "fails": "hprep_flags_not_a_repo:"
+  },
+  {
+    "id": "hprep_hprep_recorded_branch",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=recorded, remote=remote,",
+    "new": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=None, remote=remote,",
+    "fails": "hprep_recorded_branch:"
   }
 ]

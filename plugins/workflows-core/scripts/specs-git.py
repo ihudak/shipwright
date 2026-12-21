@@ -35,8 +35,8 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                [--no-fetch] [--misrooted-stdin]
   specs-git.py --specs "<value>" handoff prepare --command /<name> [--started <stamp>]
                --class gated-stopping|gated-fallback|advisory|unread --prefix <pfx>
-               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--later] [--not-offered=<reason>]
-               [--misrooted-stdin] [--ended <stamp>]...
+               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--recorded-branch <b>] [--later]
+               [--not-offered=<reason>] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
                --option 1|2|3
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
@@ -99,7 +99,7 @@ not-found stop looks on the refs first*: where the folder of --key is on the ref
 at origin after a capped fetch of it, the local default branch, or another branch -- read by resolve-key's filter on
 each ref's tree, and the one line a not-found stop prints. handoff prepare is phase-handoff §4.3's consent step for
 the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, §2.2's branch read
-without a move, the question before a move under another open run, then the consent array of --class, in an ask it
+without a move (the --recorded-branch an earlier session settled tested first), the question before a move under another open run, then the consent array of --class, in an ask it
 asks no one, and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not
 offered line alone. handoff answer records the option the user picked in that entry. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
@@ -3718,8 +3718,9 @@ def open_runs_of(state, session, head, top, now, own=None):
 
 def end_protection(state, session, command, found, stamps):
     """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended)
-    -- a first start's, a start --rerun's before a move, a require-on-main --repair call's before row C's repair, or a
-    branch-check --switch call's before its switch (specs_git_handoff.others_open): for each (path, record) of <found>
+    -- a first start's, a start --rerun's before a move, a require-on-main --repair call's before row C's repair, a
+    branch-check --switch call's before its switch, or a handoff prepare call's before its consent array
+    (specs_git_handoff.others_open): for each (path, record) of <found>
     whose started <stamps> names, the run's protection ended, nothing deleted -- a record of this command at
     <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
     record there, and a re-run's, a repair's or a switch's answer parks it alike; any other record, parked or not,
@@ -3743,7 +3744,7 @@ def ask_runs(lines, head, found):
     """§3.5's question's runs, for the open runs <found> ((path, record), oldest first) on HEAD's branch <head>: (each
     run's command, started, key set and <head>; <runs>, each rendered by ask.run and joined by "; ") -- the start's
     question's (_ask_start), and the moving question's, a re-run's before a move, row C's repair's before its switch,
-    or branch-check's before its switch (specs_git_handoff.others_open)."""
+    branch-check's before its switch, or a handoff consent step's before its array (specs_git_handoff.others_open)."""
     runs = [{"command": rec.get("command"), "started": rec.get("started"),
              "keys": [k for k in rec.get("keys") or [] if k], "branch": head} for _, rec in found]
     shown = "; ".join(lines.fill("ask.run", {"<command>": r["command"], "<started>": r["started"],
@@ -6403,7 +6404,8 @@ def handoff_cli(a):
     --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not one printable
     line of at most 200 characters; for prepare, a --prefix outside specs-repo-git §2.2's eleven, a --folder= not
     given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where it is set, a
-    --keyless with a --folder= or with any --prefix but kb, and a --not-offered reason that is not one printable line;
+    --keyless with a --folder= or with any --prefix but kb, a --recorded-branch outside specs-repo-git §3.2's safe class
+    or the eleven prefixes, and a --not-offered reason that is not one printable line;
     a call with no --started where the session holds a record of --command. With no session id it does not run (exit
     2), and with no record of the run -- --started naming none in the session, or none given where the session holds
     no record of --command -- it does not run either (exit 2, R-C): the run follows the reference by hand. For answer,
@@ -6436,6 +6438,8 @@ def handoff_cli(a):
             handoff = _load_module("specs_git_handoff")
             if a.specs and handoff._bc_rel(a.specs, folder) is None:
                 raise NotRun("usage: --folder= lies outside SPECS_PATH")
+        if a.recorded_branch is not None and not branch_key(a.recorded_branch, [])["plugin_branch"]:
+            raise NotRun("usage: --recorded-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
         if a.not_offered is not None and not _one_line(a.not_offered):
             raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
                          "end")
@@ -6459,7 +6463,7 @@ def handoff_cli(a):
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
                   if line.strip()]  # redacted whole, so a credential a line break splits is stripped
     return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
-                                   a.label, a.later, a.not_offered, notice, a.ended)
+                                   a.label, a.later, a.not_offered, notice, a.ended, a.recorded_branch)
 
 
 def tail_cli(a):
@@ -6620,6 +6624,7 @@ def main():
     q.add_argument("--folder", action="append", default=[])
     q.add_argument("--keyless", choices=("harvest", "promote"))
     q.add_argument("--label")
+    q.add_argument("--recorded-branch")
     q.add_argument("--later", action="store_true")
     q.add_argument("--not-offered")
     q.add_argument("--misrooted-stdin", action="store_true")

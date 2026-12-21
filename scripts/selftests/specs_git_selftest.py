@@ -21196,6 +21196,77 @@ def selftest(groups=None):
 
         case("hprep_rules", rules)
 
+        # hprep_flags_not_a_repo (fix round 1): a run whose SPECS_PATH became unset, or a directory that is no
+        # repository, since its start -- the environment comparison flags it -- gets the flag line above the array, as
+        # PH §4.3's *Before anything else* says of any run carrying a flag; remote none, no branch read
+        def flags_not_a_repo():
+            r, env, s = hp_world("flags-norepo", GITHUB)
+            empty = os.path.join(tmp, "hp-not-a-repo")
+            os.makedirs(empty)
+            for label, specs in (("SPECS_PATH unset", ""), ("SPECS_PATH a directory that is no repository", empty)):
+                got = cli("--specs", specs, "handoff", "prepare", "--command", "/create-prd", "--started", s,
+                          "--class", "gated-stopping", "--prefix", "prd", "--folder=" + D,
+                          env=dict(env, SPECS_PATH=specs))
+                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, 1)], remote="none", branch=None)
+                say("hprep_flags_not_a_repo: %s since the run's start, which the environment comparison flags: the "
+                    "misrooted flag line above the array, remote none, no branch read" % label, (ok, why))
+
+        case("hprep_flags_not_a_repo", flags_not_a_repo)
+
+        # hprep_recorded_branch (fix round 1, R-X): --recorded-branch, the branch an earlier session of the run settled,
+        # is tested first, as act will test it (R1): recorded -3 and HEAD on -3, another run open there -- no question,
+        # though the walk alone would settle -2; recorded -3 and HEAD on main, another run open there -- the question,
+        # its wait line naming the handoff's switch to -3, its answer call carrying --recorded-branch
+        def recorded_branch():
+            def elsewhere(r, name, files):
+                """<name> cut from origin's main in another clone, <files> committed and pushed; here fetched and made
+                a local branch with no checkout, so HEAD's reflog shows no move that would end an open run's
+                protection."""
+                o = clone(r, "hp-o-" + name.replace("/", "-") + "-" + os.path.basename(r.path))
+                o.git("switch", "-q", "-c", name, "origin/main")
+                for f, body in files.items():
+                    o.write(f, body)
+                o.commit_all("%s work" % name)
+                o.git("push", "-q", "origin", name)
+                r.git("fetch", "-q", "origin")
+                r.git("branch", "-q", "--no-track", name, "origin/" + name)
+
+            def setup(r):
+                r.git("branch", "-q", OWN, "main")
+                elsewhere(r, OWN + "-2", {D + "/notes/second.md": "another run's open update\n"})
+                elsewhere(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
+
+            r, env, s = hp_world("rec-head", GITHUB, setup=setup)
+            r.git("switch", "-q", OWN + "-3")
+            seed(env, "/feedback", branch=OWN + "-3", keys=[])
+            got = prep(env, s, "--recorded-branch", OWN + "-3")
+            bare = prep(env, s)
+            ok, why = consent_ok(got, "gated-stopping", [], branch=OWN + "-3")
+            say("hprep_recorded_branch: the recorded branch is HEAD, another run open there: no question, the consent "
+                "array; without it the walk settles -2 and asks",
+                (ok and (bare.get("ask") or {}).get("kind") == "moving" and bare.get("branch") == OWN + "-2",
+                 why + repr((bare.get("branch"), (bare.get("ask") or {}).get("kind")))))
+            r, env, s = hp_world("rec-main", GITHUB, setup=setup)
+            seed(env, "/feedback", branch="main", keys=[])
+            fb = (record(env, "/feedback") or {}).get("started")
+            got = prep(env, s, "--recorded-branch", OWN + "-3")
+            ask = got.get("ask") or {}
+            wait = lines.fill("ask.wait", {"<runs>": "/feedback, started %s" % fb, "<branch>": "main",
+                                           "<the move>": THE_MOVE.replace("<branch>", OWN + "-3")})
+            words = shlex.split(((ask.get("on") or {}).get("1") or {}).get("run") or "")
+            say("hprep_recorded_branch: the recorded branch not HEAD, another run open on HEAD's: the question, its wait "
+                "line naming the handoff's switch to the recorded branch, its answer call carrying --recorded-branch",
+                (ask.get("kind") == "moving" and got.get("branch") == OWN + "-3"
+                 and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                 and "--recorded-branch" in words and words[words.index("--recorded-branch") + 1] == OWN + "-3",
+                 repr((got.get("branch"), ask))))
+            got = prep(env, s, "--recorded-branch", "not a branch")
+            say("hprep_recorded_branch: a --recorded-branch outside the safe class is a usage error",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --recorded-branch"),
+                 repr(got)))
+
+        case("hprep_recorded_branch", recorded_branch)
+
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
         anything else and a failed call counted as made, the record --started names and no other (PD5), the environment
