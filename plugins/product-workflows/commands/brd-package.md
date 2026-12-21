@@ -1937,14 +1937,13 @@ tests, so a run carrying `specs_git: blocked` or `specs_git: misrooted` fails it
 push-target probe finds an `origin` remote to push to; and the operator consents to the handoff.
 Take all three here, step 1 loading the handoff contract that states them:
 
-1. **Take the handoff's consent now.** Invoke
-   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and test §2.1's gate conditions —
-   each is a read. Then make the handoff's consent-step call — `Skill(skill: "workflows-core:specs-git", args: "handoff")`,
-   its `handoff prepare` alone, with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
+1. **Take the handoff's consent now.** Make the handoff's consent step —
+   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —
+   its `handoff prepare` call with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
    resolved, the **gated — stopping** class and `--later`, since this handoff executes two phases later and its move
    asks its own question there (§2.2's *The move asks first*) — which runs §4.3's push-target probe and returns, in its
    `ask`, the one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the
-   array. Print that line, then present the array verbatim:
+   array. Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
 
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]

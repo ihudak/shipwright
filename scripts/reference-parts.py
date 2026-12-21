@@ -164,7 +164,8 @@ point(s) of `<ref>` run(s) in a script.**` (ROUTED_LEAD), on a reference that de
 each entry point it requests, `args: "<ref> <entry>"`, to the specs-git skill, which runs it in a script: each
 such entry point is a declared one, since that skill's fallback reads its file, the count word names how many
 the paragraph routes, the paragraph carries ROUTED_SENTENCE word for word, the sentence that sends the request
-there, and the entry-point rules carry ROUTED_FALLBACK for each routed pair and for no other; the census `routed entry point(s):
+there, and the entry-point rules carry ROUTED_FALLBACK for each routed pair and for no other, and no sentence of
+theirs says, in ROUTED_READS' form, that a request naming a routed entry point reads its file; the census `routed entry point(s):
 ...` is printed, and the out-of-file check judges a routed entry point's citations as any other's, since its
 file still serves them (the specs-repo-git paragraph opens the same way, on a reference that declares no
 entry-point file, and is not read); an entry-point declaration check-parts fails stops it
@@ -440,6 +441,9 @@ ROUTED_COUNT = {"One entry point": 1, "Two entry points": 2, "Three entry points
 ROUTED_SENTENCE = ('reads no reference: invoke `Skill(skill: "%s", args: "<the entry point>")` and follow that skill'
                    % ROUTED_SKILL)
 ROUTED_FALLBACK = "The file for `{pair}` is what the `specs-git` skill's fallback reads."
+# A rule of the entry-point rules saying that a request naming an entry point reads its file: false of a routed one,
+# whose request runs the specs-git skill, so a sentence of this form naming a routed entry point fails.
+ROUTED_READS = re.compile(r"A request whose second argument names ((?:`[^`]+`(?:, | or | and )?)+) reads its file")
 
 # check-questions: the step every command that presents a choice list makes before its first question,
 # and what marks that question -- a `choices:` array, phase-handoff §4.3's consent array presented, or a
@@ -1752,6 +1756,15 @@ def cmd_check_citations(root, verbose):
                     problems.append("%s: says \"%s\", but no paragraph of the loader routes `%s` to that skill -- a "
                                     "request of it reads its file" % (ENTRY_RULES_REL, ROUTED_FALLBACK.format(pair=pair),
                                                                       pair))
+                # ... and a rule still saying a routed entry point's request reads its file (ROUTED_READS) is false
+                # beside the paragraph that routes it: the request runs that skill, which reads the file by hand alone.
+                for p in rule_paras:
+                    for listed in ROUTED_READS.findall(p):
+                        for e in re.findall(r"`([^`]+)`", listed):
+                            for pair in (x for x in routed if x.split(" ", 1)[1] == e):
+                                problems.append("%s: says a request whose second argument names `%s` reads its file, "
+                                                "but the loader routes `%s` to the specs-git skill -- a routed request "
+                                                "reads no file" % (ENTRY_RULES_REL, e, pair))
                 for n, r in entries.items():
                     for e, d in r.entries.items():
                         pair = "%s %s" % (n, e)
@@ -3046,6 +3059,28 @@ CASES = [
                                            'that skill -- a request of it reads its file'], errors=1,
              absent=['routed entry point(s)']),
     ]),
+    # Three routed entry points, as phase-handoff's paragraph routes its three: routed_green's tree with gamma's
+    # `make-it` and `look-it` declared too, each requested in a section of its own, the paragraph opening "**Three entry
+    # points of `gamma` run in a script.**" with each request, and the entry-point rules saying each file is what the
+    # specs-git skill's fallback reads and that a request naming any of the three reads no entry point's file; then,
+    # on a copy, the count word one short of what it routes.
+    ('routed_three_green', 'a loader paragraph routing three declared entry points to the specs-git skill passes', [
+        Step(['check-citations'], 0, ['routed entry point(s): gamma check-it, gamma make-it, gamma look-it',
+                                      'entry-point file gamma make-it: 1 request section(s), 1 citation(s) checked',
+                                      'entry-point file gamma look-it: 1 request section(s), 1 citation(s) checked',
+                                      'check-citations: PASS'], errors=0),
+        Step(['check-citations'], 1, [RPARA + ' opens "Two entry points" and routes 3'], errors=1, on_copy=True,
+             pre=_rewrite(SK, ('**Three entry points of `gamma` run in a script.**',
+                               '**Two entry points of `gamma` run in a script.**'))),
+    ]),
+    # routed_three_green's tree, red beside it: its entry-point rules still saying, as phase-handoff's did of
+    # handoff-to-main before the loader routed it, that a request naming `make-it` reads its file and executes the
+    # entry point from it -- false beside the paragraph that routes it, whose request runs the skill (ROUTED_READS).
+    ('routed_three_reads_file', "an entry-point rule saying a routed entry point's request reads its file fails", [
+        Step(['check-citations'], 1, [ER + ': says a request whose second argument names `make-it` reads its file, but '
+                                           'the loader routes `gamma make-it` to the specs-git skill -- a routed request '
+                                           'reads no file'], errors=1),
+    ]),
     # The held list, red beside entry_minimal's green: entry_minimal's tree, its entry-point rules naming
     # what check-it's file holds with §2 added, which the declaration does not hold, ...
     ('entry_skill_holds_extra', "an entry-point rules held list naming a section the declaration does not hold fails", [
@@ -3310,6 +3345,33 @@ CASES = [
             _order(G + '/gamma/check-it.md', ['This file is 36 lines long.'])]),
         Step(['check-citations'], 0, ['check-citations: PASS'], errors=0),
         Step(['generate'], 0, ['0 written, 0 removed'], errors=0, on_copy=True, post=[_unchanged]),
+    ]),
+    # Two skill files of one reference in one directory, as phase-handoff's `handoff.md` and `handoff-register.md`
+    # beside the specs-git skill: skillfile_green's tree with `handoff`, holding §2 and §4.0 in part by a phrase, and
+    # `handoff-register`, holding §4.0 in part by another, their lines selected by regions naming an entry and both
+    # files, both files, or one -- so each is generated apart, the entry's file and notes.md unchanged.
+    ('skillfile_handoff_pair', 'two skill files of one reference in one directory are generated apart from shared '
+                               'regions', [
+        Step(['check-parts'], 0, ['check-parts: PASS -- 1 split reference(s), 1 entry file(s), 7 generated file(s) fresh'],
+             errors=0, post=[
+            _order(SKILLS + '/demo/handoff.md',
+                   ['# Gamma steps — skill file handoff',
+                    'This file holds §2, and in part §4.0 ("never infer") of `gamma`.',
+                    '## 2. `make-it`', '### 4.0 The downstream classes', '*Never infer'],
+                   absent=['the register names each', '## 1. Hard rules', '<!-- entry']),
+            _order(SKILLS + '/demo/handoff-register.md',
+                   ['# Gamma steps — skill file handoff-register',
+                    'This file holds in part §4.0 ("register") of `gamma`.',
+                    '### 4.0 The downstream classes', 'the register names each'],
+                   absent=['*Never infer', '## 2. `make-it`', '<!-- entry'])]),
+        Step(['generate'], 0, ['0 written, 0 removed'], errors=0, on_copy=True, post=[_unchanged]),
+    ]),
+    # skillfile_handoff_pair's tree with a line written by hand into `handoff.md`: check-parts names that file stale
+    # and not its sibling, which a generate from the same regions leaves as it is.
+    ('skillfile_handoff_stale', "one of two skill files edited by hand fails check-parts, naming it alone", [
+        Step(['check-parts'], 1, [SKILLS + '/demo/handoff.md: stale -- differs from what generate builds from '
+                                  'plugins/workflows-core/references/gamma.md'], errors=1,
+             absent=['handoff-register.md: stale']),
     ]),
     ('skillfile_stale', 'a skill file edited by hand fails check-parts, naming it', [
         Step(['check-parts'], 1, [SKILLS + '/demo/notes.md: stale -- differs from what generate builds from '

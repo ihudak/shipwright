@@ -826,14 +826,16 @@ PH_T = {
     "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
     "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; <artifacts> stay written and uncommitted.",
     # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on
-    # (handoff_branches), before the row's line -- the call's whole print where its next names handoff pr.
+    # (handoff_branches), before the row's line -- the call's whole print where §2.6 would have run; and the reason its
+    # next then gives in place of the handoff pr call it names no more, the <reason> of the line the run prints for it.
+    "hand.pr.unrecorded": "this handoff's branch could not be recorded in the run's record, so handoff pr could not run",
     "hand.record.refused": "Phase handoff: this handoff's branch <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from this handoff's line.",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
     # that could not be read.
     # addressing §3's *What it reads*: opening the print where --started names no record of <command> in this session.
-    "loc.started-none": "locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.",
+    "loc.started-none": "locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag and its Environment: line; and its session-branch mode, read from the checkout instead.",
     "loc.head": "Not found here: <folder> is in this checkout's last commit, but its working tree no longer holds it as that commit does: it was removed or changed here, and that is not committed. Bring it back from that commit, then re-run; do not author <folder> again.",
     "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date (git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>, on <default>), then re-run.",
     "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run.",

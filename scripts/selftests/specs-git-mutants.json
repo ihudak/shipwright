@@ -347,8 +347,8 @@
     "id": "lines_l_ph_pins_loc_started_none",
     "group": "lines",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.\",",
-    "new": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.\",",
+    "old": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag and its Environment: line; and its session-branch mode, read from the checkout instead.\",",
+    "new": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look read none of what that record holds: the run's specs_git: misrooted flag and its Environment: line; and its session-branch mode, read from the checkout instead.\",",
     "fails": "l_ph_pins:"
   },
   {
@@ -2806,5 +2806,21 @@
     "old": "        return _hp_out(print=[lines.labelled(lines.fill(\"hand.not-offered\", {\"<reason>\": not_offered}), label)],",
     "new": "        return _hp_out(print=[lines.fill(\"hand.not-offered\", {\"<reason>\": not_offered})],",
     "fails": "hprep_not_offered_labelled:"
+  },
+  {
+    "id": "skill_k_handoff_section",
+    "group": "skill",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    q.add_argument(\"--not-offered\")",
+    "new": "    q.add_argument(\"--no-offer\")",
+    "fails": "k_handoff_section: the Handoff section names"
+  },
+  {
+    "id": "hact_hact_record_refused_next",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if getattr(ctx, \"unrecorded\", None):",
+    "new": "    if False:",
+    "fails": "hact_record_refused: its next names no handoff pr call"
   }
 ]

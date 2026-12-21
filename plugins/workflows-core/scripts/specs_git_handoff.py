@@ -2410,6 +2410,15 @@ def _hd_undecline(rec, key):
     return off
 
 
+def _hd_out(**kw):
+    """handoff answer's JSON: label; answer, the option recorded; replaced, the answer it replaced, or null; print, the
+    lines to print; declined, the paths this call recorded as declined; undeclined, the paths an earlier answer's
+    decline recorded that the declined list no longer holds."""
+    out = {"label": None, "answer": None, "replaced": None, "print": [], "declined": [], "undeclined": []}
+    out.update(kw)
+    return out
+
+
 def handoff_answer(host, root, command, started, label, option, declared=(), later=False, not_run=None):
     """phase-handoff §4.3's answer to a handoff's consent choice (*Where the script records the answer*), for the run of
     this session and <command> whose record <started> names: <option> (1, 2 or 3), the stamp of this call and the
@@ -2463,8 +2472,8 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     consent[key] = entry
     rec["handoff_consent"] = consent
     state.save(session, command, rec, at=path)
-    return {"label": label, "answer": int(option), "replaced": replaced, "print": printed, "declined": added,
-            "undeclined": undeclined}
+    return _hd_out(label=label, answer=int(option), replaced=replaced, print=printed, declined=added,
+                   undeclined=undeclined)
 
 
 # --- phase-handoff §2's handoff-to-main, as the script runs it: handoff_act -- §2.1's gate, §2.2's branch and the move
@@ -2485,8 +2494,8 @@ def _ha_out(**kw):
     pushed; paths, the paths the commit carried, in the order §2.3 staged them; nothing_at, where nothing was
     committed, where §2.3's two tests place the deliverable -- default, branch-unmerged, changed-after-cut, behind, or
     unplaced where a test could not run; unaccounted and unreadable, §2.3 step 4's; ignored, {path, rule, staged} for
-    each declared path an ignore rule hides [M7]; next, {run, timeout_ms, line}, the handoff pr call that runs §2.6
-    (_ha_pr_call), or null."""
+    each declared path an ignore rule hides [M7]; next, {run, timeout_ms, line, reason}, the handoff pr call that runs
+    §2.6 (_ha_pr_call) -- run null and reason set where the disk refused the record of the branch -- or null."""
     out = {"row": None, "print": [], "ask": None, "label": None, "branch": None, "intended": None, "how": None,
            "substituted": False, "head": None, "moved": False, "cut_at": None, "stacked": None, "clauses": [],
            "remote": None, "noted": None, "acted": False, "error": None, "committed": False, "pushed": False,
@@ -2563,11 +2572,13 @@ def _ha_record(ctx, branch, how):
 def _ha_recorded(ctx, branch, how):
     """_ha_record, and, where the disk refuses that record, hand.record.refused added to the lines the call prints
     before its row's line (ctx.notes): no later require-on-main of the run can read <branch> as the run's own, so the
-    run runs each of them by hand (phase-handoff §2.2's *Where the script runs the handoff*, §3.3 row B). The
-    reason, or None."""
+    run runs each of them by hand (phase-handoff §2.2's *Where the script runs the handoff*, §3.3 row B); and
+    ctx.unrecorded set to the reason, so a next naming handoff pr -- which reads the branch and its outcome from that
+    record, and would refuse the call -- names no call (_ha_pr_call). The reason, or None."""
     why = _ha_record(ctx, branch, how)
     if why is not None:
         ctx.notes.append(ctx.lines.fill("hand.record.refused", {"<branch>": branch, "<the reason>": why}))
+        ctx.unrecorded = why
     return why
 
 
@@ -2862,13 +2873,18 @@ def _ha_pr_call(ctx, branch, mode, line=None):
     value quoted, this call's --specs, --command, --started and --label= carried; the run adds the title and the body
     file (§2.7), which the script never writes. line: for those two cases, <line>, §2.3's Nothing to commit line with
     its clauses, which the run prints, with §2.6's could-not-be-checked clause, where that call exits other than 0 or
-    is never made (§2.6's *Where handoff pr exits other than 0*); null after a push."""
+    is never made (§2.6's *Where handoff pr exits other than 0*); null after a push. reason: null -- save where the
+    disk refused the record of <branch> (ctx.unrecorded, _ha_recorded), which handoff pr reads its branch and its
+    outcome from: there run and timeout_ms are null, the call never made, and reason is hand.pr.unrecorded, the
+    <reason> of the line the run prints for it (§2.2's *Where the disk refuses that record*)."""
+    if getattr(ctx, "unrecorded", None):
+        return {"run": None, "timeout_ms": None, "line": line, "reason": ctx.lines.PH_T["hand.pr.unrecorded"]}
     parts = ["--specs", ctx.root, "handoff", "pr", "--command", ctx.command]
     parts += ["--started", ctx.started] if ctx.started else []
     parts += ["--branch", branch, "--mode", mode]
     parts += ["--label=" + ctx.label] if ctx.label is not None else []
     return {"run": " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts]),
-            "timeout_ms": GATE_TIMEOUT_MS, "line": line}
+            "timeout_ms": GATE_TIMEOUT_MS, "line": line, "reason": None}
 
 
 def _ha_outcome(ctx, fields):
@@ -2893,7 +2909,8 @@ def _ha_finish(ctx, done, created, refused):
     path, §2.4's commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
     it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
     No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
-    pushed, which prints no row and names handoff pr --mode new in next; refused, Push refused for access; failed,
+    pushed, which prints no row and names handoff pr --mode new in next (no call where the disk refused the branch's
+    record, _ha_pr_call); refused, Push refused for access; failed,
     Push failed. Nothing to commit and nothing to re-publish: a branch the call cut is left by the switch back and
     branch -d (_ha_switch_back), then §2.3's two tests (_ha_place) on the branch the run stands on; where the branch
     was reused, origin holds it, and remote is origin, B78's two cases name handoff pr in next and print no row --

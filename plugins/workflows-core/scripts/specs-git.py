@@ -114,7 +114,7 @@ onto it -- asking first where another run of the session is open on HEAD's branc
 marking that entry acted and recording the branch in the record's handoff_branches; then §2.3's stage, §2.4's commit
 with the run's --message-file and §2.5's push, capped, or §2.3's *Nothing staged*, and §4.1's line of the row it ends
 on, save where §2.6 runs, whose call, handoff pr, it names in next, recording beside the branch what that call's line
-carries. handoff pr is phase-handoff §2.6 for that branch: B78's probe, capped, then, where none answers for it, gh auth
+carries -- or, where the disk refused that record, naming no call there, its reason the line's. handoff pr is phase-handoff §2.6 for that branch: B78's probe, capped, then, where none answers for it, gh auth
 status and gh pr create with the run's --title and --body-file, and the one line of §4.1's row it reaches, the
 clauses act recorded in it. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the

@@ -2712,7 +2712,7 @@ def selftest(groups=None):
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
-                                          "record.refused")]
+                                          "record.refused", "pr.unrecorded")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -22842,6 +22842,26 @@ exec '%s' "$@"
                 "the line saying the run's later require-on-main runs by hand is the call's print",
                 (got.get("row") == "pushed" and got.get("print") == [note] and got.get("error") == reason
                  and not branches(env) and head(r) == OWN, repr(got)))
+            # ... and (R-AH item 2) its next names no handoff pr call, which reads the branch and the outcome from the
+            # record the disk refused: run null, and the reason the run's line for a pr never made gives (PH §2.2's
+            # *Where the disk refuses that record*, §2.6's *Where handoff pr exits other than 0, or is never made*).
+            # Through pr: the call the next would have named, made all the same, is the usage error the run would
+            # have corrected and made again, against the same full disk.
+            nxt = got.get("next") or {}
+            body = os.path.join(tmp, "ha-record-refused-body.md")
+            with open(body, "w", encoding="utf-8") as fh:
+                fh.write("the body\n")
+            try:
+                with in_env(env):
+                    hmod.handoff_pr(_handoff_host(), r.path, "/create-prd", s, OWN, "new", "a title", body)
+                pr_said = "ran"
+            except NotRun as e:
+                pr_said = str(e)
+            say("hact_record_refused: its next names no handoff pr call, run null and reason PH's hand.pr.unrecorded, "
+                "since pr, made all the same, is a usage error for want of that record",
+                (nxt.get("run") is None and nxt.get("timeout_ms") is None and nxt.get("line") is None
+                 and nxt.get("reason") == PT.get("hand.pr.unrecorded", "no template hand.pr.unrecorded")
+                 and pr_said.startswith("usage: handoff pr: no handoff act call"), repr((nxt, pr_said))))
 
         case("hact_record_refused", record_refused)
 
@@ -28115,9 +28135,10 @@ exit 3
         started_with = {q for q in ("--rerun", "--resume") if not start_usage(q, "--started", stamp)}
 
         def without_gates(text):
-            """<text> without its `## Gates` section, whose options and fields k_gate_sections holds to the gates'
-            parsers: the checks of the start's and the end's read the rest."""
-            return "\n## ".join(p for p in text.split("\n## ") if p.split("\n", 1)[0] != "Gates")
+            """<text> without its `## Gates` and `## Handoff` sections, whose options and fields k_gate_sections and
+            k_handoff_section hold to the gates' and the handoff's parsers: the checks of the start's and the end's
+            read the rest."""
+            return "\n## ".join(p for p in text.split("\n## ") if p.split("\n", 1)[0] not in ("Gates", "Handoff"))
 
         def skill_problems(text):
             text = without_gates(text)
@@ -28753,13 +28774,107 @@ exit 3
             check(skill.count(old_) == 1 and any(want in p for p in got),
                   "k_gate_pre_start: a pre-start call off its rule fails (%s: %r)" % (label, got))
 
+        # k_handoff_section (2b's Task 8): the skill's `## Handoff` section has one `### `handoff <sub>`` subsection for
+        # each of the handoff's four subcommands, as `## Gates` has one for each gate; each names every option its
+        # parser takes and passes in its bullets none it lacks; prepare's, answer's and act's call is made once with
+        # --specs "${SPECS_PATH-}", the top-level help giving the handoff SPECS_PATH as set, and pr's is act's next.run
+        # with its title and body file added, never a call of its own; no subsection's JSON paragraph reads a field its
+        # subcommand does not return, nor the section a next field act's next lacks; the section names no option of no
+        # parser; the skill's opening line names `handoff`; *Where python3 cannot run the script* gives it an outcome of
+        # its own; and the line the run prints for an act stopped past its acted mark is PH §2.2's, word for word
+        HANDOFF_SUBS = ("prepare", "answer", "act", "pr")
+        hand_opts = {s: accepted("handoff", s)[2] - {"--help"} for s in HANDOFF_SUBS}
+        hd_out = getattr(handoff_mod, "_hd_out", None)
+        hand_keys = {"prepare": set(handoff_mod._hp_out()), "answer": set(hd_out()) if hd_out else set(),
+                     "act": set(handoff_mod._ha_out()), "pr": set(handoff_mod._hr_out())}
+        stub = types.SimpleNamespace(root="/s", command="/k-hand", started=None, label=None, unrecorded=None,
+                                     host=types.SimpleNamespace(script="specs-git.py"), lines=_load_module("specs_git_lines"))
+        act_next = set(handoff_mod._ha_pr_call(stub, "prd/A-1-x", "new"))
+        HAND_VALUES = {"consent", "moving", "null", "true", "false", "pushed", "nothing"}
+        PART_WAY = "handoff act stopped part-way (<the first line of its stderr>) — what it did stands as it left it"
+        ph_hand = read("references", "phase-handoff.md")
+
+        def handoff_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            hand = sections.get("Handoff")
+            if hand is None:
+                return ["the skill has no ## Handoff section"]
+            problems = []
+            opening = (text.split("\n# ", 1)[-1].split("\n\n", 2)[1] if "\n# " in text else "").split(". ", 1)[0]
+            if "`handoff`" not in opening:
+                problems.append("the skill's opening line names no `handoff`")
+            for o in sorted(set(option.findall(hand)) - top - set().union(*hand_opts.values())):
+                problems.append("%s, in Handoff, is no option of specs-git.py or of a handoff parser" % o)
+            subs_ = {s.split("\n", 1)[0].strip().strip("`"): s for s in hand.split("\n### ")[1:]}
+            for s in HANDOFF_SUBS:
+                sub = subs_.get("handoff " + s)
+                if sub is None:
+                    problems.append("Handoff has no ### `handoff %s` subsection" % s)
+                    continue
+                for o in sorted(hand_opts[s] - set(option.findall(sub))):
+                    problems.append("Handoff's %s names no %s, an option of its parser" % (s, o))
+                passed = set()
+                for line in re.findall(r"^- (.*)$", sub, re.M):
+                    passed |= set(option.findall(line.split(" — ", 1)[0]))
+                for o in sorted(passed - hand_opts[s] - top):
+                    problems.append("Handoff's %s passes %s, which its parser lacks" % (s, o))
+                calls = re.findall(r'specs-git\.py" --specs ("[^"]*") handoff %s ' % s, sub)
+                if s == "pr":
+                    if re.search(r'specs-git\.py"[^`\n]* handoff pr\b', sub) or "`next.run`" not in sub:
+                        problems.append("Handoff's pr makes a call of its own, not act's `next.run`")
+                elif calls != ['"${SPECS_PATH-}"']:
+                    problems.append("Handoff's %s makes its call with --specs %s, not once with \"${SPECS_PATH-}\""
+                                    % (s, calls))
+                fields = re.search(r"Its JSON(.*?)(?:\n\n|\Z)", sub, re.S)
+                if fields is None:
+                    problems.append("Handoff's %s says nothing of its JSON" % s)
+                else:
+                    named = set(re.findall(r"`([a-z_]+)`", fields.group(1)))
+                    for f in sorted(named - hand_keys[s] - ASK_KEYS - HAND_VALUES):
+                        problems.append("Handoff's %s reads %s, which its JSON does not hold" % (s, f))
+            for f in sorted(set(re.findall(r"`next\.([a-z_]+)`", hand)) - act_next):
+                problems.append("Handoff reads next.%s, which act's next does not hold" % f)
+            if not any("`handoff`" in b for b in re.findall(r"^- \*\*(.*?)\*\*", sections.get(PY_SECTION, ""), re.M)):
+                problems.append("*%s* gives `handoff` no outcome of its own" % PY_SECTION)
+            if " ".join(PART_WAY.split()) not in " ".join(hand.split()) or PART_WAY not in ph_hand:
+                problems.append("Handoff's line for an act stopped part-way is not PH §2.2's, word for word")
+            return problems
+
+        got = handoff_problems(skill)
+        check(all(hand_opts[s] for s in HANDOFF_SUBS) and all(hand_keys[s] for s in HANDOFF_SUBS)
+              and {"run", "timeout_ms", "line", "reason"} <= act_next and "handoff" in as_set and got == [],
+              "k_handoff_section: the Handoff section names each handoff subcommand and every option of its parser, "
+              "and none they lack (%r, %r)" % (sorted(act_next), got))
+        hsec = {s.split("\n", 1)[0]: s for s in skill.split("\n## ")}.get("Handoff", "")
+        for label, text, want in (
+                ("no pr subsection", skill.replace("\n### `handoff pr`", "\n### `handoff open`"),
+                 "no ### `handoff pr` subsection"),
+                ("an option dropped", skill.replace(hsec, hsec.replace("- `--not-offered='", "- `not-offered='")),
+                 "prepare names no --not-offered"),
+                ("a retired option", skill.replace(hsec, hsec.replace("- `--class <class>`", "- `--class <class>`, `--own-branch <b>`")),
+                 "prepare passes --own-branch, which its parser lacks"),
+                ("pr's own call", skill.replace(hsec, hsec.replace("`next.run`", "`run`")), "pr makes a call of its own"),
+                ("act's --specs", skill.replace(hsec, hsec.replace('--specs "${SPECS_PATH-}" handoff act', '--specs "$SPECS_PATH" handoff act')),
+                 "act makes its call with --specs"),
+                ("a field act lacks", skill.replace(hsec, hsec.replace("`nothing_at`", "`nothing_where`")),
+                 "act reads nothing_where"),
+                ("a next field", skill.replace(hsec, hsec.replace("`next.reason`", "`next.why`")), "reads next.why"),
+                ("the opening line", skill.replace("; or `handoff`", "; or `hand-off`", 1), "opening line names no `handoff`"),
+                ("its python3 outcome", skill.replace("- **A `handoff` call**", "- **A handoff call**"),
+                 "gives `handoff` no outcome"),
+                ("the part-way line", skill.replace(hsec, hsec.replace("what it did stands as it left it", "nothing stands")),
+                 "stopped part-way is not PH")):
+            got = handoff_problems(text)
+            check(text != skill and any(want in p for p in got),
+                  "k_handoff_section: a Handoff section off the handoff's parsers fails (%s: %r)" % (label, got))
+
         # k_started_null (Task 1D's re-review, the controller's item 4): a start JSON whose started is null -- a start
         # that could not save the run's record -- holds no stamp: *The call*'s --started bullet says so, sends the end and
         # the gates by hand and makes no declined call, which with no --started would write into <command>.json, another
         # run's record perhaps; and *Where the script cannot start* still sends that run's end and gates by hand, so the
         # two agree
         NULL_STARTED = "Where your last `start` JSON holds `started` null"
-        NULL_NO_CALL = "make no end, `declined`, `require-on-main` or `branch-check` call"
+        NULL_NO_CALL = "make no end, `declined`, `require-on-main`, `branch-check` or `handoff` call"
         NULL_FALLBACK = "Where a `start` JSON has `error` set and `started` null"
 
         def null_problems(text):
