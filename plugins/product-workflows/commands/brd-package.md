@@ -1935,7 +1935,7 @@ way, all of them held before anything is committed: the specs repository passes 
 `handoff-to-main` opens with, before it commits anything — every condition that gate lists, its run-wide `specs_git` flags as well as its repository
 tests, so a run carrying `specs_git: blocked` or `specs_git: misrooted` fails it here; the handoff's
 push-target probe finds an `origin` remote to push to; and the operator consents to the handoff.
-Take all three here, step 1 loading the handoff contract that states them:
+Take all three here, in step 1 — the handoff's consent step, which the `specs-git` skill runs, and the gate's tests beside it:
 
 1. **Take the handoff's consent now.** Make the handoff's consent step —
    `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —

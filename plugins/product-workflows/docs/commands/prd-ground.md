@@ -192,7 +192,7 @@ per repository — or, where a repository has more than 30 claims to answer, one
   on the idea route — a document there added, changed or removed since that branch was cut, session
   files aside, the run stops, naming the paths and what to run: merge the default branch in, where
   this run builds on that branch — its own branch (`brd/` on the BRD route, `prd/` on the idea
-  route), or an earlier phase's open branch it stacks on — or switch to the default branch, where
+  route), or an earlier phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch to the default branch, where
   it does not. Where the branch this run's handoff would reuse is open and has changed something
   under that folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted.
 - **`$REPOS_PATH`** — required, on either route, unless `--repos-path` names it; resolved as one

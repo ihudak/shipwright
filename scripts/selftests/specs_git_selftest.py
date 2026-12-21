@@ -28813,7 +28813,8 @@ exit 3
                    "it, unless in this conversation word for word")
         ACT_WAIT = "your end prints the handoff's line, §4.1's *Stopped before the handoff ran*"
         CANNOT_PR = "correct it and make it again, save a `handoff pr` call's, which *Handoff* scopes"
-        PH_PR = "the run corrects one over `--title` or `--body-file`, the two values it adds to the call `next` names"
+        PH_PR = ("A usage error over `--title` or `--body-file`, the two values the run adds to the call `next` names, the run "
+                 "corrects, and makes the call again; every other usage error ends the handoff on the line")
         bad_title = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",
                         "--title", " a title", "--body-file", os.path.join(tmp, "no-body.md"))
         bad_body = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",

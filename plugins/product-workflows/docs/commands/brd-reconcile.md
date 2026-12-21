@@ -183,7 +183,7 @@ terminal phase for session lessons-learned — replaced by `defect-reporter` und
   folder — a document there, a sibling slice's included, added, changed or removed since that
   branch was cut, session files aside — the run stops, naming the paths and what to run: merge the
   default branch in, where this run builds on that branch — its own `brd/` branch, or an earlier
-  phase's open branch it stacks on — or switch to the default branch, where it does not. Where the
+  phase's open branch it stacks on, with a deepening of the clone first where a shallow clone holds no commit the two share, and the switch to the default branch in its place where a complete clone holds none, since git will not merge them — or switch to the default branch, where it does not. Where the
   `brd/` branch the review's handoff would reuse is open and has changed something under that
   folder, it asks first whether to switch to that branch and continue there, or stop until its pull request, opened first where it has none, is merged, or closed and the branch deleted. A dependent BRD under another `BRD-` folder
   is checked too, but only before the run writes into it, and what that check finds never stops the
