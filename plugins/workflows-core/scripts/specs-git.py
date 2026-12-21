@@ -112,7 +112,9 @@ onto it -- asking first where another run of the session is open on HEAD's branc
 marking that entry acted and recording the branch in the record's handoff_branches; then §2.3's stage, §2.4's commit
 with the run's --message-file and §2.5's push, capped, or §2.3's *Nothing staged*, and §4.1's line of the row it ends
 on, save where §2.6 runs, whose call, handoff pr, it names in next, recording beside the branch what that call's line
-carries. The sibling modules (state,
+carries. handoff pr is phase-handoff §2.6 for that branch: B78's probe, capped, then, where none answers for it, gh auth
+status and gh pr create with the run's --title and --body-file, and the one line of §4.1's row it reaches, the
+clauses act recorded in it. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
 primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
 start --rerun reaches a move of the checkout.
@@ -6440,35 +6442,39 @@ def locate_cli(a):
                                                      not a.no_fetch, a.started, notice)
 
 
-def _one_line(value):
-    """Whether <value>, a label or a reason a handoff call takes, is one printable line: not empty, at most 200
-    characters, and holding no character that keeps a path from being addressing §3's printable value."""
+def _one_line(value, limit=200):
+    """Whether <value>, a label, a reason or a title a handoff call takes, is one printable line: not empty, at most
+    <limit> characters (no limit where None), no space at either end, and holding no character that keeps a path from
+    being addressing §3's printable value."""
     lines = _load_module("specs_git_lines")
-    return bool(value) and len(value) <= 200 and value.strip() == value and not any(lines._unprintable(c)
-                                                                                     for c in value)
+    return (bool(value) and (limit is None or len(value) <= limit) and value.strip() == value
+            and not any(lines._unprintable(c) for c in value))
 
 
 def handoff_cli(a):
     """The handoff subcommand (phase-handoff §4.3, §2): its flags checked, then specs_git_handoff.handoff_prepare,
-    handoff_answer or handoff_act, whose JSON it returns. Before anything is read, each is a usage error: no prepare,
-    answer or act; a --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not
+    handoff_answer, handoff_act or handoff_pr, whose JSON it returns. Before anything is read, each is a usage error: no
+    prepare, answer, act or pr; a --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not
     one printable line of at most 200 characters; for prepare and act, a --prefix outside specs-repo-git §2.2's eleven,
     a --folder= not given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where
     it is set, a --keyless with a --folder= or with any --prefix but kb, and a --recorded-branch outside specs-repo-git
     §3.2's safe class or the eleven prefixes; for prepare, a --not-offered reason that is not one printable line; for
     act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier session recorded
     only where the caller found the effect guarding the handoff started), no declared path (--path= or a --paths-from
-    entry), and a --message-file that names no file; and a call with no --started where the session holds a record of
-    --command. A --paths-from or --inputs-from file that cannot be read stops it too (exit 2), before anything else is
+    entry), and a --message-file that names no file; for pr, an empty --specs (git -C "" would read the working
+    directory's repository), a --branch outside §3.2's safe class or the eleven prefixes, a --title that is not one
+    printable line, and a --body-file that names no file; and a call with no --started where the session holds a
+    record of --command. A --paths-from or --inputs-from file that cannot be read stops it too (exit 2), before anything else is
     read. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
     session, or none given where the session holds no record of --command -- it does not run either (exit 2, R-C): the
     run follows the reference by hand. For answer, the label no prepare call recorded is a usage error too
-    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7).
-    --misrooted-stdin (prepare, act): the notice that set misrooted outside the script, read from stdin and redacted
+    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7); for pr, a
+    --branch or --mode the record's entry for the label does not name (handoff_pr, phase-handoff §2.6).
+    --misrooted-stdin (prepare, act, pr): the notice that set misrooted outside the script, read from stdin and redacted
     whole, as end reads it. A usage error never echoes a label, a reason or a path the caller composed."""
     state = _load_module("specs_git_state")
-    if a.handoff_cmd not in ("prepare", "answer", "act"):
-        raise NotRun("usage: handoff takes prepare, answer or act")
+    if a.handoff_cmd not in ("prepare", "answer", "act", "pr"):
+        raise NotRun("usage: handoff takes prepare, answer, act or pr")
     if not state.COMMAND_RE.fullmatch(a.command):
         raise NotRun("usage: --command is /<name>, got %s" % a.command)
     for stamp in ([a.started] if a.started is not None else []) + list(getattr(a, "ended", []) or []):
@@ -6510,6 +6516,16 @@ def handoff_cli(a):
                 raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
                              "entry (workflows-core:phase-handoff §2.9)")
             inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
+    if a.handoff_cmd == "pr":
+        if not a.specs:
+            raise NotRun("usage: handoff pr needs --specs, the repository handoff act ran in")
+        if not branch_key(a.branch, [])["plugin_branch"]:
+            raise NotRun("usage: --branch takes a plugin branch inside specs-repo-git §3.2's safe class")
+        if not _one_line(a.title, None):
+            raise NotRun("usage: --title takes one printable line, no space at either end")
+        if not os.path.isfile(a.body_file):
+            raise NotRun("usage: --body-file names no file: handoff pr takes the file the run wrote the pull "
+                         "request's body into (workflows-core:phase-handoff §2.7)")
     try:
         session = state.session_id()
     except state.NoSession:
@@ -6529,6 +6545,9 @@ def handoff_cli(a):
     if a.misrooted_stdin:
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
                   if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    if a.handoff_cmd == "pr":
+        return handoff.handoff_pr(_handoff_host(), a.specs, a.command, a.started, a.branch, a.mode, a.title,
+                                  os.path.abspath(a.body_file), a.label, notice)
     if a.handoff_cmd == "act":
         given = {"path": list(a.path), "paths_from": [os.path.abspath(f) for f in a.paths_from],
                  "inputs_from": os.path.abspath(a.inputs_from) if a.inputs_from else None,
@@ -6723,6 +6742,15 @@ def main():
     q.add_argument("--message-file", required=True)
     q.add_argument("--misrooted-stdin", action="store_true")
     q.add_argument("--ended", action="append", default=[])
+    q = hsub.add_parser("pr")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--branch", required=True)
+    q.add_argument("--mode", required=True, choices=("new", "earlier", "reused"))
+    q.add_argument("--title", required=True)
+    q.add_argument("--body-file", required=True)
+    q.add_argument("--label")
+    q.add_argument("--misrooted-stdin", action="store_true")
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)

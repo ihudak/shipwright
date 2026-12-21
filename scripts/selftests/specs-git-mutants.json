@@ -2478,5 +2478,45 @@
     "old": "                continue  # this path read as no copy: <default-ref> holds no blob there, or its read failed",
     "new": "                return []  # this path read as no copy: <default-ref> holds no blob there, or its read failed",
     "fails": "bc_switch_refused_copy_beside_new:"
+  },
+  {
+    "id": "hpr_hpr_nopr_closed_same_head",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            tip = sb.rev(root, \"refs/remotes/origin/\" + branch)",
+    "new": "            tip = sb.rev(root, \"refs/heads/\" + branch)",
+    "fails": "hpr_nopr_closed_same_head:"
+  },
+  {
+    "id": "hpr_hpr_no_slug",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not forge.get(\"owner_repo\"):",
+    "new": "    if forge.get(\"owner_repo\") is False:",
+    "fails": "hpr_no_slug:"
+  },
+  {
+    "id": "hpr_hpr_nopr_probe_fails",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _hr_out(row=\"nothing\", print=notes + [_ha_with(recorded, [clause])])",
+    "new": "        return _hr_out(row=\"nothing\", print=notes + [_ha_with(recorded, [clause])] + not_opened(reason)[\"print\"][-5:])",
+    "fails": "hpr_nopr_probe_fails:"
+  },
+  {
+    "id": "hact_hact_stage_refused_after_cut",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        out = ([] if removed else list(subst)) + ([] if row in (\"nothing\", \"gate-failed\") else stacked + copies)",
+    "new": "        out = ([] if removed else list(subst)) + ([] if row == \"nothing\" else stacked + copies)",
+    "fails": "hact_stage_refused_after_cut:"
+  },
+  {
+    "id": "hact_hact_push_signal",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return (\"pushed\", None) if landed and landed == ours else (\"failed\", _ha_first(str(e)) or \"git push\")",
+    "new": "            raise",
+    "fails": "hact_push_signal:"
   }
 ]

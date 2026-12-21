@@ -15,7 +15,7 @@ where T holds none, save one whose count its source writes as a bare N, which fi
 Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
 workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.), or one
 the scripted handoff prints or presents (hand.: §4.3's lines and arrays, consent_choices, §2.1's and §2.2's Gate
-failed lines, and §4.1's rows and clauses) -- save
+failed lines, §4.1's rows, clauses and <downstream-clause>s, §2.6's clauses and reasons, and §4.2's text) -- save
 the loc. lines locate prints, workflows-core:addressing §3's; ph_pins() finds each one in its reference, and fill()
 takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside the single quotes of a command
 such a line prints, in B78's form.
@@ -764,7 +764,7 @@ PH_T = {
     # appends, each opening "; ", before the line's closing period, in *Where the appended clauses go*'s order.
     "hand.gate.failed": "Phase handoff: NOT handed off — <reason>",
     "hand.stage.not-run": "the staging could not run (<the first line of its stderr>)",
-    "hand.stage.refused": "git would not stage the deliverable (<git's first line>)",
+    "hand.stage.refused": "git would not stage the deliverable on <branch> (<git's first line>)",
     "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",
     "hand.commit.failed": "Phase handoff: NOT handed off — the commit failed (<the first line of git's error or the hook's output>). The deliverable is staged on <branch>, not committed. Nothing was pushed, and no pull request was opened.",
     "hand.push.failed": "Phase handoff: committed <sha7> on <branch> — push FAILED (<reason>). The phase is NOT handed off; <sha7> stays on local <branch>. Once the cause is fixed, run git -C \"<SPECS_PATH>\" push -u origin <branch>, then open its pull request into <default>; a later handoff of <branch> re-publishes it too (§2.3).",
@@ -776,6 +776,31 @@ PH_T = {
     "hand.ignored": "; an ignore rule (<rule>) hides <path> here, so <this run staged it with git add -f | git would not stage it with git add -f (<git's first line>), and this run put nothing on <branch> for it>",
     "hand.unaccounted": "; <path> was declared but staged by nothing — this run put nothing on <branch> for it",
     "hand.unreadable": "; a status record could not be read as a path (<record>) — nothing was staged for it",
+    # handoff pr (specs_git_handoff.handoff_pr, §2.6's *Where the script runs §2.6*): §4.1's three pull-request rows,
+    # the clauses act recorded before the line's closing period and §2.6's after them; §2.6's three appends; the
+    # <reason>s the call gives; the <downstream-clause>, by the class the consent step recorded (§4.1); and §4.2's
+    # text, its lines in order, each printed after the PR not opened line and the paths beneath it.
+    "hand.pr.opened": "Phase handoff: <branch> pushed — PR #<n> open (<url>). <downstream-clause>",
+    "hand.pr.existed": "Phase handoff: <branch> pushed to existing PR #<n> (<url>). <downstream-clause>",
+    "hand.pr.not-opened": "Phase handoff: <branch> pushed — PR NOT opened (<reason>). Open it manually. <downstream-clause>",
+    "hand.pr.not-opened.no-default": "Phase handoff: <branch> pushed — PR NOT opened (<reason>); origin held no <default> when this run probed it. Where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin <default> — and, where origin made <branch> its default, as GitHub does with the first branch pushed to an empty repository, make <default> its default — then open the pull request from <branch> into <default>. <downstream-clause>",
+    "hand.pr.closed": "; its pull request #<n> is <merged | closed — no re-run opens another for this commit: reopen it, or open one from <branch> into <default>>",
+    "hand.pr.other-head": "; pull request #<n>, opened for another commit of <branch>, is <closed | merged>",
+    "hand.pr.unchecked": "; whether <branch> has a pull request could not be checked (<reason>) — where it has none, open one from <branch> into <default>",
+    "hand.pr.no-target": "no gh target for origin",
+    "hand.pr.capped": "gh did not finish within 30 s",
+    "hand.pr.unread": "gh's answer could not be read",
+    "hand.pr.no-url": "gh pr create printed no pull request URL",
+    "hand.pr.misrooted": "specs_git: misrooted (<that notice's first line>)",
+    "hand.downstream.gated": "The next phase runs once it is merged.",
+    "hand.downstream.gated.not-opened": "The next phase will stop until it is merged.",
+    "hand.downstream.advisory": "No command waits on this; what reads it reads it as advice.",
+    "hand.downstream.unread": "Nothing downstream reads it, so no command waits on this.",
+    "hand.nogh.lead": "The branch is pushed but no pull request was opened (<reason>).",
+    "hand.nogh.no-default": "Origin held no <default> when this run probed it: where it still holds none, run git -C \"<SPECS_PATH>\" push -u origin <default> first.",
+    "hand.nogh.open": "Open one from <branch> into <default> in the web UI, using this title:",
+    "hand.nogh.title": "  <title>",
+    "hand.nogh.body": "The body is at <body-path>.",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs

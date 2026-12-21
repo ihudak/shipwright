@@ -14,7 +14,8 @@ which move nothing; and handoff_act, §2's handoff-to-main on that answer -- §2
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
-next where §2.6 runs. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
+next where §2.6 runs; and handoff_pr, §2.6's pull request for the branch act left -- B78's probe, the open, and §4.1's
+line of the row it reaches. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
 where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
 copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
 specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
@@ -2396,8 +2397,8 @@ def _ha_out(**kw):
     pushed; paths, the paths the commit carried, in the order §2.3 staged them; nothing_at, where nothing was
     committed, where §2.3's two tests place the deliverable -- default, branch-unmerged, changed-after-cut, behind, or
     unplaced where a test could not run; unaccounted and unreadable, §2.3 step 4's; ignored, {path, rule, staged} for
-    each declared path an ignore rule hides [M7]; next, {run, timeout_ms}, the handoff pr call that runs §2.6, or
-    null."""
+    each declared path an ignore rule hides [M7]; next, {run, timeout_ms, line}, the handoff pr call that runs §2.6
+    (_ha_pr_call), or null."""
     out = {"row": None, "print": [], "ask": None, "label": None, "branch": None, "intended": None, "how": None,
            "substituted": False, "head": None, "moved": False, "cut_at": None, "stacked": None, "clauses": [],
            "remote": None, "noted": None, "acted": False, "error": None, "committed": False, "pushed": False,
@@ -2629,10 +2630,19 @@ def _ha_push(ctx, branch):
     (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
     -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing is fetched,
-    pulled, merged or pushed again (PH §1 rule 4)."""
+    pulled, merged or pushed again (PH §1 rule 4). A signal that ends the push (git_bounded raising, the harness
+    stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
+    commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>") -- so the call goes
+    on to its JSON past its first write (§2.5's *Where the script runs the push*)."""
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):
-        p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
+        try:
+            p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
+        except host.not_run as e:
+            with _no_lazy_fetch():
+                landed = sb.rev(ctx.root, "refs/remotes/origin/" + branch)
+                ours = sb.rev(ctx.root, "refs/heads/" + branch)
+            return ("pushed", None) if landed and landed == ours else ("failed", _ha_first(str(e)) or "git push")
     if p.returncode == 0:
         return "pushed", None
     if p.returncode == 124:
@@ -2715,17 +2725,19 @@ def _ha_republish(ctx, name, remote):
     return found
 
 
-def _ha_pr_call(ctx, branch, mode):
+def _ha_pr_call(ctx, branch, mode, line=None):
     """next: the handoff pr call that runs §2.6 for <branch> in <mode> -- new after a push, earlier and reused for
     §2.6's *An earlier session's push* and *A reused branch with no pull request* -- as one line of shell words, every
     value quoted, this call's --specs, --command, --started and --label= carried; the run adds the title and the body
-    file (§2.7), which the script never writes."""
+    file (§2.7), which the script never writes. line: for those two cases, <line>, §2.3's Nothing to commit line with
+    its clauses, which the run prints, with §2.6's could-not-be-checked clause, where that call exits other than 0 or
+    is never made (§2.6's *Where handoff pr exits other than 0*); null after a push."""
     parts = ["--specs", ctx.root, "handoff", "pr", "--command", ctx.command]
     parts += ["--started", ctx.started] if ctx.started else []
     parts += ["--branch", branch, "--mode", mode]
     parts += ["--label=" + ctx.label] if ctx.label is not None else []
     return {"run": " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts]),
-            "timeout_ms": GATE_TIMEOUT_MS}
+            "timeout_ms": GATE_TIMEOUT_MS, "line": line}
 
 
 def _ha_outcome(ctx, fields):
@@ -2744,8 +2756,8 @@ def _ha_finish(ctx, done, created, refused):
     the script runs the handoff*), <done> the JSON so far, <created> whether the call cut that branch, <refused>
     whether git refused its cut at <default-ref>. §2.3's stage (host.handoff_stage, the declared paths, an ignored
     one staged with add -f [M7], _ha_hidden), with GIT_NO_LAZY_FETCH as the call found it -- where it cannot run, or
-    git refuses its update-index, Gate failed (hand.gate.failed, hand.stage.not-run or hand.stage.refused), the
-    branch left as it stands; then, where the cut was refused, the Untracked default copy clauses, the copies read now
+    git refuses its update-index, Gate failed (hand.gate.failed, hand.stage.not-run or hand.stage.refused, which
+    names the branch), the branch left as it stands, *Nothing staged* never run; then, where the cut was refused, the Untracked default copy clauses, the copies read now
     (_default_copies at <default-ref>), so a deliverable §2.3 staged is tracked and never named. Where it staged a
     path, §2.4's commit (host.handoff_commit, the run's message file): where it cannot run, or git or a hook refuses
     it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
@@ -2757,10 +2769,11 @@ def _ha_finish(ctx, done, created, refused):
     earlier where the caller found the effect started, else reused where the deliverable sits on the branch unmerged
     -- otherwise hand.nothing is the line. Each row's line carries §4.1's clauses before its closing period, in *Where
     the appended clauses go*'s order: Branch name substituted (never where the branch was removed), Stacked and
-    Untracked default copy (never on Nothing to commit), Reused unfetched (its before-you-push form on Origin
+    Untracked default copy (never on Nothing to commit or Gate failed, which open no pull request), Reused unfetched (its before-you-push form on Origin
     unreachable), Ignored declaration, Declaration unaccounted for and Record unreadable, each path escaped (§2.3);
     the paths the commit carried beneath it. The outcome -- row, sha, paths, clauses, and, for B78's two cases, the
-    Nothing to commit line -- is recorded beside the branch (_ha_outcome), for handoff pr."""
+    Nothing to commit line, which next carries as line too -- is recorded beside the branch (_ha_outcome), for
+    handoff pr."""
     host, sb, lines, root = ctx.host, ctx.sb, ctx.lines, ctx.root
     name, head, how = done["branch"], done["head"], done["how"]
     remote = done.get("remote") or (ctx.rec or {}).get("remote") or "origin"
@@ -2779,8 +2792,8 @@ def _ha_finish(ctx, done, created, refused):
     err = st.get("ignored_error")
     hidden = [dict(e, staged=err is None) for e in st.get("ignored") or []]
 
-    def clauses_for(row, branch, removed=False):
-        out = ([] if removed else list(subst)) + ([] if row == "nothing" else stacked + copies)
+    def clauses_for(row, branch, removed=False):  # Stacked and the copies on a row that can lead to a pull request
+        out = ([] if removed else list(subst)) + ([] if row in ("nothing", "gate-failed") else stacked + copies)
         if unfetched:
             out.append(lines.fill("hand.unfetched", {"<branch>": name, "<default>": ctx.default, lines.placeholder(
                 "hand.unfetched", "< before"): 0 if row == "unreachable" else 1}))
@@ -2805,12 +2818,12 @@ def _ha_finish(ctx, done, created, refused):
         return _ha_out(**out)
 
     def gate(tid, slot, text):
-        reason = lines.fill(tid, {slot: text})
+        reason = lines.fill(tid, {slot: text, "<branch>": name})
         return end("gate-failed", lines.fill("hand.gate.failed", {"<reason>": reason}), clauses_for("gate-failed", name))
 
     if why is not None:  # §2.3: the staging could not run
         return gate("hand.stage.not-run", "<the first line of its stderr>", why)
-    if st.get("error"):  # git refused step 3's update-index: nothing staged
+    if st.get("error"):  # git refused step 3's update-index: nothing staged, and *Nothing staged* never runs
         return gate("hand.stage.refused", "<git's first line>", st["error"])
 
     def publish(sha, paths, committed):
@@ -2866,8 +2879,9 @@ def _ha_finish(ctx, done, created, refused):
     if how == "reuse" and remote == "origin" and sb.rev(root, "refs/remotes/origin/" + name):
         mode = "earlier" if ctx.effect_started else "reused" if place == "branch-unmerged" else None
         if mode is not None:  # §2.6's B78 cases: handoff pr prints the row
-            return end("nothing", None, clauses, record_line=_ha_with(line, clauses), nothing_at=place,
-                       next=_ha_pr_call(ctx, name, mode))
+            recorded = _ha_with(line, clauses)
+            return end("nothing", None, clauses, record_line=recorded, nothing_at=place,
+                       next=_ha_pr_call(ctx, name, mode, recorded))
     return end("nothing", line, clauses, nothing_at=place)
 
 
@@ -2899,7 +2913,9 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     -- the record's handoff_branches gains it (_ha_record), and the call goes on past the move (_ha_finish): §2.3's
     stage, §2.4's commit and §2.5's push, or §2.3's *Nothing staged*, the row's line, and handoff pr in next where §2.6
     runs. Returns _ha_out's fields; error where the record could not be saved, the call going on. Past its first write
-    -- an ended protection, the acted mark -- it exits 0, save where a signal ends it."""
+    -- an ended protection, the acted mark -- it exits 0, a signal during §2.5's push among its outcomes (_ha_push),
+    save where a failure it did not foresee, or a signal outside its push, ends it (§2.2: the run's Gate failed line
+    then says it stopped part-way)."""
     lines, state, sb = host.lines, host.state, host.sb
     session = state.session_id()
     rec = state.find(session, command, started)[1] or {}
@@ -2991,3 +3007,203 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     done.update(moved=True, stacked=stacked if how != "reuse" else None, clauses=clauses)
     done["error"] = _ha_record(ctx, name, how) or done["error"]
     return _ha_finish(ctx, done, how != "reuse", first is not None)
+
+
+# --- phase-handoff §2.6's pull request, as the script runs it: handoff_pr (*Where the script runs §2.6*) ------------
+
+_PR_STATES = ("OPEN", "CLOSED", "MERGED")
+# §4.1's <downstream-clause>, by the class the consent step recorded: the two gated arrays share one clause.
+_DOWNSTREAM = {"gated-stopping": "gated", "gated-fallback": "gated", "advisory": "advisory", "unread": "unread"}
+
+
+def _hr_out(**kw):
+    """handoff pr's JSON: row -- pr-opened, pr-existed or pr-not-opened, §4.1's row it reached, or nothing where its
+    line is the Nothing to commit line handoff act recorded (§2.6's two cases); pr and url, the pull request the line
+    names, else null; print, the lines to print."""
+    out = {"row": None, "pr": None, "url": None, "print": []}
+    out.update(kw)
+    return out
+
+
+def _hr_printable(lines, text):
+    """<text>, a line gh printed, with each character that keeps it from being a printable value written as its \\u
+    escape, as shown_path writes one, so it cannot break the line it is quoted in."""
+    return lines.AsIs("".join("\\u%04x" % ord(c) if lines._unprintable(c) else c for c in text))
+
+
+def _hr_gh(ctx, *args):
+    """One gh call, capped at GH_CAP with GH_PROMPT_DISABLED=1: (its CompletedProcess, None) where it exits 0; else
+    (None, the reason) -- hand.pr.capped where the cap ended it; its first error line, read through redact_text (the
+    stderr's first line, else the stdout's; bounded.py's where no gh is installed); hand.pr.unread where it printed
+    nothing."""
+    host, lines = ctx.host, ctx.lines
+    r = host.run_capped(GH_CAP, ["gh"] + list(args), {"GH_PROMPT_DISABLED": "1"})
+    if r.returncode == 0:
+        return r, None
+    if r.returncode == 124:
+        return None, lines.PH_T["hand.pr.capped"]
+    said = (_ha_first(host.redact_text((r.stderr or b"").decode("utf-8", "replace")))
+            or _ha_first(host.redact_text((r.stdout or b"").decode("utf-8", "replace"))))
+    return None, (_hr_printable(lines, said) if said else lines.PH_T["hand.pr.unread"])
+
+
+def _hr_valid(p):
+    """Whether <p> is one pull request as the probe asks gh for it: number an int, state OPEN, CLOSED or MERGED, url
+    and headRefOid strings."""
+    return (isinstance(p, dict) and isinstance(p.get("number"), int) and not isinstance(p.get("number"), bool)
+            and p.get("state") in _PR_STATES and isinstance(p.get("url"), str)
+            and isinstance(p.get("headRefOid"), str))
+
+
+def _hr_probe(ctx, slug, branch):
+    """§2.6's probe, B78's, unchanged: gh pr list -R <slug> --head <branch> --state all --json
+    number,state,url,headRefOid. (the pull requests it lists, None), or (None, the reason) where it cannot answer --
+    the call failed (_hr_gh), or printed no list of pull requests (hand.pr.unread)."""
+    r, why = _hr_gh(ctx, "pr", "list", "-R", slug, "--head", branch, "--state", "all", "--json",
+                    "number,state,url,headRefOid")
+    if r is None:
+        return None, why
+    try:
+        got = json.loads(r.stdout.decode("utf-8"))
+    except ValueError:
+        got = None
+    if not isinstance(got, list) or not all(_hr_valid(p) for p in got):
+        return None, ctx.lines.PH_T["hand.pr.unread"]
+    return got, None
+
+
+def _hr_create(ctx, forge, branch):
+    """§2.6's open: gh auth status, then gh pr create -R <forge's owner_repo> --base <default> --head <branch> --title
+    <the run's title> --body-file <the run's file>, each in an argument list, the body never read. (number, url, None),
+    the pull request the last line it prints names -- only where that line is https://<host>/<owner>/<repo>/pull/<n>
+    for <forge>'s host and slug, compared without regard to case -- or (None, None, the reason): a call failed
+    (_hr_gh), or it printed no such line (hand.pr.no-url)."""
+    r, why = _hr_gh(ctx, "auth", "status")
+    if r is None:
+        return None, None, why
+    r, why = _hr_gh(ctx, "pr", "create", "-R", forge["owner_repo"], "--base", ctx.default, "--head", branch,
+                    "--title", ctx.title, "--body-file", ctx.body_file)
+    if r is None:
+        return None, None, why
+    said = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]
+    m = re.fullmatch(r"https?://([^/\s]+)/([^/\s]+/[^/\s]+)/pull/([0-9]+)", said[-1]) if said else None
+    if m is None or m.group(1).lower() != (forge.get("host") or "").lower() \
+            or m.group(2).lower() != (forge.get("slug") or "").lower():
+        return None, None, ctx.lines.PH_T["hand.pr.no-url"]
+    return int(m.group(3)), said[-1], None
+
+
+def handoff_pr(host, root, command, started, branch, mode, title, body_file, label=None, misrooted_notice=None):
+    """phase-handoff §2.6 as the script runs it (*Where the script runs §2.6*), for the run of this session and
+    <command> whose record <started> names, in the repository at <root> where handoff act ran: <branch> the branch the
+    record's handoff_branches entry for <label> holds, and <mode> one the row act recorded there names -- new beside
+    pushed, earlier and reused beside a recorded Nothing to commit line -- else NotRun (a usage error), as for an entry
+    or a consent class the record lacks; nothing is read before. Under misrooted (_misrooted: the record,
+    <misrooted_notice>, or the environment comparison) no gh is called: the notice, then the line of a probe that cannot
+    answer, its reason hand.pr.misrooted. Otherwise owner-repo's slug test (host.owner_repo_of) -- none, no gh called,
+    the probe cannot answer, hand.pr.no-target -- then B78's probe (_hr_probe), in every mode: one open -- new and
+    earlier, PR already existed; reused, act's line unchanged; none open, in earlier and reused, one whose headRefOid is
+    refs/remotes/origin/<branch>'s commit, closed or merged, left as it is, act's line with hand.pr.closed appended,
+    and each listed with another head named (hand.pr.other-head) -- after it, or after the row the open reaches where
+    none has that head; otherwise the open (_hr_create), <title> and <body_file> handed to gh as they stand: Committed,
+    pushed, PR opened, or PR not opened. The probe that cannot answer: in new and earlier, PR not opened; in reused,
+    act's line with hand.pr.unchecked and no §4.2 text. Every row's line carries act's recorded clauses before its
+    closing period, §2.6's appends after them, and its <downstream-clause> from the consent step's class (_DOWNSTREAM;
+    gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
+    no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). It moves
+    and commits nothing and writes nothing in the record; its one write is gh pr create's. Returns _hr_out's fields."""
+    lines, state, sb = host.lines, host.state, host.sb
+    session = state.session_id()
+    rec = state.find(session, command, started)[1] or {}
+    key = label or ""
+    entry = next((e for e in rec.get("handoff_branches") or [] if isinstance(e, dict) and e.get("label") == key), None)
+    consent = (rec.get("handoff_consent") or {}).get(key)
+    if entry is None or not isinstance(consent, dict):
+        raise host.not_run("usage: handoff pr: no handoff act call of this run stands on a branch for that --label; "
+                           "run the next handoff act returned (workflows-core:phase-handoff §2.6)")
+    if entry.get("branch") != branch:
+        raise host.not_run("usage: handoff pr: --branch is not the branch handoff act recorded for that --label; run "
+                           "the next handoff act returned (workflows-core:phase-handoff §2.6)")
+    if (entry.get("row") != ("pushed" if mode == "new" else "nothing")
+            or (mode != "new" and not isinstance(entry.get("line"), str))):
+        raise host.not_run("usage: handoff pr: --mode %s does not name the row handoff act recorded for that --label; "
+                           "run the next handoff act returned (workflows-core:phase-handoff §2.6)" % mode)
+    cls = _DOWNSTREAM.get(consent.get("class"))
+    if cls is None:
+        raise host.not_run("usage: handoff pr: the consent step recorded no class for that --label "
+                           "(workflows-core:phase-handoff §4.3)")
+    d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
+         else host.resolve_default(root, False))
+    ctx = types.SimpleNamespace(host=host, sb=sb, lines=lines, root=root, default=d["default"], ref=d["default_ref"],
+                                values={"<default>": d["default"], "<default-ref>": d["default_ref"]},
+                                read_only=False, title=title, body_file=body_file)
+    noted = consent.get("noted") == "no-default"
+    clauses = [c for c in entry.get("clauses") or [] if isinstance(c, str)]
+    paths = [p for p in entry.get("paths") or [] if isinstance(p, str)] if mode == "new" else []
+    recorded = entry.get("line")
+    v = {"<branch>": branch, "<default>": ctx.default}
+    notes = []
+
+    def downstream(not_opened=False):
+        return lines.PH_T["hand.downstream." + cls + (".not-opened" if not_opened and cls == "gated" else "")]
+
+    def row(tid, extra, more=(), not_opened=False):
+        text = _render(ctx, tid, dict(v, **dict(extra, **{"<downstream-clause>": downstream(not_opened)})))
+        return _ha_with(text, clauses + list(more))
+
+    def not_opened(reason, more=()):  # §4.1's PR not opened, the paths beneath it, then §4.2's text
+        form = ".no-default" if noted else ""
+        line = row("hand.pr.not-opened" + form, {"<reason>": reason}, more, True)
+        text = [lines.fill("hand.nogh.lead", {"<reason>": reason})]
+        text += [_render(ctx, "hand.nogh.no-default", v)] if noted else []
+        text += [lines.fill("hand.nogh.open", v), lines.fill("hand.nogh.title", {"<title>": lines.AsIs(title)}),
+                 lines.fill("hand.nogh.body", {"<body-path>": lines.AsIs(lines.shown_path(body_file))}),
+                 downstream(True)]
+        return _hr_out(row="pr-not-opened", print=notes + [line] + _ha_beneath(lines, paths) + text)
+
+    def cannot(reason):  # the probe cannot answer
+        if mode != "reused":
+            return not_opened(reason)
+        clause = lines.fill("hand.pr.unchecked", dict(v, **{"<reason>": reason}))
+        return _hr_out(row="nothing", print=notes + [_ha_with(recorded, [clause])])
+
+    misrooted = _misrooted(host, root, rec, misrooted_notice)
+    if misrooted is not None:
+        notes = list(misrooted)
+        first = next((x.strip() for x in misrooted if x.strip()), "specs_git: misrooted")
+        return cannot(lines.fill("hand.pr.misrooted", {"<that notice's first line>": first}))
+    try:
+        forge = host.owner_repo_of(root)
+    except host.not_run:
+        forge = {}
+    if not forge.get("owner_repo"):
+        return cannot(lines.PH_T["hand.pr.no-target"])
+    listed, why = _hr_probe(ctx, forge["owner_repo"], branch)
+    if listed is None:
+        return cannot(why)
+    opened = [p for p in listed if p["state"] == "OPEN"]
+    if opened:
+        n, url = opened[0]["number"], _hr_printable(lines, opened[0]["url"])
+        if mode == "reused":
+            return _hr_out(row="nothing", pr=n, url=str(url), print=[recorded])
+        return _hr_out(row="pr-existed", pr=n, url=str(url),
+                       print=[row("hand.pr.existed", {"<n>": n, "<url>": url})] + _ha_beneath(lines, paths))
+    more = []
+    if mode != "new":
+        with _no_lazy_fetch():
+            tip = sb.rev(root, "refs/remotes/origin/" + branch)
+        same = [p for p in listed if tip and p["headRefOid"] == tip]
+        more = [lines.fill("hand.pr.other-head", {"<n>": p["number"], "<branch>": branch, lines.placeholder(
+            "hand.pr.other-head", "<closed"): 0 if p["state"] == "CLOSED" else 1}) for p in listed if p not in same]
+        if same:  # this push's, closed or merged since: left as it is, named with its remedy
+            p = same[0]
+            clause = lines.fill("hand.pr.closed", dict(v, **{"<n>": p["number"], lines.placeholder(
+                "hand.pr.closed", "<merged"): 0 if p["state"] == "MERGED" else 1}))
+            return _hr_out(row="nothing", pr=p["number"], url=str(_hr_printable(lines, p["url"])),
+                           print=[_ha_with(recorded, [clause] + more)])
+    n, url, why = _hr_create(ctx, forge, branch)
+    if n is None:
+        return not_opened(why, more)
+    url = _hr_printable(lines, url)
+    return _hr_out(row="pr-opened", pr=n, url=str(url),
+                   print=[row("hand.pr.opened", {"<n>": n, "<url>": url}, more)] + _ha_beneath(lines, paths))
