@@ -2769,7 +2769,8 @@ def _ha_finish(ctx, done, created, refused):
     earlier where the caller found the effect started, else reused where the deliverable sits on the branch unmerged
     -- otherwise hand.nothing is the line. Each row's line carries §4.1's clauses before its closing period, in *Where
     the appended clauses go*'s order: Branch name substituted (never where the branch was removed), Stacked and
-    Untracked default copy (never on Nothing to commit or Gate failed, which open no pull request), Reused unfetched (its before-you-push form on Origin
+    Untracked default copy (never on Nothing to commit or Gate failed, which leave nothing this run committed or
+    staged on the branch), Reused unfetched (its before-you-push form on Origin
     unreachable), Ignored declaration, Declaration unaccounted for and Record unreadable, each path escaped (§2.3);
     the paths the commit carried beneath it. The outcome -- row, sha, paths, clauses, and, for B78's two cases, the
     Nothing to commit line, which next carries as line too -- is recorded beside the branch (_ha_outcome), for
@@ -2792,7 +2793,7 @@ def _ha_finish(ctx, done, created, refused):
     err = st.get("ignored_error")
     hidden = [dict(e, staged=err is None) for e in st.get("ignored") or []]
 
-    def clauses_for(row, branch, removed=False):  # Stacked and the copies on a row that can lead to a pull request
+    def clauses_for(row, branch, removed=False):  # Stacked and the copies where this run committed or staged
         out = ([] if removed else list(subst)) + ([] if row in ("nothing", "gate-failed") else stacked + copies)
         if unfetched:
             out.append(lines.fill("hand.unfetched", {"<branch>": name, "<default>": ctx.default, lines.placeholder(

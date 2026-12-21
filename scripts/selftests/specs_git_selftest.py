@@ -22930,6 +22930,22 @@ exit 3
 
         case("hpr_nopr_reused", nopr_reused)
 
+        # hpr_nopr_open_reused: --mode reused, one open: act's Nothing to commit line unchanged, the clause act recorded
+        # inside it, the open one named in the JSON; neither gh auth status nor gh pr create called
+        def open_reused():
+            cl = sub(span("; <path> was declared but staged by nothing"), {"<path>": D + "/notes/missing.md",
+                                                                          "<branch>": OWN})
+            r, env, s, at = pr_world("open-reused", "reused", clauses=[cl])
+            env2 = dict(env, **gh(listed=[pull(6, "OPEN", at)]))
+            got = pr(env2, s, "reused")
+            say("hpr_nopr_open_reused: --mode reused, #6 open: act's Nothing to commit line unchanged, the clause act "
+                "recorded inside it, row nothing naming #6; neither gh auth status nor gh pr create called",
+                (cl.startswith("; ") and shape(got) and got.get("row") == "nothing" and got.get("pr") == 6
+                 and got.get("print") == [with_clauses(nothing_line(OWN, 3, 1), [cl])]
+                 and logged(env2) == [probe_line()], repr(got)))
+
+        case("hpr_nopr_open_reused", open_reused)
+
         # hpr_nopr_closed_same_head, hpr_nopr_merged_same_head: none open, one whose headRefOid is origin's tip -- the
         # local branch holding a session-file commit past it -- closed or merged: left as it is, act's line with B78's
         # clause, no create

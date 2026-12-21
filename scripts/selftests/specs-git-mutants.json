@@ -2518,5 +2518,13 @@
     "old": "            return (\"pushed\", None) if landed and landed == ours else (\"failed\", _ha_first(str(e)) or \"git push\")",
     "new": "            raise",
     "fails": "hact_push_signal:"
+  },
+  {
+    "id": "hpr_hpr_nopr_open_reused",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded])",
+    "new": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})])",
+    "fails": "hpr_nopr_open_reused:"
   }
 ]
