@@ -522,7 +522,7 @@ PH_T = {
     # §3.7's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or row C's question's,
     # above its finding -- where its --started names no record of <command> in this session; never on row H, nor on the
     # --repair and --repair-declined calls.
-    "rom.started-none": "Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs and its preflight stood on, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.",
+    "rom.started-none": "Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs stood on, its preflight kept and its branch-check switched it to, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.",
     # §3.3's finding of each stopping row: what its stop names as found.
     "rom.finding.i": "HEAD is detached, or on a branch whose name no command may name, so <path> is not checked",
     "rom.finding.g": "<default-ref> does not exist here, so <path> cannot be checked against <default>",
@@ -717,6 +717,9 @@ PH_T = {
     # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
     # in the offline line's place -- where its --started names no record of <command> in this session; never where
     # §6's gate fails, nor on the --switch call.
+    # §6.2's *Switch*: after bc.switched, where the disk refuses the record of the switch (gate_switched), so no
+    # later require-on-main of the run can read <branch> as its own (§3.3 row B).
+    "bc.record.refused": "Branch check: the switch to <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from the line above.",
     "bc.started-none": "Branch check: --started <stamp> names no record of <command> in this session, so this check read none of what that record holds: the run key set, so no branch of this run's name with a numeric suffix such as -2 reads as its own, and the branch its handoff would reuse is resolved by that name alone; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; and its session-branch mode, read from the checkout instead.",
     "bc.reuse.stop": "Branch check: stopped — <branch> holds open work under <root>, which this run's handoff would switch onto: merge its pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run.",
     # §6.2's *Switch*, the --switch call: <the move> in ask.wait; its lines, and its stops' words after bc.stop's lead.
@@ -822,10 +825,15 @@ PH_T = {
     "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
     "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
     "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; <artifacts> stay written and uncommitted.",
+    # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on
+    # (handoff_branches), before the row's line -- the call's whole print where its next names handoff pr.
+    "hand.record.refused": "Phase handoff: this handoff's branch <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from this handoff's line.",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
     # that could not be read.
+    # addressing §3's *What it reads*: opening the print where --started names no record of <command> in this session.
+    "loc.started-none": "locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.",
     "loc.head": "Not found here: <folder> is in this checkout's last commit, but its working tree no longer holds it as that commit does: it was removed or changed here, and that is not committed. Bring it back from that commit, then re-run; do not author <folder> again.",
     "loc.default": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled. Bring <default> up to date (git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>, on <default>), then re-run.",
     "loc.default.switch": "Not found here: <folder> is on <default> at origin, which this checkout has not pulled, and this checkout is not on <default>. Switch to <default> and bring it up to date (<the switch>, then git -C \"<SPECS_PATH>\" pull --ff-only --no-rebase origin <default>), then re-run.",

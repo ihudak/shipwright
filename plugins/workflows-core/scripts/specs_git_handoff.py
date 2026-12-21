@@ -247,8 +247,9 @@ def _default_bytes(host, root, ref, path):
 def _owned(host, root, head, rec, prefixes, ref):
     """§3.3 row B's test of HEAD's branch <head>: its prefix one of <prefixes>, branch-key resolving it to a key of the
     record's run key set or its commit key, branch-merged not reading it merged -- where it cannot answer, unmerged,
-    as specs-repo-git §3.3 reads it -- and one of three ways the run's own: an entry of the record's handoff_branches,
-    under any label, names it, a handoff of this run having stood on it (handoff, handoff_act's _ha_record); the
+    as specs-repo-git §3.3 reads it -- and one of four ways the run's own: an entry of the record's handoff_branches,
+    under any label, names it, a handoff handoff_act ran for this run having stood on it (handoff, _ha_record); its
+    gate_switched holds it, branch-check's --switch having moved this run onto it (switched, _bc_switch); the
     record's guard null and its branch <head>, the state B3 kept it in (b3); its guard G1 and its branch <head>, G1
     having ended the preflight there (g1, [M1]). That way, or None: none where no record stands, which holds no key."""
     if head is None or host.branch_key(head, [])["prefix"] not in prefixes:
@@ -258,7 +259,8 @@ def _owned(host, root, head, rec, prefixes, ref):
     if not host.branch_key(head, keys)["key"]:
         return None
     handoffs = [e.get("branch") for e in rec.get("handoff_branches") or [] if isinstance(e, dict)]
-    way = ("handoff" if head in handoffs else "b3" if rec.get("guard") is None and rec.get("branch") == head
+    way = ("handoff" if head in handoffs else "switched" if head in (rec.get("gate_switched") or [])
+           else "b3" if rec.get("guard") is None and rec.get("branch") == head
            else "g1" if rec.get("guard") == "G1" and rec.get("branch") == head else None)
     if way is None:
         return None
@@ -360,17 +362,6 @@ def _call(host, root, command, path, prefixes, started, ended, flag):
     return " ".join(["python3", shlex.quote(host.script)] + [shlex.quote(p) for p in parts + [flag]])
 
 
-def _unrecorded(host, command, started):
-    """Whether <started>, a gate call's --started, names no record of <command> in this session (state.find): False
-    where the call gave none, or no session id is set (GATE-STARTED-NONE)."""
-    if not started:
-        return False
-    try:
-        return host.state.find(host.state.session_id(), command, started)[1] is None
-    except host.state.NoSession:
-        return False
-
-
 def _note_unrecorded(out, line):
     """phase-handoff §3.7's and §6.3's *A --started that names no record*: <line> opening the call's print -- or, where
     it returns a question, that question's print, so it is read before the answer. <out>, changed."""
@@ -403,14 +394,15 @@ def require_on_main(host, root, command, path, prefixes, started, no_repair=Fals
     repair null. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
     as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
     lazy = os.environ.get("GIT_NO_LAZY_FETCH")
+    ctx = types.SimpleNamespace(
+        host=host, sb=host.sb, lines=host.lines, root=root, command=command, path=path, prefixes=list(prefixes),
+        started=started, no_repair=no_repair or repair == "declined",
+        notice=misrooted_notice, ended=list(ended), repair=repair, lazy=lazy, switched=False, notes=[])
     with _no_lazy_fetch():
-        out = _require_on_main(types.SimpleNamespace(
-            host=host, sb=host.sb, lines=host.lines, root=root, command=command, path=path, prefixes=list(prefixes),
-            started=started, no_repair=no_repair or repair == "declined",
-            notice=misrooted_notice, ended=list(ended), repair=repair, lazy=lazy, switched=False, notes=[]))
+        out = _require_on_main(ctx)
     if repair == "declined":
         out["repair"] = "declined"
-    if repair is None and out["row"] != "H" and _unrecorded(host, command, started):
+    if repair is None and out["row"] != "H" and started and ctx.rec is None:  # the record ctx read, as branch-check's
         _note_unrecorded(out, host.lines.fill("rom.started-none", {"<stamp>": started, "<command>": command}))
     return out
 
@@ -743,24 +735,27 @@ def _session_of(ctx, tid="rom.repair.session-not-run"):
                             ctx.host.session_subject((ctx.rec or {}).get("commit_key"), ctx.command), report, created)
 
 
-def _mark(ctx, gate_repaired=None, **fields):
-    """The run's record, the one --started names, written with <fields>, and <gate_repaired> added to its gate_repaired
-    where it is not there yet; nothing where the run has none. Best effort: a record that cannot be written is left as
-    it stands, and the repair goes on."""
+def _mark(ctx, gate_repaired=None, gate_switched=None, **fields):
+    """The run's record, the one --started names, written with <fields>, <gate_repaired> added to its gate_repaired and
+    <gate_switched> to its gate_switched where each is not there yet; nothing where the run has none. Best effort: a
+    record that cannot be written is left as it stands, and the repair or the switch goes on. None, or, where the record
+    could not be read or written, the reason, as _ha_save words it."""
     state = ctx.host.state
     if not ctx.started:
-        return
+        return None
     try:
         session = state.session_id()
         at, rec = state.find(session, ctx.command, ctx.started)
         if rec is None:
-            return
-        if gate_repaired is not None and gate_repaired not in (rec.get("gate_repaired") or []):
-            rec["gate_repaired"] = list(rec.get("gate_repaired") or []) + [gate_repaired]
+            return None
+        for field, value in (("gate_repaired", gate_repaired), ("gate_switched", gate_switched)):
+            if value is not None and value not in (rec.get(field) or []):
+                rec[field] = list(rec.get(field) or []) + [value]
         rec.update(fields)
         state.save(session, ctx.command, rec, at=at)
-    except (OSError, ValueError, state.NoSession):
-        pass
+    except (OSError, ValueError, state.NoSession) as e:
+        return "the run's record could not be saved: %s" % (getattr(e, "strerror", None) or type(e).__name__)
+    return None
 
 
 def _default_copies(ctx, target=None):
@@ -1703,7 +1698,9 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
     skipping it: bc.switch.skipped. git's refusal: bc.refused, the clause naming what to commit or remove where git
     named files it would overwrite (a stderr line opening with a tab), each copy holding <default-ref>'s bytes that the
     target holds named after it (_default_copies), its rm in remedy. Where it went through from another branch:
-    bc.switched, then §6.1 on the new HEAD; a read of it that raises stops with bc.unread, never exit 2."""
+    bc.switched; the branch recorded in the run's record's gate_switched (_mark), which require-on-main's row B reads
+    as the run's own -- where the disk refuses that record, bc.record.refused after bc.switched; then §6.1 on the new
+    HEAD; a read of it that raises stops with bc.unread, never exit 2."""
     host, lines, sb, root = ctx.host, ctx.lines, ctx.sb, ctx.root
     v = {"<branch>": branch}
     rerun = _render(ctx, "rom.stop.rerun")
@@ -1744,6 +1741,9 @@ def _bc_switch(ctx, branch, target, words, cmds, lazy):
     if before != branch:
         lead.append(lines.fill("bc.switched", dict(v, **{"<root>": lines.Shown(lines.shown_path(root_))})))
         switched = branch
+        why = _mark(ctx, gate_switched=branch)  # row B's provenance: the script moved the run here (§6.2, §3.3)
+        if why is not None:
+            lead.append(lines.fill("bc.record.refused", dict(v, **{"<the reason>": why})))
     try:
         with _no_lazy_fetch():
             stops = _bc_behind(ctx)
@@ -2062,21 +2062,22 @@ def _locate(ctx, out):
 
 
 def locate(host, root, command, key, kind=None, fetch=True, started=None, misrooted_notice=None):
-    """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command>
-    on the key <key>, of the kind <kind> where the stop knows one: where the folder is, on the refs of the specs tree at
+    """workflows-core:addressing §3's *A not-found stop looks on the refs first*, for the not-found stop of <command> on
+    the key <key>, of the kind <kind> where the stop knows one: where the folder is, on the refs of the specs tree at
     <root> (SPECS_PATH as set, "" meaning unset), and the one line to print. A tree that is no git repository, or an
     unset SPECS_PATH, reads nothing and prints nothing. Otherwise <default> is fetched from origin first, capped at 60 s
     (host.resolve_default) -- not with <fetch> false, with no origin, on a read-only mount, or under misrooted from any
     source (_misrooted: the record <started> names, <misrooted_notice>, or that record's Environment: line) -- and that
-    fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate), and none ends the call: a read
-    that fails is reported in what it prints (_locate's unread refs, _loc_move's lines), and a git failure no read
-    names, past the fetch, is unread as "this clone's refs" -- so a call that has fetched never exits 2, save where a
-    signal ends it. The record <started> names, where
-    it is given and a session id is set, is the run's own: read for its misrooted flag, its Environment: line and its
-    session-branch mode, and left out of the open-run test; none is read without it. Returns {where, folder, branch,
-    pr, fetched, unread, print}: where head, default, branch or none; folder the folder relative to SPECS_PATH; branch
-    HEAD's on head, the branch's on branch; pr the pull request gh found open from it; fetched whether the fetch ran and
-    succeeded; unread the refs it could not read; print the lines to print, in order."""
+    fetch is all it writes; then every read runs with GIT_NO_LAZY_FETCH=1 (_locate), and none ends the call: a read that
+    fails is reported in what it prints (_locate's unread refs, _loc_move's lines), and a git failure no read names,
+    past the fetch, is unread as "this clone's refs" -- so a call that has fetched never exits 2, save where a signal
+    ends it. The record <started> names, where it is given and a session id is set, is the run's own: read for its
+    misrooted flag, its Environment: line and its session-branch mode, and left out of the open-run test; none is read
+    without it -- nor where it names none, the call then reading as one given none, loc.started-none opening its print
+    (addressing §3's *What it reads*). Returns {where, folder, branch, pr, fetched, unread, print}: where head, default,
+    branch or none; folder the folder relative to SPECS_PATH; branch HEAD's on head, the branch's on branch; pr the pull
+    request gh found open from it; fetched whether the fetch ran and succeeded; unread the refs it could not read; print
+    the lines to print, in order."""
     out = {"where": "none", "folder": None, "branch": None, "pr": None, "fetched": False, "unread": [], "print": []}
     g = host.gate(root, notices=False)
     if g["state"] in ("unset", "not-a-repo"):
@@ -2103,13 +2104,16 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
         values={"<default>": d["default"], "<default-ref>": d["default_ref"], "<branch>": head, "<command>": command})
     with _no_lazy_fetch():
         try:
-            return _locate(ctx, out)
+            out = _locate(ctx, out)
         except (host.not_run, OSError) as e:
             if host.signal_of(e) is not None:
                 raise
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out.update(where="none", folder=None, branch=None, pr=None)
-            return _loc_none(ctx, out, [("this clone's refs", first)])
+            out = _loc_none(ctx, out, [("this clone's refs", first)])
+    if session and started and rec is None:  # GATE-STARTED-NONE's class: read as with no record, and said
+        _note_unrecorded(out, host.lines.fill("loc.started-none", {"<stamp>": started, "<command>": command}))
+    return out
 
 
 # --- phase-handoff §2.2's branch, read without a move, and §4.3's consent step: resolve_branch, handoff_prepare and
@@ -2554,6 +2558,17 @@ def _ha_record(ctx, branch, how):
         rec["handoff_branches"] = keep + [{"label": label, "branch": branch, "how": how, "prefix": ctx.prefix,
                                            "at": time.strftime(ctx.host.state.STAMP, time.gmtime())}]
     return _ha_save(ctx, put)
+
+
+def _ha_recorded(ctx, branch, how):
+    """_ha_record, and, where the disk refuses that record, hand.record.refused added to the lines the call prints
+    before its row's line (ctx.notes): no later require-on-main of the run can read <branch> as the run's own, so the
+    run runs each of them by hand (phase-handoff §2.2's *Where the script runs the handoff*, §3.3 row B). The
+    reason, or None."""
+    why = _ha_record(ctx, branch, how)
+    if why is not None:
+        ctx.notes.append(ctx.lines.fill("hand.record.refused", {"<branch>": branch, "<the reason>": why}))
+    return why
 
 
 def _ha_first(text):
@@ -3108,7 +3123,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
         return refuse("gate-failed", [], lines.fill("hand.gate.failed", {"<reason>": lines.fill("hand.act.stopped", {
             "<the first line of its error>": _ha_error(host, lines, e.cause)})}))
     if stay:
-        error = _ha_record(ctx, name, how) or error
+        error = _ha_recorded(ctx, name, how) or error
         return _ha_finish(ctx, dict(out, acted=True, error=error), False, False)
 
     def go():
@@ -3148,7 +3163,7 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
             done["cut_at"] = "default-ref" if at else "head"
             clauses = [_ha_stacked(ctx, stacked)] if stacked else []
     done.update(moved=True, stacked=stacked if how != "reuse" else None, clauses=clauses)
-    done["error"] = _ha_record(ctx, name, how) or done["error"]
+    done["error"] = _ha_recorded(ctx, name, how) or done["error"]
     return _ha_finish(ctx, done, how != "reuse", first is not None)
 
 

@@ -2646,7 +2646,7 @@ def selftest(groups=None):
             "stop", "finding", "finding.no-base", "deepen", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
             "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
-            "switch.skipped", "session-not-run", "switched", "unread", "started-none")]
+            "switch.skipped", "session-not-run", "switched", "unread", "started-none", "record.refused")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
         # l_loc_ids, l_loc_pins: every line locate prints is a PH_T template pinned to addressing.md, not to
@@ -2656,7 +2656,7 @@ def selftest(groups=None):
                                         "default.removed", "default.found", "default.here.found",
                                         "default.removed.found", "none.found",
                                         "unread.found", "ignored.unread", "move.unread", "lift", "misrooted", "branch",
-                                        "none", "none.no-origin", "unread")]
+                                        "none", "none.no-origin", "unread", "started-none")]
         missing = [i for i in loc_ids if i not in ph_t]
         check(not missing and not [i for i in ph_t if i.startswith("loc.") and i not in loc_ids],
               "l_loc_ids: every line locate prints is a PH_T template, and no other loc. one (missing %r)" % missing)
@@ -2711,7 +2711,8 @@ def selftest(groups=None):
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
-                                          "next.gated-fallback", "next.advisory", "next.unread", "not-acted")]
+                                          "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
+                                          "record.refused")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -15643,7 +15644,7 @@ def selftest(groups=None):
         """phase-handoff §3's require-on-main as `specs-git.py require-on-main` runs it (specs_git_handoff.py): §3.3's
         twelve rows in their order, the first that holds deciding, each on a world of its own -- a bare origin and a
         clone with the PRD on main, pushed (world) -- the record the run's start would have saved seeded where a case
-        needs one; row B's three ways a branch is the run's own, G1's ending among them [M1]; row C's question and its
+        needs one; row B's four ways a branch is the run's own, G1's ending and branch-check's switch among them [M1]; row C's question and its
         two calls, built as data, which Task 8's flags run; a gated path held as data, and every command a line prints
         single-quoting it in B78's form (PASTE-QUOTING); a partial clone read with no fetch; and the CLI's session and
         --started rules. Every expected line is rendered from the pins (PH_T), a path's single-quoted form by this
@@ -15833,7 +15834,7 @@ def selftest(groups=None):
 
         case("rom_a", a)
 
-        # Row B: the three ways the branch is the run's own, and what each leaves out
+        # Row B: the ways the branch is the run's own, and what each leaves out (the switch's: rom_b_switched)
         def b():
             plain = fill("rom.pass.amending", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
             widened = fill("rom.pass.amending-g1", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
@@ -16312,6 +16313,38 @@ def selftest(groups=None):
                   "rom_started_none_note: row H, whose gate reads nothing the record holds, prints no line (%r)" % got)
 
         case("rom_started_none_note", started_none)
+
+        # rom_b_switched (Task 7's review, P3; ruling R-AF part 2): a run that starts on main, takes branch-check §6.2's
+        # switch onto its own branch -- which holds open work amending the gated path -- then gates that path: the
+        # --switch call records the branch in the run's record (gate_switched), and row B reads it as the run's own,
+        # the script having moved the run there; the same branch with no such record entry is no one's, row C
+        def switched():
+            plain = fill("rom.pass.amending", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
+            folder = posixpath.dirname(EPIC)
+            r, env = rworld("b-switched")
+            r.write(folder + "/epic.md", "---\nkind: epic\nkey: ACME-1-01\n---\n")  # the Epic, merged: its carrier
+            r.commit_all("ACME-1-01 the Epic")
+            r.git("push", "-q", "origin", "main")
+            run_branch(r, prd=EDITED)
+            r.git("switch", "-q", "main")
+            s = own_seed(env, branch="main")
+            q = cli("--specs", r.path, "branch-check", "--command", "/specify", "--started", s, "--folder=" + folder,
+                    "--prefix", "spec", env=env)
+            went = shell((((q.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env)
+            got = rom(env, "--started", s, "--prefix", "spec")
+            check((q.get("ask") or {}).get("kind") == "reuse" and went.get("switched") == SPEC
+                  and r.git("symbolic-ref", "--short", "HEAD") == SPEC
+                  and is_row(got, "B", False, "pass_amending") and got.get("print") == [plain]
+                  and got.get("branch") == SPEC,
+                  "rom_b_switched: branch-check's switch moved the run onto its own branch, which amends the path: row "
+                  "B, pass_amending, the run's own by that switch (%r, %r)" % (went.get("print"), got))
+            s2 = own_seed(env, branch="main")
+            bare = rom(env, "--started", s2, "--prefix", "spec")
+            check(bare.get("row") == "C",
+                  "rom_b_switched: the same branch, in a record no switch of the run's wrote to: no one's, row C (%r)"
+                  % bare)
+
+        case("rom_b_switched", switched)
 
     def scenarios_rom_stop(tmp):
         """phase-handoff §4.4's stops as `specs-git.py require-on-main` prints them (specs_git_handoff._stop): every
@@ -19316,6 +19349,42 @@ def selftest(groups=None):
 
         case("bc_started_none_note", started_none)
 
+        def refusing_state(when):
+            """The state module as the host hands it, its save raising ENOSPC for a record <when>(rec) holds true of."""
+            real = _handoff_host().state
+            proxy = types.SimpleNamespace(**{k: getattr(real, k) for k in dir(real) if not k.startswith("__")})
+
+            def save(session, command, rec, at=None):
+                if when(rec):
+                    raise OSError(28, "No space left on device")
+                return real.save(session, command, rec, at=at)
+            proxy.save = save
+            return proxy
+
+        # bc_switch_records, bc_switch_record_refused (Task 7's review, P3; ruling R-AF part 2): the --switch call that
+        # moved HEAD records the branch in the run's record, gate_switched, which require-on-main's row B reads as the
+        # run's own; where the disk refuses that record, bc.record.refused follows the switched line, the run's later
+        # require-on-main then running by hand
+        def switch_records():
+            r, env, s = reuse_world("switch-records")
+            got = shell(on(bc(env, "--started", s, "--prefix", "spec"), "1"), env)
+            say("bc_switch_records: the --switch call records the branch it moved the run onto as gate_switched",
+                (passed(got, [switched_line()], OWN) and (record(env, "/specify") or {}).get("gate_switched") == [OWN],
+                 repr((got, (record(env, "/specify") or {}).get("gate_switched")))))
+            r, env, s = reuse_world("switch-record-refused")
+            host = _handoff_host()
+            host.state = refusing_state(lambda rec: bool(rec.get("gate_switched")))
+            with in_env(env):
+                got = _load_module("specs_git_handoff").branch_switch(host, r.path, "/specify", [D], s, "spec", OWN)
+            note = lines.fill(PT.get("bc.record.refused", "no template bc.record.refused"), {
+                "<branch>": OWN, "<the reason>": "the run's record could not be saved: No space left on device"})
+            say("bc_switch_record_refused: the disk refuses the record of the switch: the switch stands, and the line "
+                "saying the run's later require-on-main runs by hand follows the switched line",
+                (got.get("switched") == OWN and got.get("print") == [switched_line(), note]
+                 and not (record(env, "/specify") or {}).get("gate_switched"), repr(got)))
+
+        case("bc_switch_records", switch_records)
+
         # bc_switch, bc_switch_remote_only: the question's first option, its --switch call run as given
         def switch():
             r, env, s = reuse_world("switch")
@@ -20318,6 +20387,33 @@ def selftest(groups=None):
                          ['git -C "%s" pull --ff-only --no-rebase origin main' % r.path], r.path))
 
         case("loc_default", default)
+
+        # loc_started_none_note (Task 7's review, M3): a --started that names no record of the command in this session
+        # -- the record its start saved standing under another stamp, misrooted -- reads as a call with no record does,
+        # so the record's misrooted flag goes unread and the fetch and the pull are named: loc.started-none opens its
+        # print, saying what it did not read; the record's own stamp reads the flag and prints no such line, and a call
+        # with no --started, which names no record, none either
+        def started_none():
+            gone = "2026-01-02T03:04:05Z"
+            r, env = lworld("started-none")
+            elsewhere(r, "started-none", {PRD_MD: PRD_BODY})
+            seed(env, "/create-ard", keys=["ACME-1"], specs_git="misrooted",
+                 misrooted_notice=["SPECS_PATH_INSIDE_TREE: SPECS_PATH is misplaced"])
+            s = (record(env, "/create-ard") or {}).get("started")
+            note = lines.fill(PT.get("loc.started-none", "no template loc.started-none"),
+                              {"<stamp>": gone, "<command>": "/create-ard"})
+            got = loc(env, "--key", "ACME-1", "--started", gone)
+            say("loc_started_none_note: a --started naming no record: the record's misrooted flag unread, the fetch made "
+                "and the pull named, the line naming what the look did not read opening its print",
+                is_loc(got, "default", PRD_DIR, printed=[note, ren("loc.default", V(r))]))
+            own = loc(env, "--key", "ACME-1", "--started", s)
+            plain = loc(env, "--key", "ACME-1")
+            say("loc_started_none_note: the record's own stamp reads its flag, and a call with no --started names none: "
+                "neither prints the line",
+                (own.get("_rc") == 0 and note not in (own.get("print") or []) and own.get("fetched") is False
+                 and plain.get("_rc") == 0 and note not in (plain.get("print") or []), repr((own, plain))))
+
+        case("loc_started_none_note", started_none)
 
         # loc_default_switch, loc_default_switch_make: HEAD on another branch: the switch first, then the pull -- the
         # switch as it stands, or, with no local main, the line that makes it -- and, run, they bring the folder in
@@ -22719,6 +22815,35 @@ exec '%s' "$@"
                  lambda host: setattr(host, "head_branch", raises("head_branch: injected failure")))
 
         case("hact_stopped_per_site", per_site)
+
+        # hact_record_refused (Task 7's review, I1; ruling R-AF part 1 (b)): the disk refuses the record of the branch
+        # the handoff moved onto -- after the move, the call going on -- so no later require-on-main of the run can read
+        # it as the run's own: hand.record.refused, in the call's print where its next names handoff pr, says those
+        # gates run by hand; error names the refusal, and handoff_branches holds nothing
+        def record_refused():
+            r, env, s = ha_world("record-refused")
+            real = _handoff_host().state
+            proxy = types.SimpleNamespace(**{k: getattr(real, k) for k in dir(real) if not k.startswith("__")})
+
+            def save(session, command, rec, at=None):
+                if any(isinstance(e, dict) and e.get("branch") == OWN for e in rec.get("handoff_branches") or []):
+                    raise OSError(28, "No space left on device")
+                return real.save(session, command, rec, at=at)
+            proxy.save = save
+            host = _handoff_host()
+            host.state = proxy
+            with in_env(env):
+                got = hmod.handoff_act(host, r.path, "/create-prd", s, "prd", folder=D, declared=[DECL, NEW],
+                                       given={"path": [DECL, NEW], "message_file": MSG})
+            reason = "the run's record could not be saved: No space left on device"
+            note = lines.fill(PT.get("hand.record.refused", "no template hand.record.refused"),
+                              {"<branch>": OWN, "<the reason>": reason})
+            say("hact_record_refused: the record of the handoff's branch refused after the move: the push goes on, and "
+                "the line saying the run's later require-on-main runs by hand is the call's print",
+                (got.get("row") == "pushed" and got.get("print") == [note] and got.get("error") == reason
+                 and not branches(env) and head(r) == OWN, repr(got)))
+
+        case("hact_record_refused", record_refused)
 
         # hact_needs_consent, hact_no_session_exit2, hact_no_started_usage, hact_no_record_exit2, hact_usage
         def session_rules():

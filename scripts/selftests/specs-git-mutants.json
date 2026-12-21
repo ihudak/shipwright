@@ -339,8 +339,16 @@
     "id": "lines_l_ph_pins_started_none",
     "group": "lines",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "    \"rom.started-none\": \"Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs and its preflight stood on, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.\",",
+    "old": "    \"rom.started-none\": \"Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs stood on, its preflight kept and its branch-check switched it to, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.\",",
     "new": "    \"rom.started-none\": \"Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds.\",",
+    "fails": "l_ph_pins:"
+  },
+  {
+    "id": "lines_l_ph_pins_loc_started_none",
+    "group": "lines",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look on the refs read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.\",",
+    "new": "    \"loc.started-none\": \"locate: --started <stamp> names no record of <command> in this session, so this look read none of what that record holds: the run's specs_git: misrooted flag, its Environment: line and its session-branch mode, read from the checkout instead.\",",
     "fails": "l_ph_pins:"
   },
   {
@@ -1771,25 +1779,33 @@
     "id": "rom_rom_started_none_note",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if repair is None and out[\"row\"] != \"H\" and _unrecorded(host, command, started):",
-    "new": "    if out[\"row\"] != \"H\" and _unrecorded(host, command, started):",
+    "old": "    if repair is None and out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
+    "new": "    if out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
     "fails": "rom_started_none_note: the --repair-declined call"
   },
   {
     "id": "rom_rom_started_none_row_h",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if repair is None and out[\"row\"] != \"H\" and _unrecorded(host, command, started):",
-    "new": "    if repair is None and _unrecorded(host, command, started):",
+    "old": "    if repair is None and out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
+    "new": "    if repair is None and started and ctx.rec is None:  # the record ctx read, as branch-check's",
     "fails": "rom_started_none_note: row H"
   },
   {
     "id": "rom_rom_started_none_unrecorded",
     "group": "rom",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return host.state.find(host.state.session_id(), command, started)[1] is None",
-    "new": "        return host.state.find(host.state.session_id(), command, started)[1] is not None",
+    "old": "    if repair is None and out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
+    "new": "    if repair is None and out[\"row\"] != \"H\" and started and ctx.rec is not None:  # the record ctx read, as branch-check's",
     "fails": "rom_started_none_note: a --started naming no record"
+  },
+  {
+    "id": "rom_rom_b_switched",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    way = (\"handoff\" if head in handoffs else \"switched\" if head in (rec.get(\"gate_switched\") or [])",
+    "new": "    way = (\"handoff\" if head in handoffs else \"switched\" if head in (rec.get(\"gate_repaired\") or [])",
+    "fails": "rom_b_switched: branch-check's switch moved the run onto its own branch"
   },
   {
     "id": "rom_stop_rom_paste_quoting_bprime_plain",
@@ -2232,6 +2248,14 @@
     "fails": "loc_paste_quoting_held:"
   },
   {
+    "id": "locate_loc_started_none_note",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if session and started and rec is None:  # GATE-STARTED-NONE's class: read as with no record, and said",
+    "new": "    if session and started and rec is not None:  # GATE-STARTED-NONE's class: read as with no record, and said",
+    "fails": "loc_started_none_note: a --started naming no record"
+  },
+  {
     "id": "bcheck_bc_behind_builds_name",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -2552,6 +2576,22 @@
     "fails": "bc_started_none_note: §6.2's question"
   },
   {
+    "id": "bcheck_bc_switch_records",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        why = _mark(ctx, gate_switched=branch)  # row B's provenance: the script moved the run here (§6.2, §3.3)",
+    "new": "        why = None  # row B's provenance: the script moved the run here (§6.2, §3.3)",
+    "fails": "bc_switch_records:"
+  },
+  {
+    "id": "bcheck_bc_switch_record_refused",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            lead.append(lines.fill(\"bc.record.refused\", dict(v, **{\"<the reason>\": why})))",
+    "new": "            pass",
+    "fails": "bc_switch_record_refused:"
+  },
+  {
     "id": "hpr_hpr_nopr_closed_same_head",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -2734,6 +2774,14 @@
     "old": "            head = _ha_read(host.head_branch, root)",
     "new": "            head = host.head_branch(root)",
     "fails": "hact_stopped_head_branch:"
+  },
+  {
+    "id": "hact_hact_record_refused",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ctx.notes.append(ctx.lines.fill(\"hand.record.refused\", {\"<branch>\": branch, \"<the reason>\": why}))",
+    "new": "        pass",
+    "fails": "hact_record_refused:"
   },
   {
     "id": "hprep_hdec_not_run_reopened",

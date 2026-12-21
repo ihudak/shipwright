@@ -208,7 +208,8 @@ a protection its answer ends, the run's record, or a move -- and after it return
 the call, as one ends a capped call: a capped pull it ends, or a read a signal recorded meanwhile ends (exit 2, the
 signal named). branch-check writes nothing but with --switch: it exits 2 on a usage error, where no session id is
 set, and on a git failure, and otherwise 0, its stops in its JSON; --switch exits 2 only before its first write -- a
-protection its answer ends, or the switch -- and after it returns its JSON, save where a signal ends the call. ignored
+protection its answer ends, or the switch -- and after it, the record of the switch included (gate_switched, a
+refused one named in a line), returns its JSON, save where a signal ends the call. ignored
 writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0. locate writes
 nothing but its fetch, needs no session id and reads no record but the one --started names: it exits 2 on a usage
 error, and before its fetch where no default branch can be named or git fails; past its fetch a read that fails is
@@ -6457,8 +6458,9 @@ def locate_cli(a):
     --command outside /<name>; a --key addressing §1's grammar does not hold; a --kind other than brd, prd or epic (the
     parser's); and a --started that is no started stamp. It needs neither a session id nor --started: it runs at a
     not-found stop, often before the run's start, and reads the record --started names only where it is given and a
-    session id is set. --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted
-    whole, as end reads it. --no-fetch: no fetch of the default branch."""
+    session id is set -- where it names none, a line opening its print says so (addressing §3's *What it reads*).
+    --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted whole, as end
+    reads it. --no-fetch: no fetch of the default branch."""
     state = _load_module("specs_git_state")
     if not state.COMMAND_RE.fullmatch(a.command):
         raise NotRun("usage: --command is /<name>, got %s" % a.command)
