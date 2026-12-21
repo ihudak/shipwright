@@ -2830,5 +2830,341 @@
     "old": "            raise NotRun(\"usage: --title takes one printable line, no space at either end\")",
     "new": "            raise NotRun(\"usage: the title takes one printable line, no space at either end\")",
     "fails": "k_handoff_section: pr's usage errors"
+  },
+  {
+    "id": "ask_ask_rerun_not_asked",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:",
+    "new": "        if head is not None and not (resume and old is not None) and command not in ASK_EXEMPT:",
+    "fails": "ask_rerun_not_asked:"
+  },
+  {
+    "id": "ask_ask_resume_not_asked",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:",
+    "new": "        if head is not None and not (rerun and old is not None) and command not in ASK_EXEMPT:",
+    "fails": "ask_resume_not_asked:"
+  },
+  {
+    "id": "ask_ask_remade_first_start",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if head is not None and not ((rerun or resume) and old is not None) and command not in ASK_EXEMPT:",
+    "new": "        if head is not None and not (asked_resume or ((rerun or resume) and old is not None)) and command not in ASK_EXEMPT:",
+    "fails": "ask_remade_first_start:"
+  },
+  {
+    "id": "ask_ask_in_progress",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                  \"2\": {\"print\": [lines.fill(\"ask.stopped\", pins)], \"stop\": True}}}",
+    "new": "                  \"2\": {\"print\": [lines.fill(\"ask.stopped\", pins)], \"stop\": False}}}",
+    "fails": "ask_in_progress:"
+  },
+  {
+    "id": "ask_ask_in_progress_end",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        opened = _open_beside(run, branch, g[\"top\"])",
+    "new": "        opened = None",
+    "fails": "ask_in_progress_end:"
+  },
+  {
+    "id": "ask_ask_several",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    return [(full, rec) for full, rec in state.records(session) if full != own and _open_run(rec, head, top, now)]",
+    "new": "    return [(full, rec) for full, rec in state.records(session) if full != own and _open_run(rec, head, top, now)][::-1]",
+    "fails": "ask_several:"
+  },
+  {
+    "id": "ask_ask_rerun_switch_back_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _before_move(run, \"ask.rerun.switch-back\", left)",
+    "new": "            _before_move(run, \"ask.rerun.switch-back\", current())",
+    "fails": "ask_rerun_switch_back_after:"
+  },
+  {
+    "id": "ask_ask_rerun_catchup_before",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        _before_move(run, \"ask.rerun.catch-up\", default)",
+    "new": "        pass",
+    "fails": "ask_rerun_catchup_before:"
+  },
+  {
+    "id": "ask_ask_rerun_merged_leave_before",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _before_move(run, \"ask.rerun.merged-leave\", head)",
+    "new": "            pass",
+    "fails": "ask_rerun_merged_leave_before:"
+  },
+  {
+    "id": "ask_ask_rerun_merged_leave_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            _before_move(run, \"ask.rerun.merged-leave\", head)",
+    "new": "            _before_move(run, \"ask.rerun.b2\", head)",
+    "fails": "ask_rerun_merged_leave_after:"
+  },
+  {
+    "id": "ask_ask_rerun_replay_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        _before_move(run, \"ask.rerun.replay\", head)  # the replay moves HEAD's branch, and the checkout with it",
+    "new": "        _before_move(run, \"ask.rerun.replay\", default)  # the replay moves HEAD's branch, and the checkout with it",
+    "fails": "ask_rerun_replay_after:"
+  },
+  {
+    "id": "ask_ask_rerun_b2_before",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                _before_move(run, \"ask.rerun.b2\" if merged[\"merged\"] else \"ask.rerun.b4\", head)",
+    "new": "                _before_move(run, \"ask.rerun.b4\", head) if not merged[\"merged\"] else None",
+    "fails": "ask_rerun_b2_before:"
+  },
+  {
+    "id": "ask_ask_rerun_b4_before",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                _before_move(run, \"ask.rerun.b2\" if merged[\"merged\"] else \"ask.rerun.b4\", head)",
+    "new": "                _before_move(run, \"ask.rerun.b2\", head) if merged[\"merged\"] else None",
+    "fails": "ask_rerun_b4_before:"
+  },
+  {
+    "id": "ask_ask_rerun_b2_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                _before_move(run, \"ask.rerun.b2\" if merged[\"merged\"] else \"ask.rerun.b4\", head)",
+    "new": "                _before_move(run, \"ask.rerun.b4\" if merged[\"merged\"] else \"ask.rerun.b2\", head)",
+    "fails": "ask_rerun_b2_after:"
+  },
+  {
+    "id": "ask_ask_rerun_b4_after",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                _before_move(run, \"ask.rerun.b2\" if merged[\"merged\"] else \"ask.rerun.b4\", head)",
+    "new": "                _before_move(run, \"ask.rerun.b2\" if merged[\"merged\"] else \"ask.rerun.b4\", default)",
+    "fails": "ask_rerun_b4_after:"
+  },
+  {
+    "id": "rom_repair_rr_other_open_before",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    ask = None if held else others_open(host, ctx.top, host.state.session_id(), ctx.started, ctx.ended, move)[0]",
+    "new": "    ask = None",
+    "fails": "rr_other_open_before:"
+  },
+  {
+    "id": "bcheck_bc_switch_other_open_before",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ask = others_open(host, ctx.top, host.state.session_id(), started, ctx.ended, move)[0]",
+    "new": "        ask = None",
+    "fails": "bc_switch_other_open_before:"
+  },
+  {
+    "id": "ask_ask_rerun_finished",
+    "group": "ask",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, host.end_protection(state, session, move[\"command\"], found, ended)",
+    "new": "        return None, []",
+    "fails": "ask_rerun_finished:"
+  },
+  {
+    "id": "rom_repair_rr_ended",
+    "group": "rom_repair",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            \"call\": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started, stamps,",
+    "new": "            \"call\": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started, [],",
+    "fails": "rr_ended:"
+  },
+  {
+    "id": "bcheck_bc_switch_ended",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                \"call\": lambda stamps: _bc_call(ctx, stamps, branch), \"timeout_ms\": GATE_TIMEOUT_MS}",
+    "new": "                \"call\": lambda stamps: _bc_call(ctx, [], branch), \"timeout_ms\": GATE_TIMEOUT_MS}",
+    "fails": "bc_switch_ended:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_bprime_before",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own)",
+    "new": "    return [x for x in ctx.host.open_runs_of(state, session, ctx.head, ctx.top, time.time(), own=own) if (x[1].get(\"started\") or \"\") > (ctx.started or \"\")]",
+    "fails": "rom_midrun_bprime_before:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_bprime_after",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "        fix = list(form()) if row == \"B′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "fails": "rom_midrun_bprime_after:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_cprime_before",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "        fix = list(form()) if row == \"C′\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "fails": "rom_midrun_cprime_before:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_cprime_after",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.default,",
+    "fails": "rom_midrun_cprime_after:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_c_before",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        fix = [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "new": "        fix = list(form()) if row == \"C\" else [_say(ctx, \"rom.midrun\", {\"<command>\": rec.get(\"command\"), \"<branch>\": ctx.head,",
+    "fails": "rom_midrun_c_before:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_two_runs",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "               for _, rec in runs]",
+    "new": "               for _, rec in runs[:1]]",
+    "fails": "rom_midrun_two_runs:"
+  },
+  {
+    "id": "rom_stop_rom_midrun_other_branch",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if since is None or now - since > OPEN_DAYS * 86400 or not _on_branch(rec, head):",
+    "new": "    if since is None or now - since > OPEN_DAYS * 86400:",
+    "fails": "rom_midrun_other_branch:"
+  },
+  {
+    "id": "bcheck_bc_behind_midrun_before",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        tid = \"bc.midrun.merge\" if builds else \"bc.midrun.switch\"",
+    "new": "        tid = \"bc.midrun.switch\"",
+    "fails": "bc_behind_midrun_before:"
+  },
+  {
+    "id": "locate_loc_default_midrun",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _others_open(ctx)",
+    "new": "        return []",
+    "fails": "loc_default_midrun:"
+  },
+  {
+    "id": "rom_stop_rom_ignored_class",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "                  if tid.startswith(\"rom.stop.\") and re.search(r\"\"\"git -C [\"'][^\"']*[\"'] (switch|merge|pull)\\b\"\"\", text))",
+    "new": "                  if tid.startswith(\"rom.stop.\") and re.search(r\"\"\"git -C [\"'][^\"']*[\"'] (switch|merge)\\b\"\"\", text))",
+    "fails": "rom_ignored_class: WARNS is not empty"
+  },
+  {
+    "id": "rom_stop_rom_ignored_cdoubleprime",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                         \"rom.stop.cdoubleprime.commit\"))",
+    "new": "                         ))",
+    "fails": "rom_ignored_cdoubleprime:"
+  },
+  {
+    "id": "rom_stop_rom_ignored_d",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            rule = _hidden(ctx, tree)",
+    "new": "            rule = _hidden(ctx, tree) if tree else None",
+    "fails": "rom_ignored_d:"
+  },
+  {
+    "id": "rom_stop_rom_ignored_d_worktree",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        tree = getattr(ctx, \"moved\", None)",
+    "new": "        tree = None",
+    "fails": "rom_ignored_d_worktree:"
+  },
+  {
+    "id": "rom_stop_rom_ignored_e",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                fix.insert(0, _say(ctx, \"rom.ignored\", {\"<rule>\": lines.Shown(lines.shown_path(rule))},",
+    "new": "                fix.insert(len(fix), _say(ctx, \"rom.ignored\", {\"<rule>\": lines.Shown(lines.shown_path(rule))},",
+    "fails": "rom_ignored_e:"
+  },
+  {
+    "id": "rom_stop_rom_ignored_read_only",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            fix.insert(0, _say(ctx, \"rom.stop.read-only\"))",
+    "new": "            fix.append(_say(ctx, \"rom.stop.read-only\"))",
+    "fails": "rom_ignored_read_only:"
+  },
+  {
+    "id": "bcheck_bc_ignored_switch",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        words, cmds = _bc_warn(ctx, brings)",
+    "new": "        words, cmds = _bc_warn(ctx, [])",
+    "fails": "bc_ignored_switch:"
+  },
+  {
+    "id": "locate_loc_default_ignored",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        hidden = ignored(host, root, paths) if paths else {}",
+    "new": "        hidden = {}",
+    "fails": "loc_default_ignored:"
+  },
+  {
+    "id": "locate_loc_after_fetch_ignored",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        warn = [_render(ctx, \"loc.ignored.unread\", {\"<git's first line>\": first})]",
+    "new": "        warn = []",
+    "fails": "loc_after_fetch_ignored:"
+  },
+  {
+    "id": "locate_loc_ignored_many",
+    "group": "locate",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if cur and size + n > ARGV_BATCH:",
+    "new": "        if False:",
+    "fails": "loc_ignored_many:"
+  },
+  {
+    "id": "rom_rom_b_g1_widened",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        tid = \"rom.pass.amending-g1\" if way == \"g1\" and dirty else \"rom.pass.amending\"",
+    "new": "        tid = \"rom.pass.amending\"",
+    "fails": "rom_b_g1_widened:"
+  },
+  {
+    "id": "rom_rom_bprime_g1_widened",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "           else \"g1\" if rec.get(\"guard\") == \"G1\" and rec.get(\"branch\") == head else None)",
+    "new": "           else None)",
+    "fails": "rom_bprime_g1_widened:"
+  },
+  {
+    "id": "rom_rom_b_g1_other_prefix",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if head is None or host.branch_key(head, [])[\"prefix\"] not in prefixes:",
+    "new": "    if head is None:",
+    "fails": "rom_b_g1_other_prefix:"
   }
 ]
