@@ -214,9 +214,10 @@ named in its line and it exits 0, save where a signal ends the call. handoff exi
 id is set, and where the session holds no record of the run (--started naming none, or none given and none of
 --command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch,
 an ended protection or the record -- its branch read set aside where a read fails, and a record the disk refuses named
-in error; act exits 2 on a usage error -- a label holding no answer 1 among them -- and on a read that fails before
-its first write -- an ended protection, the acted mark, or the move -- and past it exits 0, a record the disk refuses
-named in error.
+in error; act exits 2 on a usage error -- a label holding no answer 1 among them, and a --paths-from or --inputs-from
+file it cannot read -- and past its consent check exits 0, a failure before its move its Gate failed row (R-AC), a
+record the disk refuses named in error, save where a failure it did not foresee, or a signal outside its push, ends it
+past its acted mark; answer exits 0 past its record's save.
 """
 
 import argparse
@@ -2239,8 +2240,8 @@ def _pre(run):
 
 def _not_acted(lines, rec):
     """phase-handoff §4.1's Stopped before the handoff ran line [M4] for each handoff whose handoff_consent entry in
-    <rec>, a record a start of the script made, holds the answer 1 that no handoff act call acted on (acted false), in
-    the record's order: <artifacts> the paths handoff answer recorded with that answer (lines.artifacts), the prefix
+    <rec>, a record a start of the script made, holds the answer 1 that no handoff act call acted on and no handoff
+    answer --not-run closed (acted false), in the record's order: <artifacts> the paths handoff answer recorded with that answer (lines.artifacts), the prefix
     naming the entry's label where it has one (lines.labelled). An entry acted on prints none, whatever row act
     reached, and so does a decline, an entry no answer reached, an entry holding no paths -- none this version writes --
     and a record no start of the script made (§4.3's *Where the script records the answer*)."""
@@ -6484,22 +6485,26 @@ def handoff_cli(a):
     §3.2's safe class or the eleven prefixes; for prepare, a --not-offered reason that is not one printable line; for
     act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier session recorded
     only where the caller found the effect guarding the handoff started), no declared path (--path= or a --paths-from
-    entry), and a --message-file that names no file; for answer, no declared path (--path= or a --paths-from entry,
-    the handoff's deliverable paths, which its Declined by the user line and end's line for an answer 1 never acted on
-    name); for pr, an empty --specs (git -C "" would read the working
+    entry), a --message-file that names no file, and a --paths-from or --inputs-from file that cannot be read -- the
+    call built wrong, made again once the file is written, never a by-hand handoff beside a recorded answer 1; for
+    answer, no declared path (--path= or a --paths-from entry, the handoff's deliverable paths, which its Declined by
+    the user line and end's line for an answer 1 never acted on name), and a --not-run beside any --option but 1, beside
+    --later, or that is not one printable line; for pr, an empty --specs (git -C "" would read the working
     directory's repository), a --branch outside §3.2's safe class or the eleven prefixes, a --title that is not one
     printable line, and a --body-file that names no file; and a call with no --started where the session holds a
-    record of --command. A --paths-from or --inputs-from file that cannot be read stops it too (exit 2), before anything else is
-    read. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
+    record of --command. A --paths-from file answer is handed that cannot be read stops it too (exit 2), before
+    anything else is read. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
     session, or none given where the session holds no record of --command -- it does not run either (exit 2, R-C): the
     run follows the reference by hand. For answer, the label no prepare call recorded is a usage error too
-    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7); for pr, a
+    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7), past which
+    check every failure before its move is an outcome, its Gate failed row, never an exit 2 (R-AC); for pr, a
     --branch or --mode the record's entry for the label does not name (handoff_pr, phase-handoff §2.6).
     --misrooted-stdin (prepare, act, pr): the notice that set misrooted outside the script, read from stdin and redacted
     whole, as end reads it. answer takes none and makes no environment comparison: it reads no repository and writes
     the run's record alone, so misrooted changes nothing it does (phase-handoff §4.3's *Where the script records the
-    answer*). --later (prepare, answer): a handoff whose execution comes phases after its consent. A usage error never
-    echoes a label, a reason or a path the caller composed."""
+    answer*). --later (prepare, answer): a handoff whose execution comes phases after its consent. --not-run (answer):
+    the reason that closes an answer 1 the run will not act on. A usage error never echoes a label, a reason or a path
+    the caller composed."""
     state = _load_module("specs_git_state")
     if a.handoff_cmd not in ("prepare", "answer", "act", "pr"):
         raise NotRun("usage: handoff takes prepare, answer, act or pr")
@@ -6539,12 +6544,20 @@ def handoff_cli(a):
             if not os.path.isfile(a.message_file):
                 raise NotRun("usage: --message-file names no file: handoff act takes the file the run wrote its "
                              "commit message into")
-            declared = _declared(a.path, a.paths_from)
+            try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
+                declared = _declared(a.path, a.paths_from)
+                inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
+            except NotRun as e:
+                raise NotRun("usage: handoff act: a --paths-from or --inputs-from file cannot be read (%s); write it "
+                             "again and make the call again" % str(e).rsplit(": ", 1)[-1])
             if not declared:
                 raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
                              "entry (workflows-core:phase-handoff §2.9)")
-            inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
     if a.handoff_cmd == "answer":
+        if a.not_run is not None and (a.option != "1" or a.later or not _one_line(a.not_run, None)):
+            raise NotRun("usage: --not-run goes with --option 1 and without --later, and takes one printable line, no "
+                         "space at either end: the reason the run's text names to close an answer 1 it will not act on "
+                         "(workflows-core:phase-handoff §4.3's *Where the script records the answer*)")
         declared = _declared(a.path, a.paths_from)
         if not declared:
             raise NotRun("usage: handoff answer needs at least one declared path, --path=<path> or a --paths-from "
@@ -6575,7 +6588,7 @@ def handoff_cli(a):
     handoff = _load_module("specs_git_handoff")
     if a.handoff_cmd == "answer":
         return handoff.handoff_answer(_handoff_host(), a.specs, a.command, a.started, a.label, int(a.option), declared,
-                                      a.later)
+                                      a.later, a.not_run)
     notice = None
     if a.misrooted_stdin:
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
@@ -6765,6 +6778,7 @@ def main():
     q.add_argument("--path", action="append", default=[])
     q.add_argument("--paths-from", action="append", default=[])
     q.add_argument("--later", action="store_true")
+    q.add_argument("--not-run")
     q = hsub.add_parser("act")
     q.add_argument("--command", required=True)
     q.add_argument("--started")

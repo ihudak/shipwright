@@ -763,6 +763,8 @@ PH_T = {
     # Origin unreachable -- the committed paths beneath each that committed, two spaces in; and the clauses §4.1
     # appends, each opening "; ", before the line's closing period, in *Where the appended clauses go*'s order.
     "hand.gate.failed": "Phase handoff: NOT handed off — <reason>",
+    # The Gate failed reason of a failure handoff act meets past its consent check and before its move (§2.2, R-AC).
+    "hand.act.stopped": "handoff act stopped before its move (<the first line of its error>) — nothing was moved, committed or pushed",
     "hand.stage.not-run": "the staging could not run (<the first line of its stderr>)",
     "hand.stage.refused": "git would not stage the deliverable on <branch> (<git's first line>)",
     "hand.nothing": "Phase handoff: no deliverable changes to commit on <branch><, which this run cut and has removed | , which this run cut and left in place, holding no commit of its own, since git would not delete it (<git's first line>) — a later run standing on <default> deletes it | , which this run cut and stays on, since git refused the switch back (<git's first line>) | >. Nothing was pushed, and no pull request was opened; the deliverable <is already on <default> | sits on <current>, unmerged | changed on <default> after <current> was cut, and <current> has not changed it | changed on <default-ref>, which your local <default> is behind | could not be placed, since the test that places it failed (<the first line of its stderr>)>.",

@@ -2377,7 +2377,7 @@ def _hd_undecline(rec, key):
     return off
 
 
-def handoff_answer(host, root, command, started, label, option, declared=(), later=False):
+def handoff_answer(host, root, command, started, label, option, declared=(), later=False, not_run=None):
     """phase-handoff §4.3's answer to a handoff's consent choice (*Where the script records the answer*), for the run of
     this session and <command> whose record <started> names: <option> (1, 2 or 3), the stamp of this call and the
     handoff's declared paths <declared> written into that record's handoff_consent entry under <label> ("" where none)
@@ -2388,9 +2388,13 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     main where the run's start resolved none, <next-phase-clause> the hand.next. value of the class the prepare call
     recorded, the prefix naming <label> where it is set (lines.labelled) -- and the declared paths added to the
     record's declined list as specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
+    With <not_run> (option 1 only, the CLI holds it so) -- a reason the run's text names to close an answer 1 it will
+    not act on (§4.3's *Where the script records the answer*) -- §4.1's Gate failed line, <reason> <not_run>, labelled
+    as above, and the entry marked acted, so end prints no Stopped before the handoff ran line for it [M4].
     It reads no repository and writes the record alone, in one save, after the line is rendered; <root> is not read.
     NotRun (a usage error) where no prepare call recorded that label. Returns {label, answer, replaced, print,
-    declined, undeclined}: replaced the answer it replaced, or null; print the Declined by the user line, or nothing;
+    declined, undeclined}: replaced the answer it replaced, or null; print the Declined by the user line, the Gate
+    failed line of a closed answer, or nothing;
     declined the paths this call recorded as declined; undeclined the paths an earlier answer's decline recorded that
     the declined list no longer holds."""
     state, lines = host.state, host.lines
@@ -2409,11 +2413,15 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
         printed = [lines.labelled(lines.fill("hand.declined", {
             "<artifacts>": lines.artifacts(paths), "<default>": rec.get("default") or "main",
             "<next-phase-clause>": lines.PH_T["hand.next." + entry.get("class", "")]}), label)]
+    if not_run is not None:  # the run closes an answer 1 it will not act on: the offer's one line is this Gate failed
+        printed = [lines.labelled(lines.fill("hand.gate.failed", {"<reason>": not_run}), label)]
     off = _hd_undecline(rec, key)
     added = state.add_declined(rec, paths) if declining else []
     undeclined = [p for p in off if p not in added]
     consent = dict(rec.get("handoff_consent") or {})
     entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added)
+    if not_run is not None:
+        entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it
     consent[key] = entry
     rec["handoff_consent"] = consent
     state.save(session, command, rec, at=path)
@@ -2516,6 +2524,16 @@ def _ha_record(ctx, branch, how):
 def _ha_first(text):
     """The first line of <text> that is not blank, or the empty string."""
     return next((x.strip() for x in (text or "").splitlines() if x.strip()), "")
+
+
+def _ha_error(host, lines, e):
+    """The <the first line of its error> of a failure handoff act met before its move (hand.act.stopped): <e>'s first
+    line that is not blank, read through redact_text, opened with its type's name where it is no NotRun, and each
+    character that keeps it from being a printable value escaped (_hr_printable)."""
+    first = _ha_first(host.redact_text(str(e)))
+    if not isinstance(e, host.not_run):
+        first = type(e).__name__ + (": " + first if first else "")
+    return _hr_printable(lines, first or type(e).__name__)
 
 
 def _ha_gate(ctx, notice):
@@ -2943,23 +2961,44 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     where the branch settled is HEAD's, no move and no question; otherwise, for a cut, where it is cut (_ha_cut_at),
     then others_open (kind moving, <the move> hand.switch.move, its answer call this call with cumulative --ended
     stamps, _ha_call) -- its question returned, nothing moved and acted left false, where it finds a run that no stamp
-    names (*The move asks first*). Every one of those reads runs with GIT_NO_LAZY_FETCH=1, and a read that fails before
-    the first write is NotRun. Then the handoff's consent entry marked acted (_ha_acted), before every outcome of its
-    own -- the gate's or HEAD's refusal, and the move or git's refusal of it -- and the move, with GIT_NO_LAZY_FETCH as
-    the call found it, in session-branch mode inside lift and put-back (_session_of, rom.repair.session-not-run): rule
-    3's switch, switch <branch>, or switch --no-track -c <branch> origin/<branch> where only origin's ref exists, git's
-    refusal §4.1's Switch refused row (_ha_switch_refused: the paths it listed, each copy holding <default-ref>'s bytes
-    that the branch's ref holds); or the cut (_ha_cut), at <default-ref> or HEAD, a refusal at <default-ref> cut at HEAD
-    instead, stacked, the Untracked default copy clause for each copy still untracked when the line prints, read once
-    §2.3 has staged (_ha_finish) -- save from an orphan HEAD, whose refused cut at <default-ref> is cut nowhere else --
-    and a refusal with no cut left to fall back to §4.1's Gate failed row (hand.cut.refused). A lift that skips the
-    move is the Switch refused row, the lift's line in git's place. Once on the branch -- moved there, or HEAD's already
-    -- the record's handoff_branches gains it (_ha_record), and the call goes on past the move (_ha_finish): §2.3's
-    stage, §2.4's commit and §2.5's push, or §2.3's *Nothing staged*, the row's line, and handoff pr in next where §2.6
-    runs. Returns _ha_out's fields; error where the record could not be saved, the call going on. Past its first write
-    -- an ended protection, the acted mark -- it exits 0, a signal during §2.5's push among its outcomes (_ha_push),
-    save where a failure it did not foresee, or a signal outside its push, ends it (§2.2: the run's Gate failed line
-    then says it stopped part-way)."""
+    names (*The move asks first*). Every one of those reads runs with GIT_NO_LAZY_FETCH=1. Once the consent check has
+    passed, every failure before the move -- a read that fails, an intended name outside §3.2's safe class, anything
+    that fails after an answer to the moving question ended a protection -- is an outcome of its own (R-AC): the
+    consent entry marked acted, then §4.1's Gate failed row, its reason hand.act.stopped naming the failure's first
+    line, redacted and escaped, exit 0. Then the handoff's consent entry marked acted (_ha_acted), before every outcome
+    of its own -- the gate's or HEAD's refusal, such a failure, and the move or git's refusal of it -- and the move,
+    with GIT_NO_LAZY_FETCH as the call found it, in session-branch mode inside lift and put-back (_session_of,
+    rom.repair.session-not-run): rule 3's switch, switch <branch>, or switch --no-track -c <branch> origin/<branch>
+    where only origin's ref exists, git's refusal §4.1's Switch refused row (_ha_switch_refused: the paths it listed,
+    each copy holding <default-ref>'s bytes that the branch's ref holds); or the cut (_ha_cut), at <default-ref> or
+    HEAD, a refusal at <default-ref> cut at HEAD instead, stacked, the Untracked default copy clause for each copy still
+    untracked when the line prints, read once §2.3 has staged (_ha_finish) -- save from an orphan HEAD, whose refused
+    cut at <default-ref> is cut nowhere else -- and a refusal with no cut left to fall back to §4.1's Gate failed row
+    (hand.cut.refused). A lift that skips the move is the Switch refused row, the lift's line in git's place. Once on
+    the branch -- moved there, or HEAD's already -- the record's handoff_branches gains it (_ha_record), and the call
+    goes on past the move (_ha_finish): §2.3's stage, §2.4's commit and §2.5's push, or §2.3's *Nothing staged*, the
+    row's line, and handoff pr in next where §2.6 runs. Every line it prints, and next's line, takes §4.1's prefix of a
+    producer that offers more than one handoff where <label> is set (_ha_labelled). Returns _ha_out's fields; error
+    where the record could not be saved, the call going on. Past its acted mark it exits 0, a signal during §2.5's push
+    among its outcomes (_ha_push), save where a failure it did not foresee, or a signal outside its push, ends it past
+    that mark (§2.2: the run's Gate failed line then says it stopped part-way)."""
+    return _ha_labelled(host.lines, _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded,
+                                            effect_started, declared, inputs, given, misrooted_notice, ended), label)
+
+
+def _ha_labelled(lines, out, label):
+    """<out>, a handoff act or a handoff pr JSON, its print lines, and its next's line where it holds one, given §4.1's
+    prefix of a producer that offers more than one handoff where <label> is set (lines.labelled, which rewrites only a
+    line opening "Phase handoff: "); every other line and field as it stands."""
+    out["print"] = [lines.labelled(x, label) for x in out.get("print") or []]
+    if isinstance(out.get("next"), dict) and isinstance(out["next"].get("line"), str):
+        out["next"] = dict(out["next"], line=lines.labelled(out["next"]["line"], label))
+    return out
+
+
+def _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded, effect_started, declared, inputs,
+            given, misrooted_notice, ended):
+    """handoff_act's body: its JSON, before _ha_labelled gives its lines a labelled handoff's prefix."""
     lines, state, sb = host.lines, host.state, host.sb
     session = state.session_id()
     rec = state.find(session, command, started)[1] or {}
@@ -2980,37 +3019,42 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
         return _ha_out(row=row, print=list(ctx.notes) + list(notices) + [line], acted=True, error=error,
                        **dict(base, **more))
 
-    with _no_lazy_fetch():
-        failed = _ha_gate(ctx, misrooted_notice)
-        if failed is not None:
-            return refuse("gate-failed", *failed)
-        d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
-             else host.resolve_default(root, False))
-        ctx.default, ctx.ref = d["default"], d["default_ref"]
-        ctx.values = {"<default>": ctx.default, "<default-ref>": ctx.ref}
-        head = host.head_branch(root)
-        if head is None:  # §2.2: a HEAD a command may not name counts as detached, refused as blocked is
-            block = host.g0_block(root, ctx.default)
-            return refuse("gate-failed", [block], lines.fill("hand.gate.blocked", {
-                "<that notice's first line>": _ha_first(block)}))
-        intended = intended_name(host, root, prefix, folder, keyless)
-        got = resolve_branch(host, root, prefix, folder, keyless, [k for k in rec.get("keys") or [] if k],
-                             recorded=recorded, remote=base["remote"] or rec.get("remote") or "origin",
-                             default_ref=ctx.ref)
-        name, how = got["name"], got["how"]
-        out = dict(base, branch=name, intended=intended, how=how, substituted=got["substituted"], head=head)
-        if name == head:  # the branch settled is HEAD's: nothing moves, nothing is asked
-            error = _ha_acted(ctx)
-            error = _ha_record(ctx, name, how) or error
-            return _ha_finish(ctx, dict(out, acted=True, error=error), False, False)
-        at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_cut_at(ctx, head)
-        _mode(ctx)  # read before the first write, so a failure of it exits 2 with nothing done
-        move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
-                "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
-        ask = others_open(host, ctx.top, session, started, list(ended), move)[0]
-        if ask is not None:
-            return _ha_out(ask=ask, **out)
-    error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move
+    try:  # R-AC: past the consent check, every failure before the move is an outcome, the Gate failed row
+        with _no_lazy_fetch():
+            failed = _ha_gate(ctx, misrooted_notice)
+            if failed is not None:
+                return refuse("gate-failed", *failed)
+            d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
+                 else host.resolve_default(root, False))
+            ctx.default, ctx.ref = d["default"], d["default_ref"]
+            ctx.values = {"<default>": ctx.default, "<default-ref>": ctx.ref}
+            head = host.head_branch(root)
+            if head is None:  # §2.2: a HEAD a command may not name counts as detached, refused as blocked is
+                block = host.g0_block(root, ctx.default)
+                return refuse("gate-failed", [block], lines.fill("hand.gate.blocked", {
+                    "<that notice's first line>": _ha_first(block)}))
+            intended = intended_name(host, root, prefix, folder, keyless)
+            got = resolve_branch(host, root, prefix, folder, keyless, [k for k in rec.get("keys") or [] if k],
+                                 recorded=recorded, remote=base["remote"] or rec.get("remote") or "origin",
+                                 default_ref=ctx.ref)
+            name, how = got["name"], got["how"]
+            out = dict(base, branch=name, intended=intended, how=how, substituted=got["substituted"], head=head)
+            stay = name == head  # the branch settled is HEAD's: nothing moves, nothing is asked
+            if not stay:
+                at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_cut_at(ctx, head)
+                _mode(ctx)  # read before the move, so a failure of it is the Gate failed row, nothing moved
+                move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
+                        "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
+                ask = others_open(host, ctx.top, session, started, list(ended), move)[0]
+                if ask is not None:
+                    return _ha_out(ask=ask, **out)
+            error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move
+    except Exception as e:  # a read that failed, a name outside the safe class, a failure after an ended protection
+        return refuse("gate-failed", [], lines.fill("hand.gate.failed", {"<reason>": lines.fill("hand.act.stopped", {
+            "<the first line of its error>": _ha_error(host, lines, e)})}))
+    if stay:
+        error = _ha_record(ctx, name, how) or error
+        return _ha_finish(ctx, dict(out, acted=True, error=error), False, False)
 
     def go():
         if how == "reuse":
@@ -3154,8 +3198,16 @@ def handoff_pr(host, root, command, started, branch, mode, title, body_file, lab
     act's line with hand.pr.unchecked and no §4.2 text. Every row's line carries act's recorded clauses before its
     closing period, §2.6's appends after them, and its <downstream-clause> from the consent step's class (_DOWNSTREAM;
     gated's not-opened form on PR not opened); on new, the paths act's commit carried beneath it; PR not opened in its
-    no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). It moves
-    and commits nothing and writes nothing in the record; its one write is gh pr create's. Returns _hr_out's fields."""
+    no-default form where the consent step noted no-default, then §4.2's text (hand.nogh.*, the same form). Every line
+    it prints takes §4.1's prefix of a producer that offers more than one handoff where <label> is set (_ha_labelled).
+    It moves and commits nothing and writes nothing in the record; its one write is gh pr create's. Returns _hr_out's
+    fields."""
+    return _ha_labelled(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,
+                                           misrooted_notice), label)
+
+
+def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, misrooted_notice):
+    """handoff_pr's body: its JSON, before _ha_labelled gives its lines a labelled handoff's prefix."""
     lines, state, sb = host.lines, host.state, host.sb
     session = state.session_id()
     rec = state.find(session, command, started)[1] or {}

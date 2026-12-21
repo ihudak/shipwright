@@ -67,8 +67,10 @@ entry, under its label ("" where it has none), is {class, remote, noted, answer,
 --class named; remote and noted what §2.1's probe found (origin, none or unreachable; null, fetch-failed or
 no-default); answer null until handoff answer records the option picked (1, 2 or 3), a later answer replacing it;
 acted false until handoff act reaches an outcome of its own on that answer -- marked true before its gate's or HEAD's
-refusal, or once its open-run test found no run open or the answer ended each, before its move or git's refusal of
-it, and never while its moving question stands (phase-handoff §2.2's *The move asks first*); at the stamp of the call
+refusal, before the Gate failed row of a failure it meets past its consent check and before its move, or once its
+open-run test found no run open or the answer ended each, before its move or git's refusal of it, and never while its
+moving question stands (phase-handoff §2.2's *The move asks first*) -- or until handoff answer --not-run closes that
+answer, printing its Gate failed line (§4.3's *Where the script records the answer*); at the stamp of the call
 that last wrote it -- written afresh by each prepare call for its label, the choice asked again; and, once handoff
 answer has recorded an answer, paths, the handoff's declared paths that call was given, which specs-git.py end names
 in its line for an answer 1 never acted on [M4], and declined, the paths that call recorded in the record's declined

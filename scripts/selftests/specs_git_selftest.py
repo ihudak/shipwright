@@ -2710,7 +2710,7 @@ def selftest(groups=None):
                                           "pr.no-target", "pr.capped", "pr.unread", "pr.no-url", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
-                                          "nogh.title", "nogh.body", "declined", "next.gated-stopping",
+                                          "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
@@ -21636,6 +21636,35 @@ def selftest(groups=None):
 
         case("hdec_labelled", dec_labelled)
 
+        # hdec_not_run (Task 6 fix round 1, R-AC): --not-run closes an answer 1 the run will not act on -- PH §4.1's Gate
+        # failed line with the run's reason, the entry marked acted, and the end prints no Stopped before the handoff
+        # ran line for it
+        gf = re.search(r"^\| Gate failed \| `([^`]+)`", ph, re.M)
+        GATE_FAILED = gf.group(1) if gf else "<no Gate failed row in PH>"
+
+        def dec_not_run():
+            r, env, s = hp_world("dec-notrun")
+            prep(env, s)
+            reason = ("the files of the bundle could not be listed (bundle-scan.py: no such directory), so the package "
+                      "was not handed off without them")
+            got = answer(env, s, 1, "--not-run=" + reason, paths=(P1,))
+            e = consent(env) or {}
+            end = cli("--specs", r.path, "end", "--command", "/create-prd", "--started", s, env=env)
+            say("hdec_not_run: --option 1 --not-run: PH's Gate failed line with the run's reason, the entry acted, and "
+                "the end prints no Phase handoff line for it",
+                (answer_ok(got, 1, [GATE_FAILED.replace("<reason>", reason)], []) and e.get("acted") is True
+                 and e.get("answer") == 1 and end.get("_rc") == 0
+                 and not [x for x in end.get("print") or [] if x.startswith("Phase handoff")],
+                 repr((got, e, end.get("print")))))
+            r, env, s = hp_world("dec-notrun-bad")
+            prep(env, s)
+            bad = [answer(env, s, 2, "--not-run=x", paths=(P1,)), answer(env, s, 1, "--later", "--not-run=x", paths=(P1,))]
+            say("hdec_not_run: --not-run beside --option 2, or beside --later, is a usage error, nothing recorded",
+                (all(one_not_run_line(b) and b["_err"].startswith("specs-git: not run (usage: --not-run") for b in bad)
+                 and (consent(env) or {}).get("answer") is None, repr(bad)))
+
+        case("hdec_not_run", dec_not_run)
+
     def scenarios_hact(tmp):
         """phase-handoff §2's handoff-to-main as `specs-git.py handoff act` runs its first half
         (specs_git_handoff.handoff_act, Task 3 of batch 2b): only on the answer 1 `handoff answer` recorded for the label;
@@ -22416,6 +22445,64 @@ exec '%s' "$@"
                  and e.get("answer") == 1 and recorded(env, OWN, "create", label="the PRD"), repr((got, e))))
 
         case("hact_records_branch", records)
+
+        # hact_stopped_before_move, hact_paths_unreadable_usage, hact_labelled (Task 6 fix round 1, R-AC): past the
+        # consent check a failure before the move is act's own Gate failed row, acted marked and exit 0, so the end
+        # prints no Stopped before the handoff ran line beside it; a paths file act cannot read is a usage error, never
+        # a by-hand handoff beside a recorded answer 1; a labelled handoff's line names it in its prefix (PH §4.1)
+        STOPPED = span("Phase handoff: NOT handed off — handoff act stopped before its move (")
+        lab_m = re.search(r"`(Phase handoff \()<the handoff>(\): )…`", ph)
+        LABELLED = (lab_m.group(1), lab_m.group(2)) if lab_m else ("<no labelled prefix in PH>", "")
+
+        def stopped_before_move():
+            bad = "specifications/PRD-ACME-1-x y"
+
+            def setup(r):
+                r.write(bad + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD, in a folder no branch may name\n")
+                r.commit_all("ACME-1 a folder whose name no branch may take")
+                r.git("push", "-q", "origin", "main")
+
+            r, env, s = ha_world("stopped", setup=setup)
+            before = standing(r)
+            got = act(env, s, where=["--folder=" + bad])
+            p = got.get("print") or []
+            ok, why = around(STOPPED, "<the first line of its error>", p[0] if p else "")
+            after, ent, bs = standing(r), entry(env), branches(env)
+            end = cli("--specs", r.path, "end", "--command", "/create-prd", "--started", s,
+                      env=dict(env, PATH=os.environ.get("PATH", "")))
+            say("hact_stopped_before_move: past the consent check, an intended name outside the safe class: PH's Gate "
+                "failed line naming the failure, exit 0, acted, nothing moved or recorded, and the end prints no Phase "
+                "handoff line beside it",
+                (shape(got) and got.get("row") == "gate-failed" and len(p) == 1 and ok and "safe class" in (why or "")
+                 and got.get("acted") is True and ent.get("acted") is True and after == before and bs == []
+                 and end.get("_rc") == 0 and not [x for x in end.get("print") or [] if x.startswith("Phase handoff")],
+                 repr((got, end.get("print")))))
+
+        case("hact_stopped_before_move", stopped_before_move)
+
+        def paths_unreadable():
+            r, env, s = ha_world("unreadable")
+            got = act(env, s, "--paths-from=" + os.path.join(tmp, "ha-no-such-list"))
+            say("hact_paths_unreadable_usage: a --paths-from file act cannot read: a usage error, its path not echoed, "
+                "the answer left unacted -- the call made again, never a by-hand handoff",
+                (one_not_run_line(got) and got["_err"].startswith(
+                    "specs-git: not run (usage: handoff act: a --paths-from or --inputs-from file cannot be read")
+                 and "ha-no-such-list" not in got["_err"] and entry(env).get("acted") is False, repr(got)))
+
+        case("hact_paths_unreadable_usage", paths_unreadable)
+
+        def act_labelled():
+            r, env, s = ha_world("labelled", label="the PRD", remote="none")
+            got = act(env, s, "--label=the PRD")
+            p = got.get("print") or []
+            lead = LABELLED[0] + "the PRD" + LABELLED[1]
+            say("hact_labelled: a labelled handoff reaching No remote: its line names the handoff in PH §4.1's prefix, "
+                "and no line opens with the plain one",
+                (moved(got, OWN, "create", "head", row="no-remote") and got.get("label") == "the PRD" and p
+                 and p[0].startswith(lead + "committed ") and not [x for x in p if x.startswith("Phase handoff: ")]
+                 and recorded(env, OWN, "create", label="the PRD"), repr(got)))
+
+        case("hact_labelled", act_labelled)
 
         # hact_needs_consent, hact_no_session_exit2, hact_no_started_usage, hact_no_record_exit2, hact_usage
         def session_rules():
@@ -23493,6 +23580,18 @@ exit 3
                     "§4.2's text, §4.1's clause for it" % (cls.replace("-", "_"), cls), (ok, repr((got, got2))))
 
         case("hpr_downstream_clause", downstream)
+
+        # hpr_labelled (Task 6 fix round 1): a labelled handoff's line names the handoff in PH §4.1's prefix
+        def pr_labelled():
+            lab_m = re.search(r"`(Phase handoff \()<the handoff>(\): )…`", ph)
+            lead = (lab_m.group(1) + "the PRD" + lab_m.group(2)) if lab_m else "<no labelled prefix in PH>"
+            r, env, s, at = pr_world("labelled", "new", label="the PRD")
+            got = pr(dict(env, **gh()), s, "new", label="the PRD")
+            want = opened(12)
+            say("hpr_labelled: --label set: PR opened, its line naming the handoff in PH §4.1's prefix, the path beneath",
+                (shape(got) and got.get("print") == [lead + want[len("Phase handoff: "):]] + beneath([NEW]), repr(got)))
+
+        case("hpr_labelled", pr_labelled)
 
         # hpr_paste_quoting: act's cut refused at origin/main over an untracked copy of main's bytes under a hostile
         # name, pushed; gh pr create fails, origin noted holding no <default>: PR not opened carrying act's Stacked and

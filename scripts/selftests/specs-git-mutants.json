@@ -2590,5 +2590,45 @@
     "old": "    if label and line.startswith(lead):",
     "new": "    if False:",
     "fails": "hdec_labelled:"
+  },
+  {
+    "id": "hact_hact_stopped_before_move",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    except Exception as e:  # a read that failed, a name outside the safe class, a failure after an ended protection",
+    "new": "    except ZeroDivisionError as e:  # R-AC undone: a failure before the move exits 2 again",
+    "fails": "hact_stopped_before_move:"
+  },
+  {
+    "id": "hact_hact_paths_unreadable_usage",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            except NotRun as e:",
+    "new": "            except ZeroDivisionError as e:",
+    "fails": "hact_paths_unreadable_usage:"
+  },
+  {
+    "id": "hact_hact_labelled",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _ha_labelled(host.lines, _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded,",
+    "new": "    return (lambda _lines, out, _label: out)(host.lines, _ha_act(host, root, command, started, prefix, folder, keyless, label, recorded,",
+    "fails": "hact_labelled:"
+  },
+  {
+    "id": "hpr_hpr_labelled",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return _ha_labelled(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,",
+    "new": "    return (lambda _lines, out, _label: out)(host.lines, _hr_pr(host, root, command, started, branch, mode, title, body_file, label,",
+    "fails": "hpr_labelled:"
+  },
+  {
+    "id": "hprep_hdec_not_run",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it",
+    "new": "        pass",
+    "fails": "hdec_not_run: --option 1 --not-run"
   }
 ]
