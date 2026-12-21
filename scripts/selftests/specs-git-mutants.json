@@ -2603,8 +2603,8 @@
     "id": "hpr_hpr_no_slug",
     "group": "hpr",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if not forge.get(\"owner_repo\"):",
-    "new": "    if forge.get(\"owner_repo\") is False:",
+    "old": "        return cannot(lines.PH_T[\"hand.pr.no-target\"])",
+    "new": "        return cannot(lines.PH_T[\"hand.pr.unread\"])",
     "fails": "hpr_no_slug:"
   },
   {
@@ -3166,5 +3166,189 @@
     "old": "    if head is None or host.branch_key(head, [])[\"prefix\"] not in prefixes:",
     "new": "    if head is None:",
     "fails": "rom_b_g1_other_prefix:"
+  },
+  {
+    "id": "end_end_not_acted_no_preflight",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not no_preflight:  # [M4]: each handoff answered 1, not closed with --not-run and never acted on, first",
+    "new": "    if True:  # [M4]: each handoff answered 1, not closed with --not-run and never acted on, first",
+    "fails": "end_not_acted_no_preflight:"
+  },
+  {
+    "id": "end_end_not_acted_not_script",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if not isinstance(rec, dict) or not rec.get(\"started_by_script\"):",
+    "new": "    if not isinstance(rec, dict):",
+    "fails": "end_not_acted_not_script:"
+  },
+  {
+    "id": "replay_r_not_acted_once",
+    "group": "replay",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at}",
+    "new": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at, \"hand_pre\": _not_acted(lines, rec)}",
+    "fails": "r_not_acted_once:"
+  },
+  {
+    "id": "midrun_t_partial_unsaved_branch",
+    "group": "midrun",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        rec[\"branch\"] = _head_branch(run[\"specs\"]) if rec.get(\"gate\") == \"pass\" else None",
+    "new": "        rec[\"branch\"] = None",
+    "fails": "t_partial_unsaved:"
+  },
+  {
+    "id": "hprep_hdec_asked_again_standing",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    standing = {p for k, e in consent.items() if k != key and isinstance(e, dict) for p in e.get(\"declined\") or []}",
+    "new": "    standing = set()",
+    "fails": "hdec_asked_again: the same path declined by another handoff"
+  },
+  {
+    "id": "hprep_hdec_not_run_line",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if a.not_run is not None and (a.option != \"1\" or a.later or not _one_line(a.not_run, None)):",
+    "new": "        if a.not_run is not None and (a.option != \"1\" or a.later):",
+    "fails": "hdec_not_run_line:"
+  },
+  {
+    "id": "hact_hact_inputs_unreadable_usage",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                inputs = _declared([], [a.inputs_from]) if a.inputs_from else []",
+    "new": "                inputs = []",
+    "fails": "hact_inputs_unreadable_usage:"
+  },
+  {
+    "id": "hact_hact_push_capped",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return \"failed\", lines.T[\"text.push-capped\"]",
+    "new": "        return \"failed\", \"git exited 124\"",
+    "fails": "hact_push_capped:"
+  },
+  {
+    "id": "hact_hact_nothing_switch_back_refused",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            return 2, host.first_line(r, error=True)",
+    "new": "            return 0, None",
+    "fails": "hact_nothing_switch_back_refused:"
+  },
+  {
+    "id": "hact_hact_stopped_gate",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            failed = _ha_read(_ha_gate, ctx, misrooted_notice)",
+    "new": "            failed = _ha_gate(ctx, misrooted_notice)",
+    "fails": "hact_stopped_gate:"
+  },
+  {
+    "id": "hact_hact_stopped_g0_block",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                block = _ha_read(host.g0_block, root, ctx.default)",
+    "new": "                block = host.g0_block(root, ctx.default)",
+    "fails": "hact_stopped_g0_block:"
+  },
+  {
+    "id": "hact_hact_stopped_intended_name",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            intended = _ha_read(intended_name, host, root, prefix, folder, keyless)",
+    "new": "            intended = intended_name(host, root, prefix, folder, keyless)",
+    "fails": "hact_stopped_intended_name:"
+  },
+  {
+    "id": "hact_hact_stopped_cut_at",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                at, stacked, orphan = (None, None, False) if how == \"reuse\" else _ha_read(_ha_cut_at, ctx, head)",
+    "new": "                at, stacked, orphan = (None, None, False) if how == \"reuse\" else _ha_cut_at(ctx, head)",
+    "fails": "hact_stopped_cut_at:"
+  },
+  {
+    "id": "hact_hact_stopped_others_open",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                ask = _ha_read(others_open, host, ctx.top, session, started, list(ended), move)[0]",
+    "new": "                ask = others_open(host, ctx.top, session, started, list(ended), move)[0]",
+    "fails": "hact_stopped_others_open:"
+  },
+  {
+    "id": "hpr_hpr_misrooted_reused",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if mode != \"reused\":",
+    "new": "        if True:",
+    "fails": "hpr_misrooted_reused:"
+  },
+  {
+    "id": "hpr_hpr_probe_not_json",
+    "group": "hpr",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, ctx.lines.PH_T[\"hand.pr.unread\"]",
+    "new": "        return [], None",
+    "fails": "hpr_probe_not_json:"
+  },
+  {
+    "id": "rom_rom_started_none_note_stopping",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        out[\"print\"] = [line] + list(out.get(\"print\") or [])",
+    "new": "        out[\"print\"] = list(out.get(\"print\") or []) + [line]",
+    "fails": "rom_started_none_note: a stopping row"
+  },
+  {
+    "id": "rom_rom_started_none_note_repair",
+    "group": "rom",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if repair is None and out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
+    "new": "    if repair != \"declined\" and out[\"row\"] != \"H\" and started and ctx.rec is None:  # the record ctx read, as branch-check's",
+    "fails": "rom_started_none_note: the --repair call"
+  },
+  {
+    "id": "bcheck_bc_behind_suffix",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    named = any(rest == ks or _bc_suffixed(rest, ks) for ks in names)",
+    "new": "    named = any(rest == ks for ks in names)",
+    "fails": "bc_behind_suffix:"
+  },
+  {
+    "id": "bcheck_bc_ignored_merge_since_fork",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _bc_diff(ctx, base, ctx.ref)  # the merge: every path <default-ref> changed since the fork",
+    "new": "        return _bc_diff(ctx, \"HEAD\", ctx.ref)  # the merge: every path <default-ref> changed since the fork",
+    "fails": "bc_ignored_merge_since_fork:"
+  },
+  {
+    "id": "bcheck_bc_switch_held_unrelated",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        opening, body, cmds, _sw, held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
+    "new": "        opening, body, cmds, _sw, _held = _unrelated(ctx, \"bc.unrelated.switch\", [(\"<the read>\", read)],",
+    "fails": "bc_switch_held_unrelated:"
+  },
+  {
+    "id": "rom_stop_rom_stop_switch_held_c",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return fix + ([_cmd(ctx, \"rom.stop.c.pull\")] if ctx.remote == \"origin\" else [])",
+    "new": "    return [x for x in fix if \"rom.stop.switch.held\" not in x.tids] + ([_cmd(ctx, \"rom.stop.c.pull\")] if ctx.remote == \"origin\" else [])",
+    "fails": "rom_stop_switch_held_c:"
+  },
+  {
+    "id": "rom_stop_rom_stop_switch_held_bprime_unrelated",
+    "group": "rom_stop",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _held_lines(ctx, held) + [_Line(opening + \" \" + body, cmds, tids)]",
+    "new": "        return [_Line(opening + \" \" + body, cmds, tids)]",
+    "fails": "rom_stop_switch_held_bprime_unrelated:"
   }
 ]

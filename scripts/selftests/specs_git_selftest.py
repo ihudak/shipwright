@@ -7914,6 +7914,36 @@ def selftest(groups=None):
                          ("end_declined_no_line", end_declined_no_line)):
             case(name, fn)
 
+        # end_not_acted_no_preflight, end_not_acted_not_script (Task 6's deferred minors): an end run --no-preflight
+        # prints no Stopped before the handoff ran line, whatever the record holds (SRG §6, PH §4.1, end's docstring);
+        # nor does an end that meets a record no start of the script made (started_by_script false), which _not_acted
+        # passes over, though it holds an answer 1 no handoff act acted on
+        def end_not_acted_no_preflight():
+            r, env, s = hand_world("e-hand-no-preflight")
+            consented(env, s, 1)
+            got = run_end(env, "/create-prd", "--no-preflight")
+            check(got.get("_rc") == 0 and handed(got) == []
+                  and any(x.startswith("Specs repo:") for x in got.get("print") or []),
+                  "end_not_acted_no_preflight: a recorded answer 1 never acted on, the end run --no-preflight: no Phase "
+                  "handoff line, its Specs repo: line all the same (%r)" % got.get("print"))
+
+        def end_not_acted_not_script():
+            r, env, s = hand_world("e-hand-not-script")
+            consented(env, s, 1)
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                rec["started_by_script"] = False  # a record no start of the script made: a declined call's, say
+                state.save(session, "/create-prd", rec, at=at)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and got.get("record") == "declined-only" and handed(got) == [],
+                  "end_not_acted_not_script: a record no start of the script made, holding an answer 1 no handoff act "
+                  "acted on: no Phase handoff line (%r)" % ((got.get("record"), got.get("print")),))
+
+        for name, fn in (("end_not_acted_no_preflight", end_not_acted_no_preflight),
+                         ("end_not_acted_not_script", end_not_acted_not_script)):
+            case(name, fn)
+
     def scenarios_land(tmp):
         """specs-repo-git §4 step 1's landing: land, the held record, retry_held, and the land and snapshot subcommands.
         In process where a fault is injected, else as the CLI runs."""
@@ -10142,6 +10172,26 @@ def selftest(groups=None):
               and record_bytes(env, "/create-ard") == before,
               "r_signalled_child: SIGTERM during the fetch ends the call by it, nothing printed, the record intact "
               "(reached %r, rc %r, out %r, err %r)" % (reached, p.returncode, out[:200], err[:300]))
+
+        # r_not_acted_once (Task 6's deferred minor): an end whose push origin rejects prints its Stopped before the
+        # handoff ran line [M4] for an answer 1 no handoff act acted on; the replay --for end its next names prints
+        # none, so the line is printed once, by the end that hands the replay out
+        try:
+            r, env = world(tmp, "r-not-acted")
+            seed(env, "/create-ard", handoff_consent={"": {"class": "gated-stopping", "answer": 1, "acted": False,
+                                                          "paths": ["specifications/PRD-ACME-1-x/ard.md"]}})
+            other_pushes(r, "r-not-acted-other", FEED + "y.md")
+            r.write(FEED + "x.md", "x\n")
+            first = run_end(env, "/create-ard")
+            nxt = (first.get("next") or {}).get("run") or "false"
+            got = shell(nxt, env)
+            said = [x for x in first.get("print") or [] if x.startswith("Phase handoff")]
+            check(len(said) == 1 and " replay --for end " in nxt and got.get("row") == "replayed"
+                  and not [x for x in got.get("print") or [] if x.startswith("Phase handoff")],
+                  "r_not_acted_once: the end that hands out the replay prints the Stopped before the handoff ran line, "
+                  "the replay --for end none (%r, %r)" % (first.get("print"), got.get("print")))
+        except Exception as e:  # a crash here must not hide the checks above
+            check(False, "r_not_acted_once crashed: %s: %s" % (type(e).__name__, str(e).strip()[:400]))
 
     def scenarios_start(tmp):
         state, lines = _flow()
@@ -13939,10 +13989,11 @@ def selftest(groups=None):
             names = [n for n in session_files(env) if n.startswith("specify.")]
             check(stopped(got, raised) and "started" in (got or {}) and (got or {}).get("started") is None
                   and len(refused) == 2 and names == [] and (record(env, "/prompt") or {}).get("protects") is False
-                  and (record(env, "/feedback") or {}).get("protects") is False,
+                  and (record(env, "/feedback") or {}).get("protects") is False
+                  and (got or {}).get("branch") == on(r),
                   "t_partial_unsaved: where the record's own file is refused too, started is null and no record of "
-                  "the run stands, the answer's writes standing (%r, %r, %r)"
-                  % (raised, {k: (got or {}).get(k) for k in ("error", "started")}, refused))
+                  "the run stands, the answer's writes standing, the JSON's branch where HEAD stands (%r, %r, %r)"
+                  % (raised, {k: (got or {}).get(k) for k in ("error", "started", "branch")}, refused))
 
         case("t_partial_unsaved", t_partial_unsaved)
 
@@ -16311,6 +16362,21 @@ def selftest(groups=None):
             got = rom(dict(env, SPECS_PATH=h), "--started", gone, "--prefix", "spec")
             check(is_row(got, "H", False, "unmanaged") and got.get("print") == [],
                   "rom_started_none_note: row H, whose gate reads nothing the record holds, prints no line (%r)" % got)
+            # Task 7's review, M5: on a stopping row the line opens the print, above the frame; and the --repair call
+            # the question's first option makes prints it no more
+            r, env = rworld("started-none-stop")
+            run_branch(r, prd=EDITED)
+            got = rom(env, "--started", gone, "--prefix", "spec", "--no-repair")
+            check(is_row(got, "C", True, None) and (got.get("print") or [None])[0] == note
+                  and shows(dict(got, print=(got.get("print") or [])[1:]), finding),
+                  "rom_started_none_note: a stopping row: the line opens its print, above the frame (%r)" % got)
+            r, env = rworld("started-none-repair")
+            run_branch(r, prd=EDITED)
+            q = rom(env, "--started", gone, "--prefix", "spec")
+            done = shell((((q.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env)
+            check(done.get("_rc") == 0 and done.get("repair") == "made" and note not in (done.get("print") or []),
+                  "rom_started_none_note: the --repair call the question's first option makes prints the line no more "
+                  "(%r)" % done)
 
         case("rom_started_none_note", started_none)
 
@@ -16682,6 +16748,19 @@ def selftest(groups=None):
             r.git("worktree", "add", "-q", os.path.join(os.path.realpath(tmp), "rs-held-domain-wt"), "domain")
             say("rom_stop_switch_held: a worktree on domain, a name that only ends in main, holds no main: the switch "
                 "alone", stop_ok(rom(env, "--prefix", "spec"), "I", finding_i(V(r)), [C("rom.stop.switch")], V(r)))
+            # rom_stop_switch_held_c (Task 1C's minor): row C's stop, the repair not offered, names the switch onto main
+            # and the pull: where another worktree holds main, the line naming it before the switch
+            r, env = rworld("held-c")
+            other_key(r)
+            main_changes(r, "held-c-o", {PRD: REFINED})
+            wt = os.path.join(os.path.realpath(tmp), "rs-held-c-wt")
+            r.git("worktree", "add", "-q", wt, "main")
+            s = own_seed(env, branch="prd/B-2-y")
+            v = V(r)
+            say("rom_stop_switch_held_c: row C, the repair not offered, another worktree holding main: the line naming it, "
+                "the switch, the pull",
+                stop_ok(rom(env, "--started", s, "--prefix", "spec", "--no-repair"), "C", lines.fill(PT["rom.finding.c"], v),
+                        [S("rom.stop.switch.held", **{"<worktree>": wt}), C("rom.stop.switch"), C("rom.stop.c.pull")], v))
 
         case("rom_stop_switch_held", switch_held)
 
@@ -16960,6 +17039,20 @@ def selftest(groups=None):
                                   ([S("rom.stop.read-only")] if ro else []) + last, v, degraded=degraded if ro else None)
                 ok2, why2 = pasted(got, H, W if ro else r.path)
                 say(name + ": the add -f and the commit take the path as one word", (ok and ok2, why or why2))
+            # rom_stop_switch_held_bprime_unrelated (Task 1C's minor): the form for histories that share no commit names
+            # the switch onto main, so where another worktree holds main the line naming it comes first
+            r, env = rworld("bp-orphan-held")
+            r.git("switch", "-q", "--orphan", SPEC)
+            r.write(PRD, EDITED)
+            r.commit_all("ACME-1-01 work, on a branch of its own history")
+            wt = os.path.join(os.path.realpath(tmp), "rs-bp-orphan-held-wt")
+            r.git("worktree", "add", "-q", wt, "main")
+            s = own_seed(env, branch=SPEC)
+            v = V(r, branch=SPEC)
+            say("rom_stop_switch_held_bprime_unrelated: an orphan branch, another worktree holding main: the line naming "
+                "it, then the form for histories that share no commit",
+                stop_ok(rom(env, "--started", s, "--prefix", "spec"), "B′", bpf("rom.finding.bprime.no-base", v),
+                        [S("rom.stop.switch.held", **{"<worktree>": wt}), unrelated(v)], v))
 
         case("rom_stop_bprime", bprime_rows)
 
@@ -19940,8 +20033,45 @@ def selftest(groups=None):
                 (got.get("stopped") is True and len(words) == 1 and ":(literal)./" + hroot + "/" in words[0]
                  and ('-C "%s" ' % r.path) in reads[0] and not os.path.exists(os.path.join(tmp, "pwned")),
                  repr((got.get("remedy"), got.get("_err", "")[-300:]))))
+            # bc_switch_held_unrelated (Task 1C's minor): the form for histories that share no commit names the switch
+            # onto main, so where another worktree holds main bc.held follows its opening, then "; then " and the switch
+            r, env, s, v = orphan("nofork-orphan-held")
+            wt = os.path.join(os.path.realpath(tmp), "bc-nofork-held-wt")
+            r.git("worktree", "add", "-q", wt, "main")
+            words, cmds = unrelated_form(v)
+            op = ren("rom.stop.bprime.unrelated", v) + " "
+            held = ren("bc.held", dict(v, **{"<worktree>": lines.AsIs(sq(wt))}))
+            say("bc_switch_held_unrelated: an orphan branch, another worktree holding main: bc.held after the opening, "
+                "then the switch and the read",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"),
+                      [stop(v, no_base(v), op + held + "; then " + words[len(op):])], cmds, v))
 
         case("bc_behind_no_fork_point", no_fork_point)
+
+        # bc_ignored_merge_since_fork (Task 1A's minor: _bc_writes' <base>): the merge writes what main changed since the
+        # fork, never every path HEAD and main differ on -- a note HEAD's branch dropped, which main holds unchanged since
+        # the fork, is no path the merge writes, so an ignored copy there is not warned of
+        def ignored_since_fork():
+            gone = D + "/notes/gone.md"
+            r, env = bworld("ig-fork")
+            r.write(gone, "main's, before the fork\n")
+            r.commit_all("ACME-1 a note")
+            r.git("push", "-q", "origin", "main")
+            on_branch(r, OWN, {D + "/notes/own.md": "the branch's own\n"})
+            r.git("rm", "-q", "--", gone)
+            r.commit_all("ACME-1 drop the note")
+            main_changes(r, "ig-fork-o", {D + "/notes/main.md": "main's\n"})
+            hide(r, "/" + gone)
+            r.write(gone, "an ignored copy\n")
+            s = own(env, branch=OWN)
+            v = V(r, OWN)
+            words, cmds = merge_form(v)
+            say("bc_ignored_merge_since_fork: an ignored copy at a path HEAD's branch dropped and main left as it was "
+                "at the fork: the merge writes nothing there, no copy warned of",
+                bc_ok(bc(env, "--started", s, "--prefix", "spec"), [stop(v, finding(v, D, [D + "/notes/main.md"]), words)],
+                      cmds, v))
+
+        case("bc_ignored_merge_since_fork", ignored_since_fork)
 
         # bc_ignored_no_fork_point (D15's branch-check bullet): on *No fork point* there is no <base> to read the
         # merge's paths from, so a form naming the merge reads every path HEAD and origin's main differ on -- every path
@@ -21922,6 +22052,19 @@ def selftest(groups=None):
 
         case("hprep_not_offered_labelled", not_offered_labelled)
 
+        # hdec_not_run_line (Task 6's deferred minor): a --not-run reason that is not one printable line -- empty, two
+        # lines, a space at its start -- is a usage error naming --not-run, nothing recorded
+        def dec_not_run_line():
+            r, env, s = hp_world("dec-notrun-line")
+            prep(env, s)
+            bad = [answer(env, s, 1, "--not-run=" + x, paths=(P1,)) for x in ("", "two\nlines", " a space first")]
+            say("hdec_not_run_line: a --not-run reason that is not one printable line is a usage error, nothing "
+                "recorded",
+                (all(one_not_run_line(b) and b["_err"].startswith("specs-git: not run (usage: --not-run") for b in bad)
+                 and (consent(env) or {}).get("answer") is None, repr(bad)))
+
+        case("hdec_not_run_line", dec_not_run_line)
+
     def scenarios_hact(tmp):
         """phase-handoff §2's handoff-to-main as `specs-git.py handoff act` runs its first half
         (specs_git_handoff.handoff_act, Task 3 of batch 2b): only on the answer 1 `handoff answer` recorded for the label;
@@ -22813,6 +22956,29 @@ exec '%s' "$@"
                  default=None, default_ref=None)
             site("hact_stopped_head_branch", "head_branch: injected failure",
                  lambda host: setattr(host, "head_branch", raises("head_branch: injected failure")))
+            # the carried per-site gaps (Task 6's deferred minor): §2.1's gate, G0's block on a HEAD no command may name,
+            # the intended name's carrier read, the cut's fork read on another plugin branch, and the open-run test
+            site("hact_stopped_gate", "gate: injected failure",
+                 lambda host: setattr(host, "gate", raises("gate: injected failure")))
+            site("hact_stopped_g0_block", "g0_block: injected failure",
+                 lambda host: setattr(host, "g0_block", raises("g0_block: injected failure")),
+                 setup=lambda r: r.git("switch", "-q", "--detach"))
+            site("hact_stopped_intended_name", "carrier: injected failure",
+                 lambda host: setattr(host, "carrier", raises("carrier: injected failure")))
+
+            def failing_fork_read(*a, **k):
+                if len(a) > 2 and a[1] == "merge-base" and a[2] == "HEAD":
+                    raise NotRun("git merge-base HEAD: injected failure")
+                return sb.git(*a, **k)
+
+            def on_other(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.git("switch", "-q", OTHER)
+
+            site("hact_stopped_cut_at", "git merge-base HEAD: injected failure",
+                 lambda host: setattr(host, "sb", sb_with(git=failing_fork_read)), setup=on_other)
+            site("hact_stopped_others_open", "open_runs_of: injected failure",
+                 lambda host: setattr(host, "open_runs_of", raises("open_runs_of: injected failure")))
 
         case("hact_stopped_per_site", per_site)
 
@@ -23334,6 +23500,57 @@ exec '%s' "$@"
                  and got.get("print") == [line] + beneath([NEW]) and on_origin(r, OWN) is None, repr(got)))
 
         case("hact_push_signal", push_signal)
+
+        # hact_push_capped, hact_nothing_switch_back_refused, hact_inputs_unreadable_usage (Task 4's and Task 6's carried
+        # gaps): a push the 60 s cap ends -- read as git_bounded returns it, exit 124 -- ends on PH's Push failed line,
+        # its reason the capped text; git's refusal of the switch back from a branch this run cut, nothing to commit on
+        # it, takes Nothing to commit's third form, naming git's line, the run left on that branch; and an --inputs-from
+        # file act cannot read is a usage error, nothing moved. Each wrapper runs ahead of the guard, and hands every
+        # call it does not answer to the guard's git
+        def ahead_of_guard(name, body):
+            d = os.path.join(tmp, "ha-wrap-" + name)
+            os.makedirs(d)
+            hook(os.path.join(d, "git"), body + "exec '%s' \"$@\"\n" % os.path.join(guard, "git"))
+            return d
+
+        def push_capped():
+            r, env, s = ha_world("push-capped")
+            d = ahead_of_guard("capped", 'case " $* " in *" push -u origin "*) echo "fatal: capped" >&2; exit 124 ;; '
+                                         "esac\n")
+            got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s)
+            sha = tip(r)
+            ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
+            say("hact_push_capped: a push the 60 s cap ends: PH's Push failed line, its reason the capped text, the "
+                "commit kept on the local branch",
+                (moved(got, OWN, "create", "head", row="push-failed") and ok and reason == lines.T["text.push-capped"]
+                 and got.get("sha") == sha and on_origin(r, OWN) is None, repr(got)))
+
+        def switch_back_refused():
+            r, env, s = ha_world("back-refused", wrote=False)
+            refusal = "fatal: injected: the switch back refused"
+            d = ahead_of_guard("back-refused", 'case " $* " in *" switch main "*) echo "%s" >&2; exit 128 ;; esac\n'
+                               % refusal)
+            got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s, paths=(DECL,))
+            say("hact_nothing_switch_back_refused: nothing to commit on the branch this run cut, git refusing the switch "
+                "back: Nothing to commit's third form naming git's line, the run left on that branch, which stands",
+                (shape(got) and got.get("row") == "nothing" and got.get("committed") is False
+                 and got.get("print") == [nothing_line(OWN, 2, 0, current=OWN, git_line=refusal)]
+                 and head(r) == OWN and got.get("next") is None, repr(got)))
+
+        def inputs_unreadable():
+            r, env, s = ha_world("inputs-unreadable")
+            before = standing(r)
+            got = act(env, s, "--inputs-from=" + os.path.join(tmp, "ha-no-such-inputs"))
+            say("hact_inputs_unreadable_usage: an --inputs-from file act cannot read: a usage error, its path not "
+                "echoed, nothing moved, the answer left unacted",
+                (one_not_run_line(got) and got["_err"].startswith(
+                    "specs-git: not run (usage: handoff act: a --paths-from or --inputs-from file cannot be read")
+                 and "ha-no-such-inputs" not in got["_err"] and entry(env).get("acted") is False
+                 and standing(r) == before, repr(got)))
+
+        case("hact_push_capped", push_capped)
+        case("hact_nothing_switch_back_refused", switch_back_refused)
+        case("hact_inputs_unreadable_usage", inputs_unreadable)
 
         # hact_never_destructive: no call of this group's worlds made a command PH §1 rule 4 forbids -- under the guard,
         # which refuses each and was shown to (its reset above), and logged at least one switch
@@ -24028,6 +24245,38 @@ exit 3
                  and logged(env2) == [], repr(got)))
 
         case("hpr_usage", usage)
+
+        # hpr_misrooted_reused, hpr_probe_not_json (Task 7's carried gaps): under misrooted, --mode reused prints the
+        # notice, then act's line with the could-not-be-checked clause naming it, no §4.2 text and no gh call; and a probe
+        # that exits 0 printing no JSON is an answer gh gave that could not be read: PR not opened, its reason PH's,
+        # §4.2's text, and no create
+        def misrooted_reused():
+            r, env, s, at = pr_world("misrooted-reused", "reused")
+            env2 = dict(env, **gh())
+            notice = "SPECS_PATH is inside the specifications/ directory"
+            got = pr(env2, s, "reused", "--misrooted-stdin", stdin=(notice + "\n").encode())
+            reason = MISROOTED.replace("<that notice's first line>", notice)
+            say("hpr_misrooted_reused: --mode reused under --misrooted-stdin: the notice, then act's line with the "
+                "could-not-be-checked clause naming it, no §4.2 text; no gh call",
+                (shape(got) and got.get("row") == "nothing" and got.get("print") == [
+                    notice, with_clauses(nothing_line(OWN, 3, 1), [unchecked(reason)])] and logged(env2) == [],
+                 repr(got)))
+
+        def probe_not_json():
+            r, env, s, at = pr_world("probe-not-json", "new")
+            env2 = dict(env, **gh())
+            with open(env2["HPR_LIST"], "w", encoding="utf-8") as fh:
+                fh.write("this is no JSON\n")
+            got = pr(env2, s, "new")
+            reason = span("gh's answer could not be read")
+            say("hpr_probe_not_json: the probe exits 0 printing no JSON: PR not opened, its reason PH's, the path "
+                "beneath, §4.2's text; no create",
+                (shape(got) and got.get("row") == "pr-not-opened"
+                 and got.get("print") == [not_opened(reason, r.path)] + beneath([NEW]) + nogh(reason, r.path)
+                 and logged(env2) == [probe_line()], repr(got)))
+
+        case("hpr_misrooted_reused", misrooted_reused)
+        case("hpr_probe_not_json", probe_not_json)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
