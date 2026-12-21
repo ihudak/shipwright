@@ -2478,26 +2478,27 @@ def _ha_gate(ctx, notice):
 
 
 def _ha_cut_at(ctx, head):
-    """§2.2's *Where a new branch is cut*, read before any move: (at, stacked) -- at None for a cut at HEAD, else
-    <default-ref>; stacked the Stacked clause's facts where the cut is at HEAD on purpose. At HEAD, unstacked, where HEAD
-    is the default branch or a branch the plugin does not manage (G2). On another plugin branch: at <default-ref>,
-    untested, where it shares no commit with <default-ref> in a complete clone (merge-base HEAD <default-ref> exiting 1,
-    the clone not shallow); else the three-dot test over the declared paths and the inputs read (host.handoff_diff,
-    --fork), at HEAD stacked where it differs -- {from, path}, the first path it names -- or where it could not run --
-    {from, why}, the reason it gave -- and at <default-ref> where it does not."""
+    """§2.2's *Where a new branch is cut*, read before any move: (at, stacked, orphan) -- at None for a cut at HEAD,
+    else <default-ref>; stacked the Stacked clause's facts where the cut is at HEAD on purpose; orphan whether HEAD's
+    branch shares no commit with <default-ref>, where a refused cut there takes no cut at HEAD in its place. At HEAD,
+    unstacked, where HEAD is the default branch or a branch the plugin does not manage (G2). On another plugin branch:
+    at <default-ref>, untested, orphan, where it shares no commit with <default-ref> in a complete clone (merge-base
+    HEAD <default-ref> exiting 1, the clone not shallow); else the three-dot test over the declared paths and the
+    inputs read (host.handoff_diff, --fork), at HEAD stacked where it differs -- {from, path}, the first path it names
+    -- or where it could not run -- {from, why}, the reason it gave -- and at <default-ref> where it does not."""
     host, sb, root = ctx.host, ctx.sb, ctx.root
     if head == ctx.default or not host.branch_key(head, [])["plugin_branch"]:
-        return None, None
+        return None, None, False
     mb = sb.git(root, "merge-base", "HEAD", ctx.ref, check=False) if ctx.ref else None
     if mb is not None and mb.returncode == 1 and not _is_shallow(host, root):
-        return ctx.ref, None  # an orphan HEAD: no pull request opens from a stack on it
+        return ctx.ref, None, True  # an orphan HEAD: no pull request opens from a stack on it
     try:
         got = host.handoff_diff(root, list(dict.fromkeys(ctx.declared + ctx.inputs)), ctx.ref or "", True)
     except (host.not_run, OSError) as e:
-        return None, {"from": head, "why": _ha_first(host.redact_text(str(e))) or type(e).__name__}
+        return None, {"from": head, "why": _ha_first(host.redact_text(str(e))) or type(e).__name__}, False
     if got["differ"]:
-        return None, {"from": head, "path": got["paths"][0]}
-    return ctx.ref, None
+        return None, {"from": head, "path": got["paths"][0]}, False
+    return ctx.ref, None, False
 
 
 def _ha_cut(sb, root, name, at):
@@ -2614,7 +2615,8 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
     refusal §4.1's Switch refused row (_ha_switch_refused: the paths it listed, each copy holding <default-ref>'s bytes
     that the branch's ref holds); or the cut (_ha_cut), at <default-ref> or HEAD, a refusal at <default-ref> cut at HEAD
     instead, stacked, with the Untracked default copy clause for each copy still untracked when the line prints
-    (_ha_copies, the declared paths left out, since §2.3 stages them), and a refusal at HEAD §4.1's Gate failed row
+    (_ha_copies, the declared paths left out, since §2.3 stages them) -- save from an orphan HEAD, whose refused cut at
+    <default-ref> is cut nowhere else -- and a refusal with no cut left to fall back to §4.1's Gate failed row
     (hand.cut.refused). A lift that skips the move is the Switch refused row, the lift's line in git's place. Once on the
     branch, the record's handoff_branches gains it (_ha_record). Returns _ha_out's fields; error where the record could
     not be saved, the call going on. Past its first write -- an ended protection, the acted mark -- it exits 0."""
@@ -2661,7 +2663,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
             error = _ha_acted(ctx)
             error = _ha_record(ctx, name, how) or error
             return _ha_out(acted=True, error=error, **out)
-        at, stacked = (None, None) if how == "reuse" else _ha_cut_at(ctx, head)
+        at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_cut_at(ctx, head)
         _mode(ctx)  # read before the first write, so a failure of it exits 2 with nothing done
         move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
                 "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
@@ -2676,7 +2678,7 @@ def handoff_act(host, root, command, started, prefix, folder=None, keyless=None,
             args = ["switch", name] if local else ["switch", "--no-track", "-c", name, "origin/" + name]
             return "refs/heads/" + name if local else "refs/remotes/origin/" + name, sb.git(root, *args, check=False), None
         r = _ha_cut(sb, root, name, at)
-        if r.returncode == 0 or at is None:
+        if r.returncode == 0 or at is None or orphan:  # an orphan HEAD: no stack on it, git's refusal the outcome
             return at, r, None
         return None, _ha_cut(sb, root, name, None), host.first_line(r, error=True)  # refused at <default-ref>
 

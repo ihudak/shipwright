@@ -6450,8 +6450,8 @@ def handoff_cli(a):
                              "§2.2's keyless form)")
         else:
             if len(a.folder) != 1 or not a.folder[0] or "\0" in a.folder[0]:
-                raise NotRun("usage: handoff prepare takes one --folder=<folder>, absolute or relative to SPECS_PATH, "
-                             "or --keyless harvest|promote")
+                raise NotRun("usage: handoff %s takes one --folder=<folder>, absolute or relative to SPECS_PATH, "
+                             "or --keyless harvest|promote" % a.handoff_cmd)
             folder = a.folder[0]
             handoff = _load_module("specs_git_handoff")
             if a.specs and handoff._bc_rel(a.specs, folder) is None:

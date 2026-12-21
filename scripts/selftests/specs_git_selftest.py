@@ -21727,6 +21727,18 @@ exec '%s' "$@"
                 "cut at origin/main, untested and unstacked",
                 (moved(got, OWN, "create", "default-ref") and head(r) == OWN
                  and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/main"), repr(got)))
+            r, env, s = ha_world("cut-orphan-refused", setup=orphan)
+            r.write(DECL, prd("this run's update\n"))  # origin's main holds it otherwise: git refuses the cut there
+            before = standing(r)
+            got = act(env, s)
+            line = (GATE["cut"].replace("<branch>", OWN).replace(
+                "<git's first line>", "error: Your local changes to the following files would be overwritten by checkout:"))
+            say("hact_cut_orphan_refused: the cut at origin/main from an orphan HEAD refused over this run's change: no "
+                "cut at HEAD, which would stack on a history no pull request opens from -- PH's Gate failed line, "
+                "nothing moved, acted, no branch recorded",
+                (shape(got) and got.get("row") == "gate-failed" and got.get("print") == [line]
+                 and got.get("moved") is False and got.get("clauses") == [] and standing(r) == before
+                 and entry(env).get("acted") is True and branches(env) == [], repr(got)))
             r, env, s = ha_world("cut-unread", setup=other, default_ref="origin/gone")
             got = act(env, s)
             why = "origin/gone does not resolve to a commit"
@@ -21987,11 +21999,13 @@ exec '%s' "$@"
                 "by hand", (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (no record of this "
                                                                              "run: "), repr(got)))
             bad = [act(env, s, "--recorded-branch", OWN + "-3"), act(env, s, paths=()),
-                   act(env, s, msg=os.path.join(tmp, "ha-no-such-message")), act(env, s, prefix="none")]
+                   act(env, s, msg=os.path.join(tmp, "ha-no-such-message")), act(env, s, prefix="none"),
+                   act(env, s, where=["--folder=" + D, "--folder=" + D])]
             names = ("--recorded-branch goes with --effect-started", "at least one declared path", "--message-file",
-                     "--prefix")
+                     "--prefix", "usage: handoff act takes one --folder=")
             say("hact_usage: --recorded-branch without --effect-started, no declared path, no message file, a prefix "
-                "outside the eleven: exit 2, one usage line each naming what failed",
+                "outside the eleven, two --folder= values: exit 2, one usage line each naming what failed and, for the "
+                "folder, the subcommand in use",
                 (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") and n in g["_err"]
                      for g, n in zip(bad, names)) and "ha-no-such-message" not in bad[2]["_err"],
                  repr([g.get("_err") for g in bad])))

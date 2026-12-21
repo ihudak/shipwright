@@ -2427,8 +2427,24 @@
     "id": "hact_hact_cut_stacked",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        return None, {\"from\": head, \"path\": got[\"paths\"][0]}",
-    "new": "        return ctx.ref, None",
+    "old": "        return None, {\"from\": head, \"path\": got[\"paths\"][0]}, False",
+    "new": "        return ctx.ref, None, False",
     "fails": "hact_cut_stacked:"
+  },
+  {
+    "id": "hact_hact_cut_orphan_refused",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if r.returncode == 0 or at is None or orphan:  # an orphan HEAD: no stack on it, git's refusal the outcome",
+    "new": "        if r.returncode == 0 or at is None:  # an orphan HEAD: no stack on it, git's refusal the outcome",
+    "fails": "hact_cut_orphan_refused:"
+  },
+  {
+    "id": "hact_hact_usage_folder",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                             \"or --keyless harvest|promote\" % a.handoff_cmd)",
+    "new": "                             \"or --keyless harvest|promote\" % \"prepare\")",
+    "fails": "hact_usage:"
   }
 ]
