@@ -4264,9 +4264,10 @@ on either other answer (`workflows-core:phase-handoff` §4.1), as
 `fact <folder> phase10 --set '<the line>'`, and `effect <folder> p10-handoff done`. On `started` —
 an earlier session began acting on the answer and never recorded its end — act on it again, as
 below: `handoff-to-main` reuses the branch that session made or found — the one fact
-`p10-handoff-branch` records where it is still unmerged, a suffix rule 4 gave it included, and
-otherwise its intended name (`workflows-core:phase-handoff` §2.2 rule 3 and *The branch an earlier
-session cut, on a resumed run*) — and opens the pull request for a push that session made and opened
+`p10-handoff-branch` records where it is one rule 3 may reuse — still unmerged, and sharing a commit
+with the default branch where the clone is complete — a suffix rule 4 gave it included, and
+otherwise the one the rules settle for its intended name (`workflows-core:phase-handoff` §2.2
+rule 3 and *The branch an earlier session cut, on a resumed run*) — and opens the pull request for a push that session made and opened
 none for (§2.6's *An earlier session's push*), each of which applies because this effect was found
 `started`; that is its re-run handling, so nothing is committed or opened twice; then record the
 fact and `done` as on `none`. A run whose effect reads `done` does not reach this phase (Phase 0

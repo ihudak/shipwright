@@ -2669,6 +2669,62 @@ def selftest(groups=None):
               and all(f.endswith("not found in addressing.md") for f in got),
               "l_loc_pins: with no addressing text every loc. template fails, naming addressing.md (%r)" % got)
 
+        # DOC-D-G1's batch 3, as main merged it (docs-workflows 1.56.0, 43d95e635): PH §4.0's advisory row, word for
+        # word, and §4.3's advisory array's second option, which the scripted handoff keeps as that batch ships them.
+        DOCDG1_ROW = (
+            '| **advisory** | no §3.4 row, **but** a command reads the artifact and never gates on it | '
+            'nothing stops **because of the decline**. The reader reads the working copy, so it still sees '
+            "this run's result — the artifact is unshared, not blocking. **A reader that does not read the "
+            "working copy** — one that reads the default branch alone — does not see this run's result until "
+            'it reaches the default branch, and the producer names that reader in a line above the array, '
+            "and above §4.3's flag or no-remote line where one is printed, since the array's second option "
+            "speaks of the working copy: `_conformance.md`'s record — a PRD's, which `/dev-workflows:ready` "
+            "reads on the default branch, and a PRD's or an Epic's, which `/product-workflows:create-ard` "
+            'reads there — and `release-notes.md`, which `/docs-workflows:docs-audit`, '
+            '`/dev-workflows:ready` and `/docs-workflows:docs-write` read on the default branch, are the two '
+            'cases that print one. `grounding/baselines.md`, which `/product-workflows:brd-package` reads on '
+            'the default branch alone (its Phase 0 step 8a), is a third such reader, whose producer prints '
+            'no line for it: `/product-workflows:prd-ground` hands it off with the gated grounding files, '
+            'under the stopping array in every mode (§4.1 bullet 1), whose second option promises no later '
+            'phase the working copy, and `/brd-package` names a copy the default branch lacks, or holds '
+            'otherwise, in its own `Landed copy:` line. **"Nothing stops" is about the handoff, not about '
+            "the file's contents**: a consumer may perfectly well refuse what it finds inside an advisory "
+            'artifact (`/prd-ground` stops on a moved pin recorded in `grounding/baselines.md`; `/brd-split` '
+            "on a root's `brd/brd-inventory.md` holding no row, `BRD_SPLIT_EMPTY_INVENTORY`), and that is a "
+            'different question from whether the artifact reached the default branch |'
+        )
+        DOCDG1_OPTION = "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)"
+        # l_hand_ids: every line and option the scripted handoff's consent step prints or presents is a PH_T template
+        # of the handoff's prefix, each one line, and consent_choices builds the four arrays from them
+        hand_ids = ["hand." + i for i in ("flags", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
+                                          "no-remote.no-default", "no-remote.no-slug", "no-remote.not-github",
+                                          "not-offered", "switch.move", "choice.go", "choice.gated-stopping",
+                                          "choice.gated-fallback", "choice.advisory", "choice.unread",
+                                          "choice.cancel")]
+        missing = [i for i in hand_ids if i not in ph_t]
+        choices = getattr(lines, "consent_choices", None)
+        built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
+        check(not missing and not [i for i in ph_t if i.startswith("hand.") and i not in hand_ids]
+              and all(len(v) == 3 and v[0] == ph_t.get("hand.choice.go") and v[2] == ph_t.get("hand.choice.cancel")
+                      for v in built.values()) and len(built) == 4,
+              "l_hand_ids: every line the handoff's consent step prints is a PH_T template, and no other hand. one "
+              "(missing %r, %r)" % (missing, built))
+        # l_docdg1_advisory: PH §4.0's advisory row reads word for word as DOC-D-G1's batch 3 merged it, and §4.3's
+        # advisory array's second option -- the parenthetical -- reads as that batch shipped it and as
+        # hand.choice.advisory pins it; a word of either changed fails
+        rows = [x for x in ph.split("\n") if x.startswith("| **advisory** |")]
+        at = ph.find("**advisory** (§4.1 bullet 3)")
+        arr = next((x.strip() for x in ph[at:].split("\n") if x.strip().startswith("choices: [")), "") if at >= 0 else ""
+        second = json.loads(arr[len("choices: "):])[1] if arr else None
+        check(rows == [DOCDG1_ROW] and second == DOCDG1_OPTION and ph_t.get("hand.choice.advisory") == DOCDG1_OPTION,
+              "l_docdg1_advisory: PH's advisory row and advisory array read as DOC-D-G1's batch 3 shipped them, and "
+              "hand.choice.advisory pins that option (%r, %r)" % (second, len(rows)))
+        bent = ph.replace("what reads it reads your working copy)", "what reads it reads the working copy)")
+        got = ph_pins(bent, addressing) if ph_pins else []
+        check([f.split(":", 1)[0] for f in got] == ["hand.choice.advisory"],
+              "l_docdg1_advisory: a word of the advisory parenthetical changed in PH fails hand.choice.advisory alone "
+              "(%r)" % got)
+
         # l_ids
         ids = ["g0", "g1", "g2", "g1.merged.fix", "g1.merged.if_ignored", "fix.make-default"]
         ids += ["g2.%s.%s" % (v, part) for v in ("session", "self", "no-identity", "implement")
@@ -18967,6 +19023,26 @@ def selftest(groups=None):
 
         case("bc_reuse_unrelated", reuse_unrelated)
 
+        # bc_reuse_own_suffix (R-P): §6.2 resolves the branch the handoff would reuse as §2.2 does -- the intended name
+        # merged, rule 4's walk reaching spec/ACME-1-x-2, the run's own and unmerged, holding open work under the root:
+        # the question names -2; a call with no record holds no run key set, resolves the name alone, and asks nothing
+        def reuse_own_suffix():
+            r, env = bworld("reuse-own-suffix")
+            r.git("branch", "-q", OWN, "main")  # the intended name, merged: its tip on main
+            branch_at(r, OWN + "-2", {D + "/notes/open.md": "a second run's open work\n"})
+            plain = bc(env, "--prefix", "spec")
+            s = own(env, branch="main")
+            got = bc(env, "--started", s, "--prefix", "spec")
+            ask = got.get("ask") or {}
+            want = [x.replace("<branch>", OWN + "-2") for x in REUSE] if REUSE else None
+            say("bc_reuse_own_suffix: the intended name merged, spec/ACME-1-x-2 the run's own and holding open work: "
+                "§6.2 asks about -2, its --switch call naming it; with no record, nothing asked",
+                (ask.get("kind") == "reuse" and want is not None and ask.get("choices") == want
+                 and shlex.split(on(got, "1"))[-2:] == ["--switch", OWN + "-2"] and passed(plain),
+                 repr((ask, plain.get("ask"), plain.get("_err")))))
+
+        case("bc_reuse_own_suffix", reuse_own_suffix)
+
         def switched_line(branch=OWN, root=D):
             return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})
 
@@ -20651,6 +20727,474 @@ def selftest(groups=None):
                 is_loc(got, "none", fetched=False, printed=[]))
 
         case("loc_cli_usage", usage)
+
+    def scenarios_hprep(tmp):
+        """phase-handoff §4.3's consent step as `specs-git.py handoff prepare` runs it (specs_git_handoff.handoff_prepare,
+        Task 2 of batch 2b), §2.2's branch read without a move (resolve_branch) and `handoff answer`'s record: the array
+        each --class names, verbatim as PH §4.3 writes it; the flag line on a run carrying blocked or misrooted -- from
+        the record, from --misrooted-stdin, or from the environment comparison -- and no fetch; else §2.1's probe and the
+        one no-remote line PH §4.3 builds from what it found, its notices in their order and joined by a space; no
+        origin URL in any line or field; the question before a move under another open run, kind moving, before the
+        consent array, where the branch §2.2 would settle is not HEAD's and the call is not --later, its answer ending
+        that run's protection; §4.1's Not offered row [M5]; the handoff_consent entry and the answer recorded there, a
+        second answer replacing the first; exit 2 with no session id or no record of the run (R-C), a usage error with
+        no --started where the session holds a record. resolve_branch: rule 1's ls-remote confirmation, none where origin
+        is unreachable; rule 3's reuse; rule 4's suffix, its walk reusing the run's own unmerged suffixed branch (R-P);
+        the recorded branch first (R1); a branch sharing no commit with the default branch in a complete clone never
+        reused, by rule 3 or by the walk (R-R); the keyless kb/ form. Every expected line is read out of
+        phase-handoff.md (§4.3's notice blocks and arrays, §4.1's row) or specs-repo-git.md, never rendered by the code
+        under test."""
+        state, lines = _flow()
+        T = lines.T
+        D = "specifications/PRD-ACME-1-x"
+        OWN = "prd/ACME-1-x"
+        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "label", "branch", "error"}
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+        with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+            srg = fh.read()
+        mod = _load_module("specs_git_handoff")
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def say(name, result):
+            ok, why = result
+            check(ok, "%s (%s)" % (name, why))
+
+        def fenced(text, opening, holding):
+            """The JSON array of the first `choices: [` line of <text> after <opening> that holds <holding>."""
+            try:
+                part = text[text.index(opening):]
+            except ValueError:
+                return None
+            for line in part.split("\n"):
+                line = line.strip()
+                if line.startswith("choices: [") and holding in line:
+                    return json.loads(line[len("choices: "):])
+            return None
+
+        def block(after):
+            """The first indented line of PH §4.3 after the text <after>, its indent taken off: a notice or the flag
+            line as §4.3 writes it."""
+            try:
+                start = ph.index(after, ph.index("\n### 4.3 "))
+            except ValueError:
+                return "<not in PH: %s>" % after
+            for line in ph[start:].split("\n")[1:]:
+                if line.startswith("    ") and line.strip():
+                    return line.strip()
+            return "<no block after %s>" % after
+
+        def pick(text, k):
+            """<text> with each <a | b> alternation replaced by its <k>th alternative."""
+            return re.sub(r"<([^<>]*? \| [^<>]*?)>", lambda m: m.group(1).split(" | ")[k], text)
+
+        ARRAYS = {cls: fenced(ph, opening, "Branch + commit + push") for cls, opening in (
+            ("gated-stopping", "**gated — stopping** (§4.1 bullet 1)"),
+            ("gated-fallback", "**gated — falling back** (§4.1 bullet 2)"),
+            ("advisory", "**advisory** (§4.1 bullet 3)"), ("unread", "**unread** (§4.1 bullet 4)"))}
+        MOVING = fenced(srg, "\n### 3.5 ", "move nothing and wait")
+        FLAG = block("then present the array itself unchanged:")
+        NONE = block("Where `remote: none`:")
+        UNREACH = block("Where `remote: unreachable`:")
+        FETCHF = block("noted that the fetch failed while origin answers:")
+        NODEF = block("noted that origin holds no `<default>`:")
+        NOSLUG = block("gave a null `owner_repo`:")
+        NOTGH = block("gave a `host` other than `github.com`:")
+        row = re.search(r"^\| Not offered \| `([^`]+)`", ph, re.M)
+        NOT_OFFERED = row.group(1) if row else "<no Not offered row in PH>"
+        move = re.search(r"`<the move>` in its wait line being `(the handoff's switch to <branch>)`", ph)
+        THE_MOVE = move.group(1) if move else "<no move in PH>"
+
+        def fill(text, specs):
+            return text.replace("<default>", "main").replace("<SPECS_PATH>", specs)
+
+        def hp_world(name, origin=None, setup=None, drop_origin=False, **fields):
+            """world: HEAD on main, the PRD on origin's main; <setup>(r) run on it; then origin's URL set to <origin>
+            where given, or origin removed with <drop_origin>; then /create-prd's record seeded with the key ACME-1,
+            <fields> over it, its Environment: line read after those changes. (r, env, started)."""
+            r, env = world(tmp, "hp-" + name)
+            if setup is not None:
+                setup(r)
+            if drop_origin:
+                r.git("remote", "remove", "origin")
+            elif origin is not None:
+                r.git("remote", "set-url", "origin", origin)
+            seed(env, "/create-prd", keys=["ACME-1"], **fields)
+            env = dict(env, GIT_TERMINAL_PROMPT="0")
+            return r, env, (record(env, "/create-prd") or {}).get("started")
+
+        def gitlog(name, env):
+            """A git on PATH that logs each call's arguments, then runs git: (env with it first on PATH, the log)."""
+            d = os.path.join(tmp, "hp-wrap-" + name)
+            os.makedirs(d)
+            log = os.path.join(d, "log")
+            with open(os.path.join(d, "git"), "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\nprintf '%%s\\n' \"$*\" >> '%s'\nexec '%s' \"$@\"\n" % (log, shutil.which("git")))
+            os.chmod(os.path.join(d, "git"), 0o755)
+            return dict(env, PATH=d + os.pathsep + os.environ.get("PATH", "")), log
+
+        def logged(log):
+            return open(log, encoding="utf-8").read().splitlines() if os.path.exists(log) else []
+
+        def network(log):
+            return [x for x in logged(log) if re.search(r"(^| )(fetch|ls-remote)( |$)", x)]
+
+        def prep(env, started, *args, cls="gated-stopping", stdin=None):
+            more = ["--started", started] if started else []
+            return cli("--specs", env["SPECS_PATH"], "handoff", "prepare", "--command", "/create-prd", *more,
+                       "--class", cls, "--prefix", "prd", "--folder=" + D, *args, env=env, stdin=stdin)
+
+        def answer(env, started, option, *args):
+            return cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd",
+                       "--started", started, "--option", str(option), *args, env=env)
+
+        def consent_ok(got, cls, printed, remote="origin", noted=None, branch=OWN, label=None):
+            """(ok, why): a prepare JSON returning the consent question of <cls>, <printed> above its array."""
+            ask = got.get("ask") or {}
+            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                  and got.get("print") == [] and got.get("offered") is True and got.get("error") is None
+                  and ask.get("kind") == "consent" and ARRAYS.get(cls) is not None
+                  and ask.get("choices") == ARRAYS[cls] and ask.get("print") == list(printed)
+                  and ask.get("on") == {"1": {"act": True}, "2": {"declined": True}, "3": {"declined": True}}
+                  and got.get("remote") == remote and got.get("noted") == noted and got.get("branch") == branch
+                  and got.get("label") == label)
+            return ok, repr({k: v for k, v in got.items() if k != "_raw"})
+
+        def consent(env, label=""):
+            return ((record(env, "/create-prd") or {}).get("handoff_consent") or {}).get(label)
+
+        def session_files(env):
+            with in_env(env):
+                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
+            out = {}
+            for n in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
+                with open(os.path.join(d, n), "rb") as fh:
+                    out[n] = fh.read()
+            return out
+
+        GITHUB = "git@github.com:acme/specs.git"
+
+        # hprep_class_<class>: the array each --class names is PH §4.3's for that class, verbatim; on a github.com
+        # origin fetched at the start no notice applies, so no line stands above it
+        def classes():
+            for cls in ("gated-stopping", "gated-fallback", "advisory", "unread"):
+                r, env, s = hp_world("class-" + cls, GITHUB)
+                say("hprep_class_%s: --class %s presents PH §4.3's %s array, verbatim, no line above it" % (
+                    cls, cls, cls), consent_ok(prep(env, s, cls=cls), cls, []))
+
+        case("hprep_class", classes)
+
+        # hprep_flags_blocked, hprep_flags_misrooted, hprep_misrooted_carried, hprep_env_changed: the flag line, PH
+        # §4.3's, in place of the no-remote line, and no fetch -- the start said offline, so a probe would have fetched,
+        # against an origin that answers nothing
+        def flags():
+            nowhere = os.path.join(tmp, "hp-nowhere.git")
+            cases = (("hprep_flags_blocked", "blocked", dict(specs_git="blocked"), (), None, 0),
+                     ("hprep_flags_misrooted", "misrooted", dict(specs_git="misrooted", misrooted_notice=["⚠ notice"]),
+                      (), None, 1),
+                     ("hprep_misrooted_carried", "carried", {}, ("--misrooted-stdin",),
+                      b"SPECS_PATH is inside the specifications/ directory\n", 1),
+                     ("hprep_env_changed", "env", dict(env_line="Environment: SPECS_PATH=/elsewhere (origin none), "
+                                                                "REPOS_PATH=unset"), (), None, 1))
+            for label, name, fields, args, stdin, k in cases:
+                r, env, s = hp_world("flags-" + name, nowhere, offline=True, **fields)
+                env, log = gitlog(name, env)
+                got = prep(env, s, *args, stdin=stdin)
+                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, k)], branch=None)
+                say("%s: the flag line (%s) above the array, no fetch and no ls-remote, no branch read" % (
+                    label, "blocked" if k == 0 else "misrooted"), (ok and not network(log), why + repr(network(log))))
+
+        case("hprep_flags", flags)
+
+        # hprep_remote_<state>: the one no-remote line PH §4.3 builds from what the probe found, its notices in their
+        # order, each after the one before and a space
+        def remotes():
+            r, env, s = hp_world("none", drop_origin=True, remote="none", default_ref="refs/heads/main")
+            say("hprep_remote_none: no origin: remote none, PH's no-origin notice alone",
+                consent_ok(prep(env, s), "gated-stopping", [fill(NONE, r.path)], remote="none"))
+            r, env, s = hp_world("unreach", os.path.join(tmp, "hp-unreach-nowhere.git"), offline=True)
+            say("hprep_remote_unreachable: the start offline, the fetch and ls-remote both failing: remote unreachable, "
+                "its notice alone, no forge notice beside it",
+                consent_ok(prep(env, s), "gated-stopping", [fill(UNREACH, r.path)], remote="unreachable"))
+            r, env, s = hp_world("fetchf", offline=True)
+            os.makedirs(os.path.join(r.path, ".git", "FETCH_HEAD"))  # the fetch fails in this clone, origin answers
+            got = prep(env, s)
+            os.rmdir(os.path.join(r.path, ".git", "FETCH_HEAD"))
+            say("hprep_remote_fetch_failed: the fetch failing while origin answers with main: noted fetch-failed, its "
+                "notice, then, origin a path gh cannot address, the no-slug notice after a space",
+                consent_ok(got, "gated-stopping", [fill(FETCHF, r.path) + " " + fill(NOSLUG, r.path)],
+                           noted="fetch-failed"))
+            empty = os.path.join(tmp, "hp-empty.git")
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", empty], check=True)
+            r, env, s = hp_world("nodef", empty, offline=True)
+            say("hprep_remote_no_default: origin answering with no main: noted no-default, its notice, then the "
+                "no-slug notice after a space",
+                consent_ok(prep(env, s), "gated-stopping", [fill(NODEF, r.path) + " " + fill(NOSLUG, r.path)],
+                           noted="no-default"))
+            r, env, s = hp_world("noslug")
+            say("hprep_remote_no_slug: origin a path, fetched at the start: the no-slug notice alone, no fetch",
+                consent_ok(prep(env, s), "gated-stopping", [fill(NOSLUG, r.path)]))
+            r, env, s = hp_world("notgh", "git@git.example.com:acme/specs.git")
+            say("hprep_remote_not_github: origin on another host, fetched at the start: the not-github notice alone",
+                consent_ok(prep(env, s), "gated-stopping", [fill(NOTGH, r.path)]))
+
+        case("hprep_remote", remotes)
+
+        # hprep_no_url_printed: an origin URL carrying a credential reaches no line, no field and no record, whether
+        # the probe fetches (offline, unreachable) or names the forge (a slug gh cannot address)
+        def no_url():
+            secret = "tok-SECRET-4711"
+            url = "https://hprep-user:%s@127.0.0.1:9/specs.git" % secret
+            for offline in (True, False):
+                r, env, s = hp_world("url-%s" % offline, url, offline=offline)
+                got = prep(env, s)
+                rec = json.dumps(record(env, "/create-prd") or {})
+                seen = (got.get("_raw") or b"").decode("utf-8", "replace") + got.get("_err", "") + rec
+                ok, why = consent_ok(got, "gated-stopping",
+                                     [fill(UNREACH, r.path)] if offline else [fill(NOSLUG, r.path)],
+                                     remote="unreachable" if offline else "origin")
+                say("hprep_no_url_printed: an origin URL carrying a credential, %s: no line, field or record holds it"
+                    % ("the probe fetching" if offline else "the probe naming the forge"),
+                    (ok and secret not in seen and "hprep-user" not in seen, why))
+
+        case("hprep_no_url_printed", no_url)
+
+        # hprep_other_open, hprep_later_not_asked, hprep_head_branch_not_asked: another run of the session open on
+        # HEAD's branch -- the question before the move, kind moving, before the consent array, nothing written; its
+        # answer ends that run's protection and returns the consent array; none with --later, nor where the branch
+        # §2.2 settles is HEAD's
+        def other_open():
+            r, env, s = hp_world("open", GITHUB)
+            seed(env, "/feedback", branch="main", keys=[])
+            fb = (record(env, "/feedback") or {}).get("started")
+            first = session_files(env)
+            got = prep(env, s)
+            ask = got.get("ask") or {}
+            runs = "/feedback, started %s" % fb
+            wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": "main",
+                                           "<the move>": THE_MOVE.replace("<branch>", OWN)})
+            one = (ask.get("on") or {}).get("1") or {}
+            base = ["python3", os.path.abspath(__file__).replace(os.path.join("scripts", "selftests",
+                                                                              "specs_git_selftest.py"), "")]
+            words = shlex.split(one.get("run") or "")
+            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                  and got.get("print") == [] and got.get("branch") == OWN and ask.get("kind") == "moving"
+                  and MOVING is not None and ask.get("choices") == MOVING
+                  and ask.get("runs") == [{"command": "/feedback", "started": fb, "keys": [], "branch": "main"}]
+                  and ask.get("print") == [lines.fill("ask.open-run.moving", {
+                      "<branch>": "main", "<runs>": runs, "<this command>": "/create-prd"})]
+                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                  and words[-2:] == ["--ended", fb] and "--folder=" + D in words and "prepare" in words
+                  and one.get("timeout_ms") == 600000 and session_files(env) == first
+                  and consent(env) is None)
+            say("hprep_other_open: a /feedback run open on main, the handoff's branch not HEAD's: the moving question "
+                "before the consent array, the wait line naming the handoff's switch to the branch, nothing written",
+                (ok, repr((got, base))))
+            done = shell(one.get("run") or "false", env)
+            fb_rec = record(env, "/feedback") or {}
+            ok2, why2 = consent_ok(done, "gated-stopping", [])
+            say("hprep_other_open: its answer, Finished or abandoned: /feedback's protection ended by /create-prd, then "
+                "the consent array, the handoff recorded",
+                (ok2 and fb_rec.get("protects") is False
+                 and (fb_rec.get("ask_ended_by") or {}).get("command") == "/create-prd" and consent(env) is not None,
+                 why2 + repr(fb_rec.get("ask_ended_by"))))
+            r, env, s = hp_world("later", GITHUB)
+            seed(env, "/feedback", branch="main", keys=[])
+            say("hprep_later_not_asked: --later, another run open: no question here, the consent array",
+                consent_ok(prep(env, s, "--later"), "gated-stopping", []))
+            r, env, s = hp_world("head", GITHUB, branch=OWN)
+            r.git("switch", "-q", "-c", OWN)
+            r.write(D + "/notes/own.md", "the branch's own\n")
+            r.commit_all("ACME-1 own work")
+            seed(env, "/feedback", branch=OWN, keys=[])
+            say("hprep_head_branch_not_asked: HEAD on the run's own unmerged branch, which rule 3 reuses, another run "
+                "open there: no question, the consent array",
+                consent_ok(prep(env, s), "gated-stopping", []))
+
+        case("hprep_other_open", other_open)
+
+        # hprep_two_labels, hprep_records_consent: each handoff's entry under its label, written by prepare
+        def records():
+            r, env, s = hp_world("labels", GITHUB)
+            a = prep(env, s, "--label=the returned review", cls="advisory")
+            b = prep(env, s, "--label=the reconciliation record", cls="gated-stopping")
+            got = (record(env, "/create-prd") or {}).get("handoff_consent") or {}
+            ea, eb = got.get("the returned review") or {}, got.get("the reconciliation record") or {}
+            say("hprep_two_labels: two handoffs of one run, each prepare recording its own label and class",
+                (consent_ok(a, "advisory", [], label="the returned review")[0]
+                 and consent_ok(b, "gated-stopping", [], label="the reconciliation record")[0]
+                 and sorted(got) == ["the reconciliation record", "the returned review"]
+                 and ea.get("class") == "advisory" and eb.get("class") == "gated-stopping", repr(got)))
+            r, env, s = hp_world("record", GITHUB)
+            prep(env, s, cls="advisory")
+            entry = consent(env) or {}
+            say("hprep_records_consent: the handoff's entry under no label -- class, remote, noted, no answer, not "
+                "acted, at -- in the record --started names",
+                (set(entry) == {"class", "remote", "noted", "answer", "acted", "at"} and entry.get("class") == "advisory"
+                 and entry.get("remote") == "origin" and entry.get("noted") is None and entry.get("answer") is None
+                 and entry.get("acted") is False and bool(state.STARTED_RE.fullmatch(entry.get("at") or "")),
+                 repr(entry)))
+            got1 = answer(env, s, 2)
+            e1 = consent(env) or {}
+            got2 = answer(env, s, 1)
+            e2 = consent(env) or {}
+            say("hprep_answer_records: handoff answer records the option in the label's entry, and an answer given "
+                "again replaces the earlier one",
+                (got1.get("_rc") == 0 and got1.get("answer") == 2 and got1.get("replaced") is None
+                 and e1.get("answer") == 2 and got2.get("_rc") == 0 and got2.get("answer") == 1
+                 and got2.get("replaced") == 2 and e2.get("answer") == 1 and e2.get("class") == "advisory",
+                 repr((got1, got2, e1, e2))))
+            got = answer(env, s, 1, "--label=never prepared")
+            say("hprep_answer_records: an answer for a label no prepare call recorded is a usage error",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: handoff answer"),
+                 repr(got)))
+
+        case("hprep_records", records)
+
+        # hprep_not_offered [M5]: §4.1's Not offered row, the reason the producer names, nothing probed, read,
+        # resolved or recorded
+        def not_offered():
+            r, env, s = hp_world("notoff", GITHUB)
+            env, log = gitlog("notoff", env)
+            reason = "every index this run wrote is already on main as written"
+            got = prep(env, s, "--not-offered=" + reason, cls="advisory")
+            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
+                  and got.get("print") == [NOT_OFFERED.replace("<reason>", reason)] and got.get("ask") is None
+                  and got.get("offered") is False and got.get("remote") is None and got.get("branch") is None
+                  and consent(env) is None and logged(log) == [])
+            say("hprep_not_offered: --not-offered prints PH §4.1's Not offered row with its reason, asks nothing, and "
+                "runs no git and records nothing", (ok, repr((got, logged(log)))))
+
+        case("hprep_not_offered", not_offered)
+
+        # hprep_no_session_exit2, hprep_no_started_usage, hprep_no_record_exit2 (R-C): the record, by --started
+        def session_rules():
+            r, env, s = hp_world("sess", GITHUB)
+            got = prep({k: x for k, x in env.items() if k != "CLAUDE_CODE_SESSION_ID"}, s)
+            say("hprep_no_session_exit2: no session id: exit 2, the run follows the reference by hand",
+                (one_not_run_line(got) and got["_err"] == "specs-git: not run (no session id: run this entry point by "
+                 "hand from its reference)\n", repr(got)))
+            got = prep(env, None)
+            say("hprep_no_started_usage: a record of the command and no --started: a usage error naming started",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --started is required")
+                 and "started field" in got["_err"], repr(got)))
+            got = prep(env, "2020-01-02T03:04:05Z")
+            say("hprep_no_record_exit2: --started naming no record of the session: exit 2 before anything is read, "
+                "the run sent to the reference by hand",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (no record of this run: ")
+                 and "by hand from workflows-core:phase-handoff" in got["_err"] and consent(env) is None, repr(got)))
+            got = answer(env, "2020-01-02T03:04:05Z", 1)
+            say("hprep_no_record_exit2: handoff answer too",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (no record of this run: "),
+                 repr(got)))
+            bad = [prep(env, s, "--label=two\nlines"), prep(env, s, "--not-offered= padded"),
+                   cli("--specs", r.path, "handoff", "prepare", "--command", "/create-prd", "--started", s, "--class",
+                       "advisory", "--prefix", "prd", "--keyless", "harvest", env=env),
+                   cli("--specs", r.path, "handoff", "prepare", "--command", "/create-prd", "--started", s, "--class",
+                       "advisory", "--prefix", "prd", "--folder=/elsewhere/x", env=env),
+                   cli("--specs", r.path, "handoff", env=env)]
+            names = ("--label", "--not-offered", "--keyless", "--folder=", "handoff takes prepare or answer")
+            say("hprep_usage: a label or reason on more than one line, --keyless beside a prefix but kb, a folder "
+                "outside SPECS_PATH, no prepare or answer: exit 2, one usage line each naming what failed, no label "
+                "echoed",
+                (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") and n in g["_err"]
+                     for g, n in zip(bad, names)) and "lines" not in bad[0]["_err"],
+                 repr([g.get("_err") for g in bad])))
+
+        case("hprep_session_rules", session_rules)
+
+        # resolve_branch (R-B): rule 1, rule 3, rule 4 and its walk (R-P), the recorded branch (R1), R-R, keyless
+        def resolve(r, **kw):
+            host = _handoff_host()
+            args = dict(folder=D, keys=["ACME-1"], default_ref="origin/main")
+            args.update(kw)
+            prefix = args.pop("prefix", "prd")
+            return mod.resolve_branch(host, r.path, prefix, **args)
+
+        def pushed(r, name, files, base="main"):
+            """<name> cut at <base> here, <files> committed on it, pushed with no upstream, HEAD back on main."""
+            r.git("switch", "-q", "-c", name, base)
+            for p, body in files.items():
+                r.write(p, body)
+            r.commit_all("%s work" % name)
+            r.git("push", "-q", "origin", name)
+            r.git("switch", "-q", "main")
+
+        def rules():
+            r, env, s = hp_world("rb-reuse")
+            pushed(r, OWN, {D + "/notes/own.md": "open work\n"})
+            got = resolve(r)
+            say("hprep_rule3_reuse: the run's own unmerged branch, both refs: rule 3 reuses it, the remote ref resolved",
+                (got == {"name": OWN, "how": "reuse", "ref": "refs/remotes/origin/" + OWN, "substituted": False},
+                 repr(got)))
+            r, env, s = hp_world("rb-suffix")
+            r.git("branch", "-q", OWN, "main")  # merged: its tip on main
+            got = resolve(r)
+            say("hprep_rule4_suffix: the intended name merged: rule 4's -2, free, created",
+                (got == {"name": OWN + "-2", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            def own_suffix(r):
+                r.git("branch", "-q", OWN, "main")
+                pushed(r, OWN + "-2", {D + "/notes/second.md": "a second update, still open\n"})
+
+            r, env, s = hp_world("rb-own-suffix", GITHUB, setup=own_suffix)
+            got = resolve(r)
+            via = prep(env, s)
+            say("hprep_rule4_reuses_own_suffix: the intended name merged, -2 the run's own and unmerged: rule 4's walk "
+                "reuses -2, never cutting -3 (R-P), and prepare reads that branch",
+                (got == {"name": OWN + "-2", "how": "reuse", "ref": "refs/remotes/origin/" + OWN + "-2",
+                         "substituted": True} and via.get("branch") == OWN + "-2", repr((got, via.get("branch")))))
+            r, env, s = hp_world("rb-pass-over")
+            r.git("branch", "-q", OWN, "main")
+            r.git("branch", "-q", OWN + "-2", "main")  # merged too
+            got = resolve(r)
+            say("hprep_rule4_passes_over: the intended name and -2 both merged: the walk passes -2 over, -3 created",
+                (got == {"name": OWN + "-3", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            r, env, s = hp_world("rb-recorded")
+            r.git("branch", "-q", OWN, "main")
+            pushed(r, OWN + "-2", {D + "/notes/second.md": "another run's open update\n"})
+            pushed(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
+            got = resolve(r, recorded=OWN + "-3")
+            bare = resolve(r)
+            say("hprep_recorded_first: the branch an earlier session settled, -3, tested first and reused, though the "
+                "walk alone would reuse -2 (R1)",
+                (got == {"name": OWN + "-3", "how": "reuse", "ref": "refs/remotes/origin/" + OWN + "-3",
+                         "substituted": True} and bare.get("name") == OWN + "-2", repr((got, bare))))
+            r, env, s = hp_world("rb-orphan")
+            for name in (OWN, OWN + "-2"):
+                r.git("switch", "-q", "--orphan", name)
+                r.write(D + "/prd.md", "---\nkind: prd\nkey: ACME-1\n---\n\n# PRD, a history of its own\n")
+                r.commit_all("an orphan branch")
+            r.git("switch", "-q", "main")
+            got = resolve(r)
+            say("hprep_rule3_orphan: the intended name and -2 each sharing no commit with origin's main in a complete "
+                "clone, unmerged and the run's own: neither reused, by rule 3 or by the walk (R-R), -3 created",
+                (got == {"name": OWN + "-3", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            r, env, s = hp_world("rb-keyless")
+            with in_env(env):
+                day = _today()
+                kb = "kb/harvest-" + day
+                pushed(r, kb, {"architecture/notes.md": "a harvest, unmerged\n"})
+                got = resolve(r, prefix="kb", folder=None, keyless="harvest", keys=[])
+            say("hprep_keyless: kb/harvest-<today> taken, unmerged: no key resolves it, so rule 4 cuts -2",
+                (got == {"name": kb + "-2", "how": "suffix", "ref": None, "substituted": True}, repr(got)))
+            r, env, s = hp_world("rb-deleted")
+            pushed(r, OWN, {D + "/notes/own.md": "merged on origin, its branch deleted\n"})
+            r.git("branch", "-q", "-D", OWN)
+            subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN], check=True)
+            got = resolve(r)
+            away = resolve(r, remote="unreachable")
+            say("hprep_rule1_remote_deleted: the remote-tracking ref alone, the host's branch deleted: ls-remote says "
+                "so, the name free; with origin unreachable no ls-remote is made and the ref stays counted",
+                (got == {"name": OWN, "how": "create", "ref": None, "substituted": False}
+                 and away.get("how") == "reuse" and away.get("ref") == "refs/remotes/origin/" + OWN,
+                 repr((got, away))))
+
+        case("hprep_rules", rules)
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
@@ -26055,6 +26599,7 @@ def selftest(groups=None):
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
+              ("hprep", scenarios_hprep),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

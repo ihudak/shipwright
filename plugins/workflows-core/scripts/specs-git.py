@@ -33,6 +33,12 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
   specs-git.py --specs "<value>" locate --command /<name> --key <K> [--kind brd|prd|epic] [--started <stamp>]
                [--no-fetch] [--misrooted-stdin]
+  specs-git.py --specs "<value>" handoff prepare --command /<name> [--started <stamp>]
+               --class gated-stopping|gated-fallback|advisory|unread --prefix <pfx>
+               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--later] [--not-offered=<reason>]
+               [--misrooted-stdin] [--ended <stamp>]...
+  specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
+               --option 1|2|3
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -91,10 +97,14 @@ phase-handoff §4.4's read of a copy an ignore rule hides: for each path given, 
 repository at --specs and an ignore rule hides, the rule that does. locate is workflows-core:addressing §3's *A
 not-found stop looks on the refs first*: where the folder of --key is on the refs -- HEAD's commit, the default branch
 at origin after a capped fetch of it, the local default branch, or another branch -- read by resolve-key's filter on
-each ref's tree, and the one line a not-found stop prints. The sibling modules (state, lines, tail, handoff) load only
-where a subcommand needs them, so a copy of this script without them still runs the primitives above:
-specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, and where a start --rerun reaches a move
-of the checkout.
+each ref's tree, and the one line a not-found stop prints. handoff prepare is phase-handoff §4.3's consent step for
+the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, §2.2's branch read
+without a move, the question before a move under another open run, then the consent array of --class, in an ask it
+asks no one, and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not
+offered line alone. handoff answer records the option the user picked in that entry. The sibling modules (state,
+lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
+primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
+start --rerun reaches a move of the checkout.
 
 land is specs-repo-git §4 step 1's landing, and loads the state and lines modules: the run's own session-file
 change -- from the snapshot its start took (snapshot prints one, the map --snapshot takes) to the working copies now --
@@ -146,13 +156,15 @@ is refused, it prints that reference's could-not-persist line.
 
 <root> is the specs repository's top level (branch-merged and branch-key also accept a directory below it,
 where specs-repo-git §3.5 classifies under specs_git: misrooted); the <value> specs-root-check, start, end, tail,
-require-on-main, branch-check and locate take is never checked first, so empty, a file or a subdirectory each reaches
+require-on-main, branch-check, locate and handoff take is never checked first, so empty, a file or a subdirectory each reaches
 it.
 Nothing here but start, end, replay, land and tail writes the working tree, the index or a ref -- tail only files,
 through the tail module's _write_entry -- save handoff-stage, which writes the index (update-index over the declared
 paths), handoff-commit, which commits them on HEAD's branch and restores the index, require-on-main --repair, which
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
---switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it. Output
+--switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it, as
+handoff prepare's does, where the run's start could not fetch; handoff prepare and handoff answer write the run's
+record, and prepare ends the protections its moving question's answer names. Output
 is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
@@ -182,7 +194,11 @@ protection its answer ends, or the switch -- and after it returns its JSON, save
 writes nothing, and reads no record: it exits 2 on a usage error or a git failure, and otherwise 0. locate writes
 nothing but its fetch, needs no session id and reads no record but the one --started names: it exits 2 on a usage
 error, and before its fetch where no default branch can be named or git fails; past its fetch a read that fails is
-named in its line and it exits 0, save where a signal ends the call.
+named in its line and it exits 0, save where a signal ends the call. handoff exits 2 on a usage error, where no session
+id is set, and where the session holds no record of the run (--started naming none, or none given and none of
+--command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch,
+an ended protection or the record -- its branch read set aside where a read fails, and a record the disk refuses named
+in error.
 """
 
 import argparse
@@ -6373,6 +6389,79 @@ def locate_cli(a):
                                                      not a.no_fetch, a.started, notice)
 
 
+def _one_line(value):
+    """Whether <value>, a label or a reason a handoff call takes, is one printable line: not empty, at most 200
+    characters, and holding no character that keeps a path from being addressing §3's printable value."""
+    lines = _load_module("specs_git_lines")
+    return bool(value) and len(value) <= 200 and value.strip() == value and not any(lines._unprintable(c)
+                                                                                     for c in value)
+
+
+def handoff_cli(a):
+    """The handoff subcommand (phase-handoff §4.3): its flags checked, then specs_git_handoff.handoff_prepare or
+    handoff_answer, whose JSON it returns. Before anything is read, each is a usage error: no prepare or answer; a
+    --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not one printable
+    line of at most 200 characters; for prepare, a --prefix outside specs-repo-git §2.2's eleven, a --folder= not
+    given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where it is set, a
+    --keyless with a --folder= or with any --prefix but kb, and a --not-offered reason that is not one printable line;
+    a call with no --started where the session holds a record of --command. With no session id it does not run (exit
+    2), and with no record of the run -- --started naming none in the session, or none given where the session holds
+    no record of --command -- it does not run either (exit 2, R-C): the run follows the reference by hand. For answer,
+    the label no prepare call recorded is a usage error too (handoff_answer). --misrooted-stdin (prepare): the notice
+    that set misrooted outside the script, read from stdin and redacted whole, as end reads it. A usage error never
+    echoes a label or a reason the caller composed."""
+    state = _load_module("specs_git_state")
+    if a.handoff_cmd not in ("prepare", "answer"):
+        raise NotRun("usage: handoff takes prepare or answer")
+    if not state.COMMAND_RE.fullmatch(a.command):
+        raise NotRun("usage: --command is /<name>, got %s" % a.command)
+    for stamp in ([a.started] if a.started is not None else []) + list(getattr(a, "ended", []) or []):
+        if not state.STARTED_RE.fullmatch(stamp):
+            raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
+    if a.label is not None and not _one_line(a.label):
+        raise NotRun("usage: --label takes one printable line of at most 200 characters, no space at either end")
+    folder = None
+    if a.handoff_cmd == "prepare":
+        if a.prefix not in PREFIXES:
+            raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
+        if a.keyless is not None:
+            if a.folder or a.prefix != "kb":
+                raise NotRun("usage: --keyless goes with --prefix kb and no --folder= (workflows-core:phase-handoff "
+                             "§2.2's keyless form)")
+        else:
+            if len(a.folder) != 1 or not a.folder[0] or "\0" in a.folder[0]:
+                raise NotRun("usage: handoff prepare takes one --folder=<folder>, absolute or relative to SPECS_PATH, "
+                             "or --keyless harvest|promote")
+            folder = a.folder[0]
+            handoff = _load_module("specs_git_handoff")
+            if a.specs and handoff._bc_rel(a.specs, folder) is None:
+                raise NotRun("usage: --folder= lies outside SPECS_PATH")
+        if a.not_offered is not None and not _one_line(a.not_offered):
+            raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
+                         "end")
+    try:
+        session = state.session_id()
+    except state.NoSession:
+        raise NotRun("no session id: run this entry point by hand from its reference")
+    if a.started is None and state.mine(session, a.command):
+        raise NotRun("usage: --started is required where this session holds a record of %s: pass the started field of "
+                     "the JSON your run's start call printed; a run whose start ran by hand runs its handoff by hand, "
+                     "from workflows-core:phase-handoff §4.3 and §2" % a.command)
+    if a.started is None or state.find(session, a.command, a.started)[1] is None:
+        raise NotRun("no record of this run: %s, so run this handoff by hand from workflows-core:phase-handoff §4.3 "
+                     "and §2" % ("--started names none in this session" if a.started is not None
+                                 else "this session holds none of %s" % a.command))
+    handoff = _load_module("specs_git_handoff")
+    if a.handoff_cmd == "answer":
+        return handoff.handoff_answer(_handoff_host(), a.specs, a.command, a.started, a.label, int(a.option))
+    notice = None
+    if a.misrooted_stdin:
+        notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
+                  if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
+                                   a.label, a.later, a.not_offered, notice, a.ended)
+
+
 def tail_cli(a):
     """The tail subcommand (TAIL-G1): <call>'s input read -- --input's file, or stdin for -, one JSON object in UTF-8,
     {} where --input is not given -- and handed with this script's host to specs_git_tail.member, whose JSON it
@@ -6406,8 +6495,8 @@ class Parser(argparse.ArgumentParser):
 def main():
     ap = Parser(description="The deterministic git primitives of specs-repo-git and phase-handoff.")
     ap.add_argument("--specs", help="the specs repository's top level; for specs-root-check, start, end, tail, "
-                                    "require-on-main, branch-check and locate, SPECS_PATH as set, empty where it is "
-                                    "unset")
+                                    "require-on-main, branch-check, locate and handoff, SPECS_PATH as set, empty where "
+                                    "it is unset")
     ap.add_argument("--selftest", action="store_true", help="run the selftest, which the repository keeps under scripts/selftests, and exit")
     ap.add_argument("--group", action="append", metavar="NAME", help="with --selftest: run only this group; repeatable")
     sub = ap.add_subparsers(dest="cmd")
@@ -6520,6 +6609,26 @@ def main():
     p.add_argument("--started")
     p.add_argument("--no-fetch", action="store_true")
     p.add_argument("--misrooted-stdin", action="store_true")
+    p = sub.add_parser("handoff")
+    hsub = p.add_subparsers(dest="handoff_cmd")
+    q = hsub.add_parser("prepare")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--class", dest="cls", required=True, choices=("gated-stopping", "gated-fallback", "advisory",
+                                                                 "unread"))
+    q.add_argument("--prefix", required=True)
+    q.add_argument("--folder", action="append", default=[])
+    q.add_argument("--keyless", choices=("harvest", "promote"))
+    q.add_argument("--label")
+    q.add_argument("--later", action="store_true")
+    q.add_argument("--not-offered")
+    q.add_argument("--misrooted-stdin", action="store_true")
+    q.add_argument("--ended", action="append", default=[])
+    q = hsub.add_parser("answer")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--label")
+    q.add_argument("--option", required=True, choices=("1", "2", "3"))
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)
@@ -6588,6 +6697,11 @@ def main():
             if a.specs is None:
                 raise NotRun("usage: locate needs --specs, empty where SPECS_PATH is unset")
             print(json.dumps(locate_cli(a), indent=2, ensure_ascii=False))
+            return 0
+        if a.cmd == "handoff":  # the --specs exception, as branch-check's: SPECS_PATH as set
+            if a.specs is None:
+                raise NotRun("usage: handoff needs --specs, empty where SPECS_PATH is unset")
+            print(json.dumps(handoff_cli(a), indent=2, ensure_ascii=False))
             return 0
         if a.cmd == "tail":  # the --specs exception, as start's and end's
             if a.specs is None:

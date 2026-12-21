@@ -2051,7 +2051,7 @@
     "id": "rom_stop_shallow_never",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    return r.returncode == 0 and ctx.sb.text(r) == \"true\"",
+    "old": "    return r.returncode == 0 and host.sb.text(r) == \"true\"",
     "new": "    return False",
     "fails": "rom_stop_bprime_no_fork_point:"
   },
@@ -2099,7 +2099,7 @@
     "id": "bcheck_bc_reuse_unrelated",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    if not fork and not _shallow(ctx, ctx.root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>",
+    "old": "    if not fork and not _is_shallow(host, root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>",
     "new": "    if False:",
     "fails": "bc_reuse_unrelated: a complete clone"
   },
@@ -2286,5 +2286,69 @@
     "old": "    held = not ctx.ended and _hidden(ctx) is not None",
     "new": "    held = _hidden(ctx) is not None",
     "fails": "rr_ignored_answer:"
+  },
+  {
+    "id": "hprep_hprep_other_open",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ask = others_open(host, g[\"top\"], session, started, list(ended), move)[0]",
+    "new": "        ask = None",
+    "fails": "hprep_other_open:"
+  },
+  {
+    "id": "hprep_hprep_no_url_printed",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return \"unreachable\", None",
+    "new": "        return \"unreachable\", sb.text(url)",
+    "fails": "hprep_no_url_printed:"
+  },
+  {
+    "id": "hprep_hprep_misrooted_carried",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    misrooted = None if blocked else _misrooted(host, root, rec, misrooted_notice)",
+    "new": "    misrooted = None if blocked else _misrooted(host, root, rec, None)",
+    "fails": "hprep_misrooted_carried:"
+  },
+  {
+    "id": "hprep_hprep_rule4_reuses_own_suffix",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            if _rb_own(host, root, candidate, ref, prefix, keys, default_ref):  # rule 4 reuses the run's own (R-P)",
+    "new": "            if False:",
+    "fails": "hprep_rule4_reuses_own_suffix:"
+  },
+  {
+    "id": "hprep_hprep_rule3_orphan",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if not fork and not _is_shallow(host, root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>",
+    "new": "    if False:",
+    "fails": "hprep_rule3_orphan:"
+  },
+  {
+    "id": "hprep_hprep_no_record_exit2",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "    if a.started is None or state.find(session, a.command, a.started)[1] is None:",
+    "new": "    if a.started is None:",
+    "fails": "hprep_no_record_exit2:"
+  },
+  {
+    "id": "hprep_hprep_answer_records",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    replaced = entry.get(\"answer\")",
+    "new": "    replaced = None",
+    "fails": "hprep_answer_records:"
+  },
+  {
+    "id": "bcheck_bc_reuse_own_suffix",
+    "group": "bcheck",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if keys:",
+    "new": "    if False:",
+    "fails": "bc_reuse_own_suffix:"
   }
 ]

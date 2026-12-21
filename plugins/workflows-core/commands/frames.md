@@ -367,9 +367,15 @@ A run that wrote no index at all — no `design/`, no set, every set empty — h
 no handoff, and says so; offering one would name a pull request for nothing. **A run whose every
 index matches `<default-ref>`** — a re-run over an unchanged frame set from the default branch
 rebuilds each index byte for byte — has nothing to commit, so every answer the choice offers would
-end the same way; it offers no handoff and prints
-`Phase handoff: not offered — every index this run wrote is already on <default> as written.`
-with `<default>` the default branch's name, then goes on to Phase 4.
+end the same way; it offers no handoff, and names its reason instead, as
+`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.1's *Not offered* row has a producer do: it
+makes the handoff's consent-step call with that reason in place of an offer —
+`Skill(skill: "workflows-core:specs-git", args: "handoff")`, with this handoff's parameters below
+(`prefix: frames`, the folder Phase 0 resolved, the **advisory** class) and
+`--not-offered='every index this run wrote is already on <default> as written'`, `<default>` the
+default branch's name — and prints the line its JSON's `print` holds,
+`Phase handoff: not offered — every index this run wrote is already on <default> as written`, then
+goes on to Phase 4.
 
 Report what each set now holds, then run `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.3's push-target probe and present
 its consent choice verbatim (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` loads the file holding it), with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line — the **advisory** variant, as the handoff's register of classes records, whose second option says no command stops on this and that what reads it reads your working copy. **Nothing gates a frame-set index, but something reads one**: `product-workflows:design-grounder` refuses to run on a frame set holding no index at all, and `product-workflows:grounding-verifier` returns `NO_INDEX`/`STALE_INDEX` on one — both from the working tree, neither off a ref. The **gated** class is wrong outright — the gate's row table names no row for a frame-set index, so neither of its two arrays applies, and its **stopping** one would promise a refusal no consumer makes — and the **unread** variant — which this phase presented until the handoff's register of classes was verified against the tree — told the operator to ignore a file `/prd-ground` refuses a frame set without, three lines above a paragraph of this same phase saying the set stays `NO_INDEX` for everybody else. That contradiction is the reason §4.3 asks a producer to name its reader rather than infer the class from the absence of a gate row. On the first
@@ -515,8 +521,8 @@ other, that one already saying the deliverable is written and not on the default
 (`${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md` §4.1, exactly one line per handoff
 offered; §4.3 has the producer emit it on either declining option). **A run whose Phase 3 offered no
 handoff prints neither** — one that wrote no index, and one whose every index was already on
-`<default>` as written, which prints Phase 3's own `Phase handoff: not offered` line in their place:
-nothing was declined there, and §4.1 has no row for it.
+`<default>` as written, which prints Phase 3's `Phase handoff: not offered` line in their place,
+§4.1's *Not offered* row: nothing was declined there.
 
 **Say what this run did not do.** It reconciled no frame against any requirement, produced no
 `[DG#n]`, and dispatched no `design-grounder` — the indexes make these sets *readable*, which is a

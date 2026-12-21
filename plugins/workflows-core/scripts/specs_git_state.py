@@ -59,13 +59,19 @@ re-run's, its row C repair's or its branch-check switch's -- was answered "Finis
 stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
 switch: the gate offers no second repair of a path it holds, and a second --repair call for one is a usage error.
+handoff_consent is {} until a handoff's consent step is prepared (workflows-core:phase-handoff §4.3): each handoff's
+entry, under its label ("" where it has none), is {class, remote, noted, answer, acted, at} -- class the array its
+--class named; remote and noted what §2.1's probe found (origin, none or unreachable; null, fetch-failed or
+no-default); answer null until handoff answer records the option picked (1, 2 or 3), a later answer replacing it;
+acted false until the handoff acts on its answer; at the stamp of the call that last wrote it -- written afresh by each
+prepare call for its label, the choice asked again.
 tail is {} until a call of specs-git.py's tail records a member of the run's tail there: each
 member's entry is {at, outcome, call} -- at, the attempt's stamp; outcome started until the call ends, then done or
 failed; call, the call that made it -- which the call writes before anything else, so a call that fails still counts
 as made, and which a --rerun keeps. A record an earlier version wrote can lack stay, start_dirty, midrun, protects,
-parked, started_before, call_returned, tail, ask_ended_by and gate_repaired: load gives each its default (call_returned
-true: returned; tail {}: no member called; ask_ended_by null: no question ended it; gate_repaired []: no path
-repaired). held_changed holds
+parked, started_before, call_returned, tail, ask_ended_by, gate_repaired and handoff_consent: load gives each its
+default (call_returned true: returned; tail {}: no member called; ask_ended_by null: no question ended it;
+gate_repaired []: no path repaired; handoff_consent {}: no consent step prepared). held_changed holds
 the paths the held stage took out of their held entries as changed since they were held (specs-repo-git §3.2), which
 the flush reports for each it commits (§3.4); a record that lacks it reads as holding none. held_attempted holds the
 held entries (each held commit's id) the held stage has tried in this start and reported held again or stuck, which a
@@ -143,6 +149,7 @@ FIELDS = {
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
+    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at}: each handoff's consent step (§4.3)
 }
 
 
@@ -217,7 +224,7 @@ def _read(target):
                            "command": None}
     # fields a record an earlier version wrote can lack, each taking its default
     for key in ("stay", "start_dirty", "midrun", "protects", "parked", "started_before", "call_returned", "tail",
-                "ask_ended_by", "gate_repaired"):
+                "ask_ended_by", "gate_repaired", "handoff_consent"):
         rec.setdefault(key, copy.deepcopy(FIELDS[key]))
     return rec
 

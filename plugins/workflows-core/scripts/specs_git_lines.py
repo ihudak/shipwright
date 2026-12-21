@@ -13,7 +13,8 @@ fenced block, which the call prints as three; tail_pins() finds each one there, 
 where T holds none, save one whose count its source writes as a bare N, which fill_count() renders.
 
 Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
-workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.) -- save
+workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.), or one
+the scripted handoff prints or presents (hand.: §4.3's lines and arrays, consent_choices, and §4.1's rows) -- save
 the loc. lines locate prints, workflows-core:addressing §3's; ph_pins() finds each one in its reference, and fill()
 takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside the single quotes of a command
 such a line prints, in B78's form.
@@ -497,8 +498,8 @@ TAIL_T = {
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
                 "flags.": "run-flags.md", "rp.": "session-hygiene.md"}
 
-# The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), each the exact text of one
-# line or finding of that reference, as it writes it (a table cell's \| read as |) -- save the loc. lines, the exact
+# The lines a scripted gate of workflows-core:phase-handoff prints (specs_git_handoff.py), and the lines and arrays its
+# scripted handoff prints or presents (hand.), each the exact text of one line, option or finding of that reference, as it writes it (a table cell's \| read as |) -- save the loc. lines, the exact
 # text of workflows-core:addressing §3's; ph_pins() finds each one in its reference. A
 # <path> a line shows is written by shown_path; one inside single quotes in a command is written by sq_path, given as
 # its occurrence of <path> in a list, in the template's order (fill), so a path holding $(, a backtick, a quote or a
@@ -716,6 +717,27 @@ PH_T = {
     "bc.session-not-run": "Branch check: session-branch.py could not run (<the first line of its stderr>)",
     "bc.switched": "Branch check: switched to <branch>, which holds open work under <root>",
     "bc.unread": "switched to <branch>, but git could not read what <default> changed under <root> after <branch> was cut (<git's first line>), so whether <branch> is behind <default> there is not known.",
+    # §4.3's consent step (handoff prepare, specs_git_handoff.handoff_prepare): the flag line, above the array in place
+    # of the no-remote line, its two alternations picked together (blocked's, or misrooted's).
+    "hand.flags": "This run carries specs_git: <blocked | misrooted> (<a detached HEAD, or a branch name it will not write into a command, in the specs repository | a misplaced SPECS_PATH>), so the first option will be refused: nothing is committed, pushed or opened, and the deliverable stays written and uncommitted whichever option you pick.",
+    # §4.3's no-remote line: the notices that apply, in this order, each after the one before and a space (_hp_line).
+    "hand.no-remote.none": "This specs repo has no `origin` remote: the first option will branch and commit locally, and the push and pull request cannot run.",
+    "hand.no-remote.unreachable": "This specs repo's origin could not be fetched at this run's start, and did not answer now: the first option will branch and commit locally and print the push for you to run once origin can be reached, but it will not push or open a pull request — and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
+    "hand.no-remote.fetch-failed": "This specs repo's origin answers, but could not be fetched at this run's start or now: the first option will push as ever, and a branch it reuses may already be merged on origin, since it tests that against origin/<default> as last fetched.",
+    "hand.no-remote.no-default": "This specs repo's origin holds no <default> for a pull request to go into: before you pick the first option, run git -C \"<SPECS_PATH>\" push -u origin <default>, since that option pushes its own branch, which can otherwise become origin's default, as GitHub makes the first branch pushed to an empty repository; where <default> is not on origin by then, the pull request is opened by hand once it is.",
+    "hand.no-remote.no-slug": "This specs repo's origin names no repository gh can address: the first option will branch, commit and push, then print how to open the pull request by hand.",
+    "hand.no-remote.not-github": "This specs repo's origin is not on github.com: the first option will branch, commit and push, and opens the pull request only where gh is logged in to origin's host, as on GitHub Enterprise; otherwise it prints how to open it by hand.",
+    # §4.1's Not offered row [M5]: <reason> the words the producer's text names.
+    "hand.not-offered": "Phase handoff: not offered — <reason>",
+    # §4.3's *Then, the question before the move*: <the move> in ask.wait.
+    "hand.switch.move": "the handoff's switch to <branch>",
+    # §4.3's four arrays (consent_choices): the first and the third option shared, the second by class.
+    "hand.choice.go": "Branch + commit + push + open PR to main (Recommended)",
+    "hand.choice.gated-stopping": "Just write the files — I'll handle git (the next phase will stop until this is on main)",
+    "hand.choice.gated-fallback": "Just write the files — I'll handle git (the next phase does not stop on this, but until this is on main it might not read your copy)",
+    "hand.choice.advisory": "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)",
+    "hand.choice.unread": "Just write the files — I'll handle git (nothing downstream reads this, so no command stops on it)",
+    "hand.choice.cancel": "Cancel",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
@@ -761,6 +783,13 @@ WARNS = frozenset(tid for tid, text in PH_T.items()
 
 # A count a TAIL_T template's source writes as a capital N standing alone, never as a <N> placeholder.
 _BARE_N = re.compile(r"(?<![\w<])N(?![\w>])")
+
+
+def consent_choices(cls):
+    """phase-handoff §4.3's array for the class <cls> -- gated-stopping, gated-fallback, advisory or unread -- as the
+    consent step returns it, verbatim: hand.choice.go, the class's second option, hand.choice.cancel. KeyError for any
+    other class."""
+    return [PH_T["hand.choice.go"], PH_T["hand.choice." + cls], PH_T["hand.choice.cancel"]]
 
 
 def source_of(tid):
@@ -1198,17 +1227,17 @@ def tail_pins(texts):
 
 def ph_pins(ph, addressing=""):
     """One failure per PH_T template its reference does not hold -- workflows-core:phase-handoff, <ph>'s text, for a
-    rom. or bc. id; workflows-core:addressing, <addressing>'s, for a loc. id (§3's *A not-found stop looks on the refs
+    rom., bc. or hand. id; workflows-core:addressing, <addressing>'s, for a loc. id (§3's *A not-found stop looks on the refs
     first*) -- each compared whitespace-collapsed on both sides, as pins() compares T's, a table cell's \\| read as |.
     A template whose id T or TAIL_T holds too fails, since fill() takes theirs, and so does one whose id opens with none
-    of the gates' prefixes (rom., bc., loc.)."""
+    of the gates' and the handoff's prefixes (rom., bc., loc., hand.)."""
     failures = []
     source = _collapse(ph.replace("\\|", "|"))
     loc = _collapse(addressing or "")
     for tid, text in PH_T.items():
         if tid in T or tid in TAIL_T:
             failures.append("%s: T or TAIL_T holds this id too, and fill() takes theirs" % tid)
-        elif not tid.startswith(("rom.", "bc.", "loc.")):
+        elif not tid.startswith(("rom.", "bc.", "loc.", "hand.")):
             failures.append("%s: no gate's prefix begins this id" % tid)
         elif tid.startswith("loc."):
             if _collapse(text) not in loc:

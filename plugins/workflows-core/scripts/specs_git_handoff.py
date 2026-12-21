@@ -8,8 +8,10 @@ call, row C's repair, which moves the checkout and records the path in the run's
 phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; ignored, the one
 read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*); and locate,
 workflows-core:addressing §3's *A not-found stop looks on the refs first*, which writes nothing but its fetch of the
-default branch. specs-git.py loads it only for require-on-main, branch-check, ignored and locate, and where a start
---rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
+default branch; resolve_branch, phase-handoff §2.2's branch read without a move, which branch-check's reuse and the
+handoff's consent step share; and handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
+which move nothing. specs-git.py loads it only for require-on-main, branch-check, ignored, locate and handoff, and
+where a start --rerun reaches one of its moves (_before_move), as specs_git_tail.py is loaded only by tail and end --profile, so a
 copy of that script without this module still runs its primitives and every start but a re-run's moves. Its functions take as host the namespace
 specs-git.py's _handoff_host() builds, and import nothing from that script. Every line it returns is a template of
 specs_git_lines, pinned to the reference that words it, so no wording lives here. Python standard library only.
@@ -1018,8 +1020,7 @@ def _shallow(ctx, root):
     """Whether the clone whose top level is <root> is shallow -- rev-parse --is-shallow-repository printing true --
     the one clone in which No fork point's deepening (rom.stop.bprime.deepen) can reach the fork point: git refuses
     fetch --unshallow on a complete clone, whose branch and <default> share no history at any depth."""
-    r = ctx.sb.git(root, "rev-parse", "--is-shallow-repository", check=False)
-    return r.returncode == 0 and ctx.sb.text(r) == "true"
+    return _is_shallow(ctx.host, root)
 
 
 def _unrelated(ctx, words, reads, extra=None):
@@ -1509,28 +1510,17 @@ def _bc_call(ctx, stamps, branch):
     return " ".join(["python3", shlex.quote(ctx.host.script)] + [shlex.quote(p) for p in parts + ["--switch", branch]])
 
 
-def _bc_target(ctx, name):
-    """§2.2 rule 1's refs of <name>, as §6.2 tests them: the ref rule 3 resolves -- refs/remotes/origin/<name> where it
-    exists, else refs/heads/<name> -- or None where neither does; a remote-tracking ref alone confirmed with the host
-    (ls-remote, capped at LS_REMOTE_CAP), and absent where that exits 2, any other exit leaving it."""
-    sb = ctx.sb
-    local, remote = sb.rev(ctx.root, "refs/heads/" + name), sb.rev(ctx.root, "refs/remotes/origin/" + name)
-    if remote and not local and ctx.remote == "origin":
-        if sb.git_bounded(ctx.root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin",
-                          "refs/heads/" + name).returncode == 2:
-            remote = None
-    return "refs/remotes/origin/" + name if remote else "refs/heads/" + name if local else None
-
-
 def _bc_reuse(ctx):
     """§6.2: where a prefix was passed, no --reuse-later, no misrooted from any source and no read-only mount -- the
-    branch §2.2 names for the prefix and the first folder, where it exists (_bc_target), is one §2.2 rule 3 may reuse
-    (*Never a branch that shares no commit*: none where merge-base <ref> <default-ref> finds no fork point in a
-    complete clone, a read made before the merge test), is unmerged (branch_merged; where it cannot answer, unmerged)
-    and is not HEAD, and holds open work under the first folder's root -- none to list where there is no fork point, in
-    a shallow clone too: the question,
-    kind reuse, its print the offline line where the record says offline, its on["1"] the --switch call (_bc_call), its
-    on["2"] the Stop line, stop: true. None otherwise."""
+    branch the handoff would reuse for the prefix and the first folder, resolved as §2.2 resolves it where the record
+    holds a run key set with a key in it (resolve_branch: rule 3 on the name, its ownership test reading that set, else
+    rule 4's walk to the first suffixed name of the run's own, R-P), and on the name alone otherwise, as before rule 4
+    reused (_rb_ref, then _rb_own with no key test) -- that branch existing, one rule 3 may reuse (*Never a branch that
+    shares no commit*: none where merge-base <ref> <default-ref> finds no fork point in a complete clone, a read made
+    before the merge test; unmerged by branch_merged, where it cannot answer, unmerged), not HEAD, and holding open
+    work under the first folder's root -- none to list where there is no fork point, in a shallow clone too: the
+    question, kind reuse, its print the offline line where the record says offline, its on["1"] the --switch call
+    (_bc_call), its on["2"] the Stop line, stop: true. None otherwise."""
     host, lines = ctx.host, ctx.lines
     if not ctx.prefix or ctx.reuse_later or ctx.read_only or _misrooted_of(ctx) is not None:
         return None
@@ -1539,22 +1529,25 @@ def _bc_reuse(ctx):
     if root is None:
         return None
     name = "%s/%s" % (ctx.prefix, _bc_ks(host, ctx.root, first))
-    if not host.branch_key(name, [])["plugin_branch"] or name == ctx.head:
+    if not host.branch_key(name, [])["plugin_branch"]:
         return None
-    ref = _bc_target(ctx, name)
-    if ref is None:
+    keys = [k for k in ((ctx.rec or {}).get("keys") or []) if k]  # the run key set: none without a record
+    if keys:
+        got = resolve_branch(host, ctx.root, ctx.prefix, folder=first, keys=keys, remote=ctx.remote,
+                             default_ref=ctx.ref)
+        if got["how"] != "reuse":
+            return None
+        name, ref = got["name"], got["ref"]
+    else:
+        ref = _rb_ref(host, ctx.root, name, ctx.remote)
+        if ref is None or name == ctx.head or not _rb_own(host, ctx.root, name, ref, ctx.prefix, None, ctx.ref):
+            return None
+    if name == ctx.head:
         return None
     mb = ctx.sb.git(ctx.root, "merge-base", ref, ctx.ref, check=False)
     if mb.returncode not in (0, 1):
         raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
     fork = ctx.sb.text(mb) if mb.returncode == 0 else ""
-    if not fork and not _shallow(ctx, ctx.root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>
-        return None
-    try:
-        if host.branch_merged(ctx.root, ref, ctx.ref)["merged"]:
-            return None
-    except host.not_run:
-        pass
     if not fork or not _bc_paths(ctx, root, fork, ref):  # no fork point, a shallow clone's: nothing to list
         return None
     v = {"<branch>": name}
@@ -2070,3 +2063,293 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
             first = next((x.strip() for x in host.redact_text(str(e)).splitlines() if x.strip()), type(e).__name__)
             out.update(where="none", folder=None, branch=None, pr=None)
             return _loc_none(ctx, out, [("this clone's refs", first)])
+
+
+# --- phase-handoff §2.2's branch, read without a move, and §4.3's consent step: resolve_branch, handoff_prepare and
+# handoff_answer ------------------------------------------------------------------------------------------------------
+
+HANDOFF_CLASSES = ("gated-stopping", "gated-fallback", "advisory", "unread")  # §4.3's four arrays, by --class
+KEYLESS = ("harvest", "promote")  # §2.2's keyless form: kb/harvest-<YYYY-MM-DD> and kb/promote-<YYYY-MM-DD>
+FETCH_CAP = 60  # seconds: §2.1's repeated fetch, capped as the preflight caps its own
+SUFFIX_LIMIT = 10000  # §2.2 rule 4's walk: a name past this many suffixes is NotRun, never a loop without end
+
+
+def _is_shallow(host, root):
+    """Whether the clone whose top level is <root> is shallow: rev-parse --is-shallow-repository printing true."""
+    r = host.sb.git(root, "rev-parse", "--is-shallow-repository", check=False)
+    return r.returncode == 0 and host.sb.text(r) == "true"
+
+
+def _rb_ref(host, root, name, remote):
+    """§2.2 rule 1's refs of <name>: the ref rule 3 resolves -- refs/remotes/origin/<name> where it exists, else
+    refs/heads/<name> -- or None where neither does. A remote-tracking ref alone is confirmed with the host
+    (ls-remote --exit-code, capped at LS_REMOTE_CAP, its output captured and never read) and is absent where that exits
+    2; any other exit leaves it counted, and where <remote> is not origin -- unreachable, as §2.1's probe set it, or
+    none -- no such call is made, the ref staying counted."""
+    sb = host.sb
+    local, rem = sb.rev(root, "refs/heads/" + name), sb.rev(root, "refs/remotes/origin/" + name)
+    if rem and not local and remote == "origin":
+        if sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--exit-code", "--heads", "origin",
+                          "refs/heads/" + name).returncode == 2:
+            rem = None
+    return "refs/remotes/origin/" + name if rem else "refs/heads/" + name if local else None
+
+
+def _rb_own(host, root, name, ref, prefix, keys, default_ref):
+    """§2.2 rule 3's test of a branch either ref holds, <ref> the one rule 1 resolved: its prefix <prefix> and
+    branch-key resolving <name> to a key of the run key set <keys> -- the test left out where <keys> is None, as
+    branch-check's §6.2 makes it on a call that holds no such set; then, read before the merge test, not a branch that
+    shares no commit with <default_ref> in a complete clone (*Never a branch that shares no commit*: merge-base exiting
+    1, an exit other than 0 and 1 being NotRun, never read as no fork point); then not merged (branch_merged against
+    <ref>; where it cannot answer, unmerged, as specs-repo-git §3.3 reads it). A read: it writes nothing."""
+    if keys is not None:
+        got = host.branch_key(name, list(keys))
+        if got["prefix"] != prefix or got["key"] is None:
+            return False
+    if not default_ref:
+        raise host.not_run("no <default-ref> to test %s against" % name)
+    mb = host.sb.git(root, "merge-base", ref, default_ref, check=False)
+    if mb.returncode not in (0, 1):
+        raise host.not_run("git merge-base: %s" % host.first_line(mb, error=True))
+    fork = host.sb.text(mb) if mb.returncode == 0 else ""
+    if not fork and not _is_shallow(host, root):  # §2.2 rule 3 never reuses a branch sharing no commit with <default>
+        return False
+    try:
+        if host.branch_merged(root, ref, default_ref)["merged"]:
+            return False
+    except host.not_run:
+        pass
+    return True
+
+
+def intended_name(host, root, prefix, folder=None, keyless=None):
+    """§2.2's intended name: <prefix>/<KEY>-<slug>, <KEY>-<slug> the resolved folder's own (_bc_ks, off its carrier,
+    never re-derived from a title), <folder> absolute or relative to SPECS_PATH <root>; or, keyless, kb/<keyless>-<today>
+    (host.today, UTC). NotRun where the folder lies outside <root>, or the name is outside specs-repo-git §3.2's safe
+    class or the eleven prefixes, so no command ever names it."""
+    if keyless is not None:
+        name = "%s/%s-%s" % (prefix, keyless, host.today())
+    else:
+        rel = _bc_rel(root, folder) if folder else None
+        if rel is None:
+            raise host.not_run("the handoff's folder lies outside SPECS_PATH")
+        name = "%s/%s" % (prefix, _bc_ks(host, root, rel))
+    if not host.branch_key(name, [])["plugin_branch"]:
+        raise host.not_run("the handoff's intended branch name is outside specs-repo-git §3.2's safe class")
+    return name
+
+
+def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recorded=None, remote="origin",
+                   default_ref=None):
+    """phase-handoff §2.2's branch for a handoff of <prefix> and <folder> (or <keyless>), read without a move: {name,
+    how, ref, substituted} -- how create (rule 2, <name> free), reuse (rule 3's own branch, or a suffixed one of the
+    run's own rule 4's walk meets, or <recorded>) or suffix (rule 4's first suffixed name neither ref holds); ref the
+    ref rule 1 resolved for a reused branch, else None; substituted whether the name is not the intended one. <recorded>
+    -- the branch an earlier session of the run settled (§2.2's *The branch an earlier session cut, on a resumed run*)
+    -- is tested first where it is another name (R1), and reused where rule 1 finds it and rule 3's test passes; then the
+    intended name (intended_name): neither ref (_rb_ref) -> create; rule 3's test passes (_rb_own, <keys> the run key
+    set) -> reuse; otherwise rule 4's walk, <name>-2, -3 and on, each suffixed name either ref holds held to rule 3's
+    test and reused where it passes -- the run's own open branch never passed over (R-P) -- the first free one taken.
+    <remote> is §2.1's probe's: no ls-remote is made where it is not origin. <default_ref> is §3.2's, resolved here
+    where None. Every read with GIT_NO_LAZY_FETCH=1; it moves and writes nothing. NotRun where a read it needs fails."""
+    if default_ref is None:
+        default_ref = host.resolve_default(root, False)["default_ref"]
+    name = intended_name(host, root, prefix, folder, keyless)
+    keys = [k for k in keys if k]
+    with _no_lazy_fetch():
+        if recorded and recorded != name and host.branch_key(recorded, [])["plugin_branch"]:
+            ref = _rb_ref(host, root, recorded, remote)
+            if ref is not None and _rb_own(host, root, recorded, ref, prefix, keys, default_ref):
+                return {"name": recorded, "how": "reuse", "ref": ref, "substituted": True}
+        ref = _rb_ref(host, root, name, remote)
+        if ref is None:
+            return {"name": name, "how": "create", "ref": None, "substituted": False}
+        if _rb_own(host, root, name, ref, prefix, keys, default_ref):
+            return {"name": name, "how": "reuse", "ref": ref, "substituted": False}
+        for n in range(2, SUFFIX_LIMIT):
+            candidate = "%s-%d" % (name, n)
+            ref = _rb_ref(host, root, candidate, remote)
+            if ref is None:
+                return {"name": candidate, "how": "suffix", "ref": None, "substituted": True}
+            if _rb_own(host, root, candidate, ref, prefix, keys, default_ref):  # rule 4 reuses the run's own (R-P)
+                return {"name": candidate, "how": "reuse", "ref": ref, "substituted": True}
+    raise host.not_run("rule 4 found no free suffix for %s below -%d" % (name, SUFFIX_LIMIT))
+
+
+def _hp_out(**kw):
+    """handoff prepare's JSON: print, ask, offered, remote, noted, label, branch and error."""
+    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "label": None, "branch": None,
+           "error": None}
+    out.update(kw)
+    return out
+
+
+def _hp_call(host, root, command, started, cls, prefix, folder, keyless, label, stamps):
+    """The handoff prepare call the moving question's first option runs: the asking call's --specs, --command,
+    --started, --class, --prefix, --folder= or --keyless and --label=, and the --ended stamps <stamps>, every value
+    quoted, as the skill runs it. Its --misrooted-stdin, --later and --not-offered never reach a call that asks."""
+    parts = ["--specs", root, "handoff", "prepare", "--command", command]
+    parts += ["--started", started] if started else []
+    parts += ["--class", cls, "--prefix", prefix]
+    parts += ["--folder=" + folder] if folder is not None else ["--keyless", keyless]
+    parts += ["--label=" + label] if label is not None else []
+    for s in stamps:
+        parts += ["--ended", s]
+    return " ".join(["python3", shlex.quote(host.script)] + [shlex.quote(p) for p in parts])
+
+
+def _hp_probe(host, root, rec, default, flagged):
+    """§2.1's push-target probe, as §4.3 runs it before the array: (remote, noted). remote: origin where `remote
+    get-url origin` prints a URL -- read for that alone, never printed, kept or passed on, since it can carry a
+    credential -- else none. Where origin stands and the run's start said offline, and no flag stands (<flagged>), the
+    fetch of <default> again, capped at FETCH_CAP, its output captured and never read; on any exit but 0, ls-remote
+    --heads origin refs/heads/<default>, capped at LS_REMOTE_CAP, its exit read only for 0 and its output for a line
+    whose ref is exactly refs/heads/<default>: any other exit sets unreachable; such a line notes fetch-failed (origin
+    answers, the fetch failed); none notes no-default (origin holds no <default>)."""
+    sb = host.sb
+    url = sb.git(root, "remote", "get-url", "origin", check=False)
+    if url.returncode != 0 or not sb.text(url):
+        return "none", None
+    if flagged or not (rec or {}).get("offline") or not default:
+        return "origin", None
+    if sb.git_bounded(root, FETCH_CAP, "fetch", "origin", default).returncode == 0:
+        return "origin", None
+    ls = sb.git_bounded(root, LS_REMOTE_CAP, "ls-remote", "--heads", "origin", "refs/heads/" + default)
+    if ls.returncode != 0:
+        return "unreachable", None
+    want = "refs/heads/" + default
+    answered = any(line.partition("\t")[2] == want for line in sb.text(ls).splitlines())
+    return "origin", "fetch-failed" if answered else "no-default"
+
+
+def _hp_line(host, root, remote, noted, default):
+    """§4.3's no-remote line: the notices that apply, in its order, each after the one before and a space -- none,
+    unreachable, then, beside origin, fetch-failed or no-default, then the forge's, no-slug where owner-repo gives a
+    null owner_repo, else not-github where its host is other than github.com, none where the call fails. None where no
+    notice applies."""
+    lines = host.lines
+    v = {"<default>": default or "", "<SPECS_PATH>": root}
+    found = []
+    if remote == "none":
+        found.append("hand.no-remote.none")
+    elif remote == "unreachable":
+        found.append("hand.no-remote.unreachable")
+    else:
+        if noted:
+            found.append("hand.no-remote." + noted)
+        try:
+            got = host.owner_repo_of(root)
+        except host.not_run:
+            got = None
+        if got is not None and got.get("owner_repo") is None:
+            found.append("hand.no-remote.no-slug")
+        elif got is not None and got.get("host") != "github.com":
+            found.append("hand.no-remote.not-github")
+    return " ".join(lines.fill(tid, v) for tid in found) or None
+
+
+def _hp_ask(lines, cls, line):
+    """§4.3's consent question: kind consent, the line above the array where one applies, the array of class <cls>
+    verbatim (lines.consent_choices), and what each option leads to -- 1 the handoff, act (its call the skill builds
+    from the handoff's parameters), 2 and 3 a decline."""
+    return {"kind": "consent", "print": [line] if line else [], "choices": lines.consent_choices(cls),
+            "on": {"1": {"act": True}, "2": {"declined": True}, "3": {"declined": True}}}
+
+
+def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyless=None, label=None, later=False,
+                    not_offered=None, misrooted_notice=None, ended=()):
+    """phase-handoff §4.3's consent step for a handoff of the run of this session and <command> whose record <started>
+    names, on the specs tree at <root> (SPECS_PATH as set, "" meaning unset): the four steps above the array, in order,
+    then the array of class <cls>. Where <not_offered> is given -- a reason the producer's text names to make no offer
+    -- only §4.1's Not offered line, nothing probed, resolved or recorded, offered false. Otherwise, on a tree that is
+    no repository, nothing probed and no line (remote none); else the run's flags -- the record's specs_git blocked, or
+    misrooted from the record, <misrooted_notice> or the environment comparison (_misrooted) -- the flag line
+    (hand.flags) and nothing of the probe past its get-url read; else §2.1's probe (_hp_probe) and the no-remote line
+    (_hp_line), then §2.2's branch (resolve_branch, the record's keys, read without a move; where a read fails, none),
+    and, where it is not HEAD's branch, the call is not <later>, and §2.1's gate would not fail for want of a writable
+    .git, others_open (kind moving, <the move> hand.switch.move), returned before the consent array, nothing recorded
+    -- its first option this call again with cumulative --ended stamps, whose answer ends each named run's protection.
+    Then the handoff's entry in the record's handoff_consent under <label> ("" where none) -- {class, remote, noted,
+    answer: null, acted: false, at}, written afresh -- and the consent question (_hp_ask). Returns _hp_out's fields;
+    error where the record could not be saved, the question returned all the same. It moves nothing; its writes are
+    the repeated fetch's remote-tracking ref, the protection a moving answer ends, and the record."""
+    lines, state = host.lines, host.state
+    if not_offered is not None:
+        return _hp_out(print=[lines.fill("hand.not-offered", {"<reason>": not_offered})], offered=False, label=label)
+    session = state.session_id()
+    rec = state.find(session, command, started)[1] if started else None
+    rec = rec or {}
+    g = host.gate(root, notices=False)
+    if g["state"] in ("unset", "not-a-repo"):
+        return _finish_prepare(host, session, command, started, cls, label, "none", None, None, None)
+    d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
+         else host.resolve_default(root, False))
+    blocked = rec.get("specs_git") == "blocked"
+    misrooted = None if blocked else _misrooted(host, root, rec, misrooted_notice)
+    if blocked or misrooted is not None:
+        remote, _ = _hp_probe(host, root, rec, d["default"], True)
+        which = 0 if blocked else 1
+        flag = lines.fill("hand.flags", {lines.placeholder("hand.flags", "<blocked"): which,
+                                         lines.placeholder("hand.flags", "<a detached"): which})
+        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag, None)
+    remote, noted = _hp_probe(host, root, rec, d["default"], False)
+    line = _hp_line(host, root, remote, noted, d["default"])
+    keys = [k for k in rec.get("keys") or [] if k]
+    try:
+        branch = resolve_branch(host, root, prefix, folder, keyless, keys, remote=remote,
+                                default_ref=d["default_ref"])["name"]
+    except host.not_run:
+        branch = None  # no branch read: no question here
+    head = host.head_branch(root)
+    if branch is not None and head is not None and branch != head and not later and g["state"] == "pass":
+        move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": branch}),
+                "call": lambda stamps: _hp_call(host, root, command, started, cls, prefix, folder, keyless, label,
+                                                stamps),
+                "timeout_ms": GATE_TIMEOUT_MS}
+        ask = others_open(host, g["top"], session, started, list(ended), move)[0]
+        if ask is not None:
+            return _hp_out(ask=ask, remote=remote, noted=noted, label=label, branch=branch)
+    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, branch)
+
+
+def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, branch):
+    """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
+    <started> names, then the consent question (_hp_ask) with <line> above it. A record the disk will not take leaves
+    error set, the question returned all the same."""
+    state = host.state
+    error = None
+    path, rec = state.find(session, command, started) if started else (None, None)
+    if rec is not None:
+        consent = dict(rec.get("handoff_consent") or {})
+        consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "answer": None, "acted": False,
+                                "at": time.strftime(state.STAMP, time.gmtime())}
+        rec["handoff_consent"] = consent
+        try:
+            state.save(session, command, rec, at=path)
+        except OSError as e:
+            error = "the run's record could not be saved: %s" % (e.strerror or type(e).__name__)
+    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, label=label, branch=branch,
+                   error=error)
+
+
+def handoff_answer(host, root, command, started, label, option):
+    """phase-handoff §4.3's answer to a handoff's consent choice, for the run of this session and <command> whose
+    record <started> names: <option> (1, 2 or 3) and the stamp of this call written into that record's handoff_consent
+    entry under <label> ("" where none) as answer and at, an answer given again for the label replacing the earlier
+    one. NotRun (a usage error) where no prepare call recorded that label. Returns {label, answer, replaced, print}:
+    replaced the answer it replaced, or null; print nothing yet."""
+    state = host.state
+    session = state.session_id()
+    path, rec = state.find(session, command, started)
+    key = label or ""
+    consent = dict((rec or {}).get("handoff_consent") or {})
+    if key not in consent:
+        raise host.not_run("usage: handoff answer: no handoff prepare call of this run recorded that label; make the "
+                           "prepare call first (workflows-core:phase-handoff §4.3)")
+    entry = dict(consent[key])
+    replaced = entry.get("answer")
+    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()))
+    consent[key] = entry
+    rec["handoff_consent"] = consent
+    state.save(session, command, rec, at=path)
+    return {"label": label, "answer": int(option), "replaced": replaced, "print": []}
