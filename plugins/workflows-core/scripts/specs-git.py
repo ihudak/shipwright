@@ -572,8 +572,8 @@ def handoff_diff(root, declared, base, fork=False):
 
 
 def declined(command, paths, started=None):
-    """The paths the run's user declined to stage, appended (unique, in order) to the record of this session
-    and <command> -- the one <started> names (state.find; specs-repo-git §7's declined --started), else
+    """The paths the run's user declined to stage, appended (unique, in order: state.add_declined) to the record of this
+    session and <command> -- the one <started> names (state.find; specs-repo-git §7's declined --started), else
     <command>.json; a record the command's start never made is created there, marked as not started by the script,
     its started <started> where given (a derived path, P35). A record load() returns None for (another version, or
     unparsable) is overwritten and reported created: it serves no later call."""
@@ -590,11 +590,7 @@ def declined(command, paths, started=None):
         rec = state.new(command, session=session, started_by_script=False)
         if started is not None:
             rec["started"] = started
-    added = []
-    for p in paths:
-        if p not in added:
-            added.append(p)
-    rec["declined"] = rec["declined"] + [p for p in added if p not in rec["declined"]]
+    added = state.add_declined(rec, paths)  # the rule handoff answer records a decline by too
     state.save(session, command, rec, at=at)
     return {"recorded": added, "record": "found" if found else "created"}
 
@@ -2222,18 +2218,40 @@ def _start_call(command, args, budget=None, started=None, rerun=False, resume=Fa
 def _stop(run, row, printed, line):
     """An outcome of §4 step 1 -- superseded, misrooted, blocked or silent: what it prints, the record removed. A blocked row's
     <line> already carries §6's declined append where it takes one (_declined, _declined_checked); the misrooted row
-    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints nothing.
-    A line run["pre"] holds by then -- a --declined-from file end could not read -- comes first, save on the silent
-    no-op, which prints none of them; the end.tail-missing lines run["tail_pre"] holds (end --profile, specs-repo-git
-    §6) come after them and print on every outcome, the silent no-op's too, which then prints them alone."""
+    takes none, so no git status runs in a path the run has found wrong (§6), and the silent no-op prints no line of its
+    own. The Stopped before the handoff ran lines run["hand_pre"] holds [M4] come first, on every outcome; then a line
+    run["pre"] holds by then -- a --declined-from file end could not read --, save on the silent no-op, which prints
+    none of them; then the end.tail-missing lines run["tail_pre"] holds (end --profile, specs-repo-git §6), on every
+    outcome, the silent no-op's too, which prints those two kinds alone."""
     _remove(run)
+    silent = not printed
     printed = _pre(run) + list(printed) if printed else list(run.get("tail_pre") or [])
+    if silent:  # [M4]: a handoff's line is owed on the silent no-op too, ahead of the tail's
+        printed = list(run.get("hand_pre") or []) + printed
     return _end_result(print=printed, line=line, row=row, record=run["record"])
 
 
 def _pre(run):
-    """The lines a run prints before its outcome line: run["pre"], then the end.tail-missing lines run["tail_pre"] holds."""
-    return list(run.get("pre") or []) + list(run.get("tail_pre") or [])
+    """The lines a run prints before its outcome line: the Stopped before the handoff ran lines run["hand_pre"] holds
+    [M4] (_not_acted), then run["pre"], then the end.tail-missing lines run["tail_pre"] holds."""
+    return list(run.get("hand_pre") or []) + list(run.get("pre") or []) + list(run.get("tail_pre") or [])
+
+
+def _not_acted(lines, rec):
+    """phase-handoff §4.1's Stopped before the handoff ran line [M4] for each handoff whose handoff_consent entry in
+    <rec>, a record a start of the script made, holds the answer 1 that no handoff act call acted on (acted false), in
+    the record's order: <artifacts> the paths handoff answer recorded with that answer (lines.artifacts), the prefix
+    naming the entry's label where it has one (lines.labelled). An entry acted on prints none, whatever row act
+    reached, and so does a decline, an entry no answer reached, an entry holding no paths -- none this version writes --
+    and a record no start of the script made (§4.3's *Where the script records the answer*)."""
+    if not isinstance(rec, dict) or not rec.get("started_by_script"):
+        return []
+    out = []
+    for label, entry in (rec.get("handoff_consent") or {}).items():
+        if isinstance(entry, dict) and entry.get("answer") == 1 and not entry.get("acted") and entry.get("paths"):
+            out.append(lines.labelled(lines.fill("hand.not-acted", {"<artifacts>": lines.artifacts(entry["paths"])}),
+                                      label))
+    return out
 
 
 def _put(run, rec):
@@ -2451,8 +2469,11 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     it (specs-repo-git §6), end prints before its outcome line one end.tail-missing line for each member
     specs_git_tail.missing names -- a member the profile runs, that SCRIPTED lists for <command> and that the record's
     tail holds no call for -- in the profile's order, on every outcome that prints a line (the silent no-op prints
-    them alone, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
-    lists them, [] where nothing was checked."""
+    them alone, save the [M4] lines below, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
+    lists them, [] where nothing was checked. Save on an end with <no_preflight>, end prints first, on every outcome,
+    the silent no-op's included, phase-handoff §4.1's Stopped before the handoff ran line for each handoff the run's
+    record holds the answer 1 for that no handoff act call acted on [M4] (_not_acted, kept in run["hand_pre"]), ahead
+    of its Specs repo: line."""
     state, lines = _flow()
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
@@ -2472,6 +2493,8 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     # a --declined-from file that cannot be read is named, fill escaping its path, and the end goes on
     for f, why in declined_unread:
         run["pre"].append(lines.fill("end.declined-unreadable", {"<file>": f, "<reason>": why}))
+    if not no_preflight:  # [M4]: the line of each handoff the run answered 1 and never acted on, ahead of every other
+        run["hand_pre"] = _not_acted(lines, state.load(session, command, at=run["record_path"]))
     if superseded:  # §4 step 1: the tree is another session's now -- nothing written in it, the record removed
         run["record"] = "missing" if state.load(session, command, at=run["record_path"]) is None else "found"
         line = lines.T["row.superseded"]
@@ -6461,7 +6484,9 @@ def handoff_cli(a):
     §3.2's safe class or the eleven prefixes; for prepare, a --not-offered reason that is not one printable line; for
     act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier session recorded
     only where the caller found the effect guarding the handoff started), no declared path (--path= or a --paths-from
-    entry), and a --message-file that names no file; for pr, an empty --specs (git -C "" would read the working
+    entry), and a --message-file that names no file; for answer, no declared path (--path= or a --paths-from entry,
+    the handoff's deliverable paths, which its Declined by the user line and end's line for an answer 1 never acted on
+    name); for pr, an empty --specs (git -C "" would read the working
     directory's repository), a --branch outside §3.2's safe class or the eleven prefixes, a --title that is not one
     printable line, and a --body-file that names no file; and a call with no --started where the session holds a
     record of --command. A --paths-from or --inputs-from file that cannot be read stops it too (exit 2), before anything else is
@@ -6471,7 +6496,10 @@ def handoff_cli(a):
     (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7); for pr, a
     --branch or --mode the record's entry for the label does not name (handoff_pr, phase-handoff §2.6).
     --misrooted-stdin (prepare, act, pr): the notice that set misrooted outside the script, read from stdin and redacted
-    whole, as end reads it. A usage error never echoes a label, a reason or a path the caller composed."""
+    whole, as end reads it. answer takes none and makes no environment comparison: it reads no repository and writes
+    the run's record alone, so misrooted changes nothing it does (phase-handoff §4.3's *Where the script records the
+    answer*). --later (prepare, answer): a handoff whose execution comes phases after its consent. A usage error never
+    echoes a label, a reason or a path the caller composed."""
     state = _load_module("specs_git_state")
     if a.handoff_cmd not in ("prepare", "answer", "act", "pr"):
         raise NotRun("usage: handoff takes prepare, answer, act or pr")
@@ -6516,6 +6544,12 @@ def handoff_cli(a):
                 raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
                              "entry (workflows-core:phase-handoff §2.9)")
             inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
+    if a.handoff_cmd == "answer":
+        declared = _declared(a.path, a.paths_from)
+        if not declared:
+            raise NotRun("usage: handoff answer needs at least one declared path, --path=<path> or a --paths-from "
+                         "entry: the handoff's deliverable_paths and deliverable_paths_file (workflows-core:phase-handoff "
+                         "§4.3's *Where the script records the answer*)")
     if a.handoff_cmd == "pr":
         if not a.specs:
             raise NotRun("usage: handoff pr needs --specs, the repository handoff act ran in")
@@ -6540,7 +6574,8 @@ def handoff_cli(a):
                                  else "this session holds none of %s" % a.command))
     handoff = _load_module("specs_git_handoff")
     if a.handoff_cmd == "answer":
-        return handoff.handoff_answer(_handoff_host(), a.specs, a.command, a.started, a.label, int(a.option))
+        return handoff.handoff_answer(_handoff_host(), a.specs, a.command, a.started, a.label, int(a.option), declared,
+                                      a.later)
     notice = None
     if a.misrooted_stdin:
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
@@ -6727,6 +6762,9 @@ def main():
     q.add_argument("--started")
     q.add_argument("--label")
     q.add_argument("--option", required=True, choices=("1", "2", "3"))
+    q.add_argument("--path", action="append", default=[])
+    q.add_argument("--paths-from", action="append", default=[])
+    q.add_argument("--later", action="store_true")
     q = hsub.add_parser("act")
     q.add_argument("--command", required=True)
     q.add_argument("--started")

@@ -2526,5 +2526,69 @@
     "old": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[recorded])",
     "new": "            return _hr_out(row=\"nothing\", pr=n, url=str(url), print=[row(\"hand.pr.existed\", {\"<n>\": n, \"<url>\": url})])",
     "fails": "hpr_nopr_open_reused:"
+  },
+  {
+    "id": "end_end_not_acted_line",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if isinstance(entry, dict) and entry.get(\"answer\") == 1 and not entry.get(\"acted\") and entry.get(\"paths\"):",
+    "new": "        if False:",
+    "fails": "end_not_acted_line:"
+  },
+  {
+    "id": "end_end_acted_no_remote_no_line",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move",
+    "new": "    error = None  # acted left for handoff pr to mark, which No remote never reaches",
+    "fails": "end_acted_no_remote_no_line:"
+  },
+  {
+    "id": "end_end_not_acted_silent",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        printed = list(run.get(\"hand_pre\") or []) + printed",
+    "new": "        printed = printed",
+    "fails": "end_not_acted_silent:"
+  },
+  {
+    "id": "hprep_hdec_option2",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            \"<next-phase-clause>\": lines.PH_T[\"hand.next.\" + entry.get(\"class\", \"\")]}), label)]",
+    "new": "            \"<next-phase-clause>\": lines.PH_T[\"hand.next.gated-stopping\"]}), label)]",
+    "fails": "hdec_option2: --class gated-fallback"
+  },
+  {
+    "id": "hprep_hdec_asked_again",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    off = _hd_undecline(rec, key)",
+    "new": "    off = []",
+    "fails": "hdec_asked_again: option 2, then option 1"
+  },
+  {
+    "id": "hprep_hdec_asked_again_prepare",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        _hd_undecline(rec, label or \"\")  # the choice asked again: the earlier answer's decline is void (§4.1)",
+    "new": "        pass",
+    "fails": "hdec_asked_again: the choice asked again by prepare"
+  },
+  {
+    "id": "hprep_hdec_later",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    printed, declining = [], int(option) in (2, 3) and not later",
+    "new": "    printed, declining = [], int(option) in (2, 3)",
+    "fails": "hdec_later:"
+  },
+  {
+    "id": "hprep_hdec_labelled",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "    if label and line.startswith(lead):",
+    "new": "    if False:",
+    "fails": "hdec_labelled:"
   }
 ]

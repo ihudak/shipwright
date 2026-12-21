@@ -1938,20 +1938,30 @@ push-target probe finds an `origin` remote to push to; and the operator consents
 Take all three here, step 1 loading the handoff contract that states them:
 
 1. **Take the handoff's consent now.** Invoke
-   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, test §2.1's gate conditions —
-   each is a read — and run its push-target probe, printing the one line §4.3 puts above the array where one applies —
-   its flag line, or its no-remote line. Then present its §4.3 choice array verbatim:
+   `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and test §2.1's gate conditions —
+   each is a read. Then make the handoff's consent-step call — `Skill(skill: "workflows-core:specs-git", args: "handoff")`,
+   its `handoff prepare` alone, with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
+   resolved, the **gated — stopping** class and `--later`, since this handoff executes two phases later and its move
+   asks its own question there (§2.2's *The move asks first*) — which runs §4.3's push-target probe and returns, in its
+   `ask`, the one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the
+   array. Print that line, then present the array verbatim:
 
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
    ```
 
-   Carry the answer and the probe's `remote` value. The *Handoff* phase executes on the answer,
-   hands that `remote` to `handoff-to-main` — which §2.1 and §4.3 expect carried rather than probed
-   a second time — and does not ask again, so the operator answers once and the note and the commit
+   Record the answer — `handoff answer`, through the same skill, with `--later` and one `--path=` for each path
+   of the `deliverable_paths` set the *Handoff* phase names, the delivery note this phase is about to write among
+   them, none of the bundle's files, which do not exist yet — and carry it, with the `remote` value the
+   consent-step call's JSON holds. The *Handoff* phase executes on that answer, which the run's record holds with
+   that `remote` — so `handoff act` reads the `remote` there rather than probing a second time, as §2.1 and §4.3
+   expect — and does not ask the consent question again, so the operator answers once and the note and the commit
    follow the same answer. **Options 2 and 3 decline the handoff and nothing else** (§4.3, *What
    each option means*): the run continues, the note takes the archive route below, and the
-   *Handoff* phase emits the declined outcome line. `Cancel` here is not an abort of the run.
+   *Handoff* phase emits the declined outcome line — `--later` keeps this call from printing it here, before the
+   bundle it names exists. `Cancel` here is not an abort of the run. Where either call exits 2 for want of a
+   session id or of the run's record, §4.3 has the run take these steps by hand: the probe, its line, the array,
+   and the answer and the probe's `remote` value carried.
 2. **Settle the route from those facts.** Do not ask a question whose answer the run already holds.
    - **The first option taken, every gate condition met, and `remote: origin`** → ask, once:
 
@@ -2540,11 +2550,20 @@ acknowledged cost is a derived duplicate in the repository, and it is deliberate
 ## Phase 9 — Handoff
 
 The *Render the delivery note* phase has already presented `workflows-core:phase-handoff` §4.3's
-choice array, verbatim, and carried the answer — the one consent this run takes for its handoff,
-taken there because the note's route depends on it — together with the `remote` value its
-push-target probe set. This phase does not ask again, and does not probe again.
+choice array, verbatim, and recorded the answer with `--later` — the one consent this run takes for
+its handoff, taken there because the note's route depends on it — the run's record holding it with
+the `remote` value its push-target probe set. This phase does not ask the consent question again,
+and does not probe again; the move asks its own question where another run of the session is open
+on HEAD's branch (§2.2's *The move asks first*), which the consent step, taken with `--later`, did
+not ask.
 
-On the first choice, execute `handoff-to-main` (`Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, §2) with `prefix: brd` (§2.9's
+First record that answer again with every declared path — `handoff answer`
+(`Skill(skill: "workflows-core:specs-git", args: "handoff")`), the same option, without `--later`, one
+`--path=` for each path of `deliverable_paths` below and `--paths-from=` the declared-paths file below —
+so that a decline's line and record, and the line the end prints for a handoff a stop overtakes,
+name the whole declared set. On the first choice, then execute `handoff-to-main` on that answer —
+the contract `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` states (§2), run by
+`handoff act` through the `specs-git` skill — with `prefix: brd` (§2.9's
 table, where `brd` is the prefix every `/brd-*` command shares), `feature_folder` as resolved in the
 *Resolve inputs and gate the decided BRD* phase, `deliverable_paths` = every file this run wrote
 under `<BRD-dir>` but the bundle's (`self-review-<YYYYMMDD>.md`, `customer-review-prompt-<YYYYMMDD>.md`,
@@ -2557,20 +2576,24 @@ since a bundled name carries a customer's or a designer's own and is never typed
 <YYYYMMDD>`, `inputs_read` = the files the *Resolve inputs and gate the decided BRD* phase's
 *Record what the run reads* noted, and `body_facts` = the degradation tier; the `[SR#n]` counts by disposition; the count
 of `[C]` questions and open `[AS#n]` the prompt carries; every prerequisite named under *what could
-still move*; and the repo→SHA table. Hand it the `remote` value Phase 7's probe set, which §2.1
-has the entry point carry rather than probe a second time. Emit its §4.1 outcome line in the final
-report. The declared-paths file is made before either answer is acted on, serves the decline's
-record too (§4.3), and is kept until this run's `commit-artifacts` has run — the end's fallback can
+still move*; and the repo→SHA table. It reads the `remote` value Phase 7's probe recorded, which
+§2.1 has the entry point carry rather than probe a second time. Where it returns the question
+before its move, present it: on *Still in progress* the run waits on that question's wait line and
+the handoff does not run, so the end prints §4.1's *Stopped before the handoff ran* line for it.
+Emit its §4.1 outcome line in the final report. The declared-paths file is made first, before the
+answer is recorded again, so it serves the decline's record too (§4.3), and is kept until this run's `commit-artifacts` has run — the end's fallback can
 take it as `--declined-from` (`workflows-core:specs-git`) — then removed, with `command rm -f --
 "<file>"`. Where `declare` exits other than 0, `handoff-to-main` does not run, since it would
 hand off the package without its bundle: report the first line of its stderr, and the phase as not
-handed off, as §2.8 there says; a decline's record then takes the other paths alone.
+handed off, as §2.8 there says; the answer is then recorded again with the other paths alone.
 
 **On the second or third choice `handoff-to-main` does not run, and the final report still carries
-an outcome line**: §4.1's *Declined by the user* row, its `<artifacts>` the `deliverable_paths` set
-above and the bundle's files its `deliverable_paths_file` holds, as that row counts them, and its
-`<next-phase-clause>` the **gated — stopping** one, which is
-what the array's parenthetical promised (`workflows-core:phase-handoff` §4.1, §4.3). Both options
+an outcome line**: §4.1's *Declined by the user* row, which the answer recorded again above prints,
+its `<artifacts>` the `deliverable_paths` set above and the bundle's files its
+`deliverable_paths_file` holds, as that row counts them, and its `<next-phase-clause>` the
+**gated — stopping** one, which is what the array's parenthetical promised
+(`workflows-core:phase-handoff` §4.1, §4.3); that call records the declared paths for the run's
+terminal commit too, so the run makes no `declined` call of its own. Both options
 decline the handoff and nothing else (§4.3, *What each option means*): nothing is branched,
 committed or pushed, every file this run wrote stays in `<BRD-dir>` exactly as written, and none of
 them is deleted or reverted. Either way the run goes on to *Next steps* and the emitter tail, which

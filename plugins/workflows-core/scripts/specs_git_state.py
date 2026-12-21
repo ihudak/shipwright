@@ -69,7 +69,12 @@ no-default); answer null until handoff answer records the option picked (1, 2 or
 acted false until handoff act reaches an outcome of its own on that answer -- marked true before its gate's or HEAD's
 refusal, or once its open-run test found no run open or the answer ended each, before its move or git's refusal of
 it, and never while its moving question stands (phase-handoff §2.2's *The move asks first*); at the stamp of the call
-that last wrote it -- written afresh by each prepare call for its label, the choice asked again. handoff_branches is
+that last wrote it -- written afresh by each prepare call for its label, the choice asked again; and, once handoff
+answer has recorded an answer, paths, the handoff's declared paths that call was given, which specs-git.py end names
+in its line for an answer 1 never acted on [M4], and declined, the paths that call recorded in the record's declined
+list (add_declined; [] on option 1 and under --later), which an answer recorded again, or a prepare call made again,
+takes off that list, save a path another label's entry declares in its declined (phase-handoff §4.1's *A consent
+choice asked again*). handoff_branches is
 [] until a handoff act call stands on the branch phase-handoff §2.2 settled for its handoff: each entry is {label,
 branch, how, prefix, at} -- label the handoff's ("" where none), branch the branch, how create, suffix or reuse as
 §2.2's rules settled it, prefix the call's --prefix, at the stamp of that call -- one per label, a later call for the
@@ -163,7 +168,7 @@ FIELDS = {
     "tail": {},  # member -> {at, outcome, call}: each member of the tail the run has called (specs_git_tail.py)
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
-    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at}: each handoff's consent step (§4.3)
+    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined]}: each consent (§4.3)
     "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
 }
 
@@ -206,6 +211,19 @@ def _check_keys(rec):
     unknown = sorted(set(rec) - set(FIELDS))
     if unknown:
         raise ValueError("unknown record key: %s" % ", ".join(unknown))
+
+
+def add_declined(rec, paths):
+    """The paths a run's user declined to stage (phase-handoff §4.3, options 2 and 3) appended to <rec>'s declined list,
+    each once and in order, a path it holds already left where it stands: the paths given, each once, returned. The
+    one rule by which specs-git.py's declined and handoff answer record a decline."""
+    added = []
+    for p in paths:
+        if p not in added:
+            added.append(p)
+    held = list(rec.get("declined") or [])
+    rec["declined"] = held + [p for p in added if p not in held]
+    return added
 
 
 def new(command, **values):

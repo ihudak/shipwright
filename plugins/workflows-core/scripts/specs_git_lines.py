@@ -801,6 +801,17 @@ PH_T = {
     "hand.nogh.open": "Open one from <branch> into <default> in the web UI, using this title:",
     "hand.nogh.title": "  <title>",
     "hand.nogh.body": "The body is at <body-path>.",
+    # handoff answer on option 2 or 3 (specs_git_handoff.handoff_answer, §4.3's *Where the script records the answer*):
+    # §4.1's Declined by the user row, <artifacts> the declared paths (artifacts), <next-phase-clause> the value §4.1's
+    # bullets pair with the class the prepare call recorded; and the row end prints, before its Specs repo: line, for
+    # an answer 1 no handoff act acted on [M4] (specs-git.py _not_acted), <artifacts> the paths that answer recorded.
+    # Each takes labelled()'s prefix where the handoff carries a label.
+    "hand.declined": "Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>",
+    "hand.next.gated-stopping": "The next phase will stop until it is.",
+    "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",
+    "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
+    "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
+    "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; <artifacts> stay written and uncommitted.",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
@@ -1002,6 +1013,16 @@ def artifacts(paths):
         return Shown(", ".join(paths))
     common = posixpath.commonpath([posixpath.dirname(p) for p in paths])
     return Shown("%d files under %s" % (len(paths), common or "."))
+
+
+def labelled(line, label):
+    """phase-handoff §4.1's line of a producer that offers more than one handoff: <line>'s opening "Phase handoff: "
+    written "Phase handoff (<label>): " where <label> -- the handoff's --label, one printable line -- is not empty;
+    <line> as it stands otherwise."""
+    lead = "Phase handoff: "
+    if label and line.startswith(lead):
+        return "Phase handoff (%s): %s" % (label, line[len(lead):])
+    return line
 
 
 _COMMITTED = re.compile(r"Specs repo: committed \S+ \((?:1 file|\d+ files)\) on (\S+)")

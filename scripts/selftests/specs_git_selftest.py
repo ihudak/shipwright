@@ -2710,7 +2710,8 @@ def selftest(groups=None):
                                           "pr.no-target", "pr.capped", "pr.unread", "pr.no-url", "pr.misrooted",
                                           "downstream.gated", "downstream.gated.not-opened", "downstream.advisory",
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
-                                          "nogh.title", "nogh.body")]
+                                          "nogh.title", "nogh.body", "declined", "next.gated-stopping",
+                                          "next.gated-fallback", "next.advisory", "next.unread", "not-acted")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -2718,8 +2719,20 @@ def selftest(groups=None):
               and all("\n" not in ph_t[i] for i in hand_ids if i in ph_t)
               and all(len(v) == 3 and v[0] == ph_t.get("hand.choice.go") and v[2] == ph_t.get("hand.choice.cancel")
                       for v in built.values()) and len(built) == 4,
-              "l_hand_ids: every line the handoff's consent step, act and pr print is a PH_T template, and no other hand. "
-              "one (missing %r, %r)" % (missing, built))
+              "l_hand_ids: every line the handoff's consent step, answer, act and pr, and end's line for an answer no act "
+              "acted on, print is a PH_T template, and no other hand. one (missing %r, %r)" % (missing, built))
+        # l_hand_next: the <next-phase-clause> the Declined by the user line handoff answer prints carries is, for each
+        # class, the value PH §4.1's bullet for it gives, word for word -- the advisory one §4.1's bullet 3, the clause
+        # DOC-D-G1's batch 3 left as it stood, and no text of that batch's advisory row or of /release-notes' decline
+        # line, which the producer prints above the array itself (§4.3, *Where the script runs the consent step*)
+        bullets = dict(re.findall(r"^- \*\*(gated — stopping|gated — falling back|advisory|unread)\*\*[^\n]*?→ `([^`]+)`",
+                                  ph, re.M))
+        names = {"gated-stopping": "gated — stopping", "gated-fallback": "gated — falling back",
+                 "advisory": "advisory", "unread": "unread"}
+        check(len(bullets) == 4 and all(ph_t.get("hand.next." + c) == bullets.get(n) for c, n in names.items())
+              and all(ph_t.get("hand.next." + c) not in DOCDG1_ROW for c in names),
+              "l_hand_next: each class's <next-phase-clause> template is PH §4.1's bullet for it, word for word (%r)"
+              % {c: (ph_t.get("hand.next." + c), bullets.get(n)) for c, n in names.items()})
         # l_docdg1_advisory: PH §4.0's advisory row reads word for word as DOC-D-G1's batch 3 merged it, and §4.3's
         # advisory array's second option -- the parenthetical -- reads as that batch shipped it and as
         # hand.choice.advisory pins it; a word of either changed fails
@@ -7745,6 +7758,159 @@ def selftest(groups=None):
                          ("e_end_changed_resume_twice", e_end_changed_resume_twice),
                          ("e_end_changed_shown", e_end_changed_shown), ("t_held_resume_rebuilt", t_held_resume_rebuilt),
                          ("e_end_changed_signal", e_end_changed_signal)):
+            case(name, fn)
+
+        # end_not_acted_line .. end_declined_no_line [M4]: where the record holds the first option as a handoff's answer
+        # and no handoff act acted on it, end prints PH §4.1's Stopped before the handoff ran line before its Specs repo:
+        # line, <artifacts> the paths that answer recorded; an answer act acted on prints none, whatever row act reached,
+        # and so does a decline. The consent step, the answer and act run as the run makes them, through the CLI; the
+        # expected line is read out of phase-handoff.md, never rendered by the code under test.
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+        m = re.search(r"^\| Stopped before the handoff ran \| `([^`]+)`", ph, re.M)
+        STOPPED = m.group(1) if m else "<no Stopped before the handoff ran row in PH>"
+        m = re.search(r"`(Phase handoff \()<the handoff>(\): )…`", ph)
+        LABELLED = (m.group(1), m.group(2)) if m else ("<no labelled prefix in PH>", "")
+        HD = "specifications/PRD-ACME-1-x"
+        HNEW = HD + "/notes/update.md"
+        HMSG = os.path.join(tmp, "e-hand-message.txt")
+        with open(HMSG, "w", encoding="utf-8") as fh:
+            fh.write("ACME-1 Update the PRD\n\nCo-Authored-By: A Model <noreply@example.invalid>\n")
+
+        def hand_world(name, setup=None, **fields):
+            """world: <setup>(r) run on it; the run's deliverable HNEW written, untracked; /create-prd's record seeded
+            with the key ACME-1 and <fields>. (r, env, started)."""
+            r, env = world(tmp, name)
+            if setup is not None:
+                setup(r)
+            r.write(HNEW, "this run's update\n")
+            seed(env, "/create-prd", keys=["ACME-1"], **fields)
+            env = dict(env, GIT_TERMINAL_PROMPT="0")
+            return r, env, (record(env, "/create-prd") or {}).get("started")
+
+        def hcall(env, s, sub, *args):
+            return cli("--specs", env["SPECS_PATH"], "handoff", sub, "--command", "/create-prd", "--started", s, *args,
+                       env=env)
+
+        def consented(env, s, option, *prepare, label=None):
+            lab = ["--label=" + label] if label is not None else []
+            p = hcall(env, s, "prepare", "--class", "gated-stopping", "--prefix", "prd", "--folder=" + HD, *lab,
+                      *prepare)
+            a = hcall(env, s, "answer", "--option", str(option), "--path=" + HNEW, *lab)
+            return p, a
+
+        def hand_act(env, s):
+            return hcall(env, s, "act", "--prefix", "prd", "--folder=" + HD, "--path=" + HNEW, "--message-file=" + HMSG)
+
+        def stopped(paths, label=None):
+            line = STOPPED.replace("<artifacts>", ", ".join(paths))
+            if label is not None:
+                line = LABELLED[0] + label + LABELLED[1] + line[len("Phase handoff: "):]
+            return line
+
+        def handed(got):
+            return [x for x in got.get("print") or [] if x.startswith("Phase handoff")]
+
+        def first_before_specs(got, line):
+            """(ok, why): <got> printed <line> as its one Phase handoff line, ahead of its Specs repo: line."""
+            p = got.get("print") or []
+            specs_at = next((i for i, x in enumerate(p) if x.startswith("Specs repo:")), None)
+            ok = (got.get("_rc") == 0 and handed(got) == [line] and specs_at is not None
+                  and p.index(line) < specs_at)
+            return ok, repr(p)
+
+        def end_not_acted_line():
+            r, env, s = hand_world("e-hand-not-acted")
+            p, a = consented(env, s, 1)
+            got = run_end(env, "/create-prd", "--started", s)
+            ok, why = first_before_specs(got, stopped([HNEW]))
+            check(ok and p.get("_rc") == 0 and a.get("_rc") == 0 and a.get("print") == [],
+                  "end_not_acted_line: a recorded answer 1, the run stopped before handoff act: PH's Stopped before the "
+                  "handoff ran line, naming the path the answer recorded, precedes the Specs repo: line (%s)" % why)
+
+        def end_not_acted_labelled():
+            r, env, s = hand_world("e-hand-labelled")
+            consented(env, s, 1, label="the reconciliation record")
+            consented(env, s, 2, label="the returned review")
+            got = run_end(env, "/create-prd", "--started", s)
+            ok, why = first_before_specs(got, stopped([HNEW], label="the reconciliation record"))
+            check(ok, "end_not_acted_labelled: two handoffs of one run, one answered 1 and never acted on, one declined: "
+                      "one Stopped before the handoff ran line, its prefix naming that handoff's label (%s)" % why)
+
+        def end_not_acted_silent():
+            r, env, s = hand_world("e-hand-silent")
+            consented(env, s, 1)
+            empty = os.path.join(tmp, "e-hand-not-a-repo")
+            os.makedirs(empty)
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                rec["env_line"] = None  # no comparison to make: end's gate fails, flagging nothing -- the silent no-op
+                state.save(session, "/create-prd", rec, at=at)
+            got = run_end(dict(env, SPECS_PATH=empty), "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and got.get("row") == "silent" and got.get("print") == [stopped([HNEW])],
+                  "end_not_acted_silent: end's silent no-op, which prints no Specs repo: line, prints the Stopped before "
+                  "the handoff ran line all the same (%r)" % got)
+
+        def end_acted_no_line():
+            r, env, s = hand_world("e-hand-acted")
+            consented(env, s, 1)
+            act = hand_act(env, s)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(act.get("row") == "pushed" and act.get("acted") is True and got.get("_rc") == 0 and handed(got) == []
+                  and (got.get("print") or [""])[-1].startswith("Specs repo:"),
+                  "end_acted_no_line: handoff act acted on the answer and pushed, the run stopped before handoff pr: no "
+                  "Phase handoff line from end (%r)" % (((act.get("row"), act.get("acted")), got.get("print")),))
+
+        def end_acted_no_remote_no_line():
+            r, env, s = hand_world("e-hand-no-remote", setup=lambda r: r.git("remote", "remove", "origin"),
+                                   remote="none", default_ref="refs/heads/main")
+            consented(env, s, 1)
+            act = hand_act(env, s)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(act.get("row") == "no-remote" and got.get("_rc") == 0 and handed(got) == []
+                  and any(x.startswith("Specs repo:") for x in got.get("print") or []),
+                  "end_acted_no_remote_no_line: handoff act reached No remote, which opens no pull request: no Phase "
+                  "handoff line from end (%r)" % ((act.get("row"), got.get("print")),))
+
+        def end_acted_push_failed_no_line():
+            r, env, s = hand_world("e-hand-push-failed")
+            consented(env, s, 1)
+            shutil.rmtree(r.bare)  # origin's URL unchanged, so the environment is the start's; the push fails
+            act = hand_act(env, s)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(act.get("row") == "push-failed" and got.get("_rc") == 0 and handed(got) == [],
+                  "end_acted_push_failed_no_line: handoff act reached Push failed: no Phase handoff line from end (%r)"
+                  % ((act.get("row"), got.get("print")),))
+
+        def end_not_acted_after_wait():
+            r, env, s = hand_world("e-hand-wait")
+            seed(env, "/feedback", branch="main", keys=[])
+            consented(env, s, 1, "--later")
+            act = hand_act(env, s)
+            entry = ((record(env, "/create-prd") or {}).get("handoff_consent") or {}).get("") or {}
+            got = run_end(env, "/create-prd", "--started", s)
+            ok, why = first_before_specs(got, stopped([HNEW]))
+            check(ok and (act.get("ask") or {}).get("kind") == "moving" and entry.get("acted") is False,
+                  "end_not_acted_after_wait: handoff act returned the question before its move, the run stopped at its "
+                  "wait line: the Stopped before the handoff ran line precedes the Specs repo: line (%s %r)" % (
+                      why, ((act.get("ask") or {}).get("kind"), entry.get("acted"))))
+
+        def end_declined_no_line():
+            r, env, s = hand_world("e-hand-declined")
+            p, a = consented(env, s, 2)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [] and got.get("print") == [NOTHING + appended(HNEW)]
+                  and handed(a) == a.get("print") and len(a.get("print") or []) == 1,
+                  "end_declined_no_line: a declined handoff: no Phase handoff line from end, whose Specs repo: line "
+                  "names the path handoff answer recorded as declined (%r)" % ((a.get("print"), got.get("print")),))
+
+        for name, fn in (("end_not_acted_line", end_not_acted_line), ("end_not_acted_labelled", end_not_acted_labelled),
+                         ("end_not_acted_silent", end_not_acted_silent), ("end_acted_no_line", end_acted_no_line),
+                         ("end_acted_no_remote_no_line", end_acted_no_remote_no_line),
+                         ("end_acted_push_failed_no_line", end_acted_push_failed_no_line),
+                         ("end_not_acted_after_wait", end_not_acted_after_wait),
+                         ("end_declined_no_line", end_declined_no_line)):
             case(name, fn)
 
     def scenarios_land(tmp):
@@ -20780,7 +20946,10 @@ def selftest(groups=None):
         origin URL in any line or field; the question before a move under another open run, kind moving, before the
         consent array, where the branch §2.2 would settle is not HEAD's and the call is not --later, its answer ending
         that run's protection; §4.1's Not offered row [M5]; the handoff_consent entry and the answer recorded there, a
-        second answer replacing the first; exit 2 with no session id or no record of the run (R-C), a usage error with
+        second answer replacing the first; on option 2 or 3 §4.1's Declined by the user line, its clause the class's,
+        and the paths recorded as declined, which an answer recorded again, or the choice asked again, takes off; --later
+        deferring both; no repository read, so no misrooted flag taken (Task 6's hdec_ checks); exit 2 with no session
+        id or no record of the run (R-C), a usage error with
         no --started where the session holds a record. resolve_branch: rule 1's ls-remote confirmation, none where origin
         is unreachable; rule 3's reuse; rule 4's suffix, its walk reusing the run's own unmerged suffixed branch (R-P);
         the recorded branch first (R1); a branch sharing no commit with the default branch in a complete clone never
@@ -20892,9 +21061,9 @@ def selftest(groups=None):
             return cli("--specs", env["SPECS_PATH"], "handoff", "prepare", "--command", "/create-prd", *more,
                        "--class", cls, "--prefix", "prd", "--folder=" + D, *args, env=env, stdin=stdin)
 
-        def answer(env, started, option, *args):
+        def answer(env, started, option, *args, paths=(D + "/prd.md",)):
             return cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd",
-                       "--started", started, "--option", str(option), *args, env=env)
+                       "--started", started, "--option", str(option), *["--path=" + p for p in paths], *args, env=env)
 
         def consent_ok(got, cls, printed, remote="origin", noted=None, branch=OWN, label=None):
             """(ok, why): a prepare JSON returning the consent question of <cls>, <printed> above its array."""
@@ -21309,6 +21478,163 @@ def selftest(groups=None):
                  repr(got)))
 
         case("hprep_recorded_branch", recorded_branch)
+
+        # hdec_* (Task 6): handoff answer on option 2 or 3 -- PH §4.1's Declined by the user line, its <next-phase-clause>
+        # the value §4.1's bullet gives for the class the prepare call recorded, <artifacts> the declared paths as that
+        # row counts them -- and the paths recorded for the run's terminal commit, as declined records them; an answer
+        # recorded again, or the choice asked again by prepare, taking the earlier decline off; --later; no repository
+        # read, so no misrooted flag taken; a usage error with no declared path. Every expected line is read out of PH.
+        drow = re.search(r"^\| Declined by the user \| `([^`]+)`", ph, re.M)
+        DECLINED = drow.group(1) if drow else "<no Declined by the user row in PH>"
+        CLAUSE = dict(re.findall(r"^- \*\*(gated — stopping|gated — falling back|advisory|unread)\*\*[^\n]*?→ `([^`]+)`",
+                                 ph, re.M))
+        BULLET = {"gated-stopping": "gated — stopping", "gated-fallback": "gated — falling back",
+                  "advisory": "advisory", "unread": "unread"}
+        lab = re.search(r"`(Phase handoff \()<the handoff>(\): )…`", ph)
+        LABELLED = (lab.group(1), lab.group(2)) if lab else ("<no labelled prefix in PH>", "")
+        P1, P2 = D + "/prd.md", D + "/notes/update.md"
+        P3, P4 = D + "/grounding/code-grounding.md", D + "/decisions.md"
+        ANSWER_OUT = {"label", "answer", "replaced", "print", "declined", "undeclined"}
+
+        def declined_line(artifacts, cls="gated-stopping", label=None):
+            line = (DECLINED.replace("<artifacts>", artifacts).replace("<default>", "main")
+                    .replace("<next-phase-clause>", CLAUSE.get(BULLET[cls], "<no §4.1 bullet for %s>" % cls)))
+            return line if label is None else LABELLED[0] + label + LABELLED[1] + line[len("Phase handoff: "):]
+
+        def declined_of(env):
+            return (record(env, "/create-prd") or {}).get("declined")
+
+        def answer_ok(got, option, printed, declined, replaced=None, undeclined=()):
+            return (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == ANSWER_OUT
+                    and got.get("answer") == option and got.get("replaced") == replaced
+                    and got.get("print") == list(printed) and got.get("declined") == list(declined)
+                    and got.get("undeclined") == list(undeclined))
+
+        def dec_option2():
+            for cls in ("gated-stopping", "gated-fallback", "advisory", "unread"):
+                r, env, s = hp_world("dec2-" + cls, GITHUB)
+                prep(env, s, cls=cls)
+                got = answer(env, s, 2, paths=(P2,))
+                e = consent(env) or {}
+                say("hdec_option2: --class %s, option 2: PH §4.1's Declined by the user line with the %s clause, the "
+                    "path in the record's declined list and in the entry" % (cls, cls),
+                    (answer_ok(got, 2, [declined_line(P2, cls)], [P2]) and declined_of(env) == [P2]
+                     and e.get("answer") == 2 and e.get("paths") == [P2] and e.get("declined") == [P2]
+                     and e.get("acted") is False and e.get("class") == cls,
+                     repr((got, declined_of(env), e))))
+
+        case("hdec_option2", dec_option2)
+
+        def dec_option3():
+            r, env, s = hp_world("dec3", GITHUB)
+            prep(env, s)
+            lst = os.path.join(tmp, "hdec3-paths")
+            with open(lst, "wb") as fh:
+                fh.write((P3 + "\0" + P4 + "\0").encode())
+            got = answer(env, s, 3, "--paths-from=" + lst, paths=(P1, P2))
+            e = consent(env) or {}
+            say("hdec_option3: option 3, four paths (two by --path=, two by --paths-from): the Declined by the user "
+                "line counting them as <n> files under <dir>, every path in the record's declined list",
+                (answer_ok(got, 3, [declined_line("4 files under " + D)], [P1, P2, P3, P4])
+                 and declined_of(env) == [P1, P2, P3, P4] and e.get("paths") == [P1, P2, P3, P4],
+                 repr((got, declined_of(env), e))))
+
+        case("hdec_option3", dec_option3)
+
+        def dec_asked_again():
+            r, env, s = hp_world("again", GITHUB)
+            prep(env, s)
+            first = answer(env, s, 2, paths=(P2,))
+            second = answer(env, s, 1, paths=(P2,))
+            e = consent(env) or {}
+            say("hdec_asked_again: option 2, then option 1 for the same label: the second replaces the first (replaced "
+                "2), prints nothing, and takes the first's declined path off the record's declined list",
+                (answer_ok(first, 2, [declined_line(P2)], [P2])
+                 and answer_ok(second, 1, [], [], replaced=2, undeclined=[P2]) and declined_of(env) == []
+                 and e.get("answer") == 1 and e.get("declined") == [] and e.get("paths") == [P2],
+                 repr((first, second, declined_of(env), e))))
+            r, env, s = hp_world("again-other", GITHUB)
+            prep(env, s, "--label=the returned review")
+            prep(env, s)
+            answer(env, s, 2, "--label=the returned review", paths=(P2,))
+            answer(env, s, 2, paths=(P2,))
+            again = answer(env, s, 1, paths=(P2,))
+            say("hdec_asked_again: the same path declined by another handoff of the run, which stands declined: it "
+                "stays in the record's declined list",
+                (answer_ok(again, 1, [], [], replaced=2) and declined_of(env) == [P2],
+                 repr((again, declined_of(env)))))
+            r, env, s = hp_world("again-prep", GITHUB)
+            prep(env, s)
+            answer(env, s, 2, paths=(P2,))
+            prep(env, s)
+            mid, e_mid = declined_of(env), consent(env) or {}
+            third = answer(env, s, 3, paths=(P2,))
+            say("hdec_asked_again: the choice asked again by prepare: the entry written afresh and the earlier "
+                "decline taken off; option 3 then prints its line and declines the path again",
+                (mid == [] and e_mid.get("answer") is None and "declined" not in e_mid
+                 and answer_ok(third, 3, [declined_line(P2)], [P2]) and declined_of(env) == [P2],
+                 repr((mid, e_mid, third, declined_of(env)))))
+
+        case("hdec_asked_again", dec_asked_again)
+
+        def dec_later():
+            r, env, s = hp_world("dec-later", GITHUB)
+            prep(env, s, "--later")
+            first = answer(env, s, 2, "--later", paths=(P1,))
+            e1, d1 = consent(env) or {}, declined_of(env)
+            second = answer(env, s, 2, paths=(P1, P2))
+            say("hdec_later: --later at the consent step records the answer and the paths held then, prints no line "
+                "and records no decline; the call again at the execution prints the line and declines every path",
+                (answer_ok(first, 2, [], []) and d1 == [] and e1.get("answer") == 2 and e1.get("paths") == [P1]
+                 and answer_ok(second, 2, [declined_line(P1 + ", " + P2)], [P1, P2], replaced=2)
+                 and declined_of(env) == [P1, P2], repr((first, e1, d1, second, declined_of(env)))))
+            r, env, s = hp_world("dec-later-1", GITHUB)
+            prep(env, s, "--later")
+            got = answer(env, s, 1, "--later", paths=(P1,))
+            e = consent(env) or {}
+            say("hdec_later: --later on option 1: the answer and the paths recorded, nothing printed",
+                (answer_ok(got, 1, [], []) and e.get("answer") == 1 and e.get("paths") == [P1], repr((got, e))))
+
+        case("hdec_later", dec_later)
+
+        def dec_misrooted_exempt():
+            r, env, s = hp_world("dec-mis", GITHUB, specs_git="misrooted", misrooted_notice=["⚠ notice"],
+                                 env_line="Environment: SPECS_PATH=/elsewhere (origin none), REPOS_PATH=unset")
+            prep(env, s)
+            wrapped, log = gitlog("dec-mis", env)
+            got = answer(wrapped, s, 2, paths=(P2,))
+            say("hdec_misrooted_exempt: a run carrying misrooted, by its record and by the environment comparison: "
+                "the same Declined by the user line, the path recorded, and no git call at all -- handoff answer reads "
+                "no repository (PH §4.3's *Where the script records the answer*)",
+                (answer_ok(got, 2, [declined_line(P2)], [P2]) and declined_of(env) == [P2] and logged(log) == [],
+                 repr((got, logged(log)))))
+            bad = answer(env, s, 2, "--misrooted-stdin", paths=(P2,))
+            say("hdec_misrooted_exempt: --misrooted-stdin is no flag handoff answer takes: a usage error",
+                (one_not_run_line(bad) and bad["_err"].startswith("specs-git: not run (usage: "), repr(bad)))
+
+        case("hdec_misrooted_exempt", dec_misrooted_exempt)
+
+        def dec_usage():
+            r, env, s = hp_world("dec-usage", GITHUB)
+            prep(env, s)
+            got = answer(env, s, 2, paths=())
+            say("hdec_usage: handoff answer with no declared path: a usage error naming it, nothing recorded",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: ")
+                 and "declared path" in got["_err"] and (consent(env) or {}).get("answer") is None
+                 and declined_of(env) == [], repr(got)))
+
+        case("hdec_usage", dec_usage)
+
+        def dec_labelled():
+            r, env, s = hp_world("dec-label", GITHUB)
+            prep(env, s, "--label=the returned review", cls="advisory")
+            got = answer(env, s, 3, "--label=the returned review", paths=(P2,))
+            say("hdec_labelled: a labelled handoff's Declined by the user line names the handoff in its prefix, as PH "
+                "§4.1 writes a line of a producer that offers more than one handoff",
+                (answer_ok(got, 3, [declined_line(P2, "advisory", label="the returned review")], [P2]),
+                 repr(got)))
+
+        case("hdec_labelled", dec_labelled)
 
     def scenarios_hact(tmp):
         """phase-handoff §2's handoff-to-main as `specs-git.py handoff act` runs its first half
@@ -22080,7 +22406,7 @@ exec '%s' "$@"
             prep = cli("--specs", r.path, "handoff", "prepare", "--command", "/create-prd", "--started", s, "--class",
                        "gated-stopping", "--prefix", "prd", "--folder=" + D, "--label=the PRD", env=env)
             ans = cli("--specs", r.path, "handoff", "answer", "--command", "/create-prd", "--started", s,
-                      "--label=the PRD", "--option", "1", env=env)
+                      "--label=the PRD", "--option", "1", "--path=" + DECL, "--path=" + NEW, env=env)
             got = act(env, s, "--label=the PRD")
             e = entry(env, "the PRD")
             say("hact_records_branch: prepare, answer 1 and act under one label: the entry acted, handoff_branches "

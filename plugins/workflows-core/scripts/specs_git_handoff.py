@@ -10,7 +10,9 @@ read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a
 workflows-core:addressing §3's *A not-found stop looks on the refs first*, which writes nothing but its fetch of the
 default branch; resolve_branch, phase-handoff §2.2's branch read without a move, which branch-check's reuse and the
 handoff's consent step share; handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
-which move nothing; and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
+which move nothing -- the answer, on a decline, §4.1's Declined by the user line and the paths recorded for the run's
+terminal commit, which an answer recorded again, or the choice asked again, takes off (§4.1's *A consent choice asked
+again*); and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
@@ -2338,12 +2340,14 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
 
 def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, branch):
     """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
-    <started> names, then the consent question (_hp_ask) with <line> above it. A record the disk will not take leaves
-    error set, the question returned all the same."""
+    <started> names -- the choice asked again, so the decline an earlier answer for the label recorded is taken off
+    first (_hd_undecline) -- then the consent question (_hp_ask) with <line> above it. A record the disk will not take
+    leaves error set, the question returned all the same."""
     state = host.state
     error = None
     path, rec = state.find(session, command, started) if started else (None, None)
     if rec is not None:
+        _hd_undecline(rec, label or "")  # the choice asked again: the earlier answer's decline is void (§4.1)
         consent = dict(rec.get("handoff_consent") or {})
         consent[label or ""] = {"class": cls, "remote": remote, "noted": noted, "answer": None, "acted": False,
                                 "at": time.strftime(state.STAMP, time.gmtime())}
@@ -2356,13 +2360,40 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
                    error=error)
 
 
-def handoff_answer(host, root, command, started, label, option):
-    """phase-handoff §4.3's answer to a handoff's consent choice, for the run of this session and <command> whose
-    record <started> names: <option> (1, 2 or 3) and the stamp of this call written into that record's handoff_consent
-    entry under <label> ("" where none) as answer and at, an answer given again for the label replacing the earlier
-    one. NotRun (a usage error) where no prepare call recorded that label. Returns {label, answer, replaced, print}:
-    replaced the answer it replaced, or null; print nothing yet."""
-    state = host.state
+def _hd_undecline(rec, key):
+    """§4.1's *A consent choice asked again*: the paths the answer <rec>'s handoff_consent entry under <key> recorded as
+    declined taken off the record's declined list -- save each another label's entry declares in its own declined, a
+    decline that stands -- and that entry's declined emptied. The paths taken off, in the list's order."""
+    consent = dict(rec.get("handoff_consent") or {})
+    entry = consent.get(key)
+    earlier = list(entry.get("declined") or []) if isinstance(entry, dict) else []
+    if not earlier:
+        return []
+    standing = {p for k, e in consent.items() if k != key and isinstance(e, dict) for p in e.get("declined") or []}
+    off = [p for p in rec.get("declined") or [] if p in earlier and p not in standing]
+    rec["declined"] = [p for p in rec.get("declined") or [] if p not in off]
+    consent[key] = dict(entry, declined=[])
+    rec["handoff_consent"] = consent
+    return off
+
+
+def handoff_answer(host, root, command, started, label, option, declared=(), later=False):
+    """phase-handoff §4.3's answer to a handoff's consent choice (*Where the script records the answer*), for the run of
+    this session and <command> whose record <started> names: <option> (1, 2 or 3), the stamp of this call and the
+    handoff's declared paths <declared> written into that record's handoff_consent entry under <label> ("" where none)
+    as answer, at and paths, an answer given again for the label replacing the earlier one -- whose decline, where it
+    recorded one, is taken off first (_hd_undecline, §4.1's *A consent choice asked again*). On option 2 or 3, save
+    with <later> (a handoff whose execution comes phases after its consent, which makes the call again there), §4.1's
+    Declined by the user line -- <artifacts> the declared paths (lines.artifacts), <default> the record's default, or
+    main where the run's start resolved none, <next-phase-clause> the hand.next. value of the class the prepare call
+    recorded, the prefix naming <label> where it is set (lines.labelled) -- and the declared paths added to the
+    record's declined list as specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
+    It reads no repository and writes the record alone, in one save, after the line is rendered; <root> is not read.
+    NotRun (a usage error) where no prepare call recorded that label. Returns {label, answer, replaced, print,
+    declined, undeclined}: replaced the answer it replaced, or null; print the Declined by the user line, or nothing;
+    declined the paths this call recorded as declined; undeclined the paths an earlier answer's decline recorded that
+    the declined list no longer holds."""
+    state, lines = host.state, host.lines
     session = state.session_id()
     path, rec = state.find(session, command, started)
     key = label or ""
@@ -2372,11 +2403,22 @@ def handoff_answer(host, root, command, started, label, option):
                            "prepare call first (workflows-core:phase-handoff §4.3)")
     entry = dict(consent[key])
     replaced = entry.get("answer")
-    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()))
+    paths = list(declared)
+    printed, declining = [], int(option) in (2, 3) and not later
+    if declining:  # rendered before the save, so a line that cannot be rendered writes nothing
+        printed = [lines.labelled(lines.fill("hand.declined", {
+            "<artifacts>": lines.artifacts(paths), "<default>": rec.get("default") or "main",
+            "<next-phase-clause>": lines.PH_T["hand.next." + entry.get("class", "")]}), label)]
+    off = _hd_undecline(rec, key)
+    added = state.add_declined(rec, paths) if declining else []
+    undeclined = [p for p in off if p not in added]
+    consent = dict(rec.get("handoff_consent") or {})
+    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added)
     consent[key] = entry
     rec["handoff_consent"] = consent
     state.save(session, command, rec, at=path)
-    return {"label": label, "answer": int(option), "replaced": replaced, "print": []}
+    return {"label": label, "answer": int(option), "replaced": replaced, "print": printed, "declined": added,
+            "undeclined": undeclined}
 
 
 # --- phase-handoff §2's handoff-to-main, as the script runs it: handoff_act -- §2.1's gate, §2.2's branch and the move
@@ -2448,7 +2490,8 @@ def _ha_save(ctx, update):
 
 def _ha_acted(ctx):
     """The handoff's handoff_consent entry under its label marked acted, its at the stamp of this call: the mark every
-    outcome of handoff act's own follows, so the run's end prints no line for a consent it never acted on [M4]."""
+    outcome of handoff act's own follows, so the run's end prints its Stopped before the handoff ran line only for an
+    answer 1 no act call acted on [M4] (specs-git.py _not_acted)."""
     def mark(rec):
         consent = dict(rec.get("handoff_consent") or {})
         entry = dict(consent.get(ctx.label or "") or {})
