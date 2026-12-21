@@ -28793,6 +28793,22 @@ exit 3
         HAND_VALUES = {"consent", "moving", "null", "true", "false", "pushed", "nothing"}
         PART_WAY = "handoff act stopped part-way (<the first line of its stderr>) — what it did stands as it left it"
         ph_hand = read("references", "phase-handoff.md")
+        # Each call's exits (fix round 1, I1): only prepare's and answer's non-usage exit 2s, and act's two before its
+        # consent check, send the handoff by hand -- PH §2.2's *Past its acted mark* has act's other exit 2s, 128 or
+        # more and the harness's stop end on the part-way line, never run again; pr's every exit is §2.6's line, save a
+        # usage error over a flag the run adds; and the python3 bullet keeps act's exits 1, 126 and 127 apart
+        HB_SCOPE = "where `prepare` or `answer` exits 2 on any other line"
+        HB_ACT = "or `act` on one beginning `specs-git: not run (no session id` or `specs-git: not run (no record of this run`"
+        USAGE_SCOPE = "A usage error of `prepare`, `answer` or `act`"
+        ACT_EXITS = ("exits 2 on a line that is neither a usage error nor one of the two above, exits 128 or more, or the "
+                     "harness stops it at its timeout")
+        PR_EXITS = "save a usage error naming `--title` or `--body-file`, which you correct and make again"
+        PY_HAND = "an `act` call a signal ended, 128 or more, stopped part-way, and any `pr` exit gives §2.6's line"
+        bad_title = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",
+                        "--title", " a title", "--body-file", os.path.join(tmp, "no-body.md"))
+        bad_body = cli("--specs", tmp, "handoff", "pr", "--command", "/k-hand", "--branch", "prd/A-1-x", "--mode", "new",
+                       "--title", "a title", "--body-file", os.path.join(tmp, "no-body.md"))
+        run_added = [g["_err"] for g in (bad_title, bad_body)]
 
         def handoff_problems(text):
             sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
@@ -28838,6 +28854,19 @@ exit 3
                 problems.append("*%s* gives `handoff` no outcome of its own" % PY_SECTION)
             if " ".join(PART_WAY.split()) not in " ".join(hand.split()) or PART_WAY not in ph_hand:
                 problems.append("Handoff's line for an act stopped part-way is not PH §2.2's, word for word")
+            intro = hand.split("\n### ", 1)[0]
+            by_hand = next((x for x in intro.split("\n\n") if x.startswith("**The handoff by hand.**")), "")
+            for s, where, why in ((HB_SCOPE, by_hand, "the by-hand rule is not confined to prepare's and answer's exit 2"),
+                                  (HB_ACT, by_hand, "the by-hand rule does not name act's two exits before its consent check"),
+                                  (USAGE_SCOPE, intro, "the usage-error rule is not confined to prepare, answer and act"),
+                                  (ACT_EXITS, subs_.get("handoff act", ""), "act's part-way exits are not its exit 2s past "
+                                                                            "its consent check, 128 or more and the timeout"),
+                                  (PR_EXITS, subs_.get("handoff pr", ""), "pr's exits are not §2.6's line save a usage "
+                                                                          "error over --title or --body-file"),
+                                  (PY_HAND, sections.get(PY_SECTION, ""), "the python3 bullet does not keep act's signal "
+                                                                          "and pr's line apart")):
+                if " ".join(s.split()) not in " ".join(where.split()):
+                    problems.append(why)
             return problems
 
         got = handoff_problems(skill)
@@ -28845,6 +28874,9 @@ exit 3
               and {"run", "timeout_ms", "line", "reason"} <= act_next and "handoff" in as_set and got == [],
               "k_handoff_section: the Handoff section names each handoff subcommand and every option of its parser, "
               "and none they lack (%r, %r)" % (sorted(act_next), got))
+        check(all(e.startswith("specs-git: not run (usage: ") and f in e for e, f in zip(run_added, ("--title", "--body-file"))),
+              "k_handoff_section: pr's usage errors over the flags the run adds name them, as the skill's pr rule reads "
+              "them (%r)" % run_added)
         hsec = {s.split("\n", 1)[0]: s for s in skill.split("\n## ")}.get("Handoff", "")
         for label, text, want in (
                 ("no pr subsection", skill.replace("\n### `handoff pr`", "\n### `handoff open`"),
@@ -28863,7 +28895,19 @@ exit 3
                 ("its python3 outcome", skill.replace("- **A `handoff` call**", "- **A handoff call**"),
                  "gives `handoff` no outcome"),
                 ("the part-way line", skill.replace(hsec, hsec.replace("what it did stands as it left it", "nothing stands")),
-                 "stopped part-way is not PH")):
+                 "stopped part-way is not PH"),
+                ("every exit 2 by hand", skill.replace(hsec, hsec.replace(HB_SCOPE, "where a `handoff` call exits 2 on any other line")),
+                 "not confined to prepare's and answer's"),
+                ("act's exits by hand", skill.replace(hsec, hsec.replace(HB_ACT, "or `act` on any other line")),
+                 "does not name act's two exits"),
+                ("usage remade for pr", skill.replace(hsec, hsec.replace(USAGE_SCOPE, "A usage error of a `handoff` call")),
+                 "usage-error rule is not confined"),
+                ("act part-way on any exit", skill.replace(hsec, hsec.replace(ACT_EXITS, "exits other than 0 and 2")),
+                 "act's part-way exits are not"),
+                ("pr's usage remade", skill.replace(hsec, hsec.replace(PR_EXITS, "save a usage error, which you correct and make again")),
+                 "pr's exits are not"),
+                ("the python3 bullet", skill.replace(PY_HAND, "a `handoff` call stopped part-way"),
+                 "python3 bullet does not keep")):
             got = handoff_problems(text)
             check(text != skill and any(want in p for p in got),
                   "k_handoff_section: a Handoff section off the handoff's parsers fails (%s: %r)" % (label, got))

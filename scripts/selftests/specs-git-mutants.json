@@ -2822,5 +2822,13 @@
     "old": "    if getattr(ctx, \"unrecorded\", None):",
     "new": "    if False:",
     "fails": "hact_record_refused: its next names no handoff pr call"
+  },
+  {
+    "id": "skill_k_handoff_pr_usage",
+    "group": "skill",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            raise NotRun(\"usage: --title takes one printable line, no space at either end\")",
+    "new": "            raise NotRun(\"usage: the title takes one printable line, no space at either end\")",
+    "fails": "k_handoff_section: pr's usage errors"
   }
 ]
