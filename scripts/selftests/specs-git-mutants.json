@@ -2366,5 +2366,69 @@
     "old": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=recorded, remote=remote,",
     "new": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=None, remote=remote,",
     "fails": "hprep_recorded_branch:"
+  },
+  {
+    "id": "hact_hact_switch_other_open_after",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        ask = others_open(host, ctx.top, session, started, list(ended), move)[0]",
+    "new": "        ask = None",
+    "fails": "hact_switch_other_open_after:"
+  },
+  {
+    "id": "hact_hact_rule3_merged_by_squash",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if host.branch_merged(root, ref, default_ref)[\"merged\"]:",
+    "new": "        if False:",
+    "fails": "hact_rule3_merged_by_squash:"
+  },
+  {
+    "id": "hact_hact_config_read_only",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    return sb.git(root, *([\"switch\", \"--no-track\", \"-c\", name] + ([at] if at else [])), check=False)",
+    "new": "    return sb.git(root, *([\"switch\", \"-c\", name] + ([at] if at else [])), check=False)",
+    "fails": "hact_config_read_only:"
+  },
+  {
+    "id": "hact_hact_cut_refused_default_copy",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _ha_copies(ctx, ctx.ref, ctx.declared))",
+    "new": "            clauses = [_ha_stacked(ctx, stacked)] + _ha_copy_clauses(ctx, _ha_copies(ctx, ctx.ref))",
+    "fails": "hact_cut_refused_default_copy:"
+  },
+  {
+    "id": "hact_hact_cut_orphan_head",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    if mb is not None and mb.returncode == 1 and not _is_shallow(host, root):",
+    "new": "    if False:",
+    "fails": "hact_cut_orphan_head:"
+  },
+  {
+    "id": "hact_hact_marks_acted_after_question",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move",
+    "new": "    error = None",
+    "fails": "hact_marks_acted_after_question:"
+  },
+  {
+    "id": "hact_hact_switch_refused_default_copy",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            line = _ha_switch_refused(ctx, name, head, why, listed, _ha_copies(ctx, target))",
+    "new": "            line = _ha_switch_refused(ctx, name, head, why, listed, ())",
+    "fails": "hact_switch_refused_default_copy:"
+  },
+  {
+    "id": "hact_hact_cut_stacked",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return None, {\"from\": head, \"path\": got[\"paths\"][0]}",
+    "new": "        return ctx.ref, None",
+    "fails": "hact_cut_stacked:"
   }
 ]

@@ -39,6 +39,10 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                [--not-offered=<reason>] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
                --option 1|2|3
+  specs-git.py --specs "<value>" handoff act --command /<name> [--started <stamp>] --prefix <pfx>
+               (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
+               [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
+               [--inputs-from=<file>] --message-file=<file> [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]
@@ -101,7 +105,10 @@ each ref's tree, and the one line a not-found stop prints. handoff prepare is ph
 the run whose record --started names: the flag line, else §2.1's probe and the one no-remote line, §2.2's branch read
 without a move (the --recorded-branch an earlier session settled tested first), the question before a move under another open run, then the consent array of --class, in an ask it
 asks no one, and the handoff's entry in the record's handoff_consent under --label; with --not-offered, §4.1's Not
-offered line alone. handoff answer records the option the user picked in that entry. The sibling modules (state,
+offered line alone. handoff answer records the option the user picked in that entry. handoff act is phase-handoff
+§2's handoff-to-main on that answer, 1, for the same run and label: §2.1's gate, §2.2's branch, and the switch or cut
+onto it -- asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*) --
+marking that entry acted and recording the branch in the record's handoff_branches. The sibling modules (state,
 lines, tail, handoff) load only where a subcommand needs them, so a copy of this script without them still runs the
 primitives above: specs_git_handoff.py only for require-on-main, branch-check, ignored, locate, handoff, and where a
 start --rerun reaches a move of the checkout.
@@ -164,7 +171,8 @@ paths), handoff-commit, which commits them on HEAD's branch and restores the ind
 makes row C's repair: a local default branch where there is none, the switch onto it and the pull, and branch-check
 --switch, which makes §6.2's switch; locate's capped fetch of the default branch writes only origin's ref of it, as
 handoff prepare's does, where the run's start could not fetch; handoff prepare and handoff answer write the run's
-record, and prepare ends the protections its moving question's answer names. Output
+record, and prepare ends the protections its moving question's answer names; handoff act writes the run's record,
+ends the protections its moving question's answer names, and makes §2.2's switch or cut of the specs checkout. Output
 is one JSON object
 on stdout. Exit 0: it ran, whatever it found.
 Exit 2: it could not run (usage, not a repository's top level, a ref that does not resolve, an unexpected git failure,
@@ -198,7 +206,9 @@ named in its line and it exits 0, save where a signal ends the call. handoff exi
 id is set, and where the session holds no record of the run (--started naming none, or none given and none of
 --command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch,
 an ended protection or the record -- its branch read set aside where a read fails, and a record the disk refuses named
-in error.
+in error; act exits 2 on a usage error -- a label holding no answer 1 among them -- and on a read that fails before
+its first write -- an ended protection, the acted mark, or the move -- and past it exits 0, a record the disk refuses
+named in error.
 """
 
 import argparse
@@ -3719,8 +3729,8 @@ def open_runs_of(state, session, head, top, now, own=None):
 def end_protection(state, session, command, found, stamps):
     """§3.5's answer *Finished or abandoned*, given in the call of <command> that carries the stamps <stamps> (--ended)
     -- a first start's, a start --rerun's before a move, a require-on-main --repair call's before row C's repair, a
-    branch-check --switch call's before its switch, or a handoff prepare call's before its consent array
-    (specs_git_handoff.others_open): for each (path, record) of <found>
+    branch-check --switch call's before its switch, a handoff prepare call's before its consent array, or a handoff
+    act call's before its move (specs_git_handoff.others_open): for each (path, record) of <found>
     whose started <stamps> names, the run's protection ended, nothing deleted -- a record of this command at
     <command>.json parked, parked: true and protects: false (state.park), since a start of this command saves its own
     record there, and a re-run's, a repair's or a switch's answer parks it alike; any other record, parked or not,
@@ -3744,7 +3754,8 @@ def ask_runs(lines, head, found):
     """§3.5's question's runs, for the open runs <found> ((path, record), oldest first) on HEAD's branch <head>: (each
     run's command, started, key set and <head>; <runs>, each rendered by ask.run and joined by "; ") -- the start's
     question's (_ask_start), and the moving question's, a re-run's before a move, row C's repair's before its switch,
-    branch-check's before its switch, or a handoff consent step's before its array (specs_git_handoff.others_open)."""
+    branch-check's before its switch, a handoff consent step's before its array, or a handoff act call's before its
+    move (specs_git_handoff.others_open)."""
     runs = [{"command": rec.get("command"), "started": rec.get("started"),
              "keys": [k for k in rec.get("keys") or [] if k], "branch": head} for _, rec in found]
     shown = "; ".join(lines.fill("ask.run", {"<command>": r["command"], "<started>": r["started"],
@@ -6231,7 +6242,9 @@ def _handoff_host():
     (_carrier) and folder_kinds (FOLDER_KINDS), addressing §4's carrier of a folder and §2's three kind prefixes, by
     which branch-check reads a folder's <KEY>-<slug>, and reserved, whether a name is one of addressing §2's reserved
     subdirectory names (RESERVED), never a unit's folder; in_class (_in_class) and key_re (KEY_RE), addressing §2's class
-    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; and not_run (NotRun)."""
+    of a name and §1's grammar, by which locate reads a carrier off a ref's tree; handoff_diff, phase-handoff §2.2's
+    three-dot test of the branch a cut leaves, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD is
+    one no command may name; and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6243,7 +6256,8 @@ def _handoff_host():
                                  session_subject=session_subject, signal_of=_signal_of, today=_today,
                                  carrier=_carrier, folder_kinds=tuple(FOLDER_KINDS.values()),
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
-                                 key_re=KEY_RE, not_run=NotRun)
+                                 key_re=KEY_RE, handoff_diff=handoff_diff,
+                                 g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 
 def _run_capped(seconds, argv, env):
@@ -6399,22 +6413,26 @@ def _one_line(value):
 
 
 def handoff_cli(a):
-    """The handoff subcommand (phase-handoff §4.3): its flags checked, then specs_git_handoff.handoff_prepare or
-    handoff_answer, whose JSON it returns. Before anything is read, each is a usage error: no prepare or answer; a
-    --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not one printable
-    line of at most 200 characters; for prepare, a --prefix outside specs-repo-git §2.2's eleven, a --folder= not
-    given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where it is set, a
-    --keyless with a --folder= or with any --prefix but kb, a --recorded-branch outside specs-repo-git §3.2's safe class
-    or the eleven prefixes, and a --not-offered reason that is not one printable line;
-    a call with no --started where the session holds a record of --command. With no session id it does not run (exit
-    2), and with no record of the run -- --started naming none in the session, or none given where the session holds
-    no record of --command -- it does not run either (exit 2, R-C): the run follows the reference by hand. For answer,
-    the label no prepare call recorded is a usage error too (handoff_answer). --misrooted-stdin (prepare): the notice
-    that set misrooted outside the script, read from stdin and redacted whole, as end reads it. A usage error never
-    echoes a label or a reason the caller composed."""
+    """The handoff subcommand (phase-handoff §4.3, §2): its flags checked, then specs_git_handoff.handoff_prepare,
+    handoff_answer or handoff_act, whose JSON it returns. Before anything is read, each is a usage error: no prepare,
+    answer or act; a --command outside /<name>; a --started or --ended that is no started stamp; a --label that is not
+    one printable line of at most 200 characters; for prepare and act, a --prefix outside specs-repo-git §2.2's eleven,
+    a --folder= not given exactly once beside no --keyless, or empty, holding a NUL, or lying outside SPECS_PATH where
+    it is set, a --keyless with a --folder= or with any --prefix but kb, and a --recorded-branch outside specs-repo-git
+    §3.2's safe class or the eleven prefixes; for prepare, a --not-offered reason that is not one printable line; for
+    act, a --recorded-branch without --effect-started (phase-handoff §2.2 tests the branch an earlier session recorded
+    only where the caller found the effect guarding the handoff started), no declared path (--path= or a --paths-from
+    entry), and a --message-file that names no file; and a call with no --started where the session holds a record of
+    --command. A --paths-from or --inputs-from file that cannot be read stops it too (exit 2), before anything else is
+    read. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
+    session, or none given where the session holds no record of --command -- it does not run either (exit 2, R-C): the
+    run follows the reference by hand. For answer, the label no prepare call recorded is a usage error too
+    (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7).
+    --misrooted-stdin (prepare, act): the notice that set misrooted outside the script, read from stdin and redacted
+    whole, as end reads it. A usage error never echoes a label, a reason or a path the caller composed."""
     state = _load_module("specs_git_state")
-    if a.handoff_cmd not in ("prepare", "answer"):
-        raise NotRun("usage: handoff takes prepare or answer")
+    if a.handoff_cmd not in ("prepare", "answer", "act"):
+        raise NotRun("usage: handoff takes prepare, answer or act")
     if not state.COMMAND_RE.fullmatch(a.command):
         raise NotRun("usage: --command is /<name>, got %s" % a.command)
     for stamp in ([a.started] if a.started is not None else []) + list(getattr(a, "ended", []) or []):
@@ -6422,8 +6440,8 @@ def handoff_cli(a):
             raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
     if a.label is not None and not _one_line(a.label):
         raise NotRun("usage: --label takes one printable line of at most 200 characters, no space at either end")
-    folder = None
-    if a.handoff_cmd == "prepare":
+    folder, declared, inputs = None, [], []
+    if a.handoff_cmd in ("prepare", "act"):
         if a.prefix not in PREFIXES:
             raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
         if a.keyless is not None:
@@ -6440,9 +6458,22 @@ def handoff_cli(a):
                 raise NotRun("usage: --folder= lies outside SPECS_PATH")
         if a.recorded_branch is not None and not branch_key(a.recorded_branch, [])["plugin_branch"]:
             raise NotRun("usage: --recorded-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
-        if a.not_offered is not None and not _one_line(a.not_offered):
+        if a.handoff_cmd == "prepare" and a.not_offered is not None and not _one_line(a.not_offered):
             raise NotRun("usage: --not-offered takes one printable line of at most 200 characters, no space at either "
                          "end")
+        if a.handoff_cmd == "act":
+            if a.recorded_branch is not None and not a.effect_started:
+                raise NotRun("usage: --recorded-branch goes with --effect-started: the branch an earlier session "
+                             "recorded is tested first only where the effect guarding this handoff was found started "
+                             "(workflows-core:phase-handoff §2.2)")
+            if not os.path.isfile(a.message_file):
+                raise NotRun("usage: --message-file names no file: handoff act takes the file the run wrote its "
+                             "commit message into")
+            declared = _declared(a.path, a.paths_from)
+            if not declared:
+                raise NotRun("usage: handoff act needs at least one declared path, --path=<path> or a --paths-from "
+                             "entry (workflows-core:phase-handoff §2.9)")
+            inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
     try:
         session = state.session_id()
     except state.NoSession:
@@ -6462,6 +6493,13 @@ def handoff_cli(a):
     if a.misrooted_stdin:
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
                   if line.strip()]  # redacted whole, so a credential a line break splits is stripped
+    if a.handoff_cmd == "act":
+        given = {"path": list(a.path), "paths_from": [os.path.abspath(f) for f in a.paths_from],
+                 "inputs_from": os.path.abspath(a.inputs_from) if a.inputs_from else None,
+                 "message_file": os.path.abspath(a.message_file)}
+        return handoff.handoff_act(_handoff_host(), a.specs, a.command, a.started, a.prefix, folder, a.keyless,
+                                   a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
+                                   a.ended)
     return handoff.handoff_prepare(_handoff_host(), a.specs, a.command, a.started, a.cls, a.prefix, folder, a.keyless,
                                    a.label, a.later, a.not_offered, notice, a.ended, a.recorded_branch)
 
@@ -6634,6 +6672,21 @@ def main():
     q.add_argument("--started")
     q.add_argument("--label")
     q.add_argument("--option", required=True, choices=("1", "2", "3"))
+    q = hsub.add_parser("act")
+    q.add_argument("--command", required=True)
+    q.add_argument("--started")
+    q.add_argument("--prefix", required=True)
+    q.add_argument("--folder", action="append", default=[])
+    q.add_argument("--keyless", choices=("harvest", "promote"))
+    q.add_argument("--label")
+    q.add_argument("--recorded-branch")
+    q.add_argument("--effect-started", action="store_true")
+    q.add_argument("--path", action="append", default=[])
+    q.add_argument("--paths-from", action="append", default=[])
+    q.add_argument("--inputs-from")
+    q.add_argument("--message-file", required=True)
+    q.add_argument("--misrooted-stdin", action="store_true")
+    q.add_argument("--ended", action="append", default=[])
     p = sub.add_parser("tail")
     p.add_argument("call")
     p.add_argument("--command", required=True)

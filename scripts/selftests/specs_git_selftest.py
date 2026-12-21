@@ -2694,21 +2694,24 @@ def selftest(groups=None):
             'different question from whether the artifact reached the default branch |'
         )
         DOCDG1_OPTION = "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)"
-        # l_hand_ids: every line and option the scripted handoff's consent step prints or presents is a PH_T template
-        # of the handoff's prefix, each one line, and consent_choices builds the four arrays from them
+        # l_hand_ids: every line and option the scripted handoff's consent step and its act call print or present is a
+        # PH_T template of the handoff's prefix, each one line, and consent_choices builds the four arrays from them
         hand_ids = ["hand." + i for i in ("flags", "no-remote.none", "no-remote.unreachable", "no-remote.fetch-failed",
                                           "no-remote.no-default", "no-remote.no-slug", "no-remote.not-github",
                                           "not-offered", "switch.move", "choice.go", "choice.gated-stopping",
                                           "choice.gated-fallback", "choice.advisory", "choice.unread",
-                                          "choice.cancel")]
+                                          "choice.cancel", "gate.unset", "gate.not-a-repo", "gate.read-only",
+                                          "gate.blocked", "gate.misrooted", "cut.refused", "switch.refused", "more",
+                                          "stacked")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
         check(not missing and not [i for i in ph_t if i.startswith("hand.") and i not in hand_ids]
+              and all("\n" not in ph_t[i] for i in hand_ids if i in ph_t)
               and all(len(v) == 3 and v[0] == ph_t.get("hand.choice.go") and v[2] == ph_t.get("hand.choice.cancel")
                       for v in built.values()) and len(built) == 4,
-              "l_hand_ids: every line the handoff's consent step prints is a PH_T template, and no other hand. one "
-              "(missing %r, %r)" % (missing, built))
+              "l_hand_ids: every line the handoff's consent step and act print is a PH_T template, and no other hand. "
+              "one (missing %r, %r)" % (missing, built))
         # l_docdg1_advisory: PH §4.0's advisory row reads word for word as DOC-D-G1's batch 3 merged it, and §4.3's
         # advisory array's second option -- the parenthetical -- reads as that batch shipped it and as
         # hand.choice.advisory pins it; a word of either changed fails
@@ -21098,9 +21101,9 @@ def selftest(groups=None):
                    cli("--specs", r.path, "handoff", "prepare", "--command", "/create-prd", "--started", s, "--class",
                        "advisory", "--prefix", "prd", "--folder=/elsewhere/x", env=env),
                    cli("--specs", r.path, "handoff", env=env)]
-            names = ("--label", "--not-offered", "--keyless", "--folder=", "handoff takes prepare or answer")
+            names = ("--label", "--not-offered", "--keyless", "--folder=", "handoff takes prepare, answer or act")
             say("hprep_usage: a label or reason on more than one line, --keyless beside a prefix but kb, a folder "
-                "outside SPECS_PATH, no prepare or answer: exit 2, one usage line each naming what failed, no label "
+                "outside SPECS_PATH, no prepare, answer or act: exit 2, one usage line each naming what failed, no label "
                 "echoed",
                 (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") and n in g["_err"]
                      for g, n in zip(bad, names)) and "lines" not in bad[0]["_err"],
@@ -21266,6 +21269,742 @@ def selftest(groups=None):
                  repr(got)))
 
         case("hprep_recorded_branch", recorded_branch)
+
+    def scenarios_hact(tmp):
+        """phase-handoff §2's handoff-to-main as `specs-git.py handoff act` runs its first half
+        (specs_git_handoff.handoff_act, Task 3 of batch 2b): only on the answer 1 `handoff answer` recorded for the label;
+        §2.1's gate and its Gate failed lines, the notice that set a flag before them; HEAD's test, a detached HEAD
+        refused as a run carrying blocked is; §2.2's rules 1 to 4 through the move each makes -- the cut, the reuse
+        switch, the remote-only switch with --no-track, a branch merged by squash passed over, a remote ref the host
+        deleted, no ls-remote where origin was unreachable, the recorded branch first (R1), the keyless kb/ form;
+        *Where a new branch is cut* -- at HEAD on the default branch, at <default-ref> from another plugin branch that
+        changed nothing the run builds on or that shares no commit with it, at HEAD stacked where it did or where the
+        test cannot run, and at HEAD stacked where git refuses the cut at <default-ref>, each copy holding the default
+        branch's bytes named with its rm single-quoted and a declared deliverable never named; --no-track whatever
+        .git/config and branch.autoSetupMerge say; §4.1's Switch refused row, B78's clause for each copy; session-branch
+        mode's lift and put-back; *The move asks first*: the moving question before the move under another open run,
+        whichever started first, nothing moved, its answer ending that run's protection and moving; the acted mark and
+        handoff_branches; and no command PH §1 rule 4 forbids, under a git that refuses each. Every expected line is
+        read out of phase-handoff.md or specs-repo-git.md, never rendered by the code under test."""
+        state, lines = _flow()
+        PT = lines.PH_T
+        D = "specifications/PRD-ACME-1-x"
+        OWN = "prd/ACME-1-x"
+        DECL = D + "/prd.md"
+        OTHER = "epics/B-2-y"
+
+        def prd(text):
+            """A prd.md whose frontmatter names its key, as the folder's carrier must for §2.2's intended name."""
+            return "---\nkind: prd\nkey: ACME-1\n---\n\n" + text
+        HOSTILE = "a $(touch pwned) `touch pwned2` \"q\" 'b c.md"
+        OUT_KEYS = {"row", "print", "ask", "label", "branch", "intended", "how", "substituted", "head", "moved",
+                    "cut_at", "stacked", "clauses", "remote", "noted", "acted", "error"}
+        with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+            ph = fh.read()
+        with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
+            srg = fh.read()
+        SB_SCRIPT = os.path.join(HERE, "session-branch.py")
+
+        def case(name, fn):
+            try:
+                fn()
+            except Exception as e:  # one case that crashes must not hide the others
+                check(False, "%s crashed: %s: %s" % (name, type(e).__name__, str(e).strip()[:400]))
+
+        def say(name, result):
+            ok, why = result
+            check(ok, "%s (%s)" % (name, why))
+
+        def span(start):
+            """The code span of phase-handoff.md that opens with <start>, its table-cell \\| read as |."""
+            for m in re.finditer(r"`([^`]+)`", ph):
+                if m.group(1).startswith(start):
+                    return m.group(1)
+            return "<not in PH: %s>" % start
+
+        def row(case_name):
+            """The line §4.1's table gives the row <case_name>, its \\| read as |."""
+            m = re.search(r"^\| %s \| `(.+?)`(?: —| \|)" % re.escape(case_name), ph, re.M)
+            return m.group(1).replace("\\|", "|") if m else "<no %s row in PH>" % case_name
+
+        def alt(text, opening, k):
+            """<text> with the alternation that opens with <opening> replaced by its <k>th alternative (top level)."""
+            i = text.find(opening)
+            if i < 0:
+                return "<no %s>" % opening
+            depth, j = 0, i
+            while j < len(text):
+                depth += {"<": 1, ">": -1}.get(text[j], 0)
+                if depth == 0:
+                    break
+                j += 1
+            inner, parts, level, start = text[i + 1:j], [], 0, 0
+            for n, ch in enumerate(inner):
+                level += {"<": 1, ">": -1}.get(ch, 0)
+                if level == 0 and inner.startswith(" | ", n):
+                    parts.append(inner[start:n])
+                    start = n + 3
+            parts.append(inner[start:])
+            return text[:i] + parts[k] + text[j + 1:]
+
+        GATE = {k: span("Phase handoff: NOT handed off — " + v) for k, v in (
+            ("unset", "SPECS_PATH is unset"), ("not-a-repo", "<SPECS_PATH> is not"), ("blocked", "specs_git: blocked"),
+            ("misrooted", "specs_git: misrooted"), ("cut", "git would not create"))}
+        SWITCH_REFUSED = row("Switch refused (§2.2 rule 3)")
+        STACKED = re.search(r"^\| Stacked on another phase's branch \| append `(.+?)` \(§2\.2", ph, re.M)
+        STACKED = STACKED.group(1).replace("\\|", "|") if STACKED else "<no Stacked row in PH>"
+        COPY = span("<path> is untracked here and holds <default>'s own copy")
+        MORE = "…and <n> more" if "`…and <n> more`" in ph else "<no …and <n> more in PH>"
+        MOVING = None
+        part = srg[srg.index("\n### 3.5 "):] if "\n### 3.5 " in srg else ""
+        for line in part.split("\n"):
+            if line.strip().startswith("choices: [") and "move nothing and wait" in line:
+                MOVING = json.loads(line.strip()[len("choices: "):])
+                break
+        move = re.search(r"`<the move>` in its wait line being `(the handoff's switch to <branch>)`", ph)
+        THE_MOVE = move.group(1) if move else "<no move in PH>"
+
+        def copy_words(path, specs):
+            """§2.2's words for the untracked copy at <path>: shown, then single-quoted in its rm (B78's form)."""
+            return (COPY.replace("'<path>'", "'" + lines.sq_path(path) + "'").replace("<path>", lines.shown_path(path))
+                    .replace("<default>", "main").replace("<SPECS_PATH>", specs))
+
+        def rm_words(clause, specs, path):
+            """(ok, why): the rm a copy's clause names splits, as a shell splits it, into rm, --, and the path, one word,
+            behind <specs> -- PASTE-QUOTING in B78's form."""
+            i, j = clause.find("(rm -- "), clause.rfind(") loses nothing")
+            if i < 0 or j < 0:
+                return False, "no rm in %r" % clause
+            try:
+                words = shlex.split(clause[i + 1:j])
+            except ValueError as e:
+                return False, "%s: %r" % (e, clause[i + 1:j])
+            return words == ["rm", "--", specs + "/" + path], repr(words)
+
+        # the guard: every call of this group's worlds runs under a git that refuses each command PH §1 rule 4 forbids,
+        # logging every call it is given and each it refused
+        guard = os.path.join(tmp, "ha-guard")
+        os.makedirs(guard)
+        GLOG, GBAD = os.path.join(guard, "log"), os.path.join(guard, "refused")
+        with open(os.path.join(guard, "git"), "w", encoding="utf-8") as fh:
+            fh.write("""#!/bin/sh
+printf '%%s\\n' "$*" >> '%s'
+skip=0; sub=""; rest=" "
+for a in "$@"; do
+  if [ -n "$sub" ]; then rest="$rest$a "; continue; fi
+  if [ "$skip" = 1 ]; then skip=0; continue; fi
+  case "$a" in
+    -C|-c|--git-dir|--work-tree|--namespace) skip=1 ;;
+    -*) ;;
+    *) sub="$a" ;;
+  esac
+done
+bad=""
+case "$sub" in
+  merge|rebase|reset|stash) bad=1 ;;
+  push) case "$rest" in *" --force "*|*" -f "*|*" --force-with-lease"*|*" +"*) bad=1 ;; esac ;;
+  branch) case "$rest" in *" -D "*) bad=1 ;; esac ;;
+  checkout) case "$rest" in *" -- "*) bad=1 ;; esac ;;
+  switch) case "$rest" in *" --discard-changes "*|*" -f "*|*" --force "*) bad=1 ;; esac ;;
+esac
+if [ -n "$bad" ]; then printf '%%s\\n' "$*" >> '%s'; exit 97; fi
+exec '%s' "$@"
+""" % (GLOG, GBAD, shutil.which("git")))
+        os.chmod(os.path.join(guard, "git"), 0o755)
+        GPATH = guard + os.pathsep + os.environ.get("PATH", "")
+        MSG = os.path.join(tmp, "ha-message.txt")
+        with open(MSG, "w", encoding="utf-8") as fh:
+            fh.write("ACME-1 Update the PRD\n\nCo-Authored-By: A Model <noreply@example.invalid>\n")
+
+        def guarded(name):
+            return [x for x in (open(name, encoding="utf-8").read().splitlines() if os.path.exists(name) else [])]
+
+        def ha_world(name, setup=None, answer=1, label="", remote="origin", before=None, keys=("ACME-1",), **fields):
+            """world: HEAD on main, the PRD on origin's main; <setup>(r) run on it; <before>(env) run before the run's
+            record is seeded; /create-prd's record seeded with <keys>, <fields> over it, and its consent entry under
+            <label> answered <answer> (none where None), remote <remote>. (r, env, started)."""
+            r, env = world(tmp, "ha-" + name)
+            if setup is not None:
+                setup(r)
+            if before is not None:
+                before(env)
+            seed(env, "/create-prd", keys=list(keys), **fields)
+            env = dict(env, GIT_TERMINAL_PROMPT="0", PATH=GPATH)
+            s = (record(env, "/create-prd") or {}).get("started")
+            if answer is not None:
+                consented(env, s, label, answer, remote)
+            return r, env, s
+
+        def consented(env, s, label="", answer=1, remote="origin"):
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                entries = dict(rec.get("handoff_consent") or {})
+                entries[label] = {"class": "gated-stopping", "remote": remote, "noted": None, "answer": answer,
+                                  "acted": False, "at": s}
+                rec["handoff_consent"] = entries
+                state.save(session, "/create-prd", rec, at=at)
+
+        def restamp(env, command, started):
+            """<command>'s record, its started set to <started>: a run that started then."""
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.path(session, command), state.load(session, command)
+                rec["started"] = started
+                state.save(session, command, rec, at=at)
+
+        def later(env, s, command="/feedback", by=60):
+            """<command>'s record restamped <by> seconds after the run's start <s>, so no move the setup made counts as
+            a leave of HEAD's branch since it started; its started returned."""
+            stamp = time.strftime(state.STAMP, time.gmtime(calendar.timegm(time.strptime(s, state.STAMP)) + by))
+            restamp(env, command, stamp)
+            return stamp
+
+        def open_on(env, r, branch):
+            """The runs §3.5's open-run test finds open on <branch> in <r>, the run's own aside: the control that the
+            other run is open there."""
+            with in_env(env):
+                return [rec.get("command") for _, rec in open_runs_of(state, env["CLAUDE_CODE_SESSION_ID"], branch,
+                                                                       r.path, time.time())
+                        if rec.get("command") != "/create-prd"]
+
+        def entry(env, label=""):
+            return ((record(env, "/create-prd") or {}).get("handoff_consent") or {}).get(label) or {}
+
+        def branches(env):
+            return (record(env, "/create-prd") or {}).get("handoff_branches")
+
+        def act(env, s, *args, where=None, prefix="prd", paths=(DECL,), msg=MSG, stdin=None):
+            more = ["--started", s] if s else []
+            where = ["--folder=" + D] if where is None else list(where)
+            return cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", *more,
+                       "--prefix", prefix, *where, *["--path=" + p for p in paths],
+                       *(["--message-file=" + msg] if msg else []), *args, env=env, stdin=stdin)
+
+        def standing(r):
+            return (r.git("symbolic-ref", "-q", "--short", "HEAD", check=False), r.git("rev-parse", "HEAD"),
+                    r.git("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/"),
+                    r.git("status", "--porcelain", "--untracked-files=all"))
+
+        def head(r):
+            return r.git("symbolic-ref", "-q", "--short", "HEAD", check=False)
+
+        def upstream(r, name):
+            return r.git("config", "--get", "branch.%s.merge" % name, check=False)
+
+        def shape(got):
+            return got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == OUT_KEYS
+
+        def moved(got, branch, how, cut_at=None, substituted=False, clauses=()):
+            """Whether <got> is the call that moved onto <branch> by <how>, nothing printed, acted."""
+            return (shape(got) and got.get("row") is None and got.get("print") == [] and got.get("ask") is None
+                    and got.get("branch") == branch and got.get("how") == how and got.get("moved") is True
+                    and got.get("cut_at") == cut_at and got.get("substituted") is substituted
+                    and got.get("clauses") == list(clauses) and got.get("acted") is True and got.get("error") is None)
+
+        def recorded(env, branch, how, label="", prefix="prd"):
+            got = branches(env) or []
+            return (len(got) == 1 and {k: got[0].get(k) for k in ("label", "branch", "how", "prefix")}
+                    == {"label": label, "branch": branch, "how": how, "prefix": prefix}
+                    and bool(state.STARTED_RE.fullmatch(got[0].get("at") or "")))
+
+        def at_branch(r, name, files, base="main", push=False):
+            """<name> cut here from <base>, <files> committed on it, pushed where <push>, HEAD back where it was."""
+            back = head(r)
+            r.git("switch", "-q", "-c", name, base)
+            for p, body in files.items():
+                r.write(p, body)
+            r.commit_all("%s work" % name)
+            if push:
+                r.git("push", "-q", "origin", name)
+            r.git("switch", "-q", back)
+
+        def elsewhere(r, name, files, base="main"):
+            """<name> cut from origin's <base> in another clone, <files> committed and pushed; here fetched only."""
+            o = clone(r, "ha-o-" + name.replace("/", "-") + "-" + os.path.basename(r.path))
+            o.git("switch", "-q", "-c", name, "origin/" + base)
+            for p, body in files.items():
+                o.write(p, body)
+            o.commit_all("%s work" % name)
+            o.git("push", "-q", "origin", name)
+            r.git("fetch", "-q", "origin")
+
+        # the guard's own test: it refuses a reset, and logs it
+        probe = subprocess.run(["git", "-C", tmp, "reset", "-q"], env=dict(os.environ, PATH=GPATH),
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        guard_works = probe.returncode == 97 and guarded(GBAD) == ["-C %s reset -q" % tmp]
+        os.remove(GBAD) if os.path.exists(GBAD) else None
+
+        # hact_gate_misrooted, hact_gate_misrooted_carried, hact_gate_blocked, hact_gate_env_changed: §2.1's gate, its
+        # Gate failed line after the notice that set the flag, nothing moved, the consent acted on
+        def gate():
+            cases = (("hact_gate_misrooted", dict(specs_git="misrooted", misrooted_notice=["⚠ notice one", "two"]),
+                      (), None, ["⚠ notice one", "two"], "misrooted"),
+                     ("hact_gate_misrooted_carried", {}, ("--misrooted-stdin",),
+                      b"SPECS_PATH is inside the specifications/ directory\n",
+                      ["SPECS_PATH is inside the specifications/ directory"], "misrooted"),
+                     ("hact_gate_blocked", dict(specs_git="blocked", guard_block="⚠ SPECS REPO — BLOCKED HERE\n\nFound: x"),
+                      (), None, ["⚠ SPECS REPO — BLOCKED HERE\n\nFound: x"], "blocked"))
+            for label, fields, args, stdin, notice, flag in cases:
+                r, env, s = ha_world("gate-" + label[10:].replace("_", "-"), **fields)
+                before = standing(r)
+                got = act(env, s, *args, stdin=stdin)
+                line = GATE[flag].replace("<that notice's first line>", notice[0].splitlines()[0])
+                say("%s: §2.1's gate fails on %s: the notice, then PH's Gate failed line; nothing moved, acted" % (
+                    label, flag),
+                    (shape(got) and got.get("row") == "gate-failed" and got.get("print") == notice + [line]
+                     and got.get("moved") is False and got.get("acted") is True and entry(env).get("acted") is True
+                     and standing(r) == before and branches(env) == [], repr(got)))
+            r, env, s = ha_world("gate-env", env_line="Environment: SPECS_PATH=/elsewhere (origin none), REPOS_PATH=unset")
+            before = standing(r)
+            got = act(env, s)
+            p = got.get("print") or []
+            say("hact_gate_env_changed: the environment comparison sets misrooted: its Environment changed: line, then "
+                "PH's Gate failed line naming it; nothing moved",
+                (shape(got) and len(p) == 2 and p[0].startswith("Environment changed:")
+                 and p[1] == GATE["misrooted"].replace("<that notice's first line>", p[0])
+                 and standing(r) == before, repr(got)))
+            r, env, s = ha_world("gate-unset")
+            got = cli("--specs", "", "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd",
+                      "--folder=" + D, "--path=" + DECL, "--message-file=" + MSG, env=dict(env, SPECS_PATH=""))
+            say("hact_gate_misrooted: SPECS_PATH unset since the run's start: the environment comparison names it first",
+                (shape(got) and got.get("row") == "gate-failed" and (got.get("print") or [""])[-1].startswith(
+                    GATE["misrooted"].split("(")[0]), repr(got)))
+            r, env, s = ha_world("gate-norepo")
+            empty = os.path.join(tmp, "ha-not-a-repo")
+            os.makedirs(empty)
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                rec["env_line"] = None  # no comparison to make: the path test alone
+                state.save(session, "/create-prd", rec, at=at)
+            got = cli("--specs", empty, "handoff", "act", "--command", "/create-prd", "--started", s, "--prefix", "prd",
+                      "--folder=" + os.path.join(empty, D), "--path=" + DECL, "--message-file=" + MSG,
+                      env=dict(env, SPECS_PATH=empty))
+            say("hact_gate_misrooted: a SPECS_PATH that is no repository, nothing else flagged: PH's not-a-repository "
+                "Gate failed line",
+                (shape(got) and got.get("print") == [GATE["not-a-repo"].replace("<SPECS_PATH>", empty)], repr(got)))
+
+        case("hact_gate", gate)
+
+        # hact_unsafe_head: a detached HEAD at the handoff refuses it as a run carrying blocked is, naming no branch:
+        # the G0 block, then PH's blocked line; nothing moved
+        def unsafe_head():
+            r, env, s = ha_world("detached")
+            r.git("switch", "-q", "--detach")
+            before = standing(r)
+            got = act(env, s)
+            p = got.get("print") or []
+            block = _g0_block(lines, r.path, "main")
+            say("hact_unsafe_head: a detached HEAD: the G0 block, then PH's blocked Gate failed line; nothing moved",
+                (shape(got) and got.get("row") == "gate-failed" and p == [block, GATE["blocked"].replace(
+                    "<that notice's first line>", block.splitlines()[0])] and standing(r) == before
+                 and entry(env).get("acted") is True, repr(got)))
+
+        case("hact_unsafe_head", unsafe_head)
+
+        # hact_rule2_new .. hact_keyless_kb: §2.2's rules through the move each makes
+        def rules():
+            r, env, s = ha_world("rule2")
+            got = act(env, s)
+            say("hact_rule2_new: neither ref: rule 2 cuts the intended name at HEAD, main, writing no upstream; recorded",
+                (moved(got, OWN, "create", "head") and head(r) == OWN and got.get("head") == "main"
+                 and upstream(r, OWN) == "" and recorded(env, OWN, "create"), repr(got)))
+            r, env, s = ha_world("rule3-local", setup=lambda r: at_branch(r, OWN, {D + "/notes/own.md": "open\n"}))
+            got = act(env, s)
+            say("hact_rule3_reuse_local: the run's own unmerged branch, local only: rule 3 switches to it",
+                (moved(got, OWN, "reuse") and head(r) == OWN and recorded(env, OWN, "reuse"), repr(got)))
+            r, env, s = ha_world("rule3-remote", setup=lambda r: elsewhere(r, OWN, {D + "/notes/own.md": "open\n"}))
+            got = act(env, s)
+            say("hact_rule3_reuse_remote_only: the branch on origin alone: switch --no-track -c from origin's, no "
+                "upstream written",
+                (moved(got, OWN, "reuse") and head(r) == OWN and upstream(r, OWN) == ""
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/" + OWN), repr(got)))
+
+            def squashed(r):
+                at_branch(r, OWN, {D + "/notes/a.md": "one\n"}, push=True)
+                r.git("switch", "-q", OWN)
+                r.write(D + "/notes/b.md", "two\n")
+                r.commit_all("second")
+                r.git("push", "-q", "origin", OWN)
+                r.git("switch", "-q", "main")
+                r.git("merge", "-q", "--squash", OWN)
+                r.git("commit", "-q", "-m", "ACME-1 the pull request, squashed")
+                r.git("push", "-q", "origin", "main")
+
+            r, env, s = ha_world("rule3-squash", setup=squashed)
+            got = act(env, s)
+            say("hact_rule3_merged_by_squash: the run's own branch, its pull request merged by squash: not reused, "
+                "rule 4's -2 cut",
+                (moved(got, OWN + "-2", "suffix", "head", True) and head(r) == OWN + "-2"
+                 and got.get("intended") == OWN, repr(got)))
+
+            def deleted(r):
+                at_branch(r, OWN, {D + "/notes/own.md": "merged on origin, its branch deleted\n"}, push=True)
+                r.git("branch", "-q", "-D", OWN)
+                subprocess.run(["git", "-C", r.bare, "branch", "-q", "-D", OWN], check=True)
+
+            r, env, s = ha_world("rule1-deleted", setup=deleted)
+            got = act(env, s)
+            confirmed = [x for x in guarded(GLOG) if r.path + " " in x + " " and "ls-remote" in x]
+            say("hact_rule1_remote_deleted: origin's ref alone, the host's branch deleted: ls-remote says so, the name "
+                "cut afresh",
+                (moved(got, OWN, "create", "head") and head(r) == OWN and len(confirmed) == 1
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", "main"), repr((got, confirmed))))
+            r, env, s = ha_world("rule1-unreach", setup=deleted, remote="unreachable")
+            got = act(env, s)
+            asked = [x for x in guarded(GLOG) if r.path + " " in x + " " and "ls-remote" in x]
+            say("hact_rule1_unreachable: the consent step found origin unreachable: no ls-remote, the ref counted, so "
+                "rule 3 reuses origin's branch",
+                (moved(got, OWN, "reuse") and head(r) == OWN and asked == [], repr((got, asked))))
+            r, env, s = ha_world("rule4", setup=lambda r: r.git("branch", "-q", OWN, "main"))
+            got = act(env, s)
+            say("hact_rule4_suffix: the intended name merged: rule 4's -2 cut, the substitution reported",
+                (moved(got, OWN + "-2", "suffix", "head", True) and head(r) == OWN + "-2", repr(got)))
+
+            def three(r):
+                r.git("branch", "-q", OWN, "main")
+                elsewhere(r, OWN + "-2", {D + "/notes/second.md": "another run's open update\n"})
+                elsewhere(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
+
+            r, env, s = ha_world("recorded", setup=three)
+            got = act(env, s, "--effect-started", "--recorded-branch", OWN + "-3")
+            say("hact_recorded_branch: the effect found started, its fact -3: tested first and reused, though the walk "
+                "alone would reuse -2 (R1)",
+                (moved(got, OWN + "-3", "reuse", None, True) and head(r) == OWN + "-3", repr(got)))
+            r, env, s = ha_world("keyless", keys=())
+            day0 = utc_day()
+            got = act(env, s, prefix="kb", where=["--keyless", "harvest"], paths=("architecture/notes.md",))
+            day1 = utc_day()
+            kb = got.get("branch") or ""
+            say("hact_keyless_kb: --keyless harvest: kb/harvest-<today> cut at HEAD; recorded with prefix kb",
+                (kb in ("kb/harvest-" + day0, "kb/harvest-" + day1) and moved(got, kb, "create", "head")
+                 and head(r) == kb and recorded(env, kb, "create", prefix="kb"), repr(got)))
+
+        case("hact_rules", rules)
+
+        # hact_cut_default_ref, hact_cut_stacked, hact_cut_orphan_head, hact_cut_test_unread: *Where a new branch is
+        # cut*, from another plugin branch
+        def cut():
+            def other(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("cut-default", setup=other)
+            got = act(env, s)
+            say("hact_cut_default_ref: HEAD on another plugin branch that changed nothing this run builds on: cut at "
+                "origin/main, unstacked",
+                (moved(got, OWN, "create", "default-ref") and head(r) == OWN and got.get("stacked") is None
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/main") and got.get("head") == OTHER,
+                 repr(got)))
+            grounding = D + "/grounding/scan.md"
+
+            def stacked(r):
+                at_branch(r, OTHER, {grounding: "the other branch's grounding\n"})
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("cut-stacked", setup=stacked)
+            inputs = os.path.join(tmp, "ha-inputs")
+            with open(inputs, "wb") as fh:
+                fh.write(grounding.encode() + b"\0")
+            got = act(env, s, "--inputs-from=" + inputs)
+            clause = alt(STACKED, "<it changed", 0).replace("<HEAD's branch>", OTHER).replace("<path>", grounding)
+            say("hact_cut_stacked: HEAD's branch changed a file this run read (--inputs-from): cut at HEAD, the Stacked "
+                "clause naming it",
+                (moved(got, OWN, "create", "head", clauses=[clause]) and head(r) == OWN
+                 and got.get("stacked") == {"from": OTHER, "path": grounding}
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", OTHER), repr(got)))
+
+            def orphan(r):
+                r.git("switch", "-q", "--orphan", OTHER)
+                r.write("specifications/PRD-B-2-y/epic.md", "a history of its own\n")
+                r.write(DECL, prd("an orphan's copy\n"))
+                r.commit_all("an orphan branch")
+
+            r, env, s = ha_world("cut-orphan", setup=orphan)
+            got = act(env, s)
+            say("hact_cut_orphan_head: HEAD on a plugin branch sharing no commit with origin's main, a complete clone: "
+                "cut at origin/main, untested and unstacked",
+                (moved(got, OWN, "create", "default-ref") and head(r) == OWN
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", "origin/main"), repr(got)))
+            r, env, s = ha_world("cut-unread", setup=other, default_ref="origin/gone")
+            got = act(env, s)
+            why = "origin/gone does not resolve to a commit"
+            clause = alt(STACKED, "<it changed", 2).replace("<HEAD's branch>", OTHER).replace("<why>", why)
+            say("hact_cut_test_unread: the three-dot test cannot run (<default-ref> resolves to no commit): cut at "
+                "HEAD, the Stacked clause saying why",
+                (moved(got, OWN, "create", "head", clauses=[clause]) and head(r) == OWN, repr(got)))
+
+        case("hact_cut", cut)
+
+        # hact_cut_refused, hact_cut_refused_default_copy: git refuses the cut at origin/main -- an untracked copy
+        # stands where main holds the path -- so the branch is cut at HEAD, stacked, each copy holding main's bytes
+        # named with its rm single-quoted, a declared deliverable §2.3 stages never named
+        def cut_refused():
+            later = D + "/notes/later.md"
+            decl2 = D + "/notes/decl.md"
+
+            def refused_world(r, files):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                for p, body in files.items():
+                    r.write(p, body)
+                r.commit_all("ACME-1 main moves on")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("cut-refused", setup=lambda r: refused_world(r, {later: "main's\n"}))
+            r.write(later, "another copy\n")
+            got = act(env, s)
+            first = "error: The following untracked working tree files would be overwritten by checkout:"
+            clause = (alt(STACKED, "<it changed", 1).replace("<HEAD's branch>", OTHER)
+                      .replace("<default-ref>", "origin/main").replace("<git's first line>", first))
+            say("hact_cut_refused: git refuses the cut at origin/main: cut at HEAD, the Stacked clause's refused form, "
+                "no copy named where the bytes differ",
+                (moved(got, OWN, "create", "head", clauses=[clause]) and head(r) == OWN
+                 and r.git("rev-parse", OWN) == r.git("rev-parse", OTHER), repr(got)))
+            hostile = D + "/notes/" + HOSTILE
+            r, env, s = ha_world("cut-copy", setup=lambda r: refused_world(r, {hostile: "main's\n", decl2: "decl\n"}))
+            r.write(hostile, "main's\n")
+            r.write(decl2, "decl\n")
+            got = act(env, s, paths=(DECL, decl2))
+            clauses = got.get("clauses") or []
+            ok, why = rm_words(clauses[1] if len(clauses) == 2 else "", r.path, hostile)
+            say("hact_cut_refused_default_copy: the cut refused over copies holding main's bytes: the Stacked clause, "
+                "then B78's clause for the copy alone, its rm one word as a shell splits it; the declared deliverable "
+                "not named",
+                (moved(got, OWN, "create", "head", clauses=[clause, "; " + copy_words(hostile, r.path)]) and ok
+                 and decl2 not in " ".join(clauses), repr((got, why))))
+
+        case("hact_cut_refused", cut_refused)
+
+        # hact_switch_refused, hact_switch_refused_default_copy: §4.1's Switch refused row, nothing moved
+        def switch_refused():
+            r, env, s = ha_world("sw-refused", setup=lambda r: at_branch(r, OWN, {DECL: prd("the branch's\n")}))
+            r.write(DECL, prd("this run's\n"))
+            before = standing(r)
+            got = act(env, s)
+            line = (alt(SWITCH_REFUSED, "<, naming", 0).replace("<branch>", OWN).replace("<paths>", DECL)
+                    .replace("<current>", "main").replace("<default>", "main"))
+            ok = line.split("(<git's first line>)")
+            text = (got.get("print") or [""])[0]
+            say("hact_switch_refused: git refuses rule 3's switch over a path this run changed: PH's Switch refused "
+                "line naming it, nothing moved, acted, no branch recorded",
+                (shape(got) and got.get("row") == "switch-refused" and len(got.get("print") or []) == 1
+                 and len(ok) == 2 and text.startswith(ok[0] + "(error:") and text.endswith(")" + ok[1])
+                 and standing(r) == before and got.get("moved") is False and entry(env).get("acted") is True
+                 and branches(env) == [], repr(got)))
+            hostile = D + "/notes/" + HOSTILE
+            q = D + "/notes/q.md"
+
+            def copies(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.write(hostile, "main's\n")
+                r.write(q, "main's q\n")
+                r.commit_all("ACME-1 main moves on")
+                r.git("push", "-q", "origin", "main")
+                at_branch(r, OWN, {D + "/notes/own.md": "open\n"})
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("sw-copy", setup=copies)
+            r.write(hostile, "main's\n")
+            r.write(q, "another q\n")
+            before = standing(r)
+            got = act(env, s)
+            line = (alt(SWITCH_REFUSED, "<, naming", 0).replace("<branch>", OWN).replace("<paths>", q)
+                    .replace("<current>", OTHER).replace("<default>", "main"))
+            head_, tail_ = line.split("(<git's first line>)")
+            text = (got.get("print") or [""])[0]
+            tail_ = tail_[:-1] + "; " + copy_words(hostile, r.path) + "."
+            ok, why = rm_words(text, r.path, hostile)
+            say("hact_switch_refused_default_copy: the switch refused over a copy holding main's bytes and one that "
+                "does not: the second in the paths slot, B78's clause for the first before the closing period, its rm "
+                "one word",
+                (shape(got) and got.get("row") == "switch-refused" and text.startswith(head_ + "(error:")
+                 and text.endswith(")" + tail_) and ok and standing(r) == before, repr((got, why))))
+            r, env, s = ha_world("sw-more", setup=lambda r: at_branch(
+                r, OWN, {D + "/m/%02d.md" % i: "theirs\n" for i in range(11)}))
+            for i in range(11):
+                r.write(D + "/m/%02d.md" % i, "ours\n")
+            got = act(env, s)
+            names = ", ".join(D + "/m/%02d.md" % i for i in range(8)) + ", " + MORE.replace("<n>", "3")
+            say("hact_switch_refused: eleven paths git lists: the first eight, then …and 3 more",
+                ("naming %s, which this run" % names in ((got.get("print") or [""])[0]), repr(got)))
+
+        case("hact_switch_refused", switch_refused)
+
+        # hact_config_read_only, hact_autosetupmerge: --no-track on every cut, so no upstream is written whatever the
+        # config says, and a .git/config git cannot write refuses nothing
+        def config():
+            def other(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("cfg-ro", setup=other)
+            lock = os.path.join(r.path, ".git", "config.lock")
+            open(lock, "w").close()  # .git/config cannot be locked, so cannot be written
+            got = act(env, s)
+            os.remove(lock)
+            say("hact_config_read_only: .git/config unwritable: the cut at origin/main goes through, HEAD on the new "
+                "branch, no upstream",
+                (moved(got, OWN, "create", "default-ref") and head(r) == OWN and upstream(r, OWN) == "", repr(got)))
+            r, env, s = ha_world("cfg-asm")
+            r.git("config", "branch.autoSetupMerge", "always")
+            got = act(env, s)
+            say("hact_autosetupmerge: branch.autoSetupMerge=always: the cut at HEAD writes no upstream",
+                (moved(got, OWN, "create", "head") and upstream(r, OWN) == "", repr(got)))
+
+        case("hact_config", config)
+
+        # hact_session_branch: session-branch mode, the overlay holding a session file the branch holds otherwise, over
+        # which git refuses the switch: lifted before it, put back after
+        def session_branch():
+            fw = D + "/dev-workflows/feedback/w.md"
+
+            def setup(r):
+                r.git("config", "workflows.sessionBranch", "true")
+                r.write(fw, "v0\n")
+                r.commit_all("NOISSUE v0")
+                r.git("push", "-q", "origin", "main")
+                at_branch(r, OWN, {fw: "vS\n", D + "/notes/open.md": "open work\n"})
+                r.write(fw, "v1\n")
+
+            r, env, s = ha_world("session", setup=setup, mode="on", session_branch="session/ab")
+            env["GIT_USER_INITIALS"] = "ab"
+            subprocess.run([sys.executable, SB_SCRIPT, "--specs", r.path, "commit", "--branch", "session/ab",
+                            "--default-ref", "origin/main", "--message", "NOISSUE w"], stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, env=dict(os.environ, **env), check=True)
+            got = act(env, s)
+            with open(os.path.join(r.path, fw), encoding="utf-8") as fh:
+                overlay = fh.read()
+            say("hact_session_branch: session-branch mode: the session files lifted, rule 3's switch made, then put "
+                "back over the branch from session/ab",
+                (moved(got, OWN, "reuse") and head(r) == OWN and overlay == "v1\n"
+                 and r.git("show", "session/ab:" + fw) == "v1", repr((got, overlay))))
+
+        case("hact_session_branch", session_branch)
+
+        # hact_switch_other_open_before, hact_switch_other_open_after, hact_switch_ended, hact_reuse_head_not_asked,
+        # hact_marks_acted_after_question: *The move asks first*
+        def asks():
+            def feedback_on(branch):
+                return lambda env: seed(env, "/feedback", branch=branch, keys=[])
+
+            for when, shift in (("before", -60), ("after", 60)):
+                r, env, s = ha_world("open-" + when, before=feedback_on("main"))
+                fb = later(env, s, by=shift)
+                before = standing(r)
+                got = act(env, s)
+                ask = got.get("ask") or {}
+                runs = "/feedback, started %s" % fb
+                wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": "main",
+                                               "<the move>": THE_MOVE.replace("<branch>", OWN)})
+                words = shlex.split(((ask.get("on") or {}).get("1") or {}).get("run") or "")
+                say("hact_switch_other_open_%s: a /feedback run started %s this run, open on main: the moving question, "
+                    "its wait line naming the handoff's switch to the branch; nothing moved, acted false, no branch "
+                    "recorded" % (when, when),
+                    (shape(got) and got.get("print") == [] and ask.get("kind") == "moving" and MOVING is not None
+                     and ask.get("choices") == MOVING and got.get("branch") == OWN and got.get("moved") is False
+                     and ask.get("print") == [lines.fill("ask.open-run.moving", {
+                         "<branch>": "main", "<runs>": runs, "<this command>": "/create-prd"})]
+                     and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                     and words[-2:] == ["--ended", fb] and "act" in words and "--path=" + DECL in words
+                     and "--message-file=" + MSG in words and standing(r) == before
+                     and entry(env).get("acted") is False and branches(env) == [], repr(got)))
+                if when == "after":
+                    done = shell(((ask.get("on") or {}).get("1") or {}).get("run") or "false", env)
+                    fb_rec = record(env, "/feedback") or {}
+                    say("hact_switch_ended: its answer, Finished or abandoned: /feedback's protection ended by "
+                        "/create-prd, then the cut made and recorded",
+                        (moved(done, OWN, "create", "head") and head(r) == OWN and fb_rec.get("protects") is False
+                         and (fb_rec.get("ask_ended_by") or {}).get("command") == "/create-prd"
+                         and recorded(env, OWN, "create"), repr((done, fb_rec.get("ask_ended_by")))))
+            r, env, s = ha_world("open-head", setup=lambda r: (at_branch(r, OWN, {D + "/notes/own.md": "open\n"}),
+                                                               r.git("switch", "-q", OWN)),
+                                 before=feedback_on(OWN), branch=OWN)
+            later(env, s)
+            control = open_on(env, r, OWN)
+            before = standing(r)
+            got = act(env, s)
+            say("hact_reuse_head_not_asked: HEAD on the run's own branch, which rule 3 reuses, another run open there: "
+                "no question, nothing moved, acted and recorded",
+                (control == ["/feedback"] and shape(got) and got.get("ask") is None and got.get("moved") is False
+                 and got.get("branch") == OWN and got.get("how") == "reuse" and got.get("acted") is True
+                 and standing(r) == before and recorded(env, OWN, "reuse"), repr((control, got))))
+            r, env, s = ha_world("acted", setup=lambda r: at_branch(r, OWN, {DECL: prd("the branch's\n")}),
+                                 before=feedback_on("main"))
+            later(env, s)
+            r.write(DECL, prd("this run's\n"))
+            got = act(env, s)
+            waiting = entry(env).get("acted")
+            done = shell((((got.get("ask") or {}).get("on") or {}).get("1") or {}).get("run") or "false", env)
+            say("hact_marks_acted_after_question: acted stays false while the moving question stands, and its answer "
+                "call marks it before the switch, which git then refuses",
+                ((got.get("ask") or {}).get("kind") == "moving" and waiting is False
+                 and done.get("row") == "switch-refused" and entry(env).get("acted") is True
+                 and done.get("acted") is True, repr((got.get("ask"), done))))
+
+        case("hact_asks", asks)
+
+        # hact_records_branch: through prepare and answer, the label's entry acted and the branch recorded under it
+        def records():
+            r, env, s = ha_world("records", answer=None)
+            prep = cli("--specs", r.path, "handoff", "prepare", "--command", "/create-prd", "--started", s, "--class",
+                       "gated-stopping", "--prefix", "prd", "--folder=" + D, "--label=the PRD", env=env)
+            ans = cli("--specs", r.path, "handoff", "answer", "--command", "/create-prd", "--started", s,
+                      "--label=the PRD", "--option", "1", env=env)
+            got = act(env, s, "--label=the PRD")
+            e = entry(env, "the PRD")
+            say("hact_records_branch: prepare, answer 1 and act under one label: the entry acted, handoff_branches "
+                "holding {label, branch, how, prefix, at}",
+                ((prep.get("ask") or {}).get("kind") == "consent" and ans.get("answer") == 1
+                 and moved(got, OWN, "create", "head") and got.get("label") == "the PRD" and e.get("acted") is True
+                 and e.get("answer") == 1 and recorded(env, OWN, "create", label="the PRD"), repr((got, e))))
+
+        case("hact_records_branch", records)
+
+        # hact_needs_consent, hact_no_session_exit2, hact_no_started_usage, hact_no_record_exit2, hact_usage
+        def session_rules():
+            for label, answer in (("no answer", None), ("answer 2", 2)):
+                r, env, s = ha_world("consent-%s" % (answer or "none"), answer=answer)
+                if answer is None:
+                    consented(env, s, "", None)
+                before = standing(r)
+                got = act(env, s)
+                say("hact_needs_consent: %s recorded for the label: a usage error naming PH §1 rule 7, nothing moved"
+                    % label, (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: handoff act")
+                              and "rule 7" in got["_err"] and standing(r) == before, repr(got)))
+            r, env, s = ha_world("sess")
+            got = act({k: x for k, x in env.items() if k != "CLAUDE_CODE_SESSION_ID"}, s)
+            say("hact_no_session_exit2: no session id: exit 2, the run follows the reference by hand",
+                (one_not_run_line(got) and got["_err"] == "specs-git: not run (no session id: run this entry point by "
+                 "hand from its reference)\n", repr(got)))
+            got = act(env, None)
+            say("hact_no_started_usage: a record of the command and no --started: a usage error naming started",
+                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --started is required")
+                 and "started field" in got["_err"], repr(got)))
+            got = act(env, "2020-01-02T03:04:05Z")
+            say("hact_no_record_exit2: --started naming no record of the session: exit 2, the run sent to the reference "
+                "by hand", (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (no record of this "
+                                                                             "run: "), repr(got)))
+            bad = [act(env, s, "--recorded-branch", OWN + "-3"), act(env, s, paths=()),
+                   act(env, s, msg=os.path.join(tmp, "ha-no-such-message")), act(env, s, prefix="none")]
+            names = ("--recorded-branch goes with --effect-started", "at least one declared path", "--message-file",
+                     "--prefix")
+            say("hact_usage: --recorded-branch without --effect-started, no declared path, no message file, a prefix "
+                "outside the eleven: exit 2, one usage line each naming what failed",
+                (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") and n in g["_err"]
+                     for g, n in zip(bad, names)) and "ha-no-such-message" not in bad[2]["_err"],
+                 repr([g.get("_err") for g in bad])))
+
+        case("hact_session_rules", session_rules)
+
+        # hact_never_destructive: no call of this group's worlds made a command PH §1 rule 4 forbids -- under the guard,
+        # which refuses each and was shown to (its reset above), and logged at least one switch
+        logged = guarded(GLOG)
+        say("hact_never_destructive: no push --force, branch -D, merge, rebase, reset, stash, checkout --, "
+            "switch --discard-changes or switch -f in any call of the group, the guard refusing each",
+            (guard_works and guarded(GBAD) == [] and any(" switch " in " %s " % x for x in logged),
+             repr((guard_works, guarded(GBAD), len(logged)))))
 
     def scenarios_tail(tmp):
         """TAIL-G1's script core, specs_git_tail.py: the tail CLI and its usage errors, the attempt recorded before
@@ -26670,7 +27409,7 @@ def selftest(groups=None):
               ("replay", scenarios_replay), ("start", scenarios_start), ("midrun", scenarios_midrun),
               ("ask", scenarios_ask), ("rom", scenarios_rom), ("rom_stop", scenarios_rom_stop),
               ("rom_repair", scenarios_rom_repair), ("bcheck", scenarios_bcheck), ("locate", scenarios_locate),
-              ("hprep", scenarios_hprep),
+              ("hprep", scenarios_hprep), ("hact", scenarios_hact),
               ("tail", scenarios_tail), ("tail_feedback", scenarios_tail_feedback),
               ("tail_followups", scenarios_tail_followups), ("tail_cost", scenarios_tail_cost),
               ("tail_resume", scenarios_tail_resume), ("tail_end", scenarios_tail_end), ("skill", scenarios_skill),

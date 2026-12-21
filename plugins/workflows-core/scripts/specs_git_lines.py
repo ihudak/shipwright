@@ -14,7 +14,8 @@ where T holds none, save one whose count its source writes as a bare N, which fi
 
 Each template in PH_T is, in the same way, the exact text of one line or finding a scripted gate of
 workflows-core:phase-handoff prints (specs_git_handoff.py), its id opening with that gate's prefix (rom., bc.), or one
-the scripted handoff prints or presents (hand.: §4.3's lines and arrays, consent_choices, and §4.1's rows) -- save
+the scripted handoff prints or presents (hand.: §4.3's lines and arrays, consent_choices, §2.1's and §2.2's Gate
+failed lines, and §4.1's rows and clauses) -- save
 the loc. lines locate prints, workflows-core:addressing §3's; ph_pins() finds each one in its reference, and fill()
 takes an id PH_T holds where neither T nor TAIL_T does. sq_path() writes a path inside the single quotes of a command
 such a line prints, in B78's form.
@@ -406,10 +407,12 @@ T = {
     "ask.choice.finished": "Finished or abandoned — end its protection and go on",
     "ask.choice.stop": "Still in progress — stop <this command> here",
     "ask.stopped": "Run stopped: <runs> is still in progress on <branch>, so <this command> did not start. Finish that run, then type <this command> again; if you stopped it and will not go back to it, type <this command> again and answer \"Finished or abandoned\".",
-    # §3.5's *A re-run asks before it moves*: the moving question, which a start --rerun returns in its JSON's ask
-    # (specs_git_handoff.others_open). ask.open-run.moving is the line above its array; the array is
-    # ask.choice.finished, then ask.choice.wait; ask.wait is the line the run prints on its second option, its
-    # <the move> one of the ask.rerun.* names below, each filled with its <target>.
+    # §3.5's *A re-run asks before it moves*: the moving question, which each scripted move of the checkout returns in
+    # its JSON's ask where another run of the session is open on HEAD's branch (specs_git_handoff.others_open) -- a
+    # start --rerun's, row C's repair's, branch-check's switch's, and a handoff's at its consent step and before its
+    # move. ask.open-run.moving is the line above its array; the array is ask.choice.finished, then ask.choice.wait;
+    # ask.wait is the line the run prints on its second option, its <the move> the move's name: one of the ask.rerun.*
+    # names below, each filled with its <target>, or rom.repair.move, bc.switch.move or hand.switch.move.
     "ask.open-run.moving": "Another run of this session is still open on <branch>: <runs>. <this command> moves nothing under a run still in progress, so say whether it is.",
     "ask.choice.wait": "Still in progress — move nothing and wait",
     "ask.wait": "Nothing moved: <runs> is still in progress on <branch>, so <the move> waits. Say when to go on, and the run makes it again.",
@@ -738,6 +741,22 @@ PH_T = {
     "hand.choice.advisory": "Just write the files — I'll handle git (no command stops on this; what reads it reads your working copy)",
     "hand.choice.unread": "Just write the files — I'll handle git (nothing downstream reads this, so no command stops on it)",
     "hand.choice.cancel": "Cancel",
+    # handoff act (specs_git_handoff.handoff_act): §2.1's Gate failed lines, by the condition that failed -- the flags
+    # first, blocked then misrooted, each after the notice that set it, then the path, repository and permission tests
+    # -- <SPECS_PATH> the path as set, shown; and the Gate failed line of a cut git refuses at HEAD (§2.2).
+    "hand.gate.unset": "Phase handoff: NOT handed off — SPECS_PATH is unset",
+    "hand.gate.not-a-repo": "Phase handoff: NOT handed off — <SPECS_PATH> is not a git repository",
+    "hand.gate.read-only": "Phase handoff: NOT handed off — <SPECS_PATH>'s git directory is not writable",
+    "hand.gate.blocked": "Phase handoff: NOT handed off — specs_git: blocked (<that notice's first line>)",
+    "hand.gate.misrooted": "Phase handoff: NOT handed off — specs_git: misrooted (<that notice's first line>)",
+    "hand.cut.refused": "Phase handoff: NOT handed off — git would not create <branch> (<git's first line>)",
+    # §4.1's Switch refused row: git's refusal of rule 3's switch, or of a reused suffixed branch's, or a lift that
+    # skips the move (its lift found line in place of git's); <paths> each shown and joined by ", ", hand.more after
+    # the eighth, the slot's second alternative empty; each Untracked default copy clause before its closing period.
+    "hand.switch.refused": "Phase handoff: refused — git would not switch to <branch> (<git's first line>)<, naming <paths>, which this run changed and <branch> changed too | >. Nothing was committed, pushed or opened, and nothing was moved or removed: the deliverable stays written and uncommitted on <current>. Merge <branch>'s pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run this command.",
+    "hand.more": "…and <n> more",
+    # §4.1's Stacked on another phase's branch clause, which the outcome line appends (handoff act's clauses).
+    "hand.stacked": "; cut from <HEAD's branch>, whose unmerged commits this pull request carries — <it changed <path>, which this run builds on | git refused the switch to <default-ref>: <git's first line> | the test of what it changed could not run (<why>)>",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs
