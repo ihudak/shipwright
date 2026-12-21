@@ -217,7 +217,8 @@ an ended protection or the record -- its branch read set aside where a read fail
 in error; act exits 2 on a usage error -- a label holding no answer 1 among them, and a --paths-from or --inputs-from
 file it cannot read -- and past its consent check exits 0, a failure before its move its Gate failed row (R-AC), a
 record the disk refuses named in error, save where a failure it did not foresee, or a signal outside its push, ends it
-past its acted mark; answer exits 0 past its record's save.
+past its acted mark; answer exits 2 on a usage error -- a --paths-from file it cannot read among them -- and 0 past
+its record's save.
 """
 
 import argparse
@@ -2240,11 +2241,12 @@ def _pre(run):
 
 def _not_acted(lines, rec):
     """phase-handoff §4.1's Stopped before the handoff ran line [M4] for each handoff whose handoff_consent entry in
-    <rec>, a record a start of the script made, holds the answer 1 that no handoff act call acted on and no handoff
-    answer --not-run closed (acted false), in the record's order: <artifacts> the paths handoff answer recorded with that answer (lines.artifacts), the prefix
-    naming the entry's label where it has one (lines.labelled). An entry acted on prints none, whatever row act
-    reached, and so does a decline, an entry no answer reached, an entry holding no paths -- none this version writes --
-    and a record no start of the script made (§4.3's *Where the script records the answer*)."""
+    <rec>, a record a start of the script made, holds the answer 1 -- an answer the run did not close with --not-run --
+    that no handoff act call acted on (acted false), in the record's order: <artifacts> the paths handoff answer
+    recorded with that answer (lines.artifacts), the prefix naming the entry's label where it has one
+    (lines.labelled). An entry acted on prints none, whatever row act reached, and so does a closed answer, a decline,
+    an entry no answer reached, an entry holding no paths -- none this version writes -- and a record no start of the
+    script made (§4.3's *Where the script records the answer*)."""
     if not isinstance(rec, dict) or not rec.get("started_by_script"):
         return []
     out = []
@@ -2473,8 +2475,8 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     them alone, save the [M4] lines below, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
     lists them, [] where nothing was checked. Save on an end with <no_preflight>, end prints first, on every outcome,
     the silent no-op's included, phase-handoff §4.1's Stopped before the handoff ran line for each handoff the run's
-    record holds the answer 1 for that no handoff act call acted on [M4] (_not_acted, kept in run["hand_pre"]), ahead
-    of its Specs repo: line."""
+    record holds the answer 1 for -- an answer the run did not close with --not-run -- that no handoff act call acted
+    on [M4] (_not_acted, kept in run["hand_pre"]), ahead of its Specs repo: line."""
     state, lines = _flow()
     if not state.COMMAND_RE.fullmatch(command):
         raise NotRun("usage: --command is /<name>, got %s" % command)
@@ -2494,7 +2496,7 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     # a --declined-from file that cannot be read is named, fill escaping its path, and the end goes on
     for f, why in declined_unread:
         run["pre"].append(lines.fill("end.declined-unreadable", {"<file>": f, "<reason>": why}))
-    if not no_preflight:  # [M4]: the line of each handoff the run answered 1 and never acted on, ahead of every other
+    if not no_preflight:  # [M4]: each handoff answered 1, not closed with --not-run and never acted on, first
         run["hand_pre"] = _not_acted(lines, state.load(session, command, at=run["record_path"]))
     if superseded:  # §4 step 1: the tree is another session's now -- nothing written in it, the record removed
         run["record"] = "missing" if state.load(session, command, at=run["record_path"]) is None else "found"
@@ -6488,12 +6490,12 @@ def handoff_cli(a):
     entry), a --message-file that names no file, and a --paths-from or --inputs-from file that cannot be read -- the
     call built wrong, made again once the file is written, never a by-hand handoff beside a recorded answer 1; for
     answer, no declared path (--path= or a --paths-from entry, the handoff's deliverable paths, which its Declined by
-    the user line and end's line for an answer 1 never acted on name), and a --not-run beside any --option but 1, beside
-    --later, or that is not one printable line; for pr, an empty --specs (git -C "" would read the working
-    directory's repository), a --branch outside §3.2's safe class or the eleven prefixes, a --title that is not one
+    the user line and end's line for an answer 1 it did not close and act never acted on name), a --paths-from file
+    that cannot be read, as on act, and a --not-run beside any --option but 1, beside --later, or that is not one
+    printable line; for pr, an empty --specs (git -C "" would read the working directory's repository), a --branch
+    outside §3.2's safe class or the eleven prefixes, a --title that is not one
     printable line, and a --body-file that names no file; and a call with no --started where the session holds a
-    record of --command. A --paths-from file answer is handed that cannot be read stops it too (exit 2), before
-    anything else is read. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
+    record of --command. With no session id it does not run (exit 2), and with no record of the run -- --started naming none in the
     session, or none given where the session holds no record of --command -- it does not run either (exit 2, R-C): the
     run follows the reference by hand. For answer, the label no prepare call recorded is a usage error too
     (handoff_answer); for act, a label whose entry holds no answer 1 (handoff_act, phase-handoff §1 rule 7), past which
@@ -6558,7 +6560,11 @@ def handoff_cli(a):
             raise NotRun("usage: --not-run goes with --option 1 and without --later, and takes one printable line, no "
                          "space at either end: the reason the run's text names to close an answer 1 it will not act on "
                          "(workflows-core:phase-handoff §4.3's *Where the script records the answer*)")
-        declared = _declared(a.path, a.paths_from)
+        try:  # a file the call names that cannot be read is the call built wrong, as on act
+            declared = _declared(a.path, a.paths_from)
+        except NotRun as e:  # answer's
+            raise NotRun("usage: handoff answer: a --paths-from file cannot be read (%s); write it again and make the "
+                         "call again" % str(e).rsplit(": ", 1)[-1])
         if not declared:
             raise NotRun("usage: handoff answer needs at least one declared path, --path=<path> or a --paths-from "
                          "entry: the handoff's deliverable_paths and deliverable_paths_file (workflows-core:phase-handoff "

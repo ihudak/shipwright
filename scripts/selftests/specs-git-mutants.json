@@ -2371,8 +2371,8 @@
     "id": "hact_hact_switch_other_open_after",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        ask = others_open(host, ctx.top, session, started, list(ended), move)[0]",
-    "new": "        ask = None",
+    "old": "                ask = _ha_read(others_open, host, ctx.top, session, started, list(ended), move)[0]",
+    "new": "                ask = None",
     "fails": "hact_switch_other_open_after:"
   },
   {
@@ -2595,7 +2595,7 @@
     "id": "hact_hact_stopped_before_move",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    except Exception as e:  # a read that failed, a name outside the safe class, a failure after an ended protection",
+    "old": "    except _ActStopped as e:  # a read that failed, a name outside the safe class, a failure after an ended protection",
     "new": "    except ZeroDivisionError as e:  # R-AC undone: a failure before the move exits 2 again",
     "fails": "hact_stopped_before_move:"
   },
@@ -2630,5 +2630,61 @@
     "old": "        entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it",
     "new": "        pass",
     "fails": "hdec_not_run: --option 1 --not-run"
+  },
+  {
+    "id": "hact_hact_stopped_resolve_branch",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            got = _ha_read(resolve_branch, host, root, prefix, folder, keyless,",
+    "new": "            got = (lambda _f, *a, **k: _f(*a, **k))(resolve_branch, host, root, prefix, folder, keyless,",
+    "fails": "hact_stopped_resolve_branch:"
+  },
+  {
+    "id": "hact_hact_stopped_mode",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                _ha_read(_mode, ctx)  # read before the move, so a failure of it is the Gate failed row, nothing moved",
+    "new": "                _mode(ctx)  # R-AC undone at this step: a failure of it escapes act's handler",
+    "fails": "hact_stopped_mode:"
+  },
+  {
+    "id": "hact_hact_stopped_resolve_default",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                 else _ha_read(host.resolve_default, root, False))",
+    "new": "                 else host.resolve_default(root, False))",
+    "fails": "hact_stopped_resolve_default:"
+  },
+  {
+    "id": "hact_hact_stopped_head_branch",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "            head = _ha_read(host.head_branch, root)",
+    "new": "            head = host.head_branch(root)",
+    "fails": "hact_stopped_head_branch:"
+  },
+  {
+    "id": "hprep_hdec_not_run_reopened",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    elif entry.get(\"closed\"):  # an answer recorded again after a close reopens it: the close and its line are void",
+    "new": "    elif False:",
+    "fails": "hdec_not_run_reopened:"
+  },
+  {
+    "id": "hprep_hdec_paths_unreadable_usage",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        except NotRun as e:  # answer's",
+    "new": "        except ZeroDivisionError as e:",
+    "fails": "hdec_paths_unreadable_usage:"
+  },
+  {
+    "id": "hprep_hprep_not_offered_labelled",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        return _hp_out(print=[lines.labelled(lines.fill(\"hand.not-offered\", {\"<reason>\": not_offered}), label)],",
+    "new": "        return _hp_out(print=[lines.fill(\"hand.not-offered\", {\"<reason>\": not_offered})],",
+    "fails": "hprep_not_offered_labelled:"
   }
 ]

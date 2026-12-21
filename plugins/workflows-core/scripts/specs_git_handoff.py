@@ -2283,7 +2283,8 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     """phase-handoff §4.3's consent step for a handoff of the run of this session and <command> whose record <started>
     names, on the specs tree at <root> (SPECS_PATH as set, "" meaning unset): the four steps above the array, in order,
     then the array of class <cls>. Where <not_offered> is given -- a reason the producer's text names to make no offer
-    -- only §4.1's Not offered line, nothing probed, resolved or recorded, offered false. Otherwise the run's flags
+    -- only §4.1's Not offered line, its prefix naming <label> where it is set (lines.labelled), nothing probed,
+    resolved or recorded, offered false. Otherwise the run's flags
     first, on any tree -- the record's specs_git blocked, or misrooted from the record, <misrooted_notice> or the
     environment comparison (_misrooted) -- the flag line (hand.flags) and nothing of the probe past its get-url read,
     none on a tree that is no repository (remote none there); else, on a tree that is no repository, nothing probed
@@ -2298,8 +2299,9 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     returned all the same. It moves nothing; its writes are the repeated fetch's remote-tracking ref, the protection a
     moving answer ends, and the record."""
     lines, state = host.lines, host.state
-    if not_offered is not None:
-        return _hp_out(print=[lines.fill("hand.not-offered", {"<reason>": not_offered})], offered=False, label=label)
+    if not_offered is not None:  # its line names a labelled handoff in its prefix, as every handoff line does (§4.1)
+        return _hp_out(print=[lines.labelled(lines.fill("hand.not-offered", {"<reason>": not_offered}), label)],
+                       offered=False, label=label)
     session = state.session_id()
     rec = state.find(session, command, started)[1] if started else None
     rec = rec or {}
@@ -2390,7 +2392,9 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     record's declined list as specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
     With <not_run> (option 1 only, the CLI holds it so) -- a reason the run's text names to close an answer 1 it will
     not act on (§4.3's *Where the script records the answer*) -- §4.1's Gate failed line, <reason> <not_run>, labelled
-    as above, and the entry marked acted, so end prints no Stopped before the handoff ran line for it [M4].
+    as above, and the entry marked acted and closed, so end prints no Stopped before the handoff ran line for it [M4];
+    an answer recorded again without it after such a close reopens the entry (acted and closed false), the close and
+    its line void, as §4.1's *A consent choice asked again* voids an answer's.
     It reads no repository and writes the record alone, in one save, after the line is rendered; <root> is not read.
     NotRun (a usage error) where no prepare call recorded that label. Returns {label, answer, replaced, print,
     declined, undeclined}: replaced the answer it replaced, or null; print the Declined by the user line, the Gate
@@ -2422,6 +2426,9 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added)
     if not_run is not None:
         entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it
+        entry.update(closed=True)
+    elif entry.get("closed"):  # an answer recorded again after a close reopens it: the close and its line are void
+        entry.update(acted=False, closed=False)
     consent[key] = entry
     rec["handoff_consent"] = consent
     state.save(session, command, rec, at=path)
@@ -2499,7 +2506,8 @@ def _ha_save(ctx, update):
 def _ha_acted(ctx):
     """The handoff's handoff_consent entry under its label marked acted, its at the stamp of this call: the mark every
     outcome of handoff act's own follows, so the run's end prints its Stopped before the handoff ran line only for an
-    answer 1 no act call acted on [M4] (specs-git.py _not_acted)."""
+    answer 1 -- an answer the run did not close with --not-run -- that no act call acted on [M4] (specs-git.py
+    _not_acted)."""
     def mark(rec):
         consent = dict(rec.get("handoff_consent") or {})
         entry = dict(consent.get(ctx.label or "") or {})
@@ -2524,6 +2532,26 @@ def _ha_record(ctx, branch, how):
 def _ha_first(text):
     """The first line of <text> that is not blank, or the empty string."""
     return next((x.strip() for x in (text or "").splitlines() if x.strip()), "")
+
+
+class _ActStopped(Exception):
+    """A failure handoff act met past its consent check and before its move (R-AC), raised by _ha_read and carried to
+    _ha_act's one handler, which returns §4.1's Gate failed row for it; <cause> the failure itself."""
+
+    def __init__(self, cause):
+        super().__init__(str(cause))
+        self.cause = cause
+
+
+def _ha_read(fn, *args, **kw):
+    """One step handoff act takes before its move -- a read, the intended name's test, the gate, the open-run test --:
+    <fn>(*args, **kw), any failure of it raised as _ActStopped, which _ha_act turns into §4.1's Gate failed row (R-AC).
+    Every such step is called through here, so a step called otherwise fails the call (exit 2), as the per-step checks
+    hact_stopped_* hold."""
+    try:
+        return fn(*args, **kw)
+    except Exception as e:
+        raise _ActStopped(e)
 
 
 def _ha_error(host, lines, e):
@@ -3021,37 +3049,37 @@ def _ha_act(host, root, command, started, prefix, folder, keyless, label, record
 
     try:  # R-AC: past the consent check, every failure before the move is an outcome, the Gate failed row
         with _no_lazy_fetch():
-            failed = _ha_gate(ctx, misrooted_notice)
+            failed = _ha_read(_ha_gate, ctx, misrooted_notice)
             if failed is not None:
                 return refuse("gate-failed", *failed)
             d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
-                 else host.resolve_default(root, False))
+                 else _ha_read(host.resolve_default, root, False))
             ctx.default, ctx.ref = d["default"], d["default_ref"]
             ctx.values = {"<default>": ctx.default, "<default-ref>": ctx.ref}
-            head = host.head_branch(root)
+            head = _ha_read(host.head_branch, root)
             if head is None:  # §2.2: a HEAD a command may not name counts as detached, refused as blocked is
-                block = host.g0_block(root, ctx.default)
+                block = _ha_read(host.g0_block, root, ctx.default)
                 return refuse("gate-failed", [block], lines.fill("hand.gate.blocked", {
                     "<that notice's first line>": _ha_first(block)}))
-            intended = intended_name(host, root, prefix, folder, keyless)
-            got = resolve_branch(host, root, prefix, folder, keyless, [k for k in rec.get("keys") or [] if k],
-                                 recorded=recorded, remote=base["remote"] or rec.get("remote") or "origin",
-                                 default_ref=ctx.ref)
+            intended = _ha_read(intended_name, host, root, prefix, folder, keyless)
+            got = _ha_read(resolve_branch, host, root, prefix, folder, keyless,
+                           [k for k in rec.get("keys") or [] if k], recorded=recorded,
+                           remote=base["remote"] or rec.get("remote") or "origin", default_ref=ctx.ref)
             name, how = got["name"], got["how"]
             out = dict(base, branch=name, intended=intended, how=how, substituted=got["substituted"], head=head)
             stay = name == head  # the branch settled is HEAD's: nothing moves, nothing is asked
             if not stay:
-                at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_cut_at(ctx, head)
-                _mode(ctx)  # read before the move, so a failure of it is the Gate failed row, nothing moved
+                at, stacked, orphan = (None, None, False) if how == "reuse" else _ha_read(_ha_cut_at, ctx, head)
+                _ha_read(_mode, ctx)  # read before the move, so a failure of it is the Gate failed row, nothing moved
                 move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": name}),
                         "call": lambda stamps: _ha_call(ctx, stamps), "timeout_ms": GATE_TIMEOUT_MS}
-                ask = others_open(host, ctx.top, session, started, list(ended), move)[0]
+                ask = _ha_read(others_open, host, ctx.top, session, started, list(ended), move)[0]
                 if ask is not None:
                     return _ha_out(ask=ask, **out)
             error = _ha_acted(ctx)  # the handoff's own outcome follows: mark it before the move
-    except Exception as e:  # a read that failed, a name outside the safe class, a failure after an ended protection
+    except _ActStopped as e:  # a read that failed, a name outside the safe class, a failure after an ended protection
         return refuse("gate-failed", [], lines.fill("hand.gate.failed", {"<reason>": lines.fill("hand.act.stopped", {
-            "<the first line of its error>": _ha_error(host, lines, e)})}))
+            "<the first line of its error>": _ha_error(host, lines, e.cause)})}))
     if stay:
         error = _ha_record(ctx, name, how) or error
         return _ha_finish(ctx, dict(out, acted=True, error=error), False, False)

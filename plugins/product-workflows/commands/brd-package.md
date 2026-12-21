@@ -2575,35 +2575,42 @@ still move*; and the repo→SHA table.
 **First make the declared-paths file**, by that `declare` call, before either answer is acted on: it
 serves the decline's record too (§4.3), and is kept until this run's `commit-artifacts` has run — the
 end's fallback can take it as `--declined-from` (`workflows-core:specs-git`) — then removed, with
-`command rm -f -- "<file>"`. **Then record the answer again with every declared path** —
-`handoff answer` (`Skill(skill: "workflows-core:specs-git", args: "handoff")`), the same option,
-without `--later`, one `--path=` for each path of `deliverable_paths` and `--paths-from=` that file —
-so that a decline's line and record, and the line the end prints for a handoff a stop overtakes,
-name the whole declared set. On the first choice, then execute `handoff-to-main` on that answer —
-the contract `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` states (§2), run by
+`command rm -f -- "<file>"`.
+
+**Where `declare` exits other than 0**, `handoff-to-main` does not run, since it would hand off the
+package without its bundle: print the first line of its stderr, then record the answer again with the
+other paths alone — `handoff answer` (`Skill(skill: "workflows-core:specs-git", args: "handoff")`), the
+same option, without `--later` — and, on the first choice, with this run's own fixed reason,
+`--not-run='the files of the bundle could not be listed, so the package was not handed off without
+them'`: that call prints §4.1's *Gate failed* line, reporting the phase as not handed off, as §2.8 there
+says, and closes the answer, so the end prints no *Stopped before the handoff ran* line for it (§4.3's
+*Where the script records the answer*). The next paragraph, which records the answer with every
+declared path and executes the handoff, does not run then.
+
+**Where `declare` exits 0, record the answer again with every declared path** — `handoff answer`,
+through the same skill, the same option, without `--later`, one `--path=` for each path of
+`deliverable_paths` and `--paths-from=` that file — so that a decline's line and record, and the line
+the end prints for a handoff a stop overtakes, name the whole declared set. On the first choice, then
+execute `handoff-to-main` on that answer — the contract `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` states (§2), run by
 `handoff act` through the `specs-git` skill — with those inputs. It reads the `remote` value Phase
 7's probe recorded, which §2.1 has the entry point carry rather than probe a second time. Where it
 returns the question before its move, present it: on *Still in progress* the run waits on that
 question's wait line and the handoff does not run, so the end prints §4.1's *Stopped before the
 handoff ran* line for it. Emit its §4.1 outcome line in the final report.
 
-**Where `declare` exits other than 0**, `handoff-to-main` does not run, since it would hand off the
-package without its bundle. On the first choice, record the answer again with the other paths alone
-and `--not-run='the files of the bundle could not be listed (<the first line of its stderr>), so the
-package was not handed off without them'`: that call prints §4.1's *Gate failed* line, reporting the
-phase as not handed off, as §2.8 there says, and closes the answer, so the end prints no *Stopped
-before the handoff ran* line for it (§4.3's *Where the script records the answer*). On the second or
-third, record it again with the other paths alone. **Where a `handoff answer` call exits 2** for want
-of a session id or of the run's record, §4.3 has the run take this phase's part by hand: on the first
-choice, `handoff-to-main` from that contract, on the carried answer and `remote`; on the second or
-third, the *Declined by the user* line printed by the run and the declared paths recorded with the
-`declined` call §4.3's *What each option means* names; and, after a `declare` failure, the first line
-of its stderr and the phase reported as not handed off.
+**Where a `handoff answer` call exits 2** on a line that begins `specs-git: not run (usage:`, the
+call was built wrong: correct it — where the line names a `--paths-from` file it could not read, write
+that file again — and make the call again. **Where it exits 2 for want of a session id or of the run's record**, §4.3
+has the run take this phase's part by hand: on the first choice, `handoff-to-main` from that contract,
+on the carried answer and `remote`; on the second or third, the *Declined by the user* line printed by
+the run and the declared paths recorded with the `declined` call §4.3's *What each option means*
+names; and, after a `declare` failure, the phase reported as not handed off.
 
 **On the second or third choice `handoff-to-main` does not run, and the final report still carries
 an outcome line**: §4.1's *Declined by the user* row, which the answer recorded again above prints —
 or the run prints itself, where that call exited 2 (above) — its `<artifacts>` the `deliverable_paths`
-set above and the bundle's files its `deliverable_paths_file` holds, as that row counts them, and its
+set above and the bundle's files its `deliverable_paths_file` holds — the `deliverable_paths` alone
+where `declare` failed — as that row counts them, and its
 `<next-phase-clause>` the **gated — stopping** one, which is what the array's parenthetical promised
 (`workflows-core:phase-handoff` §4.1, §4.3); that call records the declared paths for the run's
 terminal commit too, so the run makes no `declined` call of its own, save on that by-hand path. Both options

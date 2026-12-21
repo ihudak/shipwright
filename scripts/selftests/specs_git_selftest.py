@@ -21665,6 +21665,74 @@ def selftest(groups=None):
 
         case("hdec_not_run", dec_not_run)
 
+        # hdec_not_run_reopened, hdec_not_run_quoting, hdec_paths_unreadable_usage, hprep_not_offered_labelled (Task 6
+        # fix round 2, R-AE): an answer recorded again without --not-run reopens a closed one, so the end prints its
+        # Stopped before the handoff ran line again; a reason holding ', $(, a backtick and " pasted in B78's form is one
+        # shell word, printed as given, running nothing; answer's unreadable --paths-from file is a usage error; and
+        # prepare's Not offered line names a labelled handoff in its prefix
+        srow = re.search(r"^\| Stopped before the handoff ran \| `([^`]+)`", ph, re.M)
+        STOPPED_ROW = srow.group(1) if srow else "<no Stopped before the handoff ran row in PH>"
+
+        def dec_not_run_reopened():
+            r, env, s = hp_world("dec-reopen")
+            prep(env, s)
+            answer(env, s, 1, "--not-run=the files of the bundle could not be listed", paths=(P1,))
+            again = answer(env, s, 1, paths=(P1,))
+            e = consent(env) or {}
+            end = cli("--specs", r.path, "end", "--command", "/create-prd", "--started", s, env=env)
+            said = [x for x in end.get("print") or [] if x.startswith("Phase handoff")]
+            say("hdec_not_run_reopened: an answer 1 recorded again without --not-run after a close: the entry reopened "
+                "(acted and closed false), nothing printed, and the end prints the Stopped before the handoff ran line",
+                (answer_ok(again, 1, [], [], replaced=1) and e.get("acted") is False and e.get("closed") is False
+                 and said == [STOPPED_ROW.replace("<artifacts>", P1)], repr((again, e, end.get("print")))))
+
+        case("hdec_not_run_reopened", dec_not_run_reopened)
+
+        def dec_not_run_quoting():
+            r, env, s = hp_world("dec-quote")
+            prep(env, s)
+            reason = "a reason with 'quotes', $(touch pwned) and `touch pwned2` and \"more\""
+            line = " ".join(["python3", shlex.quote(SG_SCRIPT), "--specs", shlex.quote(r.path), "handoff", "answer",
+                             "--command", "/create-prd", "--started", s, "--option", "1", "--path=" + P1,
+                             "--not-run='" + reason.replace("'", "'\\''") + "'"])
+            words = shlex.split(line)
+            qdir = os.path.join(tmp, "hdec-quote-cwd")
+            os.makedirs(qdir)
+            got = shell("cd " + shlex.quote(qdir) + " && " + line, env)
+            ran = [x for x in ("pwned", "pwned2") if os.path.exists(os.path.join(qdir, x))
+                   or os.path.exists(os.path.join(r.path, x))]
+            say("hdec_not_run_quoting: a --not-run reason holding ', $(, a backtick and \", single-quoted with each ' "
+                "written '\\'': one shell word, the Gate failed line naming it as given, nothing run",
+                ("--not-run=" + reason in words and words[-1] == "--not-run=" + reason
+                 and got.get("print") == [GATE_FAILED.replace("<reason>", reason)] and not ran, repr((words[-1:], got))))
+
+        case("hdec_not_run_quoting", dec_not_run_quoting)
+
+        def dec_paths_unreadable():
+            r, env, s = hp_world("dec-unreadable")
+            prep(env, s)
+            got = answer(env, s, 2, "--paths-from=" + os.path.join(tmp, "hdec-no-such-list"), paths=(P1,))
+            say("hdec_paths_unreadable_usage: a --paths-from file answer cannot read: a usage error, its path not "
+                "echoed, nothing recorded -- the call made again, never a by-hand handoff beside the answer",
+                (one_not_run_line(got) and got["_err"].startswith(
+                    "specs-git: not run (usage: handoff answer: a --paths-from file cannot be read")
+                 and "hdec-no-such-list" not in got["_err"] and (consent(env) or {}).get("answer") is None
+                 and declined_of(env) == [], repr(got)))
+
+        case("hdec_paths_unreadable_usage", dec_paths_unreadable)
+
+        def not_offered_labelled():
+            r, env, s = hp_world("notoff-label", GITHUB)
+            reason = "every index this run wrote is already on main as written"
+            got = prep(env, s, "--not-offered=" + reason, "--label=the frame set", cls="advisory")
+            lead = LABELLED[0] + "the frame set" + LABELLED[1]
+            say("hprep_not_offered_labelled: --not-offered under a --label: PH §4.1's Not offered row, its prefix "
+                "naming the handoff",
+                (got.get("_rc") == 0 and got.get("print") == [lead + NOT_OFFERED.replace("<reason>", reason)[
+                    len("Phase handoff: "):]], repr(got)))
+
+        case("hprep_not_offered_labelled", not_offered_labelled)
+
     def scenarios_hact(tmp):
         """phase-handoff §2's handoff-to-main as `specs-git.py handoff act` runs its first half
         (specs_git_handoff.handoff_act, Task 3 of batch 2b): only on the answer 1 `handoff answer` recorded for the label;
@@ -22503,6 +22571,61 @@ exec '%s' "$@"
                  and recorded(env, OWN, "create", label="the PRD"), repr(got)))
 
         case("hact_labelled", act_labelled)
+
+        # hact_stopped_resolve_branch, hact_stopped_mode, hact_stopped_resolve_default, hact_stopped_head_branch (Task 6
+        # fix round 2, R-AC per site): each step act takes before its move, made to fail through the host the call is
+        # handed, ends on act's own Gate failed row naming the failure, acted, nothing moved -- act called in this
+        # process with that host, so a step that escapes act's handler shows as the exception it raised
+        hmod = _load_module("specs_git_handoff")
+
+        def sb_with(**over):
+            """session-branch.py's functions as the host hands them, <over> in place of the named ones."""
+            proxy = types.SimpleNamespace(**{k: getattr(sb, k) for k in dir(sb) if not k.startswith("__")})
+            for k, v in over.items():
+                setattr(proxy, k, v)
+            return proxy
+
+        def site(label, what, patch, setup=None, **fields):
+            r, env, s = ha_world("site-" + label[13:].replace("_", "-"), setup=setup, **fields)
+            before = standing(r)
+            host = _handoff_host()
+            patch(host)
+            try:
+                with in_env(env):
+                    got = hmod.handoff_act(host, r.path, "/create-prd", s, "prd", folder=D, declared=[DECL, NEW],
+                                           given={"path": [DECL, NEW], "message_file": MSG})
+            except Exception as e:  # a step that escaped act's handler
+                got = {"raised": "%s: %s" % (type(e).__name__, e)}
+            want = STOPPED.replace("<the first line of its error>", what)
+            say("%s: a failing step before the move: PH's Gate failed line naming %r, acted, nothing moved" % (
+                label, what),
+                (got.get("row") == "gate-failed" and got.get("print") == [want] and got.get("acted") is True
+                 and entry(env).get("acted") is True and standing(r) == before, repr(got)))
+
+        def raises(what):
+            def fail(*a, **k):
+                raise NotRun(what)
+            return fail
+
+        def failing_merge_base(*a, **k):
+            if len(a) > 1 and a[1] == "merge-base":
+                return subprocess.CompletedProcess(list(a), 128, b"", b"fatal: injected merge-base failure\n")
+            return sb.git(*a, **k)
+
+        def per_site():
+            site("hact_stopped_resolve_branch", "git merge-base: fatal: injected merge-base failure",
+                 lambda host: setattr(host, "sb", sb_with(git=failing_merge_base)),
+                 setup=lambda r: at_branch(r, OWN, {D + "/notes/own.md": "the run's own open work\n"}))
+            site("hact_stopped_mode", "session-branch mode: injected failure",
+                 lambda host: setattr(host, "sb", sb_with(mode=raises("session-branch mode: injected failure"))),
+                 mode=None)
+            site("hact_stopped_resolve_default", "resolve_default: injected failure",
+                 lambda host: setattr(host, "resolve_default", raises("resolve_default: injected failure")),
+                 default=None, default_ref=None)
+            site("hact_stopped_head_branch", "head_branch: injected failure",
+                 lambda host: setattr(host, "head_branch", raises("head_branch: injected failure")))
+
+        case("hact_stopped_per_site", per_site)
 
         # hact_needs_consent, hact_no_session_exit2, hact_no_started_usage, hact_no_record_exit2, hact_usage
         def session_rules():
