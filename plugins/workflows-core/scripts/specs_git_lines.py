@@ -519,6 +519,10 @@ PH_T = {
     # §3.6's degraded clause, printed where the preflight could not fetch (the record's offline) or on a read-only mount
     # with origin.
     "rom.degraded": "offline — ancestry checked against the last-fetched ref",
+    # §3.7's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or row C's question's,
+    # above its finding -- where its --started names no record of <command> in this session; never on row H, nor on the
+    # --repair and --repair-declined calls.
+    "rom.started-none": "Phase handoff: --started <stamp> names no record of <command> in this session, so require-on-main read none of what that record holds: the run key set and the branches this run's handoffs and its preflight stood on, so no branch here reads as this run's own (row B), and row C's repair, where it is offered, can switch off a branch this run amends; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; the paths whose row C repair it has made; and its session-branch mode, read from the checkout instead.",
     # §3.3's finding of each stopping row: what its stop names as found.
     "rom.finding.i": "HEAD is detached, or on a branch whose name no command may name, so <path> is not checked",
     "rom.finding.g": "<default-ref> does not exist here, so <path> cannot be checked against <default>",
@@ -710,6 +714,10 @@ PH_T = {
     "bc.choice.switch": "Switch to <branch> and continue there (Recommended)",
     "bc.choice.stop": "Stop — merge <branch>'s pull request, opening one where it has none, or close it and delete <branch>, first",
     "bc.offline": "Branch check: origin could not be fetched at this run's start, so <branch> may already be merged there — check its pull request before you switch to it.",
+    # §6.3's *A --started that names no record* (GATE-STARTED-NONE): opening the call's print -- or §6.2's question's,
+    # in the offline line's place -- where its --started names no record of <command> in this session; never where
+    # §6's gate fails, nor on the --switch call.
+    "bc.started-none": "Branch check: --started <stamp> names no record of <command> in this session, so this check read none of what that record holds: the run key set, so no branch of this run's name with a numeric suffix such as -2 reads as its own, and the branch its handoff would reuse is resolved by that name alone; the run's specs_git: blocked or misrooted flag, its Environment: line and its offline mark; and its session-branch mode, read from the checkout instead.",
     "bc.reuse.stop": "Branch check: stopped — <branch> holds open work under <root>, which this run's handoff would switch onto: merge its pull request, opening one from <branch> into <default> where it has none, or close it and delete <branch> from this clone and from origin, then re-run.",
     # §6.2's *Switch*, the --switch call: <the move> in ask.wait; its lines, and its stops' words after bc.stop's lead.
     "bc.switch.move": "the switch to <branch>",

@@ -2634,7 +2634,7 @@ def selftest(groups=None):
         ph_ids = ["rom.pass.amending", "rom.pass.amending-g1", "rom.untracked", "rom.degraded", "rom.choice.repair",
                   "rom.choice.repair.no-remote", "rom.choice.cancel", "rom.midrun", "rom.ignored", "rom.ignored.add",
                   "rom.ignored.commit", "rom.repair.move", "rom.repair.session-not-run", "rom.repair.moved",
-                  "rom.stop.not-done.moved"]
+                  "rom.stop.not-done.moved", "rom.started-none"]
         ph_ids += ["rom.finding." + f for f in ("i", "g", "g.unread", "bprime.no-base", "bprime.first", "bprime.last",
                                                 "cprime", "cdoubleprime", "cdoubleprime.diverged", "c", "c.misrooted",
                                                 "c.read-only", "c.refused", "c.pull", "d", "e", "e.unchecked")]
@@ -2646,7 +2646,7 @@ def selftest(groups=None):
             "stop", "finding", "finding.no-base", "deepen", "midrun.merge", "midrun.switch", "nobuild", "nobuild.switch", "nobuild.lift",
             "nobuild.misrooted", "nobuild.read-only", "nobuild.read-only.switch", "ignored", "choice.switch",
             "choice.stop", "offline", "reuse.stop", "switch.move", "already", "switch.ignored", "refused",
-            "switch.skipped", "session-not-run", "switched", "unread")]
+            "switch.skipped", "session-not-run", "switched", "unread", "started-none")]
         missing = [i for i in bc_ids if i not in ph_t]
         check(not missing, "l_bc_ids: every line branch-check prints is a PH_T template (missing %r)" % missing)
         # l_loc_ids, l_loc_pins: every line locate prints is a PH_T template pinned to addressing.md, not to
@@ -15837,16 +15837,37 @@ def selftest(groups=None):
         def b():
             plain = fill("rom.pass.amending", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
             widened = fill("rom.pass.amending-g1", {"<path>": PRD, "<branch>": SPEC, "<default>": "main"})
+            # rom_b_own_handoff, rom_b_other_label, rom_own_branch_retired (R3): the record's handoff_branches, which
+            # handoff act writes once on the branch it settled, names the run's own branch -- under any label -- and
+            # --own-branch, which named it before, is a usage error
+            def handed(branch, label=""):
+                return {"label": label, "branch": branch, "how": "create", "prefix": "spec", "at": "2026-01-02T03:04:05Z"}
+
             r, env = rworld("b-own")
-            s = own_seed(env, branch="main")
+            s = own_seed(env, branch="main", handoff_branches=[handed(SPEC)])
             run_branch(r, prd=EDITED)
-            got = rom(env, "--started", s, "--prefix", "spec", "--own-branch", SPEC)
+            got = rom(env, "--started", s, "--prefix", "spec")
             check(is_row(got, "B", False, "pass_amending") and got.get("print") == [plain] and got.get("branch") == SPEC,
-                  "rom_b_own_branch: HEAD on the branch --own-branch names, its key the run's: row B (%r)" % got)
-            bare = rom(env, "--started", s, "--prefix", "spec")
+                  "rom_b_own_handoff: the record's handoff_branches names HEAD's branch, its key the run's: row B, "
+                  "pass_amending, with no flag (%r)" % got)
+            s2 = own_seed(env, branch="main", handoff_branches=[handed("spec/ACME-1-01-other")])
+            bare = rom(env, "--started", s2, "--prefix", "spec")
             check(bare.get("row") == "C",
-                  "rom_b_own_branch: without --own-branch, and the record naming main, the branch is no one's: row C "
-                  "(%r)" % bare)
+                  "rom_b_own_handoff: handoff_branches naming another branch, and the record's branch main, HEAD's "
+                  "branch is no one's: row C (%r)" % bare)
+            s3 = own_seed(env, branch="main", handoff_branches=[handed("spec/ACME-1-01-other"),
+                                                                 handed(SPEC, "the review")])
+            other_label = rom(env, "--started", s3, "--prefix", "spec")
+            check(is_row(other_label, "B", False, "pass_amending") and other_label.get("print") == [plain],
+                  "rom_b_other_label: a handoff of this run under another label stood on HEAD's branch, the unlabelled "
+                  "one on another: still the run's own, row B (%r)" % other_label)
+            before = record(env, "/specify")
+            retired = rom(env, "--started", s3, "--prefix", "spec", "--own-branch", SPEC)
+            helped = cli("require-on-main", "--help").get("_stdout", "")
+            check(one_not_run_line(retired) and retired["_err"].startswith("specs-git: not run (usage: --own-branch ")
+                  and "--own-branch" not in helped and "--no-repair" in helped and record(env, "/specify") == before,
+                  "rom_own_branch_retired: --own-branch is a usage error naming it, the parser's help lists it no more, "
+                  "and nothing is written (%r)" % retired)
 
             r, env = rworld("b-b3")
             run_branch(r, prd=EDITED)
@@ -15864,9 +15885,10 @@ def selftest(groups=None):
                   and got.get("branch") == SPEC,
                   "rom_b_g1_widened: G1 ended the preflight on HEAD's unmerged branch, key-resolved, prefix the "
                   "caller's, the file dirty there: row B, its G1 line (%r)" % got)
-            named = rom(env, "--started", s, "--prefix", "spec", "--own-branch", SPEC)
+            s = own_seed(env, branch=SPEC, guard="G1", guard_paths=[PRD], handoff_branches=[handed(SPEC)])
+            named = rom(env, "--started", s, "--prefix", "spec")
             check(is_row(named, "B", False, "pass_amending") and named.get("print") == [plain],
-                  "rom_b_g1_widened: where --own-branch names the branch too, the plain line (%r)" % named)
+                  "rom_b_g1_widened: where handoff_branches names the branch too, the plain line (%r)" % named)
             other = rom(env, "--started", s, "--prefix", "design")
             cprime = fill("rom.finding.cprime", {"<path>": PRD, "<default>": "main", "<path list>": lines.Shown(PRD)})
             check(is_row(other, "C′", True, None) and other.get("files") == [PRD] and shows(other, cprime),
@@ -16255,6 +16277,41 @@ def selftest(groups=None):
                   "JSON's started and the by-hand path; another command's record is not (%r, %r)" % (other, got))
 
         case("rom_cli", cli_rules)
+
+        # rom_started_none_note (GATE-STARTED-NONE): a --started that names no record of the command in this session --
+        # a session id changed since the start, a record a later end dropped -- is no usage error, which would leave the
+        # run nothing to correct: the gate reads the checkout as a call with no record reads it, and rom.started-none
+        # opens its print -- or, where it returns row C's question, the question's print, so it is read before the
+        # answer -- the answer calls printing it no more; row H, whose gate reads nothing the record holds, prints none
+        def started_none():
+            gone = "2026-01-02T03:04:05Z"
+            note = fill("rom.started-none", {"<stamp>": gone, "<command>": "/specify"})
+            finding = fill("rom.finding.c", {"<path>": PRD, "<default-ref>": "origin/main"})
+            r, env = rworld("started-none")
+            run_branch(r, prd=EDITED)  # the run's own amended branch, which no record --started names can own
+            got = rom(env, "--started", gone, "--prefix", "spec")
+            ask = got.get("ask") or {}
+            check(is_row(got, "C", True, None) and got.get("print") == [] and ask.get("kind") == "repair"
+                  and ask.get("print") == [note, finding],
+                  "rom_started_none_note: a --started naming no record: no run key set, so HEAD's amended branch is no "
+                  "one's, row C, the line naming what the gate did not read opening its question's print, above its "
+                  "finding (%r)" % got)
+            declined = shell(((ask.get("on") or {}).get("2") or {}).get("run") or "false", env)
+            check(is_row(declined, "C", True, None) and declined.get("repair") == "declined" and shows(declined, finding)
+                  and note not in (declined.get("print") or []),
+                  "rom_started_none_note: the --repair-declined call the question's second option makes prints the line "
+                  "no more (%r)" % declined)
+            r, env = rworld("started-none-a")
+            got = rom(env, "--started", gone, "--prefix", "spec")
+            check(is_row(got, "A", False, "pass") and got.get("print") == [note],
+                  "rom_started_none_note: row A, passing: the line alone opens its print (%r)" % got)
+            h = os.path.join(tmp, "rom-started-none-h")
+            os.makedirs(h)
+            got = rom(dict(env, SPECS_PATH=h), "--started", gone, "--prefix", "spec")
+            check(is_row(got, "H", False, "unmanaged") and got.get("print") == [],
+                  "rom_started_none_note: row H, whose gate reads nothing the record holds, prints no line (%r)" % got)
+
+        case("rom_started_none_note", started_none)
 
     def scenarios_rom_stop(tmp):
         """phase-handoff §4.4's stops as `specs-git.py require-on-main` prints them (specs_git_handoff._stop): every
@@ -19222,6 +19279,42 @@ def selftest(groups=None):
 
         def switched_line(branch=OWN, root=D):
             return lines.fill(PT.get("bc.switched", "<no template>"), {"<branch>": branch, "<root>": root})
+
+        # bc_started_none_note (GATE-STARTED-NONE): a --started that names no record of the command in this session is
+        # no usage error: the check reads the checkout as a call with no record reads it -- no run key set, so the run's
+        # own name with rule 4's suffix is a branch it builds nothing on -- and bc.started-none opens its print, or its
+        # question's, so it is read before the answer, the --switch call the question's first option makes printing it no
+        # more; where §6's gate fails it passes silently, as ever
+        def started_none():
+            gone = "2026-01-02T03:04:05Z"
+            note = lines.fill(PT.get("bc.started-none", "no template bc.started-none"),
+                              {"<stamp>": gone, "<command>": "/specify"})
+            r, env, v, f = suffix_world("started-none")
+            opening, body, cmds = switch_form(v)
+            say("bc_started_none_note: a --started naming no record, HEAD the run's own name with rule 4's -2 suffix: no "
+                "run key set to resolve it against, a branch it builds nothing on, the line naming what the check did "
+                "not read opening its print",
+                bc_ok(bc(env, "--started", gone, "--prefix", "spec"), [stop(v, f, opening + body)], cmds, v, lead=[note]))
+            r, env = bworld("started-none-pass")
+            got = bc(env, "--started", gone, "--prefix", "spec")
+            say("bc_started_none_note: HEAD on main, nothing to stop on: the line alone", (passed(got, lead=[note]),
+                                                                                          repr(got)))
+            r, env = bworld("started-none-reuse")
+            branch_at(r, OWN, {D + "/notes/open.md": "open work\n"})
+            got = bc(env, "--started", gone, "--prefix", "spec")
+            ask = got.get("ask") or {}
+            moved = shell(on(got, "1"), env)
+            say("bc_started_none_note: §6.2's question: the line opens its print, and the --switch call its first option "
+                "makes switches and prints it no more",
+                (got.get("print") == [] and ask.get("kind") == "reuse" and ask.get("print") == [note]
+                 and passed(moved, lead=[switched_line()], switched=OWN), repr((got, moved))))
+            r, env = bworld("started-none-detached")
+            r.git("switch", "-q", "--detach")
+            got = bc(env, "--started", gone, "--prefix", "spec")
+            say("bc_started_none_note: a detached HEAD fails §6's gate: it passes silently, with no line",
+                (passed(got), repr(got)))
+
+        case("bc_started_none_note", started_none)
 
         # bc_switch, bc_switch_remote_only: the question's first option, its --switch call run as given
         def switch():
@@ -28404,8 +28497,10 @@ exit 3
         gsec = {s.split("\n", 1)[0]: s for s in skill.split("\n## ")}.get("Gates", "")
         for label, text, want in (
                 ("no locate subsection", skill.replace("\n### `locate`", "\n### `locator`"), "no ### `locate` subsection"),
-                ("an option dropped", skill.replace(gsec, gsec.replace("- `--own-branch <branch>`", "- `<branch>`")),
-                 "require-on-main names no --own-branch"),
+                ("an option dropped", skill.replace(gsec, gsec.replace("- `--no-repair`", "- `no-repair`")),
+                 "require-on-main names no --no-repair"),
+                ("a retired option", skill.replace(gsec, gsec.replace("- `--no-repair`", "- `--own-branch <branch>`")),
+                 "require-on-main passes --own-branch, which its parser lacks"),
                 ("a bullet the parser lacks", skill.replace(gsec, gsec.replace("- `--key <K>`", "- `--key <K>`, `--folder='<f>'`")),
                  "locate passes --folder"),
                 ("no option at all", skill.replace(gsec, gsec + "\n`--no-such-gate-option`\n"), "--no-such-gate-option, in Gates"),
@@ -28532,6 +28627,38 @@ exit 3
             got = pre_start_problems(skill.replace(old_, new_))
             check(skill.count(old_) == 1 and any(want in p for p in got),
                   "k_gate_pre_start: a pre-start call off its rule fails (%s: %r)" % (label, got))
+
+        # k_started_null (Task 1D's re-review, the controller's item 4): a start JSON whose started is null -- a start
+        # that could not save the run's record -- holds no stamp: *The call*'s --started bullet says so, sends the end and
+        # the gates by hand and makes no declined call, which with no --started would write into <command>.json, another
+        # run's record perhaps; and *Where the script cannot start* still sends that run's end and gates by hand, so the
+        # two agree
+        NULL_STARTED = "Where your last `start` JSON holds `started` null"
+        NULL_NO_CALL = "make no end, `declined`, `require-on-main` or `branch-check` call"
+        NULL_FALLBACK = "Where a `start` JSON has `error` set and `started` null"
+
+        def null_problems(text):
+            sections = {s.split("\n", 1)[0]: s for s in text.split("\n## ")}
+            bullet = next((l for l in sections.get("The call", "").splitlines() if l.startswith("- `--started <stamp>`")), "")
+            problems = ["*The call*'s --started bullet lacks %r" % s for s in (NULL_STARTED, NULL_NO_CALL)
+                        if s not in bullet]
+            cannot = sections.get("Where the script cannot start", "")
+            k = cannot.find(NULL_FALLBACK)
+            if k < 0 or HAND_FALLBACK not in cannot[k:]:
+                problems.append("*Where the script cannot start* does not send a null started's end and gates by hand")
+            return problems
+
+        got = null_problems(skill)
+        check(got == [], "k_started_null: a null started is no stamp: The call sends the end and gates by hand, with no "
+                         "declined call, as *Where the script cannot start* does (%r)" % got)
+        for label, old_, new_, want in (
+                ("no sentence", NULL_STARTED, "Where your last `start` JSON holds a stamp", "lacks 'Where your last"),
+                ("a call made", NULL_NO_CALL, "make your end, `declined`, `require-on-main` and `branch-check` calls",
+                 "lacks 'make no end"),
+                ("the fallback", NULL_FALLBACK, "Where a `start` JSON has `error` set", "does not send a null started")):
+            got = null_problems(skill.replace(old_, new_))
+            check(skill.count(old_) == 1 and any(want in p for p in got),
+                  "k_started_null: a null started off its rule fails (%s: %r)" % (label, got))
 
         # k_gate_nonstop_print (R-AP, R-AQ, NB5): at a site that reads a stopping row without stopping, a stop the run
         # goes on past prints none of its own lines -- require-on-main's frame, which says the run stopped before

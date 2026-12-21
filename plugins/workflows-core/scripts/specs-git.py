@@ -27,7 +27,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                [--resume] [--started <stamp>]
                [--superseded] [--profile full|no-resume|refusal|none]
   specs-git.py --specs "<value>" require-on-main --command /<name> [--started <stamp>] --path=<p> [--prefix <pfx>]...
-               [--own-branch <b>] [--no-repair | --repair | --repair-declined] [--misrooted-stdin] [--ended <stamp>]...
+               [--no-repair | --repair | --repair-declined] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" branch-check --command /<name> [--started <stamp>] --folder=<f>... [--prefix <pfx>]
                [--reuse-later] [--misrooted-stdin] [--ended <stamp>]... [--switch <branch>, with --prefix]
   specs-git.py --specs <root> ignored [--path=<p>]... [--paths-from <file>]...
@@ -89,12 +89,14 @@ in process: start wraps each move of the checkout in lift and put-back and ends 
 commits on the session branch and pushes it, and neither hands out a replay. A start's --ended stamps answer its
 question: a first start's, asked before it saves anything, and a --rerun's, asked before each move of the checkout it
 makes where another run of the session is open on HEAD's branch (specs-repo-git §3.5). require-on-main is
-phase-handoff §3's gate on one gated path, read for the run whose record --started names (specs_git_handoff.py): the
+phase-handoff §3's gate on one gated path, read for the run whose record --started names (specs_git_handoff.py) --
+where it names none, as with no record, a line opening its print saying so (§3.7): the
 row of §3.3 that holds, with what it prints and, on row C, the repair's question, which it asks no one; its
 --repair call, the question's first option, makes row C's repair -- asking first where another run of the session is
 open on HEAD's branch -- and returns the re-test, and its --repair-declined call, the second, row C's stop.
 branch-check is phase-handoff §6's check of the branch the run stands on, read for the run whose record --started
-names (specs_git_handoff.py): §6.2's reuse question, which it asks no one, else §6.1's stop for each root its
+names (specs_git_handoff.py) -- where it names none, as with no record, a line opening its print saying so (§6.3):
+§6.2's reuse question, which it asks no one, else §6.1's stop for each root its
 --folder= values lie under where HEAD's plugin branch is behind the default branch there; its --switch call, the
 question's first option, switches to the branch the question named -- asking first where another run of the session
 is open on HEAD's branch -- and returns §6.1's read of it. ignored is
@@ -6335,14 +6337,16 @@ def _run_capped(seconds, argv, env):
 
 def require_on_main_cli(a):
     """The require-on-main subcommand (phase-handoff §3): its flags checked, then specs_git_handoff.require_on_main,
-    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath). Before anything is read, each
-    is a usage error: a --command outside /<name>; a --path= not given once, empty, absolute, or leaving SPECS_PATH;
-    a --prefix outside specs-repo-git §2.2's eleven; an --own-branch outside §3.2's safe class; a --started or --ended
-    that is no started stamp; a call with no --started where the session holds a record of --command, so a run that
-    lost its stamp never reads its own record as no one's; two of --no-repair, --repair and --repair-declined; and a
-    --repair call for a path the run's record holds in gate_repaired, whose repair the run has made (phase-handoff
-    §3.3's *Row C's repair*, once per gated path) -- another path's is no usage error. With no session id it does not
-    run (exit 2): row B and the open-run test need the run's record, so the run follows the reference by hand.
+    whose JSON it returns, the --path= value handed on normalised (posixpath.normpath). Before anything is read, each is
+    a usage error: a --command outside /<name>; a --path= not given once, empty, absolute, or leaving SPECS_PATH; a
+    --prefix outside specs-repo-git §2.2's eleven; --own-branch, which is retired, row B reading the branches the run's
+    handoffs stood on from its record (phase-handoff §3.3); a --started or --ended that is no started stamp; a call with
+    no --started where the session holds a record of --command, so a run that lost its stamp never reads its own record
+    as no one's; two of --no-repair, --repair and --repair-declined; and a --repair call for a path the run's record
+    holds in gate_repaired, whose repair the run has made (phase-handoff §3.3's *Row C's repair*, once per gated path)
+    -- another path's is no usage error. With no session id it does not run (exit 2): row B and the open-run test need
+    the run's record, so the run follows the reference by hand. A --started that names no record is no usage error: the
+    gate runs as with none, and its line says so (phase-handoff §3.7's *A --started that names no record*).
     --misrooted-stdin: the notice that set misrooted outside the script, read from stdin and redacted whole, as end
     reads it."""
     state = _load_module("specs_git_state")
@@ -6354,8 +6358,9 @@ def require_on_main_cli(a):
     for prefix in a.prefix:
         if prefix not in PREFIXES:
             raise NotRun("usage: --prefix takes one of %s" % ", ".join(PREFIXES))
-    if a.own_branch is not None and not branch_key(a.own_branch, [])["plugin_branch"]:
-        raise NotRun("usage: --own-branch takes a plugin branch inside specs-repo-git §3.2's safe class")
+    if a.own_branch is not None:
+        raise NotRun("usage: --own-branch is retired: row B reads the branches this run's handoffs stood on from its "
+                     "record (workflows-core:phase-handoff §3.3), so make the call again without it")
     for stamp in ([a.started] if a.started is not None else []) + a.ended:
         if not state.STARTED_RE.fullmatch(stamp):
             raise NotRun("usage: --started and --ended take a started stamp start returned, got %s" % stamp)
@@ -6378,7 +6383,7 @@ def require_on_main_cli(a):
         notice = [line for line in redact_text(sys.stdin.buffer.read().decode("utf-8", "replace")).splitlines()
                   if line.strip()]  # redacted whole, so a credential a line break splits is stripped
     return _load_module("specs_git_handoff").require_on_main(
-        _handoff_host(), a.specs, a.command, norm, a.prefix, a.started, a.own_branch, a.no_repair, notice, a.ended,
+        _handoff_host(), a.specs, a.command, norm, a.prefix, a.started, a.no_repair, notice, a.ended,
         "repair" if a.repair else "declined" if a.repair_declined else None)
 
 
@@ -6389,8 +6394,9 @@ def branch_check_cli(a):
     --started or --ended that is no started stamp; --switch without --prefix, beside --reuse-later, or naming no plugin
     branch of --prefix inside §3.2's safe class; and a call with no --started where the session holds a record of
     --command. With no session id it does not run (exit 2): the open-run test needs the run's record, so the run
-    follows the reference by hand. --misrooted-stdin: the notice that set misrooted outside the script, read from stdin
-    and redacted whole, as end reads it."""
+    follows the reference by hand. A --started that names no record is no usage error: the check runs as with none,
+    and its line says so (phase-handoff §6.3's *A --started that names no record*). --misrooted-stdin: the notice that
+    set misrooted outside the script, read from stdin and redacted whole, as end reads it."""
     state = _load_module("specs_git_state")
     if not state.COMMAND_RE.fullmatch(a.command):
         raise NotRun("usage: --command is /<name>, got %s" % a.command)
@@ -6735,7 +6741,7 @@ def main():
     p.add_argument("--started")
     p.add_argument("--path", action="append", default=[])
     p.add_argument("--prefix", action="append", default=[])
-    p.add_argument("--own-branch")
+    p.add_argument("--own-branch", help=argparse.SUPPRESS)  # retired (R3): a usage error, require_on_main_cli
     p.add_argument("--no-repair", action="store_true")
     p.add_argument("--repair", action="store_true")
     p.add_argument("--repair-declined", action="store_true")

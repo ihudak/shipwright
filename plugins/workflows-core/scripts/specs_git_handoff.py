@@ -244,19 +244,21 @@ def _default_bytes(host, root, ref, path):
         host, root, "rev-parse", "--verify", "--quiet", _obj(ref, path))
 
 
-def _owned(host, root, head, rec, prefixes, own_branch, ref):
+def _owned(host, root, head, rec, prefixes, ref):
     """§3.3 row B's test of HEAD's branch <head>: its prefix one of <prefixes>, branch-key resolving it to a key of the
     record's run key set or its commit key, branch-merged not reading it merged -- where it cannot answer, unmerged,
-    as specs-repo-git §3.3 reads it -- and one of three ways the run's own: --own-branch names it (own); the record's
-    guard null and its branch <head>, the state B3 kept it in (b3); its guard G1 and its branch <head>, G1 having
-    ended the preflight there (g1, [M1]). That way, or None."""
+    as specs-repo-git §3.3 reads it -- and one of three ways the run's own: an entry of the record's handoff_branches,
+    under any label, names it, a handoff of this run having stood on it (handoff, handoff_act's _ha_record); the
+    record's guard null and its branch <head>, the state B3 kept it in (b3); its guard G1 and its branch <head>, G1
+    having ended the preflight there (g1, [M1]). That way, or None: none where no record stands, which holds no key."""
     if head is None or host.branch_key(head, [])["prefix"] not in prefixes:
         return None
     rec = rec or {}
     keys = [k for k in (rec.get("keys") or []) if k] + ([rec["commit_key"]] if rec.get("commit_key") else [])
     if not host.branch_key(head, keys)["key"]:
         return None
-    way = ("own" if own_branch == head else "b3" if rec.get("guard") is None and rec.get("branch") == head
+    handoffs = [e.get("branch") for e in rec.get("handoff_branches") or [] if isinstance(e, dict)]
+    way = ("handoff" if head in handoffs else "b3" if rec.get("guard") is None and rec.get("branch") == head
            else "g1" if rec.get("guard") == "G1" and rec.get("branch") == head else None)
     if way is None:
         return None
@@ -344,50 +346,72 @@ def _carrier(host, root, path, partial=False):
     return min(names, key=lambda name: (name not in remote, name)) if names else None
 
 
-def _call(host, root, command, path, prefixes, started, own_branch, ended, flag):
+def _call(host, root, command, path, prefixes, started, ended, flag):
     """The require-on-main call that answers row C's question, <flag> --repair or --repair-declined: the asking call's
-    --specs, --command, --started, --path=, every --prefix and --own-branch, and its --ended stamps, every value
-    quoted, as the skill runs it."""
+    --specs, --command, --started, --path= and every --prefix, and its --ended stamps, every value quoted, as the skill
+    runs it."""
     parts = ["--specs", root, "require-on-main", "--command", command]
     parts += ["--started", started] if started else []
     parts += ["--path=" + path]
     for p in prefixes:
         parts += ["--prefix", p]
-    parts += ["--own-branch", own_branch] if own_branch else []
     for s in ended:
         parts += ["--ended", s]
     return " ".join(["python3", shlex.quote(host.script)] + [shlex.quote(p) for p in parts + [flag]])
 
 
+def _unrecorded(host, command, started):
+    """Whether <started>, a gate call's --started, names no record of <command> in this session (state.find): False
+    where the call gave none, or no session id is set (GATE-STARTED-NONE)."""
+    if not started:
+        return False
+    try:
+        return host.state.find(host.state.session_id(), command, started)[1] is None
+    except host.state.NoSession:
+        return False
 
 
-def require_on_main(host, root, command, path, prefixes, started, own_branch=None, no_repair=False,
-                    misrooted_notice=None, ended=(), repair=None):
+def _note_unrecorded(out, line):
+    """phase-handoff §3.7's and §6.3's *A --started that names no record*: <line> opening the call's print -- or, where
+    it returns a question, that question's print, so it is read before the answer. <out>, changed."""
+    if out.get("ask"):
+        out["ask"]["print"] = [line] + list(out["ask"].get("print") or [])
+    else:
+        out["print"] = [line] + list(out.get("print") or [])
+    return out
+
+
+def require_on_main(host, root, command, path, prefixes, started, no_repair=False, misrooted_notice=None, ended=(),
+                    repair=None):
     """phase-handoff §3's require-on-main for the run of this session and <command>, on the specs tree at <root>
     (SPECS_PATH as set, "" meaning unset) and its gated <path>, relative to it: §3.3's rows in their order, the first
-    that holds deciding, every read made with GIT_NO_LAZY_FETCH=1 (§3.6) and nothing written, save by the --repair
-    call (_repair), whose moves run as the call found that variable (_as_called). The run's record is the
-    one <started> names (state.find), none without it. Returns {row, stopped, on_main, branch, pr, degraded, files,
-    finding, remedy, rerun, print, ask, repair}: on_main only on the four rows that do not stop (§3.7); branch the
-    carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin exists and
-    the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop names;
-    finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the notice
-    row I re-emits under it, the degraded clause last; remedy every command the frame's Fix: names, in its order --
-    none under another run of the session open on HEAD's branch, whose Fix: is the mid-run form, and first, where a
+    that holds deciding, every read made with GIT_NO_LAZY_FETCH=1 (§3.6) and nothing written, save by the --repair call
+    (_repair), whose moves run as the call found that variable (_as_called). The run's record is the one <started> names
+    (state.find), none without it -- and none where <started> names none, the call then reading as one with no record
+    does, rom.started-none opening its print, or row C's question's, on every row but H and on no --repair or
+    --repair-declined call (§3.7's *A --started that names no record*). Returns {row, stopped, on_main, branch, pr,
+    degraded, files, finding, remedy, rerun, print, ask, repair}: on_main only on the four rows that do not stop (§3.7);
+    branch the carrying plugin branch on D and E, HEAD's on B and B′; pr row D's; degraded §3.6's clause where origin
+    exists and the preflight could not fetch (the record's offline) or the mount is read-only; files the paths the stop
+    names; finding the stop's, pinned (PH_T); print the lines to print -- on a stopping row §4.4's frame (_stop), the
+    notice row I re-emits under it, the degraded clause last; remedy every command the frame's Fix: names, in its order
+    -- none under another run of the session open on HEAD's branch, whose Fix: is the mid-run form, and first, where a
     switch, a merge or a pull it names would meet a copy of the path an ignore rule hides, that copy's commit -- and
     rerun its re-run clause, apart (§4.4); ask row C's question, kind repair, §3.3's array by remote, its on-calls
-    --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, under misrooted
-    from any source (_misrooted), or for a path the run's record holds in gate_repaired -- whose call prints nothing
-    yet; repair null. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the
-    gate read as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
+    --repair and --repair-declined -- none under --no-repair (<no_repair>), on a read-only mount, under misrooted from
+    any source (_misrooted), or for a path the run's record holds in gate_repaired -- whose call prints nothing yet;
+    repair null. <repair> "repair" is the --repair call (_repair), "declined" the --repair-declined call: the gate read
+    as --no-repair reads it, its return carrying repair "declined" (§3.3's *Row C's repair*, §3.7)."""
     lazy = os.environ.get("GIT_NO_LAZY_FETCH")
     with _no_lazy_fetch():
         out = _require_on_main(types.SimpleNamespace(
             host=host, sb=host.sb, lines=host.lines, root=root, command=command, path=path, prefixes=list(prefixes),
-            started=started, own_branch=own_branch, no_repair=no_repair or repair == "declined",
+            started=started, no_repair=no_repair or repair == "declined",
             notice=misrooted_notice, ended=list(ended), repair=repair, lazy=lazy, switched=False, notes=[]))
     if repair == "declined":
         out["repair"] = "declined"
+    if repair is None and out["row"] != "H" and _unrecorded(host, command, started):
+        _note_unrecorded(out, host.lines.fill("rom.started-none", {"<stamp>": started, "<command>": command}))
     return out
 
 
@@ -475,7 +499,7 @@ def _on_ref(ctx):
                                             "<SPECS_PATH>": root,
                                             lines.placeholder("rom.untracked", "<remove it"): form})
         return done("A", on_main="pass", shown=[line])
-    way = _owned(host, root, ctx.head, rec, ctx.prefixes, ctx.own_branch, ref)
+    way = _owned(host, root, ctx.head, rec, ctx.prefixes, ref)
     if way is not None:  # B′, then B
         mb = sb.git(root, "merge-base", "HEAD", ref, check=False)
         if mb.returncode not in (0, 1):
@@ -521,8 +545,7 @@ def _on_ref(ctx):
     choice = "rom.choice.repair" if ctx.remote == "origin" else "rom.choice.repair.no-remote"
     ask = {"kind": "repair", "print": [finding],
            "choices": [lines.fill(lines.PH_T[choice], {"<default>": ctx.default}), lines.PH_T["rom.choice.cancel"]],
-           "on": {str(k): {"run": _call(host, root, ctx.command, path, ctx.prefixes, ctx.started, ctx.own_branch,
-                                        ctx.ended, flag_),
+           "on": {str(k): {"run": _call(host, root, ctx.command, path, ctx.prefixes, ctx.started, ctx.ended, flag_),
                            "timeout_ms": GATE_TIMEOUT_MS}
                   for k, flag_ in ((1, "--repair"), (2, "--repair-declined"))}}
     return done("C", finding, [path], shown=[], ask=ask)
@@ -584,8 +607,8 @@ def _repair(ctx):
     _mode(ctx)
     finding = lines.fill("rom.finding.c", ctx.values)
     move = {"command": ctx.command, "the move": lines.PH_T["rom.repair.move"],
-            "call": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started,
-                                         ctx.own_branch, stamps, "--repair"),
+            "call": lambda stamps: _call(host, ctx.root, ctx.command, ctx.path, ctx.prefixes, ctx.started, stamps,
+                                         "--repair"),
             "timeout_ms": GATE_TIMEOUT_MS}
     # D15's copy stops the repair before any move, so a call carrying no answer asks nothing where one stands; an
     # answer call (--ended) honours its answer first, the protection it named ended before that stop
@@ -625,8 +648,8 @@ def _again(ctx, repair):
     """§3.3's rows read once more, as a call with --no-repair reads them -- row C stopping with no second offer -- on a
     context of its own that keeps ctx's inputs and whether the repair switched HEAD: the --repair call's re-test, and
     its return where it makes no repair. Its JSON, repair <repair> -- "made" becoming "failed" where the row stops."""
-    keep = ("host", "sb", "lines", "root", "command", "path", "prefixes", "started", "own_branch", "notice", "ended",
-            "lazy", "switched", "notes")
+    keep = ("host", "sb", "lines", "root", "command", "path", "prefixes", "started", "notice", "ended", "lazy",
+            "switched", "notes")
     out = _require_on_main(types.SimpleNamespace(no_repair=True, repair=None,
                                                  **{k: getattr(ctx, k) for k in keep}))
     out["repair"] = "failed" if repair == "made" and out["stopped"] else repair
@@ -1589,15 +1612,19 @@ def branch_check(host, root, command, folders, started, prefix=None, reuse_later
     the re-run clause, one line per root; state the finding of each stop §6.1 made, alone, with no remedy and no re-run
     clause, one line per root that stops, or None where §6.1 made none; remedy every command the stops name, in order;
     rerun that clause where a stop is made; print bc.stop's line for each; ask §6.2's question, kind reuse, which
-    prints nothing yet. <ended>, the call's --ended stamps, goes on into the question's --switch call."""
+    prints nothing yet. <ended>, the call's --ended stamps, goes on into the question's --switch call. Where <started>
+    names no record of <command> in this session, the check reads as a call with no record does, and, past §6's gate,
+    bc.started-none opens its print, or its question's (§6.3's *A --started that names no record*); the --switch call
+    (branch_switch) prints no such line."""
     with _no_lazy_fetch():
         ctx = _bc_ctx(host, root, command, folders, started, prefix, reuse_later, misrooted_notice, ended)
         if ctx is None:
             return _bc_out()
         ask = _bc_reuse(ctx)
-        if ask is not None:
-            return _bc_out(ask=ask)
-        return _bc_result(ctx, _bc_behind(ctx))
+        out = _bc_out(ask=ask) if ask is not None else _bc_result(ctx, _bc_behind(ctx))
+        if started and ctx.rec is None:  # GATE-STARTED-NONE: read as with no record, and said
+            _note_unrecorded(out, ctx.lines.fill("bc.started-none", {"<stamp>": started, "<command>": command}))
+        return out
 
 
 def branch_switch(host, root, command, folders, started, prefix, branch, misrooted_notice=None, ended=()):
