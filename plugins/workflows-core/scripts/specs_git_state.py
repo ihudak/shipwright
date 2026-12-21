@@ -225,17 +225,19 @@ def _read(target):
 def save(session, command, rec, at=None):
     """<rec> written as the record of <session> and <command> -- at <at>, the record file to write in place of
     <command>.json, where given -- its updated stamp set to now; then each file it left behind removed
-    (_remove_left_behind). Where <at> already holds a record -- another run's among them -- each file that record
-    left behind is removed first, as its own removal would: once it is overwritten, nothing lists their stamps, and they
-    would be listed, restored and named again. Whose record it is goes untested, since a started stamp tells two runs
-    apart only to the second: for one of this run's records the files are the ones <rec> lists too."""
+    (_remove_left_behind). Where <at> already holds a record -- another run's among them -- it is read before the
+    write, and each file it left behind is removed once <rec> is written, as its own removal would: once it is
+    overwritten, nothing lists their stamps, and they would be listed, restored and named again. Nothing is removed
+    before the write, so a save the disk refuses removes nothing. Whose record it is goes untested, since a started
+    stamp tells two runs apart only to the second: for one of this run's records the files are the ones <rec> lists
+    too."""
     _check_keys(rec)
     rec["updated"] = _now()
     target = at or path(session, command)
     there = _read(target)
+    _write(target, rec)
     if there is not None:
         _remove_left_behind(session, command, there, target)
-    _write(target, rec)
     _remove_left_behind(session, command, rec, target)
 
 
