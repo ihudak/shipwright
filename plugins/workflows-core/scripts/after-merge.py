@@ -18,13 +18,18 @@ its path included, its pr and url those of the pull request found, and:
   state         merged (into the default branch), merged-elsewhere, open, closed, or none: nothing shows it merged
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's. git answers merged or none alone
+  host_answer   answered; or why the hosting service's word is missing: no-answer (no gh, a failed call, or an origin
+                on no hosting service), capped (a call for this repository reached its time cap, after which it is
+                not asked again), malformed (not what was asked for) or unsafe-base (it did answer, but the pull
+                request's base is a branch name no command may hold)
   head          the head commit the hosting service merged; null in any other case
   merged_into   the branch it merged into, or null
   default, default_ref   the checkout's default branch, and the ref that stands for it
   above         true for the record of a folder above --key's
   offline       true where the fetch failed, so git's side is as old as the refs held
 --key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
-record that cannot be read, or whose checkout is not here. --specs names the specs repository: session_pr is its
+record that cannot be read, whose checkout is not here, or whose checkout does not say which its default branch is.
+A fork's pull request is never taken for the branch's own. --specs names the specs repository: session_pr is its
 session branch's open pull request where session-branch mode is on.
 
 --fallback reads no record. Its items, each with a null path, are the merged branches of three known sets:
@@ -33,6 +38,8 @@ session branch's open pull request where session-branch mode is on.
           --specs names for it
   docs, architecture   the branch checked out in $DOCS_PATH (default /workspace/docs), in --cwd where it holds a docs
           profile, and in $ARCHITECTURE_REPO_PATH, save the default branch
+A branch whose tip is on the default branch is skipped where git alone answered: a merge leaves it so, and so does a
+branch with no commit of its own.
 Nothing proves Shipwright made one, so the caller asks before it acts on them. base, session and at are null, and so
 is command save in the code set.
 
@@ -119,7 +126,7 @@ def cmd_record(args):
 
 GH_CAP = 30  # seconds
 AT_ONCE = 8  # repositories checked at the same time
-PR_FIELDS = "number,state,url,headRefOid,baseRefName"
+PR_FIELDS = "number,state,url,headRefOid,baseRefName,isCrossRepository"
 _OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
 _BLOCK = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 (/implement|/fix)\b")  # implementation-format §1
@@ -127,9 +134,10 @@ DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
 
 
 def _valid_pr(sg, got, host):
-    """Whether <got> is one pull request on <host> as gh was asked for it."""
+    """Whether <got> is one pull request on <host> as gh was asked for it. Its base is any text."""
     if not (isinstance(got, dict) and type(got.get("number")) is int and got["number"] > 0
-            and got.get("state") in ("OPEN", "CLOSED", "MERGED") and sg.safe_branch(got.get("baseRefName"))
+            and got.get("state") in ("OPEN", "CLOSED", "MERGED") and isinstance(got.get("baseRefName"), str)
+            and type(got.get("isCrossRepository")) is bool
             and isinstance(got.get("headRefOid"), str) and _OID.match(got["headRefOid"])
             and isinstance(got.get("url"), str)):
         return False
@@ -138,55 +146,75 @@ def _valid_pr(sg, got, host):
 
 
 def _pull_request(sg, origin, branch, number=None):
-    """(True, the pull request <number>, or else of <branch>: an open one first, else the highest number; None where
-    there is none), or (False, None) where gh cannot answer: a local origin, no gh, a call that failed or reached its
-    cap, or an answer that is not what was asked for."""
+    """("answered", the pull request <number>, or else of <branch>: an open one first, else the highest number; None
+    where there is none, a fork's being none), or (why the hosting service's word is missing, None): the host_answer
+    values the module's docstring lists."""
     if not origin["owner_repo"] or not origin["host"]:
-        return False, None
+        return "no-answer", None
     argv = ["gh", "pr"] + (["view", str(number)] if number else ["list"]) + ["-R", origin["owner_repo"]]
-    argv += [] if number else ["--head", branch, "--state", "all"]
+    argv += [] if number else ["--head", branch, "--state", "all", "--limit", "100"]  # forks' count toward the limit
     # owner_repo leaves github.com out, so a GH_HOST of the user's would send the question to another host.
     r = sg._run_capped(GH_CAP, argv + ["--json", PR_FIELDS], {"GH_PROMPT_DISABLED": "1", "GH_HOST": origin["host"]})
     if r.returncode != 0:
-        return False, None
+        return "capped" if r.returncode == 124 else "no-answer", None
     try:
         got = json.loads(r.stdout.decode("utf-8"))
     except (ValueError, RecursionError):
-        return False, None
+        return "malformed", None
     found = [got] if number else got
     if not isinstance(found, list) or not all(_valid_pr(sg, p, origin["host"]) for p in found) \
             or (number and got["number"] != number):
-        return False, None
-    return True, max(found, key=lambda p: (p["state"] == "OPEN", p["number"]), default=None)
+        return "malformed", None
+    pr = max((p for p in found if not p["isCrossRepository"]), key=lambda p: (p["state"] == "OPEN", p["number"]),
+             default=None)
+    if pr and not sg.safe_branch(pr["baseRefName"]):
+        return "unsafe-base", None
+    return "answered", pr
 
 
-def _git_shows_merged(sg, root, branch, default_ref):
-    """Whether the family's git tests show <branch> merged: the local branch, or else origin's."""
+def _git_test(sg, root, branch, default_ref):
+    """The number of the family's git test that shows <branch> merged, the local branch or else origin's; None where
+    none does."""
     ref = next((r for r in ("refs/heads/" + branch, "refs/remotes/origin/" + branch) if sg.sb.rev(root, r)), None)
     try:
-        return ref is not None and default_ref is not None and sg.branch_merged(root, ref, default_ref)["merged"]
+        return sg.branch_merged(root, ref, default_ref)["test"] if ref else None
     except sg.NotRun:  # no common history, or no default ref here: nothing is shown
-        return False
+        return None
 
 
-def _item(sg, rec, origin, offline):
-    """<rec> as an item of check's; ValueError where its branch is one nothing may clean up."""
-    root, branch = rec["repo_path"], rec["branch"]
+def _default(sg, root):
+    """specs-git.py's resolve_default, without a fetch; None where it only guessed the branch HEAD stands on, which
+    here can be the very branch asked about, or one it was stacked on."""
     at = sg.resolve_default(root, False)
+    return at if at["default"] and at["default"] in ("main", "master", sg._origin_head(root)) else None
+
+
+def _item(sg, rec, origin, offline, ask):
+    """<rec> as an item of check's; ValueError where there is none. Where <ask> is false an earlier call for the
+    repository reached its cap, and gh is not called."""
+    root, branch = rec["repo_path"], rec["branch"]
+    at = _default(sg, root)
+    if at is None:
+        raise ValueError("its default branch cannot be told; run git remote set-head origin -a there")
     if branch == at["default"]:
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
         raise ValueError("it is a session branch, which stays")
-    answered, pr = _pull_request(sg, origin, branch, rec["pr"])
-    item = dict(rec, state="none", evidence="host" if answered else "git", head=None, merged_into=None,
-                default=at["default"], default_ref=at["default_ref"], above=False, offline=offline)
+    said, pr = _pull_request(sg, origin, branch, rec["pr"]) if ask else ("capped", None)
+    item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said, head=None,
+                merged_into=None, default=at["default"], default_ref=at["default_ref"], above=False, offline=offline)
     if pr:
         item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
         if pr["state"] == "MERGED":
             item.update(head=pr["headRefOid"], merged_into=pr["baseRefName"],
                         state="merged" if pr["baseRefName"] == at["default"] else "merged-elsewhere")
-    elif not answered and _git_shows_merged(sg, root, branch, at["default_ref"]):
-        item.update(state="merged", merged_into=at["default"])
+    elif said != "answered":
+        test = _git_test(sg, root, branch, at["default_ref"])
+        if test == 1 and rec["path"] is None:  # ancestry, and no record that the branch was ever pushed
+            raise ValueError("the hosting service did not answer, and git cannot tell a merged branch from one with "
+                             "no commit of its own")
+        if test:
+            item.update(state="merged", merged_into=at["default"])
     return item
 
 
@@ -221,10 +249,15 @@ def _check_all(sg, recs):
 
     def repository(members):
         root = members[0][1]["repo_path"]
-        offline = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--prune", "origin"], {}).returncode != 0
+        try:
+            offline = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--prune", "origin"], {}).returncode != 0
+        except OSError:  # the call could not start
+            offline = True
+        ask = True
         for n, rec, origin in members:
             try:
-                out[n] = _item(sg, rec, origin, offline)
+                out[n] = _item(sg, rec, origin, offline, ask)
+                ask = out[n]["host_answer"] != "capped"
             except Exception as e:  # as above
                 out[n] = skipped(rec, e)
 
@@ -238,7 +271,7 @@ def _session_pr(sg, specs):
     there is none or it cannot be told."""
     try:
         top, origin = _origin_of(sg, specs)
-        mode = sg.sb.mode(top, sg.resolve_default(top, False)["default"] or "")
+        mode = sg.sb.mode(top, (_default(sg, top) or {"default": ""})["default"])
     except (sg.NotRun, ValueError):
         return None
     if mode["mode"] != "on" or not mode["branch"]:
@@ -327,7 +360,8 @@ def _candidates(sg, specs, cwd, key):
         where = checkout(path)
         if where and where[0] != specs_top:
             branch = sg._head_branch(where[0])
-            if branch and branch != sg.resolve_default(where[0], False)["default"]:
+            # A default that cannot be told is _item's to report, after the fetch, which can settle it.
+            if branch and branch != (_default(sg, where[0]) or {"default": None})["default"]:
                 add(where, branch, kind)
     return list(found.values()), skipped
 
@@ -551,8 +585,9 @@ def group_record(tmp):
                   "owner_repo": "acme/api", "branch": "feat/A-1-x", "base": None, "pr": None, "url": None,
                   "kind": "code", "command": "/dev-workflows:implement", "key": None, "session": "session-1"},
           "record takes the checkout's top level, origin's name and the session")
-    r = _cli(tmp, "record", "--repo", ".", "--branch", "feat/A-1-x", "--kind", "code", "--command", "/dev-workflows:fix",
-             "--base", "main", "--pr", "7", "--url", "https://user:TOKEN@github.com/acme/api/pull/7", "--key", "A-1",
+    r = _cli(tmp, "record", "--repo", ".", "--branch", "feat/A-1-x", "--kind", "code",
+             "--command", "/dev-workflows:fix", "--base", "main", "--pr", "7",
+             "--url", "https://user:TOKEN@github.com/acme/api/pull/7", "--key", "A-1",
              cwd=token)
     good = op.read_all()[0]
     check(r.returncode == 0 and len(good) == 1
@@ -578,14 +613,17 @@ def group_record(tmp):
     check(_record_texts() == before, "a refused record writes nothing")
 
 
-# The fake gh answers from $HOME/gh.json: {"prs": [a pull request with its "head" branch], "fail": bool, "raw": text}.
+# The fake gh answers from $HOME/gh.json: {"prs": [a pull request with its "head" branch], "fail": bool, "raw": text,
+# "hang": the -R value it never answers for}.
 FAKE_GH = """
-import json, os, sys
+import json, os, sys, time
 home, a = os.environ["HOME"], sys.argv[1:]
 with open(os.path.join(home, "gh.log"), "a") as fh:
     fh.write(json.dumps([a, os.environ.get("GH_PROMPT_DISABLED"), os.environ.get("GH_HOST")]) + "\\n")
 with open(os.path.join(home, "gh.json")) as fh:
     say = json.load(fh)
+if say.get("hang") == a[a.index("-R") + 1]:
+    time.sleep(60)
 if say.get("fail"):
     sys.exit("not logged in")
 if "raw" in say:
@@ -633,7 +671,7 @@ def _gh_says(tmp, *prs, **say):
 
 def _pr(n, branch, state="MERGED", base="main", repo="api", **fields):
     return dict({"number": n, "head": branch, "state": state, "baseRefName": base, "headRefOid": OID,
-                 "url": URL % (repo, n)}, **fields)
+                 "isCrossRepository": False, "url": URL % (repo, n)}, **fields)
 
 
 def _commit(tmp, repo, name, text="x\n"):
@@ -664,8 +702,24 @@ def _branch(tmp, repo, name, merged=False):
         _git(tmp, repo, "push", "-q", "origin", "main")
 
 
-def _check(tmp, *args, **kw):
-    r = _cli(tmp, "check", *args, **kw)
+# check in a child of its own with one name of the script's replaced first: argv holds the script and python code
+# that reads it as m.
+PATCHED = """
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("after_merge", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+exec(sys.argv[2])
+sys.exit(m.main(["check"]))
+"""
+
+
+def _check(tmp, *args, patch=None, **kw):
+    if patch:
+        r = subprocess.run([sys.executable, "-c", PATCHED, os.path.join(HERE, "after-merge.py"), patch],
+                           capture_output=True, text=True, env=_env(tmp), timeout=50)
+    else:
+        r = _cli(tmp, "check", *args, **kw)
     if r.returncode != 0:
         raise AssertionError("check exited %d: %s" % (r.returncode, r.stderr))
     return json.loads(r.stdout)
@@ -677,6 +731,17 @@ def _lines(tmp, name):
         return []
     with open(path) as fh:
         return fh.read().splitlines()
+
+
+def _develop(tmp, name):
+    """_clone's checkout with develop in main's place, here and at origin, and origin/HEAD unset, as it stays."""
+    repo, bare = _clone(tmp, name), os.path.join(tmp, "remote", "acme", name + ".git")
+    _git(tmp, repo, "config", "remote.origin.followRemoteHEAD", "never")  # git 2.48 and later: a fetch sets it
+    _git(tmp, repo, "branch", "-m", "main", "develop")
+    _git(tmp, repo, "push", "-q", "origin", "develop")
+    _git(tmp, bare, "symbolic-ref", "HEAD", "refs/heads/develop")
+    _git(tmp, bare, "branch", "-D", "main")
+    return repo
 
 
 def _no_records():
@@ -699,7 +764,8 @@ def group_check(tmp):
     item = _check(tmp)["items"][0]
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        head=OID, merged_into="main", default="main", default_ref="origin/main", above=False,
-                       offline=False), "an item holds the whole record, the pull request found and its state")
+                       offline=False, host_answer="answered"),
+          "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
           and _check(tmp)["items"][0]["merged_into"] == "design/x", "merged into another branch, which is named")
     check(state(_pr(3, branch, "OPEN")) == ("open", "host") and state(_pr(3, branch, "CLOSED")) == ("closed", "host")
@@ -708,30 +774,43 @@ def group_check(tmp):
     check(state(_pr(9, branch), _pr(4, branch, "OPEN")) == ("open", "host"), "an open pull request comes first")
     check(state(_pr(4, branch, "CLOSED"), _pr(9, branch)) == ("merged", "host"), "else the highest number does")
     log = json.loads(_lines(tmp, "gh.log")[-1])
-    check(log == [["pr", "list", "-R", "acme/api", "--head", branch, "--state", "all", "--json",
-                   "number,state,url,headRefOid,baseRefName"], "1", "github.com"],
+    check(log == [["pr", "list", "-R", "acme/api", "--head", branch, "--state", "all", "--limit", "100",
+                   "--json", "number,state,url,headRefOid,baseRefName,isCrossRepository"], "1", "github.com"],
           "gh is asked by head branch, without a prompt, on origin's host")
     check(state(fail=True) == ("none", "git"), "git not showing it merged claims nothing")
     for name, kw in (("a head that is no commit", {"headRefOid": "--force"}),
                      ("a number that is text", {"number": "3"}),
-                     ("a base outside the safe class", {"baseRefName": "--x"}), ("an unknown state", {"state": "DONE"}),
+                     ("a base that is no text", {"baseRefName": None}),
+                     ("a fork mark that is no boolean", {"isCrossRepository": "no"}),
+                     ("an unknown state", {"state": "DONE"}),
                      ("a url that holds a credential", {"url": "https://u:TOKEN@github.com/acme/api/pull/3"}),
                      ("a url on another host", {"url": "https://evil.example/acme/api/pull/3"})):
-        check(state(_pr(3, branch, **kw)) == ("none", "git"), name + " is no answer")
+        check(state(_pr(3, branch, **kw)) == ("none", "git")
+              and _check(tmp)["items"][0].get("host_answer") == "malformed", name + " is no answer")
     check(state(raw="[") == state(raw="{}") == state(raw="[" * 60000) == ("none", "git"), "nor is unreadable text")
+    check(state(_pr(3, branch, base="rel(1)")) == ("none", "git")
+          and _check(tmp)["items"][0].get("host_answer") == "unsafe-base",
+          "a base outside the safe class has its own reason")
+    check(state(_pr(3, branch, "CLOSED", base="rel(1)"), _pr(4, branch)) == ("merged", "host"),
+          "and spoils no other pull request's answer")
+    check(state(_pr(3, branch), _pr(8, branch, "OPEN", isCrossRepository=True)) == ("merged", "host"),
+          "a fork's pull request from a branch of the same name is not ours")
+    check(state(_pr(8, branch, isCrossRepository=True)) == ("none", "host"), "nor is it where it is the only one")
 
     op.write(_rec(repo_path=api, pr=7))
     check(state(_pr(7, "renamed"), _pr(9, branch, "OPEN")) == ("merged", "host")
           and json.loads(_lines(tmp, "gh.log")[-1])[0][:5] == ["pr", "view", "7", "-R", "acme/api"],
           "a recorded number is asked by number")
     check(state(raw=json.dumps(_pr(8, branch))) == ("none", "git"), "another pull request's answer is no answer")
+    check(state(_pr(7, branch, isCrossRepository=True)) == ("none", "host"), "a fork's by number is not ours either")
 
     _git(tmp, api, "merge", "-q", "--squash", branch)
     _git(tmp, api, "commit", "-qm", "squash")
     _git(tmp, api, "push", "-q", "origin", "main")
     check(state(fail=True) == ("merged", "git"), "gh cannot answer: git's tests do")
     item = _check(tmp)["items"][0]
-    check((item["head"], item["merged_into"], item["pr"]) == (None, "main", 7), "git's evidence names no merged head")
+    check((item["head"], item["merged_into"], item["pr"], item.get("host_answer")) == (None, "main", 7, "no-answer"),
+          "git's evidence names no merged head")
     _git(tmp, api, "branch", "-qD", branch)
     check(state(fail=True) == ("merged", "git"), "without the local branch git's tests read origin's")
     _write(os.path.join(tmp, "ssh-down"), "")
@@ -743,6 +822,54 @@ def group_check(tmp):
     _git(tmp, os.path.join(tmp, "remote", "acme", "api.git"), "branch", "-D", branch)
     check(state(fail=True) == ("none", "git"), "with neither ref git claims nothing")
     check(state(_pr(7, branch)) == ("merged", "host"), "and the hosting service is asked all the same")
+
+
+def group_check_trouble(tmp):
+    """after-merge.py check: a default branch nobody named, a gh that hangs, a fetch that cannot start."""
+    _tools(tmp)
+    op, dev = _op(), _develop(tmp, "dev")
+    _git(tmp, dev, "checkout", "-qb", "feat/a")
+    _commit(tmp, dev, "a")
+    _git(tmp, dev, "checkout", "-qb", "feat/b")
+    _commit(tmp, dev, "b")
+    _git(tmp, dev, "push", "-q", "origin", "feat/a", "feat/b")
+    op.write(_rec(repo_path=dev, slug="acme/dev", owner_repo="acme/dev", branch="feat/a", pr=None))
+    for name, say in (("gh's", {}), ("git's", {"fail": True})):
+        _gh_says(tmp, _pr(1, "feat/a", base="feat/b", repo="dev"), **say)
+        got = _check(tmp)
+        check(got["items"] == [] and ["remote set-head origin -a" in x["reason"] for x in got["skipped"]] == [True],
+              "HEAD's branch is never taken for the default, on %s word" % name)
+    _git(tmp, dev, "remote", "set-head", "origin", "-a")
+    _gh_says(tmp, _pr(1, "feat/a", base="feat/b", repo="dev"))
+    item = (_check(tmp)["items"] or [{}])[0]
+    check((item.get("state"), item.get("default")) == ("merged-elsewhere", "develop"), "the remedy it names works")
+
+    _no_records()
+    api, web = _clone(tmp, "api"), _clone(tmp, "web")
+    for branch in ("feat/one", "feat/two"):
+        op.write(_rec(repo_path=api, branch=branch, pr=None))
+    op.write(_rec(repo_path=web, slug="acme/web", owner_repo="acme/web", branch="feat/three", pr=None))
+    _gh_says(tmp, _pr(3, "feat/three", repo="web"), hang="acme/api")
+    before = len(_lines(tmp, "gh.log"))
+    got = {i["branch"]: (i["state"], i["evidence"], i.get("host_answer"))
+           for i in _check(tmp, patch="m.GH_CAP = 1")["items"]}
+    check(got == {"feat/one": ("none", "git", "capped"), "feat/two": ("none", "git", "capped"),
+                  "feat/three": ("merged", "host", "answered")}, "a gh that hangs ends at its cap, and git answers")
+    check(len(_lines(tmp, "gh.log")) == before + 2, "a repository whose call was capped is not asked again")
+
+    _gh_says(tmp, _pr(3, "feat/three", repo="web"))
+    try:
+        got = {i["branch"]: i["offline"] for i in _check(tmp, patch="""
+real = m._sg()._run_capped
+def run(seconds, argv, env):
+    if "fetch" in argv and argv[2].endswith("api"):
+        raise OSError("no more processes")
+    return real(seconds, argv, env)
+m._sg()._run_capped = run
+""")["items"]}
+    except AssertionError as e:
+        got = str(e)
+    check(got == {"feat/one": True, "feat/two": True, "feat/three": False}, "a fetch that cannot start stops nothing")
 
 
 def group_check_records(tmp):
@@ -865,7 +992,7 @@ def group_check_fallback(tmp):
         "feat/PRD-12-3-x": ("code", "PRD-12-3", "/dev-workflows:implement")},
           "each with its kind and the key it is known by")
     check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "head", "merged_into", "default",
-                                             "default_ref", "above", "offline"} and i["path"] is None
+                                             "default_ref", "above", "offline", "host_answer"} and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
                                                                        "feat/PRD-12-3-x"], "--key keeps the unit's")
@@ -877,10 +1004,30 @@ def group_check_fallback(tmp):
     _write(os.path.join(docs, ".dev-workflows", "docs-profile.yml"), "x: 1\n")
     check("docs/PRD-12-page" in found("--cwd", docs)[0], "one with a docs profile is")
     _git(tmp, docs, "checkout", "-q", "main")
-    check("main" not in found("--cwd", docs)[0], "the default branch is no candidate")
+    items, got = found("--cwd", docs)
+    check("main" not in items and got["skipped"] == [], "the default branch is no candidate")
+
+    dev = _develop(tmp, "dev")
+    _git(tmp, dev, "checkout", "-qb", "docs/page")
+    _gh_says(tmp, _pr(30, "docs/page", base="develop", repo="dev"))
+    items, got = found("--cwd", tmp, DOCS_PATH=dev)
+    check(items == {} and [dev in x["reason"] and "set-head" in x["reason"] for x in got["skipped"]] == [True],
+          "a checkout whose default cannot be told is named")
+
+    _branch(tmp, specs, "design/PRD-12-squashed", merged=True)
+    _branch(tmp, specs, "design/PRD-12-true")
+    _git(tmp, specs, "merge", "-q", "--no-ff", "-m", "merge", "design/PRD-12-true")
+    _git(tmp, specs, "push", "-q", "origin", "main")
+    _git(tmp, specs, "branch", "design/PRD-12-fresh")
+    _gh_says(tmp, fail=True)
+    items, got = found("--cwd", tmp)
+    check(list(items) == ["design/PRD-12-squashed"]
+          and sorted(x["reason"].split(" ")[0] for x in got["skipped"])
+          == ["design/PRD-12-fresh", "design/PRD-12-true"],
+          "on git's word alone, a branch that may hold no commit of its own is left out, and named")
 
 
-GROUPS = (group_records, group_record, group_check, group_check_records, group_check_fallback)
+GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback)
 
 
 def selftest():
