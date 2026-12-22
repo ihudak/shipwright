@@ -27,7 +27,7 @@ Consumers:
 | `statement` | one list item, table row or paragraph of an ARD's `## Stack & invariants`, `## Contracts`, `## Cross-repo / component approach` or `## Edge cases & risks` | the statement |
 | `review` | an unticked entry of an ARD's `## Open questions` that names an artifact of the architecture repository, its radar, or a technology the radar does not list (`product-workflows:ard-format` § Architecture governance, *Deviation*) | the entry |
 
-- **Statements are tracked one by one**, because an ARD's revision touches most of its sections and changes few of their statements. One moved or re-wrapped is the same statement, and so is one whose links alone changed, since a refine stamps their commit anew. One edited is new, and its `prior` is the ledger entry it most likely replaced.
+- **Statements are tracked one by one**, because an ARD's revision touches most of its sections and changes few of their statements. One moved or re-wrapped is the same statement, and so is one whose forge links name another commit alone, since a refine stamps it anew. One edited is new, and its `prior` is the ledger entry it most likely replaced.
 - **A `review` is not decided yet.** The ARD departs from what the organisation says, and the architect decides in this run whether it may (§5).
 - **`cited_in`** lists the chapters that already cite the item: by its id, as `<KEY> ARD [AD#N]`, or, for a statement, by its section, `<KEY> ARD § <section>`. A section's citation says some statement of it was used, never which. `README.md`, `CONTRIBUTING.md`, agent instructions and templates are left out: an id there is as likely an example as a citation.
 
@@ -103,7 +103,7 @@ Where §3 left no item, no stale citation and no orphan → report `Nothing to a
   > code_repos: [<absolute path of each clone under $REPOS_PATH the repository's radar or chapters name>, …] | none"
 ```
 
-It is pinned to the §2 Opus chain: a missed chapter is the costly failure, and nothing after it looks for one. `status: ERROR` or a failed dispatch → stop, naming its error; nothing has been written. A run with more than 60 items dispatches it once for every 60, in the order of `n`, the stale citations and orphans going to the first, and the others told so.
+It is pinned to the §2 Opus chain: a missed chapter is the costly failure, and nothing after it looks for one. `status: ERROR` or a failed dispatch → stop, naming its error; nothing has been written. A run with more than 60 items dispatches it once for every 60, in the order of `n`, the stale citations, the orphans and the proposal for the repository's own guide going to the first, and the others told so.
 
 **Check what it returns** before showing any of it. Each number asked for comes back once; each edit's `file` is inside `<root>`, is not an ADR, the ledger or the catalog, and exists unless its kind is `new-chapter`; and each `anchor` stands in its file exactly once, in the forms the agent's *Where an edit goes* gives. Every stale citation and orphan the JSON holds comes back too. An item that fails is sent back once, with the fault, by the same dispatch with `numbers` naming it alone; one that fails again is shown as *not planned* and left out.
 
@@ -124,7 +124,7 @@ No option is recommended: the run states what each side says, and the organisati
 | *Ask for an ADR superseding …* | `needs-adr`, `adr` that ADR | none |
 | *Refuse …* | `refused` for a review, `not-needed` for any other item; `note` the reason | none |
 
-**One item has one outcome.** Where it breaks several artifacts and the answers differ, a refusal decides over a request for an ADR, and that over an exception or a change: `refused` (or `not-needed`), else `needs-adr`, else `applied`. Under either of the first two, no exception agreed for that item is written, since one chapter would then allow what another forbids; say so before the next question. So ask about an accepted ADR first.
+**One item has one outcome.** Where it breaks several artifacts and the answers differ, a refusal decides over a request for an ADR, and that over an exception or a change: `refused` (or `not-needed`), else `needs-adr`, else `applied`. Under either of the first two, nothing agreed for that item is written — no exception, changed rule, ring or radar entry — since one chapter would then allow what another forbids; say so before the next question. So, of one item's questions, ask the one about an accepted ADR first.
 
 **What happens to a review afterwards.** This run writes nothing in the specs repository. The next `/product-workflows:create-ard` refine of that ARD reads the outcome by `--reviews`, ticks an `applied` entry and puts a `refused` one back to the architect; the next `/product-workflows:promote-decisions` run offers each `needs-adr` ADR as a superseding candidate, by `--needs-adr`. The report names both.
 
@@ -147,13 +147,13 @@ Then ask, in prose, because a pick list this long is not a `choices` array (`wor
 
 Every edit the answer applies is then shown in full, its exact new text beneath the file and place it goes to, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), and confirmed, the question saying too how many items are recorded with no edit, those §3 settled among them: `choices: ["Go ahead", "Change it (you'll be prompted)", "Cancel"]`. A **change** is reworded and shown again. An answer naming a number not shown, or giving no reason where one is needed, is asked again for that row alone. **Cancel** ends the run with nothing written.
 
-A row answered *apply* whose planner line reads *nothing* is recorded `not-needed` with the planner's reason, or `applied` where that reason is that a chapter already says it, naming the chapter. *Not needed* on a `C` row that is a stale citation keeps it as it stands and records its own `source`, `digest` and `text`, `not-needed`; on an orphan it is refused, since its text rests on nothing: apply the planner's edit or leave the row out.
+A row answered *apply* whose planner line reads *nothing* is recorded `applied` where the planner's reason is that a chapter already says it, or that another item's edits carry it, naming those chapters, and otherwise `not-needed` with that reason. *Not needed* on a `C` row that is a stale citation keeps it as it stands and records its own `source`, `digest` and `text`, `not-needed`; on an orphan it is refused, since its text rests on nothing: apply the planner's edit or leave the row out. An orphan whose text no chapter holds any more has no edit, and *apply* then drops its entry alone.
 
 ## 7. Write
 
 1. **Branch.** §9's `finish-architecture-branch` step 1 cuts it, before the first write. The name is shown in §6's last question, `Branch: <name>`.
 2. **Edits.** Each approved edit, exactly as shown. A new chapter is written from the repository's own template for its kind where it has one, else in the shape of the newest file of that kind, takes the next free id by that kind's pattern, and gets its catalog entry where the repository has a catalog. Where an edit changes a title, status or tag the catalog repeats, the catalog changes with it.
-3. **The ledger.** One plan holding every item settled in §3, §5 and §6, checked with `--check` and then written. `chapters` names every file an approved edit carries the item into, one made under another item's number included. `drop` holds the `source` and `digest` of the `prior` of each item settled, and of each orphan whose edit was made: an entry whose text the ARD no longer holds would otherwise come back as an orphan every run, and, were the old text ever restored, count as settled. A stale citation that was moved has no entry: it is no longer found.
+3. **The ledger.** One plan holding every item settled in §3, §5 and §6, checked with `--check` and then written. `chapters` names every file an approved edit carries the item into, one made under another item's number included. `drop` holds the `source` and `digest` of the `prior` of each item settled, and of each orphan applied, with an edit or without: an entry whose text the ARD no longer holds would otherwise come back as an orphan every run, and, were the old text ever restored, count as settled. A stale citation that was moved has no entry: it is no longer found.
 
 A run whose answers settle items with no edit at all still writes the ledger, on a branch, and hands it off.
 
@@ -175,7 +175,7 @@ A run whose answers settle items with no edit at all still writes the ledger, on
   > specs_ref:  <default-ref>"
 ```
 
-A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question, which then recommends nothing.
+A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, or, where it names a ledger entry, in §7's plan, recorded again as step 3 there does, an entry of it already dropped being no fault; run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question, which then recommends nothing.
 
 ## 9. Hand off
 
