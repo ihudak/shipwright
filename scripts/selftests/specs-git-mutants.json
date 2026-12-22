@@ -2368,14 +2368,6 @@
     "fails": "rr_ignored_answer:"
   },
   {
-    "id": "hprep_hprep_other_open",
-    "group": "hprep",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        ask = others_open(host, g[\"top\"], session, started, list(ended), move)[0]",
-    "new": "        ask = None",
-    "fails": "hprep_other_open:"
-  },
-  {
     "id": "hprep_hprep_no_url_printed",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
@@ -2438,14 +2430,6 @@
     "old": "    if not repo and not flagged:  # PH §4.3: no repository to probe, and no flag to name",
     "new": "    if not repo:",
     "fails": "hprep_flags_not_a_repo:"
-  },
-  {
-    "id": "hprep_hprep_recorded_branch",
-    "group": "hprep",
-    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=recorded, remote=remote,",
-    "new": "        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=None, remote=remote,",
-    "fails": "hprep_recorded_branch:"
   },
   {
     "id": "hact_hact_switch_other_open_after",

@@ -743,7 +743,7 @@ PH_T = {
     "hand.no-remote.not-github": "This specs repo's origin is not on github.com: the first option will branch, commit and push, and opens the pull request only where gh is logged in to origin's host, as on GitHub Enterprise; otherwise it prints how to open it by hand.",
     # §4.1's Not offered row [M5]: <reason> the words the producer's text names.
     "hand.not-offered": "Phase handoff: not offered — <reason>",
-    # §4.3's *Then, the question before the move*: <the move> in ask.wait.
+    # §2.2's *The move asks first*: <the move> in ask.wait.
     "hand.switch.move": "the handoff's switch to <branch>",
     # §4.3's four arrays (consent_choices): the first and the third option shared, the second by class.
     "hand.choice.go": "Branch + commit + push + open PR to main (Recommended)",

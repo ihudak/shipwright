@@ -1940,10 +1940,9 @@ Take all three here, in step 1 — the handoff's consent step, which the `specs-
 1. **Take the handoff's consent now.** Make the handoff's consent step —
    `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")`, which the `specs-git` skill runs —
    its `handoff prepare` call with `prefix: brd`, the folder the *Resolve inputs and gate the decided BRD* phase
-   resolved, the **gated — stopping** class and `--later`, since this handoff executes two phases later and its move
-   asks its own question there (§2.2's *The move asks first*) — which runs §4.3's push-target probe and returns, in its
-   `ask`, the one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the
-   array. Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
+   resolved and the **gated — stopping** class — which runs §4.3's push-target probe and returns, in its `ask`, the
+   one line §4.3 puts above the array where one applies — its flag line, or its no-remote line — and the array.
+   Print that line, then present the array verbatim, and test §2.1's gate conditions — each is a read:
 
    ```
    choices: ["Branch + commit + push + open PR to main (Recommended)", "Just write the files — I'll handle git (the next phase will stop until this is on main)", "Cancel"]
@@ -2553,8 +2552,7 @@ choice array, verbatim, and recorded the answer with `--later` — the one conse
 its handoff, taken there because the note's route depends on it — the run's record holding it with
 the `remote` value its push-target probe set. This phase does not ask the consent question again,
 and does not probe again; the move asks its own question where another run of the session is open
-on HEAD's branch (§2.2's *The move asks first*), which the consent step, taken with `--later`, did
-not ask.
+on HEAD's branch (§2.2's *The move asks first*), a question no consent step asks.
 
 The handoff takes `prefix: brd` (§2.9's table, where `brd` is the prefix every `/brd-*` command
 shares), `feature_folder` as resolved in the *Resolve inputs and gate the decided BRD* phase,

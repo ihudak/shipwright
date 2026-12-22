@@ -39,9 +39,8 @@ the later run's own record protects it while that run stands (§3.5); one parked
 differs keeps it true; and it is false on a record whose protection a later start's question ended (specs-repo-git
 §3.5, *A pipeline command asks first*), or a re-run's before one of its moves (*A re-run asks before it moves*), or
 the one row C's repair asks before its switch (phase-handoff §3.3's *Row C's repair*), or the one branch-check's switch
-asks before it moves (phase-handoff §6.2's *Switch*), or the one a handoff's consent step asks before its array
-(phase-handoff §4.3's *Then, the question before the move*), or the one a handoff asks before its own move
-(phase-handoff §2.2's *The move asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
+asks before it moves (phase-handoff §6.2's *Switch*), or the one a handoff asks before its own move (phase-handoff
+§2.2's *The move asks first*), which then holds ask_ended_by. park sets it by the two starts' key sets (the
 start passes protects), or false where a question's answer parks it, stop_protecting writes it false, unpark keeps it
 as it stands, a re-run of a parked record keeps it on the record it saves in its place, and a
 re-run of the record at <command>.json saves a new record, its protects true. parked is true on a record park moved aside,
@@ -57,7 +56,7 @@ no --started -- calls whose run learns the stamp only from their JSON -- until t
 included; a named call or a re-run, whose run holds a stamp already, never writes it false. So a record such a call
 left where the harness stopped it keeps it false -- until a later start parks it and an end restores it (unpark),
 which marks it true. ask_ended_by is null, or {command, at}: the command whose question -- its start's, its
-re-run's, its row C repair's, its branch-check switch's, its handoff consent step's or its handoff move's -- was
+re-run's, its row C repair's, its branch-check switch's or its handoff move's -- was
 answered "Finished or abandoned" for this record's run, and the stamp of the answer call that ended its protection (park or
 stop_protecting, given ended_by). gate_repaired lists the gated paths whose row C repair the run has made
 (workflows-core:phase-handoff §3.3's *Row C's repair*), each once, written by require-on-main --repair before its
@@ -454,10 +453,9 @@ def park(session, command, protects=False, ended_by=None):
     sets differ -- that run stays protected, and the later run is typed under it -- else false, a restart: it protects
     nothing from then on, and the later run's own record protects the branch while it stands. <ended_by>, where given
     ({command, at}), is written as its ask_ended_by: a question was answered "Finished or abandoned" for that run, at a
-    start, before a re-run's move, before row C's repair, before branch-check's switch, before a handoff's consent
-    array or before a handoff's own move (§3.5, *A pipeline command asks first* and *A re-run asks before it moves*;
-    phase-handoff §3.3's *Row C's repair*, §6.2's *Switch*, §4.3's *Then, the question before the move* and §2.2's *The
-    move asks first*). Its new path, or None where no record stood."""
+    start, before a re-run's move, before row C's repair, before branch-check's switch or before a handoff's own move
+    (§3.5, *A pipeline command asks first* and *A re-run asks before it moves*; phase-handoff §3.3's *Row C's repair*,
+    §6.2's *Switch* and §2.2's *The move asks first*). Its new path, or None where no record stood."""
     src = path(session, command)
     rec = _read(src)
     if rec is None:
@@ -474,10 +472,9 @@ def park(session, command, protects=False, ended_by=None):
 def stop_protecting(target, ended_by=None):
     """The record file <target> -- a parked record of an open run whose command a later start typed again with the
     same run key set (specs-repo-git §3.5), or, with <ended_by> ({command, at}), any record of an open run a question,
-    at a start, before a re-run's move, before row C's repair, before branch-check's switch, before a handoff's
-    consent array or before a handoff's own move, was answered "Finished or abandoned" for (§3.5, *A pipeline command
-    asks first* and *A re-run asks before it moves*; phase-handoff §3.3's *Row C's repair*, §6.2's *Switch*, §4.3's
-    *Then, the question before the move* and §2.2's *The move asks first*), written
+    at a start, before a re-run's move, before row C's repair, before branch-check's switch or before a handoff's own
+    move, was answered "Finished or abandoned" for (§3.5, *A pipeline command asks first* and *A re-run asks before it
+    moves*; phase-handoff §3.3's *Row C's repair*, §6.2's *Switch* and §2.2's *The move asks first*), written
     as its ask_ended_by -- marked protects: false, its updated stamp kept. False where none stands there."""
     rec = _read(target)
     if rec is None:
