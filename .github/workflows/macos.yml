@@ -5,8 +5,10 @@ name: macOS self-tests
 # composes file names, and its userland is BSD's. This runs the self-test of every script a plugin ships, and the status
 # line's, on macOS. The gates over the repository's text read the same on every system and stay on Linux.
 #
-# scripts/selftests/run-shipped.py finds the scripts, so a new one is covered with no edit here. The slowest have a job
-# each, and "rest" is everything they do not name; a name that matches no script fails its job.
+# scripts/selftests/run-shipped.py finds the scripts, so a new one is covered with no edit here. The slowest has a job
+# of its own, and "rest" is everything else; a name that matches no script fails its job. Two jobs and no more, since
+# GitHub's macOS runners are few: a job none takes within its limit is cancelled, "The job was not acquired by Runner of
+# type hosted", which says nothing about the code. Re-run it.
 
 on:
   pull_request:
@@ -42,12 +44,8 @@ jobs:
         include:
           - part: specs-git
             select: --only specs-git.py
-          - part: session-branch
-            select: --only session-branch.py
-          - part: backlog-lines
-            select: --only backlog-lines.py
           - part: rest
-            select: --except specs-git.py,session-branch.py,backlog-lines.py
+            select: --except specs-git.py
     steps:
       - uses: actions/checkout@v4
         with:
