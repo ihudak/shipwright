@@ -824,12 +824,15 @@ PH_T = {
     "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",
     "hand.next.advisory": "Nothing stops on this; the phase that reads it reads your working copy, so it still sees this run's result.",
     "hand.next.unread": "Nothing downstream reads it, so no command stops on this.",
-    "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; <artifacts> stay written and uncommitted.",
+    "hand.not-acted": "Phase handoff: NOT handed off — the run stopped before its handoff ran; it left <artifacts> written and uncommitted.",
     # §2.2's *Where the script runs the handoff*: where the disk refuses the record of the branch the handoff stands on
     # (handoff_branches), before the row's line -- the call's whole print where §2.6 would have run; and the reason its
     # next then gives in place of the handoff pr call it names no more, the <reason> of the line the run prints for it.
     "hand.pr.unrecorded": "this handoff's branch could not be recorded in the run's record, so handoff pr could not run",
     "hand.record.refused": "Phase handoff: this handoff's branch <branch> could not be recorded in the run's record (<the reason>), so no later require-on-main of this run reads <branch> as its own: this run runs each of them by hand, where row B knows <branch> from this handoff's line.",
+    # §2.2's *Where the disk refuses that record of its outcome*: the reason next gives in place of the handoff pr call it
+    # names no more where the disk refuses the outcome act records beside the branch, which handoff pr reads.
+    "hand.pr.outcome-unrecorded": "this handoff's outcome could not be recorded in the run's record, so handoff pr could not run",
     # workflows-core:addressing §3's *A not-found stop looks on the refs first* (specs_git_handoff.locate), pinned to
     # addressing.md, not to phase-handoff.md (ph_pins): one line by where the folder was found. <folder> the folder's
     # path relative to SPECS_PATH, <the switch> rom.stop.switch or rom.stop.switch.make rendered, <ref list> the refs

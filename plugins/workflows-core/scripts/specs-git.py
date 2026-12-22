@@ -38,11 +38,13 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>] [--recorded-branch <b>] [--later]
                [--not-offered=<reason>] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" handoff answer --command /<name> [--started <stamp>] [--label=<the handoff>]
-               --option 1|2|3
+               --option 1|2|3 [--path=<p>]... [--paths-from=<file>]... [--later] [--not-run=<reason>]
   specs-git.py --specs "<value>" handoff act --command /<name> [--started <stamp>] --prefix <pfx>
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
                [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
                [--inputs-from=<file>] --message-file=<file> [--misrooted-stdin] [--ended <stamp>]...
+  specs-git.py --specs "<value>" handoff pr --command /<name> [--started <stamp>] --branch <b>
+               --mode new|earlier|reused --title <title> --body-file <file> [--label=<the handoff>] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
                [--started <stamp>]
   specs-git.py --specs <root> land --branch <name> --default-ref <ref> --command /<name> [--commit-key <K>]

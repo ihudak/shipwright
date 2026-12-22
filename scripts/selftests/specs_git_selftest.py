@@ -2712,7 +2712,7 @@ def selftest(groups=None):
                                           "downstream.unread", "nogh.lead", "nogh.no-default", "nogh.open",
                                           "nogh.title", "nogh.body", "act.stopped", "declined", "next.gated-stopping",
                                           "next.gated-fallback", "next.advisory", "next.unread", "not-acted",
-                                          "record.refused", "pr.unrecorded")]
+                                          "record.refused", "pr.unrecorded", "pr.outcome-unrecorded")]
         missing = [i for i in hand_ids if i not in ph_t]
         choices = getattr(lines, "consent_choices", None)
         built = {c: choices(c) for c in ("gated-stopping", "gated-fallback", "advisory", "unread")} if choices else {}
@@ -22274,7 +22274,10 @@ exec '%s' "$@"
             fh.write("ACME-1 Update the PRD\n\nCo-Authored-By: A Model <noreply@example.invalid>\n")
 
         def guarded(name):
-            return [x for x in (open(name, encoding="utf-8").read().splitlines() if os.path.exists(name) else [])]
+            """The guard's log <name>, one call a line: a path holding a byte that is not UTF-8 (hact_hostile_bytes)
+            reads back as the script's own str for it, its \\udcXX stand-in, never a decode error."""
+            return [x for x in (open(name, encoding="utf-8", errors="surrogateescape").read().splitlines()
+                                if os.path.exists(name) else [])]
 
         def ha_world(name, setup=None, answer=1, label="", remote="origin", before=None, keys=("ACME-1",), wrote=True,
                      noted=None, **fields):
@@ -23031,6 +23034,48 @@ exec '%s' "$@"
 
         case("hact_record_refused", record_refused)
 
+        # hact_outcome_refused (the final review's FM4): the branch recorded, the disk then refuses the outcome act
+        # records beside it, which handoff pr reads: error names the refusal, and next names no handoff pr call -- run
+        # null and reason PH's hand.pr.outcome-unrecorded (§2.2's *Where the disk refuses that record of its outcome*)
+        # -- since pr, made all the same, is a usage error for want of that outcome; the branch's record stands
+        def outcome_refused():
+            r, env, s = ha_world("outcome-refused")
+            real = _handoff_host().state
+            proxy = types.SimpleNamespace(**{k: getattr(real, k) for k in dir(real) if not k.startswith("__")})
+
+            def save(session, command, rec, at=None):
+                if any(isinstance(e, dict) and "row" in e for e in rec.get("handoff_branches") or []):
+                    raise OSError(28, "No space left on device")
+                return real.save(session, command, rec, at=at)
+            proxy.save = save
+            host = _handoff_host()
+            host.state = proxy
+            with in_env(env):
+                got = hmod.handoff_act(host, r.path, "/create-prd", s, "prd", folder=D, declared=[DECL, NEW],
+                                       given={"path": [DECL, NEW], "message_file": MSG})
+            reason = "the run's record could not be saved: No space left on device"
+            nxt = got.get("next") or {}
+            body = os.path.join(tmp, "ha-outcome-refused-body.md")
+            with open(body, "w", encoding="utf-8") as fh:
+                fh.write("the body\n")
+            try:
+                with in_env(env):
+                    hmod.handoff_pr(_handoff_host(), r.path, "/create-prd", s, OWN, "new", "a title", body)
+                pr_said = "ran"
+            except NotRun as e:
+                pr_said = str(e)
+            say("hact_outcome_refused: the outcome's record refused after the push: error names it, next names no "
+                "handoff pr call, run null and reason PH's hand.pr.outcome-unrecorded, the branch's record standing, "
+                "since pr, made all the same, is a usage error for want of that outcome",
+                (got.get("row") == "pushed" and got.get("print") == [] and got.get("error") == reason
+                 and nxt.get("run") is None and nxt.get("timeout_ms") is None and nxt.get("line") is None
+                 and nxt.get("reason") == PT.get("hand.pr.outcome-unrecorded", "no template hand.pr.outcome-unrecorded")
+                 and recorded(env, OWN, "create") and head(r) == OWN
+                 and pr_said.startswith("usage: handoff pr: --mode new does not name the row"),
+                 repr((got, pr_said))))
+
+        case("hact_outcome_refused", outcome_refused)
+
         # hact_needs_consent, hact_no_session_exit2, hact_no_started_usage, hact_no_record_exit2, hact_usage
         def session_rules():
             for label, answer in (("no answer", None), ("answer 2", 2)):
@@ -23395,6 +23440,64 @@ exec '%s' "$@"
                  repr(got)))
 
         case("hact_clauses_and_paths", clauses_and_paths)
+
+        # hact_hostile_paths, a byte that is not UTF-8 (the final review's FI2): a declared path holding one, handed over
+        # by --paths-from as the bytes a program wrote, is staged and committed as those bytes and shown beneath the
+        # line with the byte's escape, as shown_path writes one, never raw. No row of act names a declared path inside a
+        # command -- a path a command names is the untracked copy of B78's clause, never one §2.3 staged -- so the
+        # command half reads that clause's rm for a copy whose name holds such a byte: one word as shlex.split reads it,
+        # and the path itself, byte for byte, as bash reads it back
+        def hostile_bytes():
+            bs, byte = chr(92), chr(0xDCE9)
+            odd = D + "/notes/caf" + byte + ".md"
+            lst = os.path.join(tmp, "ha-list-of-odd-paths")
+            with open(lst, "wb") as fh:
+                fh.write(os.fsencode(odd) + b"\0")
+            r, env, s = ha_world("hostile-bytes", remote="none", wrote=False)
+            r.write(odd, "a name an older tool wrote\n")
+            got = act(env, s, "--paths-from=" + lst, paths=(DECL,))
+            raw = json.loads(got["_raw"].decode("utf-8", "surrogateescape")) if got.get("_raw") else {}
+            sha = tip(r)
+            say("hact_hostile_paths: a declared path holding a byte that is not UTF-8, by --paths-from: staged and "
+                "committed as its own bytes, the JSON's paths naming it, shown beneath the line with the byte's escape, "
+                "never raw",
+                (moved(got, OWN, "create", "head", row="no-remote") and raw.get("paths") == [odd]
+                 and files_of(r, OWN) == {odd}
+                 and raw.get("print") == [filled(NO_REMOTE, r, sha), "  " + D + "/notes/caf" + bs + "udce9.md"],
+                 repr(raw)))
+            name = D + "/notes/it's caf" + byte + " x.md"
+
+            def copy_refused(r):
+                at_branch(r, OTHER, {"specifications/PRD-B-2-y/epic.md": "B's epic\n"})
+                r.write(name, "main's\n")
+                r.commit_all("ACME-1 main moves on")
+                r.git("push", "-q", "origin", "main")
+                r.git("switch", "-q", OTHER)
+
+            r, env, s = ha_world("hostile-bytes-copy", setup=copy_refused, remote="none")
+            r.write(name, "main's\n")
+            got = act(env, s)
+            raw = json.loads(got["_raw"].decode("utf-8", "surrogateescape")) if got.get("_raw") else {}
+            text = (raw.get("print") or [""])[0]
+            i, j = text.find("(rm -- "), text.rfind(") loses nothing")
+            cmd = text[i + 1:j] if 0 <= i < j else ""
+            try:
+                words = shlex.split(cmd)
+            except ValueError:
+                words = None
+            back = (subprocess.run(["bash", "-c", "printf '%s\\0' " + cmd[len("rm -- "):]], stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE) if cmd.startswith("rm -- ") else None)
+            say("hact_hostile_paths: an untracked copy of main's bytes whose name holds a byte that is not UTF-8, the "
+                "cut refused at origin/main over it: B78's rm names it as one word as shlex.split reads it and as the "
+                "path itself as bash reads it back, the name shown with the byte's escape, never raw",
+                (shape(got) and got.get("row") == "no-remote" and text.endswith("; " + copy_words(name, r.path) + ".")
+                 and (D + "/notes/it's caf" + bs + "udce9 x.md") in text and byte not in text
+                 and words is not None and len(words) == 3 and words[:2] == ["rm", "--"]
+                 and back is not None and back.returncode == 0
+                 and back.stdout == os.fsencode(os.path.join(r.path, name)) + b"\0",
+                 repr((raw, words, back and back.stdout))))
+
+        case("hact_hostile_bytes", hostile_bytes)
 
         # hact_paste_quoting_<form>: every row that can carry B78's clause -- after a cut git refused at origin/main
         # over an untracked copy of main's bytes -- names the copy's rm as one word, and every one that names the push

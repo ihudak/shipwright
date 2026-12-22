@@ -2890,7 +2890,9 @@ def _ha_pr_call(ctx, branch, mode, line=None):
 def _ha_outcome(ctx, fields):
     """<fields> -- row, sha, paths, clauses, line, nothing_at -- written into the run's record, on its handoff_branches
     entry for the handoff's label, beside the branch: what handoff pr's line carries. None, or the reason the record
-    could not be saved."""
+    could not be saved -- the call's error then, and its next naming no handoff pr call, which reads that outcome: run
+    and timeout_ms null and reason hand.pr.outcome-unrecorded (§2.2's *Where the disk refuses that record of its
+    outcome*)."""
     def put(rec):
         for e in rec.get("handoff_branches") or []:
             if isinstance(e, dict) and e.get("label") == (ctx.label or ""):
@@ -2910,7 +2912,7 @@ def _ha_finish(ctx, done, created, refused):
     it, Commit failed. A commit, or a reused branch's commits to re-publish (_ha_republish), goes to §2.5: remote none,
     No remote; unreachable, Origin unreachable, the push to run later in its line; origin, the push (_ha_push) --
     pushed, which prints no row and names handoff pr --mode new in next (no call where the disk refused the branch's
-    record, _ha_pr_call); refused, Push refused for access; failed,
+    record, _ha_pr_call, or its outcome's, _ha_outcome); refused, Push refused for access; failed,
     Push failed. Nothing to commit and nothing to re-publish: a branch the call cut is left by the switch back and
     branch -d (_ha_switch_back), then §2.3's two tests (_ha_place) on the branch the run stands on; where the branch
     was reused, origin holds it, and remote is origin, B78's two cases name handoff pr in next and print no row --
@@ -2962,6 +2964,8 @@ def _ha_finish(ctx, done, created, refused):
                                      if line is not None else [])
         error = _ha_outcome(ctx, {"row": row, "sha": more.get("sha"), "paths": list(paths), "clauses": clauses,
                                   "line": record_line, "nothing_at": more.get("nothing_at")})
+        if error is not None and (more.get("next") or {}).get("run"):  # pr reads that outcome: name no call (§2.2)
+            more["next"] = dict(more["next"], run=None, timeout_ms=None, reason=lines.PH_T["hand.pr.outcome-unrecorded"])
         out = dict(done, row=row, print=printed, clauses=clauses, paths=list(paths), unaccounted=st["unaccounted"],
                    unreadable=st["unreadable"], ignored=hidden, error=error or done.get("error"), **more)
         return _ha_out(**out)

@@ -807,7 +807,12 @@ Outside that one case there is no question to ask and no option that replaces th
    offer is never made**: there is no specs
    repository to hand the draft to, and a handoff would cut a `prd/` branch in `$SPECS_PATH`, stage
    nothing there, and leave the checkout on that branch for the terminal session commit. The draft
-   stays where it was written, and the report says no offer was made and why. The first case is an
+   stays where it was written, and the report's `### Phase handoff` slot carries
+   `workflows-core:phase-handoff` §4.1's *Not offered* row alone, `Phase handoff: not offered —
+   <reason>`, `<reason>` `$SPECS_PATH is unset; the draft stays written and uncommitted in <the
+   folder>` or `<the folder> is outside $SPECS_PATH's work tree; the draft stays written and
+   uncommitted there` — printed by hand, never through `handoff prepare --not-offered`, which exits 2
+   where this session holds no record of the run. The first case is an
    `@<path>` run, which needs no specs tree; the second is an `@<path>` to a folder in another tree —
    a second clone of the specs repository, say — which `resolve-address`'s path branch accepts
    (`workflows-core:addressing` §3). Outside means `git -C "$SPECS_PATH" rev-parse --show-toplevel`
@@ -853,8 +858,9 @@ Outside that one case there is no question to ask and no option that replaces th
    [step 1a's §4.1 outcome line, with §4.1's **advisory** <downstream-clause>, and the paths it lists
    beneath it — or whichever other §4.1 outcome line step 1a emitted, every line that leaves the
    draft off the default branch included, or, where step 1a
-   made no offer, that no handoff was offered, why (`$SPECS_PATH` unset | <the folder> outside
-   `$SPECS_PATH`'s work tree), and that the draft is written and uncommitted.
+   made no offer, the *Not offered* row step 1a names: Phase handoff: not offered — <$SPECS_PATH
+   is unset; the draft stays written and uncommitted in <the folder> | <the folder> is outside
+   $SPECS_PATH's work tree; the draft stays written and uncommitted there>.
    Never the gated clause: nothing runs require-on-main on release-notes.md]
 
    - Shaped as: <Feature update | Breaking change | Fix>  (source: <PRD | inferred>)

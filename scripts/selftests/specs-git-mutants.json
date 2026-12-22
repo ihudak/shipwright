@@ -3350,5 +3350,29 @@
     "old": "        return _held_lines(ctx, held) + [_Line(opening + \" \" + body, cmds, tids)]",
     "new": "        return [_Line(opening + \" \" + body, cmds, tids)]",
     "fails": "rom_stop_switch_held_bprime_unrelated:"
+  },
+  {
+    "id": "hact_hact_hostile_bytes_beneath",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "    out = [\"  \" + lines.shown_path(p) for p in paths[:8]]",
+    "new": "    out = [\"  \" + p for p in paths[:8]]",
+    "fails": "hact_hostile_paths: a declared path holding a byte that is not UTF-8"
+  },
+  {
+    "id": "hact_hact_hostile_bytes_copy_rm",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_lines.py",
+    "old": "        elif 0xDC80 <= ord(c) <= 0xDCFF:  # os.fsdecode's stand-in for a byte that is not UTF-8",
+    "new": "        elif False:  # the stand-in's own branch gone: its \\x escape names the wrong bytes",
+    "fails": "hact_hostile_paths: an untracked copy of main's bytes whose name holds a byte that is not UTF-8"
+  },
+  {
+    "id": "hact_hact_outcome_refused",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "        if error is not None and (more.get(\"next\") or {}).get(\"run\"):  # pr reads that outcome: name no call (§2.2)",
+    "new": "        if False:",
+    "fails": "hact_outcome_refused:"
   }
 ]
