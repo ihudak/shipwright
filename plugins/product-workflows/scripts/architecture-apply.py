@@ -283,6 +283,12 @@ GUIDE_RE = re.compile(r"(^|/)(README|CONTRIBUTING|CONTRIBUTION|AGENTS|CLAUDE|CHA
 OLD_STATUS = ("superseded", "deprecated", "withdrawn", "rejected")
 
 
+def _comment_at(line):
+    """Where a comment opens on a line, or -1: a `<!--` inside an inline code span opens none."""
+    spans = [m.span() for m in re.finditer(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)", line)]
+    return next((m.start() for m in re.finditer("<!--", line) if not any(a <= m.start() < b for a, b in spans)), -1)
+
+
 def _mask(text):
     """(lines, code, open): the text's lines with every comment taken out — one that held nothing else is SKIP — the set of
     the indexes of the lines inside a fenced block, its fences included, and the number of the first fence never closed,
@@ -307,15 +313,15 @@ def _mask(text):
                 i = end + 1
                 continue
             unclosed = unclosed or i + 1
-        at = ln.find("<!--")
-        while at >= 0 and ln[:at].count("`") % 2 == 0:
+        at = _comment_at(ln)
+        while at >= 0:
             if "-->" in ln[at:]:
                 ln = ln[:at] + ln[at:].split("-->", 1)[1]
             elif any("-->" in later for later in raw[i + 1:]):
                 ln, comment = ln[:at], True
             else:
                 break
-            had, at = True, ln.find("<!--")
+            had, at = True, _comment_at(ln)
         if had:
             out[i] = (ln if raw[i][:1].isspace() else ln.lstrip()) if ln.strip() else SKIP
         i += 1
@@ -323,7 +329,13 @@ def _mask(text):
 
 
 def _unclosed(text):
-    return _mask(text)[2]
+    """The number of the line where a code block runs on past its author's intent: the first fence never closed, or a
+    heading this script looks for taken in by a block, since a fence left open pairs with the next one below it."""
+    lines, code, unclosed = _mask(text)
+    looked = {h.lower() for h in SECTIONS + ("Open questions", "Architecture decisions", "Decision", "Decision Outcome")}
+    taken = next((i + 1 for i in sorted(code) if re.sub(r"^##\s+(\d+\.\s*)?", "", lines[i]).strip().lower() in looked
+                  and lines[i].startswith("## ")), None)
+    return min((n for n in (unclosed, taken) if n), default=None)
 
 
 def statements(section):
@@ -391,20 +403,21 @@ def _section_of(body, heading):
 def _organisation(arch, sha, files):
     """(ADRs, known, problems): each ADR, in any ADR folder at any depth, as promotion-signals.py reads them; and what a
     link may name an artifact of the repository by: `ids`, those a frontmatter gives or a `<letters>-<digits>` stem
-    opens with, `paths`, and `repo`, the path of origin's URL, or None."""
-    adrs, known, problems = [], {"ids": set(), "paths": set(), "repo": _repo_path(arch)}, []
+    opens with, each with its file's name, `paths`, and `repo`, the path of origin's URL, or None."""
+    adrs, known, problems = [], {"ids": {}, "paths": set(), "repo": _repo_path(arch)}, []
     for p in files:
         base = p.rsplit("/", 1)[-1]
         in_adrs = p.startswith(S.ADR_DIRS)
-        if (not p.endswith(".md") or not (in_adrs or p.startswith(CHAPTER_DIRS))
-                or re.search(r"^(readme|index|(.*[-_])?template)\.md$", base, re.I)):
+        if not p.endswith(".md") or base.lower() in ("readme.md", "index.md") or not (in_adrs or p.startswith(CHAPTER_DIRS)):
             continue
         fm, body = H.split_frontmatter(H.read(arch, sha, p))
         _, b = H.fm_blocks(fm)
+        if re.search(r"^(.*[-_])?template\.md$", base, re.I) and not re.match(r"[A-Za-z]+-\d+", base) and S.adr_status(b, body) not in S.STATUS_MAP:
+            continue  # the form an ADR is written from, not one
         aid = S.artifact_id(b, base)
         known["paths"].add(p)
         if H.fm_scalar(b, "id") or re.match(r"[A-Za-z]+-\d+", base):
-            known["ids"] |= {aid, base[:-3]}
+            known["ids"].update({aid: base, base[:-3]: base})
         if in_adrs:
             title = H.fm_scalar(b, "title", strip_comment=False)
             title = title or next((ln[2:].split(":", 1)[-1].strip() for ln in body if ln.startswith("# ")), aid)
@@ -414,7 +427,7 @@ def _organisation(arch, sha, files):
                 problems.append(H.problem("unknown-status", p, 0, "status %r is none of %s, so it is not read as accepted"
                                           % (status, ", ".join(sorted(S.STATUS_MAP)))))
             if _unclosed("\n".join(body)):
-                problems.append(H.problem("open-fence", p, 0, "a code fence that is never closed"))
+                problems.append(H.problem("open-fence", p, 0, "a code fence left open: what follows it may be read as code"))
             adrs.append({"id": aid, "stem": base[:-3], "path": p, "title": title, "status": status, "decision": decision,
                          "successor": H.fm_scalar(b, "superseded_by")})
     return adrs, known, problems
@@ -431,17 +444,19 @@ def _repo_path(arch):
 
 
 def _names_artifact(word, target, known):
-    """Whether a link names an artifact of the architecture repository: by an id, by a path inside it, or by a forge
-    link into it."""
+    """Whether a link names an artifact of the architecture repository: by an id, by a path inside it, or by a forge link
+    into it. A forge link into a repository spelled otherwise, as one renamed, moved or forked is, still names it where
+    both the id and the file's name are the artifact's."""
     target = target.split("#", 1)[0]
-    m = re.match(r"^[a-z]+://[^/]+/(.+?)/(?:-/)?blob/[^/]+/(.+)$", target)
-    if m:
-        if known["repo"] and m.group(1) != known["repo"]:
-            return False
-        target = m.group(2)
-    elif "://" in target:
-        return word in known["ids"]
-    return word in known["ids"] or target in known["paths"] or bool(re.match(r"^radar(/|\.)", target))
+    m = re.match(r"^[a-z]+://[^/]+/(.+?)/(?:-/)?blob/(.+)$", target)
+    if m and known["repo"] and m.group(1).lower() != known["repo"].lower():
+        return known["ids"].get(word) == target.rsplit("/", 1)[-1]
+    if word in known["ids"]:
+        return True
+    if "://" in target and not m:
+        return False
+    path = "/" + (m.group(2) if m else re.sub(r"^(\.{0,2}/)+", "", target))
+    return bool(re.search(r"/radar(/|\.(ya?ml|json|csv)$)", path)) or any("/" in p and path.endswith("/" + p) for p in known["paths"])
 
 
 def _reviews(text, known):
@@ -467,7 +482,7 @@ def _ledger_at(arch, sha):
 
 def _pending(arch, sha):
     """The branches, local or on origin, whose ledger holds an outcome no commit of <sha>'s history ever held: an earlier
-    run's, not merged. Read by content and over the whole history, so a squash merge lands a branch, and an entry a later
+    run's, not merged. A branch <sha> contains is merged, whatever became of its ledger; any other is read by content and over the whole history, so a squash merge lands a branch, and an entry a later
     run replaced or dropped does not bring it back."""
     def held(text):
         return {(e["source"], e["digest"]) for e in parse_ledger(text)[0]} if text else set()
@@ -475,7 +490,7 @@ def _pending(arch, sha):
     for c in H.git(arch, "log", "--format=%H", sha, "--", LEDGER).split():
         landed |= held(_ledger_at(arch, c))
     return [full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):]
-            for full in H.git(arch, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").split()
+            for full in H.git(arch, "for-each-ref", "--format=%(refname)", "--no-merged", sha, "refs/heads", "refs/remotes/origin").split()
             if full != "refs/remotes/origin/HEAD" and held(_ledger_at(arch, full)) - landed]
 
 
@@ -562,7 +577,7 @@ def collect(specs, specs_ref, arch, arch_ref):
         parsed, bad = H.parse_ard(text, a["path"])
         problems += bad
         if _unclosed(text):
-            problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence that is never closed"))
+            problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence left open: what follows it may be read as code"))
         missing = sorted(n for n in (d["n"] for d in parsed["decisions"]) if "%s-AD%d" % (a["key"], n) not in recs)
         if recs and missing:
             unharvested.append({"file": a["path"], "ids": ["%s-AD%d" % (a["key"], n) for n in missing]})
@@ -796,9 +811,12 @@ def selftest():
             ("tildes inside backticks", "Text\n\n```\n~~~\n# x\n```\n\n- after", ["Text ``` ~~~ # x ```", "after"]),
             ("a fence never closed", "Text\n\n```\n# x", ["Text", "```"]),
             ("text after a comment", "<!-- why --> The api owns totals.\n\n- One\n  <!-- note -->\n  goes on", ["The api owns totals.", "One goes on"]),
+            ("a comment's marks in inline code", "- write ``<!--`` first\n- between\n- and ``-->`` last", ["write ``<!--`` first", "between", "and ``-->`` last"]),
             ("a heading in a comment", "<!--\n## Contracts\n- no\n-->\n- yes", ["yes"])):
         got = split(body)
         check(got == (want, ["LAST"]), "fences and comments: %s: %r" % (why, got))
+    lost = "## Contracts\n\n```yaml\na: 1\n\n## Edge cases & risks\n\n```yaml\nb: 2\n```\n"
+    check(_unclosed(lost) == 6 and _unclosed("```\n## Usage\n```\n") is None, "a fence that takes in a section's heading is known: %r" % _unclosed(lost))
     check(_unclosed("a\n```\nb\n") == 2 and _unclosed("```\nb\n```\n") is None, "a fence never closed is known")
     check([n for n, _ in statements(sec)][:3] == [2, 5, 9], "statements_lines: %r" % [n for n, _ in statements(sec)])
 
@@ -958,6 +976,11 @@ def selftest():
         commit(ar, {LEDGER: more}, "squash of docs/apply-1")
         commit(ar, {LEDGER: good}, "a later run drops its entry")
         check(run()["pending"] == [], "pending_branch: landed once, dropped since: %r" % run()["pending"])
+        git(ar, "switch", "-q", "-c", "docs/apply-2")
+        commit(ar, {LEDGER: more.replace("9" * 16, "7" * 16)})
+        git(ar, "switch", "-q", "main")
+        git(ar, "merge", "-q", "-s", "ours", "-m", "its ledger left out", "docs/apply-2")
+        check(run()["pending"] == [], "pending_branch: merged with its ledger left out: %r" % run()["pending"])
         commit(ar, {"docs/adr/template.md": "# T\n\nStatus: <status>\n", "templates/x.md": "x\n"})
         commit(sp, {ARD_AT: moved + "\n```\nnever closed\n"})
         check([(x["kind"], x["file"]) for x in run()["problems"]] == [("open-fence", ARD_AT)], "an open fence is said, an ADR template is not: %r" % run()["problems"])
@@ -979,15 +1002,20 @@ def selftest():
         commit(sp, {ARD_AT: "---\nkey: ACME-17\n---\n# A\n\n## Architecture decisions\n\n### [AD#1]: T\n\nno rule\n\n## Open questions\n\n```\n# c\n```\n\n" + q,
                     "architecture/decisions/ACME-17-AD9.md": rid(9)})
         commit(ar, {"decisions/README.md": "# none here\n", "docs/adr/api/ADR-0002-b.md": "# ADR-0002: B\n\n## Status\n\nAccepted\n\n## Decision\n\nDo:\n\n```sh\n# run it\n```\n\nand NEVER y.\n",
-                    "docs/adr/0003-c.md": "# C\n\nStatus: Implemented\n\n## Decision\n\nZ.\n", "patterns/PAT-001-outbox.md": "# Outbox\n", "standards/lists.md": "# Lists\n\nAB-17 ARD § Contracts\n", "principles/security.md": "# S\n",
+                    "docs/adr/0003-c.md": "# C\n\nStatus: Implemented\n\n## Decision\n\nZ.\n", "patterns/PAT-001-outbox.md": "# Outbox\n", "standards/lists.md": "# Lists\n\nAB-17 ARD § Contracts\n", "principles/security.md": "# S\n", "docs/adr/ADR-0012-one-invoice-template.md": "# ADR-0012: I\n\nStatus: Accepted\n\n## Decision\n\nOne template.\n",
                     LEDGER: render_ledger([{"source": "ACME-17 ARD review", "digest": "e" * 16, "text": "t", "outcome": "needs-adr", "adr": "ADR-0002-b"}])})
         check((cli("--arch", ar, "--arch-ref", "main", "--needs-adr")[1] or {}).get("entries") == [{"adr": "ADR-0002", "source": "ACME-17 ARD review", "text": "t"}],
               "needs_adr_by_stem")
         code, out, err = cli("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect")
         out = out or dict.fromkeys(("items", "problems", "unharvested"), [])
-        check([(i["source"], i["text"][-12:]) for i in out["items"] if i["kind"] == "adr"] == [("ADR-0002", "and NEVER y.")], "adrs_in_any_folder: %s %r" % (err, out["items"]))
+        check([(i["source"], i["text"][-12:]) for i in out["items"] if i["kind"] == "adr"] == [("ADR-0002", "and NEVER y."), ("ADR-0012", "ne template.")], "adrs_in_any_folder: %s %r" % (err, out["items"]))
         check([x["kind"] for x in out["problems"] if x["file"].startswith("docs/adr")] == ["unknown-status"], "adr_status_unknown_is_said: %r" % out["problems"])
         check(len([i for i in out["items"] if i["kind"] == "review"]) == 3, "reviews_by_stem_and_by_path: %r" % [i["text"] for i in out["items"] if i["kind"] == "review"])
+        known = _organisation(ar, H.resolve(ar, "main"), H.list_files(ar, "main"))[1]
+        for want, word, to in ((True, "ADR-0002", "https://h/O/R/blob/main/docs/adr/api/ADR-0002-b.md"), (True, "ADR-0002", "https://h/old/r/blob/main/docs/adr/api/ADR-0002-b.md"),
+                               (False, "ADR-0002", "https://h/other/x/blob/main/ADR-0002-theirs.md"), (True, "our", "../arch/standards/lists.md#x"), (True, "our", "./standards/lists.md"),
+                               (True, "our", "https://h/o/r/blob/feat/x/standards/lists.md"), (True, "the", "../radar/radar.yaml"), (False, "security", "https://h/form")):
+            check(_names_artifact(word, to, known) is want, "names_artifact: %s %s" % (word, to))
         check(out["unharvested"] == [], "unharvested leaves out what a harvest cannot record")
     check(_citations([("a.md", "AB-17 ARD § Contracts")], set(), set(), {"B-17"}) == {}, "a key is matched whole")
 

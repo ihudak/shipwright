@@ -105,16 +105,18 @@ Where §3 left no item, no stale citation and no orphan → report `Nothing to a
 
 It is pinned to the §2 Opus chain: a missed chapter is the costly failure, and nothing after it looks for one. `status: ERROR` or a failed dispatch → stop, naming its error; nothing has been written. A run with more than 60 items dispatches it once for every 60, in the order of `n`, the stale citations, the orphans and the proposal for the repository's own guide going to the first, and the others told so.
 
-**Check what it returns** before showing any of it. Each number asked for comes back once; each edit's `file` is inside `<root>`, is not an ADR, the ledger or the catalog, and exists unless its kind is `new-chapter`; and each `anchor` stands in its file exactly once, in the forms the agent's *Where an edit goes* gives. Every stale citation and orphan the JSON holds comes back too. An item that fails is sent back once, with the fault, by the same dispatch with `numbers` naming it alone; one that fails again is shown as *not planned* and left out.
+**Check what it returns** before showing any of it. Each number asked for comes back once; each edit's `file` is inside `<root>`, is not an ADR, the ledger or the catalog, and exists unless its kind is `new-chapter`; and each `anchor` but `none`, which an orphan with nothing left to edit carries, stands in its file exactly once, in the forms the agent's *Where an edit goes* gives. Every stale citation and orphan the JSON holds comes back too. An item that fails is sent back once, with the fault, by the same dispatch with `numbers` naming it alone; one that fails again is shown as *not planned* and left out.
 
 ## 5. Conflicts and architecture reviews
 
-An item the planner returns with a `conflicts` entry, and every `review`, is asked about on its own before §6, in the order of `n`: what the decision says, what the artifact says, both quoted, then the choices by what it departs from — one question for each artifact it breaks. Where a review and another item break the same rule in the same way, one question settles both, naming both:
+An item the planner returns with a `conflicts` entry is asked about on its own before §6, in the order of `n`: what the decision says, what the artifact says, both quoted, then the choices by what it departs from — one question for each artifact it breaks. Where a review and another item break the same rule in the same way, one question settles both, naming both:
 
 - **a standard, principle, pattern or reference architecture:** `choices: ["Add an exception to <artifact> (you'll be prompted)", "Change what <artifact> says (you'll be prompted)", "Refuse the departure (you'll be prompted)"]`. An exception needs its reason and when it ends — a date, a release, a piece of work, or *does not end*;
 - **an accepted ADR:** `choices: ["Ask for an ADR superseding <ADR id>", "Refuse the departure (you'll be prompted)"]`. An ADR is never edited and carries no exception of this command's;
 - **a technology in the radar's `hold` or `retire` ring:** `choices: ["Move it to another ring (you'll be prompted)", "Keep the ring and note the exception (you'll be prompted)", "Refuse it (you'll be prompted)"]`;
 - **a technology the radar does not list:** `choices: ["Add it to the radar (you'll be prompted)", "Refuse it (you'll be prompted)"]`, the prompt asking for its ring.
+
+**A `review` the planner returns with no conflict** departs from nothing the repository says: it goes to §6 with the rest, and is recorded `not-needed` with the planner's reason.
 
 No option is recommended: the run states what each side says, and the organisation's rule is the architect's to set. What the answer gives:
 
@@ -126,7 +128,7 @@ No option is recommended: the run states what each side says, and the organisati
 
 **One item has one outcome.** Where it breaks several artifacts and the answers differ, a refusal decides over a request for an ADR, and that over an exception or a change: `refused` (or `not-needed`), else `needs-adr`, else `applied`. Under either of the first two, nothing agreed for that item is written — no exception, changed rule, ring or radar entry — since one chapter would then allow what another forbids; say so before the next question. So, of one item's questions, ask the one about an accepted ADR first.
 
-**What happens to a review afterwards.** This run writes nothing in the specs repository. The next `/product-workflows:create-ard` refine of that ARD reads the outcome by `--reviews`, ticks an `applied` entry and puts a `refused` one back to the architect; the next `/product-workflows:promote-decisions` run offers each `needs-adr` ADR as a superseding candidate, by `--needs-adr`. The report names both.
+**What happens to a review afterwards.** This run writes nothing in the specs repository. The next `/product-workflows:create-ard` refine of that ARD reads the outcome by `--reviews`, ticks an `applied` or a `not-needed` entry and puts a `refused` one back to the architect; the next `/product-workflows:promote-decisions` run offers each `needs-adr` ADR as a superseding candidate, by `--needs-adr`. The report names both.
 
 **A decision that conflicts and is refused** stays live in its ARD. Name it in the report: the ARD's own departure still has to be settled there.
 
