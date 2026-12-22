@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.116.1] — 2026-12-22
+
+The status line's identity line keeps its spaces. **What changes for you.**
+
+- **A space after the machine icon.** The status line now prints the machine icon with the emoji variation selector (U+1F5A5 U+FE0F). Without it, a terminal counts the icon one column wide while the font draws it two wide, so the space before the machine's name disappeared under the icon. A terminal that ignores the selector draws the line as before.
+- **A space after the container mode's icon.** `🔒 restricted`, `🔍 discovery` and `🌐 open` now have a space between the icon and the word, which ran together before.
+
 ## [1.116.0] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff" (`docs/superpowers/plans/2026-12-11-git-g1-part3-batch2b-scripted-handoff.md`; `product-workflows` 3.99.14, `dev-workflows` 4.73.6, `docs-workflows` 1.56.2), its share in this plugin: `phase-handoff`'s `handoff-to-main` runs in `specs-git.py` through the `specs-git` skill, the handoff's move asks before it moves, and a `branch-check` on a run's own `-<n>`-suffixed branch no longer sends the run to the default branch. It closes `docs/superpowers/to-fix.md`'s BRANCHCHECK-SUFFIX, SWITCH-ASKS-BEFORE-D15, UNRELATED-HISTORIES-MERGE, START-PARTIAL-WRITE, GATE-STARTED-NONE, PASTE-QUOTING and P20-MUTANT-GAPS (INGEST-PACKAGE, closed in `product-workflows` 3.99.14, is that plugin's), narrows D15, MIDRUN-HANDOFF, WORKTREE-HELD-SWITCH, RO-SIZE and LB18, and leaves CREATE-BEFORE-FETCH, RERUN-CONTINUATION and TU-LINK open. **What changes for you.**
