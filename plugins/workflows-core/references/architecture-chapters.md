@@ -152,7 +152,7 @@ A row answered *apply* whose planner line reads *nothing* is recorded `applied` 
 ## 7. Write
 
 1. **Branch.** §9's `finish-architecture-branch` step 1 cuts it, before the first write. The name is shown in §6's last question, `Branch: <name>`.
-2. **Edits.** Each approved edit, exactly as shown. A new chapter is written from the repository's own template for its kind where it has one, else in the shape of the newest file of that kind, takes the next free id by that kind's pattern, and gets its catalog entry where the repository has a catalog. Where an edit changes a title, status or tag the catalog repeats, the catalog changes with it.
+2. **Edits.** Each approved edit, exactly as shown, with the blank lines the file keeps round its headings and lists. A new chapter is written from the repository's own template for its kind where it has one, else in the shape of the newest file of that kind, takes the next free id by that kind's pattern, and gets its catalog entry where the repository has a catalog. Where an edit changes a title, status or tag the catalog repeats, the catalog changes with it.
 3. **The ledger.** One plan holding every item settled in §3, §5 and §6, checked with `--check` and then written. `chapters` names every file an approved edit carries the item into, one made under another item's number included. `drop` holds the `source` and `digest` of the `prior` of each item settled, and of each orphan applied, with an edit or without: an entry whose text the ARD no longer holds would otherwise come back as an orphan every run, and, were the old text ever restored, count as settled. A stale citation that was moved has no entry: it is no longer found.
 
 A run whose answers settle items with no edit at all still writes the ledger, on a branch, and hands it off.
@@ -175,7 +175,7 @@ A run whose answers settle items with no edit at all still writes the ledger, on
   > specs_ref:  <default-ref>"
 ```
 
-A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, or, where it names a ledger entry, in §7's plan, recorded again as step 3 there does, an entry of it already dropped being no fault; run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question, which then recommends nothing.
+A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, or, where it names a ledger entry, in §7's plan, recorded again as step 3 there does, an entry of it already dropped being no fault; run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question; where it is a `BLOCK` again, say that the review does not pass, and recommend *Keep the commit local*. **On a `PASS`**, the first review's or the second's, each MAJOR is put to the architect the same way, by that question, and what they take is made, the tests run again and the plan recorded again, with no further review; the MINORs are listed, and one is made where the architect asks for it.
 
 ## 9. Hand off
 
