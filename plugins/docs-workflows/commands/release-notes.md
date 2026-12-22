@@ -811,8 +811,9 @@ Outside that one case there is no question to ask and no option that replaces th
    `workflows-core:phase-handoff` §4.1's *Not offered* row alone, `Phase handoff: not offered —
    <reason>`, `<reason>` `$SPECS_PATH is unset; the draft stays written and uncommitted in <the
    folder>` or `<the folder> is outside $SPECS_PATH's work tree; the draft stays written and
-   uncommitted there` — printed by hand, never through `handoff prepare --not-offered`, which exits 2
-   where this session holds no record of the run. The first case is an
+   uncommitted there` — printed by hand in both cases, never through `handoff prepare --not-offered`:
+   the line is the one that call prints, and the call exits 2 on the second case's `--folder=`, which
+   lies outside `$SPECS_PATH`. The first case is an
    `@<path>` run, which needs no specs tree; the second is an `@<path>` to a folder in another tree —
    a second clone of the specs repository, say — which `resolve-address`'s path branch accepts
    (`workflows-core:addressing` §3). Outside means `git -C "$SPECS_PATH" rev-parse --show-toplevel`

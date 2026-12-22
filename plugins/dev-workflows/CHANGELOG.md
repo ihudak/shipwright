@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [4.73.6] — 2026-12-21
+## [4.73.6] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `product-workflows` 3.99.14, `docs-workflows` 1.56.2): the text of `/conformance`, `/design`, `/implement` and `/ready` says which branch an earlier session's handoff may be reused on, as `workflows-core`'s `phase-handoff` §2.2 now words it, and `/design`'s per-Epic loop labels each Epic's handoff by its key. **What changes for you.** A resumed run's handoff reuses an earlier session's branch only where it is still unmerged and, in a complete clone, shares a commit with the default branch; a `/design` run over several Epics offers each Epic's handoff under its own label, so one Epic's decline or branch never stands for the next's; and where `/design` or `/conformance` stops on a branch that shares no commit with the default branch, its page names the switch onto the default branch, not a merge git refuses.
 

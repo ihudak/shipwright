@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [3.99.14] — 2026-12-21
+## [3.99.14] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `dev-workflows` 4.73.6, `docs-workflows` 1.56.2): `/brd-reconcile` reads the right package's self-review after its handoff, `/brd-package` asks for its handoff's consent where it asked for the bundle and acts on it where the bundle exists, and the release-note offers stop warning about a limit `workflows-core` has fixed. **What changes for you.**
 

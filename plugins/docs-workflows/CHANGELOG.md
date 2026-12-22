@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.56.2] — 2026-12-21
+## [1.56.2] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `product-workflows` 3.99.14, `dev-workflows` 4.73.6): `/release-notes` on a PRD branch that `/update-prd` or a `/create-prd` re-run handed off under rule 4's `-<n>` suffix is taken by its Phase 0 branch check as a branch it builds on, `/release-notes`' own handoff runs in the script, and a draft it offers no handoff for is reported by `phase-handoff`'s *Not offered* row. **What changes for you.**
 
