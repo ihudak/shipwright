@@ -129,11 +129,14 @@ this order, never by opening every pointer:
    which the run reads in full where it stands, unless a counted line lists `resume.md` with the
    datetime its *Last completed* line holds now.
 2. **Read each pointer taken as open in full, and test it.** Where one is unreadable, its *Read*
-   line stops counting: take as open, in turn, each pointer it listed — and the legacy file, where it
-   listed that — that no counted line lists now, read each of those in full, and test each the same
-   way, until no pointer is newly taken as open. A pointer a counted line lists is not opened to
-   test it: the run that wrote that line read it in full and found it readable, since a run leaves
-   an unreadable pointer out of its *Read* line, and a per-run pointer is never changed once written.
+   line stops counting: take as open, in turn, each per-run pointer it listed that no counted line
+   lists now, and the legacy file, where it listed that, unless a counted line lists `resume.md`
+   with the datetime its *Last completed* line holds now — a counted line naming an older datetime
+   does not keep it closed; read each per-run pointer so taken in full, and test it the same way,
+   until no pointer is newly taken as open. A per-run pointer a counted line lists is not opened to
+   test it: the run that wrote that line read it in full and found it readable by the test of the
+   release that wrote the line — a run leaves an unreadable pointer out of its *Read* line — and a
+   per-run pointer is never changed once written.
 
 A pointer the run finds named `resume.md` is the legacy one, which only an earlier release
 writes. A pointer that is not open — a per-run one another readable pointer lists, or the legacy

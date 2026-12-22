@@ -3414,5 +3414,29 @@
     "old": "    ctx[\"print\"].append(ctx[\"host\"].lines.fill(\"rp.taken\" if taken else \"rp.no-specs\", {}))",
     "new": "    ctx[\"print\"].append(ctx[\"host\"].lines.fill(\"rp.no-specs\", {}))",
     "fails": "tr_once: a name that already stands, pre-placed"
+  },
+  {
+    "id": "status_transient_passed_over",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        if sb.transient(path):",
+    "new": "        if False:",
+    "fails": "status: a tail write's temporary file is in neither list"
+  },
+  {
+    "id": "status_transient_session_paths",
+    "group": "status",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if classify(path) and not transient(path):",
+    "new": "        if classify(path):",
+    "fails": "status: a tail write's temporary file is in neither list"
+  },
+  {
+    "id": "tl_seam_create_exdev",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "\"ENOSYS\", \"EXDEV\")",
+    "new": "\"ENOSYS\")",
+    "fails": "tl_seam_atomic: a link refused as crossing devices"
   }
 ]

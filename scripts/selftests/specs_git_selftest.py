@@ -152,6 +152,17 @@ def selftest(groups=None):
         check(set(got["other"]) == {frames, shot, prd, threat}, "status: the other list (%r)" % got)
         check(got["artifact"] == sorted(got["artifact"]) and got["other"] == sorted(got["other"]),
               "status: both lists sorted (%r)" % got)
+        # A tail write's temporary file, which a process killed part way leaves beside its target: in neither list,
+        # and no session file either, under the name the tail module writes it by (TMP_PREFIX).
+        tail_mod = _load_module("specs_git_tail")
+        stray = "specifications/PRD-ACME-1-zahlungsauslösung/dev-workflows/resume/%sab12_x9" % tail_mod.TMP_PREFIX
+        r.write(stray, "cut off\n")
+        got = status(r.path)
+        check(stray not in got["artifact"] + got["other"] and resume in got["artifact"]
+              and stray not in sb.dirty_session_paths(r.path) and resume in sb.dirty_session_paths(r.path)
+              and sb.transient(stray) and not sb.transient(resume),
+              "status: a tail write's temporary file is in neither list, nor a session file (%r)" % got)
+        os.remove(os.path.join(r.path, stray))
         got = cli("--specs", r.path, "status")
         check(got["_rc"] == 0 and set(got.get("artifact", [])) == {resume, follow, reg, "dev-workflows-cost/y.md"},
               "status: the CLI prints the same object (%r)" % got)
@@ -24964,8 +24975,10 @@ exit 3
                     self.fh.flush()
                     raise OSError(errno.ENOSPC, "No space left on device")
 
+            refusal = [errno.EPERM]
+
             def no_link(src, dst, *a, **k):
-                raise OSError(errno.EPERM, "Operation not permitted")
+                raise OSError(refusal[0], os.strerror(refusal[0]))
 
             def attempt(name, cut, link):
                 """A create of <name>.md, the <cut>th file it opens cut off (0: none), os.link failing as on a file
@@ -25014,6 +25027,12 @@ exit 3
                   "tl_seam_atomic: where the file system makes no hard link, create opens the file exclusively, "
                   "removes it again where the write is cut off, and never replaces one standing there (%r, %r, %r, %r)"
                   % (plain, cut_plain, taken_plain, left()))
+            refusal[0] = errno.EXDEV
+            cross = attempt("cross", 0, False)
+            check(cross.get("ok") is True and raw(os.path.join(folder, "cross.md")) == b"line one\nline two\n"
+                  and left() == ["cross.md", "plain.md", "whole.md"],
+                  "tl_seam_atomic: a link refused as crossing devices takes the exclusive open too (%r, %r)"
+                  % (cross, left()))
 
         def seam_only():
             path = os.path.join(HERE, "specs_git_tail.py")

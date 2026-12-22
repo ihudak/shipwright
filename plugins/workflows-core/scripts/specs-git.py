@@ -291,7 +291,8 @@ def status(root):
     quoted; a rename or copy record carries its original path as a second field, consumed with it --
     and, where the record is a rename (R in either status column: the index's, or the working tree's for
     an intent-to-add file) and that original is OTHER, listed in OTHER too, so G1 names, and its Fix line
-    commits, both halves of the user's rename."""
+    commits, both halves of the user's rename. A transient path (session-branch.py's transient, §2.1 step 1) is in
+    neither list."""
     fields = sb.git(root, "status", "--porcelain", "-z", "--untracked-files=all").stdout.decode(
         "utf-8", "surrogateescape").split("\0")
     artifact, other = set(), set()
@@ -307,6 +308,8 @@ def status(root):
             i += 1  # the original path, which is no record of its own
             if "R" in record[:2] and original and not sb.classify(original):
                 other.add(original)  # its removal, staged or in the working tree, is the user's as much as the new path
+        if sb.transient(path):
+            continue  # a tail write's temporary file, left by a process killed part way: in neither list
         (artifact if sb.classify(path) else other).add(path)
     return {"artifact": sorted(artifact), "other": sorted(other)}
 

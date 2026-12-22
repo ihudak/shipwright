@@ -2195,8 +2195,11 @@ _RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _follow
         "resume": _resume}
 
 
-NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS")
-                         if hasattr(errno, name))  # what os.link raises where the file system makes no hard link
+NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV")
+                         if hasattr(errno, name))  # what os.link raises where the file system makes no hard link here
+# The name of every temporary file _apply writes beside its target: specs-repo-git §2.1 step 1 passes such a name over
+# (session-branch.py's transient), so one a killed process leaves is never staged and never G1's.
+TMP_PREFIX = ".tmp-"
 
 
 def _apply(target, text, mode):
@@ -2207,7 +2210,10 @@ def _apply(target, text, mode):
     temporary file beside it and os.replace, keeping the file's mode or, where none stands, giving create's
     (_kept_mode) (replace); or <target> removed (delete); the directories above it made where missing, save on a
     delete. Where the file system makes no hard link (NO_HARD_LINK), create opens <target> exclusively instead, and
-    removes it again where the write then fails. The text is written as UTF-8, a surrogate-escaped byte as the byte it
+    removes it again where the write then fails; there a process killed mid-write leaves a part of the text at
+    <target>. A process killed before the temporary file is removed or moved leaves it beside <target>, named
+    TMP_PREFIX and random characters: nothing removes it, and specs-repo-git §2.1 step 1 passes the name over, so it
+    is never staged, nor named among G1's paths. The text is written as UTF-8, a surrogate-escaped byte as the byte it
     stands for, and its line ends as it holds them; a text UTF-8 cannot write, a lone surrogate in it, is refused
     before anything is made or opened. {ok, path, error, taken}, error the OSError's reason and <target>, taken true
     only where create found a file standing at <target>; a replace that fails leaves the file as it stood."""
@@ -2227,7 +2233,7 @@ def _apply(target, text, mode):
                 with open(target, "a", encoding="utf-8", errors="surrogateescape", newline="") as fh:
                     fh.write(text)
             else:
-                fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
+                fd, tmp = tempfile.mkstemp(dir=directory, prefix=TMP_PREFIX)
                 moved = False
                 try:
                     with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
