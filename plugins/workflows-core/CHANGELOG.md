@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.120.0] — 2026-12-22
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.100.0; `dev-workflows` 4.73.11, whose pages change).
+
+### Added
+
+- **`architecture-chapters`**, the authority for carrying accepted decisions into an architecture repository's chapters: what counts as a decision to apply, the ledger `applied.yaml` and its four outcomes, the guards, both agents' dispatches, the choices a conflict or an architecture review takes, and the approval of every edit before it is written.
+- **`chapter-planner`** (Opus chain, read-only): proposes, for each accepted decision, the exact edits the repository's chapters need, or says why none, and returns a conflict with a standard, an ADR or the radar for the architect to settle.
+- **`chapter-reviewer`** (Opus chain, read-only): holds the edits to their decisions — faithful, sourced, consistent across chapters, and approved.
+
+### Changed
+
+- **`architecture-promotion` offers an ADR a review asked to have superseded**, whatever the friction against it (§5 *Asked for by a review*; `promotion-scout`'s `requested_superseding`). `finish-architecture-branch` (§11.1) takes a second caller's slug, paths, subject and body; `/product-workflows:promote-decisions` runs it as before.
+- `architecture-grounder` does not read `applied.yaml`.
+- `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name the command where they list their callers, and the family map draws it.
+
 ## [1.119.0] — 2026-12-22
 
 From the feedback of a live specs repository: with `dev-workflows` 4.73.10 and `product-workflows` 3.99.19, whose commands run the new `inputs-check`.

@@ -4,7 +4,7 @@ Cost attribution is one of the subsystems the companion `workflows-core` plugin 
 
 ## What a command declares
 
-Every cost-emitting command passes a `phase` and a `role` label at the point it calls the shared entry point, and the companion `workflows-core` plugin's attribution table carries one row per command. Fifteen commands emit a cost entry here, unless `--skip-costs` ([below](#skipping-cost---skip-costs)) — every command in this plugin but `/harvest-decisions` and `/promote-decisions`, which work on the team architecture knowledge base rather than advance a PRD- or BRD-scoped artifact — and all with a fixed pair rather than an inferred one:
+Every cost-emitting command passes a `phase` and a `role` label at the point it calls the shared entry point, and the companion `workflows-core` plugin's attribution table carries one row per command. Fifteen commands emit a cost entry here, unless `--skip-costs` ([below](#skipping-cost---skip-costs)) — every command in this plugin but `/harvest-decisions`, `/promote-decisions` and `/apply-decisions`, which work on the team and organisation architecture knowledge rather than advance a PRD- or BRD-scoped artifact — and all with a fixed pair rather than an inferred one:
 
 | Command(s) | Phase | Role |
 |---|---|---|

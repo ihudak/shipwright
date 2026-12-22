@@ -27,6 +27,7 @@ flowchart TD
         createard["/create-ard"]:::prod
         harvest["/harvest-decisions"]:::prod
         promote["/promote-decisions"]:::prod
+        applydec["/apply-decisions"]:::prod
     end
     subgraph PE["PE — breakdown & specification"]
         epics["/epics"]:::prod
@@ -54,6 +55,11 @@ flowchart TD
     harvest -.->|team records| promote
     harvest -.->|team decisions| design
     promote -.->|"accepted org ADRs — grounding"| createard
+    promote -.->|"an ADR accepted and merged"| applydec
+    harvest -.->|"team decisions, for the chapters"| applydec
+    createard -.->|"ARD statements and open architecture reviews"| applydec
+    applydec -.->|"standards, patterns, radar — grounding; reviews settled"| createard
+    applydec -.->|"an ADR a review asked to supersede"| promote
     createvi -->|prd.md| epics
     createard -->|ard.md| epics
     createard -->|"ard.md — PRD-level, or an Epic's"| specify
@@ -153,11 +159,11 @@ Nine nodes in the diagram are not this plugin's commands and are drawn for conti
 
 The diagram above shows where each command sits in the pipeline; [Roles and phases](roles-and-phases.md) says what each role is accountable for and what it hands over at each seam.
 
-**None of this plugin's own seventeen commands is known to collide with a Claude Code built-in today**, so every one of them works either way, bare or `product-workflows:`-qualified. Of the cross-plugin commands this diagram draws for continuity, `/docs-workflows:release-notes` collides, and `/dev-workflows:design` does on the accounts Claude Code's own `/design` is switched on for; both are qualified, as is every cross-plugin node, and they ship in the companion `docs-workflows` and `dev-workflows` plugins.
+**None of this plugin's own eighteen commands is known to collide with a Claude Code built-in today**, so every one of them works either way, bare or `product-workflows:`-qualified. Of the cross-plugin commands this diagram draws for continuity, `/docs-workflows:release-notes` collides, and `/dev-workflows:design` does on the accounts Claude Code's own `/design` is switched on for; both are qualified, as is every cross-plugin node, and they ship in the companion `docs-workflows` and `dev-workflows` plugins.
 
 ## Architecture knowledge base
 
-The architecture decisions of merged ARDs do not stay in their ARDs. They become the team's records, the strongest of them become organisation ADRs, and both feed the next ARD, specification and design:
+The architecture decisions of merged ARDs do not stay in their ARDs. They become the team's records, the strongest of them become organisation ADRs, what is accepted reaches the architecture repository's chapters, and all of it feeds the next ARD, specification and design:
 
 ```mermaid
 flowchart TD
@@ -166,7 +172,9 @@ flowchart TD
         kb["architecture/ — one record per decision + index.yaml"]
     end
     subgraph ARCH["Architecture repo — $ARCHITECTURE_REPO_PATH"]
-        org["accepted ADRs · radar · standards · principles"]
+        org["accepted ADRs"]
+        chapters["the chapters: standards · patterns · principles · radar · glossary"]
+        applied["applied.yaml — each decision's outcome"]
         proposed["proposed ADRs"]
     end
     createard["/create-ard"]:::prod -->|"ARD pull request, merged"| ards
@@ -180,6 +188,14 @@ flowchart TD
     proposed -.->|"reviewed and accepted by a human"| org
     kb -->|"team root"| grounder["architecture-grounder (workflows-core, read-only)"]:::core
     org -->|"organisation root"| grounder
+    chapters -->|"organisation root"| grounder
+    org -->|"accepted decisions"| applydec["/apply-decisions — PA, inside the architecture repo"]:::prod
+    kb -->|"live records"| applydec
+    ards -->|"statements + open architecture reviews"| applydec
+    applied <-->|"what is settled"| applydec
+    applydec -->|"approved edits — pull request"| chapters
+    applied -.->|"reviews allowed or refused — read by the ARD's next refine"| createard
+    applied -.->|"ADRs a review asked to supersede"| promote
     grounder -.->|"references + challenges"| createard
     grounder -.->|"references + challenges"| specify["/specify"]:::prod
     grounder -.->|"references + challenges — the changed items"| updatespec["/update-spec"]:::prod
@@ -192,6 +208,8 @@ flowchart TD
 ```
 
 [`/harvest-decisions`](commands/harvest-decisions.md) is a deterministic script: it reads only the default branch, writes one record per `[AD#N]` of every `ard.md` and `ard-<area>.md` in the `PRD-` and `EPIC-` folders, marks a record superseded or withdrawn, and never deletes one. [`/promote-decisions`](commands/promote-decisions.md) runs inside the architecture repository, where the Product Architect picks from ranked shortlists; it drafts `proposed` ADRs from that repository's own template on a pull request there, and never edits or accepts an ADR itself. On its next run it reads each ADR's `Origin:` line and records `accepted` or `rejected` on the team records it named. From then on `architecture-grounder` skips a team record whose ADR was accepted, or which an ADR already covers, and cites that ADR instead. The organisation root is `$ARCHITECTURE_REPO_PATH` alone — nothing scans for a clone — while the team root is read wherever `$SPECS_PATH/architecture/` exists; `--no-arch` turns off both roots and the security findings registers, the third source the same commands read.
+
+[`/apply-decisions`](commands/apply-decisions.md) runs there too, once decisions are accepted. It finds what the chapters do not say yet — accepted ADRs, live team records, ARD statements — and proposes the exact edits; the Product Architect approves each, and settles the architecture reviews ARDs have left open. `applied.yaml` remembers every outcome, so a decision is asked about once.
 
 ## Parameters at the BRD-to-PRD handoff
 
@@ -213,7 +231,7 @@ The three edges leaving `/brd-reconcile` into the PRD pipeline, as each command'
 |---|---|---|
 | **PM** | `/idea`, `/create-prd`, `/update-prd` (and an early `/docs-workflows:release-notes`); also `/brd-intake`, `/brd-split`, `/prd-ground` (either route), `/brd-interview`, `/brd-package`, `/brd-reconcile` | `idea.md`, then the PRD, in `$SPECS_PATH/specifications/PRD-<KEY>-<slug>/`; on the BRD route, the inventory, ledger, grounding findings, decision register, customer package and reconciliation record |
 | **PM** *(effort proposals — optional, gates nothing on the build ladder)* | [`/prd-proposal`](commands/prd-proposal.md), [`/brd-proposal`](commands/brd-proposal.md) | `proposal.md` and its rationale brief: in the `PRD-` slice folder for one slice, and in the `BRD-` container above a set of priced slices for the programme umbrella |
-| **PA** *(optional)* | `/create-ard`, then `/harvest-decisions` once ARDs have merged, and `/promote-decisions` inside the architecture repository; `/prd-ground` where the PM cannot clone the code repositories | the ARD, in the same specs feature folder as the PRD; the team's decision records under `$SPECS_PATH/architecture/`; proposed organisation ADRs on a pull request in the architecture repository |
+| **PA** *(optional)* | `/create-ard`, then `/harvest-decisions` once ARDs have merged, and `/promote-decisions` and `/apply-decisions` inside the architecture repository; `/prd-ground` where the PM cannot clone the code repositories | the ARD, in the same specs feature folder as the PRD; the team's decision records under `$SPECS_PATH/architecture/`; proposed organisation ADRs, and the chapters accepted decisions change, each on a pull request in the architecture repository |
 | **PE** | `/epics`, `/specify`, `/update-spec`; once every Epic has merged, `/dev-workflows:conformance <PRD-KEY>`; `/prd-ground` where the PM cannot clone the code repositories | `epic.md` per `EPIC-` folder, `_coverage.md` in the PRD folder, `specification.md` there (PRD-level) or per `EPIC-` folder — each on the specs repo's default branch; the PRD-level `_conformance.md` |
 
 See [Roles and phases](roles-and-phases.md) for what each role owns, consumes, and hands off — this table only shows where the commands sit. The Dev role, downstream of this plugin's spine, is documented on the companion `dev-workflows` plugin's own Roles and phases page.
