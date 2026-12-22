@@ -274,13 +274,20 @@ The `after-merge` part says, in this order: what is still unmerged and which com
 
 **Files:**
 - Create: `plugins/workflows-core/docs/commands/after-merge.md`
-- Modify: `plugins/workflows-core/docs/` (`README.md`, `family-map.md`, `getting-started.md`, `reference/references.md`, `reference/session-feedback.md` where they list commands or skills); the four pages holding `no command removes them yet`; the handoff pages of the four dependent plugins; `CLAUDE.md`; `.claude/rules/` (`workflows-core.md`, `-git.md`, `-handoff.md`, `-tail.md`); the root `README.md` where it lists commands
+- Modify: `plugins/workflows-core/docs/` (`README.md`, `workflow.md`, `family-map.md`, `getting-started.md`, `reference/references.md`, `reference/session-feedback.md` where they list commands or skills); the four pages holding `no command removes them yet`; the handoff pages and `docs/workflow.md` of the four dependent plugins; `CLAUDE.md`; `.claude/rules/` (`workflows-core.md`, `-git.md`, `-handoff.md`, `-tail.md`); the root `README.md` where it lists commands
 
 - [ ] **Step 1:** Run `./scripts/check-docs.sh --root .`. Expected: fails on the undocumented command.
 - [ ] **Step 2:** Write the page from the command file: synopsis, the five answers a pull request can get, what is never touched, the fallback, the pointer pull request, and what a shared checkout means.
-- [ ] **Step 3:** Rewrite the four `no command removes them yet` pages. Then sweep by subject for `never deletes`, `cleanup`, `prune`, `-D` and "every command that writes into" over `plugins/`, `CLAUDE.md`, `.claude/rules/`, `docs/maintainers/` and `README.md`, and disposition each hit in the task report.
-- [ ] **Step 4:** Add the exception to `CLAUDE.md`'s specs-preflight rule. Re-derive every count touched, with the command that gives it. Keep `CLAUDE.md` under 36,000 characters.
-- [ ] **Step 5:** Run `check-docs.sh --root .`, `validate-catalog.py`, `check-id-grammar.sh --root .` and `--baseline`, and the mermaid check. Expected: pass. Commit: `docs: /workflows-core:after-merge`.
+- [ ] **Step 3: Diagrams.** Quote every node and edge label.
+  - `docs/commands/after-merge.md` gets its own flow: records (or the fallback question) → check each pull request → its five answers → switch, pull, delete → the pointer question → next step.
+  - `docs/family-map.md`: a node `aftermerge["/workflows-core:after-merge"]:::core` in the *Anytime* group, and the sentence above the diagram that counts or lists what it shows.
+  - `workflows-core/docs/workflow.md`: a node in *Cross-cutting commands*, with `pipeline -.->|"its pull requests, once you merge them"| aftermerge` and `aftermerge -.->|"names the next command"| pipeline`.
+  - `docs/workflow.md` of `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows`: one node, `/workflows-core:after-merge — after you merge`, joined to the diagram's handoff or merge point. Where a diagram has no such point, say in the task report why it was left out; never invent one.
+  - The per-command diagrams are unchanged, because each ends at its own handoff. Their pages carry the hint in prose.
+  - Run `node scripts/mermaid/check-mermaid.mjs --root .` (after `npm ci --prefix scripts/mermaid --ignore-scripts`). Expected: every block parses.
+- [ ] **Step 4:** Rewrite the four `no command removes them yet` pages. Then sweep by subject for `never deletes`, `cleanup`, `prune`, `-D` and "every command that writes into" over `plugins/`, `CLAUDE.md`, `.claude/rules/`, `docs/maintainers/` and `README.md`, and disposition each hit in the task report.
+- [ ] **Step 5:** Add the exception to `CLAUDE.md`'s specs-preflight rule. Re-derive every count touched, with the command that gives it. Keep `CLAUDE.md` under 36,000 characters.
+- [ ] **Step 6:** Run `check-docs.sh --root .`, `validate-catalog.py`, `check-id-grammar.sh --root .` and `--baseline`, and the mermaid check. Expected: pass. Commit: `docs: /workflows-core:after-merge`.
 
 ### Task 9: Release
 
