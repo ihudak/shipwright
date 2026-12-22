@@ -532,7 +532,7 @@ model_routing:
   current_model: <the model this orchestrator/grill is running under>
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # code-scanner, docs-grounder, impl-maintenance
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # code-scanner, docs-grounder, impl-maintenance
   review_model:    <§2 Opus chain>     # ard-reviewer (frontmatter-pinned; recorded, no override unless §10 enforces a model); architecture-grounder (dispatched on it, no frontmatter pin)
   threat_modeler_model: <§2 Opus chain>   # threat-modeler (frontmatter-pinned; recorded, no override unless §10 enforces a model) — Phase 4.3, only where a threat model is added or refined
   authoring_model: <= current_model>   # the interactive grill + ARD authoring (session model, not a delegated subagent)

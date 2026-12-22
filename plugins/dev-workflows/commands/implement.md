@@ -726,7 +726,7 @@ model_routing:
   current_model: <the model this orchestrator is running under>   # the session's own model; implementation_model below takes it at SIMPLE
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every *_model below equals it — each names a dispatched step, implementation_model and fixes_model included — and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # code-scanner, Phase 2A exploration, test-writer, test-baseliner, the Phase 4 maintenance agents
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # code-scanner, Phase 2A exploration, test-writer, test-baseliner, the Phase 4 maintenance agents
   planning_model: <§2 Opus chain>   # risk-planner (Phase 2B; SIGNIFICANT/HIGH-RISK only; frontmatter-pinned, recorded, no override unless §10 enforces a model)
   review_model:  <§2 Opus chain>    # code-review (Phase 3B, and Phase 3A step 6's review gate at MODERATE; frontmatter-pinned, recorded, no override unless §10 enforces a model)
   implementation_model: <§4's coding-model rule: current_model at SIMPLE; from MODERATE up, current_model where it is an Opus-tier model (§4: Opus, Fable or Mythos), else the §2 Opus chain's first available row; at HIGH-RISK, the Fable value fable_escalation.choice holds, where it holds one and the session is not on Fable or Mythos; under §10, run_flags.enforced_model>   # code-writer, every dispatch of it — re-resolved at every class change, for the dispatches after it, and rewritten by the Fable escalation guard where it escalates

@@ -608,8 +608,10 @@ if [ -z "$_id_mname" ] && [ "$_id_kind" = host ]; then
   if [ -z "$_id_mname" ]; then _id_mname=$(uname -n 2>/dev/null); _id_clean _id_mname "${_id_mname%%.*}"; fi
 fi
 _id_machine_seg=""
+# U+FE0F after 🖥 asks for its two-column emoji form: without it a terminal counts the icon one column
+# wide while the font draws two, and the space after it disappears under the glyph.
 if [ -n "$_id_mname" ]; then
-  _id_machine_seg="🖥 ${_id_mname}"
+  _id_machine_seg="🖥️ ${_id_mname}"
   [ "$_id_kind" = host ] && _id_machine_seg="${_id_machine_seg} (host)${_id_plat_part}"
 fi
 
@@ -627,9 +629,9 @@ if [ "$_id_kind" != host ]; then
   _id_clean _id_cmode "${DEV_CONTAINER_MODE:-}"
   case "$_id_cmode" in
     "")         ;;
-    restricted) _id_container_seg="${_id_container_seg} $(rgb 0 200 80)🔒restricted$(reset)" ;;
-    discovery)  _id_container_seg="${_id_container_seg} $(rgb 220 200 0)🔍discovery$(reset)" ;;
-    open)       _id_container_seg="${_id_container_seg} $(rgb 220 40 20)🌐open$(reset)" ;;
+    restricted) _id_container_seg="${_id_container_seg} $(rgb 0 200 80)🔒 restricted$(reset)" ;;
+    discovery)  _id_container_seg="${_id_container_seg} $(rgb 220 200 0)🔍 discovery$(reset)" ;;
+    open)       _id_container_seg="${_id_container_seg} $(rgb 220 40 20)🌐 open$(reset)" ;;
     *)          _id_container_seg="${_id_container_seg} $(dim)$(rgb 140 140 140)${_id_cmode}$(reset)" ;;
   esac
   _id_cpu=$(_id_cpus); [ -n "$_id_cpu" ] && _id_container_seg="${_id_container_seg} ${_id_cpu}"

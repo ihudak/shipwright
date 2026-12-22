@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.21] — 2026-12-22
+
+### Changed
+
+- **`/security-workflows:scan` names Sonnet 5.6 first** in its routing record, with Sonnet 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices).
+
 ## [0.13.20] — 2026-12-20
 
 GIT-G1 Part 3's batch 2a, "the scripted gates and the start's question", its share in this plugin (`workflows-core` 1.115.0, `product-workflows` 3.99.13, `dev-workflows` 4.73.5, `docs-workflows` 1.56.1): `/security-workflows:scan`'s not-found stop looks on the refs first, and the scan names the start's question where it says how it ends. It narrows `docs/superpowers/to-fix.md`'s RESOLVE-BEFORE-FETCH for that stop. **What changes for you.** With `workflows-core` 1.115.0, `/security-workflows:scan` typed while another run of this session is still open on the branch your specs checkout stands on first asks whether that run is finished or abandoned, and scans nothing beside one still in progress. Its branch check runs in `workflows-core`'s script: each path in its stop's commands is single-quoted, so that it pastes as one word, and the stop names no merge or switch while another run of this session is open on HEAD's branch. And where a key names no folder in your checkout, the scan looks for it on the refs first — in your checkout's last commit, on another branch, or on the default branch at origin — and, where it finds it or cannot tell, says where it is and what brings it in, or what could not be read, and stops there.
