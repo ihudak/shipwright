@@ -1,6 +1,6 @@
 # Two architecture knowledge base commands: `/init-architecture` and `/apply-decisions` — design
 
-**Date:** 2026-12-22. **Status:** draft, awaiting the maintainer's approval.
+**Date:** 2026-12-22. **Status:** approved by the maintainer on 2026-12-22.
 
 ## 1. Intent
 
