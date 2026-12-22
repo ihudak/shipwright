@@ -35,7 +35,7 @@ Add both keys to `cost-prices.yaml` with the rates above, Opus 5.6 with a `fast:
 
 Each of the agents that searches a working tree gets one rule, worded the same everywhere: where it has no `Glob` or `Grep` tool, it searches with `find` and `grep` through Bash. The rule covers search only: absolute quoted paths, the pattern quoted and placed after `--`, and never `-exec`, `-ok`, `-delete` or an option that writes a file. The path limits an agent already puts on `Glob` and `Grep` bind these commands too, `grounding-verifier`'s blindness rule above all. Each "only use of Bash" sentence is amended to admit it.
 
-`conformance-tracer`, `docs-auditor`, `docs-audit-reviewer` and `diff-summarizer` read repositories only at a git ref and must not search the checkout, so they keep their git reads and do not get the rule. That leaves 21 agents. (The approved text named the first two; reading the other two for the plan showed the same rule in each.) The `tools:` lists do not change.
+`conformance-tracer`, `docs-auditor`, `docs-audit-reviewer` and `diff-summarizer` read repositories only at a git ref and must not search the checkout, so they keep their git reads and do not get the rule. `session-analyst` keeps its own reference's rule, which forbids printing a transcript line whole. That leaves 20 agents. (The approved text named the first two; reading `docs-audit-reviewer` and `diff-summarizer` for the plan showed the same rule in each, and the final review found `session-analyst`'s.) The `tools:` lists do not change.
 
 ### 5. Release
 

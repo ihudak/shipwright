@@ -20,8 +20,8 @@ Claude Opus 5.6 and Claude Sonnet 5.6 are priced and routed (`dev-workflows` 4.7
 
 ### Fixed
 
-- **Opus 5.6 and Sonnet 5.6 were priced too high, with no note.** Neither had a key, so the prefix fallback priced Opus 5.6 as Opus 5 (input and output 1.25x too high, cache reads 2.5x) and Sonnet 5.6 as Sonnet 5 (cache reads 2x). Entries already written keep their figures. Every other rate in the table was checked against the pricing page on 2026-12-22 and is unchanged.
-- **`architecture-grounder`, `code-scanner`, `docs-grounder`, `promotion-scout` and `session-analyst` can search.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too.
+- **Opus 5.6 and Sonnet 5.6 were priced too high, with no note.** Neither had a key, so the prefix fallback priced Opus 5.6 as Opus 5 (input and output 1.25x too high, cache reads 2.5x) and Sonnet 5.6 as Sonnet 5 (cache reads 2x). Entries already written keep their figures. Every other rate in the table was checked against the pricing page on 2026-12-22 and is unchanged, save Opus 4.8's fast-mode rates, which the page no longer lists and which are kept for older transcripts.
+- **`architecture-grounder`, `code-scanner`, `docs-grounder` and `promotion-scout` can search.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too.
 
 ## [1.116.1] — 2026-12-22
 

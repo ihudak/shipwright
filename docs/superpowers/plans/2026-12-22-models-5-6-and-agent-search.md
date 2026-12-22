@@ -95,3 +95,7 @@ Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except
 - [ ] **Step 1: Gates.** Run the `run:` steps of `.github/workflows/validate-catalog.yml` as one `&&` chain, less `check-docs.sh --selftest` where `CLAUDE.md`'s three `git` tests allow it, and read the chain's own exit code. Expected: 0. A step this machine cannot run is reported, never counted as passed.
 - [ ] **Step 2: Live probe.** With `claude -p --plugin-dir`, dispatch the edited `design-reviewer` and `ard-reviewer` on a scratch tree holding a file named `a$(touch PWNED).txt`, and ask each to find a known string. Expected: each finds it through Bash and no `PWNED` file exists.
 - [ ] **Step 3: One fresh reviewer** over the whole branch diff against the spec; fix what it proves.
+
+## After the final review
+
+The final review changed Task 3: `session-analyst` lost the section, whose `grep -rn` contradicts `session-diagnosis.md` §1, so 20 agents hold it; and the section gained the `-path` form for a glob holding a `/`, the `-l` and `-c` modes, and `-fprint0`. Task 3's text above is what was first built. The live probe ran on an ordinary folder holding a file with a hostile name, because Claude Code refuses a command naming a hostile folder.

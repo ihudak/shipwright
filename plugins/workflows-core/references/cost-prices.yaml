@@ -5,7 +5,7 @@
 # rules, taken from it 2026-09-30; Haiku 5.5 and its prompt-length rule added from it
 # 2026-10-08; Fable 5.2 and Mythos 5.2 keys, with their fast-mode rates, taken from it
 # 2026-11-12; Opus 5.6 and Sonnet 5.6 keys added from it, and every rate below re-checked
-# against it, 2026-12-22). The Batch discount is NOT applied: an interactive session is never a batch.
+# against it save Opus 4.8's fast block, 2026-12-22). The Batch discount is NOT applied: an interactive session is never a batch.
 #
 # PROMPT LENGTH is priced where a model bills by it -- Haiku 5.5 alone today: "a prompt of
 # over 100,000 tokens pays higher prices". A `long_context:` block inside a model's rates
