@@ -505,6 +505,35 @@ def collect(specs, specs_ref, arch, arch_ref):
             "unharvested": unharvested, "pending": _pending(arch, asha), "orphans": orphans, "problems": problems}
 
 
+def reviews(arch, arch_ref, ard):
+    asha = H.resolve(arch, arch_ref)
+    with open(ard, encoding="utf-8", newline="") as fh:
+        text = fh.read().replace("\r\n", "\n")
+    base, folder = os.path.basename(ard), os.path.basename(os.path.dirname(os.path.abspath(ard)))
+    _, blocks = H.fm_blocks(H.split_frontmatter(text)[0])
+    m, km = H.PRD_ARD_RE.match(base), H.KIND_FOLDER_RE.match(folder)
+    key = H.fm_scalar(blocks, "key") or (km.group(2) if km else "")
+    if not m or not H.KEY_RE.match(key):
+        raise Abort("%s is not an ARD with a key" % base)
+    source = "%s%s ARD review" % (key, "-" + m.group(1) if m.group(1) else "")
+    ledger = _ledger_at(arch, asha)
+    entries, problems = parse_ledger(ledger or "")
+    held = {(e["source"], e["digest"]): e for e in entries}
+    out = []
+    for n, t in _reviews(text, _organisation(arch, asha, H.list_files(arch, asha))[1]):
+        e = held.get((source, digest(t)), {})
+        out.append(dict({"line": n, "text": t, "digest": digest(t)}, **{k: e.get(k) for k in ("outcome", "chapters", "note", "adr")}))
+    return {"source": source, "ledger": "none" if ledger is None else "read", "reviews": out, "problems": problems}
+
+
+def needs_adr(arch, arch_ref):
+    asha = H.resolve(arch, arch_ref)
+    entries, problems = parse_ledger(_ledger_at(arch, asha) or "")
+    live = {a["id"] for a in _organisation(arch, asha, H.list_files(arch, asha))[0] if a["status"] in ("accepted", "approved")}
+    return {"entries": [{"adr": e["adr"], "source": e["source"], "text": e.get("text", "")} for e in entries
+                        if e["outcome"] == "needs-adr" and e["adr"] in live], "problems": problems}
+
+
 def selftest():
     failures = []
     me = os.path.abspath(__file__)
@@ -751,6 +780,39 @@ def selftest():
         code, _, err = cli("--specs", sp, "--specs-ref", "nope", "--arch", ar, "--arch-ref", "main", "--collect")
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 
+    # --- the two reads other commands make
+    with tempfile.TemporaryDirectory() as tmp:
+        ar = os.path.join(tmp, "arch")
+        os.mkdir(ar), init(ar), commit(ar, ARCH)
+        ard = os.path.join(tmp, "ard.md")
+        with open(ard, "w", encoding="utf-8") as fh:
+            fh.write(ARD)
+        code, out, err = cli("--arch", ar, "--arch-ref", "main", "--reviews", ard)
+        found = (out or {}).get("reviews", [])
+        check(code == 0 and [r["outcome"] for r in found] == [None] * 3 and out["ledger"] == "none", "reviews_with_no_ledger: %s %r" % (err, out))
+        led = [{"source": "ACME-17 ARD review", "digest": digest(found[0]["text"]) if found else "0" * 16, "outcome": "applied", "chapters": ["STD-API-002"]},
+               {"source": "ACME-17 ARD review", "digest": digest(found[1]["text"]) if found else "1" * 16, "outcome": "needs-adr", "adr": "ADR-0001", "text": "departs"},
+               {"source": "ACME-18 ARD review", "digest": "2" * 16, "outcome": "needs-adr", "adr": "ADR-0002", "text": "not accepted"}]
+        commit(ar, {LEDGER: render_ledger(led)})
+        code, out, err = cli("--arch", ar, "--arch-ref", "main", "--reviews", ard)
+        found = (out or {}).get("reviews", [])
+        check([(r["outcome"], r["chapters"], r["adr"]) for r in found]
+              == [("applied", ["STD-API-002"], None), ("needs-adr", None, "ADR-0001"), (None, None, None)]
+              and [ARD.split("\n")[r["line"] - 1][:6] for r in found] == ["- [ ] ", "- No c", "- [ ] "], "reviews_with_outcomes: %s %r" % (err, found))
+        code, out, err = cli("--arch", ar, "--arch-ref", "main", "--needs-adr")
+        check(out == {"entries": [{"adr": "ADR-0001", "source": "ACME-17 ARD review", "text": "departs"}], "problems": []},
+              "needs_adr_live_only: %s %r" % (err, out))
+        area = os.path.join(tmp, "ard-billing.md")
+        with open(area, "w", encoding="utf-8") as fh:
+            fh.write(ARD)
+        commit(ar, {LEDGER: render_ledger([dict(led[0], source="ACME-17-billing ARD review")])})
+        check([r["outcome"] for r in (cli("--arch", ar, "--arch-ref", "main", "--reviews", area)[1] or {}).get("reviews", [])][:1] == ["applied"],
+              "reviews_of_an_area_ard")
+        nokey = os.path.join(tmp, "ard-nokey.md")
+        with open(nokey, "w", encoding="utf-8") as fh:
+            fh.write(ARD.replace("key: ACME-17\n", ""))
+        check(cli("--arch", ar, "--arch-ref", "main", "--reviews", nokey)[0] == 2, "reviews_of_an_ard_with_no_key")
+
     if failures:
         print("architecture-apply selftest: FAIL")
         for f in failures:
@@ -787,6 +849,12 @@ def main():
     try:
         if a.record:
             out = record(a.arch, a.record, a.check)
+        elif not a.arch_ref:
+            raise Abort("--%s needs --arch-ref" % modes[0].replace("_", "-"))
+        elif a.reviews:
+            out = reviews(a.arch, a.arch_ref, a.reviews)
+        elif a.needs_adr:
+            out = needs_adr(a.arch, a.arch_ref)
         else:
             if not (a.specs and a.specs_ref and a.arch_ref):
                 raise Abort("--collect needs --specs, --specs-ref and --arch-ref")
