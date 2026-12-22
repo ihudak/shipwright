@@ -3382,5 +3382,37 @@
     "old": "        if error is not None and (more.get(\"next\") or {}).get(\"run\"):  # pr reads that outcome: name no call (§2.2)",
     "new": "        if False:",
     "fails": "hact_outcome_refused:"
+  },
+  {
+    "id": "tl_seam_create_no_replace",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                            os.link(tmp, target)  # create: FileExistsError where any file, or a link, stands there",
+    "new": "                            os.replace(tmp, target)",
+    "fails": "tl_seam_atomic: a create where a file stands is taken"
+  },
+  {
+    "id": "tl_seam_create_tmp_removed",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                    if not moved:  # a create's, published or not, and a replace's that failed",
+    "new": "                    if False:",
+    "fails": "tl_seam_atomic: a create cut off part way leaves no file at its place and no temporary file"
+  },
+  {
+    "id": "tl_seam_create_fallback_cut",
+    "group": "tail",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "                                    os.remove(target)  # the file this call made, cut off part way",
+    "new": "                                    pass",
+    "fails": "tl_seam_atomic: where the file system makes no hard link"
+  },
+  {
+    "id": "tr_taken_line",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    ctx[\"print\"].append(ctx[\"host\"].lines.fill(\"rp.taken\" if taken else \"rp.no-specs\", {}))",
+    "new": "    ctx[\"print\"].append(ctx[\"host\"].lines.fill(\"rp.no-specs\", {}))",
+    "fails": "tr_once: a name that already stands, pre-placed"
   }
 ]

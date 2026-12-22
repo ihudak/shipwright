@@ -40,6 +40,7 @@ specs-git.py for the tail subcommand and for end --profile.
 
 import datetime
 import difflib
+import errno
 import json
 import math
 import os
@@ -62,9 +63,10 @@ PROFILES = {
 
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
 # Before any entry names "resume": _resume must refuse the write, or drop the *Read:* line, wherever redacted_lines
-# includes the *Carry-forward decisions* line, with a tr_ case holding it. redact_text can strip that line while
-# *Read:* stands (a URL and a later @), and the pointer would then supersede the pointers it read while carrying none
-# of their items (.claude/rules/workflows-core-tail.md, *What exists*).
+# includes a line whose loss drops an item while *Read:* still supersedes the pointers read -- the *Next step* line,
+# and the *Carry-forward decisions* line with every item line under it -- with a tr_ case for each. redact_text can
+# remove or cut any of those lines while *Read:* stands (a URL and a later @), and the pointer would then supersede
+# the pointers it read while carrying only part of their items (.claude/rules/workflows-core-tail.md, *What exists*).
 SCRIPTED = {}
 
 # Call -> the member it records; None for a call that records none, tail cost-relocate. tail feedback for emit-block
@@ -1162,12 +1164,12 @@ def _resume(ctx, data):
     where the PRD directory (prd_dir) is a directory there, the body -- redact_text over the whole body (_redacted),
     a final line end added where it has none, "\r\n" where the body's first line end is one -- is written through
     _write_entry to a new file, <PRD-dir>/dev-workflows/resume/<_resume_name>, created and never overwritten (create),
-    so a name that already stands is a failed write; no other file there is changed or removed, another run's pointer
-    or the legacy resume.md. Where the run resolved no folder, or the folder is not a directory there, nothing is
-    written and nothing printed. A write the seam refuses, a link in its path among them, and any write that fails,
-    prints rp.no-specs and sets error. Returns path (the pointer's file, null where none was tried), written, paths,
-    error (null, or why the write failed) and redacted_lines (the numbers of the lines of the body the redaction
-    changed or removed, [] where none; never their text)."""
+    so a name that already stands is a failed write, which prints rp.taken and sets error; no other file there is
+    changed or removed, another run's pointer or the legacy resume.md. Where the run resolved no folder, or the folder
+    is not a directory there, nothing is written and nothing printed. A write the seam refuses, a link in its path
+    among them, and any other write that fails, prints rp.no-specs and sets error. Returns path (the pointer's file,
+    null where none was tried), written, paths, error (null, or why the write failed) and redacted_lines (the numbers
+    of the lines of the body the redaction changed or removed, [] where none; never their text)."""
     host = ctx["host"]
     out = {"path": None, "written": False, "paths": [], "error": None, "redacted_lines": []}
     if ctx["report_only"]:
@@ -1186,13 +1188,15 @@ def _resume(ctx, data):
         text += "\r\n" if first > 0 and data["body"][first - 1] == "\r" else "\n"
     wrote = _write_entry(ctx, rel, None, text, "create")
     if not wrote["ok"]:
-        return _unwritten(ctx, out, wrote["error"])
+        return _unwritten(ctx, out, wrote["error"], wrote.get("taken") is True)
     return dict(out, written=True, paths=[wrote["path"]])
 
 
-def _unwritten(ctx, out, error):
-    """<out>, tail resume's result, with <error> and rp.no-specs printed: the pointer was not written."""
-    ctx["print"].append(ctx["host"].lines.fill("rp.no-specs", {}))
+def _unwritten(ctx, out, error, taken=False):
+    """<out>, tail resume's result, with <error> and a line printed: the pointer was not written. The line is rp.taken
+    where the pointer's name already stood (<taken>: _apply's taken, a create that found a file there), and
+    rp.no-specs for every other failure."""
+    ctx["print"].append(ctx["host"].lines.fill("rp.taken" if taken else "rp.no-specs", {}))
     return dict(out, error=error)
 
 
@@ -2191,45 +2195,81 @@ _RUN = {"maintenance": _maintenance, "feedback": _feedback, "followups": _follow
         "resume": _resume}
 
 
+NO_HARD_LINK = frozenset(getattr(errno, name) for name in ("EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS")
+                         if hasattr(errno, name))  # what os.link raises where the file system makes no hard link
+
+
 def _apply(target, text, mode):
     """The one place this module writes a file, called by _write_entry and _write_local alone: <text> appended to
-    <target> (append), written whole to <target> where no file stands there (create), or in place of it through a
+    <target> (append); written whole to a temporary file beside <target>, then published at <target> by os.link,
+    which never replaces a file standing there, and the temporary file removed (create), so a write cut off part way
+    leaves no file at <target> and one that stands there is a failed write, taken: true; in place of it through a
     temporary file beside it and os.replace, keeping the file's mode or, where none stands, giving create's
-    (_kept_mode) (replace), or <target> removed (delete); the directories above it made where missing, save on a
-    delete. The text is written as UTF-8, a surrogate-escaped byte as the byte it stands for, and its line ends as it
-    holds them; a text UTF-8 cannot write, a lone surrogate in it, is refused before anything is made or opened.
-    {ok, path, error}, error the OSError's reason and <target>; a replace that fails leaves the file as it stood."""
+    (_kept_mode) (replace); or <target> removed (delete); the directories above it made where missing, save on a
+    delete. Where the file system makes no hard link (NO_HARD_LINK), create opens <target> exclusively instead, and
+    removes it again where the write then fails. The text is written as UTF-8, a surrogate-escaped byte as the byte it
+    stands for, and its line ends as it holds them; a text UTF-8 cannot write, a lone surrogate in it, is refused
+    before anything is made or opened. {ok, path, error, taken}, error the OSError's reason and <target>, taken true
+    only where create found a file standing at <target>; a replace that fails leaves the file as it stood."""
     if mode != "delete":
         try:
             text.encode("utf-8", "surrogateescape")
         except UnicodeEncodeError:
-            return {"ok": False, "path": target, "error": "not writable as UTF-8: %s" % target}
+            return {"ok": False, "path": target, "error": "not writable as UTF-8: %s" % target, "taken": False}
+    taken = False
     try:
         if mode == "delete":
             os.remove(target)
         else:
             directory = os.path.dirname(target)
             os.makedirs(directory, exist_ok=True)
-            if mode == "replace":
+            if mode == "append":
+                with open(target, "a", encoding="utf-8", errors="surrogateescape", newline="") as fh:
+                    fh.write(text)
+            else:
                 fd, tmp = tempfile.mkstemp(dir=directory, prefix=".tmp-")
+                moved = False
                 try:
                     with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape", newline="") as fh:
                         fh.write(text)
                     os.chmod(tmp, _kept_mode(target))
-                    os.replace(tmp, target)
-                except BaseException:
-                    try:
-                        os.unlink(tmp)
-                    except OSError:
-                        pass
-                    raise
-            else:
-                with open(target, "a" if mode == "append" else "x", encoding="utf-8", errors="surrogateescape",
-                          newline="") as fh:
-                    fh.write(text)
+                    if mode == "replace":
+                        os.replace(tmp, target)
+                        moved = True
+                    else:
+                        try:
+                            os.link(tmp, target)  # create: FileExistsError where any file, or a link, stands there
+                        except FileExistsError:
+                            taken = True
+                            raise
+                        except OSError as e:
+                            if e.errno not in NO_HARD_LINK:
+                                raise
+                            try:
+                                out = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+                            except FileExistsError:
+                                taken = True
+                                raise
+                            try:
+                                with os.fdopen(out, "w", encoding="utf-8", errors="surrogateescape",
+                                               newline="") as fh:
+                                    fh.write(text)
+                            except BaseException:
+                                try:
+                                    os.remove(target)  # the file this call made, cut off part way
+                                except OSError:
+                                    pass
+                                raise
+                finally:
+                    if not moved:  # a create's, published or not, and a replace's that failed
+                        try:
+                            os.unlink(tmp)
+                        except OSError:
+                            pass
     except OSError as e:
-        return {"ok": False, "path": target, "error": "%s: %s" % (e.strerror or type(e).__name__, target)}
-    return {"ok": True, "path": target, "error": None}
+        return {"ok": False, "path": target, "error": "%s: %s" % (e.strerror or type(e).__name__, target),
+                "taken": taken}
+    return {"ok": True, "path": target, "error": None, "taken": False}
 
 
 def _kept_mode(target):

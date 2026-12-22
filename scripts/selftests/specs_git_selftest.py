@@ -24937,6 +24937,84 @@ exit 3
                   and not os.path.exists(os.path.join(home, "cp.json")),
                   "tl_seam_modes: _write_local writes under ~/.claude/ only (%r, %r)" % (inside, out))
 
+        def seam_atomic():
+            """create is whole or nothing: a write cut off part way leaves no file at the destination and no temporary
+            file beside it, with a hard link and, where the file system makes none, with the exclusive open in its
+            place; and neither ever replaces a file standing there."""
+            r = new_repo(tmp, "tl-atomic")
+            tail, host = module(), _tail_host()
+            ctx = tail._context(host, r.path, CMD, None)
+            folder = os.path.join(r.path, "specifications", "PRD-ACME-2-x", "dev-workflows")
+            real_fdopen, real_link = os.fdopen, os.link
+
+            class Cut:
+                """A file whose first write lands half its text, then fails as a full disk does."""
+                def __init__(self, fh):
+                    self.fh = fh
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *exc):
+                    self.fh.close()
+                    return False
+
+                def write(self, text):
+                    self.fh.write(text[: len(text) // 2])
+                    self.fh.flush()
+                    raise OSError(errno.ENOSPC, "No space left on device")
+
+            def no_link(src, dst, *a, **k):
+                raise OSError(errno.EPERM, "Operation not permitted")
+
+            def attempt(name, cut, link):
+                """A create of <name>.md, the <cut>th file it opens cut off (0: none), os.link failing as on a file
+                system with no hard links where <link> is false."""
+                rel = "specifications/PRD-ACME-2-x/dev-workflows/%s.md" % name
+                opened = []
+
+                def fdopen(*a, **k):
+                    opened.append(1)
+                    fh = real_fdopen(*a, **k)
+                    return Cut(fh) if len(opened) == cut else fh
+
+                os.fdopen = fdopen
+                os.link = no_link if not link else real_link
+                try:
+                    return tail._write_entry(ctx, rel, None, "line one\nline two\n", "create")
+                finally:
+                    os.fdopen, os.link = real_fdopen, real_link
+
+            def left():
+                return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+            cut = attempt("cut", 1, True)
+            check(cut.get("ok") is False and "No space left" in (cut.get("error") or "") and cut.get("taken") is False
+                  and left() == [],
+                  "tl_seam_atomic: a create cut off part way leaves no file at its place and no temporary file "
+                  "(%r, %r)" % (cut, left()))
+            whole = attempt("whole", 0, True)
+            check(whole.get("ok") is True and raw(os.path.join(folder, "whole.md")) == b"line one\nline two\n"
+                  and left() == ["whole.md"],
+                  "tl_seam_atomic: a create that completes publishes the whole text and leaves no temporary file "
+                  "(%r, %r)" % (whole, left()))
+            again = attempt("whole", 0, True)
+            check(again.get("ok") is False and again.get("taken") is True
+                  and raw(os.path.join(folder, "whole.md")) == b"line one\nline two\n" and left() == ["whole.md"],
+                  "tl_seam_atomic: a create where a file stands is taken, the file kept byte for byte (%r, %r)"
+                  % (again, left()))
+            plain = attempt("plain", 0, False)
+            cut_plain = attempt("cut-plain", 2, False)  # the temporary file whole, then the exclusive open cut off
+            taken_plain = attempt("plain", 0, False)
+            check(plain.get("ok") is True and raw(os.path.join(folder, "plain.md")) == b"line one\nline two\n"
+                  and cut_plain.get("ok") is False and cut_plain.get("taken") is False
+                  and "No space left" in (cut_plain.get("error") or "")
+                  and taken_plain.get("ok") is False and taken_plain.get("taken") is True
+                  and left() == ["plain.md", "whole.md"],
+                  "tl_seam_atomic: where the file system makes no hard link, create opens the file exclusively, "
+                  "removes it again where the write is cut off, and never replaces one standing there (%r, %r, %r, %r)"
+                  % (plain, cut_plain, taken_plain, left()))
+
         def seam_only():
             path = os.path.join(HERE, "specs_git_tail.py")
             with open(path, encoding="utf-8") as fh:
@@ -25114,6 +25192,7 @@ exit 3
         case("tl_seam_linked", seam_linked)
         case("tl_no_echo", no_echo)
         case("tl_seam_modes", seam_modes)
+        case("tl_seam_atomic", seam_atomic)
         case("tl_seam_only", seam_only)
         case("tl_profiles", profiles)
         case("tl_scripted_empty", scripted_empty)
@@ -28113,6 +28192,8 @@ exit 3
         BODY = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1 — command complete (2026-12-11T10:00:00+00:00)\n"
                 "- **Next step:** /ready A-1\n")
         NOTICE = "⚠ could not persist a resume pointer — set $SPECS_PATH"
+        TAKEN = ("⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; "
+                 "write it again in the next second")
         FIELDS = {"call", "member", "recorded", "report_only", "reason", "paths", "print", "error", "path", "written",
                   "redacted_lines"}
         ROOT = hasattr(os, "geteuid") and os.geteuid() == 0  # no mode bit refuses root a write
@@ -28226,14 +28307,17 @@ exit 3
                   and text_of(r, one) == b"one\n" and text_of(r, two) == b"two\n" and len(pointers(r)) == 2,
                   "tr_once: two calls in a row with no session id write two files (%r, %r)" % (one, two))
             now = time.time()
-            taken = ["%s-ab12cd34.md" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now + i)) for i in range(6)]
+            # Every name the call can take from now to 30 seconds on, so a slow host's start-up never outruns them.
+            taken = ["%s-ab12cd34.md" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now + i)) for i in range(30)]
             for name in taken:
                 r.write(DIR + "/" + name, "first\n")
             got = rp(r, dict(env, CLAUDE_CODE_SESSION_ID="AB12-cd34-ef56"), dict(KEYED, body="second\n"))
-            check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE]
-                  and got.get("paths") == [] and len(pointers(r)) == 8
+            check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [TAKEN]
+                  and got["print"] == [lines.fill("rp.taken", {})] and os.path.basename(of(r, got)) in taken
+                  and got.get("paths") == [] and len(pointers(r)) == 2 + len(taken)
                   and all(body(r, DIR + "/" + name) == b"first\n" for name in taken),
-                  "tr_once: a name that already stands, pre-placed, is a failed write and keeps its bytes (%r)" % (got,))
+                  "tr_once: a name that already stands, pre-placed, is a failed write and keeps its bytes, its own "
+                  "line printed (%r)" % (got,))
 
         def keeps():
             r, env = rworld("tr-keeps")
@@ -28489,8 +28573,9 @@ exit 3
                 with open(os.path.join(HERE, "..", "references", name), encoding="utf-8") as fh:
                     texts[name] = fh.read()
             check(lines.tail_pins(texts) == [] and lines.TAIL_T.get("rp.no-specs") == NOTICE
-                  and lines.tail_source_of("rp.no-specs") == "session-hygiene.md",
-                  "tr_pins: rp.no-specs is session-hygiene §1's line (%r)" % (lines.tail_pins(texts),))
+                  and lines.TAIL_T.get("rp.taken") == TAKEN
+                  and lines.tail_source_of("rp.no-specs") == lines.tail_source_of("rp.taken") == "session-hygiene.md",
+                  "tr_pins: rp.no-specs and rp.taken are session-hygiene §1's lines (%r)" % (lines.tail_pins(texts),))
 
         case("tr_write", write)
         case("tr_once", once)
