@@ -28,7 +28,8 @@ its path included, its pr and url those of the pull request found, and:
   above         true for the record of a folder above --key's
   offline       true where the fetch failed, so git's side is as old as the refs held
 --key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
-record that cannot be read, whose checkout is not here, or whose checkout does not say which its default branch is.
+record that cannot be read, whose checkout is not here, or whose default branch neither the checkout's origin/HEAD nor
+origin itself names.
 A fork's pull request is never taken for the branch's own. --specs names the specs repository: session_pr is its
 session branch's open pull request where session-branch mode is on.
 
@@ -183,24 +184,33 @@ def _git_test(sg, root, branch, default_ref):
 
 
 def _default(sg, root):
-    """specs-git.py's resolve_default, without a fetch; None where it only guessed the branch HEAD stands on, which
-    here can be the very branch asked about, or one it was stacked on."""
-    at = sg.resolve_default(root, False)
-    return at if at["default"] and at["default"] in ("main", "master", sg._origin_head(root)) else None
+    """{default, default_ref}: the default branch origin/HEAD names here, or else the one origin itself names, where
+    origin/<name> resolves here. None where neither gives one. Never resolve_default's further guesses: a main left
+    beside the real default, or the branch HEAD stands on, would show a pull request as merged that is not."""
+    name = sg._origin_head(root)
+    if name is None:
+        try:
+            r = sg._run_capped(sg.CAP, ["git", "-C", root, "ls-remote", "--symref", "origin", "HEAD"], {})
+        except OSError:  # the call could not start
+            return None
+        said = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", r.stdout.decode("utf-8", "replace"), re.M)
+        name = said.group(1) if r.returncode == 0 and said else None
+    if not sg.safe_branch(name) or not sg.sb.rev(root, "refs/remotes/origin/" + name):
+        return None
+    return {"default": name, "default_ref": "origin/" + name}
 
 
-def _item(sg, rec, origin, offline, ask):
-    """<rec> as an item of check's; ValueError where there is none. Where <ask> is false an earlier call for the
-    repository reached its cap, and gh is not called."""
+def _item(sg, rec, at, offline, ask):
+    """<rec> as an item of check's; ValueError where there is none. <at> is the repository's _default, and
+    <ask>(branch, number) its _pull_request."""
     root, branch = rec["repo_path"], rec["branch"]
-    at = _default(sg, root)
     if at is None:
         raise ValueError("its default branch cannot be told; run git remote set-head origin -a there")
     if branch == at["default"]:
         raise ValueError("it is the default branch")
     if rec["kind"] == "specs" and branch.startswith("session/"):
         raise ValueError("it is a session branch, which stays")
-    said, pr = _pull_request(sg, origin, branch, rec["pr"]) if ask else ("capped", None)
+    said, pr = ask(branch, rec["pr"])
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said, head=None,
                 merged_into=None, default=at["default"], default_ref=at["default_ref"], above=False, offline=offline)
     if pr:
@@ -243,21 +253,32 @@ def _check_all(sg, recs):
     for n, rec in enumerate(recs):
         try:
             origin, common = _checkout_of(sg, rec)
-            groups.setdefault(common, []).append((n, rec, origin))
+            groups.setdefault((common, origin["host"], origin["slug"]), (origin, []))[1].append((n, rec))
         except Exception as e:  # one record's trouble is its own
             out[n] = skipped(rec, e)
 
-    def repository(members):
-        root = members[0][1]["repo_path"]
+    def repository(group):
+        origin, members = group
+        root, capped = members[0][1]["repo_path"], []
+
+        def ask(branch, number):
+            """_pull_request, until a call reaches its cap: one that hangs is made once per repository, whatever
+            becomes of the record it was made for."""
+            said, pr = ("capped", None) if capped else _pull_request(sg, origin, branch, number)
+            capped.extend([branch] if said == "capped" else [])
+            return said, pr
+
         try:
             offline = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--prune", "origin"], {}).returncode != 0
         except OSError:  # the call could not start
             offline = True
-        ask = True
-        for n, rec, origin in members:
+        try:
+            at = _default(sg, root)
+        except Exception:  # git could not run: no default is told, and the other repositories go on
+            at = None
+        for n, rec in members:
             try:
-                out[n] = _item(sg, rec, origin, offline, ask)
-                ask = out[n]["host_answer"] != "capped"
+                out[n] = _item(sg, rec, at, offline, ask)
             except Exception as e:  # as above
                 out[n] = skipped(rec, e)
 
@@ -360,7 +381,7 @@ def _candidates(sg, specs, cwd, key):
         where = checkout(path)
         if where and where[0] != specs_top:
             branch = sg._head_branch(where[0])
-            # A default that cannot be told is _item's to report, after the fetch, which can settle it.
+            # A default that cannot be told is _item's to report, after the fetch, which can bring its ref here.
             if branch and branch != (_default(sg, where[0]) or {"default": None})["default"]:
                 add(where, branch, kind)
     return list(found.values()), skipped
@@ -687,6 +708,7 @@ def _clone(tmp, name):
     _git(tmp, repo, "checkout", "-qb", "main")
     _commit(tmp, repo, "README")
     _git(tmp, repo, "push", "-q", "origin", "main")
+    _git(tmp, repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     return repo
 
 
@@ -710,13 +732,13 @@ spec = importlib.util.spec_from_file_location("after_merge", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 exec(sys.argv[2])
-sys.exit(m.main(["check"]))
+sys.exit(m.main(["check"] + sys.argv[3:]))
 """
 
 
 def _check(tmp, *args, patch=None, **kw):
     if patch:
-        r = subprocess.run([sys.executable, "-c", PATCHED, os.path.join(HERE, "after-merge.py"), patch],
+        r = subprocess.run([sys.executable, "-c", PATCHED, os.path.join(HERE, "after-merge.py"), patch, *args],
                            capture_output=True, text=True, env=_env(tmp), timeout=50)
     else:
         r = _cli(tmp, "check", *args, **kw)
@@ -734,13 +756,13 @@ def _lines(tmp, name):
 
 
 def _develop(tmp, name):
-    """_clone's checkout with develop in main's place, here and at origin, and origin/HEAD unset, as it stays."""
+    """_clone's checkout with develop origin's default, main left beside it, and origin/HEAD unset, as it stays."""
     repo, bare = _clone(tmp, name), os.path.join(tmp, "remote", "acme", name + ".git")
     _git(tmp, repo, "config", "remote.origin.followRemoteHEAD", "never")  # git 2.48 and later: a fetch sets it
-    _git(tmp, repo, "branch", "-m", "main", "develop")
+    _git(tmp, repo, "remote", "set-head", "origin", "-d")
+    _git(tmp, repo, "checkout", "-qb", "develop")
     _git(tmp, repo, "push", "-q", "origin", "develop")
     _git(tmp, bare, "symbolic-ref", "HEAD", "refs/heads/develop")
-    _git(tmp, bare, "branch", "-D", "main")
     return repo
 
 
@@ -834,15 +856,27 @@ def group_check_trouble(tmp):
     _commit(tmp, dev, "b")
     _git(tmp, dev, "push", "-q", "origin", "feat/a", "feat/b")
     op.write(_rec(repo_path=dev, slug="acme/dev", owner_repo="acme/dev", branch="feat/a", pr=None))
+    deaf = """
+real = m._sg()._run_capped
+m._sg()._run_capped = lambda seconds, argv, env: real(seconds, ["false"] if "ls-remote" in argv else argv, env)
+"""
+
+    def of(base, patch=None, **say):
+        """(the state, the default) of feat/a's item, its pull request merged into <base>; else the skip reasons."""
+        _gh_says(tmp, _pr(1, "feat/a", base=base, repo="dev"), **say)
+        got = _check(tmp, patch=patch)
+        return [(i["state"], i["default"]) for i in got["items"]] or [x["reason"] for x in got["skipped"]]
+
+    check(of("main") == [("merged-elsewhere", "develop")], "a main left beside the real default is not the default")
+    check(of("develop") == [("merged", "develop")], "origin is asked which its default is")
+    check(of("feat/b") == [("merged-elsewhere", "develop")], "HEAD's branch is never taken for the default")
     for name, say in (("gh's", {}), ("git's", {"fail": True})):
-        _gh_says(tmp, _pr(1, "feat/a", base="feat/b", repo="dev"), **say)
-        got = _check(tmp)
-        check(got["items"] == [] and ["remote set-head origin -a" in x["reason"] for x in got["skipped"]] == [True],
-              "HEAD's branch is never taken for the default, on %s word" % name)
+        got = [of(base, deaf, **say) for base in ("main", "develop", "feat/b")]
+        check(all(len(x) == 1 and "remote set-head origin -a" in x[0] for x in got),
+              "where origin does not say, the record is skipped, on %s word" % name)
     _git(tmp, dev, "remote", "set-head", "origin", "-a")
-    _gh_says(tmp, _pr(1, "feat/a", base="feat/b", repo="dev"))
-    item = (_check(tmp)["items"] or [{}])[0]
-    check((item.get("state"), item.get("default")) == ("merged-elsewhere", "develop"), "the remedy it names works")
+    check(of("main", deaf) == [("merged-elsewhere", "develop")],
+          "origin/HEAD answers with no call, as the remedy sets it")
 
     _no_records()
     api, web = _clone(tmp, "api"), _clone(tmp, "web")
@@ -856,6 +890,14 @@ def group_check_trouble(tmp):
     check(got == {"feat/one": ("none", "git", "capped"), "feat/two": ("none", "git", "capped"),
                   "feat/three": ("merged", "host", "answered")}, "a gh that hangs ends at its cap, and git answers")
     check(len(_lines(tmp, "gh.log")) == before + 2, "a repository whose call was capped is not asked again")
+    specs = _clone(tmp, "specs")
+    for name in ("one", "two", "three"):
+        _git(tmp, specs, "branch", "design/A-1-" + name)
+    _gh_says(tmp, hang="acme/specs")
+    before = len(_lines(tmp, "gh.log"))
+    got = _check(tmp, "--fallback", "--specs", specs, "--cwd", tmp, patch="m.GH_CAP = 1")
+    check((got["items"], len(got["skipped"]), len(_lines(tmp, "gh.log"))) == ([], 3, before + 1),
+          "nor is it where the capped call's own branch was skipped")
 
     _gh_says(tmp, _pr(3, "feat/three", repo="web"))
     try:
@@ -1009,6 +1051,7 @@ def group_check_fallback(tmp):
 
     dev = _develop(tmp, "dev")
     _git(tmp, dev, "checkout", "-qb", "docs/page")
+    _git(tmp, os.path.join(tmp, "remote", "acme", "dev.git"), "symbolic-ref", "HEAD", "refs/heads/nowhere")
     _gh_says(tmp, _pr(30, "docs/page", base="develop", repo="dev"))
     items, got = found("--cwd", tmp, DOCS_PATH=dev)
     check(items == {} and [dev in x["reason"] and "set-head" in x["reason"] for x in got["skipped"]] == [True],
