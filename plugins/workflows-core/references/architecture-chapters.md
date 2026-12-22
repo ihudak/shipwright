@@ -175,7 +175,7 @@ A run whose answers settle items with no edit at all still writes the ledger, on
   > specs_ref:  <default-ref>"
 ```
 
-A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, or, where it names a ledger entry, in §7's plan, recorded again as step 3 there does, an entry of it already dropped being no fault; run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question; where it is a `BLOCK` again, say that the review does not pass, and recommend *Keep the commit local*. **On a `PASS`**, the first review's or the second's, each MAJOR is put to the architect the same way, by that question, and what they take is made, the tests run again and the plan recorded again, with no further review; the MINORs are listed, and one is made where the architect asks for it.
+A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, or, where it names a ledger entry, in §7's plan, recorded again as step 3 there does, an entry of it already dropped being no fault; run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question; where it is a `BLOCK` again, say that the review does not pass, and §9 asks its own question. **On a `PASS`**, the first review's or the second's, each MAJOR is put to the architect the same way, by that question, and what they take is made, the tests run again and the plan recorded again, with no further review; the MINORs are listed, and one is made where the architect asks for it.
 
 ## 9. Hand off
 
@@ -186,7 +186,7 @@ A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, 
 - `body`: each item with its outcome and the chapters it changed, each exception with its end, what was refused and what needs an ADR, the rows left out, the test line and the review's verdict;
 - `marks`: `none`.
 
-The commit, the consent, the push and the way back to the default branch are that section's.
+The commit, the consent, the push and the way back to the default branch are that section's, save its step 6's question where the review still says `BLOCK`: `choices: ["Keep the commit local — I'll look at it first (Recommended)", "Push the branch and open a pull request anyway"]`, the body then opening with the findings left.
 
 ## Invariants
 
