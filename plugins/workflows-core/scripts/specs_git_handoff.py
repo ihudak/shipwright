@@ -2774,9 +2774,9 @@ def _ha_push(ctx, branch):
     (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
     -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing more is fetched, or
-    pulled, merged or pushed again (PH §1 rule 4). A signal that ends the push (git_bounded raising, the harness
+    pulled, merged or pushed again (PH §1 rule 4). A signal that ends either (git_bounded raising, the harness
     stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
-    commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>") -- so the call goes
+    commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>", or "git fetch …") -- so the call goes
     on to its JSON past its first write (§2.5's *Where the script runs the push*)."""
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):

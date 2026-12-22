@@ -23221,10 +23221,12 @@ exec '%s' "$@"
             sha = tip(r)
             ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
             calls = logged_for(r)
-            replay = [x for x in calls if any(" %s " % w in " %s " % x for w in ("fetch", "pull", "merge", "rebase"))]
+            at = next((i for i, x in enumerate(calls) if " push " in " %s " % x), len(calls))
+            replay = [x for i, x in enumerate(calls) for w in ("fetch", "pull", "merge", "rebase")
+                      if " %s " % w in " %s " % x and (w != "fetch" or i > at)]
             say("hact_push_rejected: origin holds the branch at a commit this clone never fetched: the push rejected, "
-                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched, "
-                "pulled, merged or rebased",
+                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched "
+                "after it, nothing pulled, merged or rebased",
                 (moved(got, OWN, "create", "head", row="push-failed") and ok and (reason or "").startswith("! [rejected]")
                  and (got.get("print") or [])[1:] == beneath([NEW]) and on_origin(r, OWN) == theirs
                  and len([x for x in calls if " push " in " %s " % x]) == 1 and replay == [], repr((got, calls))))

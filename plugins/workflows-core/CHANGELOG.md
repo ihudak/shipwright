@@ -16,8 +16,8 @@ From the feedback of a live specs repository: with `dev-workflows` 4.73.10 and `
 
 ### Changed
 
-- **The lineage question recommends by what moved** (`document-lineage` §6 step 3, `lineage.py check`'s `touches`, `unsure`, `recommend`). It marked *Stop — revise first* as recommended for every stale link, so a revision that concerned other Epics sent the author of this one to revise it, once per command. On an Epic, *Stop* is now recommended where an item the Epic cites moved, *Proceed* where none did, and neither where only general text or a decision the Epic does not cite moved, the question then saying what changed. `highest` names a document among the links that decided it. A chain with no one Epic keeps *Stop*.
-- **An acceptance is honoured across one Epic's documents** (§6 step 1): a stale link accepted while the Epic's specification was written is not asked about again by the command that writes its design, or the other way round, until the upstream moves again.
+- **The lineage question recommends by what moved** (`document-lineage` §6 step 3, `lineage.py check`'s `touches`, `unsure`, `recommend`). It marked *Stop — revise first* as recommended for every stale link, so a revision that concerned other Epics sent the author of this one to revise it, once per command. On an Epic, *Stop* is now recommended where an item the Epic cites moved, *Proceed* where none did, and neither where what moved is general text, a decision the Epic does not cite or an item new in a story it covers, the question then saying what changed. `highest` names a document among the links that decided it. A chain with no one Epic keeps *Stop*, as does a document behind one in the Epic's own folder.
+- **An acceptance is honoured across one Epic's documents** (§6 step 1): a stale link accepted while the Epic's specification was written is not asked about again by the command that writes its design, until the upstream moves again. An acceptance counts only for the documents its holder was built on, in the callers that never ask too, so one a rewritten specification holds no longer hides a design built on the older copy.
 
 ### Fixed
 

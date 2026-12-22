@@ -137,6 +137,8 @@ Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying t
 
 ## Phase 6 — Downstream
 
+**Check the inputs once more**, by *Before each dispatch of `spec-reviewer`* (Phase 5), before this phase names what the revision reaches, so an item a change taken in here supersedes is named with the rest. Such a change is an edit after the last review, reported as Phase 5 reports one.
+
 **Close the consumption loop first**, by `/specify` Phase 7's *close the consumption loop* paragraph: `specification` added to the `consumed_by` of each grounding finding and, on the BRD route, each decision record **this run newly drew on**. In a grounding file Phase 2's *Upstream* differing-copy test found differing, this run drew on `<default-ref>`'s copy, and the stamp still goes into the working copy, as in every other grounding file, on the finding the working copy holds under the same id; a finding the working copy does not hold under that id — one it no longer holds, one it never held, or any, where no copy is on disk, which this run never creates — takes no stamp, and the Final report names it. Those stamps, `specification.md` and its archive are this run's only deliverables — Phase 9's session bookkeeping aside; no design, Epic, `_coverage.md`, PRD or ARD is ever written.
 
 **Then name everything that cites what this run superseded or withdrew** — a `wording` change alters no citation, and is not searched for. For each ID this run marked superseded or withdrawn, find the documents that cite it, on `<default-ref>` and in the working tree:
@@ -152,9 +154,7 @@ Report each document with the IDs it cites that changed, and the kind of each, a
 
 ## Phase 7 — Handoff
 
-**Check the inputs once more**, by *Before each dispatch of `spec-reviewer`* (Phase 5): a change taken in here is an edit after the last review, reported as Phase 5 reports one.
-
-**Then stamp the revision**: execute `document-lineage` `record` §5 step 2 against the revised `specification.md` with Phase 0 step 7's capture, accepting into it with that check's file where step 7a ran `upstream-check`, before the offer below stages anything.
+**Stamp the revision first**: execute `document-lineage` `record` §5 step 2 against the revised `specification.md` with Phase 0 step 7's capture, accepting into it with that check's file where step 7a ran `upstream-check`, before the offer below stages anything.
 
 **Offer** (commit-when-asked — never automatic), invoking `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and running its §4.3 push-target probe, then presenting its **gated — stopping** array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 ```
