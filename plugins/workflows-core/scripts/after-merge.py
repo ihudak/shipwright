@@ -4,6 +4,7 @@
   after-merge.py record --repo <path> --branch <branch> --kind <specs|code|docs|architecture> --command <command>
                         [--base <branch>] [--pr <n>] [--url <url>] [--key <KEY>]
   after-merge.py check [--key <KEY>] [--specs <path>] [--fallback] [--cwd <path>]
+  after-merge.py settle --plan <file> [--specs <path>]
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
@@ -44,10 +45,32 @@ branch with no commit of its own.
 Nothing proves Shipwright made one, so the caller asks before it acts on them. base, session and at are null, and so
 is command save in the code set.
 
-record exits 0 where the record is written, printing nothing, and check where it printed its JSON. Either exits 2
-otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
-run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its own words, exit 2
-too. --selftest exits 0 when every check passes and 1 otherwise. Python standard library only.
+settle takes check's JSON from <file> and brings each repository with a merged item back: it switches a checkout that
+stands on a merged branch to the default branch, pulls that fast-forward only, deletes the merged branches and removes
+their records. A closed item loses its record alone, and any other item changes nothing. The file is data: an item that
+check would not print, whose record or checkout is no longer the one checked, or whose default branch origin/HEAD
+contradicts, is skipped. It prints {"repos": [...], "skipped": [{"path", "reason"}]}, a repo being:
+  repo_path, kind   kind is specs for any checkout of --specs' repository
+  switched      whether the checkout was moved to the default branch
+  stayed        why it was not, or null where it stands on the default branch. It stays by choice on a branch that is
+                not merged or holds commits the merge did not take, and the merged branches beside it still go. Where
+                something stopped it (an operation in progress, uncommitted changes, another run open there, git's
+                refusal), nothing there is deleted and every record of a merged branch stays
+  pulled, pull_error   whether the pull succeeded, null where none was made; and why it did not
+  notes         what else the reader should know: a record or configuration left behind, a session file's trouble
+  branches      {"branch", "deleted", "kept", "ahead", "command"} each: kept says why the branch is still here, null
+                where it was deleted or was not here at all; ahead counts the commits that keep it, those the merged
+                head lacks, or the default branch where git alone answered; command is the git branch -D to offer
+                where git shows the branch merged and branch -d refused it
+A branch is force-deleted only where the hosting service named the merged head and that head holds every commit of it.
+A merged branch's record goes once the branch is deleted, is not here, or is kept for commits that head lacks.
+In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
+session-branch mode §8.3's lift and put-back wrap the switch and the pull.
+
+record exits 0 where the record is written, printing nothing, and check and settle where they printed their JSON. Each
+exits 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or
+"after-merge: not run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its
+own words, exit 2 too. --selftest exits 0 when every check passes and 1 otherwise. Python standard library only.
 """
 import argparse
 import concurrent.futures
@@ -56,6 +79,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -420,6 +444,264 @@ def cmd_check(args):
     return 0
 
 
+# ---- settle ----
+
+def _planned(sg, op, item):
+    """Hold a merged or closed <item> of a plan to a record's rules and to what check prints for one; ValueError says
+    which it fails, quoting none of it."""
+    if not isinstance(item.get("path"), (str, type(None))):
+        raise ValueError("path is not text")
+    # A fallback item has no record, so no time, and a command only in the code set.
+    op._validated(item if item["path"] else dict(item, command=item.get("command") or "none",
+                                                 at="1970-01-01T00:00:00Z"))
+    branch, default = item["branch"], item.get("default")
+    if not sg.safe_branch(default) or item.get("default_ref") != "origin/" + default:
+        raise ValueError("default is not a default branch check prints")
+    if branch == default or branch.startswith("session/"):
+        raise ValueError("branch is one that always stays")
+    if item["state"] == "merged":
+        head = item.get("head")
+        by_host = item.get("evidence") == "host" and item["pr"] and isinstance(head, str) and _OID.match(head)
+        if item.get("merged_into") != default or not (by_host or item.get("evidence") == "git"):
+            raise ValueError("it does not show the branch merged")
+
+
+def _still_recorded(op, item):
+    """Whether <item>'s record stands as check read it, pr and url aside, which check fills in; False where it has none
+    or the file is gone. ValueError where that path holds anything else, such as the record of a later push."""
+    if item["path"] is None or not os.path.lexists(item["path"]):
+        return False
+    rec = next((r for r in op.read_all()[0] if r["path"] == item["path"]), None)
+    if rec is None or any(rec[f] != item[f] for f in op.FIELDS if f not in ("pr", "url")):
+        raise ValueError("its record is not the one that was checked")
+    return True
+
+
+def _said(sg, r):
+    """What git printed on failing, as one line from its first fatal: or error: line on, hints left out."""
+    lines = [line.strip() for line in sg.redact_text(r.stderr.decode("utf-8", "replace")).splitlines()]
+    lines = [line for line in lines if line and not line.startswith("hint:")]
+    first = next((n for n, line in enumerate(lines) if line.startswith(("fatal:", "error:"))), 0)
+    return " ".join(lines[first:])[:500] or "git exited %d" % r.returncode
+
+
+def _count(sg, root, base, tip):
+    """How many commits <tip> holds that <base> does not."""
+    return int(sg.sb.text(sg.sb.git(root, "rev-list", "--count", tip, "--not", base)))
+
+
+def _holds(sg, root, item):
+    """Whether <item>'s merged head can be read here, fetched where it is not: the remote may have deleted the branch
+    before its last commit was ever fetched. The fetch writes no ref, and what it brought counts only where it holds
+    that very commit."""
+    if not sg.sb.rev(root, item["head"]):
+        sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--no-tags", "--no-write-fetch-head", "origin",
+                                "refs/pull/%d/head" % item["pr"]], {})
+    return sg.sb.rev(root, item["head"]) is not None
+
+
+def _judge(sg, root, item):
+    """{tip, ahead, kept} for <item>'s local branch: its tip, None where it is not here; how many of its commits the
+    merge does not show; and why it must stay, None where every commit of it is merged."""
+    tip, ahead, kept = None, 0, None
+    try:
+        tip = sg.sb.rev(root, "refs/heads/" + item["branch"])
+        if tip and item["evidence"] == "host":
+            if not _holds(sg, root, item):
+                kept = "the merged commit %s cannot be read here, so nothing shows what was merged" % item["head"][:7]
+            else:
+                ahead = _count(sg, root, item["head"], tip)
+                kept = "commits on it that the merged pull request lacks: %d" % ahead if ahead else None
+        elif tip and not sg.branch_merged(root, tip, item["default_ref"])["test"]:
+            ahead = _count(sg, root, item["default_ref"], tip)
+            kept = "git does not show it merged into %s" % item["default"]
+    except Exception as e:
+        kept = "it could not be compared with what was merged: %s" % _reason(e)
+    return {"tip": tip, "ahead": ahead, "kept": kept}
+
+
+def _stopped(sg, root, head):
+    """Why nothing in the checkout at <root>, HEAD on <head>, may be moved or deleted; None where nothing says so."""
+    busy = sg.sb._in_progress(root)
+    if busy and busy["reason"] == "locked":
+        return "another git command holds %s" % busy["path"]
+    bisect, full = sg.sb.git_paths(root, "BISECT_LOG")[0]
+    if busy or os.path.lexists(full):
+        return "a git operation is in progress there (%s)" % (busy["path"] if busy else bisect)
+    state = sg._load_module("specs_git_state")
+    try:
+        runs = sg.open_runs_of(state, state.session_id(), head, root, time.time())
+    except state.NoSession:  # no session, so no run of it
+        runs = []
+    if runs:
+        return "another run of this session is still open there: %s, started %s" % (runs[0][1]["command"],
+                                                                                    runs[0][1]["started"])
+    return None
+
+
+def _uncommitted(sg, root, specs):
+    """The tracked paths with uncommitted changes, staged or not; in the specs repository (<specs>) session files are
+    left out."""
+    fields = iter(sg.sb.nul_list(sg.sb.git(root, "status", "--porcelain", "-z", "--untracked-files=no")))
+    paths = set()
+    for field in fields:
+        paths.update([field[3:]] + ([next(fields)] if set("RC") & set(field[:2]) else []))
+    return sorted(p for p in paths if not (specs and sg.sb.classify(p)))
+
+
+def _move(sg, root, at, switch, entry):
+    """Switch the checkout to the default branch where <switch>, then pull it, writing what happened into <entry>. A
+    switch is judged by where HEAD stands after it: a post-checkout hook's failure is its exit code too."""
+    default = at["default"]
+    if switch:
+        sg._make_default(root, dict(at, remote="origin"))
+        r = sg.sb.git(root, "switch", "--no-guess", "--no-overwrite-ignore", default, check=False)
+        if sg._head_branch(root) != default:
+            entry["stayed"] = "git refused the switch to %s: %s" % (default, _said(sg, r))
+            return
+        entry["switched"] = True
+    try:
+        r = sg._run_capped(sg.CAP, ["git", "-C", root, "-c", "merge.autoStash=false", "pull", "--ff-only",
+                                    "--no-rebase", "origin", default], {})
+        entry["pulled"] = r.returncode == 0
+        if r.returncode:
+            entry["pull_error"] = "it did not finish within %d s" % sg.CAP if r.returncode == 124 else _said(sg, r)
+    except OSError as e:  # the call could not start
+        entry.update(pulled=False, pull_error=_reason(e))
+
+
+def _bring_back(sg, root, at, specs, merged, entry):
+    """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs. Whether its merged
+    branches may be deleted: False where something stopped the move."""
+    head = sg._head_branch(root)
+    entry["stayed"] = _stopped(sg, root, head)
+    if entry["stayed"]:
+        return False
+    switch = head != at["default"]
+    if switch:
+        own = next((judged for item, judged in merged if item["branch"] == head), None)
+        if own is None or own["kept"]:
+            entry["stayed"] = ("HEAD is on no branch this command can name" if head is None
+                               else "it stands on %s, %s" % (head, "which is not a merged branch" if own is None
+                                                             else "which is kept: " + own["kept"]))
+            return True
+        dirty = _uncommitted(sg, root, specs)
+        if dirty:
+            entry["stayed"] = "uncommitted changes on %s: %s" % (head, ", ".join(dirty))
+            return False
+    mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
+    if mode["mode"] == "on" and mode["branch"]:
+        session = sg._Session(
+            sg._load_module("specs_git_lines"), root, mode["branch"], at["default"], at["default_ref"],
+            sg.session_subject(None, "/after-merge"), entry["notes"].append,
+            lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
+        moved, why = session.wrap(lambda: _move(sg, root, at, switch, entry))
+        if not moved:
+            entry["stayed"] = why
+    else:
+        _move(sg, root, at, switch, entry)
+    return entry["stayed"] is None
+
+
+def _delete(sg, root, item, tip, notes):
+    """Delete <item>'s branch, judged at <tip>: (why it is still here, None where it is gone; the command to offer)."""
+    branch, force = item["branch"], item["evidence"] == "host"
+    where = sg.sb.checked_out_at(root, branch)
+    if where:
+        return "it is checked out at %s" % where[0], None
+    if sg.sb.rev(root, "refs/heads/" + branch) != tip:
+        return "it changed while it was being settled", None
+    r = sg.sb.git(root, "branch", "-D" if force else "-d", branch, check=False)
+    if sg.sb.rev(root, "refs/heads/" + branch):  # not its exit code: git reports a config it could not write
+        offer = not force and not sg._d_sees(root, branch)
+        return ("git refused to delete it: " + _said(sg, r),
+                "git -C %s branch -D %s" % (shlex.quote(root), branch) if offer else None)
+    sg._remove_refusal(root, branch)
+    if sg.sb.config(root, "branch.%s.merge" % branch):
+        notes.append("%s left configuration behind; where .git/config can be written, run git -C %s config "
+                     "--remove-section branch.%s" % (branch, shlex.quote(root), branch))
+    return None, None
+
+
+def _settle_repo(sg, op, root, specs, items):
+    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default."""
+    entry = {"repo_path": root, "kind": "specs" if specs else items[0]["kind"], "switched": False, "stayed": None,
+             "pulled": None, "pull_error": None, "notes": [], "branches": []}
+    at = {field: items[0][field] for field in ("default", "default_ref")}
+    merged = [(item, _judge(sg, root, item)) for item in items if item["state"] == "merged"]
+    go = False
+    if merged:
+        try:
+            go = _bring_back(sg, root, at, specs, merged, entry)
+        except Exception as e:
+            entry["stayed"] = _reason(e)
+    judgements = {id(item): judged for item, judged in merged}
+    for item in items:
+        got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "command": None}
+        entry["branches"].append(got)
+        try:
+            if item["state"] == "closed":
+                done = True
+                if sg.sb.rev(root, "refs/heads/" + item["branch"]):
+                    got["kept"] = "its pull request was closed without merging"
+            else:
+                judged = judgements[id(item)]
+                got.update(kept=judged["kept"], ahead=judged["ahead"])
+                if judged["tip"] and not judged["kept"]:
+                    if go:
+                        got["kept"], got["command"] = _delete(sg, root, item, judged["tip"], entry["notes"])
+                        got["deleted"] = got["kept"] is None
+                    else:
+                        got["kept"] = "nothing is deleted while the checkout cannot be settled"
+                done = go and (got["kept"] is None or item["evidence"] == "host" and judged["ahead"] > 0)
+        except Exception as e:  # one branch's trouble is its own
+            got["kept"], done = _reason(e), False
+        try:
+            if done and _still_recorded(op, item):
+                op.remove(item["path"])
+        except Exception as e:
+            entry["notes"].append("the record of %s was not removed: %s" % (item["branch"], _reason(e)))
+    return entry
+
+
+def cmd_settle(args):
+    try:
+        sg, op = _sg(), _op()
+        with open(args.plan, encoding="utf-8") as fh:
+            plan = json.load(fh)
+        if not isinstance(plan, dict) or not isinstance(plan.get("items"), list):
+            raise ValueError("--plan holds no JSON of check's")
+        try:
+            specs = _common(sg, args.specs) if args.specs else None
+        except (sg.NotRun, OSError):  # no repository there: an item's kind still says which is specs
+            specs = None
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
+        return 2
+    groups, skipped, repos = {}, [], []
+    for item in plan["items"]:
+        if not isinstance(item, dict) or item.get("state") not in ("merged", "closed"):
+            continue
+        name = ""  # quoted once the item is known to be fit to print
+        try:
+            _planned(sg, op, item)
+            name = "%s in %s: " % (item["branch"], item["repo_path"])
+            common = _checkout_of(sg, item)[1]
+            if sg._origin_head(item["repo_path"]) not in (None, item["default"]):
+                raise ValueError("its default branch is another one now")
+            _still_recorded(op, item)
+            root = os.path.realpath(item["repo_path"])
+            groups.setdefault((root, item["default"]), (common, []))[1].append(item)
+        except Exception as e:  # one item's trouble is its own
+            path = item.get("path")
+            skipped.append({"path": path if isinstance(path, str) else None, "reason": name + _reason(e)})
+    for (root, _), (common, items) in groups.items():
+        is_specs = common == specs or any(item["kind"] == "specs" for item in items)
+        repos.append(_settle_repo(sg, op, root, is_specs, items))
+    print(json.dumps({"repos": repos, "skipped": skipped}, indent=2))
+    return 0
+
+
 # ---- the command line ----
 
 def parser():
@@ -436,6 +718,10 @@ def parser():
         checking.add_argument(flag)
     checking.add_argument("--fallback", action="store_true")
     checking.set_defaults(func=cmd_check)
+    settling = sub.add_parser("settle", allow_abbrev=False, help="bring the repositories of merged pull requests back")
+    settling.add_argument("--plan", required=True)
+    settling.add_argument("--specs")
+    settling.set_defaults(func=cmd_settle)
     return ap
 
 
@@ -732,27 +1018,31 @@ def _branch(tmp, repo, name, merged=False):
         _git(tmp, repo, "push", "-q", "origin", "main")
 
 
-# check in a child of its own with one name of the script's replaced first: argv holds the script and python code
-# that reads it as m.
+# The script in a child of its own with one name of its replaced first: argv holds the script, python code that reads it
+# as m, and the arguments.
 PATCHED = """
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("after_merge", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 exec(sys.argv[2])
-sys.exit(m.main(["check"] + sys.argv[3:]))
+sys.exit(m.main(sys.argv[3:]))
 """
 
 
-def _check(tmp, *args, patch=None, **kw):
+def _json(tmp, *args, patch=None, **kw):
     if patch:
         r = subprocess.run([sys.executable, "-c", PATCHED, os.path.join(HERE, "after-merge.py"), patch, *args],
                            capture_output=True, text=True, env=_env(tmp), timeout=50)
     else:
-        r = _cli(tmp, "check", *args, **kw)
+        r = _cli(tmp, *args, **kw)
     if r.returncode != 0:
-        raise AssertionError("check exited %d: %s" % (r.returncode, r.stderr))
+        raise AssertionError("%s exited %d: %s" % (args[0], r.returncode, r.stderr))
     return json.loads(r.stdout)
+
+
+def _check(tmp, *args, **kw):
+    return _json(tmp, "check", *args, **kw)
 
 
 def _lines(tmp, name):
@@ -1086,7 +1376,405 @@ def group_check_fallback(tmp):
           "on git's word alone, a branch that may hold no commit of its own is left out, and named")
 
 
-GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback)
+FEAT = "feat/A-1-x"
+
+
+def _out(tmp, repo, *args):
+    r = subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True, env=_env(tmp))
+    return r.stdout.strip()
+
+
+def _read(*parts):
+    with open(os.path.join(*parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _merged(tmp, name, extra=0, work=None):
+    """_clone's checkout standing on FEAT, one commit (<work>'s, or a.txt), pushed as pull request 7 and squash-merged
+    on origin's main, the local main left behind; with <extra> commits made on it since. And the merged head."""
+    repo = _clone(tmp, name)
+    _git(tmp, repo, "checkout", "-qb", FEAT)
+    (work or (lambda: _commit(tmp, repo, "a.txt")))()
+    _git(tmp, repo, "push", "-q", "origin", FEAT, "HEAD:refs/pull/7/head")
+    head = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "merge", "-q", "--squash", FEAT)
+    _git(tmp, repo, "commit", "-qm", "squash")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    _git(tmp, repo, "reset", "-q", "--hard", "HEAD~1")
+    _git(tmp, repo, "checkout", "-q", FEAT)
+    for n in range(extra):
+        _commit(tmp, repo, "later%d" % n)
+    return repo, head
+
+
+def _planning(repo, head, **kw):
+    """The item check prints for pull request 7 of FEAT merged at <head>, or by git's word alone where that is None,
+    <kw> laid over it; its record is written."""
+    name = os.path.basename(repo)
+    rec = _rec(repo_path=repo, slug="acme/" + name, owner_repo="acme/" + name, pr=7, url=URL % (name, 7))
+    rec.update({k: v for k, v in kw.items() if k in rec})
+    return dict(rec, **dict({"path": _op().write(rec), "state": "merged", "evidence": "host" if head else "git",
+                             "host_answer": "answered" if head else "no-answer", "head": head, "merged_into": "main",
+                             "default": "main", "default_ref": "origin/main", "above": False, "offline": False}, **kw))
+
+
+def _settle(tmp, *items, specs=None, **kw):
+    _write(os.path.join(tmp, "plan.json"), json.dumps({"items": items}))
+    return _json(tmp, "settle", "--plan", os.path.join(tmp, "plan.json"), *(["--specs", specs] if specs else []), **kw)
+
+
+def _worded(entry):
+    """A repo's entry with "" for each reason that is null, so that a check can look for a word in it."""
+    return dict(entry, stayed=entry["stayed"] or "", pull_error=entry["pull_error"] or "",
+                branches=[dict(b, kept=b["kept"] or "") for b in entry["branches"]])
+
+
+def group_settle(tmp):
+    """after-merge.py settle: the switch, the pull and the delete."""
+    _tools(tmp)
+
+    def settle(repo, head, *more, patch=None, **kw):
+        """(the repo's entry, its first branch's, HEAD's branch, FEAT's tip or "", whether FEAT's record stands)"""
+        item = _planning(repo, head, **kw)
+        got = _settle(tmp, item, *more, patch=patch)
+        if len(got["repos"]) != 1:
+            raise AssertionError("no one repository: %r" % got)
+        entry = _worded(got["repos"][0])
+        return (entry, entry["branches"][0], _out(tmp, repo, "branch", "--show-current"),
+                _out(tmp, repo, "rev-parse", "-q", "--verify", "refs/heads/" + FEAT), os.path.exists(item["path"]))
+
+    repo, head = _merged(tmp, "plain")
+    _write(os.path.join(repo, "untracked"), "mine\n")
+    calls = len(_lines(tmp, "ssh.log"))
+    s, b, on, tip, rec = settle(repo, head)
+    check((on, s["switched"], s["stayed"], s["pulled"], b["deleted"], tip, rec)
+          == ("main", True, "", True, True, "", False)
+          and _out(tmp, repo, "rev-parse", "main") == _out(tmp, repo, "rev-parse", "origin/main"),
+          "off the merged branch, pulled, deleted, and the record gone; an untracked file does not stop it")
+    check(s == {"repo_path": repo, "kind": "code", "switched": True, "stayed": "", "pulled": True, "pull_error": "",
+                "notes": [], "branches": [{"branch": FEAT, "deleted": True, "kept": "", "ahead": 0,
+                                           "command": None}]}, "a repo's entry has its shape")
+    check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
+    s, b, on, tip, rec = settle(repo, head)
+    check((on, s["switched"], s["pulled"], b["deleted"], b["kept"], rec) == ("main", False, True, False, "", False),
+          "a branch already gone takes its record with it, and a checkout on the default is pulled")
+
+    repo, head = _merged(tmp, "later", extra=1)
+    s, b, on, tip, rec = settle(repo, head)
+    check((on, b["deleted"], b["ahead"], bool(b["kept"]), bool(tip), rec, FEAT in s["stayed"])
+          == (FEAT, False, 1, True, True, False, True),
+          "a commit made after the merge keeps the branch and the checkout on it")
+    _git(tmp, repo, "checkout", "-q", "main")
+    s, b, on, tip, rec = settle(repo, head)
+    check((s["pulled"], b["deleted"], b["ahead"], bool(tip)) == (True, False, 1, True), "and keeps it from main too")
+
+    repo, head = _merged(tmp, "pullref")
+    bare = os.path.join(tmp, "remote", "acme", "pullref.git")
+    there = _out(tmp, bare, "commit-tree", "-p", head, "-m", "theirs", head + "^{tree}")
+    s, b, on, tip, rec = settle(repo, there)
+    check((on, b["deleted"], bool(b["kept"]), b["ahead"], bool(tip), rec) == (FEAT, False, True, 0, True, True),
+          "a merged head nobody can read keeps the branch, its record and the checkout")
+    _git(tmp, bare, "update-ref", "refs/pull/7/head", there)
+    _git(tmp, repo, "checkout", "-qb", "feat/other")  # no pull, which writes FETCH_HEAD itself
+    s, b, on, tip, rec = settle(repo, there)
+    check((b["deleted"], tip) == (True, "") and there not in _out(tmp, repo, "for-each-ref")
+          and not os.path.exists(os.path.join(repo, ".git", "FETCH_HEAD")),
+          "containment is read from refs/pull/<n>/head, and no ref to it stays")
+
+    repo, head = _merged(tmp, "standing")
+    _git(tmp, repo, "checkout", "-qb", "feat/other")
+    _write(os.path.join(repo, "a.txt"), "changed\n")
+    s, b, on, tip, rec = settle(repo, head)
+    check((on, s["switched"], s["pulled"], b["deleted"], "feat/other" in s["stayed"], _read(repo, "a.txt"))
+          == ("feat/other", False, None, True, True, "changed\n"), "another branch is never left, and nothing pulled")
+    _git(tmp, repo, "checkout", "-q", "--detach")
+    s = settle(repo, head)[0]
+    check(bool(s["stayed"]) and s["pulled"] is None, "nor is a detached HEAD")
+
+    repo, head = _merged(tmp, "dirty")
+    for name, how in (("an uncommitted change", ()), ("a staged one", ("add", "a.txt"))):
+        _write(os.path.join(repo, "a.txt"), "changed\n")
+        if how:
+            _git(tmp, repo, *how)
+        s, b, on, tip, rec = settle(repo, head)
+        check((on, s["pulled"], b["deleted"], bool(tip), rec, "a.txt" in s["stayed"], _read(repo, "a.txt"))
+              == (FEAT, None, False, True, True, True, "changed\n"), name + " stops the switch, and is named")
+
+    repo, head = _merged(tmp, "busy")
+    _git(tmp, repo, "checkout", "-q", "main")
+    main = _out(tmp, repo, "rev-parse", "main")
+    for start, stop in ((("merge", "-q", "--no-ff", "--no-commit", FEAT), ("merge", "--abort")),
+                        (("bisect", "start"), ("bisect", "reset"))):
+        _git(tmp, repo, *start)
+        s, b, on, tip, rec = settle(repo, head)
+        check((s["pulled"], b["deleted"], bool(tip), rec, "in progress" in s["stayed"],
+               _out(tmp, repo, "rev-parse", "main")) == (None, False, True, True, True, main),
+              "a %s in progress: nothing moves" % start[0])
+        _git(tmp, repo, *stop)
+
+    repo, head = _merged(tmp, "trees")
+    _git(tmp, repo, "branch", "feat/two", FEAT)
+    other = os.path.join(tmp, "trees-main")
+    _git(tmp, repo, "worktree", "add", "-q", other, "main")
+    gone = _planning(repo, head, branch="feat/gone")
+    s, b, on, tip, rec = settle(repo, head, _planning(repo, head, branch="feat/two"), gone)
+    check((on, s["switched"], s["pulled"], bool(b["kept"]), bool(tip), rec, "main" in s["stayed"])
+          == (FEAT, False, None, True, True, True, True) and not s["branches"][1]["deleted"]
+          and os.path.exists(gone["path"]),
+          "the default branch in another worktree: git's refusal is reported, and nothing deleted")
+    s, b, on, tip, rec = settle(other, head, slug="acme/trees", owner_repo="acme/trees")
+    check((s["pulled"], b["kept"], bool(tip), rec) == (True, "it is checked out at " + repo, True, True),
+          "a branch checked out in another worktree is kept, and the worktree named")
+
+
+def group_settle_trouble(tmp):
+    """after-merge.py settle: pulls that fail, git's word alone, what git refuses, and a plan not to be trusted."""
+    _tools(tmp)
+    op = _op()
+
+    def run(repo, head, *more, patch=None, **kw):
+        item = _planning(repo, head, **kw)
+        got = _settle(tmp, item, *more, patch=patch)
+        if len(got["repos"]) != 1:
+            raise AssertionError("no one repository: %r" % got)
+        entry = _worded(got["repos"][0])
+        return entry, entry["branches"][0], os.path.exists(item["path"])
+
+    def on(repo):
+        return _out(tmp, repo, "branch", "--show-current")
+
+    def stands(repo, branch=FEAT):
+        return bool(_out(tmp, repo, "rev-parse", "-q", "--verify", "refs/heads/" + branch))
+
+    repo, head = _merged(tmp, "diverged")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _commit(tmp, repo, "mine")
+    main = _out(tmp, repo, "rev-parse", "main")
+    _git(tmp, repo, "checkout", "-q", FEAT)
+    s, b, rec = run(repo, head)
+    check((on(repo), s["switched"], s["pulled"], bool(s["pull_error"]), _out(tmp, repo, "rev-parse", "main"))
+          == ("main", True, False, True, main), "a diverged default is left alone")
+    check(b["deleted"] and not rec, "and the branch goes all the same, held by the merged head")
+
+    repo, head = _merged(tmp, "stash")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "config", "merge.autoStash", "true")
+    _write(os.path.join(repo, "README"), "changed\n")
+    s, b, rec = run(repo, head)
+    check((s["pulled"], b["deleted"], _read(repo, "README")) == (True, True, "changed\n"),
+          "a change the pull does not touch is left as it is")
+    repo, head = _merged(tmp, "stash2")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "config", "merge.autoStash", "true")
+    _write(os.path.join(repo, "a.txt"), "mine\n")
+    _git(tmp, repo, "add", "a.txt")
+    s, b, rec = run(repo, head)
+    check((s["pulled"], "a.txt" in s["pull_error"], _read(repo, "a.txt")) == (False, True, "mine\n"),
+          "one it would touch fails the pull, whatever the user's autoStash")
+
+    repo, head = _merged(tmp, "down")
+    _write(os.path.join(tmp, "ssh-down"), "")
+    s, b, rec = run(repo, head)
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    check((s["pulled"], b["deleted"], "TOKEN" in json.dumps(s)) == (False, True, False),
+          "a pull that fails is said, with no credential")
+
+    repo, head = _merged(tmp, "gitsaid")
+    s, b, rec = run(repo, None)
+    check((on(repo), b["deleted"], stands(repo), rec) == ("main", False, True, True)
+          and b["command"] == "git -C %s branch -D %s" % (shlex.quote(repo), FEAT),
+          "git's evidence never force-deletes: the command is offered")
+    _git(tmp, repo, "merge", "-q", "--no-ff", "-m", "merge", FEAT)
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    s, b, rec = run(repo, None)
+    check((b["deleted"], stands(repo), rec) == (True, False, False), "what branch -d takes is deleted")
+    repo, head = _merged(tmp, "gitlater", extra=1)
+    _git(tmp, repo, "push", "-qu", "origin", FEAT)  # branch -d alone would take it: its upstream holds it
+    _git(tmp, repo, "checkout", "-q", "main")
+    s, b, rec = run(repo, None)
+    check((b["deleted"], stands(repo), rec, b["command"]) == (False, True, True, None) and b["ahead"] == 2,
+          "a branch git no longer shows merged is kept, though its upstream holds it")
+
+    def drop_readme():
+        _git(tmp, os.path.join(tmp, "ignored"), "rm", "-q", "README")
+        _commit(tmp, os.path.join(tmp, "ignored"), "a.txt")
+
+    repo, head = _merged(tmp, "ignored", work=drop_readme)
+    _write(os.path.join(repo, ".git", "info", "exclude"), "README\n")
+    _write(os.path.join(repo, "README"), "mine\n")
+    s, b, rec = run(repo, head)
+    check((on(repo), "README" in s["stayed"], b["deleted"], rec, _read(repo, "README"))
+          == (FEAT, True, False, True, "mine\n"), "a file the switch would overwrite, ignored or not, stops it")
+
+    repo, head = _merged(tmp, "config")
+    _git(tmp, repo, "branch", "-q", "-D", "main")
+    _git(tmp, repo, "branch", "-q", "--set-upstream-to=origin/" + FEAT)
+    _write(os.path.join(repo, ".git", "hooks", "post-checkout"), "#!/bin/sh\nexit 1\n", 0o755)
+    _write(os.path.join(repo, ".git", "config.lock"), "")
+    s, b, rec = run(repo, head)
+    check((on(repo), s["switched"], s["pulled"]) == ("main", True, True) and _out(tmp, repo, "status", "-s") == "",
+          "a missing local default is made without a config, and a hook's exit code is no refusal")
+    check((b["deleted"], stands(repo), rec) == (True, False, False) and "--remove-section" in "".join(s["notes"]),
+          "a config git could not write is no failed delete, and what it left is said")
+
+    repo, head = _merged(tmp, "moving")
+    s, b, rec = run(repo, head, patch="""
+real = m._bring_back
+def then(sg, root, *a):
+    go = real(sg, root, *a)
+    new = sg.sb.text(sg.sb.git(root, "commit-tree", "-p", "%s", "-m", "new", "%s^{tree}"))
+    sg.sb.git(root, "update-ref", "refs/heads/%s", new)
+    return go
+m._bring_back = then
+""" % (head, head, FEAT))
+    check((on(repo), b["deleted"], stands(repo), rec) == ("main", False, True, True),
+          "a commit made while the run went on keeps the branch")
+
+    _no_records()
+    good, head = _merged(tmp, "good")
+    locked, at = _merged(tmp, "locked")
+    _write(os.path.join(locked, ".git", "index.lock"), "")
+    _git(tmp, good, "branch", "session/me", FEAT)
+    _git(tmp, good, "branch", "develop", FEAT)
+    outside = os.path.join(tmp, "outside.json")
+    _write(outside, "{}")
+    fine = _planning(good, head)
+    replaced = dict(_planning(good, head, branch="feat/again"), at="2026-12-20T10:00:00Z")
+    bare = dict(fine, path=None)
+    bad = [dict(bare, branch="--upload-pack=x"), dict(bare, branch="main"), dict(bare, branch="session/me"),
+           dict(bare, branch="main", default="develop", default_ref="origin/develop", merged_into="develop"),
+           dict(bare, default_ref="refs/heads/" + FEAT), dict(bare, head=None), dict(bare, head="--all"),
+           dict(bare, evidence="guess"), dict(bare, pr=None), dict(bare, merged_into="develop"), dict(bare, path=3),
+           dict(bare, repo_path="/nowhere"), dict(bare, slug="acme/other"), dict(bare, path=outside), replaced]
+    got = _settle(tmp, *bad, _planning(locked, at), "text", {"state": "merged"}, fine)
+    check(len(got["skipped"]) == len(bad) + 1 and all(x["reason"] for x in got["skipped"])
+          and got["skipped"][-2]["reason"].startswith("feat/again in %s: " % good)
+          and "upload-pack" not in json.dumps(got["skipped"]) and os.path.exists(outside)
+          and os.path.exists(replaced["path"]) and all(stands(good, x) for x in ("main", "session/me", "develop")),
+          "an item check would not print, or whose record is another now, is skipped and named")
+    check([(r["repo_path"], bool(r["stayed"]), r["branches"][0]["deleted"]) for r in got["repos"]]
+          == [(locked, True, False), (good, False, True)], "one repository's trouble stops no other")
+
+    _no_records()
+    _git(tmp, good, "branch", FEAT, head)
+    calls = len(_lines(tmp, "ssh.log"))
+    states = [_planning(good, None, branch="feat/%s" % n, state=n, evidence="host")
+              for n in ("open", "none", "merged-elsewhere")]
+    closed = _planning(good, None, state="closed", evidence="host", merged_into=None)
+    got = _settle(tmp, closed, *states)
+    check([(b["branch"], b["deleted"], bool(b["kept"])) for r in got["repos"] for b in r["branches"]]
+          == [(FEAT, False, True)] and stands(good) and not os.path.exists(closed["path"]),
+          "closed: the record gone, the branch kept")
+    check(all(os.path.exists(i["path"]) for i in states) and len(_lines(tmp, "ssh.log")) == calls,
+          "any other state changes nothing, and none of them pulls")
+
+    repo, head = _merged(tmp, "whole")
+    op.write(_rec(repo_path=repo, slug="acme/whole", owner_repo="acme/whole", pr=7))
+    _gh_says(tmp, _pr(7, FEAT, repo="whole", headRefOid=head))
+    got = _settle(tmp, *[i for i in _check(tmp)["items"] if i["branch"] == FEAT])
+    check(got["repos"][0]["branches"][0]["deleted"] and got["skipped"] == [], "check's own items are settled")
+    repo, head = _merged(tmp, "loggedout")
+    _no_records()
+    op.write(_rec(repo_path=repo, slug="acme/loggedout", owner_repo="acme/loggedout", pr=7))
+    _gh_says(tmp, fail=True)
+    got = _settle(tmp, *_check(tmp)["items"])["repos"][0]
+    check((got["switched"], got["branches"][0]["deleted"], stands(repo)) == (True, False, True),
+          "with gh logged out nothing is force-deleted")
+    for text in ("[", "[]", "{}"):
+        _write(outside, text)
+        r = _cli(tmp, "settle", "--plan", outside)
+        check((r.returncode, r.stdout, r.stderr.count("\n")) == (2, "", 1), "a plan of %s is refused" % text)
+
+
+def group_settle_specs(tmp):
+    """after-merge.py settle in the specs repository: session files, an open run, session-branch mode."""
+    _tools(tmp)
+    folder = "specifications/PRD-A-1-x/dev-workflows/"
+    cost, new = folder + "cost/s1.md", folder + "resume/r1.md"
+    ours, theirs = ("## 2026-12-2%dT10:00:00Z \u2014 /specify \u2014 spec\n\nx: %d\n" % (n, n) for n in (1, 2))
+
+    def specs_repo(name, conflict=False):
+        """_merged's checkout with a session file changed and another untracked; with <conflict>, main's version of the
+        first differs from the branch's, so git refuses to carry it."""
+        repo = os.path.join(tmp, name)
+
+        def work():
+            _commit(tmp, repo, cost, "# Cost\n\n")
+
+        _merged(tmp, name, work=work)
+        if conflict:
+            _git(tmp, repo, "checkout", "-q", "main")
+            _git(tmp, repo, "pull", "-q", "--ff-only", "origin", "main")
+            _commit(tmp, repo, cost, "# Cost\n\n" + theirs)
+            _git(tmp, repo, "push", "-q", "origin", "main")
+            _git(tmp, repo, "checkout", "-q", FEAT)
+        else:
+            _git(tmp, repo, "branch", "-qf", "main", "origin/main")
+        _write(os.path.join(repo, cost), "# Cost\n\n" + ours)
+        _write(os.path.join(repo, new), "pointer\n")
+        return repo, _out(tmp, repo, "rev-parse", FEAT)
+
+    def run(repo, head, **kw):
+        item = _planning(repo, head, kind="specs")
+        entry = _worded(_settle(tmp, item, specs=repo, **kw)["repos"][0])
+        return entry, _out(tmp, repo, "branch", "--show-current"), os.path.exists(item["path"])
+
+    def kept(repo):
+        return ours in _read(repo, cost) and _read(repo, new) == "pointer\n"
+
+    repo, head = specs_repo("carried")
+    s, on, rec = run(repo, head)
+    check((on, s["kind"], s["branches"][0]["deleted"], kept(repo), rec) == ("main", "specs", True, True, False)
+          and _out(tmp, repo, "log", "--format=%s", "-1") == "squash", "session files are carried, uncommitted")
+
+    repo, head = specs_repo("refused", conflict=True)
+    s, on, rec = run(repo, head)
+    check((on, cost in s["stayed"], s["branches"][0]["deleted"], kept(repo), rec) == (FEAT, True, False, True, True),
+          "where git cannot carry one, the checkout stays and the file is named")
+    _write(os.path.join(repo, "README"), "changed\n")
+    s, on, rec = run(repo, head)
+    check(on == FEAT and "README" in s["stayed"] and cost not in s["stayed"], "another file's change still stops it")
+    _git(tmp, repo, "checkout", "-q", "README")
+
+    state = _sg()._load_module("specs_git_state")
+    state.save("session-1", "/specify", state.new("/specify", session="session-1", top=repo, branch=FEAT, stage="done",
+                                                  started_by_script=True))
+    _git(tmp, repo, "restore", cost)  # nothing else in the way
+    s, on, rec = run(repo, head)
+    check((on, "/specify" in s["stayed"], s["branches"][0]["deleted"], rec) == (FEAT, True, False, True),
+          "an open run's checkout is not moved")
+    s, on, rec = run(repo, head, CLAUDE_CODE_SESSION_ID="session-2")
+    check((on, s["branches"][0]["deleted"]) == ("main", True), "another session's run is not this one's")
+
+    def session_mode(repo):
+        _git(tmp, repo, "config", "user.initials", "me")
+        _git(tmp, repo, "config", "workflows.sessionBranch", "true")
+
+    repo, head = specs_repo("mode", conflict=True)
+    session_mode(repo)
+    s, on, rec = run(repo, head)
+    check((on, s["pulled"], s["branches"][0]["deleted"], kept(repo), theirs in _read(repo, cost))
+          == ("main", True, True, True, True), "session-branch mode lifts the overlay and puts it back")
+    check(ours.strip() in _out(tmp, repo, "show", "session/me:" + cost), "the session branch stands and holds it")
+    repo, head = specs_repo("modestays", conflict=True)
+    session_mode(repo)
+    _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "modestays-main"), "main")
+    s, on, rec = run(repo, head)
+    check((on, bool(s["stayed"]), s["branches"][0]["deleted"], kept(repo)) == (FEAT, True, False, True),
+          "and puts it back where git refuses the switch")
+    repo, head = specs_repo("modefails", conflict=True)
+    session_mode(repo)
+    s, on, rec = run(repo, head, patch="""
+sb = m._sg().sb
+sb.lift = lambda root, branch: {"lifted": [], "unpreserved": ["%s"]}
+""" % cost)
+    check((on, cost in s["stayed"], s["branches"][0]["deleted"], kept(repo)) == (FEAT, True, False, True),
+          "a session file not yet safe on the session branch stops the switch")
+
+
+GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback,
+          group_settle, group_settle_trouble, group_settle_specs)
 
 
 def selftest():

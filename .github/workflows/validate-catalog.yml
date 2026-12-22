@@ -275,8 +275,9 @@ jobs:
         # modes are silent: a credential from origin's URL kept in a record, a later push that
         # leaves two records of one branch, a hostile record's branch name reaching git, or one
         # unreadable record hiding the rest; and, once merged, an answer of gh's taken on trust, or
-        # an unmerged branch read as merged. Fixtures, repositories, a fake gh and a fake ssh are
-        # built at run time, with a HOME of their own.
+        # an unmerged branch read as merged; then a commit no pull request merged deleted with its
+        # branch, or a checkout moved off uncommitted work. Fixtures, repositories, a fake gh and
+        # a fake ssh are built at run time, with a HOME of their own.
         run: python3 plugins/workflows-core/scripts/after-merge.py --selftest
 
       - name: Self-test the key discovery
