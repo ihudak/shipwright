@@ -1427,7 +1427,7 @@
     "id": "tr_link_print",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        return _unwritten(ctx, out, wrote[\"error\"])",
+    "old": "        return _unwritten(ctx, out, wrote[\"error\"], wrote.get(\"taken\") is True)",
     "new": "        return dict(out, error=wrote[\"error\"])",
     "fails": "tr_link:"
   },
