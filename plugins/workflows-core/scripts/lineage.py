@@ -445,7 +445,7 @@ def _write_record(doc, upstreams=None, accepted=None):
 # --------------------------------------------------------------------------- subcommands
 
 def capture(specs, ref, from_ref, from_disk):
-    """Each input's path, blob id, and Version: from_ref read at ref; from_disk as the working tree holds it, its blob
+    """Each input's path, blob id, Version, and at_ref, the blob ref holds at that path now or None (moved): from_ref read at ref; from_disk as the working tree holds it, its blob
     the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
     out = []
     for path in from_ref:
@@ -453,14 +453,15 @@ def capture(specs, ref, from_ref, from_disk):
         if blob is None:
             raise LineageError(f"{path} is not on {ref}")
         text = _cat_blob(specs, blob) or ""
-        out.append({"path": path, "blob": blob, "version": _version_any(path, text)})
+        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob})
     with _Adder(specs) as adder:
         for path in from_disk:
             data = _read_input(specs, path)
             blob = adder.blob(path) or _hash_bytes(specs, data, path)
             if _read_input(specs, path) != data:
                 raise LineageError(f"{path} changed while it was captured; capture it again")
-            out.append({"path": path, "blob": blob, "version": _version_any(path, data.decode("utf-8", "replace"))})
+            out.append({"path": path, "blob": blob, "version": _version_any(path, data.decode("utf-8", "replace")),
+                        "at_ref": _blob_at(specs, ref, path)})
     return out
 
 
@@ -488,6 +489,11 @@ def stamp(specs, ref, doc, captured):
     return {"stamped": doc, "carried": carried, "dropped": dropped}
 
 
+def _need_ref(specs, ref):
+    if _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")[0] != 0:
+        raise LineageError(f"no {ref} in {specs} to read the documents at")
+
+
 def check(specs, ref, docs, output=None, accepted_from=()):
     """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. A link
     counts as accepted where output, or any document in accepted_from, records it accepted — read
@@ -497,8 +503,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
     and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
     it is "proceed"."""
-    if _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")[0] != 0:
-        raise LineageError(f"no {ref} in {specs} to read the documents at")
+    _need_ref(specs, ref)
     accepted = []
     for src in ([output] if output else []) + list(accepted_from):
         if os.path.exists(src):
@@ -784,6 +789,45 @@ def accept(doc, checked):
             added.append({"path": path, "blob": blob})
     _write_record(doc, accepted=entries)
     return {"accepted": doc, "added": added}
+
+
+def _at_ref(entry):
+    """The default branch's blob of a captured path when it was captured; the blob read, in a file with no at_ref."""
+    return entry.get("at_ref", entry["blob"])
+
+
+def moved(specs, ref, captured, doc=None):
+    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone}. An
+    input is moved where ref's blob is neither the one it held at the capture nor the copy the run read, and a live item
+    differs between that copy -- or, where the clone holds no such blob, as with an edit not committed, the capture's
+    default-branch copy -- and ref's. gone lists each the branch held then and holds no longer. With doc, the document
+    the run writes, records at an altitude its kind does not consume are left out, as check leaves them."""
+    _need_ref(specs, ref)
+    altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
+    out = {"moved": [], "gone": []}
+    for e in captured:
+        cur, was = _blob_at(specs, ref, e["path"]), _at_ref(e)
+        if cur in (was, e["blob"]):
+            continue
+        if cur is None:
+            out["gone"].append(e["path"])
+            continue
+        old = e["blob"] if _cat_blob(specs, e["blob"]) is not None else was
+        link = _link(specs, doc, {"blob": old, "version": e.get("version")}, e["path"], cur, altitude,
+                     _skip_set(specs, ref, e["path"]))
+        if link is not None:
+            out["moved"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")},
+                                     path=e["path"], read={"blob": e["blob"], "version": e.get("version")}))
+    return out
+
+
+def recapture(specs, ref, captured, paths):
+    """The capture with each entry of paths captured again from ref, in its place; every other entry as it was."""
+    unknown = sorted(set(paths) - {e["path"] for e in captured})
+    if unknown or not paths:
+        raise LineageError("not in the capture file: " + ", ".join(unknown) if unknown else "no path to capture again")
+    new = {e["path"]: e for e in capture(specs, ref, sorted(set(paths)), [])}
+    return [new.get(e["path"], e) for e in captured]
 
 
 # --------------------------------------------------------------------------- selftest
@@ -1747,6 +1791,119 @@ def test_epics_own_documents():
            and got["recommend"] == "neither", json.dumps(got))
 
 
+def test_moved_since_the_capture():
+    """moved names each captured input the default branch has moved since the run read it, with its items, and nothing
+    else: not a note, not a copy the run read that has since landed as read, not a file a working copy alone changed."""
+    def body(r):
+        r.chain()
+        ard = f"{r.dir}/ard.md"
+        r.write(ard, ARD)
+        r.commit()
+        cap = capture(r.root, "main", [r.prd], [r.spec, ard])
+        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
+        _edit(r, ard, "**Rule:** one gateway.", "**Rule:** two gateways.")
+        got = moved(r.root, "main", cap)
+        _check("the changed decision alone", [(m["path"], m["changed"], m["added"], m["withdrawn"]) for m in got["moved"]]
+               == [(ard, ["[AD#1]"], [], [])] and got["gone"] == [], json.dumps(got))
+        _check("both copies named", got["moved"][0]["read"]["blob"] == cap[2]["blob"]
+               and got["moved"][0]["current"]["blob"] == r.run("rev-parse", f"main:{ard}"), json.dumps(got))
+        r.run("rm", "-q", ard)
+        r.commit()
+        got = moved(r.root, "main", cap)
+        _check("an input gone from the branch", got == {"moved": [], "gone": [ard]}, json.dumps(got))
+    _with_repo(body)
+
+    def local(r):
+        r.chain()
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes"))  # an edit this run reads, not landed
+        new = f"{r.dir}/epic.md"
+        r.write(new, EPIC)                                                      # a file no commit holds
+        cap = capture(r.root, "main", [], [r.prd, new])
+        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": []},
+               str(moved(r.root, "main", cap)))
+        r.commit()
+        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _edit(r, r.prd, "within two minutes", "within three minutes")
+        got = moved(r.root, "main", cap)
+        _check("then moved on", [(m["path"], m["changed"]) for m in got["moved"]] == [(r.prd, ["[AC#4]"])], json.dumps(got))
+    _with_repo(local)
+
+
+def test_moved_reads_at_the_documents_altitude():
+    """With the document the run writes, an upstream's records at another altitude are left out, as check leaves them."""
+    def body(r):
+        dec = f"{r.dir}/decisions.md"
+        text = "- id: [VD#1]\n  altitude: product\n  text: a\n- id: [VD#2]\n  altitude: implementation\n  text: b\n"
+        r.write(dec, text)
+        r.commit()
+        cap = capture(r.root, "main", [dec], [])
+        r.write(dec, text.replace("text: a", "text: c"))
+        r.commit()
+        _check("a product decision, for a specification", moved(r.root, "main", cap, "specification.md")["moved"] == [])
+        _check("with no document", moved(r.root, "main", cap)["moved"][0]["changed"] == ["[VD#1]"])
+    _with_repo(body)
+
+
+def test_recapture_replaces_the_named_entries():
+    """recapture takes the default branch's copy of the paths it is given and keeps every other entry as it was."""
+    def body(r):
+        r.chain()
+        cap = capture(r.root, "main", [], [r.prd, r.spec])
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        _edit(r, r.spec, "shall issue an invoice.", "shall issue two invoices.")
+        got = recapture(r.root, "main", cap, [r.prd])
+        _check("order and the other entry kept", [e["path"] for e in got] == [r.prd, r.spec] and got[1] == cap[1], str(got))
+        _check("the named entry", got[0]["blob"] == r.run("rev-parse", f"main:{r.prd}"), str(got))
+        _check("no longer moved", [m["path"] for m in moved(r.root, "main", got)["moved"]] == [r.spec])
+        for bad in (["specifications/other.md"], []):
+            try:
+                recapture(r.root, "main", cap, bad)
+            except LineageError:
+                continue
+            raise AssertionError(f"recapture of {bad} was not refused")
+    _with_repo(body)
+
+
+def test_moved_and_recapture_command_line():
+    """Both as a command calls them, a capture file an earlier release wrote (no at_ref) read too; and one path in two
+    capture files, taken before and after the branch moved, is still one entry to stamp."""
+    import contextlib
+    import io
+
+    def run(*argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = main(["lineage.py", *argv])
+        return code, out.getvalue()
+
+    def body(r):
+        r.chain()
+        a, b = os.path.join(r.root, "a.json"), os.path.join(r.root, "b.json")
+        base = ("--specs", r.root, "--ref", "main")
+        run("capture", *base, "--from-disk", r.prd, "--out", a)
+        old = [{k: v for k, v in e.items() if k != "at_ref"} for e in _load_json(a)]
+        with open(a, "w", encoding="utf-8") as fh:
+            json.dump(old, fh)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        code, out = run("moved", *base, "--capture", a, "--doc", r.design)
+        _check("moved exits 0", code == 0 and [m["path"] for m in json.loads(out)["moved"]] == [r.prd], out)
+        code, _ = run("recapture", *base, "--capture", a, "--path", r.prd, "--out", b)
+        _check("recapture writes --out, not --capture", code == 0 and _load_json(a) == old
+               and _load_json(b)[0]["blob"] == r.run("rev-parse", f"main:{r.prd}"))
+        code, out = run("moved", *base, "--capture", b)
+        _check("nothing moved after", code == 0 and json.loads(out)["moved"] == [], out)
+        code, _ = run("moved", "--specs", r.root, "--ref", "nosuch", "--capture", b)
+        _check("a ref that does not resolve", code == 1)
+        two = os.path.join(r.root, "c.json")
+        with open(two, "w", encoding="utf-8") as fh:
+            json.dump([dict(e, at_ref=None) for e in _load_json(b)], fh)
+        code, _ = run("stamp", *base, "--doc", os.path.join(r.root, r.design), "--capture", b, "--capture", two)
+        ups = read_record(r.read(r.design))[0]["upstreams"]
+        _check("one entry stamped", code == 0 and [e["path"] for e in ups] == [r.prd], str(ups))
+    _with_repo(body)
+
+
 def test_flow_empty_spaced_and_commented():
     for form in ("upstreams: [ ]", "upstreams: []  # no idea in the specs repository"):
         _check(f"empty form read: {form}", read_record(f"---\nkind: prd\n{form}\n---\n# P\n")[1] is True)
@@ -2369,6 +2526,15 @@ def test_check_lists_walked():
     _with_repo(body)
 
 
+def _captures(files):
+    """The entries of every capture file, in the order given, one per path; one path at two blobs is refused."""
+    out = {}
+    for e in (e for f in files for e in _load_json(f)):
+        if out.setdefault(e["path"], e)["blob"] != e["blob"]:
+            raise LineageError(f"one path in two capture files at two blobs; capture each input once: {e['path']}")
+    return list(out.values())
+
+
 def main(argv):
     import argparse
     if argv[1:2] == ["--selftest"]:
@@ -2393,6 +2559,17 @@ def main(argv):
     k.add_argument("--accepted-from", action="append", default=[])
     k.add_argument("--out")
     k.add_argument("docs", nargs="+")
+    m = sub.add_parser("moved")
+    m.add_argument("--specs", required=True)
+    m.add_argument("--ref", required=True)
+    m.add_argument("--capture", required=True, action="append")
+    m.add_argument("--doc")
+    n = sub.add_parser("recapture")
+    n.add_argument("--specs", required=True)
+    n.add_argument("--ref", required=True)
+    n.add_argument("--capture", required=True)
+    n.add_argument("--path", required=True, action="append")
+    n.add_argument("--out", required=True)
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -2403,13 +2580,13 @@ def main(argv):
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
         elif args.cmd == "stamp":
-            captured, at = [], {}
-            for e in (e for c in args.capture for e in _load_json(c)):
-                if at.setdefault(e["path"], e["blob"]) != e["blob"]:
-                    raise LineageError(f"one path in two capture files at two blobs; capture each input once: {e['path']}")
-                if e not in captured:
-                    captured.append(e)
-            result = stamp(args.specs, args.ref, args.doc, captured)
+            result = stamp(args.specs, args.ref, args.doc, _captures(args.capture))
+        elif args.cmd == "moved":
+            result = moved(args.specs, args.ref, _captures(args.capture), args.doc)
+        elif args.cmd == "recapture":
+            result = recapture(args.specs, args.ref, _load_json(args.capture), args.path)
+            with open(args.out, "w", encoding="utf-8") as fh:
+                json.dump(result, fh, indent=2)
         elif args.cmd == "check":
             result = check(args.specs, args.ref, args.docs, output=args.output,
                            accepted_from=args.accepted_from)
