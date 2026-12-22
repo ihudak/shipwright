@@ -3200,6 +3200,14 @@
     "fails": "end_later_reanswered_no_line:"
   },
   {
+    "id": "end_end_later_declined_unrenderable",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "            paths, clause = entry.get(\"paths\"), lines.PH_T.get(\"hand.next.\" + str(entry.get(\"class\")))",
+    "new": "            paths, clause = entry.get(\"paths\"), lines.PH_T[\"hand.next.\" + str(entry.get(\"class\"))]",
+    "fails": "end_later_declined_unrenderable:"
+  },
+  {
     "id": "hprep_hdec_later_marked",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

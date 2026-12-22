@@ -8002,6 +8002,17 @@ def selftest(groups=None):
                   "end_later_declined_labelled: a's --later decline and b's answer 1 never acted on: end's print opens "
                   "with a's Declined by the user line, then b's Stopped before the handoff ran line, each labelled, "
                   "and its declined append names a's path alone (%r)" % got.get("print"))
+            r, env, s = hand_world("e-later-labelled-twin")  # the twin: the answer 1's handoff prepared first
+            r.write(hb, "this run's PRD\n")
+            consented(env, s, 1, label="b", path=hb)
+            consented(env, s, 3, label="a", later=True)
+            got = run_end(env, "/create-prd", "--started", s)
+            want = [stopped([hb], label="b"), declined_line([HNEW], label="a")]
+            check(got.get("_rc") == 0 and (got.get("print") or [])[:2] == want and handed(got) == want
+                  and specs_line(got).endswith(appended(HNEW)),
+                  "end_later_declined_labelled: b's answer 1 prepared before a's --later decline: end's print opens "
+                  "with b's Stopped before the handoff ran line, then a's Declined by the user line -- the record's "
+                  "order, never every decline first (%r)" % got.get("print"))
 
         def end_later_declined_silent():
             r, env, s = hand_world("e-later-silent")
