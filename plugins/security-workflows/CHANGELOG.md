@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [0.13.22] — 2026-12-22
+
+### Changed
+
+- **`/security-workflows:scan` writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1). The *Session feedback* page says one folder of pointers serves the PRD folder, that a run reads its open pointers before it writes, and that it deletes and changes none.
+
 ## [0.13.21] — 2026-12-22
 
 ### Changed

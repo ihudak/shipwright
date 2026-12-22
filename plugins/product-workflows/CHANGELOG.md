@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.16] — 2026-12-22
+
+### Changed
+
+- **Every command that writes a resume pointer writes this run's own**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md` (`<BRD-dir>/…` on the BRD route), created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): the BRD route's six commands, `/brd-proposal`, `/prd-proposal`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics`. `/idea` and `/harvest-decisions`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written; the environment page names the pointer by its new noun.
+
 ## [3.99.15] — 2026-12-22
 
 ### Changed
