@@ -23,11 +23,11 @@ Where `arch_root` cannot be read, or `items_file` is not that JSON → `status: 
    - `team` — it binds one PRD's components and says nothing another team's work would have to follow: a table's columns, one screen's behaviour, one service's retry. Most ARD statements are this. No edit.
    - `organisation` — another feature, another repository or another team would have to follow it, or a chapter already speaks of its subject. An `adr` always is.
 3. **Find every place.** For an `organisation` item, search the chapters by its technologies, its interfaces, the nouns of its rule and the ids it supersedes. For each chapter that speaks of the subject, ask what a reader of that chapter alone would get wrong today. That is the edit. Look at each kind in turn — standards, patterns, principles, reference architectures, radar, glossary, templates, tests, `README.md`, `CONTRIBUTING.md` — and skip none for being unlikely; most items change one to four files, and many change none because a chapter already says it.
-4. **Word it.** Write the text as it will stand in the file, in that file's own form, language and length, citing the source as the repository cites one. State the part of the decision the chapter needs, no stronger and no weaker than its text. Never write a reason, a limit or an example the source does not give.
-5. **An item that replaces another.** Where `prior` is set, or the decision supersedes one a chapter cites, the edit changes the text that stands there now, never adds a second rule beside it.
-6. **Is it built?** Only for an edit that states a rule a system has to meet, and only with `code_repos`: search the clones for it. Found → `state: built` with a `file:line` and the clone's commit. Looked for and not there → `state: not-built` with what you searched, and an edit of kind `known-gap` where the repository keeps such lists. Not looked for, or not settled by looking → `state: unknown`, and claim nothing.
-7. **Conflicts.** Where the item's text breaks the rule of an `active` standard, principle, pattern or reference architecture, or of an `accepted` ADR, or uses a technology the radar holds in `hold` or `retire` or does not list, return `conflict` with both rules quoted, and no edit that settles it. A `review` item always has one. A rule that already allows the case, by an exception or its scope, is no conflict.
-8. **Stale citations and orphans.** For each: the citation's move to its successor, with the text beside it changed where the successor says something else; or, with no successor, the text's removal or what now supports it.
+4. **Word it.** Write the text as it will stand in the file, in that file's own form, language and length, citing the source as the repository cites one. State the part of the decision the chapter needs, no stronger and no weaker than its text. Never write a reason, a limit or an example the source does not give. Where the chapter's frontmatter lists its sources, an edit that adds one adds it there too.
+5. **An item that replaces another.** Where `prior` is set, or the decision supersedes one a chapter cites, the edit changes the text that stands there now, never adds a second rule beside it. Moving a dead id to its successor goes in `citations` (step 8) alone; what the successor says differently goes in the item's `edits`. **An item that repeats another** — a team decision an ADR among the items promotes — has no edits of its own: its `reason` names the item that carries them.
+6. **Is it built?** Only for an edit that states a rule a system has to meet, and only with `code_repos`: search the clones for it. Found → `state: built` with a `file:line` and the clone's commit. Looked for and not there → `state: not-built` with what you searched, and an edit of kind `known-gap` where the repository keeps such lists. Not looked for, or not settled by looking → `state: unknown`, and claim nothing. **A clone older than the repository's own evidence settles nothing by absence:** where a chapter, the ADR or the ARD cites that repository at a commit the clone lacks (`git -C <clone> cat-file -e '<commit>^{commit}'` fails), what you do not find is `unknown`, unless the ADR or the ARD says itself that it is missing. A line you cite is one you opened; one you take from a source is cited as that source's. On a `known-gap` edit, `built` is the state of the rule it is the gap of.
+7. **Conflicts.** Where the item's text breaks the rule of an `active` standard, principle, pattern or reference architecture, or of an `accepted` ADR, or uses a technology the radar holds in `hold` or `retire` or does not list, return one entry of `conflicts` for each artifact it breaks, both rules quoted, and no edit that settles any of them; edits the conflict does not touch may stand beside it. A `review` item always has at least one. A rule that already allows the case, by an exception or its scope, is no conflict.
+8. **Stale citations and orphans.** For each: the citation's move to its successor, with the text beside it changed where the successor says something else; or, with no successor, the text's removal or what now supports it. They are not among `numbers`: return every one that `items_file` holds, whatever numbers you are asked for, save on a dispatch that says they are another's.
 9. **Suggestions.** Where several items together amount to a pattern or a principle no chapter holds, name it in one line with the items. At most five.
 
 ## Output
@@ -40,7 +40,7 @@ items:
   - n: <the item's n>
     bears_on: organisation | team
     reason: "<one line: why these edits, or why none>"
-    conflict: { artifact: <id>, path: <path>, rule: "<quoted>", departs: "<the item's words that break it>" }   # null when none
+    conflicts: [{ artifact: <id>, path: <path>, rule: "<quoted>", departs: "<the item's words that break it>" }, …]   # [] when none
     edits:
       - kind: rule | exception | changed-rule | citation | known-gap | radar | glossary | new-chapter | repository-file
         file: <path relative to arch_root>
@@ -52,10 +52,13 @@ items:
 citations:
   - { path: <path>, line: <line>, id: <the dead id>, anchor: "<as above>", new_text: "<the replacement, or empty to remove>", reason: "<one line>" }
 suggestions: ["<one line>", …]
+notes: ["<one line the architect should know that belongs to no one edit, such as a clone too old to settle what is built>", …]
 error: <one line — ERROR only>
 ```
 
-One entry for every number asked for, in order. `edits` is `[]` for a `team` item, for one a chapter already states, and for one that only conflicts.
+**Where an edit goes.** A bare `anchor` is replaced by `new_text`: use it to change a line, or to add within one, quoting enough of the line to stand once. `after:` puts `new_text` on new lines below the line the text stands in. `end-of:` puts it at the end of that heading's section, before the next heading as high, and may itself open a section. `new_text` carries no line break at its end; your caller adds what the place needs. Two edits may name one anchor, and are then made in the order given.
+
+One entry for every number asked for, in order. `edits` is `[]` for a `team` item, for one a chapter already states, for one another item carries, and for one that only conflicts.
 
 ## Hard rules
 

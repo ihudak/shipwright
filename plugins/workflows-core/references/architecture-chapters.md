@@ -103,13 +103,13 @@ Where §3 left no item, no stale citation and no orphan → report `Nothing to a
   > code_repos: [<absolute path of each clone under $REPOS_PATH the repository's radar or chapters name>, …] | none"
 ```
 
-It is pinned to the §2 Opus chain: a missed chapter is the costly failure, and nothing after it looks for one. `status: ERROR` or a failed dispatch → stop, naming its error; nothing has been written. A run with more than 60 items dispatches it once for every 60, in the order of `n`, the stale citations and orphans going to the first.
+It is pinned to the §2 Opus chain: a missed chapter is the costly failure, and nothing after it looks for one. `status: ERROR` or a failed dispatch → stop, naming its error; nothing has been written. A run with more than 60 items dispatches it once for every 60, in the order of `n`, the stale citations and orphans going to the first, and the others told so.
 
-**Check what it returns** before showing any of it. Each number asked for comes back once; each edit's `file` is inside `<root>`, is not an ADR, the ledger or the catalog, and exists unless its kind is `new-chapter`; and each `anchor` stands in its file exactly once. An item that fails is sent back once, with the fault, by the same dispatch with `numbers` naming it alone; one that fails again is shown as *not planned* and left out.
+**Check what it returns** before showing any of it. Each number asked for comes back once; each edit's `file` is inside `<root>`, is not an ADR, the ledger or the catalog, and exists unless its kind is `new-chapter`; and each `anchor` stands in its file exactly once, in the forms the agent's *Where an edit goes* gives. Every stale citation and orphan the JSON holds comes back too. An item that fails is sent back once, with the fault, by the same dispatch with `numbers` naming it alone; one that fails again is shown as *not planned* and left out.
 
 ## 5. Conflicts and architecture reviews
 
-An item the planner returns with a `conflict`, and every `review`, is asked about on its own before §6, in the order of `n`: what the decision says, what the artifact says, both quoted, then the choices by what it departs from:
+An item the planner returns with a `conflicts` entry, and every `review`, is asked about on its own before §6, in the order of `n`: what the decision says, what the artifact says, both quoted, then the choices by what it departs from — one question for each artifact it breaks. Where a review and another item break the same rule in the same way, one question settles both, naming both:
 
 - **a standard, principle, pattern or reference architecture:** `choices: ["Add an exception to <artifact> (you'll be prompted)", "Change what <artifact> says (you'll be prompted)", "Refuse the departure (you'll be prompted)"]`. An exception needs its reason and when it ends — a date, a release, a piece of work, or *does not end*;
 - **an accepted ADR:** `choices: ["Ask for an ADR superseding <ADR id>", "Refuse the departure (you'll be prompted)"]`. An ADR is never edited and carries no exception of this command's;
@@ -136,6 +136,7 @@ Print one numbered list, `n` as the JSON gave it, the items with edits first and
 
 - **Items the planner says bear on their team alone are one row**, `T. <count> decisions and statements that stay with their team`, their ids and reasons in a file beside the JSON whose path the row names.
 - Stale citations and orphans are rows of their own, `C<n>`, `<chapter>:<line> cites <id>, <status> → <successor, or what the planner proposes>`.
+- **The planner's `notes`** stand above the list: what it could not settle, such as code clones too old to say what is built.
 - **Suggestions** — a principle or a pattern the decisions seem to amount to — are listed last, unnumbered. This command writes none of them.
 
 Then ask, in prose, because a pick list this long is not a `choices` array (`workflows-core:escalation-rules` §0):
