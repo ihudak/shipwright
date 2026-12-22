@@ -217,9 +217,8 @@ nothing but its fetch, needs no session id and reads no record but the one --sta
 error, and before its fetch where no default branch can be named or git fails; past its fetch a read that fails is
 named in its line and it exits 0, save where a signal ends the call. handoff exits 2 on a usage error, where no session
 id is set, and where the session holds no record of the run (--started naming none, or none given and none of
---command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch,
-an ended protection or the record -- its branch read set aside where a read fails, and a record the disk refuses named
-in error; act exits 2 on a usage error -- a label holding no answer 1 among them, and a --paths-from or --inputs-from
+--command held), each before it reads anything of the repository; prepare exits 0 past its first write -- its fetch
+or the record -- a record the disk refuses named in error; act exits 2 on a usage error -- a label holding no answer 1 among them, and a --paths-from or --inputs-from
 file it cannot read -- and past its consent check exits 0, a failure before its move its Gate failed row (R-AC), a
 record the disk refuses named in error, save where a failure it did not foresee, or a signal outside its push, ends it
 past its acted mark; answer exits 2 on a usage error -- a --paths-from file it cannot read among them -- and 0 past
