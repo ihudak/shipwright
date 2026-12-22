@@ -325,6 +325,10 @@ Found by the batch's controller (items 1 and 2) and its final whole-branch revie
   - **What would fix it.** (a) Keep it; (b) ask only on option 1, at `act`, which always asks; (c) show the array first, with a note that option 1 will ask. The controller recommends (b).
   - **Evidence.** The final review's plan-level note (*R2/design §4.4*); the controller's report, *Needs the maintainer* item 3.
 
+## From the macOS self-tests — any machine
+
+- **PRECOMPOSE-ARGS — other scripts may misread a decomposed file name on macOS.** git there composes each argument while `core.precomposeunicode` is true, which every clone made on a Mac has, so a path a tree holds decomposed, handed back as `<commit>:<path>` or a pathspec, names nothing. `architecture-harvest.py` stopped on it and was fixed in `product-workflows` 3.99.16. `lineage.py`, `session-branch.py`, `tree-snapshot.py`, `specs-git.py` with `specs_git_handoff.py`, `evidence-check.py` and `register.py` hand paths to git the same way, and none has been measured. Measure each on a Mac first, with a repository holding one such name. The harvest's fix is right only for a call that reads no work tree: where git reads directory entries, the setting must stay on.
+
 ## Accepted — known, not to fix
 
 - **Which of the customer's sentences is the reason** a `/brd-reconcile` *Correct it* copies out of the review is a reading no test can make. product-workflows 3.34.5 records every *Correct it* pick in the reconciliation record — the reader's row, the corrected `chosen` and reason, and where in the review each was copied from — so the pick can be checked, as a re-point already is. Nothing further can be done in the command; a reviewer of the record is the check.

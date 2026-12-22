@@ -7,7 +7,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ## [1.118.0] — 2026-12-22
 
-One resume pointer per run, so the pointer no longer causes a merge conflict (`dev-workflows` 4.73.8, `docs-workflows` 1.56.4, `product-workflows` 3.99.16, `security-workflows` 0.13.22, which write it). **What changes for you.** Two sessions on one PRD folder used to overwrite the same `<PRD-dir>/dev-workflows/resume.md`, so their branches conflicted on it whenever both merged. Each run now adds a file of its own beside the others, and two branches that each added one merge clean.
+One resume pointer per run, so the pointer no longer causes a merge conflict (`dev-workflows` 4.73.8, `docs-workflows` 1.56.5, `product-workflows` 3.99.17, `security-workflows` 0.13.22, which write it). **What changes for you.** Two sessions on one PRD folder used to overwrite the same `<PRD-dir>/dev-workflows/resume.md`, so their branches conflicted on it whenever both merged. Each run now adds a file of its own beside the others, and two branches that each added one merge clean.
 
 ### Changed
 
