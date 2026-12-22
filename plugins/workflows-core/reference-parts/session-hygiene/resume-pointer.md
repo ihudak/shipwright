@@ -50,8 +50,8 @@ and asks nothing.
 At command finalization — AFTER the deliverable artifact is saved/committed, AFTER
 `emit-cost` / feedback / follow-up, and BEFORE the terminal `commit-artifacts` step
 (`${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` §4) — a PRD-scoped run
-writes/overwrites a **resume pointer**. It runs regardless of which suggestion (or none)
-fires: **prepare always, suggest adaptively.**
+writes a **resume pointer**, a new file of its own (*Location*). The write runs regardless of which
+suggestion (or none) fires: **prepare always, suggest adaptively.**
 
 **The write is its own terminal step — not part of the printed suggestion, and not part
 of `emit-cost`.** The `### Context hygiene` block in a command's report carries the
@@ -59,9 +59,9 @@ of `emit-cost`.** The `### Context hygiene` block in a command's report carries 
 step that runs after the cost phase's `emit-cost` call has returned and before
 `commit-artifacts`** — placed at the end of the command's terminal cost phase, but never
 folded into `emit-cost`'s own procedure. `cost-emission.md` owns that procedure and
-writes no resume pointer; giving it one would split ownership of `resume.md` across two
+writes no resume pointer; giving it one would split ownership of the resume pointer across two
 references. The order is three separate steps, as §5 rule 2 states: **cost →
-`resume.md` → `commit-artifacts`**.
+the resume pointer → `commit-artifacts`**.
 
 Binding the write to the printed block instead would break it twice over: several
 commands compose their Final Report *before* their follow-up and cost phases run, so the
@@ -74,7 +74,7 @@ printed suggestion.
 
 **Not written on a run that carries `specs_git: misrooted`** (`specs-repo-git.md` §3.1): where `$SPECS_PATH` is misplaced, the pointer would land where the next run, with the variable corrected, never looks; where this reference's §6 *Stop* or §7's `env-check` set the flag, the run is no longer in the environment it recorded or started in, and writes nothing more.
 
-**Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the pointer is overwritten, never appended to, and the pointer this write reads first is the one that session wrote where it got that far, so this run's position stands in it once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
+**Guarded, on a run that keeps a run folder.** Where the calling run carries `run_folder: <path>` and has finished — the tail before `close-run`, never a stop's — writing the pointer is effect `tail-resume-pointer` (`Skill(skill: "workflows-core:reference", args: "run-folder run-effect")`). `done` — skip it. `none` — `effect <folder> tail-resume-pointer start`, write it as this section says, `effect <folder> tail-resume-pointer done`. `started` — an earlier session began it and never recorded its end: write it again, as this section says — the earlier attempt's pointer, where that session got as far as writing one, stands in the folder under its own name, and this write reads it and carries it like any other (*Read every pointer first*), so its items stand in the new pointer once — then `done`. Without a run folder, and on a stop that writes one, it is written as this section says, unguarded.
 
 **Skipped**: `/idea` (its brief is the anchor, and it is written and handed off in the same run), `/implement`
 **direct** mode, `/document` **doc-edit** mode (Mode B), `/vuln`, `/upgrade`, `/frames`. There the
@@ -91,13 +91,26 @@ command rather than writing one.
 
 **Location** (mirror `followup-emission.md` §2 resolution):
 
-1. `$SPECS_PATH` resolvable + writable + the PRD dir exists → `<PRD-dir>/dev-workflows/resume.md`. *[primary]*
+1. `$SPECS_PATH` resolvable + writable + the PRD dir exists →
+   `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, the `resume/` folder made where it is not
+   there yet. *[primary]* `<stamp>` is the UTC clock reading this step takes once (the command
+   check's, *an item that asks for a command to run*), written `YYYYMMDDTHHMMSSZ`:
+   `date -u +%Y%m%dT%H%M%SZ` prints that form, and a reading taken as
+   `date -u +%Y-%m-%dT%H:%M:%SZ` gives it with its `-` and `:` removed. `<id8>` is what
+   `printenv CLAUDE_CODE_SESSION_ID | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9' | cut -c1-8` prints,
+   or, where that prints fewer than eight characters, what
+   `python3 -I -c 'import secrets;print(secrets.token_hex(4))'` prints. The file is **created, never
+   overwritten**: test the name with `test ! -e '<path>'` immediately before the write, or write it
+   through a shell redirect under `set -o noclobber`; a name that already stands is a failed write,
+   which writes nothing, removes nothing and is reported with tier 3's line.
 2. `$SPECS_PATH` writable but no PRD dir matched → skip the file; rely on the printed `### Next step`.
 3. `$SPECS_PATH` not writable → skip the file; the suggestion still fires with a one-line
    `⚠ could not persist a resume pointer — set $SPECS_PATH`.
 
-`resume.md` is a **"last known position" pointer, OVERWRITTEN by each run that writes it** (NOT an append
-log). It is intentionally tiny — one line per item, and an item leaves it once it is settled:
+Each pointer is a **"last known position" record, written once by one run and never changed or
+deleted by a run** (NOT an append log). The folder holds one per run since the last cleanup, and
+the newest — the last name, since the names sort by time — carries everything open as of its run.
+Each is intentionally tiny — one line per item, and a settled item is not carried into the next:
 
 ```markdown
 # Resume — <KEY>[ / <EPIC-KEY>] (<role>)
@@ -106,16 +119,25 @@ log). It is intentionally tiny — one line per item, and an item leaves it once
 - **Artifact:** <relative path to the deliverable just written/committed, or 'none (read-only)'>
 - **Next step:** <the exact next command from ### Next step, or 'PRD fully processed'>
 - **Suggested session name:** <KEY>-<slug>-<role>   (omit this line on a run whose own `### Context hygiene` block carries no `/rename` suggestion — that block is this command's own, so the test is decidable from the command being executed and needs no list to look up; §4 names which commands carry the line and why the rest do not)
-- **Carry-forward decisions:** <0–N one-line items: the decisions the next phase needs that are NOT already in the artifact, and every item the pointer being overwritten carried that is not settled, by the one test *Read the pointer you overwrite first* gives — each of its carry-forward items, and each open item of its Next step that this run's Next step does not name, each such item that asks for a command to run ending `(waiting since <ISO datetime>)`, its waiting datetime; 'none' if none>
+- **Carry-forward decisions:** <0–N one-line items: the decisions the next phase needs that are NOT already in the artifact, and every item a pointer this run read carried that is not settled, by the one test *Read every pointer first* gives — each of its carry-forward items, and each open item of its Next step that this run's Next step does not name, each such item that asks for a command to run ending `(waiting since <ISO datetime>)`, its waiting datetime; 'none' if none>
 ```
 
-**Read the pointer you overwrite first.** It is the one `resume.md` its folder holds, written by
-each run that writes one, of every Epic and every role under that folder, so an item it carries may be another
-Epic's or another lane's — a pending refine, a PRD update, a re-run, a push, a merge order — that
-the next phase of this run's own lane never needs. The overwrite replaces the position, never an
-open item: each item the old pointer carried — each of its carry-forward items, and each open item
-of its *Next step* that this run's *Next step* does not name — goes into the new *Carry-forward
-decisions* line, one line each, unless it is settled. **An item is settled where this run settled
+**Read every pointer first.** Before it writes, the run reads each `dev-workflows/resume/*.md` its
+folder holds in the working tree, and the legacy `dev-workflows/resume.md` where it stands — a
+pointer the run finds named `resume.md` is the legacy one, which an earlier release wrote and
+nothing writes now. The folder's pointers are written by every run that writes one, of every Epic
+and every role under that folder, so an item one carries may be another Epic's or another lane's —
+a pending refine, a PRD update, a re-run, a push, a merge order — that the next phase of this run's
+own lane never needs. The new pointer records a new position, never dropping an open item: each
+item a pointer read carried — each of its carry-forward items, and each open item of its *Next
+step* that this run's *Next step* does not name — goes into the new *Carry-forward decisions* line,
+one line each, unless it is settled. In this section's checks, an item's **old pointer** is the
+pointer the run read it from: each copy of an item is held to the checks with its own old pointer's
+datetimes, and the unsettled copies of one item — the same line in two or more pointers, its
+`(waiting since <ISO datetime>)` marker aside — are carried as one line, keeping the **earliest**
+of their waiting datetimes, so carrying from several pointers never makes an item look newer than
+it is. A pointer the run cannot read or parse contributes nothing, is kept, and is named in the
+run's final report. **An item is settled where this run settled
 it, or where the check for what the item waits on shows it settled** — each check a read that
 fetches nothing and writes nothing, each settling only the kind of item named beside it. An item
 that waits on more than one of these — a push and then its pull request's merge, say — is settled
@@ -196,7 +218,8 @@ and is carried:
 - **a decision or a fact it states, or an open question** — recorded, the question with its
   answer, in a deliverable the next phase reads at the top level of the folder it belongs to:
   `prd.md`, `ard.md`, `epic.md`, `specification.md`, `design.md`, a `decisions.md` register or a
-  `_*.md` record, never `resume.md` itself or a session file under `dev-workflows/`. This is the
+  `_*.md` record, never a resume pointer — one under `dev-workflows/resume/` or the legacy
+  `resume.md` — or a session file under `dev-workflows/`. This is the
   template's *NOT already in the artifact* test, applied to each of those deliverables rather than
   to this run's own artifact alone;
 - **an item that asks for a path to be removed, or to be written or committed** — a path inside a
@@ -214,7 +237,8 @@ and is carried:
   remove — the line that version's resume-pointer step wrote into *Carry-forward decisions* — is
   settled at once, as one the pointer never carries.
 
-A settled item is dropped. The run that settled an item may keep one line saying so instead, and
+A settled item is dropped — not carried; its old pointer keeps it, since a run removes nothing
+(*A run removes nothing*). The run that settled an item may keep one line saying so instead, and
 the next run drops that line: a line saying its item is settled is settled. An item not settled —
 by this run or by the check for what it waits on — is carried, without the run having to show it
 still open; one a file the next run reads already records — `follow-ups.md`, say — is carried as
@@ -223,7 +247,7 @@ and its repository, so a later run can make the merged check, and an item that a
 be removed, written or committed names the repository it lies in and the path from that
 repository's root, so a later run can make the absence or presence check. An item that asks for a
 command to run is carried with its line ending `(waiting since <ISO datetime>)`, its waiting
-datetime copied as the old pointer writes it, and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
+datetime copied as the old pointer writes it — the earliest copy's, where several pointers carry the item — and this holds whatever else the item waits on, a pull request's merge included: such an item carries the marker too, and its waiting datetime is the one it was first carried with. Every run that carries the item keeps that
 datetime, never replacing it with the run's own *Last completed* datetime: so a record that reaches
 the checkout only after a later run wrote its pointer — pushed from another clone while a run that
 carried the item was under way, held on another session branch until its pull request merged, or
@@ -281,7 +305,14 @@ written before that datetime; and so can such a block whose heading, or such a `
 written between local midnight and UTC midnight: its day is later than the UTC day it was written
 on, so the day-first rule reads it as later than a waiting datetime of that UTC day that came after it; and an item whose waiting datetime an older pointer wrote in a local time behind UTC with no offset, or as a date alone written behind UTC after UTC midnight, can leave sooner too, since that datetime is read as UTC, or as the end of its UTC day, and so as earlier than it was; and so can an item a record's instant settles where that record's writer's clock ran ahead of the clock that wrote the waiting datetime, by less than this check's test against its own clock catches, since the record can then read as later than a waiting datetime it was written before. Each instant comes from its writer's clock, as each `author-time` blame reads comes from its committer's, so dating by the instant adds no class of error the blame route did not have; the test against this check's own clock drops only an instant later than that clock.
 Where
-no pointer stands yet, there is nothing to carry.
+no pointer stands yet — no file under `dev-workflows/resume/` and no legacy `resume.md` — there is
+nothing to carry.
+
+**A run removes nothing.** It never deletes or edits another pointer, nor the legacy `resume.md`,
+however settled their items: two branches that each delete a pointer and add one carrying its
+items conflict as a `rename/rename`, since git pairs each deletion with the near-copy beside it as
+a rename, while branches that only add pointers merge clean. Removing pointers is a later
+cleanup's, never a run's.
 
 **Redact before writing.** The `Carry-forward decisions` line may summarize
 content pulled from a PRD or the session — redact any secret,
