@@ -339,7 +339,7 @@ So neither a finding's free text nor the prose around the blocks ever carries:
 - an agent's return-field name — `own_verdict`, `own_control`, `blind_disputed`;
 - a reference file's name or path, or a decision-row id such as `D12`;
 - the model a run, a pass or a tool of the operator's ran on, by its id or its family's name —
-  `claude-opus-5-5`, `Opus` — and the plugin's own record of a tier, the tier a finding was ground or
+  `claude-opus-5-6`, `Opus` — and the plugin's own record of a tier, the tier a finding was ground or
   verified at included;
 - a local filesystem path — a directory of the machine the run worked on, recognised by its value
   and never by its shape: the checkout a repository was read in, the specs repository's own

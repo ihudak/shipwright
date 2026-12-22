@@ -210,7 +210,7 @@ keeps a `sec` run's role. Where the run folder is kept, running the same command
      reason: <one-line>
      current_model: <the model this orchestrator is running under — and every Claude Security agent the run starts>
      enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it
-     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # the Phase 7.6 maintenance agents
+     detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # the Phase 7.6 maintenance agents
      defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
      opus_available: <true if a §2 Opus model resolved, else false>
      notes: <Claude Security's scan and patch agents run on current_model, which no dispatch of this run reaches; any §2/§2.1 fallback or degradation>
