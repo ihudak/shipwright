@@ -261,6 +261,8 @@ FENCE_RE = re.compile(r"^\s*(```|~~~)")
 GOVERNANCE_RE = re.compile(r"^[*_`]*Architecture governance:", re.I)
 UNLISTED_RE = re.compile(r"\bradar:\s*\S.*?\bnot listed\b", re.I)
 LINK_RE = re.compile(r"\[(`?)([^\]\s`]+)[^\]]*\]\(<?([^)\s>]*)")
+# What explains the repository and states no rule of it: an id there may be an example, so it never counts as carried.
+GUIDE_RE = re.compile(r"(^|/)(README|CONTRIBUTING|CONTRIBUTION|AGENTS|CLAUDE|CHANGELOG)\.md$|^templates/", re.I)
 OLD_STATUS = ("superseded", "deprecated", "withdrawn", "rejected")
 
 
@@ -482,7 +484,7 @@ def collect(specs, specs_ref, arch, arch_ref):
              and not any(p.startswith(d) for d in skip) and not p.startswith(("tests/", "."))
              and p not in (LEDGER, "index.yaml", "catalog.yaml")]
     cited = _citations(texts, {a["id"] for a in adrs}, set(recs), {a["key"] for a in ards})
-    where = {name: sorted({p for p, _ in at}) for name, at in cited.items()}
+    where = {name: sorted({p for p, _ in at if not GUIDE_RE.search(p)}) for name, at in cited.items()}
     fresh, seen = [], set()
     for i in items:
         key = (i["source"], i["digest"])
@@ -683,7 +685,8 @@ def selftest():
     ARCH = {"decisions/ADR-0001-a.md": adr(1, "accepted", "Everything is versioned."), "decisions/ADR-0002-b.md": adr(2, "proposed", "Not yet."),
             "decisions/README.md": "# ADRs\n\nADR-0001\n", "index.yaml": "artifacts: [] # ACME-17-AD1\n", "tests/test_x.py": "# ACME-17-AD1\n",
             "standards/api/STD-API-002-l.md": "---\nid: STD-API-002\ntype: standard\nstatus: active\n---\n# Lists\n\n- Page (ACME-17-AD2).\n",
-            "GLOSSARY.md": "# G\n"}
+            "GLOSSARY.md": "# G\n", "CONTRIBUTING.md": "Write `docs: propose ADR-0001 ...`, citing ACME-17-AD7.\n", "README.md": "ADR-0001\n",
+            "templates/ADR-template.md": "Origin: ACME-17-AD1\n"}
 
     with tempfile.TemporaryDirectory() as tmp:
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
@@ -717,7 +720,8 @@ def selftest():
         check(by.get("ACME-17 ARD § Stack & invariants", {}).get("line") == line, "item_line")
         check(by.get("ACME-17-AD2", {}).get("cited_in") == ["standards/api/STD-API-002-l.md"]
               and by.get("ACME-17-AD1", {}).get("cited_in") == [] and by.get("ADR-0001", {}).get("cited_in") == [],
-              "cited_in leaves out the catalog, the tests and the ADR folder")
+              "cited_in leaves out the catalog, the tests, the ADR folder and what only explains the repository: %r" % by.get("ADR-0001"))
+        check([(c["id"], c["path"]) for c in out["stale_citations"]] == [("ACME-17-AD7", "CONTRIBUTING.md")], "stale_citation in a guide: %r" % out["stale_citations"])
 
         # every spelling of a citation, and a dead one
         commit(ar, {"GLOSSARY.md": "# G\n\n| a | ACME-17 ARD [AD#5] [AD#1] | x |\n| b | ACME-17 ARD § Contracts | ADR-0001. |\n| c | ACME-17-AD7, ACME-17-AD12 | |\n"})
@@ -725,10 +729,10 @@ def selftest():
         by = {i["source"]: i for i in out["items"]}
         check(all(by.get(k, {}).get("cited_in") == ["GLOSSARY.md"] for k in ("ACME-17-AD1", "ACME-17 ARD § Contracts", "ADR-0001")),
               "cited_in_forms: %r" % {k: v.get("cited_in") for k, v in by.items()})
-        check(out["stale_citations"] == [{"id": "ACME-17-AD7", "status": "superseded", "successor": "ACME-17-AD1", "path": "GLOSSARY.md", "line": 5}],
+        check(out["stale_citations"] [1:] == [{"id": "ACME-17-AD7", "status": "superseded", "successor": "ACME-17-AD1", "path": "GLOSSARY.md", "line": 5}],
               "stale_citation: %r" % out["stale_citations"])
         commit(sp, {"architecture/decisions/ACME-17-AD7.md": rid(7, "withdrawn")})
-        check([(c["status"], c["successor"]) for c in run()["stale_citations"]] == [("withdrawn", None)], "stale_citation withdrawn")
+        check([(c["status"], c["successor"]) for c in run()["stale_citations"]] == [("withdrawn", None)] * 2, "stale_citation withdrawn")
 
         # a ledger: what is done stays done, moved and wrapped text too; what was edited comes back with what it was
         out = run()

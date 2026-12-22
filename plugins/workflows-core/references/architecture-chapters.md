@@ -29,7 +29,7 @@ Consumers:
 
 - **Statements are tracked one by one**, because an ARD's revision touches most of its sections and changes few of their statements. One moved or re-wrapped is the same statement. One edited is new, and its `prior` is the ledger entry it most likely replaced.
 - **A `review` is not decided yet.** The ARD departs from what the organisation says, and the architect decides in this run whether it may (§5).
-- **`cited_in`** lists the chapters that already cite the item: by its id, as `<KEY> ARD [AD#N]`, or, for a statement, by its section, `<KEY> ARD § <section>`. A section's citation says some statement of it was used, never which.
+- **`cited_in`** lists the chapters that already cite the item: by its id, as `<KEY> ARD [AD#N]`, or, for a statement, by its section, `<KEY> ARD § <section>`. A section's citation says some statement of it was used, never which. `README.md`, `CONTRIBUTING.md`, agent instructions and templates are left out: an id there is as likely an example as a citation.
 
 The other lists:
 
