@@ -238,13 +238,18 @@ def _checkout_of(sg, rec):
         raise ValueError("no checkout there")
     if (origin["host"], origin["slug"]) != (rec["host"], rec["slug"]):
         raise ValueError("that checkout's origin is another repository")
-    common = sg.sb.text(sg.sb.git(root, "rev-parse", "--git-common-dir"))
-    return origin, os.path.realpath(os.path.join(root, common))
+    return origin, _common(sg, root)
 
 
-def _check_all(sg, recs):
+def _common(sg, root):
+    """The git directory the worktrees of the repository at <root> share."""
+    return os.path.realpath(os.path.join(root, sg.sb.text(sg.sb.git(root, "rev-parse", "--git-common-dir"))))
+
+
+def _check_all(sg, recs, capped):
     """(the items of <recs>, in their order; {path, reason} for each that has none). Each repository is fetched once,
-    whichever of its worktrees the records name, and one that fails or is slow holds up no other."""
+    whichever of its worktrees the records name, and one that fails or is slow holds up no other. The set <capped>
+    gains the (common git directory, host, slug) of each whose gh call reached its cap."""
     out, groups = [None] * len(recs), {}
 
     def skipped(rec, e):
@@ -257,15 +262,15 @@ def _check_all(sg, recs):
         except Exception as e:  # one record's trouble is its own
             out[n] = skipped(rec, e)
 
-    def repository(group):
-        origin, members = group
-        root, capped = members[0][1]["repo_path"], []
+    def repository(name):
+        origin, members = groups[name]
+        root = members[0][1]["repo_path"]
 
         def ask(branch, number):
             """_pull_request, until a call reaches its cap: one that hangs is made once per repository, whatever
             becomes of the record it was made for."""
-            said, pr = ("capped", None) if capped else _pull_request(sg, origin, branch, number)
-            capped.extend([branch] if said == "capped" else [])
+            said, pr = ("capped", None) if name in capped else _pull_request(sg, origin, branch, number)
+            capped.update([name] if said == "capped" else [])
             return said, pr
 
         try:
@@ -283,15 +288,17 @@ def _check_all(sg, recs):
                 out[n] = skipped(rec, e)
 
     with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
-        list(pool.map(repository, groups.values()))
+        list(pool.map(repository, groups))
     return [x for x in out if "state" in x], [x for x in out if "state" not in x]
 
 
-def _session_pr(sg, specs):
+def _session_pr(sg, specs, capped):
     """The url of the open pull request of <specs>' session branch; None where session-branch mode is off, or where
-    there is none or it cannot be told."""
+    there is none or it cannot be told: a repository in <capped> (_check_all) is not asked about again."""
     try:
         top, origin = _origin_of(sg, specs)
+        if (_common(sg, top), origin["host"], origin["slug"]) in capped:
+            return None
         mode = sg.sb.mode(top, (_default(sg, top) or {"default": ""})["default"])
     except (sg.NotRun, ValueError):
         return None
@@ -400,12 +407,13 @@ def cmd_check(args):
             return key is not None and rec["key"] is not None and key.startswith(rec["key"] + "-")
 
         recs, skipped = _candidates(sg, args.specs, args.cwd or os.getcwd(), key) if args.fallback else op.read_all()
-        items, more = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback])
+        capped = set()
+        items, more = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback], capped)
         if args.fallback:
             items = [i for i in items if i["state"] == "merged"]
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
         print(json.dumps({"items": items, "skipped": skipped + more, "fallback": args.fallback,
-                          "session_pr": _session_pr(sg, args.specs) if args.specs else None}, indent=2))
+                          "session_pr": _session_pr(sg, args.specs, capped) if args.specs else None}, indent=2))
     except Exception as e:
         print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
@@ -980,6 +988,14 @@ def group_check_records(tmp):
     _gh_says(tmp, _pr(5, "session/me", repo="specs"))
     check(session_pr() is None, "a merged one is not")
     check(_check(tmp, "--specs", plain)["session_pr"] is None, "nor is one of a specs folder that is no repository")
+    op.write(_rec(repo_path=specs, slug="acme/specs", owner_repo="acme/specs", kind="specs", branch="design/A-1",
+                  pr=None))
+    _gh_says(tmp, hang="acme/specs")
+    before = len(_lines(tmp, "gh.log"))
+    got = _check(tmp, "--specs", specs, patch="m.GH_CAP = 1")
+    check((got["items"][0]["host_answer"], got["session_pr"], len(_lines(tmp, "gh.log")))
+          == ("capped", None, before + 1),
+          "nor is it asked for where a call for that repository reached its cap")
 
 
 def group_check_fallback(tmp):
