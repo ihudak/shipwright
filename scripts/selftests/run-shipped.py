@@ -7,7 +7,7 @@
 Linux and does not use it. The scripts are found, never listed: each plugins/*/scripts/*.py whose text holds
 "--selftest", one of each set of byte-identical copies, and the status line's two shell self-tests beside this file. So
 a new script's self-test runs on macOS with no edit here. A name is a file's base name; one matching no script is a
-usage error, as is a selection that leaves none, so a renamed script cannot drop out of a job unseen.
+usage error, as is a selection that leaves none, so a renamed script cannot drop out of a selection unseen.
 
 Each test's output is printed whole once it ends, under a line naming it, its time and its exit code. Exit 0 where all
 passed, 1 where any failed, 2 on a usage error.
