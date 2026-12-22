@@ -347,4 +347,51 @@ A first run, on the files before this section was written and not yet staged, pr
 
 ## The full chain, with the docs self-test (the controller's)
 
-The controller runs `<scratch>/2b/gates-full.sh` — all 42 steps, the docs self-test (`./scripts/check-docs.sh --selftest`) among them, since `scripts/` changed (V4) — on the head that holds this record, after its commit, and fills this section with the command, the head, the time, `CHAIN_EXIT` and step 6's and step 41's last lines. Until then, the only chain this record holds is section 11's, which leaves the docs self-test out.
+The controller ran `<scratch>/2b/gates-full.sh` — all 42 steps, the docs self-test (`./scripts/check-docs.sh --selftest`) among them, since `scripts/` changed (V4) — on `37eb58197`, the head that holds this record, from 2026-12-22T02:55:24Z (`<scratch>/2b/fullchain/start.txt`, `head.txt`). Its log, `<scratch>/2b/fullchain/gates-full.log`, ends `CHAIN_EXIT=0 SECONDS=2966 HEAD=37eb58197`, 42 of 42 steps run and no `FAIL` line: step 6's last line is `SELFTEST PASS`, step 41's `specs-git selftest: PASS (3019 checks)` and step 42's `mutants: 422 checked, 0 stale`. The main controller wrote this paragraph at the landing, from that log; the landing's own chain is in the section below.
+
+## The landing (2026-12-22)
+
+This section was written last. It comes after the landing's review, that review's fix round and its re-review, after the gate chain ran on the landing's last code head, and after the maintainer's word on the conditions. It covers what the landing changed; where a figure above differs from the landing's, the landing's figure here supersedes it. Every figure was measured on `11529fe63` by the command beside it, or is cited to the log that holds it.
+
+### What the landing added
+
+`git log --reverse --format='%h %s' 37eb58197..11529fe63` lists four commits; `git diff --stat 37eb58197 11529fe63` reports `10 files changed, 34 insertions(+), 15 deletions(-)`.
+
+- `45ffbf964` folded in ruling R-AP's N1 to N3 (section 12, item 4), re-dated the four releases and filed the controller's three maintainer items:
+  - N1: the skill's start paragraph says "`replaced` changes nothing you do", where "it" read as `midrun`.
+  - N2: §2.2's parenthetical names the outcome record's refusal beside the branch record's; `handoff-to-main.md` regenerated (`reference-parts.py generate`: 1 written).
+  - N3: `/release-notes` step 1a's reason for printing the *Not offered* row by hand. The re-review was right that the old reason failed: a start with `$SPECS_PATH` unset saves a record (`start`'s first save, at stage `fetch`). The true reason is that `handoff prepare --not-offered` exits 2 on the second case's `--folder=`, which lies outside `$SPECS_PATH` (`handoff_cli`'s usage check).
+  - The four headings `## [1.116.0]`, `## [3.99.14]`, `## [4.73.6]` and `## [1.56.2]` read `— 2026-12-22`, the landing's UTC day.
+  - TF gained M4-ENDING-EARLY, LATER-DECLINE-STOP and PREPARE-ASKS-BEFORE-CONSENT (section 12's maintainer items, and section 13's). M4-ENDING-EARLY counts the commands that carry `/brd-package`'s *Ending early* sentence, "then the cost and `Specs repo:` lines, end the run", whitespace collapsed over `plugins/`: nine files, `/brd-package` and **eight** others. Section 13 and the controller's report said nine others; `brd-proposal.md` words its end differently.
+- `fe40f45bc` fixed the landing review's F1 (N3's reason covered the second case alone; it now says one by-hand form serves both, since the call exits 2 on the second) and F2 (PREPARE-ASKS-BEFORE-CONSENT's population leaves out what PH §4.3 asks nothing of: a `--later` consent, `specs_git: blocked` or `misrooted`, and a §2.1 gate failing on path, repository or permission grounds).
+- `2337c666c` re-measured the sums the batch states, since N1 added 8 bytes to the skill and N2 26 to `handoff-to-main.md` and to PH: section 5's recipe gives the figures below, and `workflows-core` 1.116.0's CHANGELOG and TF's RO-SIZE and LB18 now carry them. `git grep` of each old figure outside this record's three files prints nothing.
+- `11529fe63` carries the maintainer's word (below): `CLAUDE.md` names `phase-handoff`'s three routed entry points, and the three new TF entries record the option chosen.
+
+### The conditions (section 12)
+
+1. **`[M6]`** — confirmed by the main controller. `git diff -U0 f4826bce3 11529fe63 -- plugins/workflows-core/references/phase-handoff.md` changes no text of §4.0's class table: its five hunks inside §4.0 add or widen `<!-- entry: … -->` region markers only, which select lines for the skill's generated files, and `release-notes.md`'s decline line is unchanged; `l_docdg1_advisory` holds both, in the chain below. The batch passed its final review, its fix wave's re-review and the landing's review, which is the condition DOC-D-G1 set; the maintainer's standing word ("merge and push everything when done") is the release M6's answer A allows.
+2. **The `CLAUDE.md` edit** — put to the maintainer on 2026-12-22, who chose to name the three: "the loader's routing of `specs-repo-git`'s two entry points and of `phase-handoff`'s `require-on-main`, `branch-check` and `handoff-to-main` to its `specs-git` skill". `CLAUDE.md` is **34,479** characters (`len()` of the file read as UTF-8), against 34,460 on `main` and 34,429 at `37eb58197`. The landing review found the sentence true either way and named the three as the more exact, by `CLAUDE.md`'s own rule on numbers.
+3. **The release dates** — re-dated to 2026-12-22 (`45ffbf964`). `git grep -c '^## .*Unreleased' -- 'plugins/*/CHANGELOG.md' | wc -l` prints 0.
+4. **N1 to N3** — folded in (`45ffbf964`, `fe40f45bc`).
+5. **The full chain with the docs self-test** — the section above.
+
+The maintainer's word on the three items (section 13), given the same day: M4-ENDING-EARLY (a), one clause in `/brd-package` now and the other eight to TAIL-G1's batch 2; LATER-DECLINE-STOP (a), `end` prints the *Declined by the user* row for a recorded decline no call printed; PREPARE-ASKS-BEFORE-CONSENT (b), the moving question only on option 1, at `act`. The fixes are a later batch's; TF holds each entry with its decision.
+
+### The reviews
+
+- **The landing review**, on Sonnet, of `37eb58197..45ffbf964`, from a detached snapshot: 0 CRITICAL, 0 MAJOR, 1 MINOR (F1) and 1 NIT (F2), both fixed in `fe40f45bc` (`<scratch>/2b/landing/landing-review.md`).
+- **The scoped re-review**, the same reviewer, of `fe40f45bc`: clean, 0 findings (the same file, *Re-review of fe40f45bc*).
+- `2337c666c` and `11529fe63` were not reviewed: the first's figures are section 5's recipe over the sizes below, each sum checked by one Python expression; the second is the maintainer's chosen wording, word for word, and the decisions as given.
+
+### Figures above that the landing changed
+
+- **Section 1.** `origin/main` is still `f4826bce3`; `git rev-list --count origin/main..HEAD` gives 41 with this record's landing commit, 40 before it.
+- **Section 2.** V6: the four headings are dated 2026-12-22 (above). V7: `CLAUDE.md` 34,479; the skill **39,990** bytes (`wc -c`), 10 under one Read's 40,000, so section 13's "18 bytes under" is now 10.
+- **Section 5, the HEAD column.** The skill 39,990; `handoff-to-main.md` **156,746**; PH whole **462,357**; every other file as section 5 gives it. By section 5's recipe: `/create-prd`'s handoff **79,743**, `/specify`'s **79,811** (once per section 70,531 and 70,599), `/specify`'s gates and handoff **124,327**, the gate path **54,720**, **80,445** and **89,882**. Every file on both ordinary paths is still under one Read, and RO-SIZE's verdict stands with these figures.
+- **Section 7.** `grep -c '^- \*\*' docs/superpowers/to-fix.md` gives **77** at `11529fe63`: the 74 at `37eb58197` and the landing's three.
+
+### The chain
+
+- **On `2337c666c`, the landing's last code head**: `<scratch>/2b/landing/gates-land.sh`, built by `mkchain.py` from the worktree's `validate-catalog.yml` with the docs self-test left out — 41 of its 42 steps — from 2026-12-22T04:01:18Z to 04:24:50Z. Its log, `<scratch>/2b/landing/gates-land.log`, ends `CHAIN_EXIT=0`, on a clean tree, with `specs-git selftest: PASS (3019 checks)` and `mutants: 422 checked, 0 stale`.
+- **The docs self-test** is the controller's pass on `37eb58197` (the section above). It holds for the landing: `git diff --name-only 37eb58197 HEAD -- :/scripts/ :/.github/ :/.gitattributes`, `git ls-files --others --exclude-standard` over the same paths and `git ls-files --others --ignored --exclude-standard -- :/scripts/fixtures/docs/` each print nothing (`CLAUDE.md`, *Running the gates*).
+- **`11529fe63` and this record's commit** change only `CLAUDE.md` and files under `docs/superpowers/`, which no selftest reads (a `grep` of `scripts/` and `plugins/workflows-core/scripts/` for `to-fix` matches nothing, and for `CLAUDE.md` only `validate-catalog.py`, `check-docs.sh` and `check-id-grammar.sh`). The quick gates that read them ran on the final files; their lines are in the landing's report to the maintainer, not here, since writing them here would change the files they read.
