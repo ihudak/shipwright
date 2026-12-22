@@ -73,14 +73,16 @@ def write(rec):
     says why where it was not written."""
     rec = _validated(rec)
     identity = "\n".join((rec["host"], rec["slug"], rec["branch"]))
+    data = (json.dumps(rec, indent=2) + "\n").encode("utf-8")
+    if len(data) > READ_CAP:
+        raise ValueError("too large to be a record")
     path = os.path.join(folder(), hashlib.sha256(identity.encode("utf-8")).hexdigest()[:24] + ".json")
     try:
         os.makedirs(folder(), exist_ok=True)
         fd, temp = tempfile.mkstemp(dir=folder(), suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(rec, fh, indent=2)
-                fh.write("\n")
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
             os.replace(temp, path)
         finally:
             if os.path.exists(temp):
@@ -106,11 +108,14 @@ def _read(path):
 
 
 def read_all():
-    """(the records, oldest `at` first, each with its file's `path`; {path, reason} for each file that holds none)."""
+    """(the records, oldest `at` first, each with its file's `path`; {path, reason} for each file that holds none,
+    or for the folder where it cannot be listed)."""
     try:
         names = sorted(os.listdir(folder()))
     except FileNotFoundError:
         return [], []
+    except OSError as e:
+        return [], [{"path": folder(), "reason": e.strerror or "unreadable"}]
     good, bad = [], []
     for name in names:
         if not name.endswith(".json"):
@@ -127,10 +132,13 @@ def read_all():
 
 
 def remove(path):
-    """Delete the record at <path>, which may already be gone; ValueError for a path outside folder()."""
+    """Delete the record at <path>, which may already be gone. ValueError says why where it was not deleted: a path
+    outside folder(), or what the system refused."""
     if os.path.dirname(os.path.abspath(path)) != os.path.abspath(folder()):
         raise ValueError("not a record's path")
     try:
         os.unlink(path)
     except FileNotFoundError:
         pass
+    except OSError as e:
+        raise ValueError("the record could not be removed: %s" % (e.strerror or e))

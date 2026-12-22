@@ -21,6 +21,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -167,6 +168,15 @@ def _rec(**kw):
     return r
 
 
+def _files(folder):
+    return sorted(os.listdir(folder))
+
+
+def _unlistable(op):
+    good, bad = op.read_all()
+    return good == [] and [b["path"] for b in bad] == [op.folder()] and bool(bad[0]["reason"])
+
+
 def group_records(tmp):
     """opened_prs.py: write, read_all, remove."""
     op = _op()
@@ -220,7 +230,22 @@ def group_records(tmp):
     check(raises(ValueError, op.remove, os.path.join(op.folder(), "..", "..", "..", "outside.json"))
           and os.path.exists(outside), "remove follows no .. out of its folder")
 
+    check(raises(ValueError, op.remove, os.path.join(op.folder(), "dir.json")), "remove's one failure is ValueError")
+    before = _files(op.folder())
+    check(raises(ValueError, op.write, _rec(branch="big", url="x" * op.READ_CAP)) and _files(op.folder()) == before,
+          "a record too large to read back is not written")
+    shutil.rmtree(op.folder())
+    open(op.folder(), "w").close()
+    check(_unlistable(op), "a records folder that is a file is one bad entry")
+    os.unlink(op.folder())
+    os.makedirs(op.folder())
+    os.chmod(op.folder(), 0)
+    check(os.geteuid() == 0 or _unlistable(op), "a records folder nobody can read is one bad entry")
+    os.chmod(op.folder(), 0o700)
+
     sg = _sg()
+    check((op.SAFE_BRANCH.pattern, op.SAFE_BRANCH.flags) == (sg.SAFE_BRANCH.pattern, sg.SAFE_BRANCH.flags),
+          "the safe-branch pattern is specs-git.py's")
     names = ["", "feat/A-1-x", "-x", "--upload-pack=x", "a b", "a$(b)", "a\n", "a..b", "x@{1}", "a`b", None, 3]
     names += [s for n in range(0x300) for s in (chr(n), "a" + chr(n))]
     check([op.safe_branch(n) for n in names] == [sg.safe_branch(n) for n in names],
