@@ -1379,7 +1379,7 @@
     "id": "tr_link",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "    if os.path.islink(out[\"path\"]):",
+    "old": "    if link is not None:",
     "new": "    if False:",
     "fails": "tr_link:"
   },
@@ -1427,8 +1427,8 @@
     "id": "tr_link_print",
     "group": "tail_resume",
     "file": "plugins/workflows-core/scripts/specs_git_tail.py",
-    "old": "        return _unwritten(ctx, out, \"a link, not a file: %s\" % out[\"path\"])",
-    "new": "        return dict(out, error=\"a link, not a file: %s\" % out[\"path\"])",
+    "old": "        return _unwritten(ctx, out, wrote[\"error\"])",
+    "new": "        return dict(out, error=wrote[\"error\"])",
     "fails": "tr_link:"
   },
   {
@@ -1518,6 +1518,14 @@
     "old": "RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
     "new": "RESUME_CAP = 70000  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused",
     "fails": "tr_cap:"
+  },
+  {
+    "id": "tail_resume_create_only",
+    "group": "tail_resume",
+    "file": "plugins/workflows-core/scripts/specs_git_tail.py",
+    "old": "    wrote = _write_entry(ctx, rel, None, text, \"create\")",
+    "new": "    wrote = _write_entry(ctx, rel, None, text, \"replace\")",
+    "fails": "tr_once: a name that already stands, pre-placed"
   },
   {
     "id": "te_names_missing",
