@@ -445,7 +445,7 @@ def _write_record(doc, upstreams=None, accepted=None):
 # --------------------------------------------------------------------------- subcommands
 
 def capture(specs, ref, from_ref, from_disk):
-    """Each input's path, blob id, Version, and at_ref, the blob ref holds at that path now or None (moved): from_ref read at ref; from_disk as the working tree holds it, its blob
+    """Each input's path, blob id, Version, and at_ref, the blob ref holds at that path now or None (moved): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
     the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
     out = []
     for path in from_ref:
@@ -453,7 +453,7 @@ def capture(specs, ref, from_ref, from_disk):
         if blob is None:
             raise LineageError(f"{path} is not on {ref}")
         text = _cat_blob(specs, blob) or ""
-        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob})
+        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "taken": True})
     with _Adder(specs) as adder:
         for path in from_disk:
             data = _read_input(specs, path)
@@ -704,23 +704,25 @@ def _stories(text):
     return out
 
 
-def _bears(key, added, ids, stories):
-    """How a moved item bears on an Epic citing <ids>: "yes" where it cites the item, one above it or one beneath it, or
-    cites the story of a PRD criterion and none of that story's criteria; "unsure" where it cites no id of the item's
+def _bears(key, added, ids, stories, also=frozenset()):
+    """How a moved item bears on an Epic citing <ids>: "yes" where it, or <also>, the ids a document of its folder cites,
+    names the item, one above it or one beneath it -- a PRD story being above each of its criteria -- or where it cites
+    the story of a PRD criterion and none of that story's criteria, <also> listing none for it; "unsure" where a changed
+    PRD criterion stands under no story, where it cites no id of the item's
     series, where the item is a decision, which binds a requirement that does not name it, and where it is new in a story
     the Epic cites or cites a criterion of, or new and neither a story nor in one, since no Epic can cite an id made after
     it; else "no"."""
     path = _id_path(key)
-    if any(path[:len(c)] == c[:len(path)] for c in ids):
-        return "yes"
     head = path[0]
+    if any(path[:len(c)] == c[:len(path)] or stories.get(c[0]) == head for c in ids | also):
+        return "yes"
     if head.startswith("AD#") or not any(("#" in c[0]) == ("#" in head) and not c[0].startswith("AD#") for c in ids):
         return "unsure"
     if "#" not in head:
         return "unsure" if added and any(c[0] == head for c in ids) else "no"
     story = stories.get(head)
     if story is None:
-        return "unsure" if added and not head.startswith("US#") else "no"
+        return "unsure" if head.startswith("AC#") or (added and not head.startswith("US#")) else "no"
     beside = any(stories.get(c[0]) == story for c in ids)
     if added:
         return "unsure" if beside or (story,) in ids else "no"
@@ -753,14 +755,14 @@ def _judge(specs, ref, res):
         ids = cites[epic]
         if ids is None:
             continue
-        if down != epic and posixpath.dirname(down) == posixpath.dirname(epic):
-            ids = ids | {(m,) for m in _HASH_ID.findall(text_of(down))}
+        own = down != epic and posixpath.dirname(down) == posixpath.dirname(epic)
+        also = {(m,) for m in _HASH_ID.findall(text_of(down))} if own else frozenset()
         stories = {}
         if kind == "prd":
             stories = dict(_stories(_cat_blob(specs, link["recorded"]["blob"]) or ""), **_stories(text_of(up)))
         link["touches"], link["unsure"] = [], []
         for key in sorted(link["added"] + link["changed"] + link["withdrawn"]):
-            how = _bears(key, key in link["added"], ids, stories) if key.startswith("[") else "unsure"
+            how = _bears(key, key in link["added"], ids, stories, also) if key.startswith("[") else "unsure"
             if how != "no":
                 link["touches" if how == "yes" else "unsure"].append(key)
 
@@ -900,7 +902,7 @@ def recapture(specs, ref, captured, paths):
     unknown = sorted(set(paths) - {e["path"] for e in captured})
     if unknown or not paths:
         raise LineageError("not in the capture file: " + ", ".join(unknown) if unknown else "no path to capture again")
-    new = {e["path"]: dict(e, taken=True) for e in capture(specs, ref, sorted(set(paths)), [])}
+    new = {e["path"]: e for e in capture(specs, ref, sorted(set(paths)), [])}
     return [new.get(e["path"], e) for e in captured]
 
 
@@ -1852,6 +1854,15 @@ def test_cited_story_and_series():
     _check("a story shared with another Epic", [_bears("[AC#4]", False, {("US#2",), ("AC#6",)}, stories),
            _bears("[AC#4]", False, {("US#2",), ("AC#4",)}, stories), _bears("[AC#4]", False, {("US#1",)}, stories)]
            == ["no", "yes", "no"])
+    _check("a story whose cited criterion it holds", [_bears("[US#2]", False, {("AC#4",)}, stories),
+           _bears("[US#1]", False, {("AC#4",)}, stories)] == ["yes", "no"])
+    _check("ids the Epic's own document cites list no criteria for the Epic",
+           [_bears("[AC#6]", False, {("US#2",)}, stories, {("AC#4",)}),
+            _bears("[AC#4]", False, {("US#1",)}, stories, {("AC#4",)})] == ["yes", "yes"])
+    _check("a changed criterion under no story", _bears("[AC#9]", False, {("US#2",)}, stories) == "unsure")
+    got = result(EPIC.replace("[US#1], [AC#1] (page side)", "[AC#4] (page side)"), "prd",
+                 "I want an invoice, so that I can pay later.", "I want no invoice.")
+    _check("a rewritten story above a cited criterion", got[0] == ["[US#2]"] and got[2] == "stop", str(got))
     prd_only = EPIC.replace("- [U01/AC01] (API side), [U03]/[AC02]\n", "")
     got = result(prd_only, "spec", "shall record the payment.", "shall refuse the payment.")
     _check("no specification id cited", got == ([], ["[U01]/[AC01]"], "neither"), str(got))
@@ -1947,6 +1958,7 @@ def test_epics_own_documents():
     minute = ("within one minute", "within two minutes")
     _check("own: not cited", world(minute, "prd")["link"]["touches"] == [])
     got = world(minute, "prd", "\nDerived from [AC#4].\n")
+    _check("own: only its text's own ids are added", world(minute, "prd", "\nDerived from [AC#1].\n")["link"]["touches"] == [])
     _check("own: cited by its text", got["link"]["touches"] == ["[AC#4]"] and got["recommend"] == "stop", json.dumps(got))
     got = world(("invoices are mailed.", "invoices are sent."), "ard")
     _check("own: a decision binds uncited", got["link"]["touches"] == [] and got["link"]["unsure"] == ["[AD#9]"]
