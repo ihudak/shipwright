@@ -3208,6 +3208,22 @@
     "fails": "end_later_declined_unrenderable:"
   },
   {
+    "id": "end_end_later_declined_old_record",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is not False:",
+    "fails": "end_later_declined_old_record:"
+  },
+  {
+    "id": "hact_hact_recorded_branch",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                           [k for k in rec.get(\"keys\") or [] if k], recorded=recorded,",
+    "new": "                           [k for k in rec.get(\"keys\") or [] if k], recorded=None,",
+    "fails": "hact_recorded_branch:"
+  },
+  {
     "id": "hprep_hdec_later_marked",
     "group": "hprep",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

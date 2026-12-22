@@ -2495,8 +2495,8 @@ def end(specs, command, commit_key=None, register_rebuild=None, no_preflight=Fal
     <superseded>, or without the <started> of a start the script made, which checks no profile and says nothing about
     it (specs-repo-git §6), end prints before its outcome line one end.tail-missing line for each member
     specs_git_tail.missing names -- a member the profile runs, that SCRIPTED lists for <command> and that the record's
-    tail holds no call for -- in the profile's order, on every outcome that prints a line (the silent no-op prints
-    them alone, save the handoff lines below, kept in run["tail_pre"]), never fatal; <resume> checks as a first call does. The result's tail_missing
+    tail holds no call for -- in the profile's order, on every outcome that prints a line (kept in run["tail_pre"];
+    the silent no-op prints them alone, save the handoff lines below), never fatal; <resume> checks as a first call does. The result's tail_missing
     lists them, [] where nothing was checked. Save on an end with <no_preflight>, end prints first, on every outcome,
     the silent no-op's included, phase-handoff §4.1's Stopped before the handoff ran line for each handoff the run's
     record holds the answer 1 for -- an answer the run did not close with --not-run -- that no handoff act call acted

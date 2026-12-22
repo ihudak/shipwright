@@ -7764,8 +7764,8 @@ def selftest(groups=None):
         # end_not_acted_line .. end_declined_no_line [M4]: where the record holds the first option as a handoff's answer
         # and no handoff act acted on it, end prints PH §4.1's Stopped before the handoff ran line before its Specs repo:
         # line, <artifacts> the paths that answer recorded; an answer act acted on prints none, whatever row act reached,
-        # and so does a decline. The consent step, the answer and act run as the run makes them, through the CLI; the
-        # expected line is read out of phase-handoff.md, never rendered by the code under test.
+        # and so does a decline handoff answer printed. The consent step, the answer and act run as the run makes them,
+        # through the CLI; the expected line is read out of phase-handoff.md, never rendered by the code under test.
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         m = re.search(r"^\| Stopped before the handoff ran \| `([^`]+)`", ph, re.M)
@@ -8043,11 +8043,32 @@ def selftest(groups=None):
                   "template, paths that are no list -- print no Phase handoff line, the Specs repo: line all the same "
                   "(%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
 
+        def end_later_declined_old_record():
+            # a record an earlier release wrote, its entries holding no later field: one whose decline that release's
+            # handoff answer printed and recorded, one it recorded under --later, which recorded no decline; end reads
+            # the absent field as false (R3) -- no Phase handoff line for either, and the declined append names only
+            # what the record's own declined list holds
+            hb = HD + "/prd.md"
+            r, env, s = hand_world("e-later-old-record", setup=lambda r: r.write(hb, "this run's PRD\n"),
+                                   declined=[HNEW], handoff_consent={
+                                       "printed": {"class": "gated-stopping", "remote": "origin", "noted": None,
+                                                   "answer": 2, "acted": False, "at": None, "paths": [HNEW],
+                                                   "declined": [HNEW]},
+                                       "deferred": {"class": "gated-stopping", "remote": "origin", "noted": None,
+                                                    "answer": 3, "acted": False, "at": None, "paths": [hb],
+                                                    "declined": []}})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [] and got.get("print") == [NOTHING + appended(HNEW)],
+                  "end_later_declined_old_record: an earlier release's answer-2 and answer-3 entries, with paths and no "
+                  "later field: no Phase handoff line from end, whose declined append names the record's own declined "
+                  "path alone (%r)" % got.get("print"))
+
         for name, fn in (("end_later_declined_line", end_later_declined_line),
                          ("end_later_reanswered_no_line", end_later_reanswered_no_line),
                          ("end_later_declined_labelled", end_later_declined_labelled),
                          ("end_later_declined_silent", end_later_declined_silent),
-                         ("end_later_declined_unrenderable", end_later_declined_unrenderable)):
+                         ("end_later_declined_unrenderable", end_later_declined_unrenderable),
+                         ("end_later_declined_old_record", end_later_declined_old_record)):
             case(name, fn)
 
     def scenarios_land(tmp):
