@@ -63,9 +63,9 @@ SHOWN = 120  # characters of an item's text the ledger keeps, for a person readi
 # --- the ledger --------------------------------------------------------------------------
 
 def digest(text):
-    """What tells one item's text from another. Whitespace is collapsed, so a statement re-wrapped is the same one, and a
-    link counts by its words alone: its target names a commit, which every refine of an ARD may stamp anew."""
-    return hashlib.sha256(" ".join(re.sub(r"\]\([^)]*\)", "]()", text).split()).encode("utf-8")).hexdigest()[:16]
+    """What tells one item's text from another. Whitespace is collapsed, so a statement re-wrapped is the same one, and the
+    commit a forge link names is left out, since every refine of an ARD may stamp it anew."""
+    return hashlib.sha256(" ".join(re.sub(r"/blob/[0-9a-f]{40}/", "/blob/", text).split()).encode("utf-8")).hexdigest()[:16]
 
 
 def _value(raw):
@@ -237,10 +237,13 @@ def record(root, plan_path, check=False):
         seen.add((e["source"], e["digest"]))
     new = [dict(e, text=_shown(e["text"])) if "text" in e else e for e in entries]
     at = {(e["source"], e["digest"]): (a, b) for e, a, b in old}
-    out = [(d.get("source"), d.get("digest")) for d in drop]
-    for k in out:
-        if k not in at or k in seen:
-            raise Abort("cannot drop %s: %s" % (k[0], "the plan writes it too" if k in seen else "no such entry"))
+    out = []
+    for d in drop:
+        k = (d.get("source"), d.get("digest"))
+        if not all(isinstance(x, str) and x for x in k) or k in seen:
+            raise Abort("cannot drop %s: %s" % (k[0], "the plan writes it too" if k in seen else "it names no source and digest"))
+        if k in at:  # one already gone is no fault: a plan corrected and recorded again drops it a second time
+            out.append(k)
     lines = re.sub(r"(?m)^applied:\s*\[\s*\]", "applied:", text).split("\n")
     changed = [(at[(e["source"], e["digest"])], _render(e).rstrip("\n").split("\n")) for e in new if (e["source"], e["digest"]) in at]
     for (a, b), put in sorted(changed + [(at[k], []) for k in set(out)], reverse=True):
@@ -270,7 +273,8 @@ SECTIONS = ("Stack & invariants", "Contracts", "Cross-repo / component approach"
 CHAPTER_DIRS = ("standards/", "principles/", "patterns/", "reference-architectures/")
 MARKER_RE = re.compile(r"^(?:[-*+]|\d+[.)])\s+")
 RULE_ROW_RE = re.compile(r"^\|?[\s:|-]*-[\s:|-]*\|?\s*$")
-FENCE_RE = re.compile(r"^\s*(```|~~~)")
+FENCE_RE = re.compile(r"^\s*((?:(?:[-*+]|\d+[.)])\s+)*)(`{3,}|~{3,})(.*)$")
+SKIP = "\0"  # a line that held a comment and nothing else: no blank line, and no text
 GOVERNANCE_RE = re.compile(r"^[*_`]*Architecture governance:", re.I)
 UNLISTED_RE = re.compile(r"\bradar:\s*\S.*?\bnot listed\b", re.I)
 LINK_RE = re.compile(r"\[(`?)([^\]\s`]+)[^\]]*\]\(<?([^)\s>]*)")
@@ -279,25 +283,65 @@ GUIDE_RE = re.compile(r"(^|/)(README|CONTRIBUTING|CONTRIBUTION|AGENTS|CLAUDE|CHA
 OLD_STATUS = ("superseded", "deprecated", "withdrawn", "rejected")
 
 
+def _mask(text):
+    """(lines, code, open): the text's lines with every comment taken out — one that held nothing else is SKIP — the set of
+    the indexes of the lines inside a fenced block, its fences included, and the number of the first fence never closed,
+    or None. A fence may open on a list item's own line, which is then no code line itself. It is closed by its own
+    character, at least as many, alone on a line; one never closed opens nothing."""
+    raw = text.split("\n")
+    out, code, unclosed, comment, i = list(raw), set(), None, False, 0
+    while i < len(raw):
+        ln, had = raw[i], comment
+        if comment:
+            if "-->" not in ln:
+                out[i] = SKIP
+                i += 1
+                continue
+            ln, comment = ln.split("-->", 1)[1], False
+        f = FENCE_RE.match(ln) if not had else None
+        if f and not (f.group(2)[0] == "`" and "`" in f.group(3)):
+            close = re.compile(r"^\s*%s{%d,}\s*$" % (re.escape(f.group(2)[0]), len(f.group(2))))
+            end = next((k for k in range(i + 1, len(raw)) if close.match(raw[k])), None)
+            if end is not None:
+                code |= set(range(i + (1 if f.group(1) else 0), end + 1))
+                i = end + 1
+                continue
+            unclosed = unclosed or i + 1
+        at = ln.find("<!--")
+        while at >= 0 and ln[:at].count("`") % 2 == 0:
+            if "-->" in ln[at:]:
+                ln = ln[:at] + ln[at:].split("-->", 1)[1]
+            elif any("-->" in later for later in raw[i + 1:]):
+                ln, comment = ln[:at], True
+            else:
+                break
+            had, at = True, ln.find("<!--")
+        if had:
+            out[i] = (ln if raw[i][:1].isspace() else ln.lstrip()) if ln.strip() else SKIP
+        i += 1
+    return out, code, unclosed
+
+
+def _unclosed(text):
+    return _mask(text)[2]
+
+
 def statements(section):
     """[(line, text)] of a section's statements, lines counted from 1 within it: each top-level list item with what is
     indented under it, each row of a table but its header, each paragraph. A fenced block belongs to the statement above
-    it. The text is the statement's without its list marker, whitespace collapsed. Governance lines, which every ARD
-    revision stamps anew, are left out."""
-    out, cur, blank, fence, header, comment = [], None, True, None, False, False
-    lines = section.split("\n")
+    it, and a comment to none. The text is the statement's without its list marker, whitespace collapsed. Governance
+    lines, which every ARD revision stamps anew, are left out."""
+    out, cur, blank, header = [], None, True, False
+    lines, code, _ = _mask(section)
 
     def start(n, text):
         out.append([n, [text]])
         return out[-1]
 
     for n, ln in enumerate(lines, 1):
-        if comment or (not fence and ln.lstrip().startswith("<!--")):
-            comment, cur = "-->" not in ln, None
+        if ln == SKIP:
             continue
-        f = FENCE_RE.match(ln)
-        if fence or f:
-            fence = None if fence and f and f.group(1) == fence else fence or f.group(1)
+        if n - 1 in code:
             cur = cur or start(n, "")
             cur[1].append(ln)
             continue
@@ -324,14 +368,12 @@ def statements(section):
 
 
 def _sections(text, wanted):
-    """{heading: (lines before it, its text)} of an ARD's `## ` sections named in <wanted>, a leading number dropped."""
-    out, name, body, at, fence = {}, None, [], 0, None
-    lines = text.split("\n")
+    """{heading: (lines before it, its text)} of a file's `## ` sections named in <wanted>, a leading number dropped. A
+    line inside a fenced block or a comment is no heading."""
+    out, name, body, at = {}, None, [], 0
+    lines, code, _ = _mask(text)
     for n, ln in enumerate(lines + ["## "], 1):
-        f = FENCE_RE.match(ln)
-        if f and n <= len(lines):
-            fence = None if fence == f.group(1) else fence or f.group(1)
-        if H.TOP_HEADING_RE.match(ln) and (not fence or n > len(lines)):
+        if H.TOP_HEADING_RE.match(ln) and n - 1 not in code:
             if name in wanted and name not in out:
                 out[name] = (at, "\n".join(body))
             name, body, at = re.sub(r"^\d+\.\s*", "", ln.lstrip("#").strip()), [], n
@@ -343,22 +385,26 @@ def _sections(text, wanted):
 def _section_of(body, heading):
     """The text under a `## <heading>` of a file's body lines, to the next heading as high."""
     got = _sections("\n".join(body), (heading,)).get(heading)
-    return got[1].strip() if got else ""
+    return got[1].replace(SKIP, "").strip() if got else ""
 
 
 def _organisation(arch, sha, files):
-    """(ADRs, names, problems): each ADR, in any ADR folder at any depth, as promotion-signals.py reads them; and every
-    name an artifact of the repository is cited by — its id, its file's stem and its path."""
-    adrs, names, problems = [], set(), []
+    """(ADRs, known, problems): each ADR, in any ADR folder at any depth, as promotion-signals.py reads them; and what a
+    link may name an artifact of the repository by: `ids`, those a frontmatter gives or a `<letters>-<digits>` stem
+    opens with, `paths`, and `repo`, the path of origin's URL, or None."""
+    adrs, known, problems = [], {"ids": set(), "paths": set(), "repo": _repo_path(arch)}, []
     for p in files:
         base = p.rsplit("/", 1)[-1]
         in_adrs = p.startswith(S.ADR_DIRS)
-        if not p.endswith(".md") or base.lower() in ("readme.md", "index.md") or not (in_adrs or p.startswith(CHAPTER_DIRS)):
+        if (not p.endswith(".md") or not (in_adrs or p.startswith(CHAPTER_DIRS))
+                or re.search(r"^(readme|index|(.*[-_])?template)\.md$", base, re.I)):
             continue
         fm, body = H.split_frontmatter(H.read(arch, sha, p))
         _, b = H.fm_blocks(fm)
         aid = S.artifact_id(b, base)
-        names |= {aid, base[:-3], p}
+        known["paths"].add(p)
+        if H.fm_scalar(b, "id") or re.match(r"[A-Za-z]+-\d+", base):
+            known["ids"] |= {aid, base[:-3]}
         if in_adrs:
             title = H.fm_scalar(b, "title", strip_comment=False)
             title = title or next((ln[2:].split(":", 1)[-1].strip() for ln in body if ln.startswith("# ")), aid)
@@ -367,12 +413,38 @@ def _organisation(arch, sha, files):
             if status not in S.STATUS_MAP:
                 problems.append(H.problem("unknown-status", p, 0, "status %r is none of %s, so it is not read as accepted"
                                           % (status, ", ".join(sorted(S.STATUS_MAP)))))
-            adrs.append({"id": aid, "path": p, "title": title, "status": status, "decision": decision,
+            if _unclosed("\n".join(body)):
+                problems.append(H.problem("open-fence", p, 0, "a code fence that is never closed"))
+            adrs.append({"id": aid, "stem": base[:-3], "path": p, "title": title, "status": status, "decision": decision,
                          "successor": H.fm_scalar(b, "superseded_by")})
-    return adrs, names, problems
+    return adrs, known, problems
 
 
-def _reviews(text, names):
+def _repo_path(arch):
+    """`<owner>/<repository>` of origin, or None. The URL can hold a credential, so it is read here and never shown."""
+    try:
+        url = H.git(arch, "config", "--get", "remote.origin.url").strip()
+    except Abort:
+        return None
+    path = re.sub(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]*/", "", url) if "://" in url else url.rsplit(":", 1)[-1]
+    return re.sub(r"\.git$", "", path.strip("/")) or None
+
+
+def _names_artifact(word, target, known):
+    """Whether a link names an artifact of the architecture repository: by an id, by a path inside it, or by a forge
+    link into it."""
+    target = target.split("#", 1)[0]
+    m = re.match(r"^[a-z]+://[^/]+/(.+?)/(?:-/)?blob/[^/]+/(.+)$", target)
+    if m:
+        if known["repo"] and m.group(1) != known["repo"]:
+            return False
+        target = m.group(2)
+    elif "://" in target:
+        return word in known["ids"]
+    return word in known["ids"] or target in known["paths"] or bool(re.match(r"^radar(/|\.)", target))
+
+
+def _reviews(text, known):
     """[(line, text)] of an ARD's open architecture reviews: the unticked entries of its Open questions that link an
     artifact of the architecture repository, or its radar, or name a technology the radar does not list."""
     out = []
@@ -381,10 +453,7 @@ def _reviews(text, names):
             if re.match(r"^\[[xX]\]", t):
                 continue
             t = re.sub(r"^\[ ?\]\s*", "", t)
-            links = [(m.group(2), m.group(3)) for m in LINK_RE.finditer(t)]
-            to = [x.split("#", 1)[0] for _, x in links]
-            if UNLISTED_RE.search(t) or any(i in names for i, _ in links) or any(
-                    re.search(r"(^|/)radar(/|\.ya?ml|\.json|\.csv)", x) or any("/" in n and ("/" + x).endswith("/" + n) for n in names) for x in to):
+            if UNLISTED_RE.search(t) or any(_names_artifact(m.group(2), m.group(3), known) for m in LINK_RE.finditer(t)):
                 out.append((before + n, t))
     return out
 
@@ -397,24 +466,17 @@ def _ledger_at(arch, sha):
 
 
 def _pending(arch, sha):
-    """The branches, local or on origin, that add an outcome the ledger at <sha> does not hold: an earlier run's, not
-    merged. Read by content, so a squash merge lands it, and against where the branch was cut, so one cut before an
-    entry was taken out of the ledger adds none."""
-    def held(rev):
-        text = _ledger_at(arch, rev)
+    """The branches, local or on origin, whose ledger holds an outcome no commit of <sha>'s history ever held: an earlier
+    run's, not merged. Read by content and over the whole history, so a squash merge lands a branch, and an entry a later
+    run replaced or dropped does not bring it back."""
+    def held(text):
         return {(e["source"], e["digest"]) for e in parse_ledger(text)[0]} if text else set()
-    have, out = held(sha), []
-    for full in H.git(arch, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").split():
-        extra = held(full) - have if full != "refs/remotes/origin/HEAD" else set()
-        if not extra:
-            continue
-        try:
-            extra -= held(H.git(arch, "merge-base", full, sha).strip())
-        except Abort:  # no commit in common: all of it is the branch's own
-            pass
-        if extra:
-            out.append(full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):])
-    return out
+    landed = set()
+    for c in H.git(arch, "log", "--format=%H", sha, "--", LEDGER).split():
+        landed |= held(_ledger_at(arch, c))
+    return [full[len("refs/heads/"):] if full.startswith("refs/heads/") else full[len("refs/remotes/"):]
+            for full in H.git(arch, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").split()
+            if full != "refs/remotes/origin/HEAD" and held(_ledger_at(arch, full)) - landed]
 
 
 def _citations(texts, arch_ids, record_ids, keys):
@@ -468,7 +530,7 @@ def collect(specs, specs_ref, arch, arch_ref):
     files, afiles = H.list_files(specs, sha), H.list_files(arch, asha)
     ards, problems = H.discover_prd(specs, sha, files, set(files))
     recs = S.load_records(specs, sha, files)
-    adrs, names, bad = _organisation(arch, asha, afiles)
+    adrs, known, bad = _organisation(arch, asha, afiles)
     problems += bad
     items, waiting, unharvested = [], [], []
 
@@ -499,13 +561,15 @@ def collect(specs, specs_ref, arch, arch_ref):
         text = H.read(specs, sha, a["path"])
         parsed, bad = H.parse_ard(text, a["path"])
         problems += bad
+        if _unclosed(text):
+            problems.append(H.problem("open-fence", a["path"], _unclosed(text), "a code fence that is never closed"))
         missing = sorted(n for n in (d["n"] for d in parsed["decisions"]) if "%s-AD%d" % (a["key"], n) not in recs)
         if recs and missing:
             unharvested.append({"file": a["path"], "ids": ["%s-AD%d" % (a["key"], n) for n in missing]})
         for name, (before, body) in _sections(text, SECTIONS).items():
             for n, t in statements(body):
                 item("statement", "%s ARD § %s" % (a["key"], name), t, a["path"], before + n)
-        late += [("review", "%s ARD review" % a["key"], t, a["path"], n) for n, t in _reviews(text, names)]
+        late += [("review", "%s ARD review" % a["key"], t, a["path"], n) for n, t in _reviews(text, known)]
     for args in late:
         item(*args)
 
@@ -561,10 +625,10 @@ def reviews(arch, arch_ref, ard):
     ledger = _ledger_at(arch, asha)
     entries, problems = parse_ledger(ledger or "")
     held = {(e["source"], e["digest"]): e for e in entries}
-    adrs, names, _ = _organisation(arch, asha, H.list_files(arch, asha))
-    by = {a["id"]: a for a in adrs}
+    adrs, known, _ = _organisation(arch, asha, H.list_files(arch, asha))
+    by = {name: a for a in adrs for name in (a["stem"], a["id"])}
     out = []
-    for n, t in _reviews(text, names):
+    for n, t in _reviews(text, known):
         e = held.get((source, digest(t)), {})
         a = by.get(e.get("adr"))
         out.append(dict({"line": n, "text": t, "digest": digest(t)}, **{k: e.get(k) for k in ("outcome", "chapters", "note", "adr")},
@@ -575,8 +639,9 @@ def reviews(arch, arch_ref, ard):
 def needs_adr(arch, arch_ref):
     asha = H.resolve(arch, arch_ref)
     entries, problems = parse_ledger(_ledger_at(arch, asha) or "")
-    live = {a["id"] for a in _organisation(arch, asha, H.list_files(arch, asha))[0] if a["status"] in ("accepted", "approved")}
-    return {"entries": [{"adr": e["adr"], "source": e["source"], "text": e.get("text", "")} for e in entries
+    live = {name: a["id"] for a in _organisation(arch, asha, H.list_files(arch, asha))[0] if a["status"] in ("accepted", "approved")
+            for name in (a["stem"], a["id"])}
+    return {"entries": [{"adr": live[e["adr"]], "source": e["source"], "text": e.get("text", "")} for e in entries
                         if e["outcome"] == "needs-adr" and e["adr"] in live], "problems": problems}
 
 
@@ -645,8 +710,10 @@ def selftest():
           "ledger_problem_names_line: %r %r" % (got, bad))
     check(parse_ledger("something: else\n")[1] != [], "ledger_that_is_not_one")
 
+    check(len({digest(x) for x in ("[Schema](orders.yaml)", "[Schema](carts.yaml)", "`h[t](event)`", "`h[t](payload)`")}) == 4,
+          "digest_tells_targets_apart")
     url = "[STD-API-002 Lists](https://github.com/o/r/blob/%s/standards/l.md) binds"
-    check(digest(url % ("a" * 40)) == digest(url % ("b" * 40)) != digest(url.replace("binds", "helps") % ("a" * 40)), "digest_ignores_link_targets")
+    check(digest(url % ("a" * 40)) == digest(url % ("b" * 40)) != digest(url.replace("binds", "helps") % ("a" * 40)), "digest_ignores_a_link_s_commit")
     check(parse_ledger("applied:\n  - source: 'ADR-0001'\n    digest: %s\n    outcome: not-needed\n    note: 'it''s ours'\n" % ("a" * 16))
           == ([{"source": "ADR-0001", "digest": "a" * 16, "outcome": "not-needed", "note": "it's ours"}], []), "ledger_single_quotes")
     check([x["kind"] for x in parse_ledger(render_ledger(E).replace("\n", "\r\n"))[1]] == ["ledger"], "ledger_crlf_is_said")
@@ -697,7 +764,9 @@ def selftest():
         left = parse_ledger(text(path))[0]
         check(code == 0 and [e["source"] for e in left] == [E[0]["source"], E[2]["source"]] and "# kept by hand" in text(path), "record_drops: %s %r" % (err, left))
         after = text(path)
-        for why, d in (("an entry it does not hold", [gone]), ("no digest", [{"source": "ADR-0007"}]), ("what it also writes", [{"source": E[0]["source"], "digest": E[0]["digest"]}])):
+        code, out, err = rec([], drop=[gone])
+        check(code == 0 and out["dropped"] == 0 and text(path) == after, "record_drops_twice: %s" % err)
+        for why, d in (("no digest", [{"source": "ADR-0007"}]), ("what it also writes", [{"source": E[0]["source"], "digest": E[0]["digest"]}])):
             code, _, err = rec([ok] if why.startswith("what") else [], drop=d)
             check(code == 2 and text(path) == after, "record_refuses_drop: %s" % why)
         check(rec([dict(E[2], adr="ADR-9999")])[0] == 2 and text(path) == after, "record_refuses: an ADR nothing answers to")
@@ -713,9 +782,24 @@ def selftest():
     check(got == ["Intro paragraph, wrapped.", "One bullet that goes on. And on.", "Two", "Three", "| list | new |", "| save | changed |",
                   "Before code: ``` - not a bullet ```"], "statements_split: %r" % got)
     junk = "- One\n\n---\n\n<!-- a comment\n- not an item\nof three lines -->\n\n- Two <!-- inline --> here\n"
-    check([t for _, t in statements(junk)] == ["One", "Two <!-- inline --> here"], "statements_skip_rules_and_comments: %r" % statements(junk))
+    check([t for _, t in statements(junk)] == ["One", "Two here"], "statements_skip_rules_and_comments: %r" % statements(junk))
     fenced = "## Contracts\n\n```yaml\n# a comment\n## and another\na: 1\n```\n\n- AFTER\n\n## Next\n\n- no\n"
     check([t for _, t in statements(_sections(fenced, ("Contracts",))["Contracts"][1])][-1:] == ["AFTER"], "a heading in a fence ends no section")
+    def split(body):
+        got = _sections("## Contracts\n\n%s\n\n## Edge cases & risks\n\n- LAST\n" % body, SECTIONS)
+        return [t for _, t in statements(got["Contracts"][1])], [t for _, t in statements(got.get("Edge cases & risks", (0, ""))[1])]
+    for why, body, want in (
+            ("a fence on a list item's line", "- ```yaml\n  # a: 1\n  ```\n- after", ["```yaml # a: 1 ```", "after"]),
+            ("a fence on a numbered item's line", "1. ```sh\n   # run\n   ```\n2. after", ["```sh # run ```", "after"]),
+            ("an inline span that opens a line", "```GET /x``` answers 200.\n\n- after", ["```GET /x``` answers 200.", "after"]),
+            ("four backticks round three", "Text\n\n````md\n```\n# x\n```\n````\n\n- after", ["Text ````md ``` # x ``` ````", "after"]),
+            ("tildes inside backticks", "Text\n\n```\n~~~\n# x\n```\n\n- after", ["Text ``` ~~~ # x ```", "after"]),
+            ("a fence never closed", "Text\n\n```\n# x", ["Text", "```"]),
+            ("text after a comment", "<!-- why --> The api owns totals.\n\n- One\n  <!-- note -->\n  goes on", ["The api owns totals.", "One goes on"]),
+            ("a heading in a comment", "<!--\n## Contracts\n- no\n-->\n- yes", ["yes"])):
+        got = split(body)
+        check(got == (want, ["LAST"]), "fences and comments: %s: %r" % (why, got))
+    check(_unclosed("a\n```\nb\n") == 2 and _unclosed("```\nb\n```\n") is None, "a fence never closed is known")
     check([n for n, _ in statements(sec)][:3] == [2, 5, 9], "statements_lines: %r" % [n for n, _ in statements(sec)])
 
     # --- collecting
@@ -869,12 +953,19 @@ def selftest():
         commit(ar, {"GLOSSARY.md": "# old\n"})
         git(ar, "switch", "-q", "main")
         commit(ar, {LEDGER: "\n".join(more.split("\n")[:-5]) + "\n"}, "an entry taken out, to be asked again")
-        check(run()["pending"] == ["docs/apply-1"], "pending_branch: one cut before an entry was taken out added none: %r" % run()["pending"])
+        check(run()["pending"] == [], "pending_branch: one cut before an entry was taken out holds nothing new: %r" % run()["pending"])
+
+        commit(ar, {LEDGER: more}, "squash of docs/apply-1")
+        commit(ar, {LEDGER: good}, "a later run drops its entry")
+        check(run()["pending"] == [], "pending_branch: landed once, dropped since: %r" % run()["pending"])
+        commit(ar, {"docs/adr/template.md": "# T\n\nStatus: <status>\n", "templates/x.md": "x\n"})
+        commit(sp, {ARD_AT: moved + "\n```\nnever closed\n"})
+        check([(x["kind"], x["file"]) for x in run()["problems"]] == [("open-fence", ARD_AT)], "an open fence is said, an ADR template is not: %r" % run()["problems"])
 
         # no team knowledge base
         commit(sp, dict({p: None for p in SPECS if p.startswith("architecture/")}))
         out = run()
-        check(out.get("team") is False and out["unharvested"] == [] and [p for p in out["problems"] if p["kind"] != "ledger"] == [], "no_team_kb: %r" % out["problems"])
+        check(out.get("team") is False and out["unharvested"] == [] and [p for p in out["problems"] if p["kind"] not in ("ledger", "open-fence")] == [], "no_team_kb: %r" % out["problems"])
         code, _, err = cli("--specs", sp, "--specs-ref", "nope", "--arch", ar, "--arch-ref", "main", "--collect")
         check(code == 2 and err.count("\n") == 1, "bad_ref")
 
@@ -882,12 +973,16 @@ def selftest():
     with tempfile.TemporaryDirectory() as tmp:
         sp, ar = os.path.join(tmp, "specs"), os.path.join(tmp, "arch")
         os.mkdir(sp), os.mkdir(ar), init(sp), init(ar)
-        q = ("- [ ] departs from [ADR-0002-b B](x.md)\n- [ ] and from [PAT-001-outbox Outbox](https://h/o/r/blob/%s/patterns/PAT-001-outbox.md)\n"
+        git(ar, "remote", "add", "origin", "git@h:o/r.git")
+        q = ("- [ ] see the [security questionnaire](https://h/form)\n- [ ] see [their rule](https://h/o/other/blob/main/docs/standards/lists.md)\n- [ ] departs from [ADR-0002-b B](x.md)\n- [ ] and from [PAT-001-outbox Outbox](https://h/o/r/blob/%s/patterns/PAT-001-outbox.md)\n"
              "- [ ] and [our list rule](https://h/o/r/-/blob/main/standards/lists.md#x)\n" % ("a" * 40))
         commit(sp, {ARD_AT: "---\nkey: ACME-17\n---\n# A\n\n## Architecture decisions\n\n### [AD#1]: T\n\nno rule\n\n## Open questions\n\n```\n# c\n```\n\n" + q,
                     "architecture/decisions/ACME-17-AD9.md": rid(9)})
         commit(ar, {"decisions/README.md": "# none here\n", "docs/adr/api/ADR-0002-b.md": "# ADR-0002: B\n\n## Status\n\nAccepted\n\n## Decision\n\nDo:\n\n```sh\n# run it\n```\n\nand NEVER y.\n",
-                    "docs/adr/0003-c.md": "# C\n\nStatus: Implemented\n\n## Decision\n\nZ.\n", "patterns/PAT-001-outbox.md": "# Outbox\n", "standards/lists.md": "# Lists\n\nAB-17 ARD § Contracts\n"})
+                    "docs/adr/0003-c.md": "# C\n\nStatus: Implemented\n\n## Decision\n\nZ.\n", "patterns/PAT-001-outbox.md": "# Outbox\n", "standards/lists.md": "# Lists\n\nAB-17 ARD § Contracts\n", "principles/security.md": "# S\n",
+                    LEDGER: render_ledger([{"source": "ACME-17 ARD review", "digest": "e" * 16, "text": "t", "outcome": "needs-adr", "adr": "ADR-0002-b"}])})
+        check((cli("--arch", ar, "--arch-ref", "main", "--needs-adr")[1] or {}).get("entries") == [{"adr": "ADR-0002", "source": "ACME-17 ARD review", "text": "t"}],
+              "needs_adr_by_stem")
         code, out, err = cli("--specs", sp, "--specs-ref", "main", "--arch", ar, "--arch-ref", "main", "--collect")
         out = out or dict.fromkeys(("items", "problems", "unharvested"), [])
         check([(i["source"], i["text"][-12:]) for i in out["items"] if i["kind"] == "adr"] == [("ADR-0002", "and NEVER y.")], "adrs_in_any_folder: %s %r" % (err, out["items"]))
