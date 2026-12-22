@@ -16,7 +16,7 @@ Loaded with `.claude/rules/workflows-core.md`, whose `paths:` it shares: the cal
 
 - Task complexity classification (`SIMPLE` / `MODERATE` / `SIGNIFICANT` /
   `HIGH-RISK`)
-- The model fallback chain (Opus 5.5 → 5 → 4.8 → 4.7 → 4.6 → Sonnet 5.5 → Sonnet 5 → Sonnet 4.6 → Sonnet 4.5)
+- The model fallback chain (Opus 5.6 → 5.5 → 5 → 4.8 → 4.7 → 4.6 → Sonnet 5.6 → Sonnet 5.5 → Sonnet 5 → Sonnet 4.6 → Sonnet 4.5)
 - The mandatory Opus code-review checklist
 - The `model_routing` YAML handoff block shared between commands and agents
 - §4's third coding-model clause, `/implement`'s `HIGH-RISK` Fable escalation — its conditions are §4's; it reads run-state `fable_escalation.choice`, and `run-flags` §8 is its setting. The record is `/implement`'s to write, in three places only: `## The Fable escalation guard`, before a `HIGH-RISK` `code-writer` or `review-fixer` dispatch while no choice is recorded; its fallback, the one retry on the unescalated model of an escalated dispatch that fails outright before any escalated step group came back readable; and its resume (*On a resume*, *After `init --resume`*) — `run-state.py`'s `init` and `load` put only the null default there, `load` in a file an earlier release wrote without the key. A security-finding run — a `[SEC#n]` in its task description or Phase 1 tasks, a non-empty `patches`, or a task description it cannot read — is never escalated, nor is a run Fable is unreachable from; `--enforce-model` (§10) overrides the clause, and a Fable or Mythos session codes on its own model

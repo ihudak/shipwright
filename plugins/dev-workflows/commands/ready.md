@@ -311,7 +311,7 @@ model_routing:
   current_model: <the model this orchestrator is running under>
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it (inline authoring_model / implementation_model keep the session model) and routing: bypassed
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # the maintenance agents of Phase 5 step 2a and Phase 6; Phase 2's read and the Phase 3 deterministic skeleton are mechanical and run orchestrator-inline, not delegated
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # the maintenance agents of Phase 5 step 2a and Phase 6; Phase 2's read and the Phase 3 deterministic skeleton are mechanical and run orchestrator-inline, not delegated
   review_model:    <§2 Opus chain>     # readiness-reviewer (frontmatter-pinned; recorded, no override unless §10 enforces a model)
   opus_available: <true if a §2 Opus model resolved, else false>
   notes: <any §2/§2.1 fallback or degradation>

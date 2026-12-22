@@ -140,7 +140,7 @@ model_routing:
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it and routing: bypassed
   implementation_model: <the §2 Opus chain — claim-reader, whose reading is what verified rests on, the source verification §9.2's synthesis row runs at Opus; walkthrough-composer, whose coverage is what a walked page's verified rests on, a planner that row runs at Opus; and doc-writer, judgment writing under §9.2, each claim rewritten to what was answered>
   review_model: <the §2 Opus chain — doc-reviewer, equal to its frontmatter pin>
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # code-scanner, docs-style-checker, doc-fixer, impl-maintenance
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # code-scanner, docs-style-checker, doc-fixer, impl-maintenance
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
   opus_available: true | false
   notes: <"three Opus dispatches for the unit — claim-reader or walkthrough-composer, doc-writer and doc-reviewer; a doc-writer repair and a re-review add one each" | in a prepare, "one Opus dispatch for the unit — walkthrough-composer">, then any §2 degradation>
@@ -1331,7 +1331,7 @@ Terminal phase — runs AFTER the Phase 12 report; NEVER interrupts an earlier p
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 3's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
-1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model: `<Sonnet detection chain — claude-sonnet-5-5, fallback claude-sonnet-5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`):
+1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model: `<Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`):
    > "Analyse this session and return a Lessons Learned report.
    >
    > Session handoff:

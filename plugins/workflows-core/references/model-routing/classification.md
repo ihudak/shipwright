@@ -76,15 +76,17 @@ when the change is **production-critical, security-critical, or data-irreversibl
 
 Use the first model in this list that is available in the environment:
 
-1. `claude-opus-5-5`
-2. `claude-opus-5`
-3. `claude-opus-4-8`
-4. `claude-opus-4-7`
-5. `claude-opus-4-6`
-6. `claude-sonnet-5-5` (fallback only — note in the report that no Opus was available)
-7. `claude-sonnet-5` (further fallback)
-8. `claude-sonnet-4-6` (further fallback)
-9. `claude-sonnet-4-5` (further fallback — note "no Opus or Sonnet 5.5/5/4.6 available")
+1. `claude-opus-5-6`
+2. `claude-opus-5-5`
+3. `claude-opus-5`
+4. `claude-opus-4-8`
+5. `claude-opus-4-7`
+6. `claude-opus-4-6`
+7. `claude-sonnet-5-6` (fallback only — note in the report that no Opus was available)
+8. `claude-sonnet-5-5` (further fallback)
+9. `claude-sonnet-5` (further fallback)
+10. `claude-sonnet-4-6` (further fallback)
+11. `claude-sonnet-4-5` (further fallback — note "no Opus or Sonnet 5.6/5.5/5/4.6 available")
 
 Sonnet 4.5 is the floor (§10 excepted — under an enforced model this chain is
 not walked, and the enforced id may sit below it); if no model in the list is
@@ -98,6 +100,11 @@ Claude Code's Agent tool is today — a chain row counts as available when its
 family is listed, and the harness, not this policy, decides which version of the
 family runs. Every chain here and in §2.1 therefore resolves to its first
 row of a listed family, and §5 says what such a resolution passes as `model:`.
+**In Claude Code the version that runs can be older than that row.** A family name runs the
+version its alias points to, except that an agent of the session's own family runs the
+session's version: a session on Opus 5.5 keeps its Opus agents on Opus 5.5. The §4 record
+then holds the intent, and the session's transcripts, which cost is measured from, the
+version that ran.
 If none of the Opus models are available **and** the
 task is `SIGNIFICANT` / `HIGH-RISK`, proceed with Sonnet but **announce the
 degradation** in the Phase 0 / Step 0 routing record and again in the final report.
@@ -119,10 +126,11 @@ Opus, defeating the point).
 
 Use the first available:
 
-1. `claude-sonnet-5-5` (latest Sonnet)
-2. `claude-sonnet-5` (fallback)
-3. `claude-sonnet-4-6` (further fallback)
-4. `claude-sonnet-4-5` (further fallback — note the degradation in the report)
+1. `claude-sonnet-5-6` (latest Sonnet)
+2. `claude-sonnet-5-5` (fallback)
+3. `claude-sonnet-5` (further fallback)
+4. `claude-sonnet-4-6` (further fallback)
+5. `claude-sonnet-4-5` (further fallback — note the degradation in the report)
 
 If no Sonnet is available, fall back to the session model and announce it.
 Record the chosen model as `detection_model:` in the `model_routing` block.
@@ -201,22 +209,22 @@ no `model_routing:` input is not sent one; its tier is pinned by its own frontma
 model_routing:
   classification: SIMPLE | MODERATE | SIGNIFICANT | HIGH-RISK
   reason: <one-line justification citing the §1 trigger that applied>
-  current_model: <e.g. claude-opus-5-5>        # the model the orchestrator is running
-  planning_model: <e.g. claude-opus-5-5>       # only set for SIGNIFICANT/HIGH-RISK
-  review_model:   <e.g. claude-opus-5-5>       # set for SIGNIFICANT/HIGH-RISK, and for /implement's and /fix's MODERATE (§3.1)
-  implementation_model: <e.g. claude-opus-5-5>  # /implement, /fix: the model their code-writer is dispatched on, by the coding-model rule below;
+  current_model: <e.g. claude-opus-5-6>        # the model the orchestrator is running
+  planning_model: <e.g. claude-opus-5-6>       # only set for SIGNIFICANT/HIGH-RISK
+  review_model:   <e.g. claude-opus-5-6>       # set for SIGNIFICANT/HIGH-RISK, and for /implement's and /fix's MODERATE (§3.1)
+  implementation_model: <e.g. claude-opus-5-6>  # /implement, /fix: the model their code-writer is dispatched on, by the coding-model rule below;
                                                # another command that records it: its delegated writer's or executor's model
-  detection_model: <e.g. claude-sonnet-5-5>  # mid-tier steps (§2.1); never the session model
-  defect_model:   <e.g. claude-sonnet-5-5>   # §2.1 chain; set only under --skip-feedback
-  fixes_model:    <e.g. claude-opus-5-5>       # = implementation_model for /implement and /fix; = detection_model elsewhere
+  detection_model: <e.g. claude-sonnet-5-6>  # mid-tier steps (§2.1); never the session model
+  defect_model:   <e.g. claude-sonnet-5-6>   # §2.1 chain; set only under --skip-feedback
+  fixes_model:    <e.g. claude-opus-5-6>       # = implementation_model for /implement and /fix; = detection_model elsewhere
   opus_available: true | false
-  enforced_model: <e.g. claude-opus-5-5, or opus>  # §10: set only when run_flags.enforced_model is set
+  enforced_model: <e.g. claude-opus-5-6, or opus>  # §10: set only when run_flags.enforced_model is set
   routing: bypassed                          # §10: present only alongside enforced_model
   gate_tests_on_review: true | false   # optional; default false. Only meaningful for SIGNIFICANT/HIGH-RISK.
                                        # When true, the executor/fixer sub-agent stops after the build,
                                        # returns status: AWAITING_REVIEW, and waits for a follow-up call
                                        # with phase: verify-resume to run tests / commit / PR.
-  notes: <optional — e.g. "Opus 5.5 unavailable, fell back to Opus 5">
+  notes: <optional — e.g. "Opus 5.6 unavailable, fell back to Opus 5.5">
 ```
 
 The `phase` field used to resume an executor/fixer after the Opus review is
@@ -313,9 +321,9 @@ task(
   # the two `dev-workflows:` forms are dispatchable from `dev-workflows`'s own commands, and
   # from a plugin that depends on it; every other reader uses "general-purpose" — see the note below
   subagent_type: "dev-workflows:risk-planner" | "dev-workflows:code-review" | "general-purpose",
-  model:      "opus",            # the dispatch form of claude-opus-5-5 (the highest available per §2;
+  model:      "opus",            # the dispatch form of claude-opus-5-6 (the highest available per §2;
                                  # under §10, the enforced value) in a family-only harness; where the
-                                 # parameter accepts ids, the id itself: "claude-opus-5-5"
+                                 # parameter accepts ids, the id itself: "claude-opus-5-6"
   prompt:     "<full self-contained context — sub-agent has no memory>",
   description:"Opus planning critique" | "Opus code review",
   mode:       "sync"               # always sync for plan/review gates
@@ -619,5 +627,5 @@ Scanning is routed by **step nature**, not by pipeline or session: `code-scanner
 - **Steps unchanged.** Classification (§1) still runs and still selects the §3 sequence for the task's class — a SIGNIFICANT/HIGH-RISK task still gets its plan and review gates, a SIMPLE/MODERATE task still skips them, save the review gate §3.1 gives `/implement`'s and `/fix`'s MODERATE work. Enforcement changes which model each selected step runs on, never whether the step runs.
 - **The orchestrator.** The orchestrator itself stays on the session model; it cannot be switched from inside a running command, exactly as §2's "currently selected model" already says. `workflows-core:run-flags` §3 step 7 prints the one relaunch advisory when the enforced id differs from `current_model`; its wording is that step's, not restated here.
 - **Opus-session gates do not fire.** Every gate or degrade path that tests `current_model` for an Opus session does not fire under enforcement — not a named list, but the whole class of them, since each exists to require or prefer an Opus-tier session and the user has already chosen the model. Examples that exist today: §9.1's HARD gates in `/design` and `/create-ard`, `/implement`'s and `/fix`'s session-model gates, `/prd-proposal`'s and `/brd-proposal`'s stops, and `/create-prd`'s degrade path (a maintainer finds the candidates with `grep -n "current_model" plugins/*/commands/*.md`, which lists every mention of the field — routing records and reports as well as gates — so each hit is read to tell a gate of this class from the rest). Testing the enforced id in a gate's place would let a Sonnet session pass an Opus gate, since the inline grill, authoring or orchestration these gates protect still runs on the session model, not the enforced one. The `run-flags` §3 step 7 advisory is the only notice of a session/enforced mismatch; §9.1's own relaunch advisory is not issued alongside it.
-- **Degradation notices are suppressed.** §2's "no Opus available" notice and §9.3's no-Opus degradation notice are not emitted under enforcement — there is no fallback to announce, since every resolution already returns the enforced id. §7's report carries `Model routing: bypassed — enforced <id> (flag|env)` in its `Notes:` field, in place of the degradation or fallback that field would otherwise record; `<id>` there is rendered as `workflows-core:run-flags` §6 defines it — what the dispatches were actually passed, plus the requested value where the two differ (`enforced opus (from opus5.5; the harness picks the version) (flag)`).
+- **Degradation notices are suppressed.** §2's "no Opus available" notice and §9.3's no-Opus degradation notice are not emitted under enforcement — there is no fallback to announce, since every resolution already returns the enforced id. §7's report carries `Model routing: bypassed — enforced <id> (flag|env)` in its `Notes:` field, in place of the degradation or fallback that field would otherwise record; `<id>` there is rendered as `workflows-core:run-flags` §6 defines it — what the dispatches were actually passed, plus the requested value where the two differ (`enforced opus (from opus5.6; the harness picks the version) (flag)`).
 - **Unpriced ids.** A reachable enforced id absent from `cost-prices.yaml` does not stop the run: `workflows-core:run-flags` §2 prints the Phase 0 unpriced-model warning, and `workflows-core:cost-emission` §6.1's dominance warning covers it in the final report.
