@@ -50,16 +50,16 @@ local default branch, switches a checkout that stands on a merged branch to it, 
 their records. A closed item loses its record alone, and any other item changes nothing. The file is data: an item that
 check would not print, whose record or checkout is no longer the one checked, or whose default branch origin/HEAD
 contradicts, is skipped. It prints {"repos": [...], "skipped": [{"path", "reason"}]}, a repo being:
-  repo_path, kind   repo_path is the plan's; kind is specs for any checkout of --specs' repository
+  repo_path, kind   repo_path is as the plan first spells it; kind is specs for any checkout of --specs' repository
   switched      whether the checkout was moved to the default branch
   stayed        why it was not, or null where it stands on the default branch. It stays by choice on a branch that is
                 not merged or holds commits the merge did not take, and the merged branches beside it still go. Where
                 something stopped it (an operation in progress, uncommitted changes, another run open there, git's
                 refusal), nothing there is deleted and every record of a merged branch stays
   pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
-                of the switch; null where neither was tried; and why it does not
-  notes         what else the reader should know: a default branch moved though the switch was refused, a record or
-                configuration left behind, a session file's trouble
+                of the switch; and why not. Both are null where no fetch was made
+  notes         what else the reader should know: a default branch created or moved though the switch was refused, a
+                record or configuration left behind, a session file's trouble
   branches      {"branch", "deleted", "kept", "ahead", "command"} each: kept says why the branch is still here, null
                 where it was deleted or was not here at all; ahead counts the commits that keep it, those the merged
                 head lacks, or the default branch where git alone answered; command is the git branch -D to offer
@@ -566,31 +566,34 @@ def _uncommitted(sg, root, specs):
 
 
 def _pull(sg, root, at, on):
-    """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: (whether it moved while
-    HEAD is elsewhere, why it does not hold origin's or None). Where <on>, HEAD stands on it and git merge
-    --ff-only moves it with the checkout. Else the ref alone moves, before the switch, so that git carries a changed
-    file over the commits that matter and not over a stale copy of the branch. Never git pull, which overwrites an
-    ignored file, and stashes where the user's configuration says so."""
-    default, ref = at["default"], "refs/heads/" + at["default"]
-    new, old = sg.sb.rev(root, _full(at["default_ref"])), sg.sb.rev(root, ref)
+    """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: ("created" or
+    "fast-forwarded" where it moved while HEAD is elsewhere, else None; why it does not hold origin's, or None). Where
+    <on>, HEAD stands on it and git merge --ff-only moves it with the checkout. Else the ref alone moves, before the
+    switch, so that git carries a changed file over the commits that matter and not over a stale copy of the branch;
+    git fetch moves it, never update-ref, since it refuses a branch any worktree has checked out or is rebasing or
+    bisecting. Never git pull, which overwrites an ignored file, and stashes where the user's configuration says so."""
+    default, theirs, ref = at["default"], _full(at["default_ref"]), "refs/heads/" + at["default"]
+    new, old = sg.sb.rev(root, theirs), sg.sb.rev(root, ref)
     if new is None:
-        return False, "%s names no commit here" % at["default_ref"]
+        return None, "%s names no commit here" % at["default_ref"]
     if old is not None and sg.sb.is_ancestor(root, new, old):
-        return False, None
+        return None, None
     if old is not None and not sg.sb.is_ancestor(root, old, new):
-        return False, "%s has diverged from origin's" % default
+        return None, "%s has diverged from origin's" % default
     if on:
-        r = sg.sb.git(root, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", new, check=False)
-        return False, None if sg.sb.rev(root, ref) == new else _said(sg, r)
-    where = sg.sb.checked_out_at(root, default)
-    if where:
-        return False, "%s is checked out at %s, which is left as it is" % (default, where[0])
-    r = sg.sb.git(root, "update-ref", ref, new, old or "0" * len(new), check=False)
-    if r.returncode:
-        return False, _said(sg, r)
+        # Emptied, since a strategy named in either makes git merge drop --ff-only, and no option takes it back.
+        r = sg.sb.git(root, "-c", "branch.%s.mergeOptions=" % default, "-c", "pull.twohead=ort", "merge", "--ff-only",
+                      "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False)
+    else:
+        r = sg.sb.git(root, "fetch", "--no-tags", "--no-write-fetch-head", "--no-prune", "--no-recurse-submodules",
+                      "--no-auto-maintenance", ".", "%s:%s" % (theirs, ref), check=False)
+    if sg.sb.rev(root, ref) != new:
+        return None, "%s was not moved: %s" % (default, _said(sg, r))
+    if on:
+        return None, None
     if old is None:  # its upstream is a configuration, which a container can hold read-only
-        sg.sb.git(root, "branch", "--set-upstream-to=" + _full(at["default_ref"]), default, check=False)
-    return True, None
+        sg.sb.git(root, "branch", "--set-upstream-to=" + theirs, default, check=False)
+    return "created" if old is None else "fast-forwarded", None
 
 
 def _move(sg, root, at, switch, unfetched, entry):
@@ -608,7 +611,7 @@ def _move(sg, root, at, switch, unfetched, entry):
         else:
             entry["stayed"] = "git refused the switch to %s: %s" % (default, _said(sg, r))
             if moved:
-                entry["notes"].append("the local %s was fast-forwarded to origin's all the same" % default)
+                entry["notes"].append("the local %s was %s at origin's commit all the same" % (default, moved))
 
 
 def _fetch(sg, root, at):
@@ -642,6 +645,11 @@ def _bring_back(sg, root, at, specs, merged, entry):
             entry["stayed"] = "uncommitted changes on %s: %s" % (head, ", ".join(dirty))
             return False
     unfetched = _fetch(sg, root, at)
+    # What stands where the lift below stops the move.
+    new = sg.sb.rev(root, _full(at["default_ref"]))
+    behind = new is None or not sg.sb.is_ancestor(root, new, "refs/heads/" + at["default"])
+    entry.update(pulled=not (unfetched or behind),
+                 pull_error=unfetched or ("%s was not moved" % at["default"] if behind else None))
     mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
@@ -677,8 +685,7 @@ def _delete(sg, root, item, tip, notes):
 
 
 def _settle_repo(sg, op, root, specs, items):
-    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one repo_path and
-    one default."""
+    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default."""
     entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
              "stayed": None, "pulled": None, "pull_error": None, "notes": [], "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
@@ -744,13 +751,13 @@ def cmd_settle(args):
             if sg._origin_head(item["repo_path"]) not in (None, item["default"]):
                 raise ValueError("its default branch is another one now")
             _still_recorded(op, item)
-            groups.setdefault((item["repo_path"], item["default"]), (common, []))[1].append(item)
+            groups.setdefault((os.path.realpath(item["repo_path"]), item["default"]), (common, []))[1].append(item)
         except Exception as e:  # one item's trouble is its own
             path = item.get("path")
             skipped.append({"path": path if isinstance(path, str) else None, "reason": name + _reason(e)})
-    for (path, _), (common, items) in groups.items():
+    for (root, _), (common, items) in groups.items():
         is_specs = common == specs or any(item["kind"] == "specs" for item in items)
-        repos.append(_settle_repo(sg, op, os.path.realpath(path), is_specs, items))
+        repos.append(_settle_repo(sg, op, root, is_specs, items))
     print(json.dumps({"repos": repos, "skipped": skipped}, indent=2))
     return 0
 
@@ -1587,6 +1594,61 @@ def group_settle(tmp):
           "a branch checked out in another worktree is kept, and the worktree named")
 
 
+    def rebasing(where, base):
+        _out(tmp, where, "rebase", "--exec", "false", base)  # stops there, HEAD detached
+
+    def bisecting(where, _):
+        _git(tmp, where, "bisect", "start")
+        _git(tmp, where, "checkout", "-q", "--detach")
+
+    for how, over in ((rebasing, ("rebase", "--continue")), (bisecting, ("bisect", "reset"))):
+        repo, head = _merged(tmp, how.__name__)
+        _git(tmp, repo, "config", "fetch.prune", "true")
+        other = os.path.join(tmp, how.__name__ + "-other")
+        _git(tmp, repo, "worktree", "add", "-q", other, "main")
+        main = _out(tmp, repo, "rev-parse", "main")
+        how(other, "--root")
+        s, b, on, tip, rec = settle(repo, head)
+        check((_out(tmp, repo, "rev-parse", "main"), on, s["pulled"], bool(s["pull_error"]), bool(s["stayed"]),
+               b["deleted"], rec) == (main, FEAT, False, True, True, False, True)
+              and not raises(subprocess.CalledProcessError, _git, tmp, other, *over),
+              "a default another worktree is %s is not moved, and that goes on" % how.__name__)
+        _git(tmp, repo, "worktree", "remove", "--force", other)
+        _git(tmp, repo, "branch", "-qf", "main", main)
+        _git(tmp, repo, "checkout", "-q", "main")
+        _git(tmp, repo, "worktree", "add", "-q", other, FEAT)
+        how(other, "main")
+        s, b, on, tip, rec = settle(repo, head)
+        check((s["pulled"], b["deleted"], bool(b["kept"]), tip, rec) == (True, False, True, head, True)
+              and not raises(subprocess.CalledProcessError, _git, tmp, other, *over),
+              "nor is a merged branch another worktree is %s deleted" % how.__name__)
+
+    repo, head = _merged(tmp, "nomain")
+    _git(tmp, repo, "branch", "-qD", "main")
+    _write(os.path.join(repo, "squash.txt"), "")
+    there = _out(tmp, repo, "rev-parse", "refs/remotes/origin/main")
+    bare = os.path.join(tmp, "remote", "acme", "nomain.git")
+    theirs = os.path.join(tmp, "nomain-theirs")
+    _git(tmp, tmp, "clone", "-q", bare, theirs)
+    _commit(tmp, theirs, "squash.txt")
+    _git(tmp, theirs, "push", "-q", "origin", "main")
+    s, b, on, tip, rec = settle(repo, head)
+    check((on, bool(s["stayed"]), s["pulled"], [n for n in s["notes"] if "created" in n and "forwarded" not in n])
+          == (FEAT, True, True, s["notes"]) and len(s["notes"]) == 1
+          and _out(tmp, repo, "rev-parse", "main") != there, "a default created for a refused switch is said to be")
+
+    repo, head = _merged(tmp, "options")
+    _git(tmp, repo, "checkout", "-q", "main")
+    for key, value in (("branch.main.mergeOptions", "--squash"), ("branch.main.mergeOptions", "-s ours"),
+                       ("pull.twohead", "ours")):
+        _git(tmp, repo, "config", key, value)
+        s, b, on, tip, rec = settle(repo, "b" * 40)
+        check((s["pulled"], _out(tmp, repo, "status", "--short")) == (True, "")
+              and _out(tmp, repo, "rev-parse", "main") == _out(tmp, repo, "rev-parse", "origin/main"),
+              "%s = %s makes no pull anything but a fast-forward" % (key, value))
+        _git(tmp, repo, "config", "--unset", key)
+        _git(tmp, repo, "reset", "-q", "--hard", head + "~1")
+
     repo, head = _merged(tmp, "tags")
     for tag in ("main", FEAT, "origin/main"):
         _git(tmp, repo, "tag", tag, "main")
@@ -1599,6 +1661,11 @@ def group_settle(tmp):
     os.symlink(repo, link)
     check(settle(link, head, slug="acme/tags", owner_repo="acme/tags")[0]["repo_path"] == link,
           "a repo is named as the plan names it")
+    _git(tmp, repo, "checkout", "-qb", FEAT, head)
+    got = _settle(tmp, dict(_planning(repo, head, branch="feat/two"), path=None),
+                  _planning(link, head, slug="acme/tags", owner_repo="acme/tags"))["repos"]
+    check([(g["repo_path"], g["switched"], len(g["branches"])) for g in got] == [(repo, True, 2)],
+          "a checkout spelled two ways is one repo, named as first spelled")
 
 
 def group_settle_trouble(tmp):
@@ -1847,6 +1914,7 @@ def group_settle_specs(tmp):
           "and puts it back where git refuses the switch")
     repo, head = specs_repo("modefails", conflict=True)
     session_mode(repo)
+    _write(os.path.join(tmp, "ssh-down"), "")
     s, on, rec = run(repo, head, patch="""
 sb = m._sg().sb
 sb.lift = lambda root, branch: {"lifted": [], "unpreserved": ["%s"]}
@@ -1854,6 +1922,9 @@ def commit(*a):
     raise sb.NotRun("https://user:TOKEN@github.com/acme/x failed")
 sb.commit = commit
 """ % cost)
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    check((s["pulled"], bool(s["pull_error"]), "not moved" in s["pull_error"]) == (False, True, False),
+          "and a fetch that failed before it is said")
     check("TOKEN" not in json.dumps(s) and "github.com" in "".join(s["notes"]), "no note holds a credential")
     check((on, cost in s["stayed"], s["branches"][0]["deleted"], kept(repo)) == (FEAT, True, False, True),
           "a session file not yet safe on the session branch stops the switch")
