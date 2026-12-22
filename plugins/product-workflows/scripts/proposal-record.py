@@ -63,6 +63,7 @@ on stderr.
 """
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -847,6 +848,29 @@ def _commit(specs):
     return _git(specs, "rev-parse", "HEAD").strip()
 
 
+def _commit_named(specs, rel, data):
+    """Commit `specs` with `data` at `rel`, bytes under it. A file system may refuse a name that is not UTF-8, as macOS
+    does: the file is then staged into the index alone, so the commit holds the name on every system."""
+    path, held = os.path.join(os.fsencode(specs), rel), True
+    try:
+        with open(path, "wb") as fh:
+            fh.write(data)
+    except OSError as e:
+        if e.errno != errno.EILSEQ:
+            raise
+        held = False
+    _git(specs, "add", "-A")
+    if not held:
+        oid = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=specs, check=True, input=data,
+                             capture_output=True).stdout.strip()
+        subprocess.run(["git", "update-index", "-z", "--add", "--index-info"], cwd=specs, check=True,
+                       input=b"100644 " + oid + b"\t" + rel + b"\0", capture_output=True)
+    _git(specs, "commit", "-q", "-m", "c")
+    if held:
+        os.remove(path)
+    return _git(specs, "rev-parse", "HEAD").strip()
+
+
 def _at(specs, commit, rel):
     return _git(specs, "rev-parse", "%s:./%s" % (commit, rel)).strip()
 
@@ -1244,14 +1268,10 @@ def case_a_name_that_is_not_utf8_at_the_ref(tmp):
     # M4: only an input whose name is not UTF-8 stops the run; any other such name at the ref is passed over
     specs, folder = _slice(tmp)
     os.remove(os.path.join(folder, "grounding", "link.md"))
-    with open(os.fsencode(folder) + b"/notes-\xff.txt", "wb") as fh:
-        fh.write(b"not an input\n")
-    head = _commit(specs)
+    rel = os.fsencode(os.path.relpath(folder, specs))
+    head = _commit_named(specs, rel + b"/notes-\xff.txt", b"not an input\n")
     assert record(specs, folder, None, [], ref=head) == record(specs, folder, None, [])
-    with open(os.fsencode(folder) + b"/grounding/\xfe-grounding.md", "wb") as fh:
-        fh.write(b"an input\n")
-    head = _commit(specs)
-    os.remove(os.fsencode(folder) + b"/grounding/\xfe-grounding.md")
+    head = _commit_named(specs, rel + b"/grounding/\xfe-grounding.md", b"an input\n")
     _refused(lambda: record(specs, folder, None, [], ref=head), "not UTF-8")
     _refused(lambda: land(specs, folder, None, [], head, os.path.join(tmp, "x")), "not UTF-8")
 

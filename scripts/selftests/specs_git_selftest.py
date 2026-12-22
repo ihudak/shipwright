@@ -11,6 +11,7 @@ if "_run_selftest" not in globals():
                      "python3 plugins/workflows-core/scripts/specs-git.py --selftest)")
 
 import contextlib
+import errno
 import tempfile
 
 SPECS_REPO_GIT = os.path.join(HERE, "..", "references", "specs-repo-git.md")
@@ -23497,7 +23498,17 @@ exec '%s' "$@"
                  and back.stdout == os.fsencode(os.path.join(r.path, name)) + b"\0",
                  repr((raw, words, back and back.stdout))))
 
-        case("hact_hostile_bytes", hostile_bytes)
+        # both halves need the name in a work tree, which a file system refusing a name that is not UTF-8, as macOS's
+        # does, cannot hold: skipped there, on that refusal alone and never by the system's name
+        try:
+            probe = os.path.join(os.fsencode(tmp), b"ha-odd-name-\xe9")
+            os.mkdir(probe)
+            os.rmdir(probe)
+            case("hact_hostile_bytes", hostile_bytes)
+        except OSError as e:
+            if e.errno != errno.EILSEQ:
+                raise
+            print("specs-git selftest: hact_hostile_bytes skipped: this file system refuses a name that is not UTF-8")
 
         # hact_paste_quoting_<form>: every row that can carry B78's clause -- after a cut git refused at origin/main
         # over an untracked copy of main's bytes -- names the copy's rm as one word, and every one that names the push
