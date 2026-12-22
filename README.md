@@ -9,7 +9,7 @@ Open-source Claude Code plugin marketplace, **Shipwright**: plugins that take wo
 | Plugin | Description |
 |--------|-------------|
 | [dev-workflows](plugins/dev-workflows/) | Seven slash commands: design → implementation → `/conformance`, readiness, upgrade, bug and vuln fixing, with Opus review gates. Needs `workflows-core`. [Docs](plugins/dev-workflows/docs/README.md) |
-| [product-workflows](plugins/product-workflows/) | Eighteen commands: idea → PRD → ARD → spec, BRD-to-PRD route, effort proposals, decision harvest, promotion and upkeep. Needs `workflows-core`, `prose-style`. [Docs](plugins/product-workflows/docs/README.md) |
+| [product-workflows](plugins/product-workflows/) | Eighteen commands: idea → PRD → ARD → spec, BRD-to-PRD route, effort proposals, architecture decisions. Needs `workflows-core`, `prose-style`. [Docs](plugins/product-workflows/docs/README.md) |
 | [guideline-reviewers](plugins/guideline-reviewers/) | Two standalone review commands: OpenAPI specs against bundled REST/IAM guidance, and code or UI against bundled design-system and a11y standards. [Docs](plugins/guideline-reviewers/docs/README.md) |
 | [workflows-core](plugins/workflows-core/) | Shared foundation for the workflow plugin family — addressing, git handoff, model routing, emission — plus seven utility commands. [Docs](plugins/workflows-core/docs/README.md) |
 | [docs-workflows](plugins/docs-workflows/) | Ten commands: scaffold, brand, serve and audit a docs portal; capture, write, verify pages; profile; release notes. Needs `workflows-core`, `prose-style`. [Docs](plugins/docs-workflows/docs/README.md) |
