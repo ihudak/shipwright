@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.4] — 2026-12-22
+
+A self-test alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`backlog-lines.py`'s self-test passes on macOS.** One case made a worktree in a folder whose name is not UTF-8, which macOS refuses. There it now skips that folder alone, with a line saying so, and still checks the case's other two names.
+
+## [1.56.3] — 2026-12-22
+
+### Changed
+
+- **Opus 5.6 and Sonnet 5.6 are named first** wherever a command, agent or page names the routing chains, with each 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices). The model-routing page says that an agent of your session's own family runs on your session's version, so Opus 5.6 agents need a session on Opus 5.6.
+
+### Fixed
+
+- **`doc-writer`, `docs-scaffold-reviewer` and `docs-style-checker` can search a working tree.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too. `doc-writer`'s limit on Bash admits it.
+
 ## [1.56.2] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `product-workflows` 3.99.14, `dev-workflows` 4.73.6): `/release-notes` on a PRD branch that `/update-prd` or a `/create-prd` re-run handed off under rule 4's `-<n>` suffix is taken by its Phase 0 branch check as a branch it builds on, `/release-notes`' own handoff runs in the script, and a draft it offers no handoff for is reported by `phase-handoff`'s *Not offered* row. **What changes for you.**

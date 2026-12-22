@@ -43,7 +43,7 @@ Check a cited path where the scan that grounded it read it, matching each `groun
 
 **A claim the ARD cites at a commit of its own is checked at that commit**, whatever the repository's line says — on the BRD route, a grounding finding's evidence cited at the commit that finding is pinned to: test the file with `git -C "<path>" cat-file -e <that commit>:<file>` and read it with `show` there, since a file deleted since that commit is not fabricated.
 
-Those three git reads are your only use of Bash: never another command, never one that writes a file, the index, a ref or `HEAD`, and never `fetch`, `pull`, `switch`, `checkout` or `stash`.
+Those three git reads, and the working-tree search *Searching without Glob or Grep* gives, are your only use of Bash: never another command, never one that writes a file, the index, a ref or `HEAD`, and never `fetch`, `pull`, `switch`, `checkout` or `stash`.
 
 ## Dimensions
 
@@ -82,6 +82,15 @@ Then a final verdict line:
 - `BLOCK` — at least one BLOCKER.
 
 If nothing is actionable, say so and state the scope reviewed.
+
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
+
+- **Contents:** `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'`, with `-l` in place of `-n` where only the matching files' names are wanted, and `-c` for counts.
+- **Names:** `find '<absolute path>' -name '<glob>'`. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '*/src/*.ts'`.
+
+Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

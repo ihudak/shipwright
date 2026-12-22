@@ -33,8 +33,8 @@ Where no Opus model is reachable at all, every Opus step falls to the Sonnet flo
 
 ## The fallback chains
 
-- **Opus steps** take the first model available of `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` and `claude-opus-4-6`, then fall back through `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6` and `claude-sonnet-4-5`, the report saying that no Opus was available.
-- **Sonnet steps** take the first of `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6` and `claude-sonnet-4-5`; with no Sonnet available, the session model, announced.
+- **Opus steps** take the first model available of `claude-opus-5-6`, `claude-opus-5-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-opus-4-7` and `claude-opus-4-6`, then fall back through `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6` and `claude-sonnet-4-5`, the report saying that no Opus was available. In Claude Code an agent of your session's own family runs on your session's version, so a session on Opus 5.5 keeps its Opus agents on Opus 5.5: start the session on Opus 5.6 to run them on it.
+- **Sonnet steps** take the first of `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-sonnet-4-6` and `claude-sonnet-4-5`; with no Sonnet available, the session model, announced.
 
 Where the agent tool selects models by family name only, as Claude Code's does today, a chain lands on the first row of an available family and the harness picks that family's version.
 

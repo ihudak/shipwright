@@ -971,19 +971,22 @@ def _selftest_body(tmp):
     # `unpriced-model` note. These pin the shipped file.
     _shipped = load_prices(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                         "..", "references", "cost-prices.yaml"))
-    for _mid, _want in (("claude-opus-5-5", 4.2), ("claude-opus-5", 5.5),
+    for _mid, _want in (("claude-opus-5-6", 4.2), ("claude-opus-5-5", 4.2),
+                        ("claude-opus-5", 5.5),
                         ("claude-fable-5-2", 8.2), ("claude-fable-5-1", 10.25),
                         ("claude-fable-5", 11.0),
-                        ("claude-sonnet-5-5", 2.1), ("claude-sonnet-5", 2.2)):
+                        ("claude-sonnet-5-6", 2.1), ("claude-sonnet-5-5", 2.1),
+                        ("claude-sonnet-5", 2.2)):
         _got = price_model(_mid, _tk, _shipped)
         check(_got[1] is None and _got[0] is not None and abs(_got[0] - _want) < 1e-9,
               "shipped cost-prices.yaml keys %s at its own rates (1M in + 1M cache read = $%s)"
               % (_mid, _want))
-    # The Sonnet pair differs only in its cache-read rate (5.5 reads at 0.05x, 5 at 0.1x),
-    # which the price checks above now police; the key is also asserted present by name,
-    # since a test that prices 1M input alone could not tell the two apart.
-    check("claude-sonnet-5-5" in _shipped.get("models", {}),
-          "shipped cost-prices.yaml keys claude-sonnet-5-5 explicitly, not by prefix")
+    # Sonnet 5.6 and 5.5 differ from Sonnet 5 only in the cache-read rate (0.05x against
+    # 0.1x), which the price checks above now police; each key is also asserted present by
+    # name, since a test that prices 1M input alone could not tell them from Sonnet 5.
+    for _mid in ("claude-opus-5-6", "claude-sonnet-5-6", "claude-sonnet-5-5"):
+        check(_mid in _shipped.get("models", {}),
+              "shipped cost-prices.yaml keys %s explicitly, not by prefix" % _mid)
 
     # Fast mode and data residency change the RATE, not the token count, so they
     # are priced per (speed, geo) variant. The transcript records both on every
@@ -1045,7 +1048,8 @@ def _selftest_body(tmp):
     check("modifiers" not in _pb2[0],
           "a standard row carries no modifiers field")
     # ...and the SHIPPED table carries the blocks the engine needs.
-    for _mid, _want in (("claude-opus-5-5", 8.4), ("claude-opus-5", 11.0),
+    for _mid, _want in (("claude-opus-5-6", 8.4), ("claude-opus-5-5", 8.4),
+                        ("claude-opus-5", 11.0),
                         ("claude-opus-4-8", 11.0), ("claude-fable-5-2", 16.4),
                         ("claude-mythos-5-2", 16.4)):
         check(_cost(_mid, _shipped, _use("fast"))[0] == (_want, None),
@@ -1086,8 +1090,8 @@ def _selftest_body(tmp):
     check(_cost(_hk, {"models": {_hk: {"input": 1, "long_context": {"input": 5}}}},
                 _use(inp=200_000, cr=0))[0] == (None, "unpriced-long-context"),
           "a long_context block with no `above` is unpriced, never guessed")
-    for _mid in ("claude-opus-4-7", "claude-sonnet-5-5", "claude-fable-5-1",
-                 "claude-mythos-5-1"):
+    for _mid in ("claude-opus-4-7", "claude-sonnet-5-6", "claude-sonnet-5-5",
+                 "claude-fable-5-1", "claude-mythos-5-1"):
         check(_cost(_mid, _shipped, _use("fast"))[0] == (None, "unpriced-speed:fast"),
               "shipped cost-prices.yaml gives %s no fast block (fast mode does not exist there)"
               % _mid)
@@ -1097,14 +1101,19 @@ def _selftest_body(tmp):
         check(price_model(_mid, _tk, _shipped) == (11.0, None),
               "%s prices at its 5 key, not the 5.2 key that is a raw prefix of it" % _mid)
     for _mid, _want in (("claude-fable-5-2-20261101", 8.2), ("claude-opus-5-5[1m]", 4.2),
+                        ("claude-opus-5-6[1m]", 4.2), ("claude-opus-5-6-20261221", 4.2),
+                        ("claude-sonnet-5-6-20261221", 2.1),
                         ("claude-sonnet-5-20250930", 2.2)):
         check(price_model(_mid, _tk, _shipped) == (_want, None),
               "%s still prices at its own base key ($%s)" % (_mid, _want))
-    # Every rate class of the 5.2 keys, standard and fast, at a DISTINCT count per class
+    # Every rate class of the 5.2 and 5.6 keys, standard and fast, at a DISTINCT count per class
     # (1M input, 2M output, 3M cache read, 4M 5m write, 5M 1h write), so two transposed
     # rates change the total too, not only a changed one.
-    for _mid in ("claude-fable-5-2", "claude-mythos-5-2"):
-        for _speed, _want in ((None, 208.6), ("fast", 417.2)):
+    for _mid, _rows in (("claude-fable-5-2", ((None, 208.6), ("fast", 417.2))),
+                        ("claude-mythos-5-2", ((None, 208.6), ("fast", 417.2))),
+                        ("claude-opus-5-6", ((None, 104.6), ("fast", 209.2))),
+                        ("claude-sonnet-5-6", ((None, 52.3),))):
+        for _speed, _want in _rows:
             _u = {"input_tokens": 1_000_000, "output_tokens": 2_000_000,
                   "cache_read_input_tokens": 3_000_000,
                   "cache_creation_input_tokens": 9_000_000,

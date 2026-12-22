@@ -91,7 +91,7 @@ the output you parse.
 
    `prose-style` is a declared dependency of `docs-workflows`, so its `prose-style-checker` agent is always available — an unsatisfied dependency disables the plugin rather than letting a run reach this step without it. Invoke it:
    - `subagent_type: "prose-style:prose-style-checker"`
-   - `model: <the caller's enforced_model when its prompt carries one (workflows-core:model-routing/classification §10), else the Sonnet detection chain — claude-sonnet-5-5, fallback claude-sonnet-5 / 4-6 / 4-5 — either one in classification §5's dispatch form: the id itself where the `model` parameter accepts ids, its family name (`sonnet`, `opus`, …) where it enumerates only family names>` — a style check is mechanical, so the tier is pinned here rather than inherited, unless the caller's own run enforces a model
+   - `model: <the caller's enforced_model when its prompt carries one (workflows-core:model-routing/classification §10), else the Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5 — either one in classification §5's dispatch form: the id itself where the `model` parameter accepts ids, its family name (`sonnet`, `opus`, …) where it enumerates only family names>` — a style check is mechanical, so the tier is pinned here rather than inherited, unless the caller's own run enforces a model
    - Input: `files: <the same files list>`, `doc_type: <"product-docs" for docs repos, "general" otherwise>`.
 
    Map the return into this agent's schema:
@@ -182,6 +182,15 @@ complementary_error:   <only when the complementary pass failed independently; d
 - `prose-style` is a **declared dependency** of `docs-workflows`, so `prose-style-checker` is always available. NEVER branch on whether it is installed, and NEVER return a status meaning "no checker was available" — an unsatisfied dependency disables the plugin outright rather than producing a degraded run here.
 - NEVER dispatch any subagent other than `prose-style:prose-style-checker`. That one dispatch is your entire `Task` authority. **Never dispatch a reviewer of your own.** Review is the caller's to schedule, not yours. Your caller deliberately runs no reviewer on some paths — `/document` direct mode is lightweight by design and has no `doc-reviewer` gate at all — so a reviewer you spawn silently overrides the caller's own gate policy. Its verdict has no standing either: the caller never sees it, and you cannot act on it without exceeding your brief.
 - Copy every `Untrusted-content notice:` line `prose-style:prose-style-checker` adds after its output to the end of your own reply, with your own, unchanged.
+
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
+
+- **Contents:** `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'`, with `-l` in place of `-n` where only the matching files' names are wanted, and `-c` for counts.
+- **Names:** `find '<absolute path>' -name '<glob>'`. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '*/src/*.ts'`.
+
+Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

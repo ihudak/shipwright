@@ -2479,12 +2479,16 @@ def place_selftest(check):
         put(os.path.join(fold, "brd", "source", "notes.md"), b"lower")
         put(os.path.join(fold, "brd", "source", "caf\u00e9.md".encode().decode()), b"nfc")
         put(os.path.join(fold, "brd", "source", "cafe\u0301.md".encode().decode()), b"nfd")
-        code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", fold, "--brd-dir", fold, "--dry-run"])
-        names = sorted(c["name"] for c in (got or {}).get("copied", []))
-        check("place: names equal under case folding or Unicode normalisation take rule 1's -2 (%r)" % (names,),
-              code == 0 and len(names) == 4
-              and len({unicodedata.normalize("NFC", n).casefold() for n in names}) == 4
-              and "K-1-Notes.md" in names and "K-1-notes-2.md" in names)
+        held = len(os.listdir(os.path.join(fold, "brd", "source")))
+        if held == 4:
+            code, got, err = call(["place", "-", "--key", "K-1", "--source-dir", fold, "--brd-dir", fold, "--dry-run"])
+            names = sorted(c["name"] for c in (got or {}).get("copied", []))
+            check("place: names equal under case folding or Unicode normalisation take rule 1's -2 (%r)" % (names,),
+                  code == 0 and len(names) == 4
+                  and len({unicodedata.normalize("NFC", n).casefold() for n in names}) == 4
+                  and "K-1-Notes.md" in names and "K-1-notes-2.md" in names)
+        else:  # as macOS's does: two such names are one file here, so no source folder can hold the case's pair
+            print("      (this file system folds case or Unicode forms, holding %d of the 4 names; case skipped)" % held)
         # duplicates in the plan, and a prereq_aux naming no --prereq
         with open(plan, "w", encoding="utf-8") as fh:
             json.dump({"frames": ["design/login/01.png", "design/login/01.png"]}, fh)

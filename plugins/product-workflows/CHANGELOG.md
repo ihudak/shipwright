@@ -24,6 +24,25 @@ GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowe
 
 Released with `workflows-core` 1.116.2, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [3.99.16] — 2026-12-22
+
+macOS: one fix, and self-tests that pass there. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`/harvest-decisions` reads an ARD whose file name is stored with a decomposed accent on macOS** (`scripts/architecture-harvest.py`). A repository can hold `ü` as `u` and a combining mark, and git on macOS rewrites such a name when it is handed back, so the harvest stopped with `path … does not exist`. The script now turns that rewriting off for its own reads, which all read commits and never the work tree. Linux was never affected.
+- **The self-tests of `architecture-harvest.py`, `bundle-scan.py` and `proposal-record.py` pass on macOS.** Each built a fixture macOS cannot hold: two names that differ only in case or Unicode form, or a name that is not UTF-8. Two now put the name into git alone, so the check runs on macOS too; `bundle-scan.py`'s case needs both files on disk, so it is skipped with a line saying so where the file system folds them.
+
+## [3.99.15] — 2026-12-22
+
+### Changed
+
+- **Opus 5.6 and Sonnet 5.6 are named first** wherever a command or page names the routing chains, with each 5.5 as the first fallback (`workflows-core` 1.117.0, which holds the chains and the prices). The model-routing page says that an agent of your session's own family runs on your session's version, so Opus 5.6 agents need a session on Opus 5.6.
+
+### Fixed
+
+- **`ard-reviewer`, `code-grounder` and `grounding-verifier` can search a working tree.** Each now searches with `find` and `grep` through Bash. Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows, so on macOS, Linux and WSL each listed tools it never received. The new section, *Searching without Glob or Grep*, allows search alone: single-quoted absolute paths and patterns, and never an option that runs a command or writes or deletes a file. The limits on where an agent may look bind these searches too. `ard-reviewer`'s limit on Bash admits it, and `grounding-verifier`'s blindness rule is unchanged.
+
 ## [3.99.14] — 2026-12-22
 
 GIT-G1 Part 3's batch 2b, "the scripted handoff", its share in this plugin (`workflows-core` 1.116.0, `dev-workflows` 4.73.6, `docs-workflows` 1.56.2): `/brd-reconcile` reads the right package's self-review after its handoff, `/brd-package` asks for its handoff's consent where it asked for the bundle and acts on it where the bundle exists, and the release-note offers stop warning about a limit `workflows-core` has fixed. **What changes for you.**

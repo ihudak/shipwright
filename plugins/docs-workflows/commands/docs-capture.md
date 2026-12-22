@@ -104,7 +104,7 @@ model_routing:
   enforced_model: <run_flags.enforced_model, or omit>   # §10: when set, every dispatched-step *_model below equals it and routing: bypassed
   implementation_model: <the §2 Opus chain — skeleton-planner, which derives from the code the order of a process a person is asked to perform, walkthrough-composer, whose composition is what the walkthrough holds, and, in the notes form, capture-reader, whose draft becomes the account once you approve it, each a planner §9.2's synthesis row runs at Opus>
   review_model: none — no reviewer agent runs: the steps question, where the person who performed the process reads every step before it is written, is the gate on the walkthrough
-  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-5, fallback claude-sonnet-5/4-6/4-5>   # code-scanner, impl-maintenance
+  detection_model: <§2.1 Sonnet chain: claude-sonnet-5-6, fallback claude-sonnet-5-5/5/4-6/4-5>   # code-scanner, impl-maintenance
   defect_model: <§2.1 Sonnet chain — only under --skip-feedback; under §10, run_flags.enforced_model>
   opus_available: true | false
   notes: <"two Opus dispatches for the unit — skeleton-planner, where a clone is read, and walkthrough-composer, in interactive mode only where a step is answered differs, so one where none is — and, in the notes form, a third, capture-reader's: one per slice of at most 50 images it reads — none where it reads none — and as many again for each check run again, at most two", then any §2 degradation>
@@ -2100,7 +2100,7 @@ Terminal phase — runs AFTER the Phase 11 report; NEVER interrupts an earlier p
 
 **Under `run_flags.skip_feedback`** (`workflows-core:run-flags` §4), dispatch `workflows-core:defect-reporter` instead of `impl-maintenance` in step 1, with the same handoff plus `Plugin root: ${CLAUDE_PLUGIN_ROOT}` (literal — it expands in command bodies to this command's own plugin location), and `model: <§2.1 Sonnet chain, or run_flags.enforced_model>`; if it returns at least one defect, persist them with `emit-bugs` (`Skill(skill: "workflows-core:reference", args: "feedback-emission emit-bugs")`) in place of `emit-auto`, otherwise load nothing. Surface `Session feedback: bugs-only (--skip-feedback) — N defect(s) persisted` or `— no defects` in place of step 3's persisted-path line. Capture-at-block (`emit-block`) is unaffected by the flag.
 
-1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model: `<Sonnet detection chain — claude-sonnet-5-5, fallback claude-sonnet-5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`):
+1. **Invoke `impl-maintenance`** (subagent_type: "workflows-core:impl-maintenance", model: `<Sonnet detection chain — claude-sonnet-5-6, fallback claude-sonnet-5-5 / 5 / 4-6 / 4-5; under §10, run_flags.enforced_model>`):
    > "Analyse this session and return a Lessons Learned report.
    >
    > Session handoff:

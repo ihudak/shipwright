@@ -77,7 +77,7 @@ Author heading anchors and the internal-link forms that reference them per `${CL
 ## Output
 
 Write/modify files only — **never commit** (still true — this agent runs no git
-at all). `Bash` is granted solely to copy a user-provided screenshot (step 5 above) from its
+at all). Beside the search *Searching without Glob or Grep* gives, `Bash` is granted solely to copy a user-provided screenshot (step 5 above) from its
 absolute `src` to the absolute path the checklist records for it — its `dest` where the target's
 `image_policy` is `local`, its `staging` path where it is `cdn_upload_required` and
 `cdn_handoff_decision` is `defer` — and an `in-place` replacement's `source` over the `dest` its
@@ -312,6 +312,15 @@ Both bullets — the `existing_image_decisions` pair (never touch a declined or 
 
 - NEVER swap an `existing_image_decisions` occurrence that is `decision: declined` or not listed — touch only the exact `occurrence` index of an `accepted` entry, counted in document order across **all** image references in `target` (never filtered by `old_url`, never scoped to `section`); a same-URL occurrence at a different index illustrates content the change does not affect.
 - NEVER swap an `existing_image_decisions` occurrence without first checking that the reference at that index still equals `old_url` — a mismatch means the position went stale between Phase 5.6 and Phase 6.3; skip and record it, never guess at the intended position.
+
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead:
+
+- **Contents:** `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'`, with `-l` in place of `-n` where only the matching files' names are wanted, and `-c` for counts.
+- **Names:** `find '<absolute path>' -name '<glob>'`. `-name` reads the last part of a path alone, so a glob holding a `/` finds nothing there and takes `-path`, which reads the whole path and whose `*` crosses a `/`: `**/autoupdate/**` is `-path '*/autoupdate/*'`, and `src/**/*.ts` is `-path '*/src/*.ts'`.
+
+Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never an option that runs a command or writes or deletes a file, such as `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprint0`, `-fprintf` or `-fls`, and never a redirect to a file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content

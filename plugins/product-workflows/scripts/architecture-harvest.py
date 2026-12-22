@@ -75,7 +75,9 @@ def problem(kind, path, line, detail):
 
 
 def git(root, *args):
-    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", *args],
+    # core.precomposeunicode=false: git on macOS otherwise composes each argument, so a path a tree holds decomposed,
+    # handed back as `ls-tree` printed it, names nothing. No call here reads the work tree, where the setting matters.
+    r = subprocess.run(["git", "-C", root, "-c", "core.quotePath=false", "-c", "core.precomposeunicode=false", *args],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if r.returncode != 0:
         raise Abort("git %s: %s" % (" ".join(args), r.stderr.decode("utf-8", "replace").strip()))
@@ -1023,7 +1025,10 @@ def selftest():
         def stage(rel, body):  # into the index alone: a name some file systems cannot hold beside another
             blob = subprocess.run(["git", "-C", tmp, "hash-object", "-w", "--stdin"], input=body.encode("utf-8"),
                                   stdout=subprocess.PIPE, check=True).stdout.decode("ascii").strip()
-            git(tmp, "update-index", "--add", "--cacheinfo", "100644,%s,%s" % (blob, rel))
+            # the name as given: git on macOS otherwise composes an argument, folding the NFC and NFD pair into one.
+            # The harvest under test runs with the repository's own setting, which is what a Mac's clone has.
+            git(tmp, "-c", "core.precomposeunicode=false", "update-index", "--add", "--cacheinfo",
+                "100644,%s,%s" % (blob, rel))
 
         stage(pay + "ard-Pay.md", ard("Pay A", [ad(1, "A")], "key: ACME-90-02\nkind: ard\n"))
         stage(pay + "ard-pay.md", ard("Pay B", [ad(1, "B")], "key: ACME-90-02\nkind: ard\n"))
@@ -1042,6 +1047,18 @@ def selftest():
         check(conflicts == sorted([pay + "ard-Pay.md", pay + "ard-pay.md", zz + "ard-zahlungsausl\u00f6sung.md",
                                    zz + "ard-zahlungsauslo\u0308sung.md"]),
               "prd: two area keys equal once case-folded and NFC-normalised are a key conflict: %s" % conflicts)
+        # A name stored decomposed, alone in its folder, is read as git lists it. With a Mac clone's own setting, git
+        # composes the argument naming it and answers that the path does not exist, which stopped the whole harvest.
+        git(tmp, "config", "core.precomposeunicode", "true")
+        lone = shop + "EPIC-ACME-90-04-return/ard-ru\u0308ck.md"
+        stage(lone, ard("Return", [ad(1, "R")], "key: ACME-90-04\nkind: ard\n"))
+        git(tmp, "commit", "-q", "-m", "a decomposed name alone")
+        try:
+            made = [k for k in harvest(tmp, "HEAD", "prd", write=False)["create"] if k.startswith("ACME-90-04-")]
+        except Abort as e:
+            made = str(e)
+        check(isinstance(made, list) and [unicodedata.normalize("NFC", k) for k in made] == ["ACME-90-04-r\u00fcck-AD1"],
+              "prd: an ARD whose name is stored decomposed is read and harvested: %s" % made)
         refused = {x["file"] for x in pa["problems"] if x["kind"] == "unparseable"}
         check({pay + "ard-.md", pay + "ard-a b.md", pay + "ard-a..b.md"} <= refused,
               "prd: an ard- file naming no area, or named outside the class, is reported, never harvested: %s"
