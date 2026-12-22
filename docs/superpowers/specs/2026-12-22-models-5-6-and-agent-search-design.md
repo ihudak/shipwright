@@ -4,12 +4,13 @@ Date: 2026-12-22. Status: awaiting the maintainer's approval.
 
 ## Intent
 
-The maintainer asked for three things: route to Opus 5.6 and Sonnet 5.6 ahead of the 5.5s, price both in the cost reports and name them wherever else the current models are named, and check every subagent's tools. The purpose, as read by the author: runs use the newest models, cost figures are right, and no agent is quietly handicapped.
+The maintainer asked for three things: route to Opus 5.6 and Sonnet 5.6 ahead of the 5.5s, price both in the cost reports and name them wherever else the current models are named, and check every subagent's tools. A follow-up added: fix the cost figures of any model whose pricing changed. The purpose, as read by the author: runs use the newest models, cost figures are right, and no agent is quietly handicapped.
 
 ## Facts this rests on
 
 - **Models** (platform.claude.com, read 2026-12-22). `claude-opus-5-6`: $4 input, $20 output, $0.20 cache read, $5 and $8 cache writes (5m, 1h); fast mode $8 / $40. `claude-sonnet-5-6`: $2, $10, $0.10, $2.50 and $4; no fast mode. No new Haiku: Haiku 5.5 is current.
 - **Both ids are mispriced today.** `cost-prices.yaml` has no key for either, so the prefix fallback prices Opus 5.6 as Opus 5 ($5 / $25, cache read $0.50) and Sonnet 5.6 as Sonnet 5 (cache read $0.20), with no warning.
+- **No other price is wrong.** All 19 models in the table were compared with the pricing page on 2026-12-22: input, output, cache read and both cache writes match for each, as do Haiku 5.5's long-prompt rates and the US-only multiplier. Fast-mode rates match for every model the page lists. The page no longer lists fast mode for Opus 4.8; the table's $10 / $50 stays, because a transcript from when it was offered still prices from it.
 - **Claude Code picks the version.** Its Agent tool takes a family name only. `opus` and `sonnet` mean 5.6 from Claude Code 2.1.354, except that an agent of the session's own family runs on the session's version: a session on Opus 5.5 keeps its Opus agents on 5.5.
 - **An agent that lists `Bash` gets no `Glob` or `Grep`** on macOS, Linux and WSL. The Claude Code tools reference says so, and a live probe on 2.1.355 confirmed it: `Read, Glob, Grep, Bash` arrived as `Read, Bash`, and `Read, Glob, Grep` arrived whole. 25 of the 62 agents list both. `design-reviewer`, `ard-reviewer` and `doc-writer` also limit Bash to other uses, so their text leaves them no way to search a working tree.
 - **The other names checked are good.** In the same probe `Task` arrived as `Agent`, and `Skill`, `WebFetch` and `WebSearch` arrived as listed.
@@ -24,7 +25,7 @@ Say in §2 and on the three model-routing docs pages that an agent of the sessio
 
 ### 2. Cost reports
 
-Add both keys to `cost-prices.yaml` with the rates above, Opus 5.6 with a `fast:` block, and update its comments and the pages that list rates. Extend `session-cost.py --selftest`, test first: each id prices at its own key, a dated id does too, and Opus 5.6 prices in fast mode while Sonnet 5.6 reports `unpriced-speed:fast`.
+Add both keys to `cost-prices.yaml` with the rates above, Opus 5.6 with a `fast:` block, and update its comments, with the date of the full re-check, and the pages that list rates. The comments say Opus 4.8's fast mode is kept for older transcripts. No existing rate changes. Extend `session-cost.py --selftest`, test first: each id prices at its own key, a dated id does too, and Opus 5.6 prices in fast mode while Sonnet 5.6 reports `unpriced-speed:fast`.
 
 ### 3. Enforced model
 
