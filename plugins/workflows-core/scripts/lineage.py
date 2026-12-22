@@ -493,7 +493,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     counts as accepted where output, or any document in accepted_from, records it accepted — read
     from disk, or at ref where it is not on disk. A ref that does not resolve is an error. walked lists
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
-    the ref holds that upstream."""
+    the ref holds that upstream. Each stale link carries `touches` and `unsure` (_judge). recommend is "stop" where any
+    link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
+    and None with nothing stale. highest is the topmost document among the links that decided it, or among them all where
+    it is "proceed"."""
     if _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")[0] != 0:
         raise LineageError(f"no {ref} in {specs} to read the documents at")
     accepted = []
@@ -507,15 +510,14 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         if text is not None:
             accepted += _accepted_of_text(rel, text)
     acc = {(a["path"], a["blob"]) for a in accepted}
-    res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None}
-    best = {"stale": None, "missing": None}  # each (depth, document)
+    res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None,
+           "recommend": None}
+    best = None  # (depth, document) of the topmost missing record
+    at = []  # the depth of each stale link, beside res["stale"]
     seen = set()
 
-    def note_highest(depth, downstream, which="stale"):
-        if best[which] is None or depth > best[which][0]:
-            best[which] = (depth, downstream)
-
     def walk(doc, depth):
+        nonlocal best
         if doc in seen:
             return
         seen.add(doc)
@@ -532,7 +534,8 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 res["accepted"].append({"missing": doc, "blob": blob})
             else:
                 res["missing"].append({"doc": doc, "blob": blob})
-                note_highest(depth, doc, "missing")
+                if best is None or depth > best[0]:
+                    best = (depth, doc)
             return
         for n, e in enumerate(found["upstreams"], 1):
             up = e["path"]
@@ -540,7 +543,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 res["stale"].append({"downstream": doc, "upstream": None, "entry": n, "unchecked": "path",
                                      "recorded": {"blob": e.get("blob"), "version": e.get("version")}, "current": None,
                                      "added": [], "changed": [], "withdrawn": [], "unavailable": True})
-                note_highest(depth, doc)
+                at.append(depth)
                 continue
             cur = _blob_at(specs, ref, up)
             if cur is None:
@@ -553,17 +556,22 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                         res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
                     else:
                         res["stale"].append(link)
-                        note_highest(depth, doc)
+                        at.append(depth)
             walk(up, depth + 1)
 
     for d in docs:
         walk(d, 0)
     res["walked"] = sorted(seen)
-    if best["stale"] is not None:
-        d = best["stale"][1]
+    _judge(specs, ref, res)
+    if res["stale"]:
+        matter = [i for i, s in enumerate(res["stale"]) if s["touches"] != []]
+        res["recommend"] = "stop" if matter else "neither" if any(s["unsure"] for s in res["stale"]) else "proceed"
+        matter = matter or [i for i, s in enumerate(res["stale"]) if s["unsure"]]
+        top = max(matter or range(len(at)), key=lambda i: at[i])  # the first of the topmost
+        d = res["stale"][top]["downstream"]
         res["highest"] = {"downstream": d, "reviser": kinds()[kind_of(d)]["reviser"]}
-    if best["missing"] is not None:
-        d = best["missing"][1]
+    if best is not None:
+        d = best[1]
         res["top_missing"] = {"doc": d, "reviser": kinds()[kind_of(d)]["reviser"]}
     return res
 
@@ -597,6 +605,92 @@ def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
         return None
     link.update(diff)
     return link
+
+
+_CITED = re.compile(r"\[[A-Z]+#?\d+(?:/[A-Z]+\d+)*\](?:/\[[A-Z]+\d+(?:/[A-Z]+\d+)*\])*")
+_CITED_RANGE = re.compile(r"\]\s*(?:[-–—…]|\.{2,3}|to\b|through\b|thru\b)\s*\[(?=[A-Z]+#?\d)")
+_HASH_ID = re.compile(r"\b[A-Z]+#\d+")
+
+
+def _id_path(cited):
+    """An id path as a tuple -- '[U01/AC01]' and '[U01]/[AC01]' alike ('U1', 'AC1'), '[AC#4]' ('AC#4',) -- a zero before
+    its number dropped."""
+    return tuple(re.sub(r"0+(?=\d)", "", part, count=1) if "#" not in part else part
+                 for part in re.findall(r"[A-Z]+#?\d+", cited))
+
+
+def epic_cites(text):
+    """The ids an epic.md cites, each as _id_path gives it, outside its Out of scope and its [[links]]; None where they
+    cannot be told: no `## Covers`, a line of it naming no id, a range of ids, a criterion or test case with no story
+    before it, or an id written outside brackets of its own."""
+    kept, covers, section, skip = [], [], None, None
+    for line in _strip_frontmatter(text).split("\n"):
+        h = HEADING.match(line)
+        if h:
+            depth, name = len(h.group(1)), line[len(h.group(1)):].strip()
+            if skip is not None and depth <= skip:
+                skip = None
+            if name == "Out of scope":
+                skip = depth
+            if depth <= 2:
+                section = name
+            continue
+        if skip is not None or not line.strip():
+            continue
+        line = re.sub(r"\[\[[^\]]*\]\]", "", line)
+        kept.append(line)
+        if section == "Covers":
+            covers.append(line)
+    if not covers or not all(_CITED.search(line) for line in covers):
+        return None
+    ids = set()
+    for line in kept:
+        if _CITED_RANGE.search(line):
+            return None
+        ids.update(_id_path(m) for m in _CITED.findall(line))
+        if _HASH_ID.search(_CITED.sub("", line)) or re.search(r"\bU\d+\b", _CITED.sub("", line)):
+            return None
+    if any("#" not in i[0] and not i[0].startswith("U") for i in ids):
+        return None
+    return ids
+
+
+def _judge(specs, ref, res):
+    """Give each stale link `touches` and `unsure` (document-lineage §6 step 3), read by the ids of the Epic it bears on:
+    its own downstream where that is an epic.md, else the one Epic the walk reached. touches: the moved items the Epic
+    cites, those beneath one it cites and those above one -- and, for a document of the Epic's own folder, the PRD and
+    ARD ids its own text cites too. unsure: what moved that ids cannot settle -- text outside every item, and, save in a
+    link into an epic.md, a decision not cited, since a decision binds a requirement that does not name it. Both are None
+    where no Epic's ids can be read against the link: no Epic or several, an Epic whose ids epic_cites cannot tell, a
+    copy not comparable, or an upstream whose kind row has no `epic_ids`."""
+    def text_of(path):
+        blob = _blob_at(specs, ref, path)
+        return (_cat_blob(specs, blob) if blob else None) or ""
+
+    epics = [d for d in res["walked"] if kind_of(d) == "epic"]
+    cites = {}
+    for link in res["stale"]:
+        link["touches"] = link["unsure"] = None
+        down = link["downstream"]
+        kind = kind_of(link["upstream"]) if link["upstream"] else None
+        how = kinds()[kind].get("epic_ids") if kind else None
+        epic = down if kind_of(down) == "epic" else epics[0] if len(epics) == 1 else None
+        if how is None or epic is None or link["unavailable"]:
+            continue
+        if epic not in cites:
+            cites[epic] = epic_cites(text_of(epic))
+        ids = cites[epic]
+        if ids is None:
+            continue
+        if down != epic and posixpath.dirname(down) == posixpath.dirname(epic):
+            ids = ids | {(m,) for m in _HASH_ID.findall(text_of(down))}
+        link["touches"], link["unsure"] = [], []
+        for key in sorted(link["added"] + link["changed"] + link["withdrawn"]):
+            path = _id_path(key) if key.startswith("[") else None
+            if path is not None and any(path[:len(c)] == c[:len(path)] for c in ids):
+                link["touches"].append(key)
+            elif path is None or (how == "binding" and down != epic):
+                link["unsure"].append(key)
 
 
 def _compare_plain(old, new):
@@ -1450,6 +1544,207 @@ def test_accepted_from_union():
         res2 = check(r.root, "main", [r.spec], accepted_from=[other])
         _check("other doc does not accept", len(res2["stale"]) == 1, json.dumps(res2))
     _with_repo(body)
+
+
+EPIC = """---
+kind: epic
+key: PRD-1-01
+---
+# Card payments
+
+## Scope
+
+### In scope
+- Paying by card ([AD#2]).
+
+### Out of scope
+- Invoices ([AC#4]), which are in [[PRD-1-02]].
+
+## Contract
+- Produces: [AD#1] — the payment call.
+
+## Covers
+- [US#1], [AC#1] (page side)
+- [U01/AC01] (API side), [U03]/[AC02]
+"""
+
+ARD = """---
+kind: ard
+key: PRD-1
+upstreams: []
+---
+# ARD
+
+## Stack
+
+Go.
+
+## Architecture decisions
+
+### [AD#1]: One gateway
+
+**Rule:** one gateway.
+
+### [AD#2]: Cards tokenised
+
+**Rule:** no card number is stored.
+
+### [AD#9]: Invoices by mail
+
+**Rule:** invoices are mailed.
+"""
+
+
+def _epic_chain(r, epic=EPIC):
+    """The PRD, its specification and its ARD, and an Epic stamped against all three: (epic.md, ard.md)."""
+    r.chain()
+    ard, folder = f"{r.dir}/ard.md", f"{r.dir}/EPIC-PRD-1-01-cards"
+    os.makedirs(os.path.join(r.root, folder))
+    r.write(ard, ARD)
+    r.commit()
+    r.write(f"{folder}/epic.md", epic)
+    stamp(r.root, "main", os.path.join(r.root, folder, "epic.md"),
+          capture(r.root, "main", [r.prd, r.spec, ard], []))
+    r.commit()
+    return f"{folder}/epic.md", ard
+
+
+def _edit(r, rel, old, new):
+    text = r.read(rel)
+    if text.count(old) != 1:
+        raise AssertionError(f"fixture: {old!r} stands {text.count(old)} times in {rel}")
+    r.write(rel, text.replace(old, new))
+    r.commit()
+
+
+def test_epic_cites():
+    """The ids an Epic cites, read off its text: Out of scope and [[links]] left out, a spec id in either form, and
+    None -- cannot be told -- wherever an id may stand in a form the reader does not know."""
+    got = epic_cites(EPIC)
+    _check("cites", got == {("AD#2",), ("AD#1",), ("US#1",), ("AC#1",), ("U1", "AC1"), ("U3", "AC2")}, str(got))
+    for why, old, new in (
+            ("a range", "[US#1], [AC#1] (page side)", "[US#1], [AC#1]–[AC#3]"),
+            ("a range in words", "[US#1], [AC#1] (page side)", "[AC#1] to [AC#3]"),
+            ("two ids in one bracket", "[US#1], [AC#1] (page side)", "[US#1, AC#1]"),
+            ("a bare id", "[US#1], [AC#1] (page side)", "US#1"),
+            ("a criterion with no story", "[U01/AC01] (API side), [U03]/[AC02]", "[U01/AC01], [AC02]"),
+            ("a Covers line naming no id", "[US#1], [AC#1] (page side)", "everything about cards"),
+            ("no Covers", "## Covers", "## Covered")):
+        _check(f"cites: {why} is unknown", epic_cites(EPIC.replace(old, new)) is None, str(epic_cites(EPIC.replace(old, new))))
+
+
+def test_epic_untouched_recommends_proceed():
+    """A stale Epic none of whose cited items moved is asked about with Proceed recommended; one that cites a moved
+    item, or whose ids cannot be read, with Stop; and one only text outside every item moved under, with neither
+    (document-lineage §6 step 3)."""
+    CARD = "shall record the payment."
+    cases = (  # (what moved, the file, old, new, touches, unsure, recommend)
+        ("a criterion it does not cite", "spec", "shall issue an invoice.", "shall issue two invoices.", [], [], "proceed"),
+        ("a criterion it cites", "spec", CARD, "shall log the payment.", ["[U01]/[AC01]"], [], "stop"),
+        ("a test case beneath one it cites", "spec", "Expected result: recorded.", "Expected result: logged.",
+         ["[U01]/[AC01]/[TC01]"], [], "stop"),
+        ("the story above one it cites", "spec", "I want to pay by card, so", "I want to use a card, so", ["[U01]"], [], "stop"),
+        ("a new criterion of a story it does not cite", "spec", "shall issue an invoice.\n",
+         "shall issue an invoice.\n\n#### [AC02]: Copy\n\nThe system shall keep a copy.\n", [], [], "proceed"),
+        ("an item it names only as out of scope", "prd", "within one minute", "within two minutes", [], [], "proceed"),
+        ("a decision it cites", "ard", "**Rule:** one gateway.", "**Rule:** two gateways.", ["[AD#1]"], [], "stop"),
+        ("a decision it does not cite", "ard", "invoices are mailed.", "invoices are sent.", [], [], "proceed"),
+        ("text outside every item", "ard", "Go.", "Rust.", [], ["§Stack"], "neither"),
+    )
+    for name, which, old, new, touches, unsure, recommend in cases:
+        def body(r):
+            epic, ard = _epic_chain(r)
+            up = {"spec": r.spec, "prd": r.prd, "ard": ard}[which]
+            _edit(r, up, old, new)
+            res = check(r.root, "main", [epic])
+            link = next(s for s in res["stale"] if s["downstream"] == epic)
+            _check(f"touches: {name}", link["upstream"] == up and link["touches"] == touches
+                   and link["unsure"] == unsure, json.dumps(link))
+            _check(f"recommend: {name}", res["recommend"] == recommend, json.dumps(res))
+        _with_repo(body)
+
+    def body(r):
+        epic, _ = _epic_chain(r, EPIC.replace("[US#1], [AC#1] (page side)", "[AC#1]–[AC#3]"))
+        _edit(r, r.spec, "shall issue an invoice.", "shall issue two invoices.")
+        res = check(r.root, "main", [epic])
+        _check("an Epic whose ids cannot be read stops", res["stale"][0]["touches"] is None and res["recommend"] == "stop",
+               json.dumps(res))
+    _with_repo(body)
+
+
+def test_links_above_an_epic_read_by_its_ids():
+    """A stale link above the one Epic a check reaches -- the PRD-level specification behind the PRD -- is read
+    by the same ids; with no Epic on the walk nothing can be told, and Stop stays recommended."""
+    def body(r):
+        epic, _ = _epic_chain(r)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        res = check(r.root, "main", [epic])
+        _check("both links are stale, neither touched",
+               sorted((s["downstream"], tuple(s["touches"])) for s in res["stale"]) == sorted([(epic, ()), (r.spec, ())]),
+               json.dumps(res))
+        _check("both links: proceed", res["recommend"] == "proceed", json.dumps(res))
+        res = check(r.root, "main", [r.design])
+        _check("no Epic: stop", res["stale"][0]["touches"] is None and res["recommend"] == "stop", json.dumps(res))
+        _check("nothing stale: no recommendation", check(r.root, "main", [r.prd])["recommend"] is None)
+    _with_repo(body)
+
+
+def test_highest_is_a_link_that_matters():
+    """Stop names the topmost document behind an item the Epic cites, not one above it that no cited item moved."""
+    def body(r):
+        epic, _ = _epic_chain(r)
+        _edit(r, r.prd, "within one minute", "within two minutes")   # the specification's link: not cited
+        _edit(r, r.spec, "shall record the payment.", "shall log the payment.")  # the Epic's: cited
+        res = check(r.root, "main", [epic])
+        _check("highest skips the untouched link", res["recommend"] == "stop" and res["highest"]["downstream"] == epic,
+               json.dumps(res))
+    _with_repo(body)
+
+
+def test_specification_behind_a_decision():
+    """The PRD-level specification behind the ARD, under an Epic: a decision binds a criterion whether the Epic cites it
+    or not, so an uncited one leaves the recommendation open and a cited one keeps Stop."""
+    for edit, touches, unsure, recommend in (
+            (("invoices are mailed.", "invoices are sent."), [], ["[AD#9]"], "neither"),
+            (("**Rule:** one gateway.", "**Rule:** two gateways."), ["[AD#1]"], [], "stop")):
+        def body(r):
+            epic, ard = _epic_chain(r)
+            stamp(r.root, "main", os.path.join(r.root, r.spec), capture(r.root, "main", [r.prd, ard], []))
+            r.commit()
+            stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd, r.spec], []))
+            r.commit()
+            _edit(r, ard, *edit)
+            res = check(r.root, "main", [epic])
+            link = res["stale"][0]
+            _check("a decision above the Epic", (link["downstream"], link["touches"], link["unsure"], res["recommend"])
+                   == (r.spec, touches, unsure, recommend), json.dumps(res))
+        _with_repo(body)
+
+
+def test_epics_own_documents():
+    """The Epic's own specification behind the PRD-level documents: an item neither it nor the Epic cites does not
+    touch it, one its own text cites does, and a moved decision binds whether cited or not, so it cannot be told."""
+    def world(edit, up_of, cited=""):
+        out = {}
+
+        def body(r):
+            epic, ard = _epic_chain(r)
+            own = os.path.dirname(epic) + "/specification.md"
+            r.write(own, SPEC.replace("PRD-1\n", "PRD-1-01\n") + cited)
+            stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [r.prd, ard, epic], []))
+            r.commit()
+            _edit(r, {"prd": r.prd, "ard": ard}[up_of], *edit)
+            res = check(r.root, "main", [own])
+            out.update(res, link=next(s for s in res["stale"] if s["downstream"] == own))
+        _with_repo(body)
+        return out
+    minute = ("within one minute", "within two minutes")
+    _check("own: not cited", world(minute, "prd")["link"]["touches"] == [])
+    got = world(minute, "prd", "\nDerived from [AC#4].\n")
+    _check("own: cited by its text", got["link"]["touches"] == ["[AC#4]"] and got["recommend"] == "stop", json.dumps(got))
+    got = world(("invoices are mailed.", "invoices are sent."), "ard")
+    _check("own: a decision binds uncited", got["link"]["touches"] == [] and got["link"]["unsure"] == ["[AD#9]"]
+           and got["recommend"] == "neither", json.dumps(got))
 
 
 def test_flow_empty_spaced_and_commented():
