@@ -45,19 +45,21 @@ branch with no commit of its own.
 Nothing proves Shipwright made one, so the caller asks before it acts on them. base, session and at are null, and so
 is command save in the code set.
 
-settle takes check's JSON from <file> and brings each repository with a merged item back: it switches a checkout that
-stands on a merged branch to the default branch, pulls that fast-forward only, deletes the merged branches and removes
+settle takes check's JSON from <file> and brings each repository with a merged item back: it fetches, fast-forwards the
+local default branch, switches a checkout that stands on a merged branch to it, deletes the merged branches and removes
 their records. A closed item loses its record alone, and any other item changes nothing. The file is data: an item that
 check would not print, whose record or checkout is no longer the one checked, or whose default branch origin/HEAD
 contradicts, is skipped. It prints {"repos": [...], "skipped": [{"path", "reason"}]}, a repo being:
-  repo_path, kind   kind is specs for any checkout of --specs' repository
+  repo_path, kind   repo_path is the plan's; kind is specs for any checkout of --specs' repository
   switched      whether the checkout was moved to the default branch
   stayed        why it was not, or null where it stands on the default branch. It stays by choice on a branch that is
                 not merged or holds commits the merge did not take, and the merged branches beside it still go. Where
                 something stopped it (an operation in progress, uncommitted changes, another run open there, git's
                 refusal), nothing there is deleted and every record of a merged branch stays
-  pulled, pull_error   whether the pull succeeded, null where none was made; and why it did not
-  notes         what else the reader should know: a record or configuration left behind, a session file's trouble
+  pulled, pull_error   whether the fetch succeeded and the local default branch holds what it brought, whatever became
+                of the switch; null where neither was tried; and why it does not
+  notes         what else the reader should know: a default branch moved though the switch was refused, a record or
+                configuration left behind, a session file's trouble
   branches      {"branch", "deleted", "kept", "ahead", "command"} each: kept says why the branch is still here, null
                 where it was deleted or was not here at all; ahead counts the commits that keep it, those the merged
                 head lacks, or the default branch where git alone answered; command is the git branch -D to offer
@@ -65,7 +67,7 @@ contradicts, is skipped. It prints {"repos": [...], "skipped": [{"path", "reason
 A branch is force-deleted only where the hosting service named the merged head and that head holds every commit of it.
 A merged branch's record goes once the branch is deleted, is not here, or is kept for commits that head lacks.
 In the specs repository session files (specs-repo-git §2.1) are no uncommitted changes: the switch carries them, and in
-session-branch mode §8.3's lift and put-back wrap the switch and the pull.
+session-branch mode §8.3's lift and put-back wrap the moves after the fetch.
 
 record exits 0 where the record is written, printing nothing, and check and settle where they printed their JSON. Each
 exits 2 otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or
@@ -114,6 +116,19 @@ def _reason(e):
     if "specs_git" in _LOADED:
         text = _LOADED["specs_git"].redact_text(text)
     return " ".join(text.split())
+
+
+def _head(sg, root):
+    """The branch HEAD stands on, None where it is detached or on a name no command may hold. Read as a full ref: git
+    shortens main to heads/main where a tag has that name, and specs-git.py's _head_branch reads the short form."""
+    ref = sg.sb.text(sg.sb.git(root, "symbolic-ref", "-q", "HEAD", check=False))
+    name = ref[len("refs/heads/"):] if ref.startswith("refs/heads/") else None
+    return name if sg.safe_branch(name) else None
+
+
+def _full(default_ref):
+    """An item's origin/<default> as a full ref, which no tag or local branch of that name can stand in for."""
+    return "refs/remotes/" + default_ref
 
 
 # ---- record ----
@@ -243,7 +258,7 @@ def _item(sg, rec, at, offline, ask):
             item.update(head=pr["headRefOid"], merged_into=pr["baseRefName"],
                         state="merged" if pr["baseRefName"] == at["default"] else "merged-elsewhere")
     elif said != "answered":
-        test = _git_test(sg, root, branch, at["default_ref"])
+        test = _git_test(sg, root, branch, _full(at["default_ref"]))
         if test == 1 and rec["path"] is None:  # ancestry, and no record that the branch was ever pushed
             raise ValueError("the hosting service did not answer, and git cannot tell a merged branch from one with "
                              "no commit of its own")
@@ -411,7 +426,7 @@ def _candidates(sg, specs, cwd, key):
                        (os.environ.get("ARCHITECTURE_REPO_PATH"), "architecture")):
         where = checkout(path)
         if where and where[0] != specs_top:
-            branch = sg._head_branch(where[0])
+            branch = _head(sg, where[0])
             # A default that cannot be told is _item's to report, after the fetch, which can bring its ref here.
             if branch and branch != (_default(sg, where[0]) or {"default": None})["default"]:
                 add(where, branch, kind)
@@ -512,8 +527,8 @@ def _judge(sg, root, item):
             else:
                 ahead = _count(sg, root, item["head"], tip)
                 kept = "commits on it that the merged pull request lacks: %d" % ahead if ahead else None
-        elif tip and not sg.branch_merged(root, tip, item["default_ref"])["test"]:
-            ahead = _count(sg, root, item["default_ref"], tip)
+        elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
+            ahead = _count(sg, root, _full(item["default_ref"]), tip)
             kept = "git does not show it merged into %s" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
@@ -530,7 +545,8 @@ def _stopped(sg, root, head):
         return "a git operation is in progress there (%s)" % (busy["path"] if busy else bisect)
     state = sg._load_module("specs_git_state")
     try:
-        runs = sg.open_runs_of(state, state.session_id(), head, root, time.time())
+        runs = [run for name in {head, sg._head_branch(root)}  # the second is the form a run's record holds
+                for run in sg.open_runs_of(state, state.session_id(), name, root, time.time())]
     except state.NoSession:  # no session, so no run of it
         runs = []
     if runs:
@@ -549,31 +565,67 @@ def _uncommitted(sg, root, specs):
     return sorted(p for p in paths if not (specs and sg.sb.classify(p)))
 
 
-def _move(sg, root, at, switch, entry):
-    """Switch the checkout to the default branch where <switch>, then pull it, writing what happened into <entry>. A
-    switch is judged by where HEAD stands after it: a post-checkout hook's failure is its exit code too."""
+def _pull(sg, root, at, on):
+    """Bring the local default branch up to origin's, already fetched, by a fast-forward alone: (whether it moved while
+    HEAD is elsewhere, why it does not hold origin's or None). Where <on>, HEAD stands on it and git merge
+    --ff-only moves it with the checkout. Else the ref alone moves, before the switch, so that git carries a changed
+    file over the commits that matter and not over a stale copy of the branch. Never git pull, which overwrites an
+    ignored file, and stashes where the user's configuration says so."""
+    default, ref = at["default"], "refs/heads/" + at["default"]
+    new, old = sg.sb.rev(root, _full(at["default_ref"])), sg.sb.rev(root, ref)
+    if new is None:
+        return False, "%s names no commit here" % at["default_ref"]
+    if old is not None and sg.sb.is_ancestor(root, new, old):
+        return False, None
+    if old is not None and not sg.sb.is_ancestor(root, old, new):
+        return False, "%s has diverged from origin's" % default
+    if on:
+        r = sg.sb.git(root, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", new, check=False)
+        return False, None if sg.sb.rev(root, ref) == new else _said(sg, r)
+    where = sg.sb.checked_out_at(root, default)
+    if where:
+        return False, "%s is checked out at %s, which is left as it is" % (default, where[0])
+    r = sg.sb.git(root, "update-ref", ref, new, old or "0" * len(new), check=False)
+    if r.returncode:
+        return False, _said(sg, r)
+    if old is None:  # its upstream is a configuration, which a container can hold read-only
+        sg.sb.git(root, "branch", "--set-upstream-to=" + _full(at["default_ref"]), default, check=False)
+    return True, None
+
+
+def _move(sg, root, at, switch, unfetched, entry):
+    """Pull the default branch and, where <switch>, switch the checkout to it, writing what happened into <entry>;
+    <unfetched> says why the fetch before it failed, or is None. A switch is judged by where HEAD stands after it: a
+    post-checkout hook's failure is its exit code too."""
     default = at["default"]
+    moved, why = _pull(sg, root, at, not switch)
+    entry["pull_error"] = "; ".join(x for x in (unfetched, why) if x) or None
+    entry["pulled"] = entry["pull_error"] is None
     if switch:
-        sg._make_default(root, dict(at, remote="origin"))
         r = sg.sb.git(root, "switch", "--no-guess", "--no-overwrite-ignore", default, check=False)
-        if sg._head_branch(root) != default:
+        if _head(sg, root) == default:
+            entry["switched"] = True
+        else:
             entry["stayed"] = "git refused the switch to %s: %s" % (default, _said(sg, r))
-            return
-        entry["switched"] = True
+            if moved:
+                entry["notes"].append("the local %s was fast-forwarded to origin's all the same" % default)
+
+
+def _fetch(sg, root, at):
+    """Fetch the default branch into at's default_ref, capped: why that failed, or None."""
     try:
-        r = sg._run_capped(sg.CAP, ["git", "-C", root, "-c", "merge.autoStash=false", "pull", "--ff-only",
-                                    "--no-rebase", "origin", default], {})
-        entry["pulled"] = r.returncode == 0
-        if r.returncode:
-            entry["pull_error"] = "it did not finish within %d s" % sg.CAP if r.returncode == 124 else _said(sg, r)
+        r = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "origin",
+                                    "+refs/heads/%s:%s" % (at["default"], _full(at["default_ref"]))], {})
     except OSError as e:  # the call could not start
-        entry.update(pulled=False, pull_error=_reason(e))
+        return _reason(e)
+    return None if r.returncode == 0 else "the fetch did not finish within %d s" % sg.CAP if r.returncode == 124 \
+        else _said(sg, r)
 
 
 def _bring_back(sg, root, at, specs, merged, entry):
     """Move the checkout at <root> as settle does, <merged> holding (item, its _judge) pairs. Whether its merged
     branches may be deleted: False where something stopped the move."""
-    head = sg._head_branch(root)
+    head = _head(sg, root)
     entry["stayed"] = _stopped(sg, root, head)
     if entry["stayed"]:
         return False
@@ -589,17 +641,18 @@ def _bring_back(sg, root, at, specs, merged, entry):
         if dirty:
             entry["stayed"] = "uncommitted changes on %s: %s" % (head, ", ".join(dirty))
             return False
+    unfetched = _fetch(sg, root, at)
     mode = sg.sb.mode(root, at["default"]) if specs else {"mode": "off"}
     if mode["mode"] == "on" and mode["branch"]:
         session = sg._Session(
-            sg._load_module("specs_git_lines"), root, mode["branch"], at["default"], at["default_ref"],
-            sg.session_subject(None, "/after-merge"), entry["notes"].append,
+            sg._load_module("specs_git_lines"), root, mode["branch"], at["default"], _full(at["default_ref"]),
+            sg.session_subject(None, "/after-merge"), lambda err: entry["notes"].append(_reason(err)),
             lambda base: entry["notes"].append("%s was created at %s for the session files" % (mode["branch"], base)))
-        moved, why = session.wrap(lambda: _move(sg, root, at, switch, entry))
+        moved, why = session.wrap(lambda: _move(sg, root, at, switch, unfetched, entry))
         if not moved:
             entry["stayed"] = why
     else:
-        _move(sg, root, at, switch, entry)
+        _move(sg, root, at, switch, unfetched, entry)
     return entry["stayed"] is None
 
 
@@ -624,9 +677,10 @@ def _delete(sg, root, item, tip, notes):
 
 
 def _settle_repo(sg, op, root, specs, items):
-    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one default."""
-    entry = {"repo_path": root, "kind": "specs" if specs else items[0]["kind"], "switched": False, "stayed": None,
-             "pulled": None, "pull_error": None, "notes": [], "branches": []}
+    """settle's entry for the checkout at <root>, whose merged and closed items are <items>, all with one repo_path and
+    one default."""
+    entry = {"repo_path": items[0]["repo_path"], "kind": "specs" if specs else items[0]["kind"], "switched": False,
+             "stayed": None, "pulled": None, "pull_error": None, "notes": [], "branches": []}
     at = {field: items[0][field] for field in ("default", "default_ref")}
     merged = [(item, _judge(sg, root, item)) for item in items if item["state"] == "merged"]
     go = False
@@ -690,14 +744,13 @@ def cmd_settle(args):
             if sg._origin_head(item["repo_path"]) not in (None, item["default"]):
                 raise ValueError("its default branch is another one now")
             _still_recorded(op, item)
-            root = os.path.realpath(item["repo_path"])
-            groups.setdefault((root, item["default"]), (common, []))[1].append(item)
+            groups.setdefault((item["repo_path"], item["default"]), (common, []))[1].append(item)
         except Exception as e:  # one item's trouble is its own
             path = item.get("path")
             skipped.append({"path": path if isinstance(path, str) else None, "reason": name + _reason(e)})
-    for (root, _), (common, items) in groups.items():
+    for (path, _), (common, items) in groups.items():
         is_specs = common == specs or any(item["kind"] == "specs" for item in items)
-        repos.append(_settle_repo(sg, op, root, is_specs, items))
+        repos.append(_settle_repo(sg, op, os.path.realpath(path), is_specs, items))
     print(json.dumps({"repos": repos, "skipped": skipped}, indent=2))
     return 0
 
@@ -1124,6 +1177,9 @@ def group_check(tmp):
     check(state(raw=json.dumps(_pr(8, branch))) == ("none", "git"), "another pull request's answer is no answer")
     check(state(_pr(7, branch, isCrossRepository=True)) == ("none", "host"), "a fork's by number is not ours either")
 
+    _git(tmp, api, "tag", "origin/main", branch)
+    check(state(fail=True) == ("none", "git"), "a tag of the default ref's name shows nothing merged")
+    _git(tmp, api, "tag", "-d", "origin/main")
     _git(tmp, api, "merge", "-q", "--squash", branch)
     _git(tmp, api, "commit", "-qm", "squash")
     _git(tmp, api, "push", "-q", "origin", "main")
@@ -1351,7 +1407,10 @@ def group_check_fallback(tmp):
           "an unmarked checkout is not known to be a docs repository")
     _write(os.path.join(docs, ".dev-workflows", "docs-profile.yml"), "x: 1\n")
     check("docs/PRD-12-page" in found("--cwd", docs)[0], "one with a docs profile is")
+    _git(tmp, docs, "tag", "docs/PRD-12-page")
+    check("docs/PRD-12-page" in found("--cwd", docs)[0], "nor does a tag of its name hide the branch stood on")
     _git(tmp, docs, "checkout", "-q", "main")
+    _git(tmp, docs, "tag", "main")
     items, got = found("--cwd", docs)
     check("main" not in items and got["skipped"] == [], "the default branch is no candidate")
 
@@ -1519,13 +1578,27 @@ def group_settle(tmp):
     _git(tmp, repo, "worktree", "add", "-q", other, "main")
     gone = _planning(repo, head, branch="feat/gone")
     s, b, on, tip, rec = settle(repo, head, _planning(repo, head, branch="feat/two"), gone)
-    check((on, s["switched"], s["pulled"], bool(b["kept"]), bool(tip), rec, "main" in s["stayed"])
-          == (FEAT, False, None, True, True, True, True) and not s["branches"][1]["deleted"]
-          and os.path.exists(gone["path"]),
+    check((on, s["switched"], s["pulled"], other in s["pull_error"], bool(b["kept"]), bool(tip), rec,
+           "main" in s["stayed"]) == (FEAT, False, False, True, True, True, True, True)
+          and not s["branches"][1]["deleted"] and os.path.exists(gone["path"]),
           "the default branch in another worktree: git's refusal is reported, and nothing deleted")
     s, b, on, tip, rec = settle(other, head, slug="acme/trees", owner_repo="acme/trees")
     check((s["pulled"], b["kept"], bool(tip), rec) == (True, "it is checked out at " + repo, True, True),
           "a branch checked out in another worktree is kept, and the worktree named")
+
+
+    repo, head = _merged(tmp, "tags")
+    for tag in ("main", FEAT, "origin/main"):
+        _git(tmp, repo, "tag", tag, "main")
+    s, b, on, tip, rec = settle(repo, head)
+    check((s["switched"], s["stayed"], s["pulled"], b["deleted"], tip, _out(tmp, repo, "symbolic-ref", "HEAD"))
+          == (True, "", True, True, "", "refs/heads/main")
+          and _out(tmp, repo, "rev-parse", "HEAD") == _out(tmp, repo, "rev-parse", "refs/remotes/origin/main"),
+          "a tag of a branch's name is never taken for the branch")
+    link = os.path.join(tmp, "link")
+    os.symlink(repo, link)
+    check(settle(link, head, slug="acme/tags", owner_repo="acme/tags")[0]["repo_path"] == link,
+          "a repo is named as the plan names it")
 
 
 def group_settle_trouble(tmp):
@@ -1557,21 +1630,39 @@ def group_settle_trouble(tmp):
           == ("main", True, False, True, main), "a diverged default is left alone")
     check(b["deleted"] and not rec, "and the branch goes all the same, held by the merged head")
 
-    repo, head = _merged(tmp, "stash")
-    _git(tmp, repo, "checkout", "-q", "main")
-    _git(tmp, repo, "config", "merge.autoStash", "true")
+    def stashing(name):
+        """_merged's checkout on main, with every autoStash of git's on."""
+        repo, head = _merged(tmp, name)
+        _git(tmp, repo, "checkout", "-q", "main")
+        for key in ("merge", "rebase", "pull"):
+            _git(tmp, repo, "config", key + ".autoStash", "true")
+        return repo, head
+
+    repo, head = stashing("stash")
     _write(os.path.join(repo, "README"), "changed\n")
     s, b, rec = run(repo, head)
     check((s["pulled"], b["deleted"], _read(repo, "README")) == (True, True, "changed\n"),
           "a change the pull does not touch is left as it is")
-    repo, head = _merged(tmp, "stash2")
-    _git(tmp, repo, "checkout", "-q", "main")
-    _git(tmp, repo, "config", "merge.autoStash", "true")
+    repo, head = stashing("stash2")
     _write(os.path.join(repo, "a.txt"), "mine\n")
     _git(tmp, repo, "add", "a.txt")
     s, b, rec = run(repo, head)
-    check((s["pulled"], "a.txt" in s["pull_error"], _read(repo, "a.txt")) == (False, True, "mine\n"),
-          "one it would touch fails the pull, whatever the user's autoStash")
+    check((s["pulled"], "a.txt" in s["pull_error"], _read(repo, "a.txt"), _out(tmp, repo, "status", "--short"),
+           _out(tmp, repo, "stash", "list")) == (False, True, "mine\n", "A  a.txt", ""),
+          "one it would touch fails the pull, and nothing is stashed whatever the user's autoStash")
+
+    for start in ("main", FEAT):
+        repo, head = _merged(tmp, "hidden" + start[:4])
+        theirs = os.path.join(tmp, "theirs" + start[:4])
+        _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", os.path.basename(repo) + ".git"), theirs)
+        _commit(tmp, theirs, "local/s1.md", "THEIRS\n")
+        _git(tmp, theirs, "push", "-q", "origin", "main")
+        _write(os.path.join(repo, ".git", "info", "exclude"), "local/\n")
+        _write(os.path.join(repo, "local", "s1.md"), "MINE\n")
+        _git(tmp, repo, "checkout", "-q", start)
+        s, b, rec = run(repo, head)
+        check((on(repo), _read(repo, "local", "s1.md"), "s1.md" in s["pull_error"] + s["stayed"], s["switched"])
+              == (start, "MINE\n", True, False), "an ignored file the pull would overwrite stops it, from " + start)
 
     repo, head = _merged(tmp, "down")
     _write(os.path.join(tmp, "ssh-down"), "")
@@ -1595,17 +1686,6 @@ def group_settle_trouble(tmp):
     s, b, rec = run(repo, None)
     check((b["deleted"], stands(repo), rec, b["command"]) == (False, True, True, None) and b["ahead"] == 2,
           "a branch git no longer shows merged is kept, though its upstream holds it")
-
-    def drop_readme():
-        _git(tmp, os.path.join(tmp, "ignored"), "rm", "-q", "README")
-        _commit(tmp, os.path.join(tmp, "ignored"), "a.txt")
-
-    repo, head = _merged(tmp, "ignored", work=drop_readme)
-    _write(os.path.join(repo, ".git", "info", "exclude"), "README\n")
-    _write(os.path.join(repo, "README"), "mine\n")
-    s, b, rec = run(repo, head)
-    check((on(repo), "README" in s["stayed"], b["deleted"], rec, _read(repo, "README"))
-          == (FEAT, True, False, True, "mine\n"), "a file the switch would overwrite, ignored or not, stops it")
 
     repo, head = _merged(tmp, "config")
     _git(tmp, repo, "branch", "-q", "-D", "main")
@@ -1695,8 +1775,8 @@ def group_settle_specs(tmp):
     ours, theirs = ("## 2026-12-2%dT10:00:00Z \u2014 /specify \u2014 spec\n\nx: %d\n" % (n, n) for n in (1, 2))
 
     def specs_repo(name, conflict=False):
-        """_merged's checkout with a session file changed and another untracked; with <conflict>, main's version of the
-        first differs from the branch's, so git refuses to carry it."""
+        """_merged's checkout, the local main behind, with a session file changed and another untracked; with
+        <conflict>, origin's version of the first differs from the branch's, so git refuses to carry it."""
         repo = os.path.join(tmp, name)
 
         def work():
@@ -1709,8 +1789,7 @@ def group_settle_specs(tmp):
             _commit(tmp, repo, cost, "# Cost\n\n" + theirs)
             _git(tmp, repo, "push", "-q", "origin", "main")
             _git(tmp, repo, "checkout", "-q", FEAT)
-        else:
-            _git(tmp, repo, "branch", "-qf", "main", "origin/main")
+            _git(tmp, repo, "branch", "-qf", "main", "main~2")
         _write(os.path.join(repo, cost), "# Cost\n\n" + ours)
         _write(os.path.join(repo, new), "pointer\n")
         return repo, _out(tmp, repo, "rev-parse", FEAT)
@@ -1732,6 +1811,9 @@ def group_settle_specs(tmp):
     s, on, rec = run(repo, head)
     check((on, cost in s["stayed"], s["branches"][0]["deleted"], kept(repo), rec) == (FEAT, True, False, True, True),
           "where git cannot carry one, the checkout stays and the file is named")
+    check((s["switched"], s["pulled"], len(s["notes"])) == (False, True, 1)
+          and _out(tmp, repo, "rev-parse", "main") == _out(tmp, repo, "rev-parse", "origin/main"),
+          "and the default branch, brought up to date all the same, is said to be")
     _write(os.path.join(repo, "README"), "changed\n")
     s, on, rec = run(repo, head)
     check(on == FEAT and "README" in s["stayed"] and cost not in s["stayed"], "another file's change still stops it")
@@ -1768,7 +1850,11 @@ def group_settle_specs(tmp):
     s, on, rec = run(repo, head, patch="""
 sb = m._sg().sb
 sb.lift = lambda root, branch: {"lifted": [], "unpreserved": ["%s"]}
+def commit(*a):
+    raise sb.NotRun("https://user:TOKEN@github.com/acme/x failed")
+sb.commit = commit
 """ % cost)
+    check("TOKEN" not in json.dumps(s) and "github.com" in "".join(s["notes"]), "no note holds a credential")
     check((on, cost in s["stayed"], s["branches"][0]["deleted"], kept(repo)) == (FEAT, True, False, True),
           "a session file not yet safe on the session branch stops the switch")
 
