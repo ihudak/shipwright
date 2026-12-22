@@ -44,6 +44,7 @@ import json
 import math
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -60,6 +61,10 @@ PROFILES = {
 }
 
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
+# Before any entry names "resume": _resume must refuse the write, or drop the *Read:* line, wherever redacted_lines
+# includes the *Carry-forward decisions* line, with a tr_ case holding it. redact_text can strip that line while
+# *Read:* stands (a URL and a later @), and the pointer would then supersede the pointers it read while carrying none
+# of their items (.claude/rules/workflows-core-tail.md, *What exists*).
 SCRIPTED = {}
 
 # Call -> the member it records; None for a call that records none, tail cost-relocate. tail feedback for emit-block
@@ -489,6 +494,7 @@ def _followups_input(host, specs, data):
     return {"items": kept, "unit_folder": unit_folder, "unit_level": unit_level, "withdrawals": edits}
 
 
+RESUME_DIR = "resume"  # under <PRD-dir>/dev-workflows/: one pointer file per run (_resume_name)
 RESUME_CAP = 65536  # at most redact_text's own cap (tr_cap), which cuts a longer text, so no body is cut: a longer one is refused
 
 
@@ -1139,18 +1145,29 @@ def _redacted(host, body):
     return after, changed
 
 
+def _resume_name(session, now):
+    """The file name of one run's pointer, <stamp>-<id8>.md: <stamp> <now>, in UTC, as YYYYMMDDTHHMMSSZ; <id8> the first
+    eight characters of <session> (CLAUDE_CODE_SESSION_ID, None where unset) once lowercased and stripped of every
+    character outside [a-z0-9], and, where that leaves fewer than eight, eight random hex ones."""
+    id8 = re.sub(r"[^a-z0-9]", "", (session or "").lower())[:8]
+    if len(id8) < 8:
+        id8 = secrets.token_hex(4)
+    return "%s-%s.md" % (now.strftime("%Y%m%dT%H%M%SZ"), id8)
+
+
 def _resume(ctx, data):
     """tail resume: session-hygiene §1's *Location* for the resume pointer, the body the run composed. Report-only, it
     writes nothing, and prints rp.no-specs where SPECS_PATH is unset or not writable (the reasons unset and
     unwritable) and nothing under misrooted, whose notice the environment check printed or the run already holds. Else,
     where the PRD directory (prd_dir) is a directory there, the body -- redact_text over the whole body (_redacted),
-    a final line end added where it has none, "\r\n" where the body's first line end is one -- is
-    written through _write_entry to <PRD-dir>/dev-workflows/resume.md, in place of the pointer that stands (replace),
-    so the file is overwritten and never appended to; where the run resolved no folder, or the folder is not a
-    directory there, nothing is written and nothing printed. A write the seam refuses, a link at resume.md or in its
-    path among them, and any write that fails, prints rp.no-specs and sets error. Returns path (the pointer's file,
-    null where none was tried), written, paths, error (null, or why the write failed) and redacted_lines (the numbers
-    of the lines of the body the redaction changed or removed, [] where none; never their text)."""
+    a final line end added where it has none, "\r\n" where the body's first line end is one -- is written through
+    _write_entry to a new file, <PRD-dir>/dev-workflows/resume/<_resume_name>, created and never overwritten (create),
+    so a name that already stands is a failed write; no other file there is changed or removed, another run's pointer
+    or the legacy resume.md. Where the run resolved no folder, or the folder is not a directory there, nothing is
+    written and nothing printed. A write the seam refuses, a link in its path among them, and any write that fails,
+    prints rp.no-specs and sets error. Returns path (the pointer's file, null where none was tried), written, paths,
+    error (null, or why the write failed) and redacted_lines (the numbers of the lines of the body the redaction
+    changed or removed, [] where none; never their text)."""
     host = ctx["host"]
     out = {"path": None, "written": False, "paths": [], "error": None, "redacted_lines": []}
     if ctx["report_only"]:
@@ -1160,15 +1177,14 @@ def _resume(ctx, data):
     where = prd_dir(ctx["specs"], data["folder"], data["level"])
     if where is None or not os.path.isdir(where):
         return out
-    rel = os.path.relpath(os.path.join(where, "dev-workflows", "resume.md"), os.path.realpath(ctx["specs"]))
+    name = _resume_name(ctx["session"], datetime.datetime.now(datetime.timezone.utc))
+    rel = os.path.relpath(os.path.join(where, "dev-workflows", RESUME_DIR, name), os.path.realpath(ctx["specs"]))
     out["path"] = _target(ctx, rel)[0]
-    if os.path.islink(out["path"]):
-        return _unwritten(ctx, out, "a link, not a file: %s" % out["path"])
     text, out["redacted_lines"] = _redacted(host, data["body"])
     first = data["body"].find("\n")
     if not text.endswith("\n"):
         text += "\r\n" if first > 0 and data["body"][first - 1] == "\r" else "\n"
-    wrote = _write_entry(ctx, rel, None, text, "replace")
+    wrote = _write_entry(ctx, rel, None, text, "create")
     if not wrote["ok"]:
         return _unwritten(ctx, out, wrote["error"])
     return dict(out, written=True, paths=[wrote["path"]])

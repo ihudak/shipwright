@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.5] — 2026-12-22
+
+### Changed
+
+- **`/document` and `/release-notes` write this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where they wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1). The *Resume and checkpoints* page says so, that a run deletes and changes no pointer, and that a legacy `resume.md` an earlier release rewrote after the newest pointer is open too and can hold the latest position; the environment page names the pointer by its new noun.
+
 ## [1.56.4] — 2026-12-22
 
 A self-test alone; no command changes. Needs nothing from the other plugins' releases.

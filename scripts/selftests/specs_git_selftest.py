@@ -28092,19 +28092,22 @@ exit 3
 
     def scenarios_tail_resume(tmp):
         """TAIL-G1's tail resume (specs_git_tail._resume): session-hygiene §1's *Location*, the pointer written whole to
-        <PRD-dir>/dev-workflows/resume.md in place of the one standing, in the parent PRD's folder for an Epic, its body
+        a new file of the run's own, <PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md, created and never overwritten, no
+        other file there changed or removed, in the parent PRD's folder for an Epic, its body
         run through redact_text whole (PD14, as amended), then a line diff names every line it changed or removed in
         redacted_lines, a final line end where none ends it; nothing written, nothing printed, where the run
         resolved no folder or the folder is not a directory there; the could-not-persist line where SPECS_PATH is unset
         or not writable, or the write fails; report-only under misrooted, which prints nothing; a
-        link refused; the member recorded; a call with no session; the input; the pin (PD8); and the path one
+        linked directory refused; the member recorded; a call with no session; the input; the pin (PD8); and the path one
         specs-repo-git §2.1 stages. Each case builds its own world under tmp, session s-tr."""
         state, lines = _flow()
         CMD = "/tr-x"
         SESSION = "s-tr"
         PRD_DIR = "specifications/PRD-A-1-x"
         EPIC_1 = PRD_DIR + "/EPIC-A-1-01-y"
-        FILE = PRD_DIR + "/dev-workflows/resume.md"
+        LEGACY = PRD_DIR + "/dev-workflows/resume.md"
+        DIR = PRD_DIR + "/dev-workflows/resume"
+        NAME_RE = r"^specifications/PRD-A-1-x/dev-workflows/resume/\d{8}T\d{6}Z-[0-9a-z]{8}\.md$"
         KEYED = {"key": "A-1", "folder": PRD_DIR, "level": "prd", "source": "specs", "plugin_version": "1.0.0"}
         KEYLESS = dict(KEYED, key=None, folder=None, level=None)
         BODY = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1 — command complete (2026-12-11T10:00:00+00:00)\n"
@@ -28150,6 +28153,22 @@ exit 3
         def at(r, rel):
             return os.path.join(r.path, rel)
 
+        def of(r, got):
+            """The pointer got's call names, relative to <r>; "-" where it names none."""
+            return os.path.relpath(got["path"], r.path) if got.get("path") else "-"
+
+        def text_of(r, got):
+            return body(r, of(r, got))
+
+        def pointers(r):
+            try:
+                return sorted(os.listdir(at(r, DIR)))
+            except OSError:
+                return []
+
+        def named(r, got):
+            return re.match(NAME_RE, of(r, got)) is not None
+
         def usage_line(got):
             return one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage:")
 
@@ -28161,39 +28180,72 @@ exit 3
         def write():
             r, env = rworld("tr-write")
             started = start_(r, env)
-            r.write(FILE, "# Resume — old\n\n- **Next step:** old\n- carried over\n")
-            os.chmod(at(r, FILE), 0o640)
             got = rp(r, env, dict(KEYED, body=BODY), "--started", started)
             rec = record(env, CMD) or {}
-            check(got["_rc"] == 0 and got.get("error") is None and got.get("member") == "resume"
-                  and body(r, FILE) == BODY.encode() and got.get("path") == at(r, FILE) and got.get("written") is True
-                  and got.get("paths") == [at(r, FILE)] and got.get("print") == [] and fields_of(got) == FIELDS
+            check(got["_rc"] == 0 and got.get("error") is None and got.get("member") == "resume" and named(r, got)
+                  and text_of(r, got) == BODY.encode() and got.get("written") is True
+                  and got.get("paths") == [got.get("path")] and got.get("print") == [] and fields_of(got) == FIELDS
                   and got.get("recorded") is True
                   and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "done",
-                  "tr_write: an existing pointer is replaced whole by the new body, the member recorded (%r, %r)"
-                  % (got, body(r, FILE)))
-            check(os.stat(at(r, FILE)).st_mode & 0o7777 == 0o640 and os.listdir(os.path.dirname(at(r, FILE))) == ["resume.md"],
-                  "tr_write: the file keeps its mode and no temporary file is left (%r)"
-                  % (os.listdir(os.path.dirname(at(r, FILE))),))
-            bounded(r, FILE, "a PRD's pointer")
+                  "tr_write: the body lands in a new per-run file, the member recorded (%r, %r)"
+                  % (got, text_of(r, got)))
+            check(re.search(r"-[0-9a-f]{8}\.md$", of(r, got)) is not None and pointers(r) == [os.path.basename(of(r, got))]
+                  and not os.path.exists(at(r, LEGACY)),
+                  "tr_write: a session id of under eight kept characters gives eight random hex ones, no temporary file "
+                  "is left and resume.md is not written (%r, %r)" % (got, pointers(r)))
+            bounded(r, of(r, got), "a PRD's pointer")
+            got = rp(r, dict(env, CLAUDE_CODE_SESSION_ID="AB12-cd34-ef56"), dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and named(r, got) and of(r, got).endswith("-ab12cd34.md"),
+                  "tr_write: id8 is the session id's first eight kept characters, lowercased (%r)" % (got,))
             got = rp(r, env, dict(KEYED, body="no newline"))
-            check(got["_rc"] == 0 and body(r, FILE) == b"no newline\n",
-                  "tr_write: a final newline is added where the body has none (%r, %r)" % (got, body(r, FILE)))
+            check(got["_rc"] == 0 and text_of(r, got) == b"no newline\n",
+                  "tr_write: a final newline is added where the body has none (%r, %r)" % (got, text_of(r, got)))
             got = rp(r, env, dict(KEYED, body="crlf\r\nline\r\n"))
-            check(got["_rc"] == 0 and body(r, FILE) == b"crlf\r\nline\r\n",
+            check(got["_rc"] == 0 and text_of(r, got) == b"crlf\r\nline\r\n",
                   "tr_write: a body that ends in a newline is written as it stands, its line ends kept (%r, %r)"
-                  % (got, body(r, FILE)))
+                  % (got, text_of(r, got)))
             got = rp(r, env, dict(KEYED, body="crlf\r\nline"))
-            check(got["_rc"] == 0 and body(r, FILE) == b"crlf\r\nline\r\n",
-                  "tr_write: a CRLF body with no final line end gets a CRLF one (%r, %r)" % (got, body(r, FILE)))
+            check(got["_rc"] == 0 and text_of(r, got) == b"crlf\r\nline\r\n",
+                  "tr_write: a CRLF body with no final line end gets a CRLF one (%r, %r)" % (got, text_of(r, got)))
             got = rp(r, env, dict(KEYED, body="lf\nline\r"))
-            check(got["_rc"] == 0 and body(r, FILE) == b"lf\nline\r\n",
-                  "tr_write: an LF body's final line end is LF (%r, %r)" % (got, body(r, FILE)))
+            check(got["_rc"] == 0 and text_of(r, got) == b"lf\nline\r\n",
+                  "tr_write: an LF body's final line end is LF (%r, %r)" % (got, text_of(r, got)))
             got = rp(r, env, dict(KEYED, folder=EPIC_1, level="epic", body=BODY))
-            check(got["_rc"] == 0 and got.get("path") == at(r, FILE) and body(r, FILE) == BODY.encode()
+            check(got["_rc"] == 0 and named(r, got) and text_of(r, got) == BODY.encode()
                   and not os.path.exists(at(r, EPIC_1 + "/dev-workflows")),
                   "tr_write: an Epic folder's pointer is written in the parent PRD's dev-workflows/ (%r)" % (got,))
-            bounded(r, FILE, "an Epic's pointer")
+            bounded(r, of(r, got), "an Epic's pointer")
+
+        def once():
+            r, env = rworld("tr-once")
+            unset = dict(env)
+            unset["CLAUDE_CODE_SESSION_ID"] = ""
+            one = rp(r, unset, dict(KEYED, body="one\n"))
+            two = rp(r, unset, dict(KEYED, body="two\n"))
+            check(named(r, one) and named(r, two) and one.get("path") != two.get("path")
+                  and text_of(r, one) == b"one\n" and text_of(r, two) == b"two\n" and len(pointers(r)) == 2,
+                  "tr_once: two calls in a row with no session id write two files (%r, %r)" % (one, two))
+            now = time.time()
+            taken = ["%s-ab12cd34.md" % time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now + i)) for i in range(6)]
+            for name in taken:
+                r.write(DIR + "/" + name, "first\n")
+            got = rp(r, dict(env, CLAUDE_CODE_SESSION_ID="AB12-cd34-ef56"), dict(KEYED, body="second\n"))
+            check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE]
+                  and got.get("paths") == [] and len(pointers(r)) == 8
+                  and all(body(r, DIR + "/" + name) == b"first\n" for name in taken),
+                  "tr_once: a name that already stands, pre-placed, is a failed write and keeps its bytes (%r)" % (got,))
+
+        def keeps():
+            r, env = rworld("tr-keeps")
+            old = {DIR + "/20200101T000000Z-aaaaaaaa.md": "older\n", DIR + "/20200102T000000Z-bbbbbbbb.md": BODY,
+                   LEGACY: "legacy\n"}
+            for rel, text in old.items():
+                r.write(rel, text)
+            got = rp(r, env, dict(KEYED, body=BODY))
+            check(got["_rc"] == 0 and named(r, got) and of(r, got) not in old and got.get("paths") == [got.get("path")]
+                  and len(pointers(r)) == 3 and all(body(r, rel) == text.encode() for rel, text in old.items()),
+                  "tr_keeps: older pointers and the legacy resume.md stand byte for byte, the new file the only path "
+                  "(%r, %r)" % (got, pointers(r)))
 
         def fields_of(got):
             return {k for k in got if not k.startswith("_")}
@@ -28201,13 +28253,11 @@ exit 3
         def redact():
             r, env = rworld("tr-redact")
 
-            def written_lines(rel):
-                return (body(r, rel) or b"").decode("utf-8").split("\n")
-
             def accounted(orig, got):
                 """Every line of <orig> that redacted_lines does not list stands in the file, in order: nothing is lost
                 silently; and the list is empty only where the file is the body."""
-                after, pos, listed = written_lines(FILE), 0, set(got.get("redacted_lines") or [])
+                after = (text_of(r, got) or b"").decode("utf-8").split("\n")
+                pos, listed = 0, set(got.get("redacted_lines") or [])
                 for n, line in enumerate(orig.split("\n"), 1):
                     if n in listed:
                         continue
@@ -28216,48 +28266,48 @@ exit 3
                     if pos == len(after):
                         return False
                     pos += 1
-                return bool(listed) == (body(r, FILE) != orig.encode())
+                return bool(listed) == (text_of(r, got) != orig.encode())
 
             url = "https://u:tok@example.invalid/r.git"
             text = "# Resume\n\n- **Next step:** clone %s then /ready\n" % url
             got = rp(r, env, dict(KEYED, body=text))
-            check(got["_rc"] == 0 and body(r, FILE) == redact_text(text).encode()
-                  and b"tok" not in body(r, FILE) and got.get("redacted_lines") == [3] and accounted(text, got),
+            check(got["_rc"] == 0 and text_of(r, got) == redact_text(text).encode()
+                  and b"tok" not in text_of(r, got) and got.get("redacted_lines") == [3] and accounted(text, got),
                   "tr_redact: the file holds redact_text's form of the whole body, no token, the line listed (%r, %r)"
-                  % (got, body(r, FILE)))
-            bounded(r, FILE, "a redacted pointer")
+                  % (got, text_of(r, got)))
+            bounded(r, of(r, got), "a redacted pointer")
             plain = "a\n- plain line\n- PR https://h.invalid/o/r/pull/7 waits\n"
             got = rp(r, env, dict(KEYED, body=plain))
-            check(got["_rc"] == 0 and body(r, FILE) == plain.encode() and got.get("redacted_lines") == [],
+            check(got["_rc"] == 0 and text_of(r, got) == plain.encode() and got.get("redacted_lines") == [],
                   "tr_redact: a body that holds no userinfo is written as it stands, nothing listed (%r, %r)"
-                  % (got, body(r, FILE)))
+                  % (got, text_of(r, got)))
             mail = "a\nPR https://h.invalid/o/r/pull/7\n- middle\nmail me@example.invalid\n- keep\n"
             got = rp(r, env, dict(KEYED, body=mail))
             check(got["_rc"] == 0 and got.get("written") is True and 3 in (got.get("redacted_lines") or [])
-                  and 4 in got["redacted_lines"] and b"- middle" not in body(r, FILE) and body(r, FILE).startswith(b"a\n")
-                  and body(r, FILE).endswith(b"\n- keep\n") and accounted(mail, got),
+                  and 4 in got["redacted_lines"] and b"- middle" not in text_of(r, got) and text_of(r, got).startswith(b"a\n")
+                  and text_of(r, got).endswith(b"\n- keep\n") and accounted(mail, got),
                   "tr_redact: a URL line and, two lines on, an email's @ lose what lies between, every lost line listed, "
-                  "the pointer still written (%r, %r)" % (got, body(r, FILE)))
+                  "the pointer still written (%r, %r)" % (got, text_of(r, got)))
             probe = ("# Resume — A-1 (dev)\n\n- **Carry-forward decisions:** PR https://github.com/o/r/pull/7 waits\n"
                      "- **Next step:** /ready A-1\n- **Suggested session name:** A-1-x-dev\n- repo: git@github.com:o/r.git\n")
             got = rp(r, env, dict(KEYED, body=probe))
             check(got["_rc"] == 0 and got.get("written") is True and {4, 5} <= set(got.get("redacted_lines") or [])
                   and accounted(probe, got),
                   "tr_redact: the lines the one rule removes are each listed, none lost silently (%r, %r)"
-                  % (got, body(r, FILE)))
+                  % (got, text_of(r, got)))
             pin = ("# Resume — A-1 (dev)\n\n- **Last completed:** /implement A-1\n- PR https://github.com/o/r/pull/5\n"
                    "- **Next step:** /ready A-1\npin lodash@4.17.21 before merging\n")
             got = rp(r, env, dict(KEYED, body=pin))
             check(got["_rc"] == 0 and got.get("written") is True and {4, 5, 6} <= set(got.get("redacted_lines") or [])
-                  and b"Next step" not in body(r, FILE) and body(r, FILE).startswith(b"# Resume")
+                  and b"Next step" not in text_of(r, got) and text_of(r, got).startswith(b"# Resume")
                   and accounted(pin, got),
                   "tr_redact: a name@version specifier after a URL line takes the lines between with it, the Next step "
-                  "line among them, every one listed, the pointer still written (%r, %r)" % (got, body(r, FILE)))
+                  "line among them, every one listed, the pointer still written (%r, %r)" % (got, text_of(r, got)))
             two = "- a https://u:one@h.invalid/a.git and https://x:two@h.invalid/b.git end\n- keep\n"
             got = rp(r, env, dict(KEYED, body=two))
-            check(got["_rc"] == 0 and b"one@" not in body(r, FILE) and b"two@" not in body(r, FILE)
-                  and body(r, FILE).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1] and accounted(two, got),
-                  "tr_redact: several URLs on one line are each stripped (%r, %r)" % (got, body(r, FILE)))
+            check(got["_rc"] == 0 and b"one@" not in text_of(r, got) and b"two@" not in text_of(r, got)
+                  and text_of(r, got).endswith(b"\n- keep\n") and got.get("redacted_lines") == [1] and accounted(two, got),
+                  "tr_redact: several URLs on one line are each stripped (%r, %r)" % (got, text_of(r, got)))
             splits = (
                 ("a credential a line break splits", "a\n- see https://u:to\nk@h.invalid/r.git end\n- keep\n",
                  (b"u:to", b"k@"), [2, 3]),
@@ -28271,23 +28321,23 @@ exit 3
                  "- keep\n", (b"v:b", b"c@"), None))
             for what, text, gone, lines_ in splits:
                 got = rp(r, env, dict(KEYED, body=text))
-                check(got["_rc"] == 0 and got.get("written") is True and not any(g in body(r, FILE) for g in gone)
-                      and body(r, FILE).startswith(b"a" + (b"\r\n" if "\r" in text else b"\n"))
+                check(got["_rc"] == 0 and got.get("written") is True and not any(g in text_of(r, got) for g in gone)
+                      and text_of(r, got).startswith(b"a" + (b"\r\n" if "\r" in text else b"\n"))
                       and (got.get("redacted_lines") == lines_ if lines_ else bool(got.get("redacted_lines")))
                       and accounted(text, got),
-                      "tr_redact: %s is stripped, every lost line listed (%r, %r)" % (what, got, body(r, FILE)))
+                      "tr_redact: %s is stripped, every lost line listed (%r, %r)" % (what, got, text_of(r, got)))
             crlf = "x\r\n- a %s\r\n- keep\r\n" % url
             got = rp(r, env, dict(KEYED, body=crlf))
-            check(got["_rc"] == 0 and body(r, FILE).count(b"\r\n") == 3 and b"tok" not in body(r, FILE)
+            check(got["_rc"] == 0 and text_of(r, got).count(b"\r\n") == 3 and b"tok" not in text_of(r, got)
                   and got.get("redacted_lines") == [2] and accounted(crlf, got),
-                  "tr_redact: CRLF line ends are kept through the redaction (%r, %r)" % (got, body(r, FILE)))
+                  "tr_redact: CRLF line ends are kept through the redaction (%r, %r)" % (got, text_of(r, got)))
 
         def no_folder():
             r, env = rworld("tr-no-folder")
             got = rp(r, env, dict(KEYLESS, body=BODY))
             check(got["_rc"] == 0 and got.get("error") is None and got.get("print") == [] and got.get("path") is None
                   and got.get("written") is False and got.get("paths") == [] and got.get("report_only") is False
-                  and r.git("status", "--porcelain") == "" and not os.path.exists(at(r, FILE)),
+                  and r.git("status", "--porcelain") == "" and not os.path.exists(at(r, DIR)),
                   "tr_no_folder: folder null: nothing written, nothing printed (%r)" % (got,))
             gone = PRD_DIR + "-gone"
             got = rp(r, env, dict(KEYED, folder=gone, body=BODY))
@@ -28322,7 +28372,7 @@ exit 3
                     os.chmod(r.path, 0o755)
                     os.chmod(at(r, PRD_DIR), 0o755)
                 check(got["_rc"] == 0 and got.get("reason") == "unwritable" and got.get("print") == [NOTICE]
-                      and not os.path.exists(at(r, FILE)),
+                      and not os.path.exists(at(r, DIR)),
                       "tr_unwritable: SPECS_PATH not writable: the could not persist line (%r)" % (got,))
                 os.makedirs(at(r, PRD_DIR + "/dev-workflows"))
                 os.chmod(at(r, PRD_DIR + "/dev-workflows"), 0o555)
@@ -28331,10 +28381,10 @@ exit 3
                 finally:
                     os.chmod(at(r, PRD_DIR + "/dev-workflows"), 0o755)
                 check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE]
-                      and got.get("path") == at(r, FILE) and not os.path.exists(at(r, FILE)),
+                      and named(r, got) and not os.path.exists(at(r, DIR)),
                       "tr_unwritable: a write that fails prints the line and sets the error (%r)" % (got,))
             else:
-                os.makedirs(at(r, FILE))  # a directory where the pointer belongs
+                r.write(DIR, "a file\n")  # a file where the pointers' directory belongs
                 got = rp(r, env, dict(KEYED, body=BODY))
                 check(got["_rc"] == 0 and got.get("written") is False and got.get("error") and got.get("print") == [NOTICE],
                       "tr_unwritable: a write that fails prints the line and sets the error (%r)" % (got,))
@@ -28342,12 +28392,13 @@ exit 3
         def misrooted():
             r, env = rworld("tr-misrooted")
             started = start_(r, env)
-            r.write(FILE, "# Resume — old\n")
+            r.write(LEGACY, "# Resume — old\n")
             got = rp(r, env, dict(KEYED, misrooted=True, body=BODY), "--started", started)
             rec = record(env, CMD) or {}
             check(got["_rc"] == 0 and got.get("report_only") is True and got.get("reason") == "misrooted"
                   and got.get("print") == [] and got.get("written") is False and got.get("path") is None
-                  and got.get("paths") == [] and body(r, FILE) == "# Resume — old\n".encode() and got.get("recorded") is True
+                  and got.get("paths") == [] and body(r, LEGACY) == "# Resume — old\n".encode() and not os.path.exists(at(r, DIR))
+                  and got.get("recorded") is True
                   and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "done",
                   "tr_misrooted: a misrooted call writes nothing and prints nothing, the member recorded (%r)" % (got,))
             got = rp(r, env, dict(KEYLESS, misrooted=True, body=BODY))
@@ -28356,54 +28407,50 @@ exit 3
 
         def link():
             r, env = rworld("tr-link")
-            outside = os.path.join(tmp, "tr-link-outside.md")
-            with open(outside, "w", encoding="utf-8") as fh:
-                fh.write("outside\n")
+            outside = os.path.join(tmp, "tr-link-outside")
+            os.makedirs(outside)
             os.makedirs(at(r, PRD_DIR + "/dev-workflows"))
-            os.symlink(outside, at(r, FILE))
+            os.symlink(outside, at(r, DIR))
             got = rp(r, env, dict(KEYED, body=BODY))
-            with open(outside, encoding="utf-8") as fh:
-                kept = fh.read()
-            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and kept == "outside\n"
-                  and os.path.islink(at(r, FILE)) and got.get("print") == [NOTICE],
-                  "tr_link: a resume.md that is a link out of SPECS_PATH is refused, nothing written there, the line "
+            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and os.listdir(outside) == []
+                  and os.path.islink(at(r, DIR)) and got.get("print") == [NOTICE],
+                  "tr_link: a resume/ that is a link out of SPECS_PATH is refused, nothing written there, the line "
                   "printed (%r)" % (got,))
-            os.unlink(at(r, FILE))
-            r.write(PRD_DIR + "/shared.md", "shared\n")
-            os.symlink("../shared.md", at(r, FILE))
+            os.unlink(at(r, DIR))
+            os.makedirs(at(r, PRD_DIR + "/shared"))
+            os.symlink("../shared", at(r, DIR))
             got = rp(r, env, dict(KEYED, body=BODY))
-            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and os.path.islink(at(r, FILE))
-                  and body(r, PRD_DIR + "/shared.md") == b"shared\n" and got.get("print") == [NOTICE],
-                  "tr_link: a resume.md that is a link inside SPECS_PATH is refused too, no link becomes a file (%r)"
-                  % (got,))
+            check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and os.path.islink(at(r, DIR))
+                  and os.listdir(at(r, PRD_DIR + "/shared")) == [] and got.get("print") == [NOTICE],
+                  "tr_link: a resume/ that is a link inside SPECS_PATH is refused too (%r)" % (got,))
             other = "specifications/PRD-A-2-y"
             r.write(other + "/dev-workflows/resume.md", "other's pointer\n")
-            os.unlink(at(r, FILE))
-            os.rmdir(os.path.dirname(at(r, FILE)))
+            os.unlink(at(r, DIR))
+            os.rmdir(at(r, PRD_DIR + "/dev-workflows"))
             os.symlink(at(r, other + "/dev-workflows"), at(r, PRD_DIR + "/dev-workflows"))
             got = rp(r, env, dict(KEYED, body=BODY))
             check(got["_rc"] == 0 and got.get("error") and got.get("written") is False and got.get("print") == [NOTICE]
                   and body(r, other + "/dev-workflows/resume.md") == b"other's pointer\n"
                   and os.listdir(at(r, other + "/dev-workflows")) == ["resume.md"],
-                  "tr_link: a dev-workflows that is a link to another PRD's is refused, that pointer untouched (%r)"
+                  "tr_link: a dev-workflows that is a link to another PRD's is refused, nothing made there (%r)"
                   % (got,))
 
         def records():
             r, env = rworld("tr-records")
             started = start_(r, env)
-            os.makedirs(at(r, FILE))  # a directory where the pointer belongs: the write fails
+            r.write(DIR, "a file\n")  # a file where the pointers' directory belongs: the write fails
             got = rp(r, env, dict(KEYED, body=BODY), "--started", started)
             rec = record(env, CMD) or {}
             check(got["_rc"] == 0 and got.get("error")
                   and ((rec.get("tail") or {}).get("resume") or {}).get("outcome") == "failed",
                   "tr_records: a failed write counts as made and is recorded failed (%r, %r)" % (got, rec.get("tail")))
             env.pop("CLAUDE_CODE_SESSION_ID")
-            os.rmdir(at(r, FILE))
+            os.unlink(at(r, DIR))
             got = rp(r, env, dict(KEYED, body=BODY), "--started", "2026-12-10T10:00:00Z")
             check(got["_rc"] == 0 and got.get("recorded") is False and got.get("error") is None
-                  and body(r, FILE) == BODY.encode(),
+                  and text_of(r, got) == BODY.encode(),
                   "tr_records: no session id writes the pointer and records nothing (%r)" % (got,))
-            bounded(r, FILE, "a call with no session")
+            bounded(r, of(r, got), "a call with no session")
 
         def input_():
             r, env = rworld("tr-input")
@@ -28420,7 +28467,7 @@ exit 3
             for what, data, word in bad:
                 got = rp(r, env, data)
                 check(usage_line(got) and word in got["_err"] and r.git("status", "--porcelain") == before
-                      and not os.path.exists(at(r, FILE)),
+                      and not os.path.exists(at(r, DIR)),
                       "tr_input: %s is a usage error naming it, nothing written (%r)" % (what, got))
             secret = "clone https://u:SECRETTOK@example.invalid/r.git"
             for what, body_ in (("a NUL", secret + "\x00\n"), ("a lone surrogate", secret + "\ud800\n"),
@@ -28446,6 +28493,8 @@ exit 3
                   "tr_pins: rp.no-specs is session-hygiene §1's line (%r)" % (lines.tail_pins(texts),))
 
         case("tr_write", write)
+        case("tr_once", once)
+        case("tr_keeps", keeps)
         case("tr_redact", redact)
         case("tr_no_folder", no_folder)
         case("tr_unwritable", unwritable)
