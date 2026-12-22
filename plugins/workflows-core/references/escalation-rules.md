@@ -64,6 +64,15 @@ question instead. A plain-text question may still name its own way out in the qu
 (`…, or type cancel`), as the *Branch prefix undetected* identity variant does, and needs no array
 for it.
 
+### A question's own text has a limit
+
+`AskUserQuestion` refuses a question of more than about 2,000 characters, so a rule that puts content in *the question's own text* — a play-back, a list of findings, a conflict quoted whole — is kept by fitting the content, never by asking a question the tool refuses or by moving the content into prose printed before it. Count the text before the call and keep it under 1,900 characters. Where it does not fit, take the first of these that does:
+
+1. **Split it at its own items** — a story, a criterion, a finding, a conflict — into up to four questions in one call, each showing its items whole and offering the same options, the first saying how many there are. A gate split this way is passed only where every one of them is answered with the option that passes it; an answer that corrects one part reopens that part alone.
+2. **One line per item, with the whole text in a file.** Write the content to a file where the run keeps its temporary files, or name the artifact where it is already written there, and give in the question the file's absolute path and one line per item: its id and what it says happens. Split those lines by step 1 where they need it, over more than one call where four questions do not hold them.
+
+**No item is dropped, and none is replaced by a count.** *"62 test cases"* asks the user to confirm what nothing showed them. Leave out what means nothing to the user, such as the path of a copy the run made for an agent, and say that the text is shortened wherever it is. Where a command records a question's shown text, it records the text as asked, each part of a split as a question of its own.
+
 ## Choice lists are presented verbatim
 
 **A choice list written into a command phase is presented to the user verbatim. Its options, their

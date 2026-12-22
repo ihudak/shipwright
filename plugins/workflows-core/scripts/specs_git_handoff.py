@@ -2767,11 +2767,13 @@ def _ha_hidden(ctx):
 
 
 def _ha_push(ctx, branch):
-    """§2.5's push as the script runs it: push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the
-    call found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
+    """§2.5's push as the script runs it: a fetch of <default>, capped at FETCH_CAP, its exit and output never read --
+    origin's <default> may have moved since the run's last fetch, and git, holding none of the commits origin names, would
+    then send the whole history -- and push -u origin <branch>, capped at PUSH_CAP, with GIT_NO_LAZY_FETCH as the call
+    found it, its output read only through redact_text and its exit status the outcome -- (pushed, None) on 0;
     (failed, text.push-capped) where the cap ended it; (refused, the first line holding _ACCESS's words); else (failed,
     the first line opening !, error: or fatal:, in any case -- a rejection's ! [rejected] line where git prints one
-    -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing is fetched,
+    -- or the first line where none does). A non-fast-forward rejection is one more failure: nothing more is fetched, or
     pulled, merged or pushed again (PH §1 rule 4). A signal that ends the push (git_bounded raising, the harness
     stopping the call) is read from refs/remotes/origin/<branch>: (pushed, None) where it names refs/heads/<branch>'s
     commit, the push having landed, else (failed, the error's text, "git push ended by signal <n>") -- so the call goes
@@ -2779,6 +2781,8 @@ def _ha_push(ctx, branch):
     host, sb, lines = ctx.host, ctx.sb, ctx.lines
     with _as_called(ctx):
         try:
+            if ctx.default:
+                sb.git_bounded(ctx.root, FETCH_CAP, "fetch", "origin", ctx.default)
             p = sb.git_bounded(ctx.root, PUSH_CAP, "push", "-u", "origin", branch)
         except host.not_run as e:
             with _no_lazy_fetch():

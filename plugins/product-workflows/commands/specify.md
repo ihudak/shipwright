@@ -1269,6 +1269,8 @@ the grill/author. **Advisory** — never blocks; proceed to Phase 6 once finding
 
 ## Phase 6 — Finalize + review gate
 
+**Before each dispatch of `spec-reviewer`, the re-review's included, check that the specification's inputs still stand** — save on `prd_outside` (Phase 0): execute `Skill(skill: "workflows-core:reference", args: "document-lineage inputs-check")` §8 with `captures` = Phase 2.5's capture and `doc` = the feature folder's `specification.md`. On *Take the change in now*, the file it captures again takes the old one's place, and the brief's `applicable_ard` holds the Rules as they now stand.
+
 1. **Dispatch `spec-reviewer`.**
 
 → Agent (subagent_type: "product-workflows:spec-reviewer", model: `<review_model — §2 Opus chain, equal to spec-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -1352,6 +1354,8 @@ Cap: one fix cycle + one re-review maximum. A finding applied at that offer afte
 ## Phase 7 — Handoff
 
 First compare the session file's `## Run environment`, per `Skill(skill: "workflows-core:reference", args: "session-hygiene resume-environment")` §6 point 2 — loading that part afresh, as §6 says, even where it is in this conversation. On a mismatch, *Stop* writes and hands off nothing below and goes on to Phase 8 under `specs_git: misrooted`, and *Go on pinned* pins every later step to the recorded environment (§6). Then write `specification.md` (`Published: no`), `_session.md` and `_glossary.md` — never an `idea.md`, on either route (Phase 2) — into the run's feature folder: the folder Phase 0 resolved (the PRD folder, the slice folder on the BRD route, or the `EPIC-` subfolder an Epic address resolved), unless Step A then re-pointed the run to an Epic, whose `EPIC-` subfolder supersedes it (*Re-pointing the feature folder after the picker*).
+
+**Check the inputs once more**, by *Before each dispatch of `spec-reviewer`* (Phase 6), before the stamp below: a change taken in here is an edit after the last review, reported as Phase 6 reports one.
 
 **Stamp the specification** as soon as it is written, before anything stages it — save on `prd_outside` (Phase 0), which records nothing (Phase 2.5): execute `document-lineage` `record` §5 step 2 against it with Phase 2.5's capture, and, where that phase ran `upstream-check`, accept into it with that check's file as the same step says.
 

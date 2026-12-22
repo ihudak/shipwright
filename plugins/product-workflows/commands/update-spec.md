@@ -117,6 +117,8 @@ As `/specify` Phase 5.5, over the revised file: `Skill(skill: "workflows-core:re
 
 ## Phase 5 — Review gate
 
+**Before each dispatch of `spec-reviewer`, the re-review's included, check that the revision's inputs still stand**: execute `Skill(skill: "workflows-core:reference", args: "document-lineage inputs-check")` §8 with `captures` = Phase 0 step 7's capture and `doc` = the feature folder's `specification.md`. On *Take the change in now*, each item the change bears on joins the change list with its kind and the source `upstream`, as Phase 2 lists one, and is revised by Phase 4's rules; and the file captured again takes the old one's place.
+
 Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying two more lines:
 
 → Agent (subagent_type: "product-workflows:spec-reviewer", model: `<review_model — §2 Opus chain, equal to spec-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -150,7 +152,9 @@ Report each document with the IDs it cites that changed, and the kind of each, a
 
 ## Phase 7 — Handoff
 
-**Stamp the revision first**: execute `document-lineage` `record` §5 step 2 against the revised `specification.md` with Phase 0 step 7's capture, accepting into it with that check's file where step 7a ran `upstream-check`, before the offer below stages anything.
+**Check the inputs once more**, by *Before each dispatch of `spec-reviewer`* (Phase 5): a change taken in here is an edit after the last review, reported as Phase 5 reports one.
+
+**Then stamp the revision**: execute `document-lineage` `record` §5 step 2 against the revised `specification.md` with Phase 0 step 7's capture, accepting into it with that check's file where step 7a ran `upstream-check`, before the offer below stages anything.
 
 **Offer** (commit-when-asked — never automatic), invoking `Skill(skill: "workflows-core:reference", args: "phase-handoff handoff-to-main")` and running its §4.3 push-target probe, then presenting its **gated — stopping** array verbatim, with the one line §4.3 puts immediately above the array where one applies — its flag line, or its no-remote line:
 ```
