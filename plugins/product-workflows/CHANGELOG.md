@@ -24,6 +24,14 @@ GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowe
 
 Released with `workflows-core` 1.118.1, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [3.99.18] — 2026-12-22
+
+Pages only; no command changes (`workflows-core` 1.118.1).
+
+### Fixed
+
+- **The *Resume and checkpoints* page** says a pointer reopens the legacy `resume.md` only where it is readable, which it left out in two places; that a pointer the run cannot read, or that lacks one of its *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines or holds one twice, supersedes no other; and that a pointer name already taken prints a warning of its own, not the `set $SPECS_PATH` one.
+
 ## [3.99.17] — 2026-12-22
 
 ### Changed
