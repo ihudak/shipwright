@@ -165,8 +165,10 @@ it can be -- a record list it cannot delete being the error; it writes nothing i
 cost-relocate moves the pending cost files the user chose into the PRD directory's cost files, by cost-emission §9,
 each file deleted once its entries stand there; it records no member. tail resume is session-hygiene §1's Location for
 the resume pointer, its input the pointer's whole text, which the run composed: it is written, redacted by
-redact_text over the whole body, with a final line end where it has none, over the pointer standing in
-<PRD-dir>/dev-workflows/resume.md -- the parent PRD's directory for an Epic -- through the tail module's _write_entry,
+redact_text over the whole body, with a final line end where it has none, to a new file of the run's own,
+<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md -- the parent PRD's directory for an Epic -- through the tail module's
+_write_entry, created and never overwritten, so a name that already stands is a failed write; no other file there is
+changed or removed;
 and a line diff names every line the redaction changed or removed, by number, in the result; where the run resolved no folder, or the folder is not
 a directory there, it writes and prints nothing, and where SPECS_PATH is unset or not writable, or the write fails or
 is refused, it prints that reference's could-not-persist line.

@@ -644,7 +644,7 @@ proceeds past it. A caller that maps the record's statuses onto outcomes of its 
 the whole run**, as `specs-repo-git` §3.3 G0 sets `specs_git: blocked`. A stopped run still runs its
 emitter tail (`specs-repo-git` §4), and under that flag every emitter falls to its report-only tier:
 cost (`cost-emission` §8), feedback (`feedback-emission` §2), follow-ups (`followup-emission` §2) and
-`resume.md` (`session-hygiene` §1). `commit-artifacts` skips with the notice repeated, so the run
+the resume pointer (`session-hygiene` §1). `commit-artifacts` skips with the notice repeated, so the run
 writes nothing under `$SPECS_PATH`.
 
 **The stop is one line**, naming the variable, its value, the signal and the value to set, plus the
@@ -1045,7 +1045,7 @@ legacy:  true | false                             # true when §5's fallback res
 matches: [ <absolute path>, … ]                   # ambiguous only
 ```
 
-**A caller whose Phase 0 stops on what this returns, before it has a deliverable, a branch or a handoff, has refused, and still runs its emitter tail** as `workflows-core:specs-repo-git` §4's *A run that refuses before it has written anything* settles it: the cost entry and the terminal commit, and no feedback, follow-ups or `resume.md`. A
+**A caller whose Phase 0 stops on what this returns, before it has a deliverable, a branch or a handoff, has refused, and still runs its emitter tail** as `workflows-core:specs-repo-git` §4's *A run that refuses before it has written anything* settles it: the cost entry and the terminal commit, and no feedback, follow-ups or resume pointer. A
 live `/dev-workflows:design` that stopped on `invalid` ran none of it, and the next command of the
 session was charged its tokens.
 

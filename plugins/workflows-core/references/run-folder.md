@@ -2,7 +2,7 @@
 
 Single source of truth for a command's **run folder**: where one run of one command keeps its working state, so that a run interrupted mid-way — a crash, a container restart, usage limits that stop the user for hours — and started again on the same machine continues where it stopped. Every agent that finished keeps its result, every answer the user gave stands while what they were shown is unchanged, and a side effect already made is not made again. An agent cut off mid-flight is dispatched again. This file's consumers are not listed in it, so that no copy of the list goes stale: re-derive them with `grep -l 'args: "run-folder ' plugins/*/commands/*.md`.
 
-It is not `/dev-workflows:implement`'s mechanism, which resumes by its own script, `dev-workflows`' `scripts/run-state.py`, with its own state file; the two never share a folder. Nor does it hand work between commands: that stays the specs repository's job — committed, pushed, merged — and `resume.md` stays the pointer between commands. A run folder lives and dies within one run of one command, on one machine.
+It is not `/dev-workflows:implement`'s mechanism, which resumes by its own script, `dev-workflows`' `scripts/run-state.py`, with its own state file; the two never share a folder. Nor does it hand work between commands: that stays the specs repository's job — committed, pushed, merged — and the resume pointer (`session-hygiene` §1) stays what points one command to the next. A run folder lives and dies within one run of one command, on one machine.
 
 ## 1. The script, the folder and its key
 

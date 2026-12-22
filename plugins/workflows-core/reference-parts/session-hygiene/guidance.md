@@ -72,7 +72,7 @@ own `next-phase-offer` output already carries. The role graph is owned by
   carries the run across an automatic compaction; a step list past one run's reach is
   decomposed into a unit of its own (`context-management.md`'s *Decompose*).
 - **`/vuln`, `/upgrade`** (big, non-pipeline, no role transition) → a plain end-of-run
-  **`/compact`** suggestion only; no `resume.md` (durable state is the branch/PR).
+  **`/compact`** suggestion only; no resume pointer (durable state is the branch/PR).
 
 ## 4. Session-name aid
 
@@ -117,10 +117,10 @@ folder, and carries no line there either.
    ends, so acting on the printed suggestion is safe. Prepare is unconditional
    (PRD-scoped, on a run that takes the whole emitter tail), save on a run carrying `specs_git: misrooted` (§1); only the
    suggestion is adaptive. The canonical terminal order is:
-   **deliverable + handoff → feedback → follow-ups → cost → `resume.md` →
+   **deliverable + handoff → feedback → follow-ups → cost → the resume pointer →
    `commit-artifacts` → the run's last printed output**. What binds every
    command is the **emitter tail** — feedback → follow-ups → cost →
-   `resume.md` → `commit-artifacts`. A command's deliverable-side finish may
+   the resume pointer → `commit-artifacts`. A command's deliverable-side finish may
    sit anywhere relative to the tail, including between its members, at
    whatever point suits it: `/document`'s conditional `Phase 8.5 — Finish &
    handoff` sits between feedback and follow-ups — it is the docs-repo git
@@ -130,7 +130,7 @@ folder, and carries no line there either.
 3. **Role-aware via a single graph** — the compact/clear split reads
    `next-phase-offer.md`'s role labels; the role graph is not duplicated here.
 4. **Mode-aware** — direct / doc-edit / non-pipeline / pre-PRD runs → no
-   `resume.md`, no `/rename`, and the suggestion degrades to a plain optional `/compact`
+   resume pointer, no `/rename`, and the suggestion degrades to a plain optional `/compact`
    note (or is omitted, consistent with `next-phase-offer`'s mode-aware omission).
    **Three reasons sit in that set and only one of them is "no PRD anchor"**, exactly as §1
    separates them: `/implement` direct mode and `/document` Mode B have no PRD directory to

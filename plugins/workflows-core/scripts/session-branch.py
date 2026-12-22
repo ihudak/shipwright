@@ -3792,6 +3792,9 @@ def selftest():
         R_SECF = "specifications/PRD-A-1-x/EPIC-A-1-1-y/_security.md"
         R_FU = "specifications/PRD-A-1-x/follow-ups.md"
         R_RS = "specifications/PRD-A-1-x/dev-workflows/resume.md"
+        R_PTR = "specifications/PRD-A-1-x/dev-workflows/resume/20261201T000000Z-aaaaaaaa.md"  # per-run pointers
+        R_PTR_NEW = "specifications/PRD-A-1-x/dev-workflows/resume/20261222T100812Z-bbbbbbbb.md"
+        R_PTR_TOO = "specifications/PRD-A-1-x/dev-workflows/resume/20261222T100900Z-cccccccc.md"
         R_PEND = "dev-workflows-cost/pending-2026-10-28-abcd1234.md"
         R_ACC = "specifications/PRD-A-2-café/dev-workflows/A-2-feedback.md"
         R_COST = "specifications/PRD-A-2-café/dev-workflows/cost/5e55a0d1.md"  # PRD-A-1-x holds no cost/ at p
@@ -3840,6 +3843,10 @@ def selftest():
             r.write(REG + "register.json", js)
             r.write(REG + "register.md", md)
 
+        def pointer(done):
+            """A per-run pointer; two of them differ only in the *Last completed* line."""
+            return "**Last completed:** %s\n" % done + "".join("- carried forward: item %d\n" % i for i in range(1, 7))
+
         def rworld(tmp, attrs):
             """A bare origin (no hook) and two clones of a seed holding every session-file shape the
             replay settles, under the repository .gitattributes <attrs>, where one is given."""
@@ -3854,6 +3861,7 @@ def selftest():
             seed.write(R_SECF, SEC_HEAD + SEC_1)
             seed.write(R_FU, "- [ ] one\n")
             seed.write(R_RS, "pos: base\n")
+            seed.write(R_PTR, pointer("2026-12-01T00:00:00Z"))
             seed.write(R_PEND, COST_HEAD + cost("2026-10-27T08:00:00Z"))
             seed.write(R_COST, COST_HEAD + cost("2026-10-26T15:00:00Z"))
             seed.write(R_ACC, SEED)
@@ -3983,6 +3991,8 @@ def selftest():
                                           "--", p], stdout=subprocess.PIPE).stdout.decode("utf-8").strip().rsplit(": ", 1)[-1]
                     check(got == want, "REPLAY_BLOCK gives %s merge: %s, not %s" % (p, want, got))
         guarded("replay_ok and REPLAY_BLOCK", replay_ok_cases)
+        got = merge_class("specifications/PRD-A-1-x/dev-workflows/resume/20261222T100812Z-ab12cd34.md")
+        check(got == "block", "per-run pointer: falls in the block class (%r)" % got)
 
         def replay_cases(attrs):
             tag = attrs.strip() if attrs else "no .gitattributes"
@@ -4075,6 +4085,49 @@ def selftest():
                     check(got.get("refused") == {"reason": "conflict", "path": R_RS},
                           "[replay: resume.md removed by the teammate, %s] c's change to it refuses (%r)" % (tag, got))
                 guarded("resume.md removed by the teammate, " + tag, resume_removed)
+
+                # one pointer per run: written once, never changed, removed later by the after-merge cleanup
+                def pointer_removed():
+                    a, (got,) = replay_run("per-run pointer removed, " + tag, where("pointer-removed"), attrs,
+                                           lambda r: r.write(R_PTR_NEW, "pos: team\n"),
+                                           [lambda r: os.remove(os.path.join(r.path, R_PTR))])
+                    tip = got.get("tip")
+                    check(got.get("refused") is None and at(a, tip, R_PTR) is None
+                          and at(a, tip, R_PTR_NEW) == "pos: team\n",
+                          "per-run pointer: a removal on one side over an unchanged file replays clean (%r)" % (got,))
+                guarded("per-run pointer removed, " + tag, pointer_removed)
+
+                def pointer_removed_by_origin():
+                    a, (got,) = replay_run("per-run pointer removed by origin, " + tag, where("pointer-removed-origin"),
+                                           attrs, lambda r: os.remove(os.path.join(r.path, R_PTR)),
+                                           [lambda r: r.write(R_PTR_NEW, "pos: mine\n")])
+                    tip = got.get("tip")
+                    check(got.get("refused") is None and at(a, tip, R_PTR) is None
+                          and at(a, tip, R_PTR_NEW) == "pos: mine\n",
+                          "per-run pointer: a removal on one side over an unchanged file replays clean (origin removes) (%r)" % (got,))
+                guarded("per-run pointer removed by origin, " + tag, pointer_removed_by_origin)
+
+                # two runs each carry the same items into a pointer of their own; with nothing deleted,
+                # git has no deleted file to pair either near-copy with as a rename
+                def pointers_added():
+                    team, mine = pointer("2026-12-22T10:08:12Z"), pointer("2026-12-22T10:09:00Z")
+                    a, (got,) = replay_run("per-run pointers added, " + tag, where("pointers-added"), attrs,
+                                           lambda r: r.write(R_PTR_NEW, team),
+                                           [lambda r: r.write(R_PTR_TOO, mine)])
+                    tip = got.get("tip")
+                    check(got.get("refused") is None and at(a, tip, R_PTR) == pointer("2026-12-01T00:00:00Z")
+                          and at(a, tip, R_PTR_NEW) == team and at(a, tip, R_PTR_TOO) == mine,
+                          "per-run pointer: two sides adding near-copies, deleting nothing, replay clean (%r)" % (got,))
+                guarded("per-run pointers added, " + tag, pointers_added)
+
+                def pointer_removed_both():
+                    def remove(r):
+                        os.remove(os.path.join(r.path, R_PTR))
+                    a, (got,) = replay_run("per-run pointer removed on both sides, " + tag, where("pointer-removed-both"),
+                                           attrs, remove, [remove])
+                    check(got.get("refused") is None and at(a, got.get("tip"), R_PTR) is None,
+                          "per-run pointer: a removal on both sides replays clean (%r)" % (got,))
+                guarded("per-run pointer removed on both sides, " + tag, pointer_removed_both)
 
                 # a teammate renamed the PRD folder: merge-tree follows the rename and would publish the
                 # run's content at a path the run never wrote -- c's resume.md under both folders, or a

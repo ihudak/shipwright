@@ -24,6 +24,12 @@ GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowe
 
 Released with `workflows-core` 1.117.1, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [3.99.17] — 2026-12-22
+
+### Changed
+
+- **Every command that writes a resume pointer writes this run's own**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md` (`<BRD-dir>/…` on the BRD route), created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): the BRD route's six commands, `/brd-proposal`, `/prd-proposal`, `/create-prd`, `/update-prd`, `/create-ard`, `/specify`, `/update-spec` and `/epics`. `/idea` and `/harvest-decisions`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written, which can hold the latest position where an earlier release rewrote it after the newest pointer; the environment page names the pointer by its new noun.
+
 ## [3.99.16] — 2026-12-22
 
 macOS: one fix, and self-tests that pass there. Needs nothing from the other plugins' releases.

@@ -85,8 +85,8 @@ that is itself one of the four feedback commands or `/diagnose-session` resolves
 as §8 tier 2's `Otherwise` sends it. Surface the persisted path (or the report-only
 notice). This runs BEFORE the commit step below, per the emitter tail in
 `${CLAUDE_PLUGIN_ROOT}/references/session-hygiene.md` §5 (feedback -> follow-ups ->
-cost -> `resume.md` -> `commit-artifacts`; this command has no follow-ups or
-`resume.md` step, so it goes feedback -> cost -> commit).
+cost -> the resume pointer -> `commit-artifacts`; this command has no follow-ups or
+resume-pointer step, so it goes feedback -> cost -> commit).
 
 **Then commit session artifacts (terminal).** Invoke `Skill(skill: "workflows-core:specs-git", args: "end")`, which runs the `commit-artifacts` entry point of `${CLAUDE_PLUGIN_ROOT}/references/specs-repo-git.md` (§4) by script, and follow it.
 It stages ONLY the §2.1 bounded

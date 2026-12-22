@@ -35,6 +35,25 @@ GIT-G1 Part 3 batch 2b's follow-ups (`docs/superpowers/plans/2026-12-22-git-g1-2
 
 Released with `product-workflows` 3.99.17, whose `/brd-package` makes its `prepare` call without `--later` and names the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [1.118.0] — 2026-12-22
+
+One resume pointer per run, so the pointer no longer causes a merge conflict (`dev-workflows` 4.73.8, `docs-workflows` 1.56.5, `product-workflows` 3.99.17, `security-workflows` 0.13.22, which write it). **What changes for you.** Two sessions on one PRD folder used to overwrite the same `<PRD-dir>/dev-workflows/resume.md`, so their branches conflicted on it whenever both merged. Each run now adds a file of its own beside the others, and two branches that each added one merge clean.
+
+### Changed
+
+- **One pointer per run** (`references/session-hygiene.md` §1, *Location*): a run writes `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md` — `<stamp>` the write's UTC time as `YYYYMMDDTHHMMSSZ`, `<id8>` the first eight characters of `CLAUDE_CODE_SESSION_ID` lowercased with everything outside `[a-z0-9]` removed, or eight random hex characters where that leaves fewer — created once and never overwritten; a name that already stands is a failed write, which writes nothing and removes nothing. An Epic's run still writes its parent PRD's folder, a BRD-route run its BRD folder's.
+- **Each pointer ends with a `Read:` line**, naming the pointers its run read — a per-run one by its file name, the legacy one as `resume.md (<its Last completed datetime>)` — or `none`.
+- **A run reads the folder's open pointers before it writes** (§1, *Read the folder's open pointers first*): each `dev-workflows/resume/*.md` no other readable pointer's `Read:` line lists, and the legacy `resume.md` unless a pointer lists it with the datetime it holds now. It finds them in one `grep` of every pointer's `Read:` line and reads in full only the open ones. It carries each item still open once, keeping the earliest of its waiting datetimes where several pointers hold it, and skips a superseded pointer whole. A pointer it cannot read supersedes nothing and is named in the run's final report.
+- **A run never deletes or changes a pointer** — another run's, its own earlier one or the legacy `resume.md`. Two branches that each delete a pointer and add a near-copy of it conflict as a rename; branches that only add, or one that only deletes against one that only adds, merge clean.
+- **The legacy `resume.md` is read, never written.** An earlier release still installed on another machine keeps writing it, and a current run reads it.
+- **`specs-git.py tail resume`** (`scripts/specs_git_tail.py`) writes the run's own pointer under `dev-workflows/resume/`, created and never overwritten, in step with §1. No command routes to it yet; each writes its pointer by hand from §1.
+- `specs-repo-git`, `phase-handoff`, `addressing`, `run-folder`, `/feedback`, `/frames`, `/prompt` and the environment page say "resume pointer" where they said `resume.md`, and name the legacy file as the legacy one where they still mean it.
+
+### Known limits
+
+- **Pointers accumulate.** A folder keeps one pointer per run until a cleanup command removes them, and none ships yet: the after-merge command that will is designed separately.
+- **An item can come back after a parallel merge.** An item a run on one branch settled itself, leaving no record the command check reads, is carried again from a sibling branch's pointer once both merge, until a run of that command writes a pointer in the folder; §1 lists it among the items that stay longer than they need.
+
 ## [1.117.0] — 2026-12-22
 
 Claude Opus 5.6 and Claude Sonnet 5.6 are priced and routed (`dev-workflows` 4.73.7, `docs-workflows` 1.56.3, `product-workflows` 3.99.15, `security-workflows` 0.13.21).
