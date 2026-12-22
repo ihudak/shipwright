@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.73.10] — 2026-12-22
+
+With `workflows-core` 1.119.0.
+
+### Changed
+
+- **`/design` checks that its inputs still stand**, before each `design-reviewer` dispatch and before it stamps `design.md`: an input the default branch changed while the run was under way is shown, and taken in or left (`workflows-core:document-lineage` §8, `inputs-check`).
+- The *`/design`*, *`/implement`* and *`/conformance`* pages say how the lineage question now recommends on an Epic.
+
+### Fixed
+
+- **`/implement` hands `code-review` the ARD deviations its documents already record.** The review brief carried only the deviations the run itself logged, so a departure the design had recorded and flagged to the architect came back as an unrecorded one, a BLOCKER.
+
 ## [4.73.9] — 2026-12-22
 
 Pages only; no command changes (`workflows-core` 1.118.1).

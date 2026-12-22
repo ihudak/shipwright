@@ -84,7 +84,7 @@ Each requirement is traced where its code can live: an Epic's in its target repo
 
 Before tracing, every run prints how many requirements it will trace across how many repositories. Each repository's tracer writes its verdicts to a file the run reads, and on a large run takes its requirements from a file too; every verdict cites the exact line, or a tight range of the lines it relied on, never an approximate one, which is what lets the re-check, the drift check and the grouping above read it.
 
-**A current chain under the documents, or your say-so.** Before it reads a requirement, the run checks the lineage of each document it traces up the chain. Where one was built from a document that has since changed, or carries no lineage record yet, it shows what moved and asks whether to revise the highest stale document first or proceed; *proceed* is recorded in `_conformance.md`, so the next run does not ask again about the same version.
+**A current chain under the documents, or your say-so.** Before it reads a requirement, the run checks the lineage of each document it traces up the chain. Where one was built from a document that has since changed, or carries no lineage record yet, it shows what moved and asks whether to revise the highest stale document first or proceed; *proceed* is recorded in `_conformance.md`, so the next run does not ask again about the same version. On an Epic it also says whether what moved touches anything the Epic cites, and recommends accordingly: revise first where it does, proceed where it does not, and neither where what changed is general text, a decision the Epic does not cite or something new in a story it covers.
 
 ## The walk
 

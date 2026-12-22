@@ -117,6 +117,8 @@ As `/specify` Phase 5.5, over the revised file: `Skill(skill: "workflows-core:re
 
 ## Phase 5 — Review gate
 
+**Before each dispatch of `spec-reviewer`, the re-review's included, check that the revision's inputs still stand**: execute `Skill(skill: "workflows-core:reference", args: "document-lineage inputs-check")` §8 with `captures` = Phase 0 step 7's capture and `doc` = the feature folder's `specification.md`. On *Take the change in now*, each item the change bears on joins the change list with its kind and the source `upstream`, as Phase 2 lists one, and is revised by Phase 4's rules; and the file captured again takes the old one's place.
+
 Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying two more lines:
 
 → Agent (subagent_type: "product-workflows:spec-reviewer", model: `<review_model — §2 Opus chain, equal to spec-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -134,6 +136,8 @@ Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying t
 ---
 
 ## Phase 6 — Downstream
+
+**Check the inputs once more**, by *Before each dispatch of `spec-reviewer`* (Phase 5), before this phase names what the revision reaches, so an item a change taken in here supersedes is named with the rest. Such a change is an edit after the last review, reported as Phase 5 reports one.
 
 **Close the consumption loop first**, by `/specify` Phase 7's *close the consumption loop* paragraph: `specification` added to the `consumed_by` of each grounding finding and, on the BRD route, each decision record **this run newly drew on**. In a grounding file Phase 2's *Upstream* differing-copy test found differing, this run drew on `<default-ref>`'s copy, and the stamp still goes into the working copy, as in every other grounding file, on the finding the working copy holds under the same id; a finding the working copy does not hold under that id — one it no longer holds, one it never held, or any, where no copy is on disk, which this run never creates — takes no stamp, and the Final report names it. Those stamps, `specification.md` and its archive are this run's only deliverables — Phase 9's session bookkeeping aside; no design, Epic, `_coverage.md`, PRD or ARD is ever written.
 

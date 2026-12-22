@@ -937,6 +937,9 @@ it is branch 4: left exactly as written and reported, **MINOR**. Either way it i
 a tracker ticket, which nobody created.
 
 ## Phase 5 — Review gate
+
+**Before each dispatch of `ard-reviewer`, the re-review's included, check that the ARD's inputs still stand** — save on `prd_outside` (Phase 0): execute `Skill(skill: "workflows-core:reference", args: "document-lineage inputs-check")` §8 with `captures` = Phase 2's capture and, where Phase 4.3 took one of the PRD folder's model, that file, and `doc` = the target `ard.md`. On *Take the change in now*, each file it captures again takes the old one's place.
+
 Dispatch `ard-reviewer` (Opus, frontmatter-pinned; recorded as `review_model`, no override unless §10 enforces a model):
 
 → Agent (subagent_type: "product-workflows:ard-reviewer", model: `<review_model — §2 Opus chain, equal to ard-reviewer's frontmatter pin; under §10, run_flags.enforced_model>`):  # recorded in model_routing as review_model above, frontmatter-pinned, no override added unless §10 enforces a model
@@ -980,6 +983,8 @@ On `BLOCK`, where the `BLOCK` review also leaves open at least one `MAJOR`, `MIN
 
 ## Phase 6 — Handoff
 Write the ARD file(s) into the feature folder.
+
+**Check the inputs once more**, by *Before each dispatch of `ard-reviewer`* (Phase 5), before the stamp below: a change taken in here is an edit after the last review, reported as Phase 5 reports one.
 
 **Stamp each ARD file written**, before anything stages it — save on `prd_outside` (Phase 0), which records nothing (Phase 2): execute `document-lineage` `record` §5 step 2 against it with Phase 2's capture, and, where that phase ran `upstream-check` and the run went on past it, accept into it with that check's file as the same step says.
 

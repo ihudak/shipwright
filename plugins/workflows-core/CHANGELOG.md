@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.119.0] — 2026-12-22
+
+From the feedback of a live specs repository: with `dev-workflows` 4.73.10 and `product-workflows` 3.99.19, whose commands run the new `inputs-check`.
+
+### Added
+
+- **`document-lineage` §8, `inputs-check`: an input that moved while the run was under way.** `/design`, `/specify`, `/update-spec` and `/create-ard` read their inputs once, at the start, and a revision another session merged meanwhile was met only where the run happened to fetch, often after its last review. The check fetches the default branch and compares what the run read with what is there, before each reviewer dispatch and before the document is stamped, and asks whether to take the change in. `scripts/lineage.py` gains `moved` and `recapture`, and a capture records the default branch's blob beside the one read (`at_ref`); a capture file without it is still read.
+- **`escalation-rules` §0, *A question's own text has a limit*.** `AskUserQuestion` refuses a question of more than about 2,000 characters, while many rules put a whole play-back or finding in the question's own text. The rule says how to fit it: split at its items into up to four questions, or give one line per item with the whole text in a file, and never replace an item with a count.
+
+### Changed
+
+- **The lineage question recommends by what moved** (`document-lineage` §6 step 3, `lineage.py check`'s `touches`, `unsure`, `recommend`). It marked *Stop — revise first* as recommended for every stale link, so a revision that concerned other Epics sent the author of this one to revise it, once per command. On an Epic, *Stop* is now recommended where an item the Epic cites moved, *Proceed* where none did, and neither where what moved is general text, a decision the Epic does not cite or an item new in a story it covers, the question then saying what changed. `highest` names a document among the links that decided it. A chain with no one Epic keeps *Stop*, as does a document behind one in the Epic's own folder.
+- **An acceptance is honoured across one Epic's documents** (§6 step 1): a stale link accepted while the Epic's specification was written is not asked about again by the command that writes its design, until the upstream moves again. An acceptance counts only for the documents its holder was built on, in the callers that never ask too, so one a rewritten specification holds no longer hides a design built on the older copy.
+
+### Fixed
+
+- **The handoff fetches the default branch just before it pushes** (`phase-handoff` §2.5, `scripts/specs_git_handoff.py`). Where that branch had moved on `origin` since the run's last fetch, git found no commit in common, sent the whole history for a one-commit branch and hit the 60-second cap.
+- One path in two capture files at one blob is stamped once, whatever else the entries hold.
+
 ## [1.118.1] — 2026-12-22
 
 Follow-ups to one resume pointer per run (`dev-workflows` 4.73.9, `docs-workflows` 1.56.6, `product-workflows` 3.99.18, `security-workflows` 0.13.23, whose pages change).

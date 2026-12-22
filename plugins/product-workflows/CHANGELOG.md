@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.19] — 2026-12-22
+
+With `workflows-core` 1.119.0.
+
+### Changed
+
+- **`/specify`, `/update-spec` and `/create-ard` check that their inputs still stand**, before each reviewer dispatch and before they stamp the document: an input the default branch changed while the run was under way is shown, and taken in or left (`workflows-core:document-lineage` §8, `inputs-check`). In `/update-spec` a change taken in joins the change list as an upstream item.
+- The three commands' pages say so, and how the lineage question now recommends on an Epic.
+
 ## [3.99.18] — 2026-12-22
 
 Pages only; no command changes (`workflows-core` 1.118.1).
