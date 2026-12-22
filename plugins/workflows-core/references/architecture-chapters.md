@@ -89,7 +89,7 @@ The run stops, writing nothing, at the first of these that holds.
 
 ## 4. Plan — `dispatch-chapter-planner`
 
-Where §3 left no item, no stale citation and no orphan → report `Nothing to apply: every accepted decision has an outcome in applied.yaml.`, with `waiting`, and stop.
+Where §3 left no item, no stale citation and no orphan → report `Nothing to apply: every accepted decision has an outcome in applied.yaml.`, with `waiting`, and stop — save where §3's first-run answer settled items: then go on to §6, which has no list to show and asks its last question alone.
 
 ```
 → Agent (subagent_type: "workflows-core:chapter-planner", model: <review_model — §2 Opus chain; under §10, run_flags.enforced_model>):
@@ -142,7 +142,7 @@ Then ask, in prose, because a pick list this long is not a `choices` array (`wor
 
 `Reply by number, C and T rows included: apply <n,…>; change <n> — <what>; not needed <n,…> — <reason>. "apply all" takes every row that has an edit, and "T" records that row as staying with its team. Anything you leave out is left as it is and comes back next run.`
 
-Every edit the answer applies is then shown in full, its exact new text beneath the file and place it goes to, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), and confirmed: `choices: ["Write these edits", "Change it (you'll be prompted)", "Cancel"]`. A **change** is reworded and shown again. An answer naming a number not shown, or giving no reason where one is needed, is asked again for that row alone. **Cancel** ends the run with nothing written.
+Every edit the answer applies is then shown in full, its exact new text beneath the file and place it goes to, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), and confirmed, the question saying too how many items are recorded with no edit, those §3 settled among them: `choices: ["Go ahead", "Change it (you'll be prompted)", "Cancel"]`. A **change** is reworded and shown again. An answer naming a number not shown, or giving no reason where one is needed, is asked again for that row alone. **Cancel** ends the run with nothing written.
 
 A row answered *apply* whose planner line reads *nothing* is recorded `not-needed` with the planner's reason.
 
@@ -188,5 +188,5 @@ The commit, the consent, the push and the way back to the default branch are tha
 - Never edits an ADR's body or status, never merges, never force-pushes.
 - Never writes a rule nobody decided: each cites its source, and a chapter takes the part of a decision it needs, no stronger and no weaker.
 - Never takes a rule from an ADR that is not `accepted` on the default branch.
-- Writes nothing before §6's *Write these edits*, and nothing outside `<root>` but temporary files; the specs repository gets the run's session bookkeeping alone.
+- Writes nothing before §6's *Go ahead*, and nothing outside `<root>` but temporary files; the specs repository gets the run's session bookkeeping alone.
 - Never reports a check as passed that did not run.

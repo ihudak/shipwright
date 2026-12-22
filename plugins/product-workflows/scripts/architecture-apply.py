@@ -519,10 +519,14 @@ def reviews(arch, arch_ref, ard):
     ledger = _ledger_at(arch, asha)
     entries, problems = parse_ledger(ledger or "")
     held = {(e["source"], e["digest"]): e for e in entries}
+    adrs, ids = _organisation(arch, asha, H.list_files(arch, asha))
+    by = {a["id"]: a for a in adrs}
     out = []
-    for n, t in _reviews(text, _organisation(arch, asha, H.list_files(arch, asha))[1]):
+    for n, t in _reviews(text, ids):
         e = held.get((source, digest(t)), {})
-        out.append(dict({"line": n, "text": t, "digest": digest(t)}, **{k: e.get(k) for k in ("outcome", "chapters", "note", "adr")}))
+        a = by.get(e.get("adr"))
+        out.append(dict({"line": n, "text": t, "digest": digest(t)}, **{k: e.get(k) for k in ("outcome", "chapters", "note", "adr")},
+                        adr_live=a["status"] in ("accepted", "approved") if a else None, successor=a["successor"] if a else None))
     return {"source": source, "ledger": "none" if ledger is None else "read", "reviews": out, "problems": problems}
 
 
@@ -798,10 +802,15 @@ def selftest():
         found = (out or {}).get("reviews", [])
         check([(r["outcome"], r["chapters"], r["adr"]) for r in found]
               == [("applied", ["STD-API-002"], None), ("needs-adr", None, "ADR-0001"), (None, None, None)]
+              and [r["adr_live"] for r in found] == [None, True, None]
               and [ARD.split("\n")[r["line"] - 1][:6] for r in found] == ["- [ ] ", "- No c", "- [ ] "], "reviews_with_outcomes: %s %r" % (err, found))
         code, out, err = cli("--arch", ar, "--arch-ref", "main", "--needs-adr")
         check(out == {"entries": [{"adr": "ADR-0001", "source": "ACME-17 ARD review", "text": "departs"}], "problems": []},
               "needs_adr_live_only: %s %r" % (err, out))
+        commit(ar, {"decisions/ADR-0001-a.md": adr(1, "superseded", "Everything is versioned.", "superseded_by: ADR-0003\n")})
+        got = (cli("--arch", ar, "--arch-ref", "main", "--reviews", ard)[1] or {}).get("reviews", [{}, {}])
+        check([(r.get("adr_live"), r.get("successor")) for r in got][1:2] == [(False, "ADR-0003")], "reviews_whose_adr_was_superseded: %r" % got)
+        commit(ar, {"decisions/ADR-0001-a.md": ARCH["decisions/ADR-0001-a.md"]})
         area = os.path.join(tmp, "ard-billing.md")
         with open(area, "w", encoding="utf-8") as fh:
             fh.write(ARD)
