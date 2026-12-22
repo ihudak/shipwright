@@ -99,3 +99,9 @@ Every `choices:` option in the `/brd-*` and `/prd-*` families — the families c
 **The bracketed documentation placeholder is not an argument** — the preamble quotes `args: "<name>"` on scores of files, so a forward direction that resolves every `args:` string it meets reports one defect per file on correct content, and it is the placeholder that relation 3 looks for. **Scope is `commands/`, `agents/` and `references/`, measured rather than chosen**, and the check-16 figures live in `scripts/check-docs.sh`'s check-16 header and nowhere else, deliberately.
 
 **What check 16 cannot see:** the bare-basename class — an unqualified `<name>.md` inside core — which is undecidable by pattern, because `design.md`, `idea.md`, `epics.md` and `ready.md` are artifact filenames in the specs tree as well as command basenames; that is `CLAUDE.md`'s own *Resolve an identifier against a known set; never parse one out of free text* rule met in the wild, and it is left to review.
+
+## macOS self-tests (`.github/workflows/macos.yml`)
+
+It runs the self-test of every script a plugin ships, and the status line's two, on macOS, in four parallel jobs, on a pull request or a push to `main` that touches a plugin's `scripts/` or `hooks/`, `scripts/selftests/` or the workflow itself. `scripts/selftests/run-shipped.py` finds the scripts, so a new one needs no edit there; its docstring says what it finds and how it fails. The gates over the repository's text stay on Linux alone, since they read the same on every system.
+
+**A self-test case macOS cannot set up is skipped by what the file system does, never by the system's name**, and prints a line saying so: it folds case and Unicode forms, and refuses a name that is not UTF-8. Where the name can go into git's index alone, stage it there and keep the check. **What this cannot see:** a hook or a command's own shell steps on macOS, which no self-test runs.

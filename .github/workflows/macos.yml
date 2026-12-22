@@ -1,0 +1,67 @@
+name: macOS self-tests
+
+# The plugins support macOS, Linux and WSL2, and validate-catalog.yml runs on Linux alone, where a difference between the
+# two is invisible: macOS's file system folds case and Unicode forms and refuses a name that is not UTF-8, its git
+# composes file names, and its userland is BSD's. This runs the self-test of every script a plugin ships, and the status
+# line's, on macOS. The gates over the repository's text read the same on every system and stay on Linux.
+#
+# scripts/selftests/run-shipped.py finds the scripts, so a new one is covered with no edit here. The slowest have a job
+# each, and "rest" is everything they do not name; a name that matches no script fails its job.
+
+on:
+  pull_request:
+    paths:
+      - "plugins/*/scripts/**"
+      - "plugins/*/hooks/**"
+      - "scripts/selftests/**"
+      - ".github/workflows/macos.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/*/scripts/**"
+      - "plugins/*/hooks/**"
+      - "scripts/selftests/**"
+      - ".github/workflows/macos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftests:
+    name: ${{ matrix.part }}
+    runs-on: macos-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: specs-git
+            select: --only specs-git.py
+          - part: session-branch
+            select: --only session-branch.py
+          - part: backlog-lines
+            select: --only backlog-lines.py
+          - part: rest
+            select: --except specs-git.py,session-branch.py,backlog-lines.py
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # The README's prerequisite: macOS ships bash 3.2, and the hooks and the status line need 5.
+      - name: Install bash 5
+        run: |
+          brew install bash
+          bash -c '[ "${BASH_VERSINFO[0]}" -ge 5 ]'
+
+      - name: Run the self-tests
+        run: python3 scripts/selftests/run-shipped.py ${{ matrix.select }}
