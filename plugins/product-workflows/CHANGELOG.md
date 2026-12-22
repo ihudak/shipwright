@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.100.0] — 2026-12-22
+
+With `workflows-core` 1.120.0.
+
+### Added
+
+- **`/apply-decisions`** carries accepted decisions into the chapters of an architecture repository: its standards, patterns, principles, reference architectures, radar and glossary, and its templates, tests and contribution rules where a decision bears on them. It finds what they do not say yet — accepted ADRs, live team decisions, ARD statements, and the architecture reviews ARDs have left open — proposes the exact edits, writes the ones the architect approves, runs the repository's tests, has the result reviewed against the decisions, and opens one pull request. `--list` shows what is waiting and writes nothing.
+- **`applied.yaml`**, in the architecture repository, remembers each outcome — applied, not needed, refused, or waiting for an ADR — so a decision is asked about once. ARD text is tracked statement by statement: one that only moved or was re-wrapped does not come back.
+- `scripts/architecture-apply.py`, with its self-test, finds what is waiting and is the only writer of that file.
+
+### Changed
+
+- **`/create-ard` closes the architecture reviews the organisation has settled.** On a refine it ticks an entry whose departure was allowed, puts a refused one back to the architect, and leaves one that waits for an ADR as it stands. Until now no command closed such an entry.
+- **`/promote-decisions` offers to supersede an ADR a review asked to**, where it waited for departures from two folders. Its closing step, and `/harvest-decisions`' where `ARCHITECTURE_REPO_PATH` is set, name `/apply-decisions`.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
 ## [3.99.19] — 2026-12-22
 
 With `workflows-core` 1.119.0.

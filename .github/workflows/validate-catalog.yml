@@ -210,6 +210,12 @@ jobs:
         # --mark that moves a byte makes the next harvest rewrite every marked record.
         run: python3 plugins/product-workflows/scripts/promotion-signals.py --selftest
 
+      - name: Self-test the applied-decisions script
+        # /product-workflows:apply-decisions finds with it what the architecture repository's chapters do not
+        # carry, and records what each decision changed. Its failure modes are silent: a missed item leaves a
+        # chapter wrong with nobody told, and a ledger misread proposes every settled decision again.
+        run: python3 plugins/product-workflows/scripts/architecture-apply.py --selftest
+
       - name: Self-test the proposal record
         # /product-workflows:prd-proposal and /brd-proposal record, stamp and compare with it which
         # version of each input a proposal priced. Its failure modes are silent: a missed input reads a

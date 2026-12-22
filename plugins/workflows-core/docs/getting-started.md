@@ -18,7 +18,7 @@ claude plugin update workflows-core@shipwright
 
 ## What this plugin is
 
-`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, and thirteen agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
+`workflows-core` is the shared foundation of the workflow plugin family: `product-workflows`, `dev-workflows`, `docs-workflows` and `security-workflows`. Most of what it ships is not a command: it is the reference corpus the sibling plugins read — `dev-workflows`, `product-workflows`, `docs-workflows` and `security-workflows` all declare it as a dependency — the `model-routing` skill every pipeline command loads at its classification step, the `specs-git` skill that runs a command's specs-repository start, gates, handoff and end, and fifteen agents any of them may dispatch. If you have installed a plugin from that family, you want this one installed too.
 
 It does ship seven commands of its own, and one of them is worth running first — see below. Type them: each is typed-only (`disable-model-invocation: true`), which keeps it out of the list of skills the model picks from and that list inside Claude Code's budget, so asking in prose does not start one. The same holds for every command of `dev-workflows`, for those of `product-workflows` save `/prd-ground`, for those of `docs-workflows` save `/docs-profile` and `/docs-brand` — the three that other commands run for you — and for `security-workflows`' one command. Every getting-started page's *Claude Code's skill-listing budget* section says what to set so the list fits.
 
@@ -42,7 +42,7 @@ A **read-only** clone of your shipped product documentation, used by `docs-groun
 
 ### `ARCHITECTURE_REPO_PATH`
 
-A clone of your organisation's architecture repository — its technology radar, standards, principles, patterns and ADRs — used by `architecture-grounder` to ground an ARD, a specification or a design in what the organisation already requires. Grounding never writes, fetches or pulls it — only `/product-workflows:promote-decisions` writes an architecture repository, on a branch of its own; unset, the architecture-repository grounding is off, while the team's harvested decisions under `$SPECS_PATH/architecture/` are still read where they exist.
+A clone of your organisation's architecture repository — its technology radar, standards, principles, patterns and ADRs — used by `architecture-grounder` to ground an ARD, a specification or a design in what the organisation already requires. Grounding never writes, fetches or pulls it — only `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` write an architecture repository, each on a branch of its own; unset, the architecture-repository grounding is off, while the team's harvested decisions under `$SPECS_PATH/architecture/` are still read where they exist.
 
 ### `GIT_USER_INITIALS`
 

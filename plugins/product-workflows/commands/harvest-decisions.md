@@ -59,4 +59,4 @@ Execute `commit-artifacts` (Skill(skill: "workflows-core:reference", args: "spec
 
 ## Final report
 
-A run that stopped reports as *Ending early* says. Otherwise: the plan's counts and ids; every problem with its fix; the `Phase handoff:` outcome line; the `Specs repo:` outcome line; then `The next /product-workflows:create-ard, /product-workflows:specify or /dev-workflows:design grounds on <live> live records once this is on <default-ref>.`
+A run that stopped reports as *Ending early* says. Otherwise: the plan's counts and ids; every problem with its fix; the `Phase handoff:` outcome line; the `Specs repo:` outcome line; then `The next /product-workflows:create-ard, /product-workflows:specify or /dev-workflows:design grounds on <live> live records once this is on <default-ref>.` Where `$ARCHITECTURE_REPO_PATH` is set, add: `Then run /product-workflows:promote-decisions and /product-workflows:apply-decisions in the architecture repository: they propose the decisions worth an ADR, and carry the rest into its chapters.`

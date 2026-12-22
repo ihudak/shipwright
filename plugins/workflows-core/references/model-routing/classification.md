@@ -261,8 +261,8 @@ Opus, or a family above it. This is the family's one test of the term, and every
 advisory or degrade path that tests `current_model` for Opus tests it as an Opus-tier
 model, the term this section defines. Examples that exist today: this rule; §9.1's
 advisory; `/implement`'s and `/fix`'s session-model gates; `/design`'s HARD gate and soft advisory and
-`/create-ard`'s HARD gate (§9.1); the stops in `/prd-proposal`, `/brd-proposal` and
-`/promote-decisions`; keyed `/document`'s orchestration advisory; `/conformance`'s note on
+`/create-ard`'s HARD gate (§9.1); the stops in `/prd-proposal`, `/brd-proposal`,
+`/promote-decisions` and `/apply-decisions`; keyed `/document`'s orchestration advisory; `/conformance`'s note on
 its inline judgement steps; and the degrade paths of `/idea`, `/create-prd`,
 `/update-prd`, `/brd-interview`, `/brd-split` and `/brd-reconcile`. A Fable or Mythos
 session passes each.
