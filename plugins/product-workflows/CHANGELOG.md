@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.99.16] — 2026-12-22
+
+macOS: one fix, and self-tests that pass there. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`/harvest-decisions` reads an ARD whose file name is stored with a decomposed accent on macOS** (`scripts/architecture-harvest.py`). A repository can hold `ü` as `u` and a combining mark, and git on macOS rewrites such a name when it is handed back, so the harvest stopped with `path … does not exist`. The script now turns that rewriting off for its own reads, which all read commits and never the work tree. Linux was never affected.
+- **The self-tests of `architecture-harvest.py`, `bundle-scan.py` and `proposal-record.py` pass on macOS.** Each built a fixture macOS cannot hold: two names that differ only in case or Unicode form, or a name that is not UTF-8. Two now put the name into git alone, so the check runs on macOS too; `bundle-scan.py`'s case needs both files on disk, so it is skipped with a line saying so where the file system folds them.
+
 ## [3.99.15] — 2026-12-22
 
 ### Changed

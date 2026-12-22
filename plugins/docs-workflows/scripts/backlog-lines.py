@@ -18344,7 +18344,18 @@ def case_moved_records_worktree_uncommitted(tmp):
         fh.write(body)
     _fx(wt2, "add", "-N", REC_TREE_PATH + "U-4.yml")
     _eq(_moved_records(top, *ids), want, "wt2 renamed U-2's record to U-4's in its work tree alone")
-    hostile = [os.path.join(tmp, "hostile-" + s) for s in ("nl\nx", "\udcff", "\u202ex")]
+    hostile = []
+    for s in ("nl\nx", "\udcff", "\u202ex"):
+        path = os.path.join(tmp, "hostile-" + s)
+        try:
+            os.mkdir(path)
+            os.rmdir(path)
+            hostile.append(path)
+        except OSError as e:  # macOS takes no name that is not UTF-8, so no worktree can stand at one there
+            if e.errno != errno.EILSEQ or s != "\udcff":
+                raise
+            print("     moved_records_worktree_uncommitted: this file system refuses a name that is not UTF-8, so the "
+                  "worktree at one is skipped")
     for k, path in enumerate(hostile):
         _fx(top, "worktree", "add", "-q", "-b", "h%d" % k, path)
         _rput(path, "a record\n", "U-1")
@@ -18358,7 +18369,7 @@ def case_moved_records_worktree_uncommitted(tmp):
         resolved.append(path)
         return os.path.realpath(path)
     code, out, err = _with("_git", git, lambda: _with("_realpath", resolving, lambda: _moved(top, *ids, records=True)))
-    _eq((code, err, _obj(out)["records"]), (0, "", dict(want, worktrees_outside_class=3)), "three outside the class")
+    _eq((code, err, _obj(out)["records"]), (0, "", dict(want, worktrees_outside_class=len(hostile))), "each outside the class")
     _true(not any(p in tops or p in resolved for p in hostile), "none of them read or resolved")
     _true("hostile" not in out, "none of them printed")
     # --repo's own worktree, however git lists it, is skipped, counted nowhere: moved and linked back, git lists its old

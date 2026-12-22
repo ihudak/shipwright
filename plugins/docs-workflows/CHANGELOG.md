@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.4] — 2026-12-22
+
+A self-test alone; no command changes. Needs nothing from the other plugins' releases.
+
+### Fixed
+
+- **`backlog-lines.py`'s self-test passes on macOS.** One case made a worktree in a folder whose name is not UTF-8, which macOS refuses. There it now skips that folder alone, with a line saying so, and still checks the case's other two names.
+
 ## [1.56.3] — 2026-12-22
 
 ### Changed
