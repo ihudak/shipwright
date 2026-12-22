@@ -23356,10 +23356,12 @@ exec '%s' "$@"
             sha = tip(r)
             ok, reason = around(filled(PUSH_FAILED, r, sha), "<reason>", (got.get("print") or [""])[0])
             calls = logged_for(r)
-            replay = [x for x in calls if any(" %s " % w in " %s " % x for w in ("fetch", "pull", "merge", "rebase"))]
+            at = next((i for i, x in enumerate(calls) if " push " in " %s " % x), len(calls))
+            replay = [x for i, x in enumerate(calls) for w in ("fetch", "pull", "merge", "rebase")
+                      if " %s " % w in " %s " % x and (w != "fetch" or i > at)]
             say("hact_push_rejected: origin holds the branch at a commit this clone never fetched: the push rejected, "
-                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched, "
-                "pulled, merged or rebased",
+                "reported on PH's Push failed line naming git's rejection, never replayed -- one push, nothing fetched "
+                "after it, nothing pulled, merged or rebased",
                 (moved(got, OWN, "create", "head", row="push-failed") and ok and (reason or "").startswith("! [rejected]")
                  and (got.get("print") or [])[1:] == beneath([NEW]) and on_origin(r, OWN) == theirs
                  and len([x for x in calls if " push " in " %s " % x]) == 1 and replay == [], repr((got, calls))))
@@ -23808,6 +23810,36 @@ exec '%s' "$@"
                  and "ha-no-such-inputs" not in got["_err"] and entry(env).get("acted") is False
                  and standing(r) == before, repr(got)))
 
+        # hact_push_fetches_first, hact_push_fetch_failed: §2.5's fetch of <default> before the push. origin's main, moved
+        # from another clone since the run's last fetch, holds a commit this clone lacks, so git would find no commit in
+        # common and send the whole history; fetched first, the push sends the branch's own commits. A fetch that fails
+        # changes nothing: the push runs as ever
+        def push_fetches_first():
+            r, env, s = ha_world("push-fetch")
+            o = clone(r, "ha-o-push-fetch")
+            o.write("specifications/PRD-B-2-y/epic.md", "B's epic\n")
+            o.commit_all("B-2 main moves on")
+            o.git("push", "-q", "origin", "main")
+            unknown = r.git("rev-parse", "refs/remotes/origin/main") != o.git("rev-parse", "HEAD")
+            got = act(env, s)
+            calls = [x for x in logged_for(r) if " fetch " in x or " push " in x]
+            say("hact_push_fetches_first: origin's main moved since the run's last fetch: act fetches it, once, before it "
+                "pushes, and the push lands",
+                (unknown and moved(got, OWN, "create", "head") and on_origin(r, OWN) == tip(r)
+                 and r.git("rev-parse", "refs/remotes/origin/main") == o.git("rev-parse", "HEAD")
+                 and [x.split(" fetch ")[-1] if " fetch " in x else "push" for x in calls] == ["origin main", "push"],
+                 repr((got, calls))))
+
+        def push_fetch_failed():
+            r, env, s = ha_world("push-fetch-failed")
+            d = ahead_of_guard("fetch-failed", 'case " $* " in *" fetch origin main "*) echo "fatal: injected" >&2; '
+                                               "exit 128 ;; esac\n")
+            got = act(dict(env, PATH=d + os.pathsep + env["PATH"]), s)
+            say("hact_push_fetch_failed: a fetch before the push that fails changes nothing: the push lands, no line said",
+                (moved(got, OWN, "create", "head") and on_origin(r, OWN) == tip(r), repr(got)))
+
+        case("hact_push_fetches_first", push_fetches_first)
+        case("hact_push_fetch_failed", push_fetch_failed)
         case("hact_push_capped", push_capped)
         case("hact_nothing_switch_back_refused", switch_back_refused)
         case("hact_inputs_unreadable_usage", inputs_unreadable)

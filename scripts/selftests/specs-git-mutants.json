@@ -3272,6 +3272,14 @@
     "fails": "hact_inputs_unreadable_usage:"
   },
   {
+    "id": "hact_push_fetch_dropped",
+    "group": "hact",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                sb.git_bounded(ctx.root, FETCH_CAP, \"fetch\", \"origin\", ctx.default)",
+    "new": "                pass",
+    "fails": "hact_push_fetches_first:"
+  },
+  {
     "id": "hact_hact_push_capped",
     "group": "hact",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",

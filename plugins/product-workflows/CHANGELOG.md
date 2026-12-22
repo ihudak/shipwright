@@ -24,6 +24,15 @@ GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowe
 
 Released with `workflows-core` 1.118.2, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
 
+## [3.99.19] — 2026-12-22
+
+With `workflows-core` 1.119.0.
+
+### Changed
+
+- **`/specify`, `/update-spec` and `/create-ard` check that their inputs still stand**, before each reviewer dispatch and before they stamp the document: an input the default branch changed while the run was under way is shown, and taken in or left (`workflows-core:document-lineage` §8, `inputs-check`). In `/update-spec` a change taken in joins the change list as an upstream item.
+- The three commands' pages say so, and how the lineage question now recommends on an Epic.
+
 ## [3.99.18] — 2026-12-22
 
 Pages only; no command changes (`workflows-core` 1.118.1).
