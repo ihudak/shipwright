@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.56.6] — 2026-12-22
+
+Pages only; no command changes (`workflows-core` 1.118.1).
+
+### Fixed
+
+- **The *Resume and checkpoints* page** says a pointer reopens the legacy `resume.md` only where it is readable, which it left out in two places.
+
 ## [1.56.5] — 2026-12-22
 
 ### Changed
