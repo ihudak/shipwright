@@ -112,7 +112,7 @@ An item is **new** where the ledger holds no entry with its source and digest, a
 
 **Most statements concern their own ARD alone.** The planner says which bear on the organisation, and the rest are one row, *N statements and team decisions that stay with their team*, recorded `not-needed` together on one answer, with the full list in a file for whoever wants to check it.
 
-**The first run on a repository kept by hand** finds no ledger. Items a chapter already cites, by id or by ARD section, are offered together, once: record them as applied as they stand (recommended), or go through them. Everything else is new.
+**The first run on a repository kept by hand** finds no ledger. ADRs and team decisions a chapter already cites by id are offered together, once: record them as applied as they stand (recommended), or go through them. Everything else is new, ARD statements among them: the trial of §7 showed that a chapter citing an ARD's section carries some of its statements and not others, and three recorded as applied unread would have been lost.
 
 It lives in the architecture repository rather than on the team records because it states a fact about the chapters, lands in the same pull request as the edits it describes, and covers ADRs, ARD statements and reviews, which have no team record.
 

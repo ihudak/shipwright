@@ -27,7 +27,7 @@ Seventeen of this plugin's eighteen commands load the `model-routing` skill, run
 
 ## What floors a classification
 
-**Six of the seventeen commands that classify floor their classification at `SIGNIFICANT`, and all six floor for the same kind of reason** — what the run *produces or changes*, never how much of it there was to read. Five out of sixteen sharing one reason is a pattern in this plugin, not an exception:
+**Six of the seventeen commands that classify floor their classification at `SIGNIFICANT`, and all six floor for the same kind of reason** — what the run *produces or changes*, never how much of it there was to read. Six out of seventeen sharing one reason is a pattern in this plugin, not an exception:
 
 - **`/prd-proposal` and `/brd-proposal`** — the run produces a number a customer will make a commercial decision on, and the format's own [residual-risk rule](proposal-format.md#the-risk-the-format-cannot-remove) states it plainly: a plausible number with a defensible-looking argument is more dangerous than an obviously rough one. An umbrella compounds it, because a reader checking one is checking a roll-up rather than a derivation.
 - **`/brd-package`** — the adversarial self-review's own output gates the run (a self-review that finds nothing is a rubber stamp), and the rendered prompt is the one artifact this plugin produces that an outside party pastes into an agent and runs, with nobody from the delivery team present to correct it.

@@ -27,7 +27,7 @@ Consumers:
 | `statement` | one list item, table row or paragraph of an ARD's `## Stack & invariants`, `## Contracts`, `## Cross-repo / component approach` or `## Edge cases & risks` | the statement |
 | `review` | an unticked entry of an ARD's `## Open questions` that names an artifact of the architecture repository, its radar, or a technology the radar does not list (`product-workflows:ard-format` § Architecture governance, *Deviation*) | the entry |
 
-- **Statements are tracked one by one**, because an ARD's revision touches most of its sections and changes few of their statements. One moved or re-wrapped is the same statement. One edited is new, and its `prior` is the ledger entry it most likely replaced.
+- **Statements are tracked one by one**, because an ARD's revision touches most of its sections and changes few of their statements. One moved or re-wrapped is the same statement, and so is one whose links alone changed, since a refine stamps their commit anew. One edited is new, and its `prior` is the ledger entry it most likely replaced.
 - **A `review` is not decided yet.** The ARD departs from what the organisation says, and the architect decides in this run whether it may (§5).
 - **`cited_in`** lists the chapters that already cite the item: by its id, as `<KEY> ARD [AD#N]`, or, for a statement, by its section, `<KEY> ARD § <section>`. A section's citation says some statement of it was used, never which. `README.md`, `CONTRIBUTING.md`, agent instructions and templates are left out: an id there is as likely an example as a citation.
 
@@ -35,10 +35,10 @@ The other lists:
 
 | List | What it holds | What the run does |
 |---|---|---|
-| `stale_citations` | each place a chapter cites a decision that is superseded, deprecated, rejected or withdrawn, with its `successor` or null | the planner proposes the citation's move, or the text's removal (§4) |
+| `stale_citations` | each place a chapter cites a decision that is superseded, deprecated, rejected or withdrawn, with its `successor` or null, and its own `source`, `digest` and `text` | the planner proposes the citation's move, or the text's removal (§4); one kept on purpose is settled in the ledger (§6) |
 | `waiting` | records whose promotion to an ADR is `proposed` | shown, never applied: a chapter takes an ADR's rule once the ADR is accepted |
 | `unharvested` | decisions an ARD holds and the team knowledge base does not | asked about in §3 |
-| `orphans` | applied statements no longer in their ARD, whose section a chapter still cites | shown to the planner beside the stale citations |
+| `orphans` | applied statements no longer in their ARD, whose section a chapter still cites | shown to the planner beside the stale citations; the entry is dropped once dealt with (§7) |
 | `pending` | branches of earlier runs that are not merged | stops the run (§3) |
 | `problems` | what the script could not read | shown; one of kind `ledger` stops the run (§3) |
 
@@ -69,8 +69,8 @@ applied:
 | `refused` | the departure a review asks for is not allowed, so the ARD has to change | `note`: why |
 | `needs-adr` | an accepted ADR would have to be superseded first | `adr`: that ADR's id |
 
-- `source`, `digest` and `text` are the item's own, copied from the JSON; the script shortens `text`.
-- **Written only by the script:** `--record <plan.json>`, the plan being `{"entries": [{source, digest, text, outcome, …}, …]}`, once checked with `--check`. An entry for a source and digest already there replaces it in place, and every other byte, a person's comment included, is kept. Exit 2 writes nothing.
+- `source`, `digest` and `text` are the item's own, copied from the JSON; the script shortens `text`. A `note` stands alone: it names a source where it refers to another decision, never a number of the run, which nobody can look up afterwards.
+- **Written only by the script:** `--record <plan.json>`, the plan being `{"entries": [{source, digest, text, outcome, …}, …]}`, once checked with `--check`. An entry for a source and digest already there replaces it in place. The plan's `drop`, a list of `{source, digest}`, takes entries out. Every other line, a person's comment outside a replaced or dropped entry included, is kept. Exit 2 writes nothing.
 - **An item the architect leaves out gets no entry**, and comes back next run.
 - It stands in the architecture repository, and not on the team records, because it states a fact about the chapters and lands in the same pull request as the edits it describes.
 
@@ -78,14 +78,14 @@ applied:
 
 The run stops, writing nothing, at the first of these that holds.
 
-1. **The architecture root, writable and on a clean default branch:** `workflows-core:architecture-promotion` §1 steps 1 to 3 as they stand, their stops worded for this command: `APPLY_NEEDS_ARCHITECTURE_REPO: start this session inside your architecture repository (or set ARCHITECTURE_REPO_PATH to its clone) and run /product-workflows:apply-decisions again.` and `APPLY_ARCHITECTURE_READ_ONLY: <root> is read-only here. Start a session inside the architecture repository, or point ARCHITECTURE_REPO_PATH at a writable clone.` Keep `<root>` and `<arch-ref>`.
+1. **The architecture root, writable and on a clean default branch:** `workflows-core:architecture-promotion` §1 steps 1 to 3 as they stand, save that step 3's fetch brings every branch, `git -C <root> fetch --quiet --prune origin >/dev/null 2>&1`, so that step 3 below sees an earlier run pushed from another clone and not one whose branch is gone; their stops worded for this command: `APPLY_NEEDS_ARCHITECTURE_REPO: start this session inside your architecture repository (or set ARCHITECTURE_REPO_PATH to its clone) and run /product-workflows:apply-decisions again.` and `APPLY_ARCHITECTURE_READ_ONLY: <root> is read-only here. Start a session inside the architecture repository, or point ARCHITECTURE_REPO_PATH at a writable clone.` Keep `<root>` and `<arch-ref>`.
 2. **The specs repository:** `$SPECS_PATH` unset → stop: `APPLY_NEEDS_SPECS_PATH: set SPECS_PATH to your specs repository.` Then `specs-preflight` as a keyless run, as that section's step 4 runs it, `specs_git: misrooted` stopping with its notice. Keep `<default-ref>`. That step's other stops — no knowledge base, the checkout's branch, uncommitted records — and its step 5 are not taken: this run reads the default branch and writes no record.
 3. **Collect** (§1). Then:
    - a problem of kind `ledger` → stop: `APPLY_LEDGER_UNREADABLE: applied.yaml line <n>: <detail> — fix it by hand and run again: read as it stands, the run would propose again what that entry settled.` Name every such line.
    - `pending` not empty → stop: `APPLY_RUN_PENDING: <branch>[, …] holds decisions an earlier run settled and <default branch> does not — merge it, or delete the branch to drop them, and run again.` A branch whose name is outside `workflows-core:read-only-repos` §3's *Branch names* class is named as that rule says.
    - `unharvested` not empty → name the ids and ask: `choices: ["Stop — run /product-workflows:harvest-decisions first (Recommended)", "Go on without them"]`.
 
-**The first run on a repository kept by hand.** Where `ledger` is `none` and at least one `adr`, `record` or `statement` has a `cited_in` that is not empty, say how many of each kind and ask: `choices: ["Record the <n> already cited as applied (Recommended)", "Go through them one by one"]`. The first option settles each of them `applied`, its `chapters` its `cited_in`, with no edit proposed: the ledger then starts from what the chapters say today, and the report says that nobody compared their text. The second leaves them in the run.
+**The first run on a repository kept by hand.** Where `ledger` is `none` and at least one `adr` or `record` has a `cited_in` that is not empty, say how many of each and ask: `choices: ["Record the <n> already cited by id as applied (Recommended)", "Go through them one by one"]`. The first option settles each of them `applied`, its `chapters` its `cited_in`, with no edit proposed: the ledger then starts from what the chapters say today, and the report says that nobody compared their text. The second leaves them in the run. **A `statement` is never settled so**, whatever its `cited_in` holds: a chapter that cites an ARD's section says that some statement of it was used and not which, and one recorded `applied` unread would never be asked about again. The planner reads each against the chapters (§4).
 
 ## 4. Plan — `dispatch-chapter-planner`
 
@@ -124,6 +124,8 @@ No option is recommended: the run states what each side says, and the organisati
 | *Ask for an ADR superseding …* | `needs-adr`, `adr` that ADR | none |
 | *Refuse …* | `refused` for a review, `not-needed` for any other item; `note` the reason | none |
 
+**One item has one outcome.** Where it breaks several artifacts and the answers differ, a refusal decides over a request for an ADR, and that over an exception or a change: `refused` (or `not-needed`), else `needs-adr`, else `applied`. Under either of the first two, no exception agreed for that item is written, since one chapter would then allow what another forbids; say so before the next question. So ask about an accepted ADR first.
+
 **What happens to a review afterwards.** This run writes nothing in the specs repository. The next `/product-workflows:create-ard` refine of that ARD reads the outcome by `--reviews`, ticks an `applied` entry and puts a `refused` one back to the architect; the next `/product-workflows:promote-decisions` run offers each `needs-adr` ADR as a superseding candidate, by `--needs-adr`. The report names both.
 
 **A decision that conflicts and is refused** stays live in its ARD. Name it in the report: the ARD's own departure still has to be settled there.
@@ -141,17 +143,17 @@ Print one numbered list, `n` as the JSON gave it, the items with edits first and
 
 Then ask, in prose, because a pick list this long is not a `choices` array (`workflows-core:escalation-rules` §0):
 
-`Reply by number, C and T rows included: apply <n,…>; change <n> — <what>; not needed <n,…> — <reason>. "apply all" takes every row that has an edit, and "T" records that row as staying with its team. Anything you leave out is left as it is and comes back next run.`
+`Reply by number, C and T rows included: apply <n,…>; change <n> — <what>; not needed <n,…> — <reason>. "apply all" takes every numbered row, those that need no edit among them, and "T" records that row as staying with its team. Anything you leave out is left as it is and comes back next run.`
 
 Every edit the answer applies is then shown in full, its exact new text beneath the file and place it goes to, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), and confirmed, the question saying too how many items are recorded with no edit, those §3 settled among them: `choices: ["Go ahead", "Change it (you'll be prompted)", "Cancel"]`. A **change** is reworded and shown again. An answer naming a number not shown, or giving no reason where one is needed, is asked again for that row alone. **Cancel** ends the run with nothing written.
 
-A row answered *apply* whose planner line reads *nothing* is recorded `not-needed` with the planner's reason.
+A row answered *apply* whose planner line reads *nothing* is recorded `not-needed` with the planner's reason, or `applied` where that reason is that a chapter already says it, naming the chapter. *Not needed* on a `C` row that is a stale citation keeps it as it stands and records its own `source`, `digest` and `text`, `not-needed`; on an orphan it is refused, since its text rests on nothing: apply the planner's edit or leave the row out.
 
 ## 7. Write
 
 1. **Branch.** §9's `finish-architecture-branch` step 1 cuts it, before the first write. The name is shown in §6's last question, `Branch: <name>`.
 2. **Edits.** Each approved edit, exactly as shown. A new chapter is written from the repository's own template for its kind where it has one, else in the shape of the newest file of that kind, takes the next free id by that kind's pattern, and gets its catalog entry where the repository has a catalog. Where an edit changes a title, status or tag the catalog repeats, the catalog changes with it.
-3. **The ledger.** One plan holding every item settled in §3, §5 and §6, checked with `--check` and then written. A stale citation has no entry of its own: once moved, it is no longer found.
+3. **The ledger.** One plan holding every item settled in §3, §5 and §6, checked with `--check` and then written. `chapters` names every file an approved edit carries the item into, one made under another item's number included. `drop` holds the `source` and `digest` of the `prior` of each item settled, and of each orphan whose edit was made: an entry whose text the ARD no longer holds would otherwise come back as an orphan every run, and, were the old text ever restored, count as settled. A stale citation that was moved has no entry: it is no longer found.
 
 A run whose answers settle items with no edit at all still writes the ledger, on a branch, and hands it off.
 
@@ -167,11 +169,13 @@ A run whose answers settle items with no edit at all still writes the ledger, on
   > arch_root:  <root>
   > diff_file:  <a temporary file holding what git -C <root> diff HEAD prints, then each new file whole under its path>
   > plan_file:  <the approved edits with their items' full text and the architect's answers, in a temporary file>
+  > ledger_plan: <§7's plan file>
+  > code_repos: <as §4 passed them>
   > specs_root: <$SPECS_PATH>
   > specs_ref:  <default-ref>"
 ```
 
-A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied. What the second review still finds is shown before §9's consent question, which then recommends nothing.
+A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, run the tests again and dispatch once more. A finding whose fix would change what the architect approved is asked, never applied: show the approved text, the decision and the proposed text, `choices: ["Take the correction (Recommended)", "Keep what I approved"]`. What the second review still finds is shown before §9's consent question, which then recommends nothing.
 
 ## 9. Hand off
 

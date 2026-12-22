@@ -219,7 +219,7 @@ One dispatch per draft, in sequence:
   > records:    [<absolute path of each record>, …]
   > sources:    [<absolute path of each record's source ARD in $SPECS_PATH>, …]
   > supersedes: { id, title, path, rule } | none
-  > evidence:   [<file:line>, …] | none
+  > evidence:   [<file:line>, or a review's "<source>: <text>", …] | none
   > specs_name: <§2's specs repository name>
   > signals:    [<one line per record: applied_in, cited_by, deviated_elsewhere counts>, …]"
 ```

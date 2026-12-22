@@ -31,7 +31,7 @@ Compare the team's decisions with the organisation's architecture, so a product 
    Search by the technologies, interfaces and constraints the Rule names. Read every artifact you cite.
 4. **Cluster.** Find the live records of *other* groups (`vi:` or `prd:`) that decide the same thing — the same technology, interface or constraint, read from Rule and Binds — whether or not they are candidates. Add one sentence on what they share. Two records that only share a word do not cluster.
 5. **Superseding.** An `accepted` ADR not in `pending_superseding` is a superseding candidate when any of these holds:
-   - `requested_superseding` names it: the architect has decided an ARD may depart from it only by a new ADR. Mark the entry `requested: true`, give the request's `source` and `text` as evidence, and look for the other evidence below as well;
+   - `requested_superseding` names it: the architect has decided an ARD may depart from it only by a new ADR. Mark the entry `requested: true`, give `<source>: <text>` as the first entry of its `evidence`, which names no file and line, and look for the other evidence below as well;
    - a `signals.artifacts` entry names it with friction from two or more distinct `folders`;
    - two or more candidates from different groups conflict with it.
 
@@ -57,7 +57,7 @@ records:
 superseding:
   - adr: { id: <id>, title: <title>, path: <path relative to arch_root>, status: accepted, rule: "<quoted>" }
     folders: [<feature folder>, …]
-    evidence: [<file:line>, …]
+    evidence: [<file:line>, or a request's "<source>: <text>", …]
     conflicting_records: [<record id>, …]
     allowed_by: [{ id: <id>, path: <path relative to arch_root>, rule: "<quoted>" }, …]   # [] when none
     requested: true | false

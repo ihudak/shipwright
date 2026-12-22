@@ -39,10 +39,10 @@ flowchart TD
 2. **Plan.** `workflows-core:chapter-planner` (Opus, read-only) reads the whole repository and proposes, for each decision, the exact text to change and where, with its source — or says why nothing has to change. Where the code repositories are cloned under `$REPOS_PATH`, it also looks whether a rule is built yet, so that a chapter can say what is still missing. Decisions that concern one team alone are gathered in one row.
 3. **Conflicts and reviews.** Where a decision breaks a standard, or an ARD asks to depart from one, you decide: change the standard, add an exception with its reason and its end, or refuse. Against an accepted ADR, you can ask for one that supersedes it; against the radar, you can move a technology to another ring, add it, or refuse it.
 4. **Approve.** You answer the list by number: apply, change, not needed with a reason, or nothing at all, which leaves the row for the next run. Then you see every edit in full, and the branch it will go on, before **Go ahead**.
-5. **Write and check.** The run makes the edits, keeps the catalog in step, records each outcome, and runs the repository's whole test suite. `workflows-core:chapter-reviewer` (Opus, read-only) then holds the result to the decisions: no stronger and no weaker than what was decided, every rule sourced, no two chapters saying different things, nothing changed that you did not approve.
+5. **Write and check.** The run makes the edits, keeps the catalog in step, records each outcome, and runs the repository's whole test suite. `workflows-core:chapter-reviewer` (Opus, read-only) then holds the result to the decisions: no stronger and no weaker than what was decided, no exception lost, every rule sourced, no two chapters saying different things, nothing changed that you did not approve, and nothing recorded as applied that no chapter says.
 6. **Hand off.** One pull request in the architecture repository.
 
-**The first run on a repository you have kept by hand** finds no `applied.yaml`. It offers to record every decision the chapters already cite as applied, as they stand; the report says that nobody compared their text.
+**The first run on a repository you have kept by hand** finds no `applied.yaml`. It offers to record every ADR and team decision the chapters already cite by its id as applied, as they stand; the report says that nobody compared their text. ARD statements are never recorded that way: a chapter that cites an ARD's section does not say which statement it took, so each is read against the chapters.
 
 ## What it needs
 
@@ -65,7 +65,7 @@ Each of these stops the run before anything is written:
 - `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, or one it cannot write; a dirty clone, or one off its default branch or ahead of origin, stops it too;
 - `APPLY_NEEDS_SPECS_PATH` — `$SPECS_PATH` is unset;
 - `APPLY_LEDGER_UNREADABLE` — a line of `applied.yaml` cannot be read;
-- `APPLY_RUN_PENDING` — an earlier run's branch is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
+- `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
 - a session not on Opus, Fable or Mythos, unless you override.
 
 A failing repository test stops it before the commit, on the run's branch. The reviewer's `BLOCK` takes one round of fixes; whatever it still finds is shown before you are asked to push.
