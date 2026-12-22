@@ -128,7 +128,11 @@ pointers in the working tree: each `dev-workflows/resume/*.md` whose file name n
 pointer of the folder lists in its *Read* line, and the legacy `dev-workflows/resume.md`, where it
 stands, unless a readable pointer lists `resume.md` with the datetime that file's *Last completed*
 line holds now — an earlier release still rewrites that file, so a changed datetime makes it open
-again. A pointer the run finds named `resume.md` is the legacy one, which only an earlier release
+again. Find them in one call, never by opening each pointer:
+`grep -H '^- \*\*Read:\*\*' '<PRD-dir>/dev-workflows/resume/'*.md`, the folder single-quoted and
+each `'` it holds written `'\''`, prints each per-run pointer's *Read* line after its file name,
+and nothing for a pointer that holds none; then read in full only the open pointers, and the
+legacy file where it stands. A pointer the run finds named `resume.md` is the legacy one, which only an earlier release
 writes. A pointer that is not open — a per-run one another readable pointer lists, or the legacy
 file listed with the datetime it holds now — is **superseded**, and is skipped whole: each of its
 open items reached the pointer that read it, and was carried or settled there. The new pointer's
@@ -270,7 +274,12 @@ another. A run that leaves one names it in its final report and its feedback ins
 longer than they need:
 a code repository's branch merged by a squash or a rebase, until a run applies
 `workflows-core:implementation-format` §5's merged test to it — a run of the Epic the branch
-belongs to, or `/dev-workflows:conformance <PRD>`; a branch or a path in a repository the run
+belongs to, or `/dev-workflows:conformance <PRD>`; an item a run on one branch settled itself,
+leaving no record a check here reads — a *Next step* `/product-workflows:create-ard <KEY>` the
+`/create-ard` run that wrote the next pointer settled, say — while a pointer written on a parallel
+branch, whose run never read that run's pointer, still carries it: once both branches merge, that
+pointer is open and the item is carried again, until a run of that command writing a pointer in
+this folder settles it itself; a branch or a path in a repository the run
 holds no ref for, or only refs older than the merge, the removal or the write — a code repository
 the run did not open or did not fetch, or a branch never fetched here — until a run holding
 current refs settles it; a specs-repository

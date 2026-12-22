@@ -61,6 +61,10 @@ PROFILES = {
 }
 
 # Command (/<name>) -> the members it runs through this script, which missing() reads.
+# Before any entry names "resume": _resume must refuse the write, or drop the *Read:* line, wherever redacted_lines
+# includes the *Carry-forward decisions* line, with a tr_ case holding it. redact_text can strip that line while
+# *Read:* stands (a URL and a later @), and the pointer would then supersede the pointers it read while carrying none
+# of their items (.claude/rules/workflows-core-tail.md, *What exists*).
 SCRIPTED = {}
 
 # Call -> the member it records; None for a call that records none, tail cost-relocate. tail feedback for emit-block

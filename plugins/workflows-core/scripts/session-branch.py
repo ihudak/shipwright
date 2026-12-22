@@ -4086,7 +4086,7 @@ def selftest():
                           "[replay: resume.md removed by the teammate, %s] c's change to it refuses (%r)" % (tag, got))
                 guarded("resume.md removed by the teammate, " + tag, resume_removed)
 
-                # one pointer per run: written once, never changed, removed by a later run that carried it
+                # one pointer per run: written once, never changed, removed later by the after-merge cleanup
                 def pointer_removed():
                     a, (got,) = replay_run("per-run pointer removed, " + tag, where("pointer-removed"), attrs,
                                            lambda r: r.write(R_PTR_NEW, "pos: team\n"),
@@ -4104,7 +4104,7 @@ def selftest():
                     tip = got.get("tip")
                     check(got.get("refused") is None and at(a, tip, R_PTR) is None
                           and at(a, tip, R_PTR_NEW) == "pos: mine\n",
-                          "per-run pointer: a removal on one side over an unchanged file replays clean (%r)" % (got,))
+                          "per-run pointer: a removal on one side over an unchanged file replays clean (origin removes) (%r)" % (got,))
                 guarded("per-run pointer removed by origin, " + tag, pointer_removed_by_origin)
 
                 # two runs each carry the same items into a pointer of their own; with nothing deleted,

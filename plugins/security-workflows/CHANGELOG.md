@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **`/security-workflows:scan` writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1). The *Session feedback* page says one folder of pointers serves the PRD folder, that a run reads its open pointers before it writes, and that it deletes and changes none.
+- **`/security-workflows:scan` writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1). The *Session feedback* page says one folder of pointers serves the PRD folder, that a run reads its open pointers before it writes, that it deletes and changes none, and that an open legacy `resume.md` can hold the latest position.
 
 ## [0.13.21] — 2026-12-22
 

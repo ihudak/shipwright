@@ -9,7 +9,7 @@ A section headed `— Unreleased` has not been published yet; where more than on
 
 ### Changed
 
-- **Every command writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): `/design`, `/implement`, `/fix`, `/ready` and `/conformance`. `/upgrade` and `/vuln`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written; the environment page and the `/ready`, `/upgrade` and `/vuln` pages name the pointer by its new noun.
+- **Every command writes this run's own resume pointer**, `<PRD-dir>/dev-workflows/resume/<stamp>-<id8>.md`, created once and never overwritten, where it wrote the shared `resume.md` (`workflows-core` 1.118.0, `session-hygiene` §1): `/design`, `/implement`, `/fix`, `/ready` and `/conformance`. `/upgrade` and `/vuln`, which write none, say "resume pointer" where they said `resume.md`. The *Resume and checkpoints* page describes the per-run pointers, the `Read:` line, which pointers a run reads, that a run deletes and changes none, and the legacy `resume.md`, read and never written, which can hold the latest position where an earlier release rewrote it after the newest pointer; the environment page and the `/ready`, `/upgrade` and `/vuln` pages name the pointer by its new noun.
 
 ## [4.73.7] — 2026-12-22
 

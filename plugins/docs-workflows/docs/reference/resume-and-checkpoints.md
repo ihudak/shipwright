@@ -33,7 +33,7 @@ Each pointer is a "last known position", written once by one run and never chang
 
 **Pointers accumulate.** A run never deletes or edits a pointer, nor the legacy `resume.md`, so branches that each add one merge clean. Pointers accumulate until a cleanup command removes them, and no command removes them yet. The legacy `resume.md` is the one pointer per folder that earlier releases overwrote on every run; an older plugin version still installed elsewhere keeps writing it, and a current run reads it and never writes it.
 
-In a fresh session, open the last file by name in `dev-workflows/resume/` to see what ran last, what it produced and what to run next, instead of scrolling back through a compacted or cleared transcript: it carries everything still open as of its run. Where two branches each added a pointer and both have merged, more than one can be open, and the newest lacks the other branch's items; the next run that writes a pointer reads every open one.
+In a fresh session, open the last file by name in `dev-workflows/resume/` to see what ran last, what it produced and what to run next, instead of scrolling back through a compacted or cleared transcript: it carries everything still open as of its run. Where two branches each added a pointer and both have merged, more than one can be open, and the newest lacks the other branch's items; the next run that writes a pointer reads every open one. A legacy `dev-workflows/resume.md`, which an earlier release on another machine still rewrites, is open too unless a pointer's *Read* line names it with the *Last completed* datetime it shows now: rewritten after the newest pointer, it may hold the latest position, so read it as well.
 
 ## The suggestion: `/compact`, `/clear` and `/rename`
 
