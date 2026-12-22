@@ -72,6 +72,10 @@ EXCLUDED = (r"^(specs|specifications|vis)/(.+/)?(brd|grounding|interview|design|
             r"|bundle-[0-9]{8}|customer-sent-[0-9]{8}|Doc screenshots)/")
 _ARTIFACT_RE = [re.compile(p) for p in ARTIFACT]
 _EXCLUDED_RE = re.compile(EXCLUDED)
+# specs-repo-git §2.1 step 1's passed-over name: a temporary file specs_git_tail.py's create or replace writes beside
+# its target (its TMP_PREFIX), which a process killed part way leaves there; never staged, and never OTHER.
+TRANSIENT = r"(^|/)\.tmp-[^/]*$"
+_TRANSIENT_RE = re.compile(TRANSIENT)
 
 # branch-naming §4's skip list; the selftest fails where they differ.
 IDENTITY_SKIP = frozenset(("feat", "feature", "fix", "bugfix", "hotfix", "docs", "chore", "release", "story",
@@ -131,6 +135,12 @@ def nul_list(r):
 def classify(path):
     """specs-repo-git §2.1: a session-file shape, and under none of the reserved subdirectories."""
     return any(p.search(path) for p in _ARTIFACT_RE) and not _EXCLUDED_RE.search(path)
+
+
+def transient(path):
+    """specs-repo-git §2.1 step 1: a path whose last component starts with .tmp-, a temporary file a tail write left
+    beside its target, which every reading of git status passes over: neither a session file nor OTHER."""
+    return _TRANSIENT_RE.search(path) is not None
 
 
 # The heading that opens an entry of every block-shaped appended format, pinned from the references
@@ -356,7 +366,8 @@ def worktree_blob(root, path, write=False):
 
 
 def dirty_session_paths(root):
-    """Every session-file path git status reports: modified, deleted, staged or untracked."""
+    """Every session-file path git status reports: modified, deleted, staged or untracked; a transient one (§2.1 step
+    1) passed over."""
     recs = nul_list(git(root, "status", "--porcelain", "-z", "--untracked-files=all"))
     paths, i = set(), 0
     while i < len(recs):
@@ -365,7 +376,7 @@ def dirty_session_paths(root):
         xy, path = rec[:2], rec[3:]
         if xy[0] in "RC":
             i += 1  # the original path of a rename or copy rides in the next field
-        if classify(path):
+        if classify(path) and not transient(path):
             paths.add(path)
     return sorted(paths)
 

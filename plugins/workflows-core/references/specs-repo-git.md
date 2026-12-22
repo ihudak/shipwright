@@ -228,6 +228,11 @@ fragile to express and to review. Steps 1 and 2 are one call, `python3 "${CLAUDE
    is not a substitute: it suppresses only the octal escaping, and a path with a
    space is still quoted. `${CLAUDE_PLUGIN_ROOT}/references/phase-handoff.md`
    §2.3 reads the same form, for the same reason, over a different path set.
+   **A path whose last component starts with `.tmp-` is passed over**, in
+   neither list: it is the temporary file `scripts/specs_git_tail.py` writes
+   beside a file it creates or replaces, which a process killed part way
+   leaves standing, and staging it would commit a stray copy or a cut-off
+   text. Nothing removes it; delete it by hand.
 2. Classify each reported path: **ARTIFACT** if it matches
    `^(specs|specifications|vis)/.+/dev-workflows/` or
    `^documentation/[^/]+/dev-workflows/` or `^dev-workflows-feedback/`

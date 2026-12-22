@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.118.1] — 2026-12-22
+
+Follow-ups to one resume pointer per run (`dev-workflows` 4.73.9, `docs-workflows` 1.56.6, `product-workflows` 3.99.18, `security-workflows` 0.13.23, whose pages change).
+
+### Fixed
+
+- **A broken pointer can no longer close the pointers it names** (`references/session-hygiene.md` §1, *Read the folder's open pointers first*). A pointer is readable where the run can read it and, for a per-run one, it holds its *Last completed*, *Next step*, *Carry-forward decisions* and *Read* lines, each once, and only a readable pointer's `Read:` line supersedes anything. §1 now gives the order: one `grep` lists every `Read:` line, the run reads in full each pointer no counted line lists, and where one of those is unreadable its line stops counting and each pointer it alone listed is read in turn, the legacy `resume.md` among them unless a counted line lists it with the datetime it holds now. Before, every `Read:` line the `grep` printed counted before any pointer was read, so an unreadable pointer could close others and their items were lost.
+- **A failed write leaves no partial pointer** (`scripts/specs_git_tail.py`, `_apply`'s `create`, which `tail resume`, `tail feedback`, `tail followups`, `tail cost` and `tail cost-relocate` use for a new file in the specs repository). It writes a temporary file beside the target and publishes it with `os.link`, which never replaces a file standing there, then removes the temporary file, so a write cut off part way leaves no file behind. Where the file system makes no hard link, or refuses the link as crossing devices, it opens the target exclusively, as before, and removes it again if the write fails. A process killed before the temporary file is removed leaves it beside the target, named `.tmp-` and random characters.
+- **A pointer name that is already taken prints its own line** (§1, *Location*, and `tail resume`): `⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; write it again in the next second`, where it printed tier 3's `set $SPECS_PATH` line, whose remedy does not apply.
+- **The guard `tail resume` needs before a command routes to it covers every line that carries items**: the *Next step* line, and the *Carry-forward decisions* line with every item line under it, where it named the *Carry-forward decisions* line alone. Nothing calls `tail resume` yet, so nothing changes at run time.
+- **A temporary file a killed write leaves is never staged** (`references/specs-repo-git.md` §2.1 step 1, `scripts/specs-git.py`'s `status` and `scripts/session-branch.py`'s `transient`): a path whose last component starts with `.tmp-` is in neither the ARTIFACT nor the OTHER list, so `commit-artifacts` never commits it and G1 never names it. Nothing removes it; delete it by hand.
+- The selftest, outside the plugin, gains `tl_seam_atomic`, which cuts a create off part way with and without hard links, and a `status` check of the passed-over name, with seven mutants. `tr_once` reserves 30 seconds of names, where it reserved 6, so a slow host cannot outrun them, and checks the new line.
+
 ## [1.118.0] — 2026-12-22
 
 One resume pointer per run, so the pointer no longer causes a merge conflict (`dev-workflows` 4.73.8, `docs-workflows` 1.56.5, `product-workflows` 3.99.17, `security-workflows` 0.13.22, which write it). **What changes for you.** Two sessions on one PRD folder used to overwrite the same `<PRD-dir>/dev-workflows/resume.md`, so their branches conflicted on it whenever both merged. Each run now adds a file of its own beside the others, and two branches that each added one merge clean.

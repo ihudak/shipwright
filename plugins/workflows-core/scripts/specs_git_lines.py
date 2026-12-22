@@ -494,8 +494,12 @@ TAIL_T = {
     # printed by tail skip-cost once.
     "flags.unreadable": "deferred cost records unreadable — dropped (--skip-costs)",
     # session-hygiene §1's *Location*, third rung: the line where the resume pointer cannot be persisted, printed by
-    # tail resume where SPECS_PATH is unset or not writable, or its write fails.
+    # tail resume where SPECS_PATH is unset or not writable, or its write fails for any reason but rp.taken's.
     "rp.no-specs": "⚠ could not persist a resume pointer — set $SPECS_PATH",
+    # session-hygiene §1's *Location*, first rung: the line where the pointer's name already stands, printed by tail
+    # resume in place of rp.no-specs, whose remedy does not apply to it.
+    "rp.taken": "⚠ could not persist a resume pointer — its name is already taken, and nothing was overwritten; "
+                "write it again in the next second",
 }
 
 TAIL_SOURCES = {"fb.": "feedback-emission.md", "fu.": "followup-emission.md", "cost.": "cost-emission.md",
