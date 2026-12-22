@@ -307,21 +307,21 @@ check "id: a provider variable set to false is unset"       'has "👤 Ada · Ul
 
 AI="AI_CONTAINER_NAME=webshop-48213 AI_CONTAINER_VERSION=v0.11.0-2-g6cd7e62 AI_MACHINE_NAME=workstation"
 idr none
-check "ct: the host draws its short hostname and (host)"     'has "🖥 testbox \(host\)" && ! has "📦"'
+check "ct: the host draws its short hostname and (host)"     'has "🖥️ testbox \(host\)" && ! has "📦"'
 idr none AI_MACHINE_NAME=studio
-check "ct: AI_MACHINE_NAME names the host"                   'has "🖥 studio \(host\)"'
+check "ct: AI_MACHINE_NAME names the host"                   'has "🖥️ studio \(host\)"'
 idr c_v2 $AI DEV_CONTAINER_MODE=restricted
-check "ct: an AI-Container draws every field"                'has "🖥 workstation \| 📦 webshop-48213 v0\.11\.0\+2 🔒restricted 4cpu 8g"'
+check "ct: an AI-Container draws every field"                'has "🖥️ workstation \| 📦 webshop-48213 v0\.11\.0\+2 🔒 restricted 4cpu 8g"'
 check "ct: an AI-Container is never (host)"                  '! has "\(host\)"'
-check "ct: restricted is green"                              'printf "%s" "$RAW" | grep -q "38;2;0;200;80m🔒restricted"'
+check "ct: restricted is green"                              'printf "%s" "$RAW" | grep -q "38;2;0;200;80m🔒 restricted"'
 idr c_v2 DEV_CONTAINER_MODE=open
-check "ct: open is red"                                      'printf "%s" "$RAW" | grep -q "38;2;220;40;20m🌐open"'
+check "ct: open is red"                                      'printf "%s" "$RAW" | grep -q "38;2;220;40;20m🌐 open"'
 idr c_v2 DEV_CONTAINER_MODE=discovery
-check "ct: discovery draws its mark"                         'has "🔍discovery"'
+check "ct: discovery draws its mark"                         'has "🔍 discovery"'
 idr c_v2 DEV_CONTAINER_MODE=weird
-check "ct: an unknown mode is drawn plain"                   'has " weird " && ! has "[🔒🔍🌐]weird"'
+check "ct: an unknown mode is drawn plain"                   'has " weird " && ! has "[🔒🔍🌐] weird"'
 idr c_v2 DEV_CONTAINER_MODE=open
-check "ct: a mode alone draws a container with no name"      'has "📦 container 🌐open 4cpu 8g" && ! has "🖥"'
+check "ct: a mode alone draws a container with no name"      'has "📦 container 🌐 open 4cpu 8g" && ! has "🖥"'
 idr none AI_CONTAINER_NAME=bookstore-ai-container
 check "ct: a trailing -ai-container is stripped"             'has "📦 bookstore( |$)"'
 idr none AI_CONTAINER_NAME=x AI_CONTAINER_VERSION=v1.2.3
@@ -333,7 +333,7 @@ check "ct: any other version is drawn as given"              'has "📦 x custom
 idr c_dk
 check "ct: another container draws container and its limits" 'has "📦 container 1\.5cpu 1\.5g" && ! has "🖥|\(host\)"'
 idr c_pm AI_MACHINE_NAME=ws
-check "ct: a podman container is a container too"            'has "🖥 ws \| 📦 container"'
+check "ct: a podman container is a container too"            'has "🖥️ ws \| 📦 container"'
 idr c_v2nolimit
 check "ct: no limit draws no limit"                          'has "📦 container$"'
 idr c_v1
@@ -347,15 +347,15 @@ check "ct: a cgroup period of 0 with a valid quota draws no cpu" 'has "📦 cont
 idr c_hostcg
 check "ct: the host never draws limits"                      '! has "cpu|📦"'
 idr none PATH="$work/nohost:$work/bin:$PATH"
-check "ct: no hostname falls back to uname -n"               'has "🖥 fallbox \(host\)"'
+check "ct: no hostname falls back to uname -n"               'has "🖥️ fallbox \(host\)"'
 idr none PATH="$work/nonames:$work/bin:$PATH"
 check "ct: neither hostname nor uname drops the machine"     '! has "🖥"'
 idr none AI_MACHINE_NAME=$'box\033X\007'
-check "ct: a control character in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 boxX"'
+check "ct: a control character in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥️ boxX"'
 idr none 'AI_MACHINE_NAME=box\033X'
-check "ct: a backslash in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥 box033X"'
+check "ct: a backslash in a variable never reaches the terminal" '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "🖥️ box033X"'
 idr none AI_MACHINE_NAME=$'box\xc2\x9b31m\xc3\xa9'
-check "ct: a C1 control in a variable never reaches the terminal, and an é survives" 'noc1 && has "🖥 box31m${EACUTE} \(host\)"'
+check "ct: a C1 control in a variable never reaches the terminal, and an é survives" 'noc1 && has "🖥️ box31m${EACUTE} \(host\)"'
 
 # platform: the OS and architecture, after (host) on the host and at the container's end in one
 mkdir -p "$work/plat" "$work/platodd"
@@ -368,13 +368,13 @@ f_deb() { mkdir -p "$2/etc"; printf '%s\n' 'PRETTY_NAME="Debian GNU/Linux 12 (bo
 f_debdk() { f_deb "$@"; dk "$2"; }
 f_evil() { mkdir -p "$2/etc"; printf '%s\n' $'NAME="Ev\033[31mil"' 'VERSION_ID="1;rm"' > "$2/etc/os-release"; }
 idr f_mac PATH="$work/plat:$work/idbin:$work/bin:$PATH"
-check "pl: the host draws its macOS version and arm64 after (host)" 'has "🖥 testbox \(host\) · macOS 15\.4\.1 arm64$"'
+check "pl: the host draws its macOS version and arm64 after (host)" 'has "🖥️ testbox \(host\) · macOS 15\.4\.1 arm64$"'
 idr f_debdk PATH="$work/plat:$work/idbin:$work/bin:$PATH" AI_MACHINE_NAME=ws
-check "pl: a container draws its own OS at the container's end"  'has "🖥 ws \| 📦 container · Debian 12 arm64$"'
+check "pl: a container draws its own OS at the container's end"  'has "🖥️ ws \| 📦 container · Debian 12 arm64$"'
 idr none PATH="$work/plat:$work/idbin:$work/bin:$PATH"
-check "pl: without an OS file uname -s names the OS"             'has "🖥 testbox \(host\) · Linux arm64$"'
+check "pl: without an OS file uname -s names the OS"             'has "🖥️ testbox \(host\) · Linux arm64$"'
 idr none PATH="$work/platodd:$work/idbin:$work/bin:$PATH"
-check "pl: an OS or architecture of another shape drops out"     'has "🖥 testbox \(host\)$"'
+check "pl: an OS or architecture of another shape drops out"     'has "🖥️ testbox \(host\)$"'
 idr f_evil PATH="$work/plat:$work/idbin:$work/bin:$PATH"
 check "pl: an os-release value of another shape drops out"       '! printf "%s" "$OUT" | grep -q "[[:cntrl:]]" && has "\(host\) · arm64$"'
 
@@ -423,7 +423,7 @@ for tool in bash cat basename dirname git grep awk sed seq date mkdir head tail 
 done
 s_nojq() { s_current "$1"; p_full "$1"; }
 render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq"
-check "ct: without jq the edition and machine still draw"     'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\) \| 🖥 testbox \(host\)$"'
+check "ct: without jq the edition and machine still draw"     'has "^⚓ Shipwright 1\.111\.0 \(2026-12-12\) \| 🖥️ testbox \(host\)$"'
 check "ct: without jq no account is drawn"                    '! has "👤"'
 check "ct: without jq nothing reaches stderr"                 '[ ! -e "$work/nojq/jq" ] && [ -z "$ERR" ]'
 render_id s_nojq PATH="$work/idbin:$work/bin:$work/nojq" ANTHROPIC_API_KEY=x
@@ -433,7 +433,7 @@ check "sr: without jq nothing runs, and nothing reaches stderr" '[ ! -e "$work/r
 export DEV_CONTAINER_MODE=open AI_MACHINE_NAME=leak
 idr none
 unset DEV_CONTAINER_MODE AI_MACHINE_NAME
-check "ct: the developer's own container variables never reach a case" 'has "🖥 testbox \(host\)"'
+check "ct: the developer's own container variables never reach a case" 'has "🖥️ testbox \(host\)"'
 
 # The status-line input is parsed by ONE jq process, not one per field (25 processes cost
 # about 80 ms a render). A logging jq goes first on the PATH; it records one line per call,
