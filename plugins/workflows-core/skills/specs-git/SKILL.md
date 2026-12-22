@@ -49,7 +49,7 @@ Make the call where your command's commit step stands: its last action, or the s
 
 ## Declined
 
-Where a handoff's consent choice is answered with its second or third option, and no `handoff answer` call records that decline (*Handoff*), run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" declined --command /<name> --started <stamp> --path='<path>'`, `--started` as *The call* gives it, one `--path=` for each path of that handoff's `deliverable_paths`, each `'` it holds written `'\''`, and `--paths-from='<file>'` for its `deliverable_paths_file`, where it has one — a file of NUL-terminated paths a program wrote, whose names are never typed into a command, and which its command keeps until this end has run. It prints nothing for you to show. Where it exits 2 on a line that does not begin `specs-git: not run (usage:`, keep the paths and the file and pass them to your end as `--declined` and `--declined-from`. On any other exit with no JSON, *Where python3 cannot run the script* gives the line to print; keep and pass them the same way.
+Where a handoff's consent choice is answered with its second or third option, and no `handoff answer` call records that decline (*Handoff*) — none at the consent of a handoff executed phases later: the answer call made then records it, or your end if your run stops first — run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" declined --command /<name> --started <stamp> --path='<path>'`, `--started` as *The call* gives it, one `--path=` for each path of that handoff's `deliverable_paths`, each `'` it holds written `'\''`, and `--paths-from='<file>'` for its `deliverable_paths_file`, where it has one — a file of NUL-terminated paths a program wrote, whose names are never typed into a command, and which its command keeps until this end has run. It prints nothing for you to show. Where it exits 2 on a line that does not begin `specs-git: not run (usage:`, keep the paths and the file and pass them to your end as `--declined` and `--declined-from`. On any other exit with no JSON, *Where python3 cannot run the script* gives the line to print; keep and pass them the same way.
 
 ## Gates
 
@@ -152,7 +152,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/specs-git.py" --specs "${SPECS_PATH-}" ha
 - `--path='<path>'` — once for each path of the handoff's `deliverable_paths`, and `--paths-from='<file>'` for its `deliverable_paths_file`: at least one path in all.
 - `--not-run='<reason>'` — only the fixed reason your command's text gives to close an answer `1` it will not act on, each `'` written `'\''`.
 
-Its JSON: `print` — on the second or third option the *Declined by the user* line, the decline recorded with it, so make no `declined` call, save with `--later`, which prints and records nothing, the call made again without it doing both; with `--not-run`, its *Gate failed* line; on the first, nothing — and `label`, `answer`, `replaced` (the earlier answer, its line void), `declined` and `undeclined`.
+Its JSON: `print` — on the second or third option the *Declined by the user* line, the decline recorded with it, so make no `declined` call, nor with `--later`, which prints and records nothing: the call made again without it does both, or your end if your run stops first; with `--not-run`, its *Gate failed* line; on the first, nothing — and `label`, `answer`, `replaced` (the earlier answer, its line void), `declined` and `undeclined`.
 
 ### `handoff act`
 

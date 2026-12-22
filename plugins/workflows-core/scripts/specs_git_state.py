@@ -76,9 +76,12 @@ answer, printing its Gate failed line (§4.3's *Where the script records the ans
 answer recorded again without it reopening the entry, acted and closed false; at the stamp of the call
 that last wrote it -- written afresh by each prepare call for its label, the choice asked again; and, once handoff
 answer has recorded an answer, paths, the handoff's declared paths that call was given, which specs-git.py end names
-in its line for an answer 1 -- an answer the run did not close with --not-run -- never acted on [M4], and declined,
-the paths that call recorded in the record's declined list (add_declined; [] on option 1 and under --later), which an
-answer recorded again, or a prepare call made again,
+in its line for an answer 1 -- an answer the run did not close with --not-run -- never acted on [M4], later,
+whether that call was given --later (true or false; an entry an earlier version wrote holds none, read as false) --
+on an answer 2 or 3 recorded with it and never recorded again without it, specs-git.py end prints the Declined by
+the user line that call did not, naming those paths, and adds them to its declined list (phase-handoff §4.3's *Where
+the script records the answer*) -- and declined, the paths that call recorded in the record's declined list
+(add_declined; [] on option 1 and under --later), which an answer recorded again, or a prepare call made again,
 takes off that list, save a path another label's entry declares in its declined (phase-handoff §4.1's *A consent
 choice asked again*). handoff_branches is
 [] until a handoff act call stands on the branch phase-handoff §2.2 settled for its handoff: each entry is {label,
@@ -176,7 +179,7 @@ FIELDS = {
     "ask_ended_by": None,  # {command, at}: the command whose question's answer ended this run's protection (§3.5)
     "gate_repaired": [],  # the gated paths whose row C repair this run has made (phase-handoff §3.3), each once
     "gate_switched": [],  # the branches branch-check --switch moved this run onto (phase-handoff §6.2), each once
-    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, closed]}: §4.3
+    "handoff_consent": {},  # label -> {class, remote, noted, answer, acted, at[, paths, declined, later, closed]}: §4.3
     "handoff_branches": [],  # {label, branch, how, prefix, at[, row, sha, paths, clauses, line, nothing_at]} (§2.2-§2.5)
 }
 

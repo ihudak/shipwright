@@ -7793,11 +7793,11 @@ def selftest(groups=None):
             return cli("--specs", env["SPECS_PATH"], "handoff", sub, "--command", "/create-prd", "--started", s, *args,
                        env=env)
 
-        def consented(env, s, option, *prepare, label=None):
+        def consented(env, s, option, *prepare, label=None, cls="gated-stopping", later=False, path=HNEW):
             lab = ["--label=" + label] if label is not None else []
-            p = hcall(env, s, "prepare", "--class", "gated-stopping", "--prefix", "prd", "--folder=" + HD, *lab,
-                      *prepare)
-            a = hcall(env, s, "answer", "--option", str(option), "--path=" + HNEW, *lab)
+            p = hcall(env, s, "prepare", "--class", cls, "--prefix", "prd", "--folder=" + HD, *lab, *prepare)
+            a = hcall(env, s, "answer", "--option", str(option), "--path=" + path, *lab,
+                      *(["--later"] if later else []))
             return p, a
 
         def hand_act(env, s):
@@ -7916,7 +7916,7 @@ def selftest(groups=None):
 
         # end_not_acted_no_preflight, end_not_acted_not_script (Task 6's deferred minors): an end run --no-preflight
         # prints no Stopped before the handoff ran line, whatever the record holds (SRG §6, PH §4.1, end's docstring);
-        # nor does an end that meets a record no start of the script made (started_by_script false), which _not_acted
+        # nor does an end that meets a record no start of the script made (started_by_script false), which _owed_lines
         # passes over, though it holds an answer 1 no handoff act acted on
         def end_not_acted_no_preflight():
             r, env, s = hand_world("e-hand-no-preflight")
@@ -7942,6 +7942,101 @@ def selftest(groups=None):
 
         for name, fn in (("end_not_acted_no_preflight", end_not_acted_no_preflight),
                          ("end_not_acted_not_script", end_not_acted_not_script)):
+            case(name, fn)
+
+        # end_later_declined_line .. end_later_declined_unrenderable (2b follow-ups, LATER-DECLINE-STOP): where the
+        # record holds option 2 or 3 as an answer handoff answer recorded with --later, and no call recorded it again
+        # without it, end prints PH §4.1's Declined by the user line for it, first, in the record's order beside [M4]'s,
+        # <artifacts> the paths that call recorded, and adds those paths to the declined list its Specs repo: line's
+        # append names (PH §4.3's *Where the script records the answer*); an answer recorded again without --later
+        # printed its own line, and end prints none; an entry end cannot render is skipped, never raised. Every expected
+        # line is read out of phase-handoff.md.
+        drow = re.search(r"^\| Declined by the user \| `([^`]+)`", ph, re.M)
+        DECLINED = drow.group(1) if drow else "<no Declined by the user row in PH>"
+        CLAUSE = dict(re.findall(r"^- \*\*(gated — stopping|gated — falling back)\*\*[^\n]*?→ `([^`]+)`", ph, re.M))
+        BULLET = {"gated-stopping": "gated — stopping", "gated-fallback": "gated — falling back"}
+
+        def declined_line(paths, cls="gated-stopping", label=None):
+            line = (DECLINED.replace("<artifacts>", ", ".join(paths)).replace("<default>", "main")
+                    .replace("<next-phase-clause>", CLAUSE.get(BULLET[cls], "<no §4.1 bullet for %s>" % cls)))
+            return line if label is None else LABELLED[0] + label + LABELLED[1] + line[len("Phase handoff: "):]
+
+        def specs_line(got):
+            return next((x for x in got.get("print") or [] if x.startswith("Specs repo:")), "")
+
+        def end_later_declined_line():
+            for cls, option in (("gated-stopping", 2), ("gated-fallback", 3)):
+                r, env, s = hand_world("e-later-declined-" + cls)
+                p, a = consented(env, s, option, cls=cls, later=True)
+                got = run_end(env, "/create-prd", "--started", s)
+                ok, why = first_before_specs(got, declined_line([HNEW], cls))
+                check(ok and p.get("_rc") == 0 and a.get("_rc") == 0 and a.get("print") == [],
+                      "end_later_declined_line: --class %s, option %d recorded with --later, the run stopped before "
+                      "the call again without it: PH's Declined by the user line, naming the path that call recorded, "
+                      "precedes the Specs repo: line (%s)" % (cls, option, why))
+                check(specs_line(got).endswith(appended(HNEW)),
+                      "end_later_declined_line: the Specs repo: line ends with the declined append naming the path the "
+                      "--later call recorded (--class %s: %r)" % (cls, specs_line(got)))
+
+        def end_later_reanswered_no_line():
+            r, env, s = hand_world("e-later-reanswered")
+            consented(env, s, 2, later=True)
+            again = hcall(env, s, "answer", "--option", "2", "--path=" + HNEW)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and again.get("print") == [declined_line([HNEW])] and handed(got) == []
+                  and got.get("print") == [NOTHING + appended(HNEW)],
+                  "end_later_reanswered_no_line: a --later decline recorded again without --later, which printed its "
+                  "Declined by the user line: no Phase handoff line from end, whose Specs repo: line names the path "
+                  "once (%r)" % ((again.get("print"), got.get("print")),))
+
+        def end_later_declined_labelled():
+            r, env, s = hand_world("e-later-labelled")
+            hb = HD + "/prd.md"
+            r.write(hb, "this run's PRD\n")
+            consented(env, s, 3, label="a", later=True)
+            consented(env, s, 1, label="b", path=hb)
+            got = run_end(env, "/create-prd", "--started", s)
+            want = [declined_line([HNEW], label="a"), stopped([hb], label="b")]
+            check(got.get("_rc") == 0 and (got.get("print") or [])[:2] == want and handed(got) == want
+                  and specs_line(got).endswith(appended(HNEW)),
+                  "end_later_declined_labelled: a's --later decline and b's answer 1 never acted on: end's print opens "
+                  "with a's Declined by the user line, then b's Stopped before the handoff ran line, each labelled, "
+                  "and its declined append names a's path alone (%r)" % got.get("print"))
+
+        def end_later_declined_silent():
+            r, env, s = hand_world("e-later-silent")
+            consented(env, s, 2, later=True)
+            empty = os.path.join(tmp, "e-later-not-a-repo")
+            os.makedirs(empty)
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                rec["env_line"] = None  # no comparison to make: end's gate fails, flagging nothing -- the silent no-op
+                state.save(session, "/create-prd", rec, at=at)
+            got = run_end(dict(env, SPECS_PATH=empty), "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and got.get("row") == "silent" and got.get("print") == [declined_line([HNEW])],
+                  "end_later_declined_silent: end's silent no-op, which prints no Specs repo: line, prints the "
+                  "Declined by the user line of a --later decline all the same (%r)" % got)
+
+        def end_later_declined_unrenderable():
+            r, env, s = hand_world("e-later-unrenderable", handoff_consent={
+                "": {"class": "no-such-class", "remote": "origin", "noted": None, "answer": 2, "later": True,
+                     "acted": False, "at": None, "paths": [HNEW], "declined": []},
+                "a string": {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 3, "later": True,
+                             "acted": False, "at": None, "paths": HNEW, "declined": []},
+                "a short string": {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 2,
+                                   "later": True, "acted": False, "at": None, "paths": "x", "declined": []}})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [] and specs_line(got) != "",
+                  "end_later_declined_unrenderable: --later declines end cannot render -- a class with no hand.next. "
+                  "template, paths that are no list -- print no Phase handoff line, the Specs repo: line all the same "
+                  "(%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
+
+        for name, fn in (("end_later_declined_line", end_later_declined_line),
+                         ("end_later_reanswered_no_line", end_later_reanswered_no_line),
+                         ("end_later_declined_labelled", end_later_declined_labelled),
+                         ("end_later_declined_silent", end_later_declined_silent),
+                         ("end_later_declined_unrenderable", end_later_declined_unrenderable)):
             case(name, fn)
 
     def scenarios_land(tmp):
@@ -10192,6 +10287,40 @@ def selftest(groups=None):
                   "the replay --for end none (%r, %r)" % (first.get("print"), got.get("print")))
         except Exception as e:  # a crash here must not hide the checks above
             check(False, "r_not_acted_once crashed: %s: %s" % (type(e).__name__, str(e).strip()[:400]))
+
+        # r_later_declined_once (2b follow-ups, LATER-DECLINE-STOP): an end whose push origin rejects prints the
+        # Declined by the user line of a decline handoff answer recorded with --later and no call recorded again, once;
+        # the replay --for end its next names prints none, as r_not_acted_once shows for [M4]'s line, and the replay's
+        # Specs repo: line carries the declined append naming that decline's path, which end added to the record's
+        # declined list (PH §4.3's *Where the script records the answer*). The expected line is read out of PH.
+        try:
+            with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+                ph = fh.read()
+            drow = re.search(r"^\| Declined by the user \| `([^`]+)`", ph, re.M)
+            crow = re.search(r"^- \*\*gated — stopping\*\*[^\n]*?→ `([^`]+)`", ph, re.M)
+            dp = "specifications/PRD-ACME-1-x/ard.md"
+            want = ((drow.group(1) if drow else "<no Declined by the user row in PH>").replace("<artifacts>", dp)
+                    .replace("<default>", "main").replace("<next-phase-clause>",
+                                                          crow.group(1) if crow else "<no gated — stopping bullet>"))
+            r, env = world(tmp, "r-later-declined")
+            seed(env, "/create-ard", handoff_consent={"": {"class": "gated-stopping", "answer": 2, "later": True,
+                                                          "acted": False, "paths": [dp], "declined": []}})
+            other_pushes(r, "r-later-declined-other", FEED + "y.md")
+            r.write(FEED + "x.md", "x\n")
+            r.write(dp, "the ARD\n")
+            first = run_end(env, "/create-ard")
+            nxt = (first.get("next") or {}).get("run") or "false"
+            got = shell(nxt, env)
+            said = [x for x in first.get("print") or [] if x.startswith("Phase handoff")]
+            line = next((x for x in got.get("print") or [] if x.startswith("Specs repo:")), "")
+            check(said == [want] and " replay --for end " in nxt and got.get("row") == "replayed"
+                  and not [x for x in got.get("print") or [] if x.startswith("Phase handoff")]
+                  and line.endswith("; the deliverable at %s remains uncommitted, as you asked" % dp),
+                  "r_later_declined_once: the end that hands out the replay prints the --later decline's Declined by "
+                  "the user line, the replay --for end none, its Specs repo: line naming the declined path (%r, %r)"
+                  % (first.get("print"), got.get("print")))
+        except Exception as e:  # a crash here must not hide the checks above
+            check(False, "r_later_declined_once crashed: %s: %s" % (type(e).__name__, str(e).strip()[:400]))
 
     def scenarios_start(tmp):
         state, lines = _flow()
@@ -21823,6 +21952,10 @@ def selftest(groups=None):
                 (answer_ok(first, 2, [], []) and d1 == [] and e1.get("answer") == 2 and e1.get("paths") == [P1]
                  and answer_ok(second, 2, [declined_line(P1 + ", " + P2)], [P1, P2], replaced=2)
                  and declined_of(env) == [P1, P2], repr((first, e1, d1, second, declined_of(env)))))
+            e2 = consent(env) or {}
+            say("hdec_later: the entry's later field: true after the answer with --later, false after the same label "
+                "is answered again without it (PH §4.3's *Where the script records the answer*)",
+                (e1.get("later") is True and e2.get("later") is False, repr((e1.get("later"), e2.get("later")))))
             r, env, s = hp_world("dec-later-1", GITHUB)
             prep(env, s)
             got = answer(env, s, 1, "--later", paths=(P1,))

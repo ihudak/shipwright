@@ -816,9 +816,10 @@ PH_T = {
     "hand.nogh.body": "The body is at <body-path>.",
     # handoff answer on option 2 or 3 (specs_git_handoff.handoff_answer, §4.3's *Where the script records the answer*):
     # §4.1's Declined by the user row, <artifacts> the declared paths (artifacts), <next-phase-clause> the value §4.1's
-    # bullets pair with the class the prepare call recorded; and the row end prints, before its Specs repo: line, for
-    # an answer 1 no handoff act acted on [M4] (specs-git.py _not_acted), <artifacts> the paths that answer recorded.
-    # Each takes labelled()'s prefix where the handoff carries a label.
+    # bullets pair with the class the prepare call recorded -- which end prints too, before its Specs repo: line, for
+    # an answer 2 or 3 recorded with --later that no call recorded again, <artifacts> the paths that call recorded; and
+    # the row end prints there for an answer 1 no handoff act acted on [M4], <artifacts> the paths that answer recorded
+    # (specs-git.py _owed_lines, both). Each takes labelled()'s prefix where the handoff carries a label.
     "hand.declined": "Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>",
     "hand.next.gated-stopping": "The next phase will stop until it is.",
     "hand.next.gated-fallback": "The next phase does not stop on that: it falls back to what it does when the deliverable is missing, and that might not read your copy.",

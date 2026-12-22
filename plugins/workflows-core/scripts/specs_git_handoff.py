@@ -12,7 +12,8 @@ default branch; resolve_branch, phase-handoff §2.2's branch read without a move
 handoff's act call share; handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
 which move nothing and ask nothing about another open run -- the answer, on a decline, §4.1's Declined by the user line and the paths recorded for the run's
 terminal commit, which an answer recorded again, or the choice asked again, takes off (§4.1's *A consent choice asked
-again*); and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
+again*), save under --later, which marks the entry later and leaves both to the call made again without it, or, where
+the run stops first, to specs-git.py end; and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
@@ -2387,13 +2388,15 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     """phase-handoff §4.3's answer to a handoff's consent choice (*Where the script records the answer*), for the run of
     this session and <command> whose record <started> names: <option> (1, 2 or 3), the stamp of this call and the
     handoff's declared paths <declared> written into that record's handoff_consent entry under <label> ("" where none)
-    as answer, at and paths, an answer given again for the label replacing the earlier one -- whose decline, where it
-    recorded one, is taken off first (_hd_undecline, §4.1's *A consent choice asked again*). On option 2 or 3, save
-    with <later> (a handoff whose execution comes phases after its consent, which makes the call again there), §4.1's
-    Declined by the user line -- <artifacts> the declared paths (lines.artifacts), <default> the record's default, or
-    main where the run's start resolved none, <next-phase-clause> the hand.next. value of the class the prepare call
-    recorded, the prefix naming <label> where it is set (lines.labelled) -- and the declared paths added to the
-    record's declined list as specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
+    as answer, at, paths and later (whether the call was given <later>, true or false on every option), an answer
+    given again for the label replacing the earlier one -- whose decline, where it recorded one, is taken off first
+    (_hd_undecline, §4.1's *A consent choice asked again*). On option 2 or 3, save with <later> (a handoff whose
+    execution comes phases after its consent, which makes the call again there; where the run stops before that call,
+    end prints the line and records the paths, specs-git.py _owed_lines), §4.1's Declined by the user line --
+    <artifacts> the declared paths (lines.artifacts), <default> the record's default, or main where the run's start
+    resolved none, <next-phase-clause> the hand.next. value of the class the prepare call recorded, the prefix naming
+    <label> where it is set (lines.labelled) -- and the declared paths added to the record's declined list as
+    specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
     With <not_run> (option 1 only, the CLI holds it so) -- a reason the run's text names to close an answer 1 it will
     not act on (§4.3's *Where the script records the answer*) -- §4.1's Gate failed line, <reason> <not_run>, labelled
     as above, and the entry marked acted and closed, so end prints no Stopped before the handoff ran line for it [M4];
@@ -2427,7 +2430,8 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     added = state.add_declined(rec, paths) if declining else []
     undeclined = [p for p in off if p not in added]
     consent = dict(rec.get("handoff_consent") or {})
-    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added)
+    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added,
+                 later=bool(later))
     if not_run is not None:
         entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it
         entry.update(closed=True)
@@ -2511,7 +2515,7 @@ def _ha_acted(ctx):
     """The handoff's handoff_consent entry under its label marked acted, its at the stamp of this call: the mark every
     outcome of handoff act's own follows, so the run's end prints its Stopped before the handoff ran line only for an
     answer 1 -- an answer the run did not close with --not-run -- that no act call acted on [M4] (specs-git.py
-    _not_acted)."""
+    _owed_lines)."""
     def mark(rec):
         consent = dict(rec.get("handoff_consent") or {})
         entry = dict(consent.get(ctx.label or "") or {})

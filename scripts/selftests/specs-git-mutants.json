@@ -3172,8 +3172,40 @@
     "group": "replay",
     "file": "plugins/workflows-core/scripts/specs-git.py",
     "old": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at}",
-    "new": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at, \"hand_pre\": _not_acted(lines, rec)}",
+    "new": "           \"pre\": [], \"commit\": None, \"started\": started, \"record_path\": at, \"hand_pre\": _owed_lines(lines, rec)[0]}",
     "fails": "r_not_acted_once:"
+  },
+  {
+    "id": "end_end_later_declined_line",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif False:",
+    "fails": "end_later_declined_line:"
+  },
+  {
+    "id": "end_end_later_declined_append",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "                         list(declined) + owed, resume), tail_missing=run[\"tail_missing\"])",
+    "new": "                         list(declined), resume), tail_missing=run[\"tail_missing\"])",
+    "fails": "end_later_declined_line: the Specs repo: line ends with the declined append"
+  },
+  {
+    "id": "end_end_later_reanswered",
+    "group": "end",
+    "file": "plugins/workflows-core/scripts/specs-git.py",
+    "old": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3) and entry.get(\"later\") is True:",
+    "new": "        elif isinstance(entry, dict) and entry.get(\"answer\") in (2, 3):",
+    "fails": "end_later_reanswered_no_line:"
+  },
+  {
+    "id": "hprep_hdec_later_marked",
+    "group": "hprep",
+    "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
+    "old": "                 later=bool(later))",
+    "new": "                 later=False)",
+    "fails": "hdec_later: the entry's later field"
   },
   {
     "id": "midrun_t_partial_unsaved_branch",

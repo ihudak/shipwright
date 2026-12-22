@@ -1957,7 +1957,10 @@ Take all three here, in step 1 — the handoff's consent step, which the `specs-
    follow the same answer. **Options 2 and 3 decline the handoff and nothing else** (§4.3, *What
    each option means*): the run continues, the note takes the archive route below, and the
    *Handoff* phase emits the declined outcome line — `--later` keeps this call from printing it here, before the
-   bundle it names exists. `Cancel` here is not an abort of the run. Where either call exits 2 for want of a
+   bundle it names exists; where the run stops before that phase, the end prints it instead, before the run's
+   `Specs repo:` line, naming the paths this call recorded, and records them as declined
+   (`workflows-core:phase-handoff` §4.3's *Where the script records the answer*). `Cancel` here is not an abort of
+   the run. Where either call exits 2 for want of a
    session id or of the run's record, §4.3 has the run take these steps by hand: the probe, its line, the array,
    and the answer and the probe's `remote` value carried.
 2. **Settle the route from those facts.** Do not ask a question whose answer the run already holds.
