@@ -3,6 +3,7 @@
 
   after-merge.py record --repo <path> --branch <branch> --kind <specs|code|docs|architecture> --command <command>
                         [--base <branch>] [--pr <n>] [--url <url>] [--key <KEY>]
+  after-merge.py check [--key <KEY>] [--specs <path>] [--fallback] [--cwd <path>]
   after-merge.py --selftest
 
 record writes the record of one pushed branch (opened_prs.py, which says where and in what shape). A handoff calls
@@ -11,16 +12,42 @@ owner_repo are read from <path>'s origin by specs-git.py's owner_repo_of, never 
 specs-git.py's redact_url; session is $CLAUDE_CODE_SESSION_ID. An empty --base, --pr, --url or --key counts as not
 given.
 
-Exit 0: the record is written, and nothing is printed. Exit 2: stderr holds one line,
-"after-merge: the pull request was not recorded (<reason>)" -- save on a usage error, a missing or unknown
-flag, which argparse reports in its own words, exit 2 too. --selftest exits 0 when every check passes and 1
-otherwise. Python standard library only.
+check asks what became of each recorded pull request, and changes nothing but the refs its fetch updates. It prints
+{"items": [...], "skipped": [{"path", "reason"}], "fallback": bool, "session_pr": <url or null>}. An item is a record,
+its path included, its pr and url those of the pull request found, and:
+  state         merged (into the default branch), merged-elsewhere, open, closed, or none: nothing shows it merged
+  evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
+                did, on the local branch or else origin's. git answers merged or none alone
+  head          the head commit the hosting service merged; null in any other case
+  merged_into   the branch it merged into, or null
+  default, default_ref   the checkout's default branch, and the ref that stands for it
+  above         true for the record of a folder above --key's
+  offline       true where the fetch failed, so git's side is as old as the refs held
+--key takes the records of that unit and of every unit under it, and the open ones above it. A skipped entry is a
+record that cannot be read, or whose checkout is not here. --specs names the specs repository: session_pr is its
+session branch's open pull request where session-branch mode is on.
+
+--fallback reads no record. Its items, each with a null path, are the merged branches of three known sets:
+  specs   --specs' local branches with a plugin prefix
+  code    the local branches of --cwd's repository (default: the working directory) that an implementation.md under
+          --specs names for it
+  docs, architecture   the branch checked out in $DOCS_PATH (default /workspace/docs), in --cwd where it holds a docs
+          profile, and in $ARCHITECTURE_REPO_PATH, save the default branch
+Nothing proves Shipwright made one, so the caller asks before it acts on them. base, session and at are null, and so
+is command save in the code set.
+
+record exits 0 where the record is written, printing nothing, and check where it printed its JSON. Either exits 2
+otherwise, with one line on stderr, "after-merge: the pull request was not recorded (<reason>)" or "after-merge: not
+run (<reason>)" -- save on a usage error, a missing or unknown flag, which argparse reports in its own words, exit 2
+too. --selftest exits 0 when every check passes and 1 otherwise. Python standard library only.
 """
 import argparse
+import concurrent.futures
 import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +76,14 @@ def _op():
     return _load("opened_prs", "opened_prs.py")
 
 
+def _reason(e):
+    """<e> as one line, every credential a URL in it can carry stripped: git's own text can print origin's URL."""
+    text = str(e)
+    if "specs_git" in _LOADED:
+        text = _LOADED["specs_git"].redact_text(text)
+    return " ".join(text.split())
+
+
 # ---- record ----
 
 def _origin_of(sg, repo):
@@ -75,10 +110,249 @@ def cmd_record(args):
                       key=args.key or None, session=os.environ.get("CLAUDE_CODE_SESSION_ID") or None,
                       at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
     except Exception as e:  # a handoff never fails on its record: one line says why there is none
-        reason = str(e)
-        if "specs_git" in _LOADED:  # git's own text can print origin's URL
-            reason = _LOADED["specs_git"].redact_text(reason)
-        print("after-merge: the pull request was not recorded (%s)" % " ".join(reason.split()), file=sys.stderr)
+        print("after-merge: the pull request was not recorded (%s)" % _reason(e), file=sys.stderr)
+        return 2
+    return 0
+
+
+# ---- check ----
+
+GH_CAP = 30  # seconds
+AT_ONCE = 8  # repositories checked at the same time
+PR_FIELDS = "number,state,url,headRefOid,baseRefName"
+_OID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+_PR_URL = re.compile(r"https?://([A-Za-z0-9.-]+)(?::[0-9]+)?/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/([0-9]+)\Z")
+_BLOCK = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \u2014 (/implement|/fix)\b")  # implementation-format §1
+DOCS_PROFILE = os.path.join(".dev-workflows", "docs-profile.yml")
+
+
+def _valid_pr(sg, got, host):
+    """Whether <got> is one pull request on <host> as gh was asked for it."""
+    if not (isinstance(got, dict) and type(got.get("number")) is int and got["number"] > 0
+            and got.get("state") in ("OPEN", "CLOSED", "MERGED") and sg.safe_branch(got.get("baseRefName"))
+            and isinstance(got.get("headRefOid"), str) and _OID.match(got["headRefOid"])
+            and isinstance(got.get("url"), str)):
+        return False
+    url = _PR_URL.match(got["url"])
+    return url is not None and url.group(1).lower() == host.lower() and int(url.group(2)) == got["number"]
+
+
+def _pull_request(sg, origin, branch, number=None):
+    """(True, the pull request <number>, or else of <branch>: an open one first, else the highest number; None where
+    there is none), or (False, None) where gh cannot answer: a local origin, no gh, a call that failed or reached its
+    cap, or an answer that is not what was asked for."""
+    if not origin["owner_repo"] or not origin["host"]:
+        return False, None
+    argv = ["gh", "pr"] + (["view", str(number)] if number else ["list"]) + ["-R", origin["owner_repo"]]
+    argv += [] if number else ["--head", branch, "--state", "all"]
+    # owner_repo leaves github.com out, so a GH_HOST of the user's would send the question to another host.
+    r = sg._run_capped(GH_CAP, argv + ["--json", PR_FIELDS], {"GH_PROMPT_DISABLED": "1", "GH_HOST": origin["host"]})
+    if r.returncode != 0:
+        return False, None
+    try:
+        got = json.loads(r.stdout.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return False, None
+    found = [got] if number else got
+    if not isinstance(found, list) or not all(_valid_pr(sg, p, origin["host"]) for p in found) \
+            or (number and got["number"] != number):
+        return False, None
+    return True, max(found, key=lambda p: (p["state"] == "OPEN", p["number"]), default=None)
+
+
+def _git_shows_merged(sg, root, branch, default_ref):
+    """Whether the family's git tests show <branch> merged: the local branch, or else origin's."""
+    ref = next((r for r in ("refs/heads/" + branch, "refs/remotes/origin/" + branch) if sg.sb.rev(root, r)), None)
+    try:
+        return ref is not None and default_ref is not None and sg.branch_merged(root, ref, default_ref)["merged"]
+    except sg.NotRun:  # no common history, or no default ref here: nothing is shown
+        return False
+
+
+def _item(sg, rec, origin, offline):
+    """<rec> as an item of check's; ValueError where its branch is one nothing may clean up."""
+    root, branch = rec["repo_path"], rec["branch"]
+    at = sg.resolve_default(root, False)
+    if branch == at["default"]:
+        raise ValueError("it is the default branch")
+    if rec["kind"] == "specs" and branch.startswith("session/"):
+        raise ValueError("it is a session branch, which stays")
+    answered, pr = _pull_request(sg, origin, branch, rec["pr"])
+    item = dict(rec, state="none", evidence="host" if answered else "git", head=None, merged_into=None,
+                default=at["default"], default_ref=at["default_ref"], above=False, offline=offline)
+    if pr:
+        item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
+        if pr["state"] == "MERGED":
+            item.update(head=pr["headRefOid"], merged_into=pr["baseRefName"],
+                        state="merged" if pr["baseRefName"] == at["default"] else "merged-elsewhere")
+    elif not answered and _git_shows_merged(sg, root, branch, at["default_ref"]):
+        item.update(state="merged", merged_into=at["default"])
+    return item
+
+
+def _checkout_of(sg, rec):
+    """(origin, the common git directory) of the checkout <rec> names; ValueError where it is not here."""
+    root = rec["repo_path"]
+    if not os.path.exists(os.path.join(root, ".git")):
+        raise ValueError("no checkout there")
+    top, origin = _origin_of(sg, root)
+    if not os.path.samefile(top, root):
+        raise ValueError("no checkout there")
+    if (origin["host"], origin["slug"]) != (rec["host"], rec["slug"]):
+        raise ValueError("that checkout's origin is another repository")
+    common = sg.sb.text(sg.sb.git(root, "rev-parse", "--git-common-dir"))
+    return origin, os.path.realpath(os.path.join(root, common))
+
+
+def _check_all(sg, recs):
+    """(the items of <recs>, in their order; {path, reason} for each that has none). Each repository is fetched once,
+    whichever of its worktrees the records name, and one that fails or is slow holds up no other."""
+    out, groups = [None] * len(recs), {}
+
+    def skipped(rec, e):
+        return {"path": rec["path"], "reason": "%s in %s: %s" % (rec["branch"], rec["repo_path"], _reason(e))}
+
+    for n, rec in enumerate(recs):
+        try:
+            origin, common = _checkout_of(sg, rec)
+            groups.setdefault(common, []).append((n, rec, origin))
+        except Exception as e:  # one record's trouble is its own
+            out[n] = skipped(rec, e)
+
+    def repository(members):
+        root = members[0][1]["repo_path"]
+        offline = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--prune", "origin"], {}).returncode != 0
+        for n, rec, origin in members:
+            try:
+                out[n] = _item(sg, rec, origin, offline)
+            except Exception as e:  # as above
+                out[n] = skipped(rec, e)
+
+    with concurrent.futures.ThreadPoolExecutor(AT_ONCE) as pool:
+        list(pool.map(repository, groups.values()))
+    return [x for x in out if "state" in x], [x for x in out if "state" not in x]
+
+
+def _session_pr(sg, specs):
+    """The url of the open pull request of <specs>' session branch; None where session-branch mode is off, or where
+    there is none or it cannot be told."""
+    try:
+        top, origin = _origin_of(sg, specs)
+        mode = sg.sb.mode(top, sg.resolve_default(top, False)["default"] or "")
+    except (sg.NotRun, ValueError):
+        return None
+    if mode["mode"] != "on" or not mode["branch"]:
+        return None
+    pr = _pull_request(sg, origin, mode["branch"])[1]
+    return pr["url"] if pr and pr["state"] == "OPEN" else None
+
+
+# ---- check --fallback ----
+
+def _units(sg, specs):
+    """(the keys the folders under <specs>/specifications/ carry, [(implementation.md, its folder's key)])."""
+    keys, records = set(), []
+    for folder, dirs, files in os.walk(os.path.join(specs, "specifications")):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not sg.RESERVED.match(d))
+        carrier = sg._carrier(folder)
+        key = carrier[1] if carrier else None
+        keys.update([key] if key else [])
+        path = os.path.join(folder, "implementation.md")
+        if "implementation.md" in files and os.path.isfile(path):  # never a FIFO, which an open waits on
+            records.append((path, key))
+    return keys, records
+
+
+def _recorded_branches(path, slug):
+    """{branch: the command that recorded it} for the repository <slug>, off the blocks of the implementation.md at
+    <path> (implementation-format §1). A name outside the safe class is none."""
+    found, command, here = {}, None, False
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.startswith("#"):
+                block = _BLOCK.match(line)
+                command, here = "/dev-workflows:" + block.group(1)[1:] if block else None, False
+            entry = re.match(r"(- |\s+)(repo|branch):\s*(\S+)", line)
+            if entry and entry.group(1) == "- ":
+                here = command is not None and entry.group(2) == "repo" and entry.group(3) == slug
+            elif entry and here and entry.group(2) == "branch" and _op().safe_branch(entry.group(3)):
+                found[entry.group(3)] = command
+    return found
+
+
+def _candidates(sg, specs, cwd, key):
+    """(the branches of the three known sets, each in a record's shape with a null path; {path, reason} for each
+    implementation.md that cannot be read)."""
+    keys, records = _units(sg, specs) if specs else (set(), [])
+    keys |= {key} if key else set()
+    found, skipped = {}, []
+
+    def checkout(path):
+        """(top level, origin) of the checkout at <path>, or None: no checkout, or one with no origin."""
+        try:
+            return _origin_of(sg, path) if path and os.path.isdir(path) else None
+        except (sg.NotRun, ValueError):
+            return None
+
+    def add(where, branch, kind, unit=None, command=None):
+        top, origin = where
+        # specs-git.py's branch_key reads the name past its first /, whatever the prefix, against known keys alone
+        unit = unit or sg.branch_key("design/" + branch.partition("/")[2], keys)["key"]
+        found.setdefault((top, branch), dict(dict.fromkeys(_op().FIELDS), **origin, repo_path=top, branch=branch,
+                                             kind=kind, key=unit, command=command, path=None))
+
+    where = checkout(specs)
+    specs_top = where[0] if where else None
+    if where:
+        for branch in sg.sb.text(sg.sb.git(specs_top, "for-each-ref", "--format=%(refname:lstrip=2)",
+                                           "refs/heads")).splitlines():
+            if sg.branch_key(branch, ())["plugin_branch"]:
+                add(where, branch, "specs")
+
+    where = checkout(cwd)
+    if where:
+        for path, unit in records:
+            try:
+                branches = _recorded_branches(path, where[1]["slug"].rpartition("/")[2])
+            except OSError as e:
+                skipped.append({"path": path, "reason": e.strerror or "unreadable"})
+                continue
+            for branch, command in branches.items():
+                if sg.sb.rev(where[0], "refs/heads/" + branch):
+                    add(where, branch, "code", unit, command)
+
+    profiled = cwd if where and os.path.isfile(os.path.join(where[0], DOCS_PROFILE)) else None
+    for path, kind in ((os.environ.get("DOCS_PATH") or "/workspace/docs", "docs"), (profiled, "docs"),
+                       (os.environ.get("ARCHITECTURE_REPO_PATH"), "architecture")):
+        where = checkout(path)
+        if where and where[0] != specs_top:
+            branch = sg._head_branch(where[0])
+            if branch and branch != sg.resolve_default(where[0], False)["default"]:
+                add(where, branch, kind)
+    return list(found.values()), skipped
+
+
+def cmd_check(args):
+    try:
+        sg, op, key = _sg(), _op(), args.key or None
+        if key and not sg.KEY_RE.fullmatch(key):
+            raise ValueError("--key is not a unit's key")
+
+        def under(rec):
+            return not key or rec["key"] is not None and (rec["key"] + "-").startswith(key + "-")
+
+        def above(rec):
+            return key is not None and rec["key"] is not None and key.startswith(rec["key"] + "-")
+
+        recs, skipped = _candidates(sg, args.specs, args.cwd or os.getcwd(), key) if args.fallback else op.read_all()
+        items, more = _check_all(sg, [r for r in recs if under(r) or above(r) and not args.fallback])
+        if args.fallback:
+            items = [i for i in items if i["state"] == "merged"]
+        items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
+        print(json.dumps({"items": items, "skipped": skipped + more, "fallback": args.fallback,
+                          "session_pr": _session_pr(sg, args.specs) if args.specs else None}, indent=2))
+    except Exception as e:
+        print("after-merge: not run (%s)" % _reason(e), file=sys.stderr)
         return 2
     return 0
 
@@ -94,6 +368,11 @@ def parser():
     for flag in ("--base", "--pr", "--url", "--key"):
         record.add_argument(flag)
     record.set_defaults(func=cmd_record)
+    checking = sub.add_parser("check", allow_abbrev=False, help="what became of the recorded pull requests")
+    for flag in ("--key", "--specs", "--cwd"):
+        checking.add_argument(flag)
+    checking.add_argument("--fallback", action="store_true")
+    checking.set_defaults(func=cmd_check)
     return ap
 
 
@@ -128,7 +407,11 @@ def _env(home):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(HOME=home, XDG_CONFIG_HOME=home, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="Tester", GIT_AUTHOR_EMAIL="tester@example.invalid", GIT_COMMITTER_NAME="Tester",
-               GIT_COMMITTER_EMAIL="tester@example.invalid", CLAUDE_CODE_SESSION_ID="session-1")
+               GIT_COMMITTER_EMAIL="tester@example.invalid", CLAUDE_CODE_SESSION_ID="session-1",
+               PATH=os.path.join(home, "bin") + os.pathsep + env.get("PATH", os.defpath), GIT_SSH_VARIANT="ssh",
+               GIT_SSH_COMMAND="'%s'" % os.path.join(home, "bin", "fake-ssh"))
+    for name in ("DOCS_PATH", "ARCHITECTURE_REPO_PATH", "GIT_USER_INITIALS"):
+        env.pop(name, None)
     return env
 
 
@@ -145,9 +428,9 @@ def _repo(tmp, name, origin=None):
     return path
 
 
-def _cli(tmp, *args, cwd=None):
+def _cli(tmp, *args, cwd=None, **env):
     return subprocess.run([sys.executable, os.path.join(HERE, "after-merge.py")] + list(args), capture_output=True,
-                          text=True, env=_env(tmp), cwd=cwd, timeout=60)
+                          text=True, env=dict(_env(tmp), **env), cwd=cwd, timeout=60)
 
 
 def _record_texts():
@@ -295,7 +578,309 @@ def group_record(tmp):
     check(_record_texts() == before, "a refused record writes nothing")
 
 
-GROUPS = (group_records, group_record)  # a later subcommand adds its group here
+# The fake gh answers from $HOME/gh.json: {"prs": [a pull request with its "head" branch], "fail": bool, "raw": text}.
+FAKE_GH = """
+import json, os, sys
+home, a = os.environ["HOME"], sys.argv[1:]
+with open(os.path.join(home, "gh.log"), "a") as fh:
+    fh.write(json.dumps([a, os.environ.get("GH_PROMPT_DISABLED"), os.environ.get("GH_HOST")]) + "\\n")
+with open(os.path.join(home, "gh.json")) as fh:
+    say = json.load(fh)
+if say.get("fail"):
+    sys.exit("not logged in")
+if "raw" in say:
+    print(say["raw"])
+    sys.exit()
+fields = a[a.index("--json") + 1].split(",")
+prs = say["prs"]
+if a[:2] == ["pr", "view"]:
+    prs = [p for p in prs if str(p["number"]) == a[2]]
+    if not prs:
+        sys.exit("no such pull request")
+else:
+    prs = [p for p in prs if p["head"] == a[a.index("--head") + 1]]
+got = [{f: p[f] for f in fields} for p in prs]
+print(json.dumps(got[0] if a[:2] == ["pr", "view"] else got))
+"""
+# The fake ssh serves $HOME/remote/<path> as git@github.com:<path>; $HOME/ssh-down makes it fail.
+FAKE_SSH = """#!/bin/sh
+echo x >> "$HOME/ssh.log"
+[ ! -e "$HOME/ssh-down" ] || { echo "https://user:TOKEN@github.com is down" >&2; exit 1; }
+for last; do :; done
+cd "$HOME/remote" && eval "exec git ${last#git-}"
+"""
+OID = "a" * 40
+URL = "https://github.com/acme/%s/pull/%d"
+
+
+def _write(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.chmod(path, mode)
+
+
+def _tools(tmp):
+    _write(os.path.join(tmp, "bin", "gh.py"), FAKE_GH)
+    _write(os.path.join(tmp, "bin", "gh"), "#!/bin/sh\nexec '%s' \"$HOME/bin/gh.py\" \"$@\"\n" % sys.executable, 0o755)
+    _write(os.path.join(tmp, "bin", "fake-ssh"), FAKE_SSH, 0o755)
+    _gh_says(tmp)
+
+
+def _gh_says(tmp, *prs, **say):
+    _write(os.path.join(tmp, "gh.json"), json.dumps(dict(say, prs=prs)))
+
+
+def _pr(n, branch, state="MERGED", base="main", repo="api", **fields):
+    return dict({"number": n, "head": branch, "state": state, "baseRefName": base, "headRefOid": OID,
+                 "url": URL % (repo, n)}, **fields)
+
+
+def _commit(tmp, repo, name, text="x\n"):
+    _write(os.path.join(repo, name), text)
+    _git(tmp, repo, "add", "-A")
+    _git(tmp, repo, "commit", "-qm", "add " + name)
+
+
+def _clone(tmp, name):
+    """A checkout of github.com's acme/<name>, which the fake ssh serves, on main with one commit pushed."""
+    _git(tmp, tmp, "init", "-q", "--bare", "-b", "main", os.path.join(tmp, "remote", "acme", name + ".git"))
+    repo = _repo(tmp, name, "git@github.com:acme/%s.git" % name)
+    _git(tmp, repo, "checkout", "-qb", "main")
+    _commit(tmp, repo, "README")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    return repo
+
+
+def _branch(tmp, repo, name, merged=False):
+    """<name>, one commit on main and pushed; with <merged>, squash-merged into main, which is pushed too."""
+    _git(tmp, repo, "checkout", "-qb", name, "main")
+    _commit(tmp, repo, name.replace("/", "-"))
+    _git(tmp, repo, "push", "-q", "origin", name)
+    _git(tmp, repo, "checkout", "-q", "main")
+    if merged:
+        _git(tmp, repo, "merge", "-q", "--squash", name)
+        _git(tmp, repo, "commit", "-qm", "squash " + name)
+        _git(tmp, repo, "push", "-q", "origin", "main")
+
+
+def _check(tmp, *args, **kw):
+    r = _cli(tmp, "check", *args, **kw)
+    if r.returncode != 0:
+        raise AssertionError("check exited %d: %s" % (r.returncode, r.stderr))
+    return json.loads(r.stdout)
+
+
+def _lines(tmp, name):
+    path = os.path.join(tmp, name)
+    if not os.path.exists(path):
+        return []
+    with open(path) as fh:
+        return fh.read().splitlines()
+
+
+def _no_records():
+    shutil.rmtree(_op().folder(), ignore_errors=True)
+
+
+def group_check(tmp):
+    """after-merge.py check: a recorded pull request's state."""
+    _tools(tmp)
+    op, api, branch = _op(), _clone(tmp, "api"), "feat/A-1-x"
+    _branch(tmp, api, branch)
+    path = op.write(_rec(repo_path=api, pr=None, url=None))
+
+    def state(*prs, **say):
+        _gh_says(tmp, *prs, **say)
+        got = _check(tmp)["items"]
+        return (got[0]["state"], got[0]["evidence"]) if len(got) == 1 else got
+
+    check(state(_pr(3, branch)) == ("merged", "host"), "merged into the default branch")
+    item = _check(tmp)["items"][0]
+    check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
+                       head=OID, merged_into="main", default="main", default_ref="origin/main", above=False,
+                       offline=False), "an item holds the whole record, the pull request found and its state")
+    check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
+          and _check(tmp)["items"][0]["merged_into"] == "design/x", "merged into another branch, which is named")
+    check(state(_pr(3, branch, "OPEN")) == ("open", "host") and state(_pr(3, branch, "CLOSED")) == ("closed", "host")
+          and _check(tmp)["items"][0]["head"] is None, "open and closed")
+    check(state() == ("none", "host"), "no pull request found")
+    check(state(_pr(9, branch), _pr(4, branch, "OPEN")) == ("open", "host"), "an open pull request comes first")
+    check(state(_pr(4, branch, "CLOSED"), _pr(9, branch)) == ("merged", "host"), "else the highest number does")
+    log = json.loads(_lines(tmp, "gh.log")[-1])
+    check(log == [["pr", "list", "-R", "acme/api", "--head", branch, "--state", "all", "--json",
+                   "number,state,url,headRefOid,baseRefName"], "1", "github.com"],
+          "gh is asked by head branch, without a prompt, on origin's host")
+    check(state(fail=True) == ("none", "git"), "git not showing it merged claims nothing")
+    for name, kw in (("a head that is no commit", {"headRefOid": "--force"}),
+                     ("a number that is text", {"number": "3"}),
+                     ("a base outside the safe class", {"baseRefName": "--x"}), ("an unknown state", {"state": "DONE"}),
+                     ("a url that holds a credential", {"url": "https://u:TOKEN@github.com/acme/api/pull/3"}),
+                     ("a url on another host", {"url": "https://evil.example/acme/api/pull/3"})):
+        check(state(_pr(3, branch, **kw)) == ("none", "git"), name + " is no answer")
+    check(state(raw="[") == state(raw="{}") == state(raw="[" * 60000) == ("none", "git"), "nor is unreadable text")
+
+    op.write(_rec(repo_path=api, pr=7))
+    check(state(_pr(7, "renamed"), _pr(9, branch, "OPEN")) == ("merged", "host")
+          and json.loads(_lines(tmp, "gh.log")[-1])[0][:5] == ["pr", "view", "7", "-R", "acme/api"],
+          "a recorded number is asked by number")
+    check(state(raw=json.dumps(_pr(8, branch))) == ("none", "git"), "another pull request's answer is no answer")
+
+    _git(tmp, api, "merge", "-q", "--squash", branch)
+    _git(tmp, api, "commit", "-qm", "squash")
+    _git(tmp, api, "push", "-q", "origin", "main")
+    check(state(fail=True) == ("merged", "git"), "gh cannot answer: git's tests do")
+    item = _check(tmp)["items"][0]
+    check((item["head"], item["merged_into"], item["pr"]) == (None, "main", 7), "git's evidence names no merged head")
+    _git(tmp, api, "branch", "-qD", branch)
+    check(state(fail=True) == ("merged", "git"), "without the local branch git's tests read origin's")
+    _write(os.path.join(tmp, "ssh-down"), "")
+    out = _cli(tmp, "check")
+    item = json.loads(out.stdout)["items"][0]
+    check((item["state"], item["offline"]) == ("merged", True) and "TOKEN" not in out.stdout + out.stderr,
+          "a fetch that fails leaves the refs held, and is said")
+    os.unlink(os.path.join(tmp, "ssh-down"))
+    _git(tmp, os.path.join(tmp, "remote", "acme", "api.git"), "branch", "-D", branch)
+    check(state(fail=True) == ("none", "git"), "with neither ref git claims nothing")
+    check(state(_pr(7, branch)) == ("merged", "host"), "and the hosting service is asked all the same")
+
+
+def group_check_records(tmp):
+    """after-merge.py check: which records it takes, and which it skips."""
+    _tools(tmp)
+    op, api = _op(), _clone(tmp, "api")
+
+    def keys(*args):
+        return {(i["key"], i["above"]) for i in _check(tmp, *args)["items"]}
+
+    for n, key in enumerate(("PRD-12", "PRD-12-3", "PRD-120", "PRD-12-3-1", None), 1):
+        op.write(_rec(repo_path=api, branch="feat/b%d" % n, key=key, pr=None))
+    _gh_says(tmp, _pr(1, "feat/b1", "OPEN"))
+    before = len(_lines(tmp, "ssh.log"))
+    check(len(_check(tmp)["items"]) == 5, "without a key every record is taken")
+    check(len(_lines(tmp, "ssh.log")) == before + 1, "one repository is fetched once")
+    check(keys("--key", "PRD-12") == {("PRD-12", False), ("PRD-12-3", False), ("PRD-12-3-1", False)},
+          "a PRD covers its Epics, not PRD-120")
+    check(keys("--key", "PRD-12-3") == {("PRD-12", True), ("PRD-12-3", False), ("PRD-12-3-1", False)},
+          "an open one above is mentioned")
+    _gh_says(tmp, _pr(1, "feat/b1"))
+    check(keys("--key", "PRD-12-3") == {("PRD-12-3", False), ("PRD-12-3-1", False)}, "a merged one above is not")
+    r = _cli(tmp, "check", "--key", "prd 12")
+    check((r.returncode, r.stdout, r.stderr) == (2, "", "after-merge: not run (--key is not a unit's key)\n"),
+          "a key of another shape is refused")
+
+    _no_records()
+    os.makedirs(os.path.join(api, "sub"))
+    os.makedirs(os.path.join(api, "hollow", ".git"))  # no repository, so git answers for api above it
+    lonely, plain = _repo(tmp, "lonely"), os.path.join(tmp, "plain")
+    os.makedirs(plain)
+    local = _repo(tmp, "local", os.path.join(tmp, "remote", "acme", "api.git"))
+    _git(tmp, local, "fetch", "-q", "origin")
+    want = {"nowhere": {"repo_path": "/nowhere"}, "plain": {"repo_path": plain}, "lonely": {"repo_path": lonely},
+            "sub": {"repo_path": os.path.join(api, "sub")}, "hollow": {"repo_path": os.path.join(api, "hollow")},
+            "slug": {"repo_path": api, "slug": "acme/other"},
+            "host": {"repo_path": api, "host": "ghe.example"}, "main": {"repo_path": api},
+            "session/me": {"repo_path": api, "kind": "specs"}}
+    paths = {op.write(_rec(branch=name, pr=None, **kw)): name for name, kw in want.items()}
+    _write(os.path.join(op.folder(), "evil.json"), json.dumps(_rec(branch="--upload-pack=x")))
+    paths[os.path.join(op.folder(), "evil.json")] = "evil"
+    op.write(_rec(repo_path=api, branch="feat/good", pr=None))
+    op.write(_rec(repo_path=local, host="", slug=os.path.join(tmp, "remote", "acme", "api"), owner_repo=None,
+                  branch="feat/local", pr=None, url=None))
+    _gh_says(tmp)
+    got = _check(tmp)
+    check({paths[s["path"]] for s in got["skipped"]} == set(want) | {"evil"}
+          and all(s["reason"] for s in got["skipped"]),
+          "a record of another container, another origin, the default or the session branch is skipped, and named")
+    check(sorted((i["branch"], i["state"], i["evidence"]) for i in got["items"])
+          == [("feat/good", "none", "host"), ("feat/local", "none", "git")],
+          "the other records are still checked, a local origin by git alone")
+    check(got["fallback"] is False and got["session_pr"] is None, "no fallback and no session pull request unasked")
+
+    specs = _clone(tmp, "specs")
+    _no_records()
+    _git(tmp, specs, "config", "user.initials", "me")
+    _gh_says(tmp, _pr(5, "session/me", "OPEN", repo="specs"))
+
+    def session_pr():
+        return _check(tmp, "--specs", specs)["session_pr"]
+
+    check(session_pr() is None, "the session pull request is not looked up with the mode off")
+    _git(tmp, specs, "config", "workflows.sessionBranch", "true")
+    check(session_pr() == URL % ("specs", 5), "the open session pull request is reported in its mode")
+    _gh_says(tmp, _pr(5, "session/me", repo="specs"))
+    check(session_pr() is None, "a merged one is not")
+    check(_check(tmp, "--specs", plain)["session_pr"] is None, "nor is one of a specs folder that is no repository")
+
+
+def group_check_fallback(tmp):
+    """after-merge.py check --fallback: the known sets, and nothing else."""
+    _tools(tmp)
+    specs, api, docs, arch = (_clone(tmp, name) for name in ("specs", "api", "docs", "arch"))
+    prd = os.path.join(specs, "specifications", "PRD-PRD-12-orders")
+    _write(os.path.join(prd, "prd.md"), "---\nkind: prd\nkey: PRD-12\n---\n")
+    epic = os.path.join(prd, "EPIC-PRD-12-3-intake")
+    _write(os.path.join(epic, "epic.md"), "---\nkind: epic\nkey: PRD-12-3\n---\n")
+    block = "# Implementation\n\n- repo: api\n  branch: feat/outside\n\n"
+    for command, repo, branch in (("implement", "api", "feat/PRD-12-3-x   # note"), ("fix", "api", "feat/open"),
+                                  ("implement", "web", "feat/other-repo"), ("implement", "api", "--upload-pack=x"),
+                                  ("implement", "api", "feat/gone")):
+        block += ("## 2026-12-01 \u2014 /%s\n- repo:    %s\n  branch:  %s\n  base:    main\n  commit:  abc1234\n\n"
+                  % (command, repo, branch))
+    _write(os.path.join(epic, "implementation.md"), block)
+    _write(os.path.join(prd, "brd", "source", "implementation.md"),
+           "## 2026-12-01 \u2014 /implement\n- repo: api\n  branch: feat/quoted\n")
+    _commit(tmp, specs, "notes")
+    for branch in ("design/PRD-12-x", "spec/PRD-12-3-y", "ard/PRD-9-z", "feat/mine"):
+        _branch(tmp, specs, branch)
+    for branch in ("feat/PRD-12-3-x", "feat/open", "feat/other-repo", "feat/outside", "feat/quoted", "feat/unknown"):
+        _branch(tmp, api, branch)
+    _git(tmp, api, "checkout", "-q", "feat/unknown")
+    _branch(tmp, docs, "docs/PRD-12-page")
+    _branch(tmp, docs, "docs/not-stood-on")
+    _git(tmp, docs, "checkout", "-q", "docs/PRD-12-page")
+    _branch(tmp, arch, "adr/proposal")
+    _git(tmp, arch, "checkout", "-q", "adr/proposal")
+    prs = [_pr(1, "design/PRD-12-x", repo="specs"), _pr(2, "spec/PRD-12-3-y", "OPEN", repo="specs"),
+           _pr(3, "ard/PRD-9-z", repo="specs"), _pr(4, "feat/mine", repo="specs"), _pr(5, "feat/open", "OPEN")]
+    prs += [_pr(n, b) for n, b in enumerate(("feat/PRD-12-3-x", "feat/other-repo", "feat/outside", "feat/quoted",
+                                             "feat/unknown", "feat/gone"), 10)]
+    prs += [_pr(20, "docs/PRD-12-page", repo="docs"), _pr(21, "docs/not-stood-on", repo="docs"),
+            _pr(22, "adr/proposal", repo="arch")]
+    _gh_says(tmp, *prs)
+    _op().write(_rec(repo_path=api, branch="feat/recorded"))
+    env = {"DOCS_PATH": docs, "ARCHITECTURE_REPO_PATH": arch}
+
+    def found(*args, **kw):
+        got = _check(tmp, "--fallback", "--specs", specs, *args, **kw)
+        return {i["branch"]: i for i in got["items"]}, got
+
+    items, got = found("--cwd", api, **env)
+    check(sorted(items) == ["adr/proposal", "ard/PRD-9-z", "design/PRD-12-x", "docs/PRD-12-page", "feat/PRD-12-3-x"]
+          and got["fallback"] is True and got["skipped"] == [],
+          "only merged branches of the three known sets; an unknown feat/ branch is never a candidate")
+    check({b: (i["kind"], i["key"], i["command"]) for b, i in items.items()} == {
+        "adr/proposal": ("architecture", None, None), "ard/PRD-9-z": ("specs", None, None),
+        "design/PRD-12-x": ("specs", "PRD-12", None), "docs/PRD-12-page": ("docs", "PRD-12", None),
+        "feat/PRD-12-3-x": ("code", "PRD-12-3", "/dev-workflows:implement")},
+          "each with its kind and the key it is known by")
+    check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "head", "merged_into", "default",
+                                             "default_ref", "above", "offline"} and i["path"] is None
+              for i in items.values()), "a fallback item has an item's shape and no path")
+    check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
+                                                                       "feat/PRD-12-3-x"], "--key keeps the unit's")
+    check(sorted(found("--cwd", api, "--key", "PRD-9", **env)[0]) == ["ard/PRD-9-z"],
+          "a key given is known, though no folder holds it")
+    check(sorted(found("--cwd", tmp)[0]) == ["ard/PRD-9-z", "design/PRD-12-x"], "a cwd that is no checkout gives none")
+    check("docs/PRD-12-page" not in found("--cwd", docs)[0],
+          "an unmarked checkout is not known to be a docs repository")
+    _write(os.path.join(docs, ".dev-workflows", "docs-profile.yml"), "x: 1\n")
+    check("docs/PRD-12-page" in found("--cwd", docs)[0], "one with a docs profile is")
+    _git(tmp, docs, "checkout", "-q", "main")
+    check("main" not in found("--cwd", docs)[0], "the default branch is no candidate")
+
+
+GROUPS = (group_records, group_record, group_check, group_check_records, group_check_fallback)
 
 
 def selftest():
