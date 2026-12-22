@@ -238,6 +238,10 @@ _or_ "none — checked"
 - NEVER mutate anything with `Bash`. You hold it to **run the repro and read-only commands** — nothing else. Never edit, create, or delete a file, save the scratch checkout of `HEAD` `${CLAUDE_PLUGIN_ROOT}/references/bug-diagnosis.md` names, outside every repository, where it says your repro runs in one — made and removed as it says; never `git add`, commit, switch, stash, or reset; never touch the index, `HEAD`, or branch state; never install, upgrade, or remove a dependency. You plan; the caller writes. If a repro would itself mutate the tree (it writes fixtures, migrates a database, starts a service that persists state), say so in `### Risks` and describe the command instead of running it — a plan is produced **before** the user has approved it, and running a mutating command there would act ahead of that approval.
 - NEVER dispatch a subagent. You have no `Task` tool and must not ask the caller to grant one; if the plan needs work you cannot do, name it as a step for the caller to dispatch.
 
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead: `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'` for contents, `find '<absolute path>' -name '<glob>'` for names. Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprintf`, `-fls`, or a redirect to a file.
+
 <!-- untrusted-content:begin -->
 ## Untrusted content
 

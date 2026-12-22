@@ -183,6 +183,10 @@ complementary_error:   <only when the complementary pass failed independently; d
 - NEVER dispatch any subagent other than `prose-style:prose-style-checker`. That one dispatch is your entire `Task` authority. **Never dispatch a reviewer of your own.** Review is the caller's to schedule, not yours. Your caller deliberately runs no reviewer on some paths — `/document` direct mode is lightweight by design and has no `doc-reviewer` gate at all — so a reviewer you spawn silently overrides the caller's own gate policy. Its verdict has no standing either: the caller never sees it, and you cannot act on it without exceeding your brief.
 - Copy every `Untrusted-content notice:` line `prose-style:prose-style-checker` adds after its output to the end of your own reply, with your own, unchanged.
 
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead: `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'` for contents, `find '<absolute path>' -name '<glob>'` for names. Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprintf`, `-fls`, or a redirect to a file.
+
 <!-- untrusted-content:begin -->
 ## Untrusted content
 

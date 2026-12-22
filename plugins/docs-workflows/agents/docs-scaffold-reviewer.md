@@ -114,6 +114,10 @@ Return this exact shape (no preamble, no chatter):
 - NEVER skip a dimension silently — either report findings or state `"N/A — reason"`.
 - NEVER invent a dimension beyond the seven listed. If an issue doesn't fit, assign it to the closest applicable dimension and say so.
 
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead: `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'` for contents, `find '<absolute path>' -name '<glob>'` for names. Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprintf`, `-fls`, or a redirect to a file.
+
 <!-- untrusted-content:begin -->
 ## Untrusted content
 

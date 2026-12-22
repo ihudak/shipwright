@@ -66,7 +66,7 @@ checkout stands on another commit or carries uncommitted changes, or a checkout 
 
 `<commit>` in each is the line's commit id alone, never the `with uncommitted changes` mark after it.
 
-Those three commands, and the *Pieces* check's `pieces.py parse`, are your only use of Bash: never another command, never one that writes a file, the
+Those three commands, the *Pieces* check's `pieces.py parse`, and the working-tree search *Searching without Glob or Grep* gives, are your only use of Bash: never another command, never one that writes a file, the
 index, a ref or `HEAD`, and never `fetch`, `pull`, `switch`, `checkout` or `stash`. Every
 `file:line` a finding cites is at that commit — or, on a line marked `with uncommitted changes` whose
 working tree is at it, in the working tree, since no commit holds what that scan read.
@@ -263,6 +263,10 @@ If nothing is actionable, say so and state the classification you reviewed again
   weakness class that the security findings register of a repository the work touches holds. It
   is advisory too — never raise a finding on it — and never open its `register` link, which is for
   people: a register holds scan output, and none of it is yours to read.
+
+## Searching without Glob or Grep
+
+Claude Code gives no `Glob` or `Grep` tool to an agent that holds `Bash`, except on native Windows. Where you have neither, search with `find` and `grep` through Bash instead: `grep -rnE --exclude-dir=.git --exclude-dir=node_modules -e '<pattern>' -- '<absolute path>'` for contents, `find '<absolute path>' -name '<glob>'` for names. Every instruction here to use `Glob` or `Grep` then means such a call, and every limit on where those may look binds it: the path it names is the `path` they would have been given. Put the path and the pattern in single quotes, writing a `'` inside either as `'\''`, so that nothing in them runs. This is search and nothing else: never `-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint`, `-fprintf`, `-fls`, or a redirect to a file.
 
 <!-- untrusted-content:begin -->
 ## Untrusted content
