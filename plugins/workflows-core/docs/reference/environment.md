@@ -5,7 +5,7 @@
 The eleven are what the whole family needs. Nine are read by a reference this plugin ships, inside whichever plugin's command is running, and `/frames` also checks `$SPECS_PATH` itself and stops on an unset one; the tenth, `$WORKFLOWS_FABLE_ESCALATION`, is documented here and read by `/dev-workflows:implement` alone; and the eleventh, `$XDG_STATE_HOME`, is read by `scripts/run-folder.py`, which every plugin whose commands keep a run folder ships. Four of the eleven are the price-table override and the three run-flag defaults, and `$XDG_STATE_HOME` says where a command keeps a run folder, in whichever plugin it runs; of the other six, `$WORKFLOWS_FABLE_ESCALATION` among them, the sibling plugins' own commands use these:
 
 - `dev-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$GIT_USER_INITIALS`, since it branches a code repository, `$ARCHITECTURE_REPO_PATH`, through `/design`'s architecture grounding, and `$WORKFLOWS_FABLE_ESCALATION`, through `/implement`'s HIGH-RISK coding — not `$DOCS_PATH`, since it grounds nothing in documentation.
-- `product-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, through `/create-ard`, `/specify`, `/update-spec`, `/promote-decisions` and `/apply-decisions`, and `$GIT_USER_INITIALS`, since those last two branch the architecture repository.
+- `product-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$DOCS_PATH` and `$ARCHITECTURE_REPO_PATH`, through `/create-ard`, `/specify`, `/update-spec`, `/promote-decisions` and `/apply-decisions`, and `$GIT_USER_INITIALS`, since those last two and `/init-architecture` branch the architecture repository.
 - `docs-workflows` uses `$SPECS_PATH`, `$REPOS_PATH`, `$DOCS_PATH` and `$GIT_USER_INITIALS`, since it branches a docs repository — not `$ARCHITECTURE_REPO_PATH`, since it authors no ARD.
 - `security-workflows` uses `$SPECS_PATH` alone of its own.
 
@@ -78,7 +78,7 @@ Until that pull request merges, your specs checkout shows those files as modifie
 
 **When it points somewhere invalid.** `OFF` with a reason naming the variable and what failed — never an error, never a gate or reviewer finding.
 
-**Directory layout.** The layouts `architecture-grounder` recognises — catalog, radar, decision, standards, principles, patterns and reference-architecture folders — are listed in that agent. Grounding never writes, fetches, pulls or switches the clone — only `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` write an architecture repository, each on a branch of its own; `/product-workflows:create-ard`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design` report its branch, commit, date, uncommitted changes and staleness instead.
+**Directory layout.** The layouts `architecture-grounder` recognises — catalog, radar, decision, standards, principles, patterns and reference-architecture folders — are listed in that agent. Grounding never writes, fetches, pulls or switches the clone — only `/product-workflows:init-architecture`, `/product-workflows:promote-decisions` and `/product-workflows:apply-decisions` write an architecture repository, each on a branch of its own; `/product-workflows:create-ard`, `/product-workflows:specify`, `/product-workflows:update-spec` and `/dev-workflows:design` report its branch, commit, date, uncommitted changes and staleness instead.
 
 ## `$GIT_USER_INITIALS`
 

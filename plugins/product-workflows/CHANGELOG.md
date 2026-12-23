@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.101.0] — 2026-12-23
+
+With `workflows-core` 1.121.0.
+
+### Added
+
+- **`/init-architecture`** sets up an architecture repository for a project that has none, in one run and one pull request. A foundation: guides, a catalog, a glossary, templates, ADR-0001 and the tests that hold them to one another. A radar, from the npm, Composer, Python and container files of the project's code. And standards, drafted only from the documents the architect names, each rule citing its section, each `active`, `draft` or left out as the architect decides. Every section of every document is accounted for. Patterns and principles are suggested, never written.
+- `scripts/architecture-init.py`, with its self-test, reads the repository's state and the package files, and writes the foundation and the radar. The foundation's files are in `scaffold/architecture/`.
+
+### Changed
+
+- `/apply-decisions` and `/promote-decisions` name `/init-architecture` where they find no architecture repository.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
 ## [3.100.1] — 2026-12-23
 
 GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowers/plans/2026-12-22-git-g1-2b-followups.md`; `workflows-core` 1.120.1): `/brd-package`'s consent at Phase 7 no longer asks about another open run, and a run that stops after declining there names the decline at its end. It narrows `docs/superpowers/to-fix.md`'s M4-ENDING-EARLY to the eight other commands TAIL-G1's batch 2 owns (PREPARE-ASKS-BEFORE-CONSENT and LATER-DECLINE-STOP, closed in `workflows-core` 1.120.1, are that plugin's). **What changes for you.**
@@ -2425,7 +2439,6 @@ Needs `workflows-core` 1.36.6, whose `key-summary` the three missing-key stops b
 
 ### Changed
 - **The model-routing reference names Claude Haiku 5.5 as the newest Haiku** — `claude-haiku-5-5`, so `haiku5.5` is the version-specific Haiku form a family-only harness accepts (`workflows-core` 1.34.0).
-
 
 ## [3.28.0] — 2026-10-07
 

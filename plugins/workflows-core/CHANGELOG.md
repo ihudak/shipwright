@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.121.0] — 2026-12-23
+
+For `/product-workflows:init-architecture` (`product-workflows` 3.101.0; `dev-workflows` 4.73.12, whose pages change).
+
+### Added
+
+- **`architecture-chapters` §10**: standards drafted from documents — both agents' dispatches, the check that no section is passed over, the architect's approval.
+
+### Changed
+
+- **`chapter-planner` and `chapter-reviewer` take documents** in place of decided items: the first drafts one standard per area and returns every section's fate, the second holds the standards to the documents and looks for a rule no standard says.
+- `finish-architecture-branch` (`architecture-promotion` §11.1) takes a third caller, which commits part by part, and a repository with no remote.
+- The stops for a missing architecture repository name the command, `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name it where they list their callers, and the family map draws it.
+
 ## [1.120.1] — 2026-12-23
 
 GIT-G1 Part 3 batch 2b's follow-ups (`docs/superpowers/plans/2026-12-22-git-g1-2b-followups.md`; `product-workflows` 3.100.1), the three items the maintainer decided at batch 2b's landing, two of them in this plugin: a handoff's consent step no longer asks about another open run, and a run that declined a handoff it executes phases later, then stopped first, names that decline at its end. It closes `docs/superpowers/to-fix.md`'s PREPARE-ASKS-BEFORE-CONSENT and LATER-DECLINE-STOP (M4-ENDING-EARLY, narrowed in `product-workflows` 3.100.1, is that plugin's), and re-measures RO-SIZE's and LB18's figures, which stay open. **What changes for you.**
@@ -1052,7 +1066,6 @@ Fix batch B51. **What changes for you.** A handoff stages, accounts for, commits
 
 - **`scripts/specs_git_lines.py`'s `fill()`** writes every value of a path placeholder — `<path>`, `<path list>`, `<file>` — as `shown_path` writes it, each character that keeps it from being a printable value as its JSON escape, so a path holding a line feed or a U+202E neither breaks nor spoofs any notice or outcome line; G1's *Found* line printed `<path list>` raw, and so did every other line naming a held, swept, kept or conflicting path. G1's *Fix* line writes such a path with the new `shell_path`, in the `$'…'` quoting bash and zsh read, so the command still names the user's own file; a printable path is shell-quoted as before. `references/specs-repo-git.md` §5 states both.
 - Selftest case `l_unprintable_paths` (the `lines` group), written first and seen to fail: G1's plain and merged landing forms with a line feed, a U+202E and a byte that is not UTF-8 in their paths, each *Fix* part run through bash and zsh against a git that logs its arguments, and five other path-naming lines.
-
 
 ## [1.101.2] — 2026-11-27
 

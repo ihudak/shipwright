@@ -40,6 +40,7 @@
     "idea",
     "promote-decisions",
     "apply-decisions",
+    "init-architecture",
     "specify",
     "update-prd",
     "update-spec"

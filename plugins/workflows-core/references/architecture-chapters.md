@@ -2,12 +2,13 @@
 
 `/product-workflows:apply-decisions` carries accepted decisions into the chapters of an architecture repository — its standards, principles, patterns, reference architectures, radar, glossary, templates, tests and contribution rules. A product architect runs it inside that repository, or on a writable clone of it. `/product-workflows:promote-decisions` drafts the organisation's ADRs (`workflows-core:architecture-promotion`); this command makes the rest of the repository say what has been decided, by an ADR or by a team.
 
-This file is the authority for what counts as a decision to apply (§1), the ledger that remembers each (§2), the guards (§3), both agents' dispatches (§4, §8), conflicts and architecture reviews (§5), the architect's approval (§6), the writing (§7) and the hand-off (§9).
+This file is the authority for what counts as a decision to apply (§1), the ledger that remembers each (§2), the guards (§3), both agents' dispatches (§4, §8), conflicts and architecture reviews (§5), the architect's approval (§6), the writing (§7), the hand-off (§9), and the standards a new repository takes from documents (§10).
 
 The deterministic part is product-workflows' bundled `scripts/architecture-apply.py`, run below as `<scripts>/architecture-apply.py`, `<scripts>` being the scripts directory the calling command passes, its own `${CLAUDE_PLUGIN_ROOT}/scripts`. A change to §1 or §2 is a change to that script and its `--selftest` in the same commit.
 
 Consumers:
-- `/product-workflows:apply-decisions`, the only writer of the ledger;
+- `/product-workflows:apply-decisions`, the only writer of the ledger once a repository stands;
+- `/product-workflows:init-architecture`, which sets such a repository up: §10 for its standards, and a ledger that starts with ADR-0001 settled, written by its own script in §2's shape;
 - `/product-workflows:create-ard`, which on a refine reads what the ledger says of the ARD's open architecture reviews (§5);
 - `/product-workflows:promote-decisions`, which offers to supersede each ADR a review asked to (§5);
 - `architecture-grounder`, which never reads the ledger: it is a record of the repository's own upkeep, not an artifact.
@@ -78,7 +79,7 @@ applied:
 
 The run stops, writing nothing, at the first of these that holds.
 
-1. **The architecture root, writable and on a clean default branch:** `workflows-core:architecture-promotion` §1 steps 1 to 3 as they stand, save that step 3's fetch brings every branch, `git -C <root> fetch --quiet --prune origin >/dev/null 2>&1`, so that step 3 below sees an earlier run pushed from another clone and not one whose branch is gone; their stops worded for this command: `APPLY_NEEDS_ARCHITECTURE_REPO: start this session inside your architecture repository (or set ARCHITECTURE_REPO_PATH to its clone) and run /product-workflows:apply-decisions again.` and `APPLY_ARCHITECTURE_READ_ONLY: <root> is read-only here. Start a session inside the architecture repository, or point ARCHITECTURE_REPO_PATH at a writable clone.` Keep `<root>` and `<arch-ref>`.
+1. **The architecture root, writable and on a clean default branch:** `workflows-core:architecture-promotion` §1 steps 1 to 3 as they stand, save that step 3's fetch brings every branch, `git -C <root> fetch --quiet --prune origin >/dev/null 2>&1`, so that step 3 below sees an earlier run pushed from another clone and not one whose branch is gone; their stops worded for this command: `APPLY_NEEDS_ARCHITECTURE_REPO: start this session inside your architecture repository (or set ARCHITECTURE_REPO_PATH to its clone) and run /product-workflows:apply-decisions again. No architecture repository yet? /product-workflows:init-architecture sets one up in a new, empty repository.` and `APPLY_ARCHITECTURE_READ_ONLY: <root> is read-only here. Start a session inside the architecture repository, or point ARCHITECTURE_REPO_PATH at a writable clone.` Keep `<root>` and `<arch-ref>`.
 2. **The specs repository:** `$SPECS_PATH` unset → stop: `APPLY_NEEDS_SPECS_PATH: set SPECS_PATH to your specs repository.` Then `specs-preflight` as a keyless run, as that section's step 4 runs it, `specs_git: misrooted` stopping with its notice. Keep `<default-ref>`. That step's other stops — no knowledge base, the checkout's branch, uncommitted records — and its step 5 are not taken: this run reads the default branch and writes no record.
 3. **Collect** (§1). Then:
    - a problem of kind `ledger` → stop: `APPLY_LEDGER_UNREADABLE: applied.yaml line <n>: <detail> — fix it by hand and run again: read as it stands, the run would propose again what that entry settled.` Name every such line.
@@ -92,7 +93,7 @@ The run stops, writing nothing, at the first of these that holds.
 Where §3 left no item, no stale citation and no orphan → report `Nothing to apply: every accepted decision has an outcome in applied.yaml.`, with `waiting`, and stop — save where §3's first-run answer settled items: then go on to §6, which has no list to show and asks its last question alone.
 
 ```
-→ Agent (subagent_type: "workflows-core:chapter-planner", model: <review_model — §2 Opus chain; under §10, run_flags.enforced_model>):
+→ Agent (subagent_type: "workflows-core:chapter-planner", model: <review_model — §2 Opus chain of workflows-core:model-routing/classification; under --enforce-model, run_flags.enforced_model>):
   > "Plan the edits these decisions need and return the YAML:
   >
   > arch_root:  <root>
@@ -161,11 +162,11 @@ A run whose answers settle items with no edit at all still writes the ledger, on
 
 ## 8. Check — `dispatch-chapter-reviewer`
 
-1. **The repository's tests, all of them:** `uv run --no-project --no-build --quiet --with pytest python -m pytest -q <every test file under tests/ or fitness-functions/>`, run from `<root>` with `SPECS_PATH` set, a `--with` added for each third-party module they import. `workflows-core:architecture-promotion` §10 runs only the tests that name the ADR folder; this run edits what the others hold. Its rules on a failure, on a repository with no tests and on a missing `uv` apply here as they stand.
+1. **The repository's tests, all of them:** `PYTHONDONTWRITEBYTECODE=1 uv run --no-project --no-build --quiet --with pytest python -m pytest -q -p no:cacheprovider <every test file under tests/ or fitness-functions/>`, which leaves nothing in the clone, run from `<root>` with `SPECS_PATH` as the run has it, a `--with` added for each third-party module they import. `workflows-core:architecture-promotion` §10 runs only the tests that name the ADR folder; this run edits what the others hold. Its rules on a failure, on a repository with no tests and on a missing `uv` apply here as they stand.
 2. **The review:**
 
 ```
-→ Agent (subagent_type: "workflows-core:chapter-reviewer", model: <review_model — §2 Opus chain; under §10, run_flags.enforced_model>):
+→ Agent (subagent_type: "workflows-core:chapter-reviewer", model: <review_model — §2 Opus chain of workflows-core:model-routing/classification; under --enforce-model, run_flags.enforced_model>):
   > "Review these edits against the decisions they carry and return the YAML:
   >
   > arch_root:  <root>
@@ -189,6 +190,40 @@ A `BLOCK` takes one fix cycle: fix each BLOCKER and MAJOR in the edit it names, 
 - `marks`: `none`.
 
 The commit, the consent, the push and the way back to the default branch are that section's, save its step 6's question where the review still says `BLOCK`: `choices: ["Keep the commit local — I'll look at it first (Recommended)", "Push the branch and open a pull request anyway"]`, the body then opening with the findings left.
+
+## 10. Standards from documents
+
+`/product-workflows:init-architecture` alone runs this, on its own branch, once the foundation is committed. `<root>` is the new repository, and `<documents>` the files the architect named, or `none`.
+
+### 10.1 Draft — `dispatch-standards-planner`
+
+```
+→ Agent (subagent_type: "workflows-core:chapter-planner", model: <review_model — §2 Opus chain of workflows-core:model-routing/classification; under --enforce-model, run_flags.enforced_model>):
+  > "Draft the standards these documents state and return the YAML:
+  >
+  > arch_root:  <root>
+  > documents:  [<absolute path>, …] | none
+  > code_repos: [<absolute path of each clone the architect named>, …] | none"
+```
+
+With neither a document nor a clone there is nothing to dispatch for. `status: ERROR` or a failed dispatch: say why and ask, `choices: ["Go on without standards", "Stop here — keep the branch"]`.
+
+Its answer is long, and may arrive as the path of a file that holds it: read that file whole. **Check what it returns** before showing any of it: each `file` is new, under `standards/`, and named after its `id`; each `id` fits the pattern and is there once; each `full_text` has its **Rule:** line, and frontmatter that says what the entry says; each document has rows in `coverage`, and every heading that `grep -nE '^#{1,4} '` finds in a Markdown one has its own; each `standard` row names a standard that is returned. A fault is sent back once, by the same dispatch with the fault named; what fails again is shown as *not planned* and left out.
+
+### 10.2 Approve
+
+1. **Conflicts first**, one question each, both sides quoted: `choices: ["Follow the first", "Follow the second", "Leave the rule out"]`. The rule chosen goes into the standard the planner named, worded by the run and shown with the rest.
+2. **The list:** `<n>. <id> — <title>: <its Rule> (<how many> rules, from <sources>)`, then the counts of sections by `result`, every `not-read` section by name, the `not-a-rule` ones, and those whose `reason` names something left out, in a file whose path is given, and the planner's `notes`.
+3. **The reply**, in prose: `Reply by number: active <n,…> — binding from the day this merges; draft <n,…> — kept, and binding nobody yet; change <n> — <what>; leave out <n,…>. "all active" takes every row. A row you leave unnamed is left out.`
+4. **Each kept standard in full**, split by *A question's own text has a limit* (`workflows-core:escalation-rules` §0), then `choices: ["Go ahead", "Change it (you'll be prompted)", "Leave all standards out"]`. A change is reworded and shown again.
+
+**With no standard kept** — none was drafted, every row was left out, or the last question was answered *Leave all standards out* — nothing is written, §10.3 is skipped and nothing is committed; the suggestions, the notes and the coverage still go to the report.
+
+Otherwise each is written as shown, its `status` as answered, with its catalog entry: `id`, `type`, `title`, `status`, `path` and `tags`, as the file's frontmatter has them.
+
+### 10.3 Check — `dispatch-standards-reviewer`
+
+The repository's tests, as §8 step 1 runs them. Then §8 step 2's dispatch, with `documents: [<absolute path>, …]` in place of `ledger_plan`, `specs_root` and `specs_ref`, and `plan_file` holding the approved standards in full, the planner's whole `coverage` and `notes`, and what the architect answered to each row. §8's fix cycle applies as it stands, save that there is no ledger to correct.
 
 ## Invariants
 

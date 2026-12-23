@@ -62,7 +62,7 @@ It writes nothing in the specs repository but the session's own feedback.
 ## Gates
 
 Each of these stops the run before anything is written:
-- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, or one it cannot write; a dirty clone, or one off its default branch or ahead of origin, stops it too;
+- `APPLY_NEEDS_ARCHITECTURE_REPO`, `APPLY_ARCHITECTURE_READ_ONLY` — no architecture repository, which [`/init-architecture`](init-architecture.md) sets up, or one it cannot write; a dirty clone, or one off its default branch or ahead of origin, stops it too;
 - `APPLY_NEEDS_SPECS_PATH` — `$SPECS_PATH` is unset;
 - `APPLY_LEDGER_UNREADABLE` — a line of `applied.yaml` cannot be read;
 - `APPLY_RUN_PENDING` — an earlier run's branch, here or on origin, is not merged: its outcomes are not on the default branch yet, so everything it settled would be proposed again;
@@ -87,4 +87,5 @@ It asks no next-step question. The report names what each settled review leads t
 
 - [`/harvest-decisions`](harvest-decisions.md) — keeps the team decisions this command reads.
 - [`/promote-decisions`](promote-decisions.md) — proposes the ADRs it carries once they are accepted.
+- [`/init-architecture`](init-architecture.md) — sets up the architecture repository, for a project that has none.
 - [Workflow overview](../workflow.md#architecture-knowledge-base) — where the three stand.
