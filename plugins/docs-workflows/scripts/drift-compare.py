@@ -210,10 +210,10 @@ path:
 title, type and audience are the unit's in the backlog as it stands now, null where that gives none. The other keys are
 compare's. copies exits 2 where the call could not be carried out, which says nothing of the page: <top>, compare.json
 or the backlog is not what it takes; <k> is no page at read; a folder, or anything else, stands at p<k> already, and is
-left as it is; or the folder could not be written whole, and nothing is left there. Its caller then keeps no refusal for
-the page: it removes what stands at p<k>, or cures what the line names, and calls copies again. Exit 3 is about the page:
-copies makes no folder, for the first of these that applies, and its caller then has no reader read the page, and
-writes the object it printed as p<k>.json:
+left as it is; or the folder could not be written whole, and nothing is left there. Its caller removes what stands at
+p<k> before the call; where copies exits 2 all the same, it has no reader read the page, and writes
+{"refused": "not-copied"} as p<k>.json. Exit 3 is about the page: copies makes no folder, for the first of these that
+applies, and its caller then has no reader read the page, and writes the object it printed as p<k>.json:
   page-changed  the page is no longer as compare read it: its bytes are others, or page(), below, does not take it
   not-copied    git no longer gives a changed file, or its difference
 
@@ -369,12 +369,12 @@ SAYS is the one table from a word to its sentence, OVER from a cap to what too-l
 word of copies' to what the report says of its page.
 
 planted(<dir>), a function of the self-test, makes a small project whose right answers are known, for a trace or a live
-run of the reader: <dir>/docs, a documentation repository with ten finished pages, and <dir>/app, the clone they rest
-on, whose origin is <dir>/app.git. Eight pages have a change to read: it touches five of them and not two others, and of
+run of the reader: <dir>/docs, a documentation repository with eleven finished pages, and <dir>/app, the clone they rest
+on, whose origin is <dir>/app.git. Nine pages have a change to read: it touches five of them and not three others, and of
 the last it cannot be told. One page is unchanged, and one rests on a commit no clone holds. It gives {unit id: the
-reader's right answer} for the eight: whole, or {"answer": <word>} alone where another sentence of the page, or another
-changed line, could be quoted as rightly. <dir> is an absolute path, and holds none of the three yet. This line makes
-them and prints those answers:
+reader's right answer} for the nine: whole; or its answer and claims alone, where another changed line could be quoted as
+rightly; or its answer alone, where another sentence could too. <dir> is an absolute path, and holds none of the three
+yet. This line makes them and prints those answers:
 
   python3 -I -B -c 'import importlib.util as u, json, sys; s = u.spec_from_file_location("d", sys.argv[1]); d = u.module_from_spec(s); s.loader.exec_module(d); print(json.dumps(d.planted(sys.argv[2])))' '<drift-compare.py>' '<dir>'
 """
@@ -1758,8 +1758,8 @@ COUNTED = (("unchanged", "unchanged"), ("unchanged-last-fetched", "unchanged as 
 # What the first line says before the count where every page is at not-compared or no-evidence; and the heading of the
 # commits that a person sets a ref to.
 NONE_IN_FULL = "no page could be compared in full: "
-AGAIN = ("Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where its "
-         "file is gone, or it comes back on every run")
+AGAIN = ("Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the "
+         "path it names is gone, or it comes back on every run")
 
 
 NAMED = 3  # the causes that a page's line names; the others are counted there
@@ -4330,7 +4330,7 @@ Compared in part — the rest is unchanged, or read and not touched
 Past its review date
   U-003  docs/explanation/pricing.md  review_by 2026-11-30
 
-Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where its file is gone, or it comes back on every run
+Once a page is right, set the entry's ref to the commit it was read against, or take the entry out where the path it names is gone, or it comes back on every run
   example-webapp  9b1d0e4f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f
   example-worker  0f1e2d3c4b5a69788796a5b4c3d2e1f001234567"""
 REPORT_OF_NONE = """\
@@ -4805,9 +4805,56 @@ export const STEPS = [
 """, """\
   { title: "Payment", form: PaymentForm },
   { title: "Delivery address", form: AddressForm },
+""")),
+    "src/orders/note.tsx": ("""\
+import { useState } from "react";
+import { saveNote } from "./notes";
+
+export function OrderNote({ order }) {
+  const [text, setText] = useState("");
+  return (
+    <form onSubmit={() => saveNote(order.id, { text })}>
+      <label>
+        Note <textarea value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <Button type="submit">Save note</Button>
+    </form>
+  );
+}
+""", ("""\
+import { saveNote } from "./notes";
+
+export function OrderNote({ order }) {
+  const [text, setText] = useState("");
+  return (
+    <form onSubmit={() => saveNote(order.id, { text })}>
+      <label>
+        Note <textarea value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+""", """\
+import { saveNote } from "../shared/notes";
+
+export function OrderNote({ order }: { order: Order | null }) {
+  const [text, setText] = useState("");
+  const [colour, setColour] = useState("");
+  if (order === null) {
+    return null;
+  }
+  return (
+    <form onSubmit={() => saveNote(order.id, { text, colour })}>
+      <label>
+        Note <textarea value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <label>
+        Colour (optional) <input value={colour} onChange={(e) => setColour(e.target.value)} />
+      </label>
 """))}
-# A file that stands in its code today alone, and that no page names.
-PLANTED_NEW = {"src/shop/policy.py": '''\
+# Files that stand in its code today alone, and that no page names.
+PLANTED_NEW = {"src/shared/notes.ts": """\
+import { api } from "./api";
+
+export const saveNote = (id, note) => api.put(`/orders/${id}/note`, note);
+""", "src/shop/policy.py": '''\
 from datetime import timedelta
 
 WINDOW = timedelta(days=14)
@@ -4817,9 +4864,9 @@ def return_allowed(order, today):
     return today - order.delivered <= WINDOW
 '''}
 # Its pages, each a finished one's: (unit, its page, type, title, the file it rests on, its text); and, by unit, the
-# reader's right answer to the eight that rest on a file that changed: the answer, and then, of a touched one, (a sentence,
+# reader's right answer to the nine that rest on a file that changed: the answer, and then, of a touched one, (a sentence,
 # the changed line, what it says), and of the others the reason. PLANTED_VARY holds those of which another sentence, or
-# another changed line, could be quoted as rightly.
+# another changed line, could be quoted as rightly, each with the keys of its answer that are right as they stand.
 PLANTED_PAGES = (
     ("U-001", "docs/guides/start-an-order.md", "how-to", "Start an order", "src/orders/new.tsx", """\
 Put an order together, and send it.
@@ -4865,6 +4912,10 @@ What was bought in a sale cannot be sent back.
 2. Under **Delivery address**, say where the order goes, and click **Next**.
 3. Under **Payment**, choose how you pay, and click **Next**.
 4. Under **Overview**, look at the order once more, and place it.
+"""), ("U-011", "docs/guides/add-a-note.md", "how-to", "Add a note to an order", "src/orders/note.tsx", """\
+1. Open the order.
+2. Under **Note**, write what your colleagues should know.
+3. Click **Save note**.
 """))
 PLANTED_ANSWERS = {
     "U-001": ("touched", "Click **Add item** to open the item panel.",
@@ -4879,8 +4930,9 @@ PLANTED_ANSWERS = {
               "only an administrator can refund an order now"),
     "U-009": ("cannot-tell", "the rule left for shop/policy.py, which the folder does not hold"),
     "U-010": ("touched", "Under **Delivery address**, say where the order goes, and click **Next**.",
-              '{ title: "Delivery address", form: AddressForm },', "Payment comes before Delivery address now")}
-PLANTED_VARY = ("U-008", "U-010")
+              '{ title: "Delivery address", form: AddressForm },', "Payment comes before Delivery address now"),
+    "U-011": ("not-touched", "an optional colour, a type, a guard and a moved import; the steps stay as they are")}
+PLANTED_VARY = {"U-008": ("answer", "claims"), "U-010": ("answer",)}
 NOWHERE = "0123456789abcdef0123456789abcdef01234567"  # a commit no clone holds
 
 
@@ -4919,7 +4971,7 @@ def planted(folder):
                                priority=str(n)))
             if uid in PLANTED_ANSWERS:
                 whole = _planted_answer(uid, text)
-                right[uid] = {"answer": whole["answer"]} if uid in PLANTED_VARY else whole
+                right[uid] = {key: whole[key] for key in PLANTED_VARY.get(uid, whole)}
         files[BL.BACKLOG_PATH] = _backlog(
             *units, sources="  - { repo: app, path: %s, ref: %s }" % (json.dumps(app), ref),
             surfaces="".join(_surface("s-%d" % n, "task", ("app",)) for n in range(1, len(units) + 1)))
@@ -4962,7 +5014,7 @@ def _planted_page(tmp, uid, sentence, answer, count, kept):
     _eq(+rest["then"], +rest["now"], "every changed line: less those, the two are the same")
     _eq((sum(map(len, changed.values())), row["changed"][0]["lines"]), (count, count), "how many")
     whole = _planted_answer(uid, "\n".join(lines("page.md")))
-    _eq((whole["answer"], right[uid]), (answer, {"answer": answer} if uid in PLANTED_VARY else whole), "its right answer")
+    _eq((whole["answer"], right[uid]), (answer, {key: whole[key] for key in PLANTED_VARY.get(uid, whole)}), "its right answer")
 
     def quotes(got_answer):
         _put(work, "p%s.json" % k, json.dumps(got_answer))
@@ -5043,8 +5095,20 @@ def case_planted_order(tmp):
     _eq((sorted(sides["then"]) == sorted(sides["now"]), sides["then"] == sides["now"]), (True, False), "the same lines")
 
 
+def case_planted_harmless(tmp):
+    """An optional field, a type, a new path for an import of the same name and a guard against no order came into the
+    file, and what the page says of it stands: not touched."""
+    sides = _planted_page(tmp, "U-011", "Under **Note**, write what your colleagues should know.", "not-touched", 13,
+                          '      <Button type="submit">Save note</Button>')
+    then, now = ("\n".join(sides[side]) for side in SIDES)
+    _eq([(text in then, text in now) for text in ('import { saveNote } from "./notes"', 'import { saveNote } from "../shared/notes"',
+                                                  "{ order: Order | null }", "if (order === null) {", "Colour (optional) <input",
+                                                  "Note <textarea", ">Save note<")],
+        [(True, False), *[(False, True)] * 4, *[(True, True)] * 2], "what changed, and what the page names")
+
+
 def case_planted_report(tmp):
-    """The report of a run over the planted project, built by the docstring's own line, from the eight right answers."""
+    """The report of a run over the planted project, built by the docstring's own line, from the nine right answers."""
     line = next(line.strip() for line in __doc__.split("\n") if line.startswith("  python3 -I -B -c "))
     here = os.path.join(tmp, "by the line")
     words = [{"<drift-compare.py>": os.path.join(HERE, "drift-compare.py"), "<dir>": here}.get(w, w) for w in shlex.split(line)]
@@ -5052,7 +5116,8 @@ def case_planted_report(tmp):
     _eq((ran.returncode, ran.stderr, sorted(os.listdir(here))), (0, b"", ["app", "app.git", "docs"]), "the docstring's line")
     right, _, got, work = _planted_run(tmp)
     _eq(json.loads(ran.stdout), right, "the answers it prints")
-    _eq([uid for uid, answer in right.items() if answer == {"answer": "touched"}], ["U-008", "U-010"], "those a quote can vary in")
+    _eq({uid: answer for uid, answer in right.items() if "status" not in answer}, {"U-008": {"answer": "touched", "claims": [
+        [14, "Click **Refund** to give the customer the whole amount back."]]}, "U-010": {"answer": "touched"}}, "those that can vary")
     ids = {page_row["id"]: page_row["k"] for page_row in got["pages"]}
     for uid in right:
         with open(os.path.join(work, "p%d" % ids[uid], "page.md"), encoding="utf-8") as fh:
@@ -5060,10 +5125,10 @@ def case_planted_report(tmp):
     then, today = _fx(os.path.join(tmp, "app"), "log", "--reverse", "--format=%H", "origin/main").split()
     date = _fx(os.path.join(tmp, "app"), "log", "-1", "--format=%cs", "origin/main").strip()
     _eq(_drawn(work), """\
-Documentation drift — 10 finished pages, backlog as on branch main
+Documentation drift — 11 finished pages, backlog as on branch main
   app  main, %s, fetched now
 
-  5 need a look · 1 cannot tell · 2 read, the change does not touch the page · 1 not compared
+  5 need a look · 1 cannot tell · 3 read, the change does not touch the page · 1 not compared
   1 unchanged
 
 Needs a look — a list to look at, not a verdict
@@ -5099,6 +5164,7 @@ Cannot tell
 Read, the change does not touch the page
   U-003  docs/explanation/order-totals.md  the rule moved into two helpers, and adds up as before
   U-004  docs/reference/refunds.md         a comment was reworded; the call answers as before
+  U-011  docs/guides/add-a-note.md         an optional colour, a type, a guard and a moved import; the steps stay as they are
 
 Not compared — this does not mean unchanged
   U-006  docs/reference/invoices.md  app: the recorded commit is not in this clone
@@ -5110,7 +5176,8 @@ Not compared — this does not mean unchanged
 def case_agent_contract(tmp):
     """The reader's prompt asks for what this program gives and takes: the keys of handoff.json, the answer's own, the
     words an answer is refused by and the numbers behind them; it holds, word for word, the three answers and the five
-    rules the design gives the reader, and beside them how an addition is read; and it is no longer than it may be."""
+    rules the design gives the reader, and beside them how three of their words are read; and it is no longer than it may
+    be."""
     with open(AGENT_PATH, encoding="utf-8") as fh:
         head, body = fh.read().split("\n---\n", 1)
     keys = dict(line.split(": ", 1) for line in head.split("\n")[1:])
@@ -5148,9 +5215,13 @@ def case_agent_contract(tmp):
     for name, passage in READER.items():
         _eq(body.count(passage), 1, name + ", the design's own words")
         _true(passage in sections[name], name + ", in its section")
-    _true("An added line that changes that, such as a check, a limit, or a field or a step now required, is no addition" in
-          sections["The rules that bind you"].split(READER["The rules that bind you"])[0], "how it reads an addition")
-    _true(len((head + body).split()) < 2400, "its length, since a run pays for it once a page")
+    for name, passage in (("The rules that bind you", "An added line that changes that, such as a check, a limit, or a field or a "
+                           "step now required, is no addition"), ("The rules that bind you", "A sentence is *incomplete* where a "
+                           "person who goes by it no longer gets what it says, or where one of the things it lists or bounds is "
+                           "missing."), ("The three answers", "of a step that only some people may now take, quote the step, not "
+                                         "what follows from it.")):
+        _true(passage in sections[name] and body.count(passage) == 1, "how it reads the design's words: " + passage)
+    _true(len((head + body).split()) < 2450, "its length, since a run pays for it once a page")
 
 
 def case_compare_writes_nothing(tmp):
@@ -5542,7 +5613,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
          case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
          case_planted_refactor, case_planted_comment, case_planted_corrected, case_planted_permission, case_planted_left,
-         case_planted_order, case_planted_report, case_agent_contract)
+         case_planted_order, case_planted_harmless, case_planted_report, case_agent_contract)
 
 
 def selftest():

@@ -10,7 +10,7 @@ Judge whether the changes in one folder touch one finished documentation page. Y
 
 ## Inputs
 
-The dispatch names the folder, `<folder>`. Read `<folder>/handoff.json` with the Read tool. It holds one JSON object:
+The dispatch names the folder, `<folder>`. `<folder>/handoff.json` holds one JSON object:
 
 ```json
 {"page": "<folder>/page.md",
@@ -40,7 +40,7 @@ Return the `BLOCKED` object (*Output*), and judge nothing, where:
 
 1. Read `handoff.json`, and test it as *Entry validation* says.
 2. Read `page` whole, then each `diff` whole, in the order of `changed`. Where one Read does not return all of a file, read the rest of it in parts.
-3. For each changed line, read as much of `then` and `now` as you need to know what it changes. A line gone from one place may stand in another. Code that moved and still does what it did, in the same order, makes false only a sentence that says where it stands, such as one on a page for engineers that names its file, its module or its function. It moved only if you have read it in its new place: where the folder does not hold that place, as can be so with a file that is `gone`, the folder does not settle the change. A comment that says nothing changed settles nothing either: read the code.
+3. For each changed line, read as much of `then` and `now` as you need to know what it changes. A line gone from one place may stand in another. Code that moved and still does what it did, in the same order, makes false only a sentence that says where it stands: its file, its module or its function. It moved only if you have read it in its new place: where the folder does not hold that place, as can be so with a file that is `gone`, the folder does not settle the change. A comment that says nothing changed settles nothing either: read the code.
 4. Take the page sentence by sentence, and ask of each whether a change bears on it. A heading, a list item, a table row and a line of a code sample are each a sentence. A numbered step also says when it comes, so a changed order makes it false. Of the frontmatter, the lines between the two `---` at the top, `title`, `description` and any other text the site shows, such as a summary or a menu label, are sentences; `evidence`, `unit` and the rest are not.
 5. Answer as *The three answers* says.
 
@@ -54,13 +54,13 @@ A search finds a place in a file you have opened. It never shows that something 
 
 Give the first of these that applies:
 
-1. `touched`, where a change bears on a sentence and `now` shows that sentence false or incomplete, also where the sentence does not agree with `then` either. Leave out a sentence you cannot settle, and one that no change bears on, right or wrong.
+1. `touched`, where a change bears on a sentence and `now` shows that sentence false or incomplete, also where the sentence does not agree with `then` either. Leave out a sentence you cannot settle, one that no change bears on, right or wrong, and one that is right again once those you quote are mended: of a step that only some people may now take, quote the step, not what follows from it.
 2. `cannot-tell`, where a change bears on a sentence and the files in the folder do not settle whether it still holds; or where a tool showed you only a part of the page or of a `diff`, and you could not read the rest.
 3. `not-touched`, where you have read the page and every `diff` whole, and every changed line bears on no sentence, or leaves true each one it bears on. In doubt between this and `cannot-tell`, answer `cannot-tell`.
 
 ## The rules that bind you
 
-In these, *the reader* is you, and so is the *It* that opens two sentences of the last rule; *the page's line* is the page's line in the report, which the run writes. *An addition* is something new in the product, such as a setting or a button, that leaves what the page describes working as it did. An added line that changes that, such as a check, a limit, or a field or a step now required, is no addition: judge it as any other change.
+In these, *the reader* is you, and so is the *It* that opens two sentences of the last rule; *the page's line* is the page's line in the report, which the run writes. *An addition* is something new in the product, such as a setting or a button, that leaves what the page describes working as it did. An added line that changes that, such as a check, a limit, or a field or a step now required, is no addition: judge it as any other change. A sentence is *incomplete* where a person who goes by it no longer gets what it says, or where one of the things it lists or bounds is missing.
 
 - **No quote, no finding.** A program checks that every quote stands where the reader says. An answer that fails is asked for once more, then counts as *cannot tell*.
 - **Every "not touched" is listed with its reason.** The quotes guard against false alarms only. Nothing but a person can catch a missed change, so the list must show them.
