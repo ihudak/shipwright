@@ -218,17 +218,18 @@ The page's own two stand after those of its entries, entry, repo and path null:
 A surface's, of the unit's own or its journey's and no decision or release one, has entry and path null:
   no-evidence-for  repo is one it names and no entry of the page does; not told where an entry's own repo is not known
   surface-form     the surfaces, that surface's evidence or the journey cannot be read, or an evidence entry has no repo
-A What's new page's, of a release-notes.md that its evidence does not name, have entry null, repo the specs repository's
-and version the page's own; path is the file's, and reason --find's word for it:
-  drafts-doubtful  the file holds the version's text and cannot be read as release notes. version and reason
-  drafts-heading   it reads as release notes, and none of its headings is the version, while one is close to it, as
-                   # 2.4 — 2026-12-01 is to 2.4. version and reason
-  drafts-link      it is a symbolic link. version and reason
-  drafts-unread    it was not read, so nobody knows whether it holds the version. version; reason: not-read, too-large or
-                   too-large-total; and clone, how and to, today's commit, where the clone's configuration says it is a
-                   partial one and reason is not-read
-  drafts-outside   path null. version; and count, how many files hold the version's text, or could not be read, at a path
-                   that is outside backlog-run.md section 3's release-artifact-path class, and so is never printed
+A What's new page's, of a release-notes.md that its evidence does not name, have entry null, repo the specs repository's,
+version the page's own, and number, what a file is looked through for: the version, less a v that opens it before a digit.
+path is the file's, and reason --find's word for it:
+  drafts-doubtful  the file holds the number and cannot be read as release notes. version, number and reason
+  drafts-heading   it reads as release notes, and none of its headings is the version, while one is it but for a date, a
+                   word or a v, as # 2.4 — 2026-12-01 and # v2.4 are for 2.4. version, number and reason
+  drafts-link      it is a symbolic link. version, number and reason
+  drafts-unread    it was not read, so nobody knows whether it holds the version. version and number; reason: not-read,
+                   too-large or too-large-total; and clone, how and to, today's commit, where the clone's configuration
+                   says it is a partial one and reason is not-read
+  drafts-outside   path null. version and number; and count, how many files hold the number, or could not be read, at a
+                   path that is outside backlog-run.md section 3's release-artifact-path class, and so is never printed
 Where today's specifications folder cannot be listed, it has unreadable, or no-answer, entry null and path specifications.
 
 says(cause) gives a cause's sentence, or that of a row of clones with a why: SAYS's, which names the cause's own keys,
@@ -1416,14 +1417,15 @@ def drafts_of(repo, version, entries, commit, whole=False):
 
 def _doubts(repo, version, got, commit):
     """The causes of a What's new page for the files that it does not name and that may hold a draft of its version."""
-    out = []
+    out, number = [], BL._rd_number(version)
     for path, reason in ((one["path"], one["reason"]) for one in got["doubtful"]):
         word = {"heading": "drafts-heading", "link": "drafts-link"}.get(reason, "drafts-unread" if reason in (
             "not-read", "too-large", "too-large-total") else "drafts-doubtful")
         lacked = _lacking(repo, "contents", commit, to=commit) if reason == "not-read" else {"why": "no-answer"}
-        out.append(dict(_why(word, repo=repo.row["repo"], path=path), version=version, reason=reason, **(
+        out.append(dict(_why(word, repo=repo.row["repo"], path=path), version=version, number=number, reason=reason, **(
             {key: lacked[key] for key in ("clone", "how", "to")} if lacked["why"] == "contents" else {})))
-    return out + ([dict(_why("drafts-outside", repo=repo.row["repo"]), version=version, count=got["outside"])] if got[
+    return out + ([dict(_why("drafts-outside", repo=repo.row["repo"]), version=version, number=number, count=got[
+        "outside"])] if got[
         "outside"] else [])
 
 
@@ -2375,14 +2377,13 @@ SAYS = {
     "version": "its surface's title is no release version",
     "not-drafts": "{path}: a What's new page rests on release-notes.md files alone",
     "drafts-form": "{repo}: {path} cannot be read as release notes ({reason}) at commit {at:.7}",
-    "drafts-doubtful": "{path} holds the text {version} and cannot be read as release notes ({reason}), so a draft may "
+    "drafts-doubtful": "{path} holds the text {number} and cannot be read as release notes ({reason}), so a draft may "
                        "be missing here",
-    "drafts-heading": "{path} has a heading that is close to {version} and not the same, as one with a date or a v beside "
-                      "the number is, so its drafts are not taken: where they are that version's, make the heading "
-                      "{version} alone",
+    "drafts-heading": "{path} has a heading that differs from {version} by a date, a word or a v beside the number, so its "
+                      "drafts are not taken: where they are that version's, make the heading {version} alone",
     "drafts-link": "{path} is a symbolic link, whose target is not followed, so a draft of {version} may be missing here",
     "drafts-unread": "{path} could not be read in this clone ({reason}), so a draft of {version} may be missing here",
-    "drafts-outside": "release-notes.md files at paths that this command does not print, which hold the text {version} "
+    "drafts-outside": "release-notes.md files at paths that this command does not print, which hold the text {number} "
                       "or could not be read: {count}, so a draft may be missing here: put each in a folder of its own under "
                       "specifications, named with letters, digits and . _ @ + - alone, the first a letter, a digit or _",
     "other-document": "{path}: only an ard.md is compared",
@@ -3864,13 +3865,13 @@ def case_release_states(tmp):
             ("bad", {where % "D": "# 9.9\n\n## Notes\n\nSince 2.4.\n"}, None, [
                 "%s holds the text 2.4 and cannot be read as release notes (section), %s" % (where % "D", may)]),
             ("dated", {where % "D": "# 2.4 — 2026-12-01\n\n## Fixes\n\nF.\n"}, None, [
-                "%s has a heading that is close to 2.4 and not the same, as one with a date or a v beside the number is, so its "
-                "drafts are not taken: where they are that version's, make the heading 2.4 alone" % (where % "D")]),
+                "%s has a heading that differs from 2.4 by a date, a word or a v beside the number, so its drafts are not taken: "
+                "where they are that version's, make the heading 2.4 alone" % (where % "D")]),
             ("large", {where % "D": big}, None, [here % (where % "D", "too-large") + DRAFTS_CURE["too-large"]]),
             ("link", {}, where % "D", ["%s is a symbolic link, whose target is not followed, so a draft of 2.4 may be missing here" % (
                 where % "D")]),
             ("outside", {where % "a b": NEWS, "specifications/release-notes.md": NEWS, where % ".c": "# 2.3\n"}, None, [
-                SAYS["drafts-outside"].format(count=2, version="2.4")])):
+                SAYS["drafts-outside"].format(count=2, number="2.4")])):
         now = later(files or {"z": "z\n"})
         if link:
             os.makedirs(os.path.dirname(os.path.join(specs, link)), exist_ok=True)
@@ -3878,6 +3879,8 @@ def case_release_states(tmp):
             now = _now(specs, {"w": "w\n"})
         got = _ran(_whats_new(tmp, specs, {"U-1": page}, ref=now))
         _eq((_told(got), got["pages"][0]["drafts"], got["pages"][0]["own"]), ({"U-1": ["part", *want]}, [], None), name)
+        if name == "bad":
+            _eq(told({"U-1": page}, specs, title="v2.4", ref=now), {"U-1": ["part", *want]}, "asked with a v, the number is told")
         now = later(dict(files, **{NOTES_A: NOTES.replace("Fixed a.", "Fixed.")}))
         got = _ran(_whats_new(tmp, specs, {"U-1": page}, ref=now))["pages"][0]
         _eq((got["state"], got["own"], [says(c) for c in got["causes"]]), ("drafts", True, [] if link else want), name + ", its own changed too")
@@ -5424,7 +5427,7 @@ def case_report_counts(tmp):
     from the table, in the state compare gives it, one for each state with no cause, and one for each thing its reader
     can say. A page with a change that was not shown is in no group that calls it fine."""
     held = dict(_cause("", path="a"), shallow=False, clone="/w/api", how="now", listing=[], then="file", now="folder",
-                paths=["b"], over="files", id="U-1", reason="not-read", version="2.4", at=OID_A, count=2, **{
+                paths=["b"], over="files", id="U-1", reason="not-read", version="2.4", number="2.4", at=OID_A, count=2, **{
                     "from": OID_A, "to": OID_B, "is": 11})
     causes = [dict(held, why=word) for word in SAYS] + [dict(held, why="no-answer", unread=True)]
     pages = [_run_row(k, _state([1], [cause], [], set()), [cause]) for k, cause in enumerate(causes, 1)]

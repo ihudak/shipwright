@@ -47,7 +47,7 @@ units:                                # what gets written; many units per surfac
     priority_reason: "blocks primary journey; 2 roles; 3 evidence paths across 2 repos"
     churn_adapted: false
     status: missing                   # missing|captured|drafted|verified|published|stale
-    # stale_reason: "…"   # only on a unit marked stale: why, on one line (§3)
+    # stale_reason: "…"   # why a unit was marked stale, on one line; null once cleared (§3)
     page_path: docs/guides/place-an-order.md   # the page, once one exists; the key is always present, null until then
     walkthrough: null                 # W-001 once composed
     evidence: []                      # hand-given evidence, written only on a surface: null unit

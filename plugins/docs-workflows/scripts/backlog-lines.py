@@ -69,25 +69,29 @@ refs/remotes/origin/<base>, else refs/heads/<base>, and reads HEAD's branch itse
 moved it after HEAD's branch left it: where the unit's status in the base's backlog, read by object id and tested as a
 kept ref's is below, but to the working backlog's 8 MiB in place of 1 MiB, differs from its working status and from its
 status at every merge base of HEAD with the base (`git merge-base --all`), read the same way -- no backlog or no entry
-there being a status that differs. No merge base is read where no unit's status in the base's backlog differs from its
-working status, and the base moves nothing where a merge base's backlog is the base's own blob. An absent backlog on
-the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan branch, a shallow
-clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted, verified and
-published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit forward,
-which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that order than
-its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's move,
-since no shipped command moves a unit back along it but one, and a hand edit the rest -- though, without a merge
-base, the base's capture of a unit the working backlog holds missing reads alike with the working branch's own
-/docs-capture --discard of that capture, which the order cannot tell from it, and takes as the base's move, failing
-closed. A unit missing in the base's backlog and captured in the working one is presumed too, as that one command's
-move, /docs-capture --discard's captured to missing, which that table holds -- though without a merge base it reads
-alike with a capture the working branch made and the base never had, which the order cannot tell from it, and takes
-as the move, failing closed. So is a unit stale in the working backlog and drafted, verified or published in the base's,
-the statuses that table's rows reach from stale, as the move that took it out of stale -- though without a merge base it
-reads alike with a mark the working branch made and the base never had, which moved takes as that move too, failing
-closed. The base names each of the three in presumed, never in moved. One whose status there is otherwise earlier, or,
-its status there being in the order, whose working status is outside it and is not so presumed over, is untold, and the
-base is unreadable and moves nothing; so is a base whose own backlog cannot be read -- above 8 MiB,
+there being a status that differs. A limit: a unit the base took out of a status and put back at it since, stale to
+verified and to stale again, stands there as at the merge base, and is named nowhere; backlog-format section 3's
+stale_reason is what makes git stop at that merge. No merge base is read where no unit's status in the base's backlog
+differs from its working status, and the base moves nothing where a merge base's backlog is the base's own blob. An
+absent backlog on the base, or an entry absent there, moves nothing. Where no merge base can be read -- none (an orphan
+branch, a shallow clone), or a merge base's backlog unreadable -- the lifecycle order tells: missing, captured, drafted,
+verified and published, the backlog-format reference's section 3 statuses less stale, in the order its rows move a unit
+forward, which --selftest holds to that section's table. A unit whose status in the base's backlog is later in that
+order than its working status, or outside it -- stale, or a status this release does not know -- is presumed the base's
+move, since no shipped command moves a unit back along it but one, and a hand edit the rest -- a way back through stale,
+which a person's mark opens and /docs-verify or /docs-write ends, reads alike without a merge base, and is taken as the
+base's too, failing closed. And, without a merge base, the base's capture of a unit the working backlog holds missing
+reads alike with the working branch's own /docs-capture --discard of that capture, which the order cannot tell from it,
+and takes as the base's move, failing closed. A unit missing in the base's backlog and captured in the working one is
+presumed too, as that one command's move, /docs-capture --discard's captured to missing, which that table holds --
+though without a merge base it reads alike with a capture the working branch made and the base never had, which the
+order cannot tell from it, and takes as the move, failing closed. So is a unit stale in the working backlog and drafted,
+verified or published in the base's, the statuses that table's rows reach from stale, as the move that took it out of
+stale -- though without a merge base it reads alike with a mark the working branch made and the base never had, which
+moved takes as that move too, failing closed. The base names each of the three in presumed, never in moved. One whose
+status there is otherwise earlier, or, its status there being in the order, whose working status is outside it and is
+not so presumed over, is untold, and the base is unreadable and moves nothing; so is a base whose own backlog cannot be
+read -- above 8 MiB,
 recorded in the tree as anything but a regular file, out of shape, holding one of the ids twice, or giving one a status
 outside the status class -- or on which, or on whose merge bases, git fails or times out. Every merge base is read
 before any is judged, and an id a readable one holds at the base's own status is told all the same, as moving nothing,
@@ -882,24 +886,27 @@ grammar, ^[A-Z][A-Z0-9_]*(-[0-9]+)+$, and otherwise named nowhere; and "major", 
 optional leading v, as a string, or null where it opens with no digit. Where title_index is null, files is [], lacking
 every file read, each section 0 and keys_twice []. With --find beside --title, --path may be left out, and the version's
 other drafts files are looked for too. A candidate is a file, or a symbolic link, named release-notes.md under the
-commit's specifications tree that no --path names, in the order `git ls-tree -r -z --full-tree <commit> --
-':(literal)specifications/'` lists them, and a file is read by its object id as a --path's is. One whose bytes do not
-hold --title's text -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named
-nowhere. One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would
-be refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with
-no heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
-holds that text, as # 2.4 — 2026-12-01 does for 2.4, and passed over otherwise. One that is not read is doubtful whether
-or not it holds that text, since nobody knows: link, a symbolic link, whose target is not followed; not-read, git not
-giving its blob, as in a clone that lacks it; too-large, above 1 MiB; and too-large-total, above what the --path files
-and the files found before it leave of 16 MiB, of which a file passed over, or doubtful, uses none. It then prints what
---title prints for the --path files and, after them, the found ones, as if --path had named those too, so that
-title_index, files, lacking, sections and keys_twice hold for a body call given those paths in that order; and, after
-major, "found": [<path>...], the found files, "doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones,
-each list in that listing's order, and "outside": <n>, the candidates whose path is outside the release-artifact-path
-class, which it prints nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as
-without --find, before any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes
-entry <k>'s body to --out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...},
-"keys_twice": [...], "sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
+commit's specifications tree that no --path names -- a folder there that is a link or a submodule is not entered, and is
+named nowhere -- in the order `git ls-tree -r -z --full-tree <commit> -- ':(literal)specifications/'` lists them, and a
+file is read by its object id as a --path's is. One whose bytes do not hold --title's text, less a v that opens it
+before a digit -- as it stands, or with a NUL between its characters, as UTF-16 has it -- is passed over, named nowhere.
+One that holds it is found where a version heading in it is --title, and doubtful where a --path's file would be
+refused, which here refuses nothing, by that refusal's reason: one of the outline's, not-utf8 or control. Read, with no
+heading that is --title, it is doubtful by the reason heading where a level-1 heading of it outside the version class
+holds that text as a number of its own, as # 2.4 — 2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does not, or where a
+version heading in it is --title but for that v, as v2.4 and 2.4 are to each other; and passed over otherwise, a version
+heading that is any other text being another version. One that is not read is doubtful whether or not it holds that
+text, since nobody knows: link, a symbolic link, whose target is not followed; not-read, git not giving its blob, as in
+a clone that lacks it; too-large, above 1 MiB; and too-large-total, above what the --path files and the files found
+before it leave of 16 MiB, of which a file passed over, or doubtful, uses none. It then prints what --title prints for
+the --path files and, after them, the found ones, as if --path had named those too, so that title_index, files, lacking,
+sections and keys_twice hold for a body call given those paths in that order; and, after major, "found": [<path>...],
+the found files, "doubtful": [{"path": <path>, "reason": "<word>"}...], the doubtful ones, each list in that listing's
+order, and "outside": <n>, the candidates whose path is outside the release-artifact-path class, which it prints
+nowhere, counted where their bytes hold that text or are not read. A --path's file is refused as without --find, before
+any candidate is looked for. With --version-index <k>, a place in versions, and --out it writes entry <k>'s body to
+--out and prints {"version_index": <k>, "files": [...], "lacking": [...], "sections": {...}, "keys_twice": [...],
+"sha256": "<hex>"}, those four as --title prints them for that entry, and sha256 the body's SHA-256
 in lowercase hexadecimal. The body is, for each section in that order that holds a draft, `## <name>` and a \n, a blank
 line before it but the first, then each of its drafts -- from each file in --path's order, each of its parts under that
 heading and each of their sections of that name, in file order -- a blank line before each, and after that blank line,
@@ -8567,10 +8574,15 @@ def _rd_candidates(files, named):
     return rows, beyond
 
 
+def _rd_number(version):
+    """A version less a v that opens it before a digit, the one text that # v2.4 and # 2.4 share."""
+    return version[1:] if version[0] in "vV" and version[1:2].isdigit() else version
+
+
 def _rd_holds(data, version):
-    """Whether a file's bytes hold the version's text, which is ASCII: as it stands, or with NULs between its
-    characters, as UTF-16 writes it -- such a file is no drafts file, and may hold a draft all the same."""
-    text = version.encode("ascii")
+    """Whether a file's bytes hold the version's number (_rd_number), which is ASCII: as it stands, or with NULs between
+    its characters, as UTF-16 writes it -- such a file is no drafts file, and may hold a draft all the same."""
+    text = _rd_number(version).encode("ascii")
     return text in data or (b"\0" in data and text in data.replace(b"\0", b""))
 
 
@@ -8578,13 +8590,16 @@ def _rd_holding(rows, read, version, room):
     """--find's answer over its candidates, `rows` as (path, object id): (found, doubtful) -- found each one a heading
     of `version` stands in, as _rd_entry takes a file read, (path, bytes, parts); doubtful {"path", "reason"} for each
     that may hold a draft of it and is not read as one. `read(object id)` gives a candidate's bytes, or too-large or
-    not-read, its reason then, whether or not it holds the version's text; link is the reason of one with no object id,
-    a symbolic link; and so is too-large-total the reason of one longer than `room`, the bytes left for found files,
-    which a found one alone uses up. Any other that does not hold that text is passed over. One that does, and that
-    _rd_content refuses, has that refusal's reason; and one it reads, no heading of `version` in it, is passed over too,
-    save where a level-1 heading outside the version class holds that text, as # 2.4 — 2026-12-01 does for 2.4: heading,
-    since its drafts are likely the version's, under a heading no release is filed by. It makes no git call."""
-    found, doubtful = [], []
+    not-read, its reason then, whether or not it holds the version's number; link is the reason of one with no object
+    id, a symbolic link; and so is too-large-total the reason of one longer than `room`, the bytes left for found files,
+    which a found one alone uses up. Any other that does not hold that number (_rd_holds) is passed over. One that does,
+    and that _rd_content refuses, has that refusal's reason; and one it reads, no heading of `version` in it, is passed
+    over too, save where a level-1 heading outside the version class holds that number as one of its own, as # 2.4 —
+    2026-12-01 does for 2.4 and # 2.4.1 — 2026-12-20 does not, or a version heading is it but for a v, as v2.4 and 2.4
+    are to each other: heading, since its drafts are likely the version's, under a heading that is not it. It makes no
+    git call."""
+    found, doubtful, number = [], [], _rd_number(version)
+    alone = re.compile(r"(?<![0-9])(?<![0-9]\.)" + re.escape(number) + r"(?![0-9]|\.[0-9])")  # 2.4, never in 2.4.1
     for path, oid in rows:
         data = "link" if oid is None else read(oid)
         reason = data if isinstance(data, str) else "too-large-total" if len(data) > room else None
@@ -8599,7 +8614,7 @@ def _rd_holding(rows, read, version, room):
                     continue
                 heads = []
                 _rd_outline(data, heads)
-                if not any(version in head for head in heads):
+                if not (any(alone.search(head) for head in heads) or got[0].keys() & {number, "v" + number, "V" + number}):
                     continue
                 reason = "heading"
             else:
@@ -21003,12 +21018,13 @@ def case_release_drafts_doubtful(tmp):
     one whose bytes hold its text and are out of the outline, not UTF-8 -- UTF-16 among them, which holds that text a
     NUL after each character -- or hold a control character, by the reason a named one is refused for, and none whose
     bytes lack that text; one that reads as drafts, no heading of the version in it, by the reason heading where a
-    level-1 heading outside the version class holds the text, and not where a comment in a code block, the file's title
-    or a heading in the class does; and, whether they hold it or not, one whose blob the clone lacks (not-read), one
-    above 1 MiB (too-large), and one past what the named files and the found ones before it leave of DRAFTS_TOTAL_CAP
-    (too-large-total), of which a file passed over, or doubtful, uses none; and a symbolic link of that name, whose
-    target git does not follow (link). A path outside the class is counted in outside where its bytes hold the text or
-    cannot be read, a link among them, and printed nowhere. A named file is refused as without --find."""
+    level-1 heading outside the version class holds it as a number of its own, or one in the class is it but for a v
+    before the number, whichever of the two has the v, and not where a comment in a code block, the file's title, or the
+    heading of a version whose number holds it does; and, whether they hold it or not, one whose blob the clone lacks
+    (not-read), one above 1 MiB (too-large), and one past what the named files and the found ones before it leave of
+    DRAFTS_TOTAL_CAP (too-large-total), of which a file passed over, or doubtful, uses none; and a symbolic link of that
+    name, whose target git does not follow (link). A path outside the class is counted in outside where its bytes hold
+    the text or cannot be read, a link among them, and printed nowhere. A named file is refused as without --find."""
     paths = {k: "specifications/P-%s/release-notes.md" % k
              for k in ("bad", "bom", "ctl", "lone", "nul", "sec", "utf16")}
     specs, oid = _src(tmp, dict({RD_A: RD_24A.encode(), RD_C: RD_23.encode(), RD_D: RD_BAD.encode(),
@@ -21031,11 +21047,15 @@ def case_release_drafts_doubtful(tmp):
         "date": "# 2.4 — 2026-12-01%s", "word": "# 2.3%s\n# Release 2.4%s",
         "other": "# 2.3%s\n# Appendix 9%s\nSince 2.4.\n",
         "code": "# Appendix 9%s\n" + RD_F + "sh\n# build 2.4 now\n" + RD_F + "\n", "next": "# v2.4%s\n# 2.40%s",
-        "title": RD_TITLE.replace("slug", "2.4") + "\n# 2.3%s\n# Appendix 9%s"}
+        "title": RD_TITLE.replace("slug", "2.4") + "\n# 2.3%s\n# Appendix 9%s",
+        "more": "# 2.4.1 — 2026-12-20%s\n# 12.4 (beta)%s\n# 2.40 — x%s\n# 3.2.4 (x)%s", "zero": "# 2.4%s",
+        "z-cap": "# V2.4%s", "z-bad": RD_BAD}
     names = {k: "specifications/H-%s/release-notes.md" % k for k in rows}
     specs, oid = _drafts_repo(tmp, {names[k]: v.replace("%s", fixes) for k, v in rows.items()}, "headings")
-    _eq(_drafts_found(specs, oid), ([], [(names["date"], "heading"), (names["word"], "heading")], 0),
-        "a heading outside the version class that holds the version")
+    close = {k: (names[k], "section" if k == "z-bad" else "heading") for k in ("date", "next", "word", "z-bad", "z-cap", "zero")}
+    for title, held in (("2.4", "zero"), ("v2.4", "next"), ("V2.4", "z-cap")):
+        _eq(_drafts_found(specs, oid, title=title), ([names[held]], [one for k, one in close.items() if k != held], 0),
+            "a heading that is %s but for a date, a word or a v" % title)
 
     over, gone, link = ("specifications/%s/release-notes.md" % name for name in "LGK")
     big = b"x" * DRAFTS_FILE_CAP
