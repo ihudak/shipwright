@@ -3280,7 +3280,7 @@ def group_check_replaced(tmp):
 
 
 def group_check_fallback(tmp):
-    """after-merge.py check --fallback: the known sets, and nothing else."""
+    """after-merge.py check, where no record can be checked: the known sets, and nothing else."""
     _tools(tmp)
     specs, api, docs, arch = (_clone(tmp, name) for name in ("specs", "api", "docs", "arch"))
     prd = os.path.join(specs, "specifications", "PRD-PRD-12-orders")
@@ -5020,7 +5020,8 @@ def group_report_items(tmp):
                       stopped=True, pulled=None)
         check(line == "  #97  merged", "and the item says no more: " + why)
     header("nothing cleaned up: main is checked out in another worktree, ~/api-main",
-           "main in another worktree: the two commands", ["  To finish by hand:", "    git -C ~/a worktree remove ~/api",
+           "main in another worktree: the two commands", ["  To finish by hand, any file git ignores there "
+                                                          "going with the worktree:", "    git -C ~/a worktree remove ~/api",
                                                           "    git -C ~/a branch -D feat/x"],
            stayed="main is checked out in another worktree, %s/api-main" % home, stopped=True,
            finish=["git -C ~/a worktree remove ~/api", "git -C ~/a branch -D feat/x"])
