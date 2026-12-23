@@ -134,9 +134,16 @@ def _name(item):
 
 # ---- one item ----
 
-def _state(item):
-    """What became of <item>, and what it asks of the user."""
+def _unsure(item):
+    """Whether <item>'s request was closed, and the hosting service did not say whether another replaced it: a later run asks
+    again."""
+    return item["state"] == "none" and item["evidence"] == "host" and item["host_answer"] != "answered"
+
+
+def _state(item, got=None):
+    """What became of <item>, and what it asks of the user; <got> is settle's entry for its branch."""
     state, default, branch, url = item["state"], item["default"], item["branch"], item["url"]
+    gone = " (not named again)" if got and got["record"] == "removed" else ""
     late = ", on refs as last fetched" if item["offline"] and item["evidence"] == "git" else ""
     if state == "merged":
         if item["evidence"] == "git":
@@ -151,14 +158,13 @@ def _state(item):
                 if item["offline"] else "merged into %s, but its work is not on %s yet \u2014 %s") % (
                     item["merged_into"], default, url)
     if state == "closed" and item["host_answer"] == "gitlab":
-        return ("git does not show its work on %s, and %s stands neither here nor on origin: nothing is left to do (not named "
-                "again)%s" % (default, branch, ". %s says whether it merged" % url if url else ""))
+        return "git does not show its work on %s, and %s stands neither here nor on origin: nothing is left to do%s%s" % (
+            default, branch, gone, ". %s says whether it merged" % url if url else "")
     if state == "closed" and not item["pr"]:
-        return "stands neither here nor on origin, and has no pull request: nothing is left to check (not named again)"
+        return "stands neither here nor on origin, and has no pull request: nothing is left to check" + gone
     if state == "closed":
-        said = ("closed without merging \u2014 %s (not named again). If its work is still wanted, reopen it or open a new "
-                "one, and once that has merged delete %s here yourself; if not, delete %s here and on origin"
-                % (url, branch, branch))
+        said = ("closed without merging \u2014 %s%s. If its work is still wanted, reopen it or open a new one, and once that "
+                "has merged delete %s here yourself; if not, delete %s here and on origin" % (url, gone, branch, branch))
         if item["command"] == "/product-workflows:promote-decisions" and item["kind"] == "architecture":
             said += ("; then, once its kb/ pull request has merged, run /product-workflows:promote-decisions again, which "
                      "unmarks its team records")
@@ -170,6 +176,8 @@ def _state(item):
             ", and shows no merge request for it \u2014 open one and merge it, or, where it has merged already or its work is "
             "not wanted, delete the branch here and on origin"))
     look = " \u2014 look at " + url if url else ""
+    if _unsure(item):
+        return "closed without merging, and whether another pull request replaced it could not be told \u2014 " + url
     if item["host_answer"] == "unsafe-base":
         return "its pull request goes into a branch whose name this command does not handle" + look
     if item["host_answer"] != "answered":
@@ -198,15 +206,16 @@ def _done(item, got):
         return "kept %s: %s, %s \u2014 push it and open a pull request %s%s" % (
             it, later, *(("session files only", "to keep them") if got["session"] else ("not merged", "for them")), gone)
     if got["command"]:
-        why = ("its later commits change nothing that %s lacks" % item["default"] if origin
-               else "git shows it merged but would not delete it")
+        why = ("its pull request got other commits before it merged" if got["replaced"] else
+               "its later commits change nothing that %s lacks" % item["default"] if origin else
+               "git shows it merged but would not delete it")
         if got["at"] not in (None, item["repo_path"]):
             return "kept %s: %s; it is checked out at %s" % (it, why, short(got["at"]))
         root = word(item["repo_path"])
         away = "git -C %s switch %s && " % (root, item["default"]) if got["at"] else ""
         return "kept %s: %s \u2014 to delete it: %sgit -C %s branch -D %s" % (it, why, away, root, branch)
-    return "kept %s: %s%s" % (it, _tilde(got["kept"]), ". Where %s shows it merged, delete %s here yourself" % (
-        item["url"], branch) if item["loose"] and item["url"] else "")
+    look = ". Where %s shows it merged, delete %s here yourself" % (item["url"], branch) if item["loose"] and item["url"] else ""
+    return "kept %s: %s%s" % (it, _tilde(got["kept"]), look)
 
 
 # ---- the repositories ----
@@ -254,7 +263,7 @@ def _repositories(plan):
         lines.append(_header(plan, items))
         for item in items:
             entry, got = _entry(plan, item)
-            text = "  %s  %s" % (_name(item), _state(item))
+            text = "  %s  %s" % (_name(item), _state(item, got))
             if item["above"]:
                 text += " \u2014 for %s, above %s" % (item["key"], plan["key"])
             if item["state"] == "merged" and plan["settled"]:
@@ -338,7 +347,7 @@ def _records(plan):
         entry, got = _entry(plan, item)
         stuck = item["state"] in ("none", "merged-elsewhere") or got is not None and got["record"] == "kept" and (
             bool(entry["finish"]) if entry["stopped"] else not (got["command"] or got["at"] or item["loose"] and item["url"]))
-        if stuck and item["path"]:
+        if stuck and item["path"] and not _unsure(item):
             out.append("  %s \u2014 %s" % (item["branch"], short(item["path"])))
     return ["To stop hearing of one, delete its record:"] + out if out else []
 
@@ -441,14 +450,18 @@ def _check_lines(plan):
             if lines[answer]:
                 out.append("%s %s's latest recorded work%s:" % (opening, key, stale))
                 out += ["  " + line for line in lines[answer]]
-    # What no record names: a run looks for branches itself only once no record of its own is left.
-    left = any(i["state"] not in ("merged", "closed") for i in plan["items"])
+    def left(key):
+        """Whether a record of <key>'s stays. What no record names, a run on that key looks for only once none does."""
+        return any(i["path"] and ((i["key"] or "") + "-").startswith(key + "-") and (
+            i["state"] not in ("merged", "closed") or (_entry(plan, i)[1] or {}).get("record") == "kept")
+            for i in plan["items"])
+
     for key, names in plan["looked"]["repos"].items():
         if names and not _code(plan, key):
             out.append("The code of %s is in %s: no pull request of it is recorded here, so its checks, conformance and the "
                        "security scan, were not looked at.%s" % (
-                           key, _and(names), "" if left else " Run %s in %s to look for its branches." % (
-                               _command(plan), "that repository's checkout" if len(names) == 1 else "a checkout of each")))
+                           key, _and(names), "" if left(key) else " Run %s %s in %s to look for its branches." % (
+                               COMMAND, key, "that repository's checkout" if len(names) == 1 else "a checkout of each")))
     return out
 
 
@@ -666,7 +679,7 @@ def _steps(plan):
             got["step"] = got["text"] = first or _wants(unmerged)
             got["commands"] = [(first.split(" ")[0], key)] if first else []
         elif pointer:
-            got["pointer"] = pointer["name"]
+            got["pointer"], over = pointer["name"], "its next step has run since: " + _shown(pointer["next"])
             if pointer["next"] == "PRD fully processed":
                 got["step"] = got["text"] = "nothing follows in the pipeline"
                 got["why"] = "PRD fully processed"
@@ -678,12 +691,12 @@ def _steps(plan):
             elif lead[0] in (CONFORM, SCAN) and lead[1] == key and code:
                 lines = _missing(plan, key)[0]
                 check = next(iter(lines["not-run"] + lines["unknown"]), None)
-                got["why"] = "its next step is a check, named above" if check else "its next step has run since"
+                got["why"] = "its next step is a check, named above" if check else over
                 if check:
                     got["commands"] = [(check.split(" ")[0], key if " %s (" % key in check else None)]
                     got["step"] = got["text"] = _with_merge(waiting, got["commands"][0], check)
             elif since:
-                got["why"] = "its next step has run since"
+                got["why"] = over
             elif lead[0] == COMMAND:
                 got["pointer"] = None
             else:
@@ -694,7 +707,8 @@ def _steps(plan):
         if got["step"] is None and plan["looked"]["folders"][got["folder"]]["pointers"]:
             got["step"] = got["text"] = _above(plan)
         elif got["step"] is None and command is None:
-            got["step"] = got["text"] = UNKNOWN
+            named = any(i["state"] == "merged" and i["command"] for i in items)
+            got["step"] = got["text"] = "nothing follows in the pipeline" if named else UNKNOWN
     return out
 
 
@@ -805,7 +819,7 @@ def report(plan, ending=None):
     title = "After merge \u2014 " + (", ".join(filter(None, (plan["key"], found))) or "every unit")
     unlooked = ["%s: %s not looked at \u2014 %s" % (u["key"], u["what"], u["why"]) for u in _unlooked(plan)]
     checks, pointers = ([], []) if ending else (_check_lines(plan), _pointer_lines(plan, steps))
-    said = {i["host_answer"] for i in plan["items"]}
+    said = {i["host_answer"] for i in plan["items"] if not _unsure(i)}
     stale = "The specs repository could not be fetched: checks and resume pointers are as last fetched."
     session = "New resume pointers reach %s only once %s has merged." % (plan["specs"]["default"], plan["session_pr"])
     blocks = [[title], _nothing_found(plan), _repositories(plan), [] if ending else _again(plan),
@@ -821,7 +835,8 @@ def report(plan, ending=None):
 
 
 def _question(plan, ask, text, ending=None):
-    return {"ask": ask, "text": "\n".join(text), "stop": report(plan, "Next: " + ending) if ending else None}
+    return {"ask": ask, "text": "\n".join(_UNPRINTABLE.sub(" ", line) for line in text),
+            "stop": report(plan, "Next: " + ending) if ending else None}
 
 
 def asked(plan):
@@ -840,7 +855,7 @@ def asked(plan):
                 "have merged, and nothing proves that a workflow command made them:"]
         for items in _groups(plan):
             text.append("  %s: %s" % (short(items[0]["repo_path"]), ", ".join(
-                "#%d %s" % (i["pr"], i["branch"]) if i["pr"] else i["branch"] for i in items)))
+                "%s %s" % (_name(i), i["branch"]) if i["pr"] else i["branch"] for i in items)))
         text.append("Cleaning up brings each repository to its up-to-date default branch and deletes these branches here.")
         out.append(_question(plan, "clean-up", text,
                              "run %s again to clean these up \u2014 nothing was changed" % _command(plan)))

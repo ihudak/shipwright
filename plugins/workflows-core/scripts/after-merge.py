@@ -41,7 +41,9 @@ its own push alone, and settle keeps the branch for the commits that are on no d
   state         merged (into the default branch, or into another while the default branch holds the work too),
                 merged-elsewhere, open, closed, or none: nothing shows it merged. closed with a null pr, or on a GitLab,
                 is a recorded branch that stands neither here nor on origin, as origin itself says, with no pull request
-                or none that git can tell of: nothing is left to check, and nothing shows that it was merged
+                or none that git can tell of: nothing is left to check, and nothing shows that it was merged. none with
+                host as its evidence is a recorded number that was closed, where the question whether another pull
+                request replaced it had no answer: host_answer says why
   evidence      host: the hosting service answered, through gh; git: it could not, and specs-git.py's branch_merged
                 did, on the local branch or else origin's, or, where neither is here, the record's head did. git
                 answers merged or none alone. It is git too, with host_answer answered, where there is no pull request
@@ -69,6 +71,8 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 on that commit does: the default branch's history has the change, and its lines are other ones by now, as
                 after a later merge that touched them, or a revert. settle keeps such a branch whatever stands on it, and
                 its tracking ref
+  replaced      true on a GitLab where the request merged with other commits than the recorded one, which is no later work
+                then. Where the hosting service named the merged head, settle sees that itself
   dropped       true on a GitLab where origin answered and no longer has the ref of the request pr names, as from 14 days
                 after it merged or closed
   default, default_ref   the checkout's default branch, and the ref that stands for it
@@ -153,13 +157,15 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
                 of the switch; and why not. Both are null where nothing was to be pulled
   notes         what else the reader should know: a default branch created or moved though the switch was refused, a
                 record or configuration left behind, a session file's trouble
-  branches      {"branch", "deleted", "kept", "ahead", "session", "command", "at", "record"} each: kept says why the
+  branches      {"branch", "deleted", "kept", "ahead", "session", "replaced", "command", "at", "record"} each: kept says why the
                 branch is still here, null where it was deleted or was not here at all; ahead counts the commits that
                 keep it: those neither the merged head nor the default branch holds, or that the default branch lacks
                 where git alone answered. It is 0 where those together change nothing that branch lacks, as after a
                 squash or for a merge commit of no work, and where check could not fetch that branch: kept says which.
-                session is true where those commits hold session files alone. command is the git branch -D to offer for a
-                branch that stays in the first of these two, or that git shows merged and branch -d refused; at is the
+                session is true where those commits hold session files alone, replaced where the branch holds nothing but
+                what was pushed, and its request got other commits before it merged. command is the git branch -D to offer
+                for a branch that is replaced, that stays in the first of these two, or that git shows merged and branch -d
+                refused; at is the
                 worktree it is checked out in; record is removed or kept, or null where there was none
 A branch is force-deleted only where the hosting service named the merged head, and each commit of the branch is in that
 head or on the default branch. So none is lost: the hosting service keeps the head of a pull request, and origin has the
@@ -524,6 +530,12 @@ def _later(sg, root, tips, onto, head=None):
     return _count(sg, root, tips, onto, *([head] if head else [])) if tips else 0
 
 
+def _replaced(sg, root, head, merged):
+    """Whether <head>, the commit that was pushed for a request, gave way to <merged>, the one it merged at: a reviewer
+    amended it or added to it. Not where <head> goes beyond that one, as a later push does."""
+    return bool(head and sg.sb.rev(root, head)) and not sg.sb.is_ancestor(root, merged, head)
+
+
 def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
     """<rec> as an item of check's; ValueError where there is none. <at> is the repository's _default, <heads> origin's
     branches, None where it did not say, and <ask>(branch, number, passed) its _pull_request. On a GitLab, <requests> are
@@ -539,13 +551,17 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
         return _earlier(sg, root, rec, pr, offline)
 
     said, pr = ask(branch, rec["pr"], earlier)
+    again = "answered"
     if rec["pr"] and pr and pr["state"] == "CLOSED":  # the branch can have another since, which answers for it
-        pr = ask(branch, None, lambda other: other["state"] == "CLOSED" or earlier(other))[1] or pr
+        again, other = ask(branch, None, lambda other: other["state"] == "CLOSED" or earlier(other))
+        pr = other or pr
     item = dict(rec, state="none", evidence="host" if said == "answered" else "git", host_answer=said,
                 merged_head=None, later=0, merged_into=None, default=at["default"], default_ref=at["default_ref"],
                 above=False, offline=offline, merge_commit=None,
                 on_origin=None if heads is None else branch in heads, merged_at=None, loose=False,
-                dropped=False)
+                dropped=False, replaced=False)
+    if again != "answered":
+        return dict(item, state="none", host_answer=again, pr=pr["number"], url=pr["url"])
     if pr:
         item.update(state=pr["state"].lower(), pr=pr["number"], url=pr["url"])
         if pr["state"] == "MERGED":
@@ -575,6 +591,8 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
             landed = next((c for c in (head, asked) if _git_test(sg, root, c, onto) and not _on_line(sg, root, c, onto)), None)
             item["loose"] = landed is not None
         if landed:
+            if landed == asked and _replaced(sg, root, head, asked):
+                item["replaced"], tips = True, [tip for tip in tips if not sg.sb.is_ancestor(root, tip, head)]
             item.update(state="merged", evidence="git", merged_into=at["default"],
                         later=_later(sg, root, tips, onto, landed))
         elif rec["path"] and tips and all(tip != head and _holds_work(sg, root, onto, tip)
@@ -1103,12 +1121,14 @@ def _new_work(sg, root, onto, tip):
 
 
 def _judge(sg, root, item, specs=False):
-    """{tip, ahead, kept, command, over, session} for <item>'s local branch: its tip, None where it is not here; how many
-    commits of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to offer
-    where it stays for commits of no work; whether it stays for commits made since the merge, which uses its record up;
-    and whether those hold session files alone, in the specs repository (<specs>). Where git alone answered, that is by
+    """{tip, ahead, kept, command, over, session, replaced} for <item>'s local branch: its tip, None where it is not here;
+    how many commits of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to
+    offer where it stays for commits of no work; whether it stays for commits made since the merge, which uses its record
+    up; whether those hold session files alone, in the specs repository (<specs>); and whether it holds nothing but what
+    was pushed, which the request got other commits for before it merged. Where git alone answered, that is by
     _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
-    tip, ahead, kept, command, over, session = None, 0, None, None, False, False
+    tip, ahead, kept, command, over, session, replaced = None, 0, None, None, False, False, False
+    pushed = lambda: bool(item["head"] and sg.sb.rev(root, item["head"])) and sg.sb.is_ancestor(root, tip, item["head"])
     try:
         tip = sg.sb.rev(root, "refs/heads/" + item["branch"])
         if tip and item["evidence"] == "host":
@@ -1119,7 +1139,10 @@ def _judge(sg, root, item, specs=False):
                 n, words = _beyond(sg, root, item, tip)
                 default, onto = item["default"], _full(item["default_ref"])
                 over = n > 0 and item.get("offline") is False
-                if over and _new_work(sg, root, onto, tip):
+                replaced = over and pushed() and _replaced(sg, root, item["head"], item["merged_head"])
+                if replaced:
+                    command = _force(root, item["branch"])
+                elif over and _new_work(sg, root, onto, tip):
                     ahead = n
                     paths = specs and sg.sb.nul_list(sg.sb.git(root, "log", "--format=", "--name-only", "-z",
                                                                "--no-renames", tip, "--not", item["merged_head"], onto))
@@ -1134,6 +1157,8 @@ def _judge(sg, root, item, specs=False):
                 kept = words if n else None
         elif tip and item.get("loose"):
             kept = "%s does not have its lines as they were pushed" % item["default"]
+        elif tip and item.get("replaced") and pushed():
+            replaced, command, kept = True, _force(root, item["branch"]), "the merge request got other commits before it merged"
         elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
             ahead = _count(sg, root, [tip], _full(item["default_ref"]))
             kept = "commits on it that %s lacks: %d" % (item["default"], ahead)
@@ -1141,7 +1166,8 @@ def _judge(sg, root, item, specs=False):
             kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
-    return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over, "session": session}
+    return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over, "session": session,
+            "replaced": replaced}
 
 
 NAMED = 5  # the paths with uncommitted changes that the report names
@@ -1378,7 +1404,7 @@ def _settle_repo(sg, op, root, specs, items):
     judgements = {id(item): judged for item, judged in merged}
     for item in items:
         got = {"branch": item["branch"], "deleted": False, "kept": None, "ahead": 0, "command": None, "record": None,
-               "session": False, "at": None}
+               "session": False, "at": None, "replaced": False}
         entry["branches"].append(got)
         try:
             if item["state"] == "closed":
@@ -1388,7 +1414,8 @@ def _settle_repo(sg, op, root, specs, items):
                     got["kept"] = "its pull request was closed without merging" if done else "it stands here again"
             else:
                 judged = judgements[id(item)]
-                got.update({field: judged[field] for field in ("kept", "ahead", "command", "session")})
+                got.update({field: judged[field] for field in ("kept", "ahead", "command", "session",
+                                                                          "replaced")})
                 if judged["tip"] and not judged["kept"]:
                     if go:
                         got["kept"], got["command"] = _delete(sg, root, item, judged["tip"], seen, fetch,
@@ -1534,7 +1561,8 @@ def _pending(sg, root, origin, at):
     if heads is None:
         return "no-answer", None
     for name, commit in heads.items():
-        if name.startswith(CLEANUP) and not _landed(sg, root, commit, _full(at["default_ref"])):
+        if name.startswith(CLEANUP) and not (sg.safe_branch(name) and _here(sg, root, commit, "refs/heads/" + name)
+                                             and _landed(sg, root, commit, _full(at["default_ref"]))):
             n = max((n for n, last in requests.items() if last == commit), default=None)
             return "gitlab", name + (" (%s)" % _fo()._page(gitlab, n) if n else "")
     return "gitlab", None
@@ -1639,9 +1667,18 @@ def _open(sg, origin, base, branch, title, body):
 def _open_by_push(sg, root, gitlab, base, sha, title, body):
     """(branch, number, url, why there is no merge request) of <sha> pushed as _push_new does, a merge request into <base>
     asked for in that push, as forge.py asks for one."""
-    asked = _fo().plan(root, CLEANUP + "new", base, title, body)
-    branch, said = _push_new(sg, root, sha, asked["options"])
-    got = _fo().answer(root, dict(asked, branch=branch), said, gitlab)
+    fo = _fo()
+    asked, bare = fo.plan(root, CLEANUP + "new", base, title, body), False
+    try:
+        branch, said = _push_new(sg, root, sha, asked["options"])
+    except ValueError as e:
+        if fo.NO_OPTIONS not in str(e):
+            raise
+        (branch, said), bare = _push_new(sg, root, sha), True
+    got = fo.answer(root, dict(asked, branch=branch), said, gitlab)
+    if bare and not got["request"]:
+        return branch, None, None, "origin takes no push options, so open the merge request by hand: " + (
+            got["new"] or fo._new(gitlab, branch, base, title))
     request = got["request"] or {"number": None, "url": None}
     why = None if got["request"] else "; ".join(x for x in (got["note"] or "GitLab did not say that it opened a merge request",
                                                             got["new"] and got["new"] + " opens one") if x)
@@ -2599,7 +2636,7 @@ def group_check(tmp):
     check(item == dict(_rec(repo_path=api, pr=3, url=URL % ("api", 3)), path=path, state="merged", evidence="host",
                        merged_head=OID, later=0, merged_into="main", default="main", default_ref="origin/main",
                        above=False, offline=False, host_answer="answered", merge_commit="b" * 40, on_origin=True,
-                       merged_at="2026-12-22T12:00:00Z",
+                       merged_at="2026-12-22T12:00:00Z", loose=False, dropped=False, replaced=False,
                        folder=None, unit_folder=None),
           "an item holds the whole record, the pull request found and its state")
     check(state(_pr(3, branch, base="design/x")) == ("merged-elsewhere", "host")
@@ -3405,9 +3442,56 @@ def group_check_replaced(tmp):
     check(of(pr(98, "MERGED", rewritten))[:2] == ("merged", 98), "one of a branch rewritten since too")
     check(of()[:2] == of(pr(98, "CLOSED"))[:2] == ("closed", 97), "another closed one does not")
     check(of(pr(96, "MERGED", OID, "08:00"))[:2] == ("closed", 97), "nor one that merged before this push")
+    deaf = """
+ask = m._pull_request
+m._pull_request = lambda sg, origin, branch, number=None, *a: ask(sg, origin, branch, number, *a) if number else ("no-answer", None)
+"""
+    of(pr(98, "MERGED"))
+    item = _check(tmp, patch=deaf)["items"][0]
+    check((item["state"], item["evidence"], item["host_answer"], item["pr"]) == ("none", "host", "no-answer", 97)
+          and _settle(tmp, item)["repos"] == [] and os.path.exists(item["path"]),
+          "where the hosting service does not say whether another stands, the record stays")
     item = of(pr(98, "MERGED"))[2]
     got = _settle(tmp, item)["repos"][0]["branches"][0]
     check((got["deleted"], got["record"]) == (True, "removed"), "and what the other merged is settled")
+
+    # A reviewer amends the request before it merges: the commit that was pushed is no later work.
+    name = "feat/PRD-12-4-y"
+    _branch(tmp, repo, name)
+    pushed = _out(tmp, repo, "rev-parse", name)
+    there = os.path.join(tmp, "there")
+    _git(tmp, tmp, "clone", "-q", os.path.join(tmp, "remote", "acme", "api.git"), there)
+    _git(tmp, there, "checkout", "-q", name)
+    _write(os.path.join(there, name.replace("/", "-")), "amended\n")
+    _git(tmp, there, "commit", "-qa", "--amend", "-m", "amended")
+    merged = _out(tmp, there, "rev-parse", "HEAD")
+    _git(tmp, there, "push", "-q", "origin", "HEAD:refs/pull/98/head")
+    _git(tmp, there, "checkout", "-q", "main")
+    _git(tmp, there, "merge", "-q", "--squash", "-X", "theirs", merged)
+    _git(tmp, there, "commit", "-qm", "squash")
+    _git(tmp, there, "push", "-q", "origin", "main")
+
+    def amended(head, tip=None):
+        """What settle says of the branch, recorded at <head> and standing at <tip>, where the request merged at merged."""
+        _no_records()
+        op.write(_rec(repo_path=repo, branch=name, pr=98, head=head))
+        _git(tmp, repo, "branch", "-qf", name, tip or head)
+        _gh_says(tmp, _pr(98, name, headRefOid=merged))
+        b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
+        return b["deleted"], b["replaced"], b["ahead"], b["command"] == "git -C %s branch -D %s" % (repo, name)
+
+    check(amended(pushed) == (False, True, 0, True), "commits the merged request has others for: no later work, and the command")
+    _git(tmp, repo, "checkout", "-q", name)
+    _commit(tmp, repo, "more")
+    after = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "checkout", "-q", "main")
+    check(amended(pushed, after) == (False, False, 2, False), "with a commit since, that is what is told")
+    _git(tmp, repo, "checkout", "-q", "--detach", merged)
+    _commit(tmp, repo, "yet more")
+    after = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "checkout", "-q", "main")
+    check(amended(after) == (False, False, 1, False), "and one pushed on top of what merged is later work, whatever the record "
+          "says")
 
 
 def group_gitlab(tmp):
@@ -3418,7 +3502,7 @@ def group_gitlab(tmp):
     def world(name, how=None, gone=True, number=True, review=False, into="main", then=None, old=False):
         """(the item check gives a branch pushed with a merge request, its checkout, the plan) of a new repository, the
         request merged into <into> by <how>, its source branch deleted there where <gone>; the record names the request
-        where <number>; with <review>, a reviewer rewrote the work in the request first; <then> is what came after the
+        where <number>; with <review>, a reviewer added a commit to the request first, or amended it; <then> is what came after the
         merge: edit, a commit on the same lines, or revert; <old>, that it is over 14 days ago."""
         repo, bare = _on_gitlab(tmp, name)
         _git(tmp, repo, "branch", "develop")
@@ -3431,8 +3515,9 @@ def group_gitlab(tmp):
         _git(tmp, tmp, "clone", "-q", bare, there)
         _git(tmp, there, "checkout", "-q", FEAT)
         if review:
-            _commit(tmp, there, "a.txt", "two\n")
-            _git(tmp, there, "push", "-q", "origin", FEAT)
+            _write(os.path.join(there, "a.txt"), "two\n")
+            _git(tmp, there, "commit", "-qa", *(["--amend"] if review == "amend" else []), "-m", "review")
+            _git(tmp, there, "push", "-qf", "origin", FEAT)
         _git(tmp, there, "checkout", "-q", into)
         if how != "--ff-only":
             _commit(tmp, there, "news")
@@ -3511,9 +3596,12 @@ def group_gitlab(tmp):
           "commit by name, so the branch goes")
     item = world("found", "--squash", number=False)[0]
     check(said(item)[:4] == ("merged", "git", "gitlab", 1), "a record with no number finds the request by its commit")
-    item = world("review", "--squash", review=True)[0]
-    check(said(item)[:4] == ("merged", "git", "gitlab", 1),
-          "a request whose work was rewritten in review is read at its own last commit")
+    for review in ("more", "amend"):
+        item = world(review, "--squash", review=review)[0]
+        b = _settle(tmp, item)["repos"][0]["branches"][0]
+        check(said(item)[:4] + (item["later"], b["deleted"], b["replaced"], bool(b["command"])) == (
+            "merged", "git", "gitlab", 1, 0, False, True, True), "a request that was changed in review is read at its own last "
+              "commit, and what was pushed is no later work: " + review)
     repo = world("norecord", "--squash")[1]
     _no_records()
     got = _check(tmp, DOCS_PATH=repo)
@@ -3616,6 +3704,29 @@ plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}"
     _commit(tmp, specs, "more")
     _git(tmp, specs, "push", "-q", "origin", "main")
     check(cleanup() == ({PRD: 20}, "gitlab", None), "one whose branch still stands once it has merged stops no other")
+    # Another container's clean-up, squash-merged, its branch left standing: this clone never had its commit.
+    there = os.path.join(tmp, "specs-there")
+    _git(tmp, tmp, "clone", "-q", bare, there)
+    _git(tmp, there, "checkout", "-qb", CLEANUP + "2026-12-01")
+    _commit(tmp, there, "x")
+    _git(tmp, there, "push", "-q", "origin", "HEAD")
+    _git(tmp, there, "checkout", "-q", "main")
+    _git(tmp, there, "merge", "-q", "--squash", CLEANUP + "2026-12-01")
+    _git(tmp, there, "commit", "-qm", "squash")
+    _git(tmp, there, "push", "-q", "origin", "main")
+    _git(tmp, specs, "fetch", "-q", "origin", "main")
+    check(cleanup() == ({PRD: 20}, "gitlab", None), "nor one of another clone's, whose commit is fetched to see that")
+    # A server that takes no push options.
+    _git(tmp, bare, "config", "receive.advertisePushOptions", "false")
+    report, was = _json(tmp, "prune", "--plan", plan)["report"], len(os.listdir(os.path.join(bare, "requests")))
+    got = json.loads(_read(plan))["cleanup"]["opened"]
+    by_hand = "origin takes no push options, so open the merge request by hand: https://git.example.com/acme/specs/-/merge_requests/new?"
+    check(got["branch"] and got["branch"] in _out(tmp, bare, "branch", "--list", got["branch"]) and got["error"].startswith(by_hand)
+          and got["pr"] is None and any("not cleaned up: " + by_hand in line and "(%s was pushed)" % got["branch"] in line
+                                        for line in report)
+          and len(os.listdir(os.path.join(bare, "requests"))) == was, "the branch is pushed all the same, and the page that opens "
+          "its request is given: %r" % got)
+    _git(tmp, bare, "config", "receive.advertisePushOptions", "true")
     check(len(_lines(tmp, "gh.log")) == asked, "and gh was asked nothing of it")
 
 
@@ -3673,7 +3784,7 @@ def group_check_fallback(tmp):
     check(all(set(i) == set(_op().FIELDS) | {"path", "state", "evidence", "merged_head", "later",
                                              "merged_into", "default",
                                              "default_ref", "above", "offline", "host_answer", "merge_commit", "on_origin",
-                                             "folder", "unit_folder", "merged_at"}
+                                             "folder", "unit_folder", "merged_at", "loose", "dropped", "replaced"}
               and i["path"] is None
               for i in items.values()), "a fallback item has an item's shape and no path")
     check(sorted(found("--cwd", api, "--key", "PRD-12", **env)[0]) == ["design/PRD-12-x", "docs/PRD-12-page",
@@ -3815,7 +3926,7 @@ def group_settle(tmp):
                 "default_at": None, "finish": [], "submodules": False, "pulled": True, "pull_error": "", "notes": [],
                 "branches": [
                     {"branch": FEAT, "deleted": True, "kept": "", "ahead": 0, "command": None, "record": "removed",
-                     "session": False, "at": None}]},
+                     "session": False, "at": None, "replaced": False}]},
           "a repo's entry has its shape")
     check(len(_lines(tmp, "ssh.log")) == calls + 1, "a repository is pulled once, and nothing else is asked of it")
     s, b, on, tip, rec = settle(repo, head)
@@ -5276,7 +5387,7 @@ def _worded_item(state="merged", **kw):
                 path=home + "/r/97.json", state=state, evidence="host", host_answer="answered", merged_head=None, later=0,
                 merged_into="main" if state == "merged" else None, merge_commit=None, merged_at=None, on_origin=True,
                 default="main", default_ref="origin/main", above=False, offline=False, loose=False,
-                dropped=False, folder=PRD, unit_folder=UNIT)
+                dropped=False, replaced=False, folder=PRD, unit_folder=UNIT)
     item.update(kw)
     if not item["pr"] and "url" not in kw:
         item["url"] = None
@@ -5297,7 +5408,8 @@ def _worded_plan(*items, repo=None, branch=None, **kw):
                 "default_at": None, "finish": [], "submodules": False, "pulled": True, "pull_error": None, "notes": [],
                 "branches": [
                     dict({"branch": i["branch"], "deleted": i["state"] == "merged", "kept": None, "ahead": 0,
-                          "command": None, "record": "removed", "session": False, "at": None}, **(branch or {}))
+                          "command": None, "record": "removed", "session": False, "at": None, "replaced": False},
+                         **(branch or {}))
                     for i in items if i["repo_path"] == path]}, **(repo or {})))
     plan.update(kw)
     return plan
@@ -5334,6 +5446,11 @@ def group_report_items(tmp):
     one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks \u2014 to delete it: git -C ~/api "
         "switch main && " + delete, i(), "which leaves the branch first where the checkout stands on it", command="y",
         at=home + "/api", **kept)
+    one("#97  merged \u2014 kept feat/x: its pull request got other commits before it merged \u2014 to delete it: git -C ~/api "
+        "switch main && " + delete, i(), "commits that a reviewer replaced: no later work, and the command", command="y",
+        replaced=True, at=home + "/api", **kept)
+    one("!97  merged, as git shows it \u2014 kept feat/x: its pull request got other commits before it merged \u2014 to delete it: "
+        + delete, i(evidence="git", host_answer="gitlab"), "on a GitLab too", command="y", replaced=True, record="kept", **kept)
     one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks; it is checked out at ~/b", i(),
         "and is none where another worktree does", command="y", at=home + "/b", **kept)
     one("#97  merged \u2014 kept feat/x: it is checked out at ~/b", i(), "any other reason as settle gives it", deleted=False,
@@ -5349,11 +5466,17 @@ def group_report_items(tmp):
     one("#97  merged, as git shows it \u2014 kept feat/x: git shows it merged but would not delete it \u2014 to delete it: "
         + delete, i(evidence="git", host_answer="no-answer"), "a delete git refused", command="y", record="kept", **kept)
     one("#97  OPEN \u2014 " + URL % ("api", 97), i("open"), "open")
-    one("#97  closed without merging \u2014 %s (not named again). If its work is still wanted, reopen it or open a new one, "
-        "and once that has merged delete feat/x here yourself; if not, delete feat/x here and on origin" % (URL % ("api", 97)),
-        i("closed"), "closed")
-    one("feat/x  stands neither here nor on origin, and has no pull request: nothing is left to check (not named again)",
-        i("closed", pr=None), "given up")
+    shut = "#97  closed without merging \u2014 %s%%s. If its work is still wanted, reopen it or open a new one, and once that " \
+        "has merged delete feat/x here yourself; if not, delete feat/x here and on origin" % (URL % ("api", 97))
+    left = "feat/x  stands neither here nor on origin, and has no pull request: nothing is left to check"
+    one(shut % " (not named again)", i("closed"), "closed")
+    one(left + " (not named again)", i("closed", pr=None), "given up")
+    one(shut % "", i("closed"), "closed, its record left", record="kept")
+    for want, item in ((shut % "", i("closed")), (left, i("closed", pr=None))):
+        check(said(_worded_plan(item))[1] == "  " + want, "and before a clean-up, which is what removes it: " + want[:30])
+    # V13
+    one("#97  closed without merging, and whether another pull request replaced it could not be told \u2014 " + URL % ("api", 97),
+        i("none", host_answer="no-answer"), "closed, and the second question had no answer")
     one("#97  merged into develop, but its work is not on main yet \u2014 " + URL % ("api", 97),
         i("merged-elsewhere", merged_into="develop"), "merged into another branch")
     one("#97  merged into develop; whether its work is on main by now is not known, since origin did not answer \u2014 "
@@ -5528,6 +5651,10 @@ def group_report_rest(tmp):
           "goes no further than git")
     _same(blocks(_worded_plan(i("closed", **lab)))[-1], "Next: cannot be told for PRD-12-3: nothing shows that feat/x was "
           "merged", "nor where the branch is gone everywhere")
+    got = blocks(_worded_plan(i("none", host_answer="no-answer")))
+    check(got[-1] == "Next: look at #97, then run /workflows-core:after-merge PRD-12-3 again" and not any(
+        b.startswith(("The hosting", "To stop")) for b in got), "a second question with no answer: git was not asked in its "
+          "place, and a later run asks again")
     has(_worded_plan(i(), i("none", pr=None, branch="feat/y", **away), i(branch="feat/z", pr=98), **done),
         "To stop hearing of one, delete its record:\n  feat/y \u2014 ~/r/97.json", "the way out, for what no run may finish")
     stuck = {"stopped": True, "stayed": "x", "way": None, "finish": ["cd"]}
@@ -5581,6 +5708,10 @@ def group_report_rest(tmp):
           "each repository to its up-to-date default branch and deletes these branches here."
           and _ar().asked(found)[0]["stop"][-1] == "Next: run /workflows-core:after-merge again to clean these up \u2014 "
           "nothing was changed", "the branches found without a record: numbers, and each repository once")
+    lab_only = _worded_plan(i(kind="specs", pr=27, branch="design/a", evidence="git", host_answer="gitlab", repo_path=home
+                              + "/a\u202epi"), fallback=True, key=None)
+    check("\n  ~/a pi: !27 design/a\n" in _ar().asked(lab_only)[0]["text"], "a merge request by its own sign, and no character "
+          "that a terminal obeys")
     asked = held(i(command=None), fallback=True)
     asked["settled"] = None
     _same(_ar().asked(dict(asked, fallback=True))[0]["stop"], [
@@ -5670,8 +5801,9 @@ def group_report_next(tmp):
           "one a key above it waits for, after it")
     since = [i(), i("open", command="/dev-workflows:design", kind="specs", pr=98, at="2026-12-21T10:00:00Z")]
     p = plan(*since, pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])
-    check(ar.next_step(p) is None and "its next step has run since" in end(p)[0] and end(p)[-1] == above,
-          "a command that has run since is no step, and the open pointers say where the work stands")
+    check(ar.next_step(p) is None and "its next step has run since: /dev-workflows:design PRD-12-3" in end(p)[0]
+          and end(p)[-1] == above, "a command that has run since is no step, and the open pointers say where the work stands: "
+          "its line has the rest of it")
     check(ar.next_step(plan(i(), i("closed", command="/dev-workflows:design", kind="specs", at="2026-12-21T10:00:00Z"),
                             pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")])) is None, "a closed one has not")
     _same(end(plan(i(), pointers=[pointer(ahead="`/workflows-core:after-merge` once #97 has merged")]))[-1], above,
@@ -5774,7 +5906,10 @@ def group_report_next(tmp):
     _same(end(plan(i(), pointers=[pointer(ahead="/security-workflows:scan PRD-12-3")], said=("run", "not-run")))[-1], "Next: "
           + scan + home + "/api (Security Engineer)\nContext: handing to the Security Engineer \u2192 /clear", "a scan by its key "
           "refuses merged work")
-    _same(end(plan(i(), pointers=[pointer(ahead="/dev-workflows:conformance PRD-12-3")]))[-1], above, "one that has run since")
+    checked = "/dev-workflows:conformance PRD-12-3, then /dev-workflows:implement PRD-12-4 (Dev)"
+    got = end(plan(i(), pointers=[pointer(ahead=checked)]))
+    check(got[-1] == above and got[0].endswith("its next step has run since: " + checked), "one that has run since: the rest of "
+          "its step stands there")
     _same(end(plan(i(), pointers=[pointer()], **neither))[-1], "Next: %s \u2014 from the resume pointer of 2026-12-20\nContext: "
           "staying Dev \u2192 /compact; handing to the Security Engineer \u2192 /clear" % step, "each role gets its context line")
     _same(end(plan(i(), pointers=[pointer(ahead=free)], said=("run", "not-run")))[-1], left + "\nContext: handing to the "
@@ -5824,8 +5959,15 @@ def group_report_next(tmp):
         "the security scan, were not looked at."
     look = " Run /workflows-core:after-merge PRD-12-3 in that repository's checkout to look for its branches."
     _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of each"), "no code item, and what to do")
-    p["looked"]["repos"], p["items"][0]["state"] = {"PRD-12-3": ["api"]}, "open"
-    _same(end(p)[0], code.replace("api and web", "api"), "where a record still stands, that would not look: with nothing merged")
+    p["key"] = None
+    _same(end(p)[0], code + look.replace("that repository's checkout", "a checkout of each"), "by the unit's key where none "
+          "was typed, so that another unit's record is not in the way")
+    p["items"].append(i("open", kind="specs", key="PRD-12-4", pr=9))
+    check(look[:30] in end(p)[0], "nor one that is still open")
+    p["settled"]["repos"][0]["branches"][0]["record"] = "kept"
+    _same(end(p)[0], code, "where the unit's own record stays, that would not look")
+    p["looked"]["repos"], p["items"] = {"PRD-12-3": ["api"]}, [dict(p["items"][0], state="open")]
+    _same(end(p)[0], code.replace("api and web", "api"), "nor with nothing merged")
 
     # Several units, no key, and a key with nothing merged.
     other = dict(key="PRD-12-2", unit_folder=PRD + "/EPIC-PRD-12-2-e", pr=96, slug="acme/web", repo_path=home + "/web")
@@ -5840,6 +5982,9 @@ def group_report_next(tmp):
           "from the resume pointer of 2026-12-19", "another step gets one line")
     _same(end(_worded_plan(i(key=None, folder=None, command="/dev-workflows:upgrade"), repo={})), [
         "Next: nothing follows in the pipeline"], "code with no key")
+    for command in ("/workflows-core:frames", "/dev-workflows:vuln"):
+        _same(end(plan(i(kind="specs", command=command))), ["Next: nothing follows in the pipeline"], "nor after a command that "
+              "is no step of it: " + command)
     for kw in (dict(key=None, folder=None), {}):  # and no pointer
         _same(end(plan(i(kind="specs", command=None, **kw)))[-1], "Next: cannot be told: no record names the command this work "
               "came from", "no command recorded: %r" % kw)

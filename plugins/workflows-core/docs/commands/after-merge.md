@@ -62,7 +62,7 @@ It has one line for each repository, saying what was done with the checkout, and
 | `merged into <branch>, and its work is on <default>` | It merged into another branch, whose work the default branch has by now. The run cleans up. |
 | `merged, as git shows it` | The hosting service did not answer, or has no pull request for the branch, and git finds the work on the default branch. The run cleans up. |
 | `OPEN` | Not merged yet. The run leaves it, and gives you the link. |
-| `closed without merging` | Its branch stays, and the run does not name it again. The line says what to do if its work is still wanted. |
+| `closed without merging` | Its branch stays, and the run does not name it again. The line says what to do if its work is still wanted. Where the hosting service did not say whether another pull request replaced it, the line says so, and a later run asks again. |
 | `merged into <branch>, but its work is not on <default> yet` | The run leaves it until the work arrives there. |
 | `no pull request` | Nobody opened one, and git does not find the work. Open one, or delete the branch here and on origin. |
 | `no pull request, and no commit that <default> lacks` | Git cannot tell whether the work was merged or given up. Delete the branch here and on origin: no commit is lost. |
@@ -91,7 +91,7 @@ Where the checkout stands on another branch, or on a merged one that stays, it s
 
 Where one of these kept the run from cleaning up anywhere, and a later run can, the report is short: what is in the way, and `Next:` with what to do before you run the command again. The checks, the resume pointers and the next command come with that run.
 
-**A merged branch can stay.** You made more commits on it after the merge: the report counts them, says so where they are only session files, and asks you to push them and open a pull request. Or its later commits change nothing the default branch lacks, or git shows it merged but will not delete it: the report prints the command that deletes it. On GitLab, a later merge can touch the same lines, or a revert take them back: the run still calls the branch merged, but it keeps it, and you delete it once you have seen the merge request.
+**A merged branch can stay.** You made more commits on it after the merge: the report counts them, says so where they are only session files, and asks you to push them and open a pull request. Or its later commits change nothing the default branch lacks, or a reviewer changed the pull request and your branch still has the commits you pushed, or git shows it merged but will not delete it: the report prints the command that deletes it. On GitLab, a later merge can touch the same lines, or a revert take them back: the run still calls the branch merged, but it keeps it, and you delete it once you have seen the merge request.
 
 **One question can come first.** Where a unit's checks or resume pointers could not be looked at, the run asks whether to stop and keep everything, or to clean up anyway, which can remove the record and the branch by which a later run would find them. It recommends stopping where something you can put right is in the way: `$SPECS_PATH` is not usable, the unit's folder is not found on the default branch, or the look itself failed. It recommends going on where the record does not say which specs repository its key belongs to, since no later run can tell either. Stopping changes nothing.
 
