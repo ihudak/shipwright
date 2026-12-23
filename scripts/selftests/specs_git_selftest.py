@@ -31513,6 +31513,9 @@ exit 3
             up.git("config", "uploadpack.allowFilter", "true")
             many = os.path.join(base, "bring-many-" + flt[:4])
             subprocess.run(["git", "clone", "-q", "--filter=" + flt, "file://" + up.path, many], check=True)
+            for k, v in (("diff.external", mark + " diffext"), ("log.showSignature", "true"), ("gpg.program", gpg)):
+                Repo(many).git("config", k, v)
+            marked()
             for n in range(50 if flt == "blob:none" else 3):
                 up.write(fb, "- [ ] one\n- [ ] %d\n" % n)
                 up.write(pic, "%d\0" % n)
@@ -31526,6 +31529,7 @@ exit 3
             lacks = subprocess.run(["git", "-C", many, "rev-list", "--objects", "--missing=print", "origin/main", "--not", "HEAD"],
                                    stdout=subprocess.PIPE, env=dict(os.environ, GIT_NO_LAZY_FETCH="1")).stdout.count(b"\n?")
             check(calls == want and lacks == 0, "i_bring_many: %s, %d still missing (%r)" % (flt, lacks, calls))
+            check(marked() == [], "i_bring_programs: %s: it ran a program the configuration names" % flt)
         # the clone's configuration stays as it was, and an origin it does not take missing objects from is not asked
         up = new_repo(base, "bring-config-up")
         up.write(fb, "- [ ] one\n")
@@ -31555,7 +31559,7 @@ exit 3
         # a whole clone fetches as before, in one call; and what the cap leaves nothing of is not tried
         whole = os.path.join(base, "bring-whole")
         subprocess.run(["git", "clone", "-q", origin, whole], check=True)
-        real, calls = sb.git_bounded, []
+        real, calls, listed = sb.git_bounded, [], sb._missing
         try:
             sb.git_bounded = lambda *a, **kw: calls.append((a[2], kw)) or real(*a, **kw)
             sb.fetch(whole, 60, "origin", "main", refs=("HEAD", "origin/main"))
@@ -31565,18 +31569,17 @@ exit 3
             sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
             check([call[0] for call in calls] == ["fetch"], "i_bring_steps: a clone that lacks nothing is asked for more (%r)" % calls)
             del calls[:]
-            listed, sb._missing = sb._missing, lambda *a: (_ for _ in ()).throw(NotRun("a tree filter"))
+            sb._missing = lambda *a: (_ for _ in ()).throw(NotRun("a tree filter"))
             sb.git_bounded = lambda *a, **kw: calls.append((a[2], a[1])) or subprocess.CompletedProcess(a, 0 if a[2] == "fetch" else 124, b"", b"")
             done = sb.fetch(here, 60, "origin", "main", refs=("HEAD", "origin/main"))
             check([call[0] for call in calls] == ["fetch", "diff"] and calls[1][1] <= sb.TREE_CAP and done.returncode == 0,
                   "i_bring_cap: a step after the cap is reached, or the fetch reads as failed (%r)" % calls)
-            sb._missing = listed
             sb.git_bounded = lambda *a, **kw: calls.append(a[2]) or subprocess.CompletedProcess(a, 128, b"", b"")
             del calls[:]
             sb.fetch(here, 60, "origin", "gone", refs=("HEAD", "origin/main"))
             check(calls == ["fetch"], "i_bring_failed: a call after a fetch that failed (%r)" % calls)
         finally:
-            sb.git_bounded = real
+            sb.git_bounded, sb._missing = real, listed
 
         # --- what these scripts quote of git carries no credential: a stand-in prints one, since no read here fetches ---
         fake = os.path.join(base, "quote-bin")

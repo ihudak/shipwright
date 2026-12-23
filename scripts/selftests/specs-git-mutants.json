@@ -4005,7 +4005,7 @@
     "file": "plugins/workflows-core/scripts/session-branch.py",
     "old": "    return git_read.argv(read, *args, settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), _unstopped(read.env)",
     "new": "    return [\"git\", \"-C\", root, *args], _unstopped(read.env)",
-    "fails": "i_bring_land: the fetch ran a program"
+    "fails": "i_bring_programs: tree:0"
   },
   {
     "id": "bring_cap",
