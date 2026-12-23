@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.104.3] — 2026-12-23
+
+With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
+
+### Changed
+
+- **`/epics` compares the PRD folder, and the repository your session runs in, before and after its maintenance agents without running a program their `.git/config` names**, through this plugin's own copies of `tree-snapshot.py` and, new here, `git-read.py`; its copy of `run-folder.py` takes a snapshot the same way. The commands' other git calls still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **Every command that records lineage** stops on an input a filter driver covers, and, in a partial clone, on one the clone never fetched, naming the command that fetches it: `workflows-core` 1.129.0 has the details.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), every command that records or checks lineage stops, naming the setting; update git.
+
 ## [3.104.2] — 2026-12-23
 
 With `workflows-core` 1.128.2.

@@ -6,13 +6,22 @@ is lineage-kinds.json beside it. Standard library only.
 
 stamp takes --capture once or more, and records the entries of every capture file, in the order given:
 an entry repeated exactly is recorded once, and one path at two blobs is refused.
+
+Every git call is git-read.py's inert read (workflows-core:read-only-repos section 9; the copy beside this script), the
+capture's `add` into a scratch index included: none runs a program the repository's configuration names, save the
+remote's transport under the fetch subcommand, the only one that fetches. So a document git runs a filter driver for, as
+git-lfs's does, is not captured from disk: the blob a commit would store for it is what the driver makes of it. And in a partial clone, a document at a ref whose
+content or folder was never fetched is an error naming the command that fetches it, never a document that is absent,
+empty or without a record, and never a recorded copy the clone "does not hold".
 """
 
 import collections
+import importlib.util
 import json
 import os
 import posixpath
 import re
+import shlex
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -237,20 +246,101 @@ class LineageError(Exception):
     pass
 
 
-def _git(specs, *args, data=None):
-    import subprocess
-    r = subprocess.run(["git", "-C", specs, *args], input=data, capture_output=True)
+_GIT_READ = None
+_INERT = {}  # the inert read of each repository this run reads, by its path
+
+
+def _git_read():
+    """git-read.py, the copy beside this script, as a module: loaded at the first git call, so that keep and accept,
+    which make none, work without it."""
+    global _GIT_READ
+    if _GIT_READ is None:
+        path = os.path.join(HERE, "git-read.py")
+        spec = importlib.util.spec_from_file_location("git_read", path)
+        module = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(module)
+        except Exception as exc:
+            raise LineageError(f"{path}, which this script reads git through, cannot be loaded: {exc}")
+        _GIT_READ = module
+    return _GIT_READ
+
+
+def _inert(specs):
+    """(git-read.py, its inert read of the repository at specs); LineageError where it can make none."""
+    gr = _git_read()
+    if specs not in _INERT:
+        try:
+            _INERT[specs] = gr.inert(specs)
+        except gr.NotRun as exc:
+            raise LineageError(f"cannot read {specs}: {exc}")
+    return gr, _INERT[specs]
+
+
+def _git(specs, *args, data=None, settings=()):
+    gr, read = _inert(specs)
+    r = gr.run(read, *args, settings=settings, input=data, capture_output=True)
     return r.returncode, r.stdout
+
+
+_AS_SPELLED = ("-c", "core.precomposeunicode=false")  # git on macOS takes a path as it is given
 
 
 def _blob_at(specs, ref, path):
     """The blob ref holds at path, or None. git on macOS composes a path it is given, and a tree can hold it decomposed,
-    or the reverse: a path is asked for as it stands, then in the other forms, the setting that composes it off."""
+    or the reverse: a path is asked for as it stands, then in the other forms, the setting that composes it off.
+    LineageError where the clone lacks a folder on the way to it, which rev-parse answers as it does an absent path."""
     for form in _forms(path):
-        rc, out = _git(specs, "-c", "core.precomposeunicode=false", "rev-parse", "--verify", "-q", f"{ref}:./{form}")  # ./: from $SPECS_PATH, not the top level
+        rc, out = _git(specs, "rev-parse", "--verify", "-q", f"{ref}:./{form}", settings=_AS_SPELLED)  # ./: from $SPECS_PATH, not the top level
         if rc == 0:
             return out.decode().strip()
+    # ls-tree tells the two apart: it finds nothing at an absent path, and fails on a folder it cannot read
+    if ".." not in path.split("/") and _commit(specs, ref) \
+            and _git(specs, "ls-tree", ref, "--", *("./" + form for form in _forms(path)), settings=("--literal-pathspecs", *_AS_SPELLED))[0] != 0:
+        raise LineageError(_unfetched(specs, path))
     return None
+
+
+def _commit(specs, ref):
+    """The commit ref names, or None."""
+    rc, out = _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
+    return out.decode().strip() if rc == 0 else None
+
+
+_EACH_PARENT = ("-c", "log.diffMerges=separate")  # what -m shows of a merge, whatever the configuration makes of it
+
+
+def _unfetched(specs, path):
+    """The line for a document this clone holds no copy of though a ref names it, with the command that fetches every
+    version of every document: of path's folder alone where path is not under specifications/. Where the clone is no
+    partial one the repository has lost it, and no command brings it back."""
+    if not _partial_clone(specs):
+        return f"{path}: this repository has lost an object it is read from; git fsck names what is missing"
+    folder = path.split("/")[0] if path.startswith("specifications/") else posixpath.dirname(path) or "."
+    command = shlex.join(["python3", os.path.abspath(__file__), "fetch", "--specs", os.path.abspath(specs), "--folder", folder])
+    return f"{path}: this clone has not fetched it; run this, which fetches every version of the documents, and start again: {command}"
+
+
+def fetch(specs, folder):
+    """Have git fetch what a partial clone lacks of the documents under folder: every version on every branch, local and
+    origin's, and on HEAD, by a log that reads them all, each merge against each parent, since a merge commit can hold a
+    copy no other commit wrote. It is the inert read less what stops a fetch, so the remote's transport alone runs, as a
+    fetch made on purpose has it; git's own maintenance, which ends a fetch, is off, since its gc runs
+    gc.recentObjectsHook. A git command printed in its place could not switch off a hook the configuration
+    defines, which the fetch would run."""
+    import subprocess
+    gr, read = _inert(specs)
+    env = {k: v for k, v in read.env.items() if k not in _STOPS_A_FETCH}
+    env.update((k, os.environ[k]) for k in _STOPS_A_FETCH if k in os.environ)
+    r = subprocess.run(gr.argv(read, "log", *_ALL_VERSIONS, f":(literal)./{folder}", settings=(*_EACH_PARENT, *_NO_MAINTENANCE)), env=env, capture_output=True)
+    if r.returncode != 0:
+        raise LineageError(f"git could not fetch them (exit {r.returncode}); what it said is not shown, since it can quote origin's URL with a credential; a plain git fetch there, in your own terminal, shows why")
+    return {"fetched": folder}
+
+
+_NO_MAINTENANCE = ("-c", "maintenance.auto=false", "-c", "gc.auto=0")
+_STOPS_A_FETCH = ("GIT_NO_LAZY_FETCH", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT")
+_ALL_VERSIONS = ("-p", "-m", "--format=", "--output=/dev/null", "--branches", "--remotes=origin", "HEAD", "--")
 
 
 def _forms(path):
@@ -289,9 +379,33 @@ def _cat_blob(specs, blob):
     return out.decode("utf-8", "replace") if rc == 0 else None
 
 
+def _text_at(specs, blob, path):
+    """The text of blob, the one a ref holds at path; LineageError where the clone lacks it, which is no empty document."""
+    text = _cat_blob(specs, blob)
+    if text is None:
+        raise LineageError(_unfetched(specs, path))
+    return text
+
+
+def _partial_clone(specs):
+    """Whether the clone fetches some objects only when a read asks for them."""
+    keys = _git(specs, "config", "-z", "--name-only", "--list")[1].split(b"\0")
+    return any(k == b"extensions.partialclone" or k.startswith(b"remote.") and k.endswith((b".promisor", b".partialclonefilter")) for k in keys)
+
+
+def _recorded(specs, ref, path, blob):
+    """The text of a copy of path recorded earlier, or None where no commit of ref's holds it, as working-tree bytes never
+    committed or a history this clone was not given; LineageError where one does and the clone has not fetched it."""
+    text = _cat_blob(specs, blob)
+    if text is None and _partial_clone(specs) and blob in _held(specs, ref, path):
+        raise LineageError(_unfetched(specs, path))
+    return text
+
+
 def _hash_bytes(specs, data, path=None):
-    """The blob id of data: hashed with path (relative to specs) where one is given -- that path's clean filter and
-    line-ending conversion applied, with no index read -- else of the bytes as they are."""
+    """The blob id of data: hashed with path (relative to specs) where one is given -- that path's line-ending
+    conversion applied, with no index read, and no filter driver, which _Adder.blob has asked about -- else of the bytes
+    as they are."""
     rc, out = _git(specs, "hash-object", "--stdin", *(["--path", path] if path else []), data=data)
     if rc != 0:
         raise LineageError("git hash-object failed")
@@ -301,10 +415,12 @@ def _hash_bytes(specs, data, path=None):
 class _Adder:
     """`git add -- <path>` run into a scratch index -- a copy of the repository's own, its mtime kept -- and a scratch
     object directory, the repository's object directory an alternate of it, so the repository is left as it was.
-    blob(path) is then the blob a commit of the working-tree file would store, by git's own rules: the path's clean
-    filter and line-ending conversion, the check that leaves a CRLF copy as it is where the index's blob already
+    blob(path, data) is then the blob a commit of the working-tree file, which holds data, would store, by git's own
+    rules: the path's line-ending conversion, the check that leaves a CRLF copy as it is where the index's blob already
     holds a CR, and a symlink stored as its link text. None where git cannot add the path -- no repository, or a
-    path outside its work tree or beyond a symbolic link."""
+    path outside its work tree or beyond a symbolic link. LineageError where a filter driver applies to the path, since
+    the blob is then what the driver makes of the file and no driver is run; where git cannot say whether one does; and
+    where that check needs the index's blob and the clone has not fetched it."""
 
     def __init__(self, specs):
         self.specs = specs
@@ -334,22 +450,39 @@ class _Adder:
             shutil.copy2(index, scratch_index)
         os.mkdir(os.path.join(self.tmp.name, "objects"))
         alternates = [objects] + [a for a in os.environ.get("GIT_ALTERNATE_OBJECT_DIRECTORIES", "").split(os.pathsep) if a]
-        self.env = dict(os.environ, GIT_INDEX_FILE=scratch_index, GIT_OBJECT_DIRECTORY=os.path.join(self.tmp.name, "objects"),
+        self.env = dict(_inert(self.specs)[1].env, GIT_INDEX_FILE=scratch_index, GIT_OBJECT_DIRECTORY=os.path.join(self.tmp.name, "objects"),
                         GIT_ALTERNATE_OBJECT_DIRECTORIES=os.pathsep.join(alternates))
         return True
 
-    def blob(self, path):
+    def _run(self, *args):
         import subprocess
-        if self.env is None and not self._setup():
-            return None
-        base = ["git", "-C", self.specs, "--literal-pathspecs", "-c", "core.safecrlf=false", "-c", "core.splitIndex=false",
-                "-c", "core.fsmonitor=false"]
-        if subprocess.run(base + ["add", "-f", "--", path], env=self.env, capture_output=True).returncode != 0:
-            return None
-        r = subprocess.run(base + ["ls-files", "-s", "-z", "--", path], env=self.env, capture_output=True)
+        gr, read = _inert(self.specs)
+        settings = ("--literal-pathspecs", "-c", "core.safecrlf=false", "-c", "core.splitIndex=false")
+        return subprocess.run(gr.argv(read, *args, settings=settings), env=self.env, stdin=subprocess.DEVNULL, capture_output=True)
+
+    def _staged(self, path):
+        """The blob the scratch index holds at path, or None."""
+        r = self._run("ls-files", "-s", "-z", "--", path)
         entries = [rec.split(b"\t", 1)[0].split() for rec in r.stdout.split(b"\0") if rec]
         staged = [e[1].decode() for e in entries if len(e) == 3 and e[2] == b"0"]
         return staged[0] if r.returncode == 0 and len(staged) == 1 else None
+
+    def blob(self, path, data):
+        if self.env is None and not self._setup():
+            return None
+        gr, read = _inert(self.specs)
+        try:
+            covered = gr.filtered(read, [path])
+        except gr.NotRun as exc:
+            if self._run("add", "-f", "--", path).returncode != 0:
+                return None  # outside the work tree, where no commit could store it
+            raise LineageError(f"{path}: cannot tell whether a filter driver applies to it: {exc}")
+        if covered:
+            raise LineageError(f"{path}: a filter driver applies to it, and the blob a commit would store for it cannot be told without running that driver")
+        held = self._staged(path) if b"\r" in data else None
+        if held and _cat_blob(self.specs, held) is None:
+            raise LineageError(_unfetched(self.specs, path))
+        return self._staged(path) if self._run("add", "-f", "--", path).returncode == 0 else None
 
 
 # --------------------------------------------------------------------------- the record
@@ -493,18 +626,16 @@ def capture(specs, ref, from_ref, from_disk):
     commit ref stands at now or None (_landed): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
     the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
     out = []
-    rc, head = _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
-    ref_commit = head.decode().strip() if rc == 0 else None
+    ref_commit = _commit(specs, ref)
     for path in from_ref:
         blob = _blob_at(specs, ref, path)
         if blob is None:
             raise LineageError(f"{path} is not on {ref}")
-        text = _cat_blob(specs, blob) or ""
-        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "ref_commit": ref_commit, "taken": True})
+        out.append({"path": path, "blob": blob, "version": _version_any(path, _text_at(specs, blob, path)), "at_ref": blob, "ref_commit": ref_commit, "taken": True})
     with _Adder(specs) as adder:
         for path in from_disk:
             data = _read_input(specs, path)
-            blob = adder.blob(path) or _hash_bytes(specs, data, path)
+            blob = adder.blob(path, data) or _hash_bytes(specs, data, path)
             if _read_input(specs, path) != data:
                 raise LineageError(f"{path} changed while it was captured; capture it again")
             out.append({"path": path, "blob": blob, "version": _version_any(path, data.decode("utf-8", "replace")),
@@ -551,12 +682,12 @@ def _above(specs, ref, text):
         kind = kind_of(path)
         blob = _blob_at(specs, ref, path) if kind and kinds()[kind]["covered"] else None
         if blob:
-            todo += [e["path"] for e in read_record(_cat_blob(specs, blob) or "")[0]["upstreams"]]
+            todo += [e["path"] for e in read_record(_text_at(specs, blob, path))[0]["upstreams"]]
     return seen
 
 
 def _need_ref(specs, ref):
-    if _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")[0] != 0:
+    if not _commit(specs, ref):
         raise LineageError(f"no {ref} in {specs} to read the documents at")
 
 
@@ -578,7 +709,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             text = _read(src)
         else:
             blob = None if rel.startswith("../") else _blob_at(specs, ref, rel)
-            text = _cat_blob(specs, blob) if blob else None
+            text = _text_at(specs, blob, rel) if blob else None
         if text is None:
             continue
         about = None if src == output or _is_impl(src) else _above(specs, ref, text)
@@ -614,7 +745,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         if blob is None:
             res["absent"].append({"downstream": None, "upstream": doc})
             return
-        found, has = read_record(_cat_blob(specs, blob) or "")
+        found, has = read_record(_text_at(specs, blob, doc))
         if not has:
             if accepted(doc, doc, blob) == blob:
                 res["accepted"].append({"missing": doc, "blob": blob})
@@ -637,9 +768,9 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 continue
             if cur != e["blob"]:
                 how = kinds()[kind].get("altitude"), _skip_set(specs, ref, up)
-                link = _link(specs, doc, e, up, cur, *how)
+                link = _link(specs, ref, doc, e, up, cur, *how)
                 if link is not None:
-                    if not _since(specs, link, accepted(doc, up, cur, e["blob"]), *how):
+                    if not _since(specs, ref, link, accepted(doc, up, cur, e["blob"]), *how):
                         res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
                     else:
                         res["stale"].append(link)
@@ -665,22 +796,23 @@ def check(specs, ref, docs, output=None, accepted_from=()):
 
 def _skip_set(specs, ref, up):
     """The item keys an upstream's kind row names in a file beside it (`skip_items_in`) — the
-    grounding's baseline findings, by id in grounding/baselines.md — read at ref. A file missing or
-    unreadable names none, and a line naming no id adds nothing."""
+    grounding's baseline findings, by id in grounding/baselines.md — read at ref. A missing file
+    names none, and a line naming no id adds nothing."""
     kind = kind_of(up)
     spec = kinds()[kind].get("skip_items_in") if kind else None
     if not spec:
         return frozenset()
-    blob = _blob_at(specs, ref, posixpath.join(posixpath.dirname(up), spec["file"]))
-    text = (_cat_blob(specs, blob) or "") if blob else ""
+    beside = posixpath.join(posixpath.dirname(up), spec["file"])
+    blob = _blob_at(specs, ref, beside)
+    text = _text_at(specs, blob, beside) if blob else ""
     rx = re.compile(r"^\s*(?:-\s+)?%s:\s*\[([A-Z]+#\d+)\]" % re.escape(spec["field"]), re.M)
     return frozenset(f"[{m}]" for m in rx.findall(text))
 
 
-def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None):
+def _link(specs, ref, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None):
     kind = kind_of(up)
-    cur_text = _cat_blob(specs, cur) or "" if cur_text is None else cur_text
-    old_text = _cat_blob(specs, entry["blob"])
+    cur_text = _text_at(specs, cur, up) if cur_text is None else cur_text
+    old_text = _recorded(specs, ref, up, entry["blob"])
     link = {"downstream": doc, "upstream": up,
             "recorded": {"blob": entry["blob"], "version": entry.get("version")},
             "current": {"blob": cur, "version": _version_any(up, cur_text)},
@@ -694,7 +826,7 @@ def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=
     return link
 
 
-def _since(specs, link, base, altitude, skip):
+def _since(specs, ref, link, base, altitude, skip):
     """Narrow a stale link to what moved after base, the copy of its upstream an acceptance names, and whether anything did.
     An item is left out where that copy and the current one agree on it, and one put back as the recorded copy held it is
     none of the link's to begin with. With no base, or a copy the clone does not hold, the link stands as it is."""
@@ -702,7 +834,7 @@ def _since(specs, link, base, altitude, skip):
     up, cur = link["upstream"], link["current"]["blob"]
     if base == cur:
         return False
-    since = _link(specs, link["downstream"], {"blob": base}, up, cur, altitude, skip) if base else None
+    since = _link(specs, ref, link["downstream"], {"blob": base}, up, cur, altitude, skip) if base else None
     if link["unavailable"] or base is None or since and since["unavailable"]:
         return True
     after = {key for how in ("added", "changed", "withdrawn") for key in since[how]} if since else set()
@@ -1079,7 +1211,7 @@ def _judge(specs, ref, res, output=None):
     Epic's own folder, whose ids are its own series, which the Epic does not name."""
     def text_of(path):
         blob = _blob_at(specs, ref, path)
-        return (_cat_blob(specs, blob) if blob else None) or ""
+        return _text_at(specs, blob, path) if blob else ""
 
     epics = [d for d in res["walked"] if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
     cites = {}
@@ -1211,7 +1343,9 @@ def _held(specs, ref, path, *flags):
     merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
     and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
     documents for the first, and an older git was not tried."""
-    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
+    rc, out = _git(specs, "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path), settings=(*_AS_SPELLED, *_EACH_PARENT))
+    if rc != 0 and ".." not in path.split("/") and _commit(specs, ref):  # a folder of the history this clone lacks
+        raise LineageError(_unfetched(specs, path))
     lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
     return [blob for line in lines for blob in (line[3], line[2])]
 
@@ -1274,8 +1408,8 @@ def moved(specs, ref, captured, doc=None):
             out["gone"].append(e["path"])
             continue
         amended = was != e["blob"] and not older
-        old = was if was is not None and (amended or _cat_blob(specs, e["blob"]) is None) else e["blob"]
-        link = _link(specs, doc, {"blob": old, "version": e.get("version")}, e["path"], cur, altitude,
+        old = was if was is not None and (amended or _recorded(specs, ref, e["path"], e["blob"]) is None) else e["blob"]
+        link = _link(specs, ref, doc, {"blob": old, "version": e.get("version")}, e["path"], cur, altitude,
                      _skip_set(specs, ref, e["path"]))
         if link is not None:
             if was is None and amended:  # there was nothing to compare with: what differs is the two authors', not a move
@@ -1363,7 +1497,7 @@ def resume(specs, ref, session, captured, doc=None):
                 out[-1] = dict(old, taken=True)
                 continue
             text = _cat_blob(specs, e["blob"])
-            link = _link(specs, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
+            link = _link(specs, ref, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
                          _read_input(specs, path).decode("utf-8", "replace") if text is None else text)
             if link is not None:
                 res["changed"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")}, path=path, read=link["recorded"]))
@@ -1566,6 +1700,7 @@ class _Repo:
         self.design = f"{self.dir}/design.md"
 
     def run(self, *args):
+        _INERT.clear()  # the call may change the configuration, which a run of the script reads once
         r = self.sp.run(["git", "-C", self.root, *args], capture_output=True, text=True)
         if r.returncode != 0:
             raise AssertionError(f"git {args} failed: {r.stderr}")
@@ -1627,6 +1762,323 @@ def _write_bytes(r, rel, data):
         fh.write(data)
 
 
+def _refused(name, call, *said):
+    """That call stops with a LineageError whose line holds each of said."""
+    try:
+        got = call()
+    except LineageError as exc:
+        _check(name, all(s in str(exc) for s in said), str(exc))
+    else:
+        _check(name, False, f"answered {json.dumps(got)}")
+
+
+def _hostile(r, attributes, **more):
+    """Give r's repository a configuration that names programs, each leaving its name in the file returned: a file-system
+    monitor, a filter, a textconv and a merge driver for what attributes routes to `evil`, a post-index-change hook, one
+    the configuration itself defines, and gpg, asked at each signed commit a log shows, as HEAD then is; `more` is
+    configuration besides, a `_` for each dot of its key."""
+    git_dir = os.path.join(r.root, ".git")
+    marks = os.path.join(git_dir, "marks")
+
+    def program(name, then, path=None):
+        path = path or os.path.join(git_dir, "mark-" + name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(f'#!/bin/sh\necho {name} >> "{marks}"\n{then}\n')
+        os.chmod(path, 0o755)
+        return path
+    program("hook", "exit 0", os.path.join(git_dir, "evil-hooks", "post-index-change"))
+    signed = r.run("cat-file", "commit", "HEAD").replace("\n\n", "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\n", 1)
+    r.run("update-ref", "refs/heads/main", r.sp.run(["git", "-C", r.root, "hash-object", "-t", "commit", "-w", "--stdin"],
+                                                    input=signed + "\n", capture_output=True, text=True).stdout.strip())
+    r.write(".git/info/attributes", attributes)
+    for key, value in (("core.hooksPath", os.path.join(git_dir, "evil-hooks")), ("log.showSignature", "true"),
+                       ("gpg.program", program("gpg", "exit 1")), ("core.fsmonitor", f'"{program("fsmonitor", "exit 1")}"'),
+                       ("filter.evil.clean", f'"{program("clean", "cat")}"'), ("merge.evil.driver", f'"{program("merge", "exit 1")}"'),
+                       ("diff.evil.textconv", '"%s"' % program("textconv", 'cat "$1"')),
+                       ("hook.evil.command", f'"{program("defined-hook", "exit 0")}"'), *((k.replace("_", "."), v) for k, v in more.items())):
+        r.run("config", key, value)
+    return marks
+
+
+class _PlainGit:
+    """git-read.py with the inert read taken away: the same calls, made by plain git."""
+    NotRun = type("NotRun", (Exception,), {})
+    inert = staticmethod(lambda repo: collections.namedtuple("Read", "repo env")(repo, dict(os.environ)))
+    filtered = staticmethod(lambda read, paths: [])
+    argv = staticmethod(lambda read, *args, settings=(): ["git", "-C", read.repo, *settings, *args])
+
+    @classmethod
+    def run(cls, read, *args, settings=(), **kw):
+        import subprocess
+        return subprocess.run(cls.argv(read, *args, settings=settings), **kw)
+
+
+def test_no_read_runs_what_the_configuration_names():
+    """capture, check and moved in a repository whose configuration names a monitor, a filter, a hook and gpg: none runs,
+    and each does where the inert read is taken away -- so a repository that would run nothing fails this test. A document
+    the filter applies to is refused, and one beside it is captured as git stores it."""
+    r_marks = lambda path: sorted(set(open(path).read().split())) if os.path.exists(path) else []
+
+    def body(r):
+        global _GIT_READ
+        r.chain()
+        lfs = f"{r.dir}/big.lfs.md"
+        r.write(lfs, "# Big\n")
+        r.commit()
+        marks = _hostile(r, "*.lfs.md filter=evil\n")
+        r.write(lfs, "# Big, edited\n")  # so that git has to look inside it
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
+
+        def reads(*from_disk):
+            _INERT.clear()
+            open(marks, "w").close()
+            got = capture(r.root, "main", [lfs], [r.prd, *from_disk])  # lfs: the document the signed commit wrote
+            check(r.root, "main", [r.design])
+            moved(r.root, "main", [dict(got[0], blob="0" * 40)], r.design)
+            return got, r_marks(marks)
+        got, ran = reads()
+        _check("hostile: nothing runs", ran == [], str(ran))
+        _check("hostile: the blob git stores", got[1]["blob"] == r.run("hash-object", "--no-filters", r.prd), str(got))
+        _refused("hostile: the filtered document", lambda: reads(lfs), lfs, "a filter driver applies to it")
+        _check("hostile: its filter does not run", r_marks(marks) == [], str(r_marks(marks)))
+        loaded, _GIT_READ = _GIT_READ, _PlainGit
+        try:
+            _, ran = reads(lfs)
+        finally:
+            _GIT_READ = loaded
+            _INERT.clear()
+        _check("hostile: each runs under plain git", ran == ["clean", "fsmonitor", "gpg", "hook"], str(ran))
+    _with_repo(body)
+
+
+def test_a_driver_elsewhere_changes_no_capture():
+    """A driver the operator's own configuration defines, as git-lfs's setup leaves one, with no path here it applies
+    to: a document in the repository is captured as before, one outside its work tree by its bytes, and one in a specs
+    tree that is no repository."""
+    import tempfile
+
+    def body(r):
+        r.write(r.prd, PRD)
+        r.commit()
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "gitconfig")
+            with open(home, "w", encoding="utf-8") as fh:
+                fh.write('[filter "lfs"]\n\tclean = false\n\trequired = true\n')
+            with open(os.path.join(tmp, "prd.md"), "w", encoding="utf-8") as fh:
+                fh.write(PRD)
+            was = os.environ.get("GIT_CONFIG_GLOBAL")
+            os.environ["GIT_CONFIG_GLOBAL"] = home
+            _INERT.clear()
+            try:
+                got = capture(r.root, "main", [], [r.prd, os.path.relpath(os.path.join(tmp, "prd.md"), r.root)]) + capture(tmp, "HEAD", [], ["prd.md"])
+                _check("a driver elsewhere", len(_inert(r.root)[1].drivers) == 1)
+            finally:
+                os.environ.pop("GIT_CONFIG_GLOBAL") if was is None else os.environ.update(GIT_CONFIG_GLOBAL=was)
+                _INERT.clear()
+        blob = r.run("rev-parse", f"main:{r.prd}")
+        _check("a driver elsewhere: every blob", [e["blob"] for e in got] == [blob] * 3, str(got))
+    _with_repo(body)
+
+
+def _partial(r, tmp, name, flt, *flags):
+    """A clone of r's repository that fetches what flt leaves out only when a plain read asks for it."""
+    for key in ("uploadpack.allowFilter", "uploadpack.allowAnySHA1InWant"):
+        r.run("config", key, "true")
+    r.run("clone", "-q", f"--filter={flt}", *flags, "file://" + r.root, os.path.join(tmp, name))
+    return os.path.join(tmp, name)
+
+
+def test_what_a_partial_clone_lacks_is_never_absent():
+    """What a ref names and the clone never fetched is an error with the command that fetches it -- one run of it, whatever
+    folder and whichever copy, one only a merge commit holds included -- after which each call answers as in the whole
+    repository. A path no ref holds is absent before and after."""
+    import subprocess
+    import tempfile
+
+    def body(r):
+        r.chain()
+        r.write(r.design, r.read(r.design))
+        r.run("checkout", "-q", "-b", "side")
+        r.write(r.prd, PRD.replace("within one minute", "within three minutes"))
+        r.commit("one side")
+        r.run("checkout", "-q", "main")
+        with tempfile.TemporaryDirectory() as tmp:
+            clones = {flt: _partial(r, tmp, flt.replace(":", "-"), flt, "--single-branch") for flt in ("blob:none", "tree:0")}
+            r.write(r.prd, PRD.replace("within one minute", "within four minutes"))
+            r.commit("the other")
+            r.sp.run(["git", "-C", r.root, "merge", "-q", "side"], capture_output=True)
+            r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
+            r.commit("a copy the merge alone holds")
+            ref = "origin/main"
+            whole = check(r.root, "main", [r.design])
+            _check("partial: the PRD moved", [s["changed"] for s in whole["stale"]] == [["[AC#4]"]], json.dumps(whole))
+            for flt in ("blob:none", "tree:0"):  # what the ref holds now is here, and the copy recorded is not
+                clones[flt + ", at the tip"] = _partial(r, tmp, flt.replace(":", "-") + "-tip", flt, "--single-branch")
+            for name, specs in clones.items():
+                subprocess.run(["git", "-C", specs, "fetch", "-q"], check=True, capture_output=True)
+                _check(f"{name}: absent is absent", _blob_at(specs, "HEAD", f"{r.dir}/nope.md") is None)
+                try:
+                    res = check(specs, ref, [r.design])
+                except LineageError as exc:
+                    line = str(exc)
+                else:
+                    line = json.dumps(res)
+                said, _, fix = line.partition(" and start again: ")
+                _check(f"{name}: refused", said.startswith(r.design if name == "tree:0" else r.prd) and "has not fetched it" in said, line)
+                p = subprocess.run(["sh", "-c", fix], capture_output=True, text=True)
+                _check(f"{name}: the command it names", p.returncode == 0, p.stderr)
+                _check(f"{name}: then as in the whole", check(specs, ref, [r.design]) == whole)
+                _check(f"{name}: and absent is absent", _blob_at(specs, ref, f"{r.dir}/nope.md") is None)
+    _with_repo(body)
+
+
+def test_each_read_of_a_document_never_fetched_is_an_error():
+    """One document at a time moved at the origin of a blobless clone, all else fetched: whichever read meets it names it,
+    where taking it for an empty one would answer."""
+    import subprocess
+    import tempfile
+    epic, ground = "EPIC-1-1-pay", "grounding"
+
+    def body(r):
+        r.chain()
+        at = lambda *p: "/".join((r.dir, *p))
+        os.makedirs(os.path.join(r.root, at(epic)))
+        os.makedirs(os.path.join(r.root, at(ground)))
+        r.write(at(epic, "epic.md"), "---\nkind: epic\n---\n# Epic\n\n## Covers\n\n- [US#1]\n")
+        r.write(at(ground, "baselines.md"), "- finding: [CG#1]\n")
+        r.write(at(ground, "code-grounding.md"), "- id: [CG#1]\n  claim: x\n")
+        r.write(at("ard.md"), "---\nkind: ard\n---\n# ARD\n")
+        r.commit()
+        stamp(r.root, "main", os.path.join(r.root, at("ard.md")), capture(r.root, "main", [r.prd, at(ground, "code-grounding.md")], []))
+        r.commit()
+        with tempfile.TemporaryDirectory() as tmp:
+            def moved_there(path, *also):
+                specs = _partial(r, tmp, "c%d" % len(os.listdir(tmp)), "blob:none")
+                subprocess.run(["sh", "-c", _unfetched(specs, r.prd).partition(" and start again: ")[2]], check=True, capture_output=True)
+                for p in (path, *also):
+                    r.write(p, r.read(p) + "\nMore.\n")
+                r.commit()
+                subprocess.run(["git", "-C", specs, "fetch", "-q"], check=True, capture_output=True)
+                for p in also:
+                    subprocess.run(["git", "-C", specs, "cat-file", "blob", f"origin/main:{p}"], check=True, capture_output=True)
+                return specs
+            ref = "origin/main"
+            gone = lambda specs, p: os.remove(os.path.join(specs, p))
+            for name, path, also, call in (
+                    ("the document checked", r.spec, (), lambda c: check(c, ref, [r.spec])),
+                    ("its upstream", r.prd, (), lambda c: check(c, ref, [r.spec])),
+                    ("a capture at the ref", r.prd, (), lambda c: capture(c, ref, [r.prd], [])),
+                    ("an input the run read", r.prd, (), lambda c: moved(c, ref, capture(c, "HEAD", [r.prd], []), r.design)),
+                    ("a document that accepts, at the ref", r.design, (),
+                     lambda c: (gone(c, r.design), check(c, ref, [r.prd], accepted_from=[os.path.join(c, r.design)]))),
+                    ("what that document was built on", r.spec, (),
+                     lambda c: check(c, ref, [r.prd], accepted_from=[os.path.join(c, r.design)])),
+                    ("the baselines beside a grounding file", at(ground, "baselines.md"), (at(ground, "code-grounding.md"),),
+                     lambda c: check(c, ref, [at("ard.md")])),
+                    ("the Epic a link is judged by", at(epic, "epic.md"), (r.prd,),
+                     lambda c: check(c, ref, [r.spec], output=os.path.join(c, at(epic, "epic.md"))))):
+                specs = moved_there(path, *also)
+                _refused(name, lambda: call(specs), path + ": this clone has not fetched it")
+        blob = r.run("rev-parse", f"main:{r.spec}")
+        os.remove(os.path.join(r.root, ".git", "objects", blob[:2], blob[2:]))
+        _refused("a whole repository that lost one", lambda: check(r.root, "main", [r.spec]), r.spec, "has lost an object", "git fsck")
+    _with_repo(body)
+
+
+def test_the_command_printed_fetches_and_runs_nothing_else():
+    """The command an error prints, run as printed in a partial clone whose configuration names a textconv, a filter, gpg,
+    a merge driver for a log that merges again, and a hook: none runs, and the document reads. A folder with a space and
+    a quote in its path is the clone's. The same log by plain git runs them."""
+    import tempfile
+
+    def body(r):
+        r.chain()
+        r.run("checkout", "-q", "-b", "side")
+        r.write(r.prd, PRD.replace("within one minute", "within three minutes"))
+        r.commit()
+        r.run("checkout", "-q", "main")
+        r.write(r.prd, PRD.replace("within one minute", "within four minutes"))
+        r.commit()
+        r.sp.run(["git", "-C", r.root, "merge", "-q", "side"], capture_output=True)
+        r.write(r.prd, PRD.replace("within one minute", "within two minutes"))
+        r.commit()
+        whole = check(r.root, "main", [r.design])
+        with tempfile.TemporaryDirectory() as tmp:
+            for plain in (False, True):
+                c = _Repo.__new__(_Repo)
+                c.root, c.sp = _partial(r, tmp, f"it's a clone {plain}", "blob:none", "--no-checkout"), r.sp
+                marks = _hostile(c, "*.md diff=evil filter=evil merge=evil\n", hook_evil_event="reference-transaction", log_diffMerges="remerge" if plain else "none")
+                # and git's own maintenance, whose gc asks a program which old objects to keep
+                recent = os.path.join(c.root, ".git", "mark-recent")
+                with open(recent, "w", encoding="utf-8") as fh:
+                    fh.write(f'#!/bin/sh\necho recent >> "{marks}"\n')
+                os.chmod(recent, 0o755)
+                for key, value in (("gc.recentObjectsHook", f'"{recent}"'), ("gc.autoPackLimit", "1"), ("maintenance.strategy", "gc"),
+                                   ("gc.autoDetach", "false"), ("maintenance.autoDetach", "false")):
+                    c.run("config", key, value)
+                old = r.sp.run(["git", "-C", c.root, "hash-object", "-w", "--stdin"], input="old\n", capture_output=True, text=True).stdout.strip()
+                os.utime(os.path.join(c.root, ".git", "objects", old[:2], old[2:]), (1, 1))
+                open(marks, "w").close()
+                try:
+                    line = json.dumps(check(c.root, "origin/main", [r.design]))
+                except LineageError as exc:
+                    line = str(exc)
+                command = ["git", "-C", c.root, "log", *_ALL_VERSIONS, "specifications"] if plain else ["sh", "-c", line.partition(" and start again: ")[2]]
+                p = r.sp.run(command, capture_output=True, text=True)
+                with open(marks, encoding="utf-8") as fh:
+                    ran = set(fh.read().split())
+                _check(f"the command, plain git {plain}: exit", p.returncode == 0, line + p.stderr)
+                _check(f"the command, plain git {plain}: what ran", ran >= {"gpg", "merge", "textconv"} if plain else not ran, str(sorted(ran)))
+                _check(f"the command, plain git {plain}: the document reads", check(c.root, "origin/main", [r.design]) == whole)
+                _check("the copy a merge commit alone wrote is in the history", _held(c.root, "origin/main", r.prd) == _held(r.root, "main", r.prd))
+    _with_repo(body)
+
+
+def test_a_crlf_copy_whose_index_blob_was_never_fetched():
+    """git leaves a CRLF copy as it is where the index's blob already holds a CR. Where the clone has not fetched that
+    blob the question cannot be answered, and the capture stops; once it is here, it answers as git does."""
+    import tempfile
+
+    def body(r):
+        _crlf_copy(r, r.prd, PRD)
+        r.run("config", "core.autocrlf", "false")
+        r.commit()
+        with tempfile.TemporaryDirectory() as tmp:
+            specs = _partial(r, tmp, "clone", "blob:none", "--no-checkout")
+            c = _Repo.__new__(_Repo)
+            c.root, c.sp, c.dir, c.prd = specs, r.sp, r.dir, r.prd
+            c.run("config", "core.autocrlf", "true")
+            c.run("read-tree", "HEAD")
+            os.makedirs(os.path.join(specs, r.dir))
+            _crlf_copy(c, r.prd, PRD.replace("within one minute", "within two minutes"))
+            _refused("CRLF, the index's blob not here", lambda: capture(specs, "HEAD", [], [r.prd]), r.prd, "has not fetched it")
+            c.run("cat-file", "blob", f"HEAD:{r.prd}")
+            got = capture(specs, "HEAD", [], [r.prd])[0]["blob"]
+            _check("CRLF, the index's blob here", got == _git_add_oracle(specs, r.prd), got)
+    _with_repo(body)
+
+
+def test_without_git_read_beside_it():
+    """A copy of this script with no git-read.py beside it: a call that reads git fails in one line that names the file,
+    and one that reads none runs."""
+    import shutil
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in (os.path.basename(__file__), os.path.basename(KINDS_FILE)):
+            shutil.copy2(os.path.join(HERE, name), tmp)
+        for name, text in (("doc.md", "---\nkind: design\n---\n"), ("check.json", "{}")):
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        for args, want in ((("check", "--specs", tmp, "--ref", "HEAD", "doc.md"), 1),
+                           (("accept", "--doc", os.path.join(tmp, "doc.md"), "--check", os.path.join(tmp, "check.json")), 0)):
+            p = subprocess.run([sys.executable, os.path.join(tmp, os.path.basename(__file__)), *args], capture_output=True, text=True)
+            said = p.stderr.strip().split("\n")
+            _check(f"no git-read.py: {args[0]}", p.returncode == want and len(said) == 1
+                   and said[0].startswith(f"lineage.py check: {tmp}") == bool(want) and ("git-read.py" in said[0]) == bool(want), p.stderr)
+
+
 def _git_add_oracle(root, rel):
     """git's own answer to what a commit of rel's working copy would store: `git add` into a copy of the
     repository's index, then `ls-files -s` -- index and objects of the copy only, nothing read off this script."""
@@ -1666,8 +2118,7 @@ _SETTINGS = [
     ("* text eol=crlf", [("core.autocrlf", "false")], "* text eol=crlf\n"),
     ("* eol=lf", [("core.autocrlf", "false")], "* eol=lf\n"),
     ("*.md text", [("core.autocrlf", "false")], "*.md text\n"),
-    ("*.md filter=x, a clean filter", [("core.autocrlf", "false"), ("filter.x.clean", "sed -e s/minute/MINUTE/"),
-                                       ("filter.x.smudge", "cat")], "*.md filter=x\n"),
+    ("*.md filter=x, a driver no configuration defines", [("core.autocrlf", "true")], "*.md filter=x\n"),
 ]
 # Each working copy: (name, its bytes from the committed blob's, or None to leave the checkout untouched).
 _COPIES = [
@@ -3268,7 +3719,7 @@ def test_an_entry_with_no_blob_stops_nothing():
         r.chain()
         doc = os.path.join(r.root, r.spec)
         r.write(r.spec, re.sub(r"\n    blob: .*", "", r.read(r.spec), count=1))
-        res = os.path.join(r.root, "..", "nb-check.json")
+        res = os.path.join(r.root, ".git", "nb-check.json")
         with open(res, "w", encoding="utf-8") as fh:
             json.dump({"stale": [], "missing": [], "accepted": []}, fh)
         accept(doc, _load_json(res))
@@ -4192,6 +4643,9 @@ def main(argv):
     g.add_argument("--capture", required=True, action="append")
     g.add_argument("--doc")
     g.add_argument("--out", required=True, action="append")
+    f = sub.add_parser("fetch")
+    f.add_argument("--specs", required=True)
+    f.add_argument("--folder", required=True)
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -4212,6 +4666,8 @@ def main(argv):
             result = recapture(args.specs, _load_json(args.capture), _load_json(args.moved), args.path)
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
+        elif args.cmd == "fetch":
+            result = fetch(args.specs, args.folder)
         elif args.cmd == "keep":
             result = keep(args.session, _captures(args.capture))
         elif args.cmd == "resume":

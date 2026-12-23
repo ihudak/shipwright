@@ -5,6 +5,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.129.0] — 2026-12-23
+
+GIT-READ-CONFIG batch B2a (`docs/superpowers/plans/2026-12-23-git-read-config-b2a.md`), with `dev-workflows` 4.75.2, `docs-workflows` 1.56.10, `product-workflows` 3.104.3 and `security-workflows` 0.13.24; no release breaks beside an older one of the others. `tree-snapshot.py`, `run-folder.py` and `lineage.py` read git through the inert read 1.127.0 shipped, so a repository whose `.git/config` you did not write runs none of its programs through them. **In an ordinary clone you see no difference.** If you use git-lfs, submodules or a partial clone, read on.
+
+### Added
+
+- **`lineage.py fetch`**: in a partial clone, has git fetch every version of the specs documents the clone lacks, and runs no program the configuration names but the remote's own transport. The error below prints the whole command.
+- **`changes()` in `git-read.py`**, for scripts: a status that lists what a plain `git status` lists, submodules included, without running anything. `read-only-repos` §9 names it.
+
+### Changed
+
+- **A specs document that a filter driver covers, as git-lfs's or an encrypting one, can no longer be captured from the working tree**, and the command that captures it stops, naming the document. The blob a commit would store is what that program makes of the file, and no program is run. Nothing changes where the driver is only set up, as `git lfs install` leaves it, and covers none of the documents.
+- **In a partial clone, the lineage check stops where it needs a document the clone never fetched**, and prints the command that fetches them all. Run it and start the command again, and once more whenever a later change on origin brings the line back. It makes one request for each commit that changed a document, so a long history takes minutes; cut short, it goes on where it stopped. Until now git fetched each document unasked.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where something wrote it again. The two scripts say so beside it, in a `note`.
+- **A writer's snapshot in a run folder no longer refreshes the repository's index.**
+
+### Fixed
+
+- **A submodule with edits inside it was reported as created** by `tree-snapshot.py`, so a command could offer it for deletion. It is reported as changed.
+- **An operator's own `log.diffMerges` setting no longer changes which earlier copies of a document the lineage check knows.**
+
+### Known limits
+
+- **A git before 2.31 cannot make these reads where your configuration defines a filter or merge driver**, as `git lfs install` does: the scripts then say so, and most commands stop. Update git.
+- **In a partial clone, a working-tree comparison stops where a folder in your checkout has a `.gitignore` the clone never fetched**, as one that a command made outside the sparse paths can have; the line names the file and what to do.
+- **A further edit inside a submodule that had one already does not show**, as before.
+
 ## [1.128.2] — 2026-12-23
 
 With `dev-workflows` 4.75.1 and `product-workflows` 3.104.2.

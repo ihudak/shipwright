@@ -161,9 +161,9 @@ Each path is quoted as §0 quotes one, and `.` as `<repo>` is the working folder
 
 **Where an inert read answers otherwise than a plain one**, the script's docstring lists each case. A caller acts on these:
 
-- **A submodule's uncommitted edits do not show** in `status`, `diff`, `diff-files` or `diff-index`, so a clean-tree test passes over them. A submodule at another commit shows, even where the configuration ignores it.
+- **A submodule's uncommitted edits do not show** in `status`, `diff`, `diff-files` or `diff-index`, so a clean-tree test passes over them. A submodule at another commit shows, even where the configuration ignores it. A script asks the module's `changes()`, a status that lists what a plain one lists, such a submodule included.
 - **In a partial clone, a failed test of existence does not show that something is absent.** An object the clone never fetched stays unfetched: a read of its content fails, and `cat-file -e`, `cat-file --batch-check`, `rev-parse --verify <rev>:<path>` or git's own error can answer as for one that does not exist.
-- **An unchanged file under a filter driver can read as changed**, since the read goes without the driver, the operator's own git-lfs included. The command refuses a `hash-object` of its path; the module checks no argument and can return an id git would not record, so a script asks `filtered()` first and reports each path it returns as unreadable.
+- **An unchanged file under a filter driver can read as changed**, since the read goes without the driver, the operator's own git-lfs included. `changes()` lists such a file only where something wrote it since git last looked at it, and says that it is in doubt; its caller says so beside the path. The command refuses a `hash-object` of its path; the module checks no argument and can return an id git would not record, so a script that wants the id git would store asks `filtered()` first and reports each path it returns as unreadable.
 - **`status` leaves the index as it is, but `diff` can write a refreshed one**, as a plain `diff` can, though no hook runs. A caller that must not write uses `diff-files` or `diff-index`, which can list a file that was touched and not changed.
 - **`rev-parse --git-path hooks` names `/dev/null`**, never the hooks directory. A plain `git rev-parse --git-path hooks` names it, and runs no program.
 

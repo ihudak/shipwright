@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [4.75.2] — 2026-12-23
+
+With `workflows-core` 1.129.0. No release breaks beside an older one of the other.
+
+### Changed
+
+- **The snapshots `/implement`, `/fix`, `/upgrade`, `/vuln`, `/conformance` and `/ready` take of your working tree run no program the repository's `.git/config` names.** This plugin's own copies of `tree-snapshot.py` and `run-folder.py` take them, through `git-read.py`, new here. The commands' other git calls, a plain `git status` among them, still run what the configuration names, so a repository you do not trust is no safer to work in yet. In an ordinary clone nothing looks different.
+- **A file git-lfs covers can be listed as changed though it holds what it held**, where something wrote it again: the commands say so beside it.
+- **`/design`, `/implement` and `/conformance` stop in a partial clone where the lineage check needs a document the clone never fetched**, naming the command that fetches it, and `/design` stops on an input a filter driver covers: `workflows-core` 1.129.0 has the details. `/ready` reports the check as not made.
+- **With a git before 2.31, where your configuration defines a filter or merge driver** (`git lfs install` does), these reads cannot be made. `/design`, `/conformance`, `/implement`, `/fix`, `/upgrade` and `/vuln` then stop, naming the setting; update git.
+
+### Fixed
+
+- **`/implement` no longer offers to delete a submodule that a check changed inside**, which it took for a file the check had created.
+
 ## [4.75.1] — 2026-12-23
 
 With `workflows-core` 1.128.2.
