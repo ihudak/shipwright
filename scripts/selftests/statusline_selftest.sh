@@ -552,6 +552,61 @@ GIT_CONFIG_COUNT=08 GIT_CONFIG_KEY_0=core.a0 GIT_CONFIG_VALUE_0=1 GIT_CONFIG_KEY
   GIT_CONFIG_KEY_6=core.a6 GIT_CONFIG_VALUE_6=1 GIT_CONFIG_KEY_7=core.a7 GIT_CONFIG_VALUE_7=1 \
   render_raw "$GITIN" </dev/null
 check "git: a caller's count of 08 is kept and read as decimal"            '[ -z "$ERR" ] && ! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# GIT_CONFIG in the caller's environment moves `git config` alone to another file, so the drivers
+# would be listed out of one configuration and the diff made under another.
+rm -f "$work"/ran-*; touch "$grepo/f.txt"
+GIT_CONFIG=/dev/null render_raw "$GITIN" </dev/null
+check "git: with GIT_CONFIG set, the filter driver still runs nothing"      '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# git matches the pattern of `config --get-regexp` in the caller's locale, and under a UTF-8 one a
+# byte that is not UTF-8 matches no `.`, so a driver whose name holds one goes unlisted there. The
+# byte is in the config and the attributes, in no file name. The plain diff shows the driver runs.
+brepo="$work/byte"
+gt init -q -b main "$brepo" && printf 'a\n' > "$brepo/f.txt" && gt -C "$brepo" add f.txt && gt -C "$brepo" commit -q -m i
+printf 'b\n' >> "$brepo/f.txt"; mkdir -p "$brepo/.git/info"
+printf '[filter "ev\377il"]\n\tclean = %s\n' "$work/filter.sh" >> "$brepo/.git/config"
+printf '*.txt filter=ev\377il\n' > "$brepo/.git/info/attributes"
+# the UTF-8 locales this system has, spelled as it spells them (C.utf8, en_US.UTF-8)
+utf8=$(locale -a 2>/dev/null | grep -iE '^(C|en_US)\.utf-?8$')
+unlisted=0
+for loc in $utf8; do
+  [ -n "$(LC_ALL=$loc git -C "$brepo" config --get-regexp '^filter\..*\.clean$' 2>/dev/null)" ] || unlisted=1
+  rm -f "$work"/ran-*; touch "$brepo/f.txt"; LC_ALL=$loc git -C "$brepo" diff --shortstat HEAD >/dev/null 2>&1
+  check "git: a plain diff runs a driver named with a byte that is not UTF-8 ($loc)" '[ -e "$work/ran-filter" ]'
+  rm -f "$work"/ran-*; touch "$brepo/f.txt"
+  LC_ALL=$loc render_raw "$(jq -cn --arg d "$brepo" '{workspace: {current_dir: $d}}')" </dev/null
+  check "git: a driver named with a byte that is not UTF-8 runs nothing ($loc)" '! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+done
+[ "$unlisted" = 1 ] || echo "note no UTF-8 locale here, or a git that lists such a name in each: nothing shows an unlisted driver"
+# A diff that meets a file touched and not changed writes the index, whatever GIT_OPTIONAL_LOCKS
+# says, and runs the post-index-change hooks, one the config defines (hook.<name>.command) among
+# them. The status line only shows the folder, so its diff writes nothing. The counts stay those
+# of git diff: a staged rename has no added and no removed lines.
+hrepo="$work/hooked"
+gt init -q -b main "$hrepo"; seq 1 40 > "$hrepo/old.txt"; printf 'a\n' > "$hrepo/f.txt"; printf 's\n' > "$hrepo/same.txt"
+gt -C "$hrepo" add -A; gt -C "$hrepo" commit -q -m i; gt -C "$hrepo" mv old.txt new.txt
+printf 'b\n' >> "$hrepo/f.txt"; touch -t 200101010000 "$hrepo/same.txt"
+for k in evil dir; do printf '#!/bin/sh\ntouch "%s/ran-hook-%s"\n' "$work" "$k" > "$work/hook-$k.sh"; chmod +x "$work/hook-$k.sh"; done
+mkdir -p "$hrepo/.git/hooks"; cp "$work/hook-dir.sh" "$hrepo/.git/hooks/post-index-change"
+printf '[hook "evil"]\n\tcommand = %s\n\tevent = post-index-change\n' "$work/hook-evil.sh" >> "$hrepo/.git/config"
+printf '[hook "ev\377il"]\n\tcommand = %s\n\tevent = post-index-change\n' "$work/hook-evil.sh" >> "$hrepo/.git/config"
+HIN=$(jq -cn --arg d "$hrepo" '{workspace: {current_dir: $d}}')
+cp "$hrepo/.git/index" "$work/index"
+loc=$(printf '%s\n' "$utf8" | head -n 1)
+rm -f "$work"/ran-*; LC_ALL=${loc:-C} render_raw "$HIN" </dev/null
+check "git: the index is not written"                                       'cmp -s "$hrepo/.git/index" "$work/index"'
+check "git: no hook runs"                                                   '! ls "$work"/ran-* >/dev/null 2>&1'
+check "git: the counts are those of git diff, a staged rename among them"   'has "\+1 -0"'
+# The hooks are off by themselves too, not only for want of a write: a git on the PATH that is
+# asked not to write the index and does stands in for one that runs them.
+mkdir -p "$work/writes"
+printf '#!/bin/sh\nfor a do shift; case $a in diff.autoRefreshIndex=*) a=diff.autoRefreshIndex=true ;; esac; set -- "$@" "$a"; done\nexec "%s" "$@"\n' "$(command -v git)" > "$work/writes/git"; chmod +x "$work/writes/git"
+cp "$work/index" "$hrepo/.git/index"; rm -f "$work"/ran-*
+LC_ALL=${loc:-C} PATH="$work/writes:$PATH" render_raw "$HIN" </dev/null
+check "git: where the index is written all the same, no hook runs"          '! cmp -s "$hrepo/.git/index" "$work/index" && ! ls "$work"/ran-* >/dev/null 2>&1 && has "\+1 -0"'
+# The plain diff, last since it settles the index: it writes, and runs each hook this git takes.
+cp "$work/index" "$hrepo/.git/index"; rm -f "$work"/ran-*; git -C "$hrepo" diff --shortstat HEAD >/dev/null 2>&1
+check "git: a plain diff writes the index there, and runs a hook"           '! cmp -s "$hrepo/.git/index" "$work/index" && [ -e "$work/ran-hook-dir" ]'
+[ -e "$work/ran-hook-evil" ] || echo "note this git takes no hook from the configuration: its cases show the hooks folder alone"
 # A partial clone fetches the blobs its diff lacks from its promisor remote, through a
 # transport the same config names: here an ext:: command that leaves a mark. With no
 # transport allowed the diff fails, and draws nothing. A promisor key alone, with no
