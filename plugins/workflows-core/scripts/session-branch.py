@@ -417,8 +417,12 @@ def fetch_note(root, args, r):
             return ""
     except NotRun:
         return ""
-    return ('; this is a partial clone, and no read here fetches: where it lacks an object, python3 "%s" fetch '
-            "--specs %s --folder . fetches every version, and the command can be run again"
+    return "; this is a partial clone, and no read here fetches: where it lacks an object, " + _fetch_command(root)
+
+
+def _fetch_command(root):
+    """The words that name the command which fetches every version of every file a partial clone at <root> lacks."""
+    return ('python3 "%s" fetch --specs %s --folder . fetches every version, and the command can be run again'
             % (os.path.join(HERE, "lineage.py"), shlex.quote(root)))
 
 
@@ -637,7 +641,8 @@ def blob(root, commit, path):
     if partial(root) and git(root, "rev-parse", "--verify", "--quiet", commit, check=False).returncode == 0:
         failed = missing_tree(root, commit, path)
         if failed is not None:
-            raise NotRun("%s: this partial clone lacks a tree on the way to it at %s, and none is fetched" % (path, commit))
+            raise NotRun("%s: this partial clone lacks a tree on the way to it at %s, and no read here fetches: %s"
+                         % (path, commit, _fetch_command(root)))
     return None
 
 
@@ -1717,7 +1722,8 @@ def _fill(root, tree, prefix, dest):
     for path, sha in blobs:  # each answer: "<id> blob <size>\n<content>\n", in the order asked
         nl = out.index(b"\n", pos)
         if out[pos:nl].endswith(b" missing"):
-            raise NotRun("%s: its blob %s is not in this repository, and none is fetched" % (path, sha))
+            raise NotRun("%s: its blob %s is not in this repository%s"
+                         % (path, sha, "" if not partial(root) else ", and no read here fetches: " + _fetch_command(root)))
         size = int(out[pos:nl].split()[2])
         full = os.path.join(dest, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -1758,7 +1764,8 @@ def _directories_gone(root, p, onto, paths):
                 if missing_tree(root, commit, d) is None:
                     entry = text(git(root, "ls-tree", commit, "--", d))
                 if entry is None or entry.startswith("040000 "):
-                    raise NotRun("%s: this partial clone lacks a tree of %s, and none is fetched" % (d, commit))
+                    raise NotRun("%s: this partial clone lacks a tree of %s, and no read here fetches: %s"
+                                 % (d, commit, _fetch_command(root)))
         return found
     gone = trees(p) - trees(onto)
     return sorted(x for x in paths if any(x.startswith(d + "/") for d in gone))
