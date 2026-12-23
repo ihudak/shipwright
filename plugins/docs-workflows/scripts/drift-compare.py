@@ -14,10 +14,10 @@ A finished page is the page of a unit at verified or published in the documentat
 the shape docs-workflows' evidence-contract reference states in section 2.
 
 A run asks pages which repositories to look for, and compare what changed; for each page that has a change to read it
-has copies lay out the page and its changes for one reader, an agent, and quotes test the reader's answer; and report
-prints what the person sees. <dir> is that run's own folder, outside every repository. In it stand sources.json and,
-kept there by the caller, compare.json, the object compare printed; and for the page whose k is <k> there the folder
-p<k>, which copies makes, and p<k>.json, the reader's answer, which the caller writes.
+has copies lay out the page and its changes for one reader, the agent docs-workflows:drift-reader, and quotes test the
+reader's answer; and report prints what the person sees. <dir> is that run's own folder, outside every repository. In it
+stand sources.json and, kept there by the caller, compare.json, the object compare printed; and for the page whose k is
+<k> there the folder p<k>, which copies makes, and p<k>.json, the reader's answer, which the caller writes.
 
 Every verb answers in one of these ways. Exit 0: one JSON object on stdout, or, for report, its text. Exit 3, from
 copies alone: the object {"refused": "<word>"}. Exit 2: it could not run; stdout is empty, save where writing to it is
@@ -354,6 +354,14 @@ GIT_ variable of the environment, so --selftest puts its own in BL._ENV.
 
 SAYS is the one table from a word to its sentence, OVER from a cap to what too-large's says of it, and REFUSED from a
 word of copies' to what the report says of its page.
+
+planted(<dir>), a function of the self-test, makes a small project whose right answers are known, for a trace or a live
+run of the reader: <dir>/docs, a documentation repository with six finished pages, and <dir>/app, the clone they rest
+on, whose origin is <dir>/app.git. Four pages have a change to read, two of them touched by it; one is unchanged, and
+one rests on a commit no clone holds. It gives {unit id: the reader's right answer} for the four. <dir> is an absolute
+path, and holds none of the three yet. This line makes them and prints those answers:
+
+  python3 -I -B -c 'import importlib.util as u, json, sys; s = u.spec_from_file_location("d", sys.argv[1]); d = u.module_from_spec(s); s.loader.exec_module(d); print(json.dumps(d.planted(sys.argv[2])))' '<drift-compare.py>' '<dir>'
 """
 
 import importlib.util
@@ -398,6 +406,7 @@ import hashlib
 import io
 import json
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -1952,6 +1961,27 @@ SHALLOW = ", which is shallow: {command}, then run again"
 
 _Fail, _eq, _true = BL._Fail, BL._eq, BL._true
 OID_A, OID_B = "a" * 40, "b" * 40
+
+
+@contextlib.contextmanager
+def _alone(folder):
+    """An environment in which a fixture's git asks nothing, shows no window, and reads no configuration and no credential
+    helper of the machine's: `folder` is its HOME, which holds its git configuration, and it finds no repository above
+    that. The program's git drops every GIT_ variable of the environment, so those settings stand in BL._ENV."""
+    names = "HOME", "XDG_CONFIG_HOME", "DISPLAY", "WAYLAND_DISPLAY", "SSH_ASKPASS"
+    saved, own = {name: os.environ.pop(name, None) for name in names}, dict(BL._ENV)
+    os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = folder
+    BL._ENV.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.path.join(folder, "gitconfig"), GIT_CONFIG_COUNT="1",
+                   GIT_CONFIG_KEY_0="credential.helper", GIT_CONFIG_VALUE_0="", GIT_CEILING_DIRECTORIES=folder)
+    try:
+        yield
+    finally:
+        BL._ENV.clear()
+        BL._ENV.update(own)
+        for name, value in saved.items():
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = value
 
 
 def _fx_env():
@@ -4456,6 +4486,326 @@ def case_compare_json_form(tmp):
         _put(work, "compare.json", "")
 
 
+AGENT_PATH = os.path.join(HERE, os.pardir, "agents", "drift-reader.md")
+# {a section of the reader's prompt: the words the design gives it there}.
+READER = {
+    "The three answers": """\
+- **Touched**, quoting **each** sentence on the page the change makes false or incomplete, with its changed line.
+- **Not touched**, with a one-line reason.
+- **Cannot tell.**
+""", "The rules that bind you": """\
+- **No quote, no finding.** A program checks that every quote stands where the reader says. An answer that fails is asked for once more, then counts as *cannot tell*.
+- **Every "not touched" is listed with its reason.** The quotes guard against false alarms only. Nothing but a person can catch a missed change, so the list must show them.
+- **An addition touches a page only where a sentence lists or bounds the thing added to**, such as "there are three settings". Anything else new is `/docs-audit --refresh`'s to find.
+- **An image's alt text counts as a sentence.** A screenshot no sentence describes is not checked. The page's line says how many images it holds.
+- **It never says a user page is right.** Only a person's walk can (`evidence-contract.md` §6). It says whether this change touches it.
+"""}
+
+
+# The planted project: {a file of its code: (as it stood when the pages were written, as it stands today)}.
+PLANTED_CODE = {
+    "src/orders/new.tsx": ("""\
+import { addLine } from "./lines";
+
+export function NewOrder({ items }: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <form>
+      <h1>New order</h1>
+      <Button onClick={() => setOpen(true)}>Add item</Button>
+      {open && <ItemPanel items={items} onPick={addLine} />}
+      <Button type="submit">Place order</Button>
+    </form>
+  );
+}
+""", ("Add item", "Add a line")),
+    "src/settings.py": ('''\
+"""The settings a client is made with."""
+
+DEFAULTS = {
+    "timeout": 30,  # seconds
+    "retries": 3,
+    "region": "eu",
+}
+''', ('"eu",\n', '"eu",\n    "proxy": None,  # an address, or None for a direct connection\n')),
+    "src/orders/total.py": ('''\
+FREE_FROM, SHIPPING = 5000, 490
+
+
+def order_total(lines, code=None):
+    """What a customer pays for an order, in cents."""
+    total = sum(line.price * line.quantity for line in lines)
+    if code is not None:
+        total -= total * code.percent // 100
+    if total < FREE_FROM:
+        total += SHIPPING
+    return total
+''', ('''    if code is not None:
+        total -= total * code.percent // 100
+    if total < FREE_FROM:
+        total += SHIPPING
+    return total
+''', '''    return with_shipping(with_discount(total, code))
+
+
+def with_discount(total, code):
+    return total if code is None else total - total * code.percent // 100
+
+
+def with_shipping(total):
+    return total if total >= FREE_FROM else total + SHIPPING
+''')),
+    "src/api/refunds.py": ('''\
+def get_refund(store, refund_id):
+    refund = store.refunds.get(refund_id)
+    if refund is None:
+        return 404, {}
+    # Give the caller the three fields the front end shows.
+    return 200, {"id": refund.id, "amount": refund.amount, "status": refund.status}
+''', ("Give the caller the three fields the front end shows", "Only what the front end shows leaves this function")),
+    "src/orders/track.tsx": ('export const Track = () => <Link to="/orders">Your orders</Link>;\n', ("", "")),
+    "src/api/invoices.py": ("def list_invoices(store):\n    return 200, store.invoices.all()\n", ("", ""))}
+# Its pages, each a finished one's: (unit, its page, type, title, the file it rests on, its text); and, by unit, the
+# reader's right answer to the four that rest on a file that changed: (a sentence, the changed line, what it says) or
+# the reason that no sentence is touched.
+PLANTED_PAGES = (
+    ("U-001", "docs/guides/start-an-order.md", "how-to", "Start an order", "src/orders/new.tsx", """\
+Put an order together, and send it.
+
+1. Open **Orders**, then **New order**.
+2. Click **Add item** to open the item panel.
+3. Pick each item you want, and set how many.
+4. Click **Place order**.
+
+![The form of a new order](../images/new-order.png)
+"""), ("U-002", "docs/reference/settings.md", "reference", "Client settings", "src/settings.py", """\
+There are three settings: timeout, retries and region.
+
+A request that takes longer than the timeout, 30 seconds unless you set it, fails. It is sent again three times.
+"""), ("U-003", "docs/explanation/order-totals.md", "explanation", "How an order's total is made", "src/orders/total.py", """\
+An order's total is the price of its lines, less the percentage of its discount code.
+
+Shipping is 4.90, and is added where what is left is under 50.00.
+"""), ("U-004", "docs/reference/refunds.md", "reference", "Refunds", "src/api/refunds.py", """\
+`GET /refunds/{id}` returns the refund's `id`, `amount` and `status`.
+
+It answers `404` where there is no refund of that id.
+"""), ("U-005", "docs/guides/track-an-order.md", "how-to", "Track an order", "src/orders/track.tsx", """\
+1. Click **Your orders**.
+2. Open the order you want to follow.
+"""), ("U-006", "docs/reference/invoices.md", "reference", "Invoices", "src/api/invoices.py", """\
+`GET /invoices` returns every invoice of the store.
+"""))
+PLANTED_ANSWERS = {
+    "U-001": ("Click **Add item** to open the item panel.", "<Button onClick={() => setOpen(true)}>Add a line</Button>",
+              'label "Add item" is now "Add a line"'),
+    "U-002": ("There are three settings: timeout, retries and region.",
+              '"proxy": None,  # an address, or None for a direct connection', "a fourth setting, proxy"),
+    "U-003": "the rule moved into two helpers, and adds up as before",
+    "U-004": "a comment was reworded; the call answers as before"}
+NOWHERE = "0123456789abcdef0123456789abcdef01234567"  # a commit no clone holds
+
+
+def planted(folder):
+    """Make the planted project in `folder`, an absolute path that holds none of docs, app and app.git, and give {unit
+    id: the reader's right answer} for each page that has a change to read (the docstring's last part)."""
+    seed, app, bare = (os.path.join(folder, name) for name in ("seed", "app", "app.git"))
+    os.makedirs(folder, exist_ok=True)
+    with _alone(folder):
+        _docs(folder, {path: then for path, (then, _) in PLANTED_CODE.items()}, "seed")
+        ref = _now(seed)
+        _now(seed, {path: then.replace(*change) for path, (then, change) in PLANTED_CODE.items()})
+        _fx(folder, "clone", "-q", "--bare", seed, bare)
+        shutil.rmtree(seed)
+        _fx(folder, "clone", "-q", bare, app)
+        files, right, units = {}, {}, []
+        for n, (uid, page_path, kind, title, path, body) in enumerate(PLANTED_PAGES, 1):
+            text = ('---\ntitle: "%s"\ndescription: "%s, for the people who use the shop."\ntype: %s\naudience: user\n'
+                    "visibility: public\nevidence:\n  - { kind: code, repo: app, path: %s, ref: %s }\n"
+                    'review_by: 2099-12-31\nunit: "%s"\n---\n\n%s') % (
+                        title, title, kind, path, NOWHERE if uid == "U-006" else ref, uid, body)
+            files[page_path] = text
+            units.append(_unit(uid, page=page_path, surface="s-%d" % n, title='"%s"' % title, audience="user", type=kind,
+                               priority=str(n)))
+            answer = PLANTED_ANSWERS.get(uid)
+            if isinstance(answer, str):
+                right[uid] = {"status": "DONE", "answer": "not-touched", "claims": [], "changes": [], "reason": answer}
+            elif answer is not None:
+                sentence, line, says_what = answer
+                at = next(k for k, row in enumerate(text.split("\n"), 1) if sentence in row)
+                right[uid] = {"status": "DONE", "answer": "touched", "claims": [[at, sentence]], "changes": [
+                    {"file": 1, "side": "now", "line": line, "says": says_what}], "reason": ""}
+        files[BL.BACKLOG_PATH] = _backlog(
+            *units, sources="  - { repo: app, path: %s, ref: %s }" % (json.dumps(app), ref),
+            surfaces="".join(_surface("s-%d" % n, "task", ("app",)) for n in range(1, len(units) + 1)))
+        _docs(folder, files, "docs")
+    return right
+
+
+def _planted_run(tmp):
+    """(the right answers, the arguments, the object and the folder of a `compare` run) over planted()'s project, whose
+    pages and changes are laid out for the reader."""
+    right = planted(tmp)
+    argv = "compare", "--repo", os.path.join(tmp, "docs"), "--work", os.path.join(tmp, "work"), "--today", TODAY
+    _put(argv[4], "sources.json", json.dumps({"clones": [dict(_handed(os.path.join(tmp, "app")), source=0)], "specs": None}))
+    got, work = _kept(argv)
+    for page_row in got["pages"]:
+        if page_row["state"] == "read":
+            _eq(_verb("copies", *argv[1:5], "--page", str(page_row["k"]))[0], 0, page_row["id"] + ", its copies")
+    return right, argv, got, work
+
+
+def _planted_page(tmp, uid, sentence, answer, count, kept):
+    """One planted page, with no reader run: its folder holds `sentence`, on one line, and every changed line, `count`
+    of them; `answer` is its right answer, which holds; and an answer that quotes a sentence the page does not hold, one
+    on another line, and `kept`, a line of the file that did not change, are each refused."""
+    right, _, got, work = _planted_run(tmp)
+    row = next(page_row for page_row in got["pages"] if page_row["id"] == uid)
+    folder, k = os.path.join(work, "p%d" % row["k"]), str(row["k"])
+
+    def lines(name):
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            return fh.read().split("\n")
+    at = [n for n, line in enumerate(lines("page.md"), 1) if sentence in line]
+    _eq((row["state"], row["causes"], len(at), len(row["changed"])), ("read", [], 1, 1), "the page, and its sentence")
+    sides, shown = {side: lines("1-%s.txt" % side) for side in SIDES}, lines("1-diff.txt")[2:]
+    changed = {side: [line[1:] for line in shown if line[:1] == sign] for side, sign in SIDES.items()}
+    _eq({side: sorted(changed[side]) for side in SIDES}, {side: sorted((collections.Counter(sides[side]) - collections.Counter(
+        sides[other])).elements()) for side, other in (("then", "now"), ("now", "then"))}, "every changed line")
+    _eq((sum(map(len, changed.values())), row["changed"][0]["lines"]), (count, count), "how many")
+    _eq(right[uid]["answer"], answer, "its right answer")
+
+    def quotes(got_answer):
+        _put(work, "p%s.json" % k, json.dumps(got_answer))
+        return _verb("quotes", "--work", work, "--page", k)
+    _eq(quotes(right[uid]), HELD, "the right answer")
+    side = "now" if changed["now"] else "then"
+    change = (1, side, next(line for line in changed[side] if _worded(line)))
+    _eq(quotes(_touched_by(([at[0], sentence], change))), HELD, "a wrong answer that quotes what is there")
+    _true(kept in sides["then"] and kept in sides["now"], "a line that did not change")
+    for claim, line, word in (([at[0], sentence.replace(" ", " really ", 1)], change, "quote"), (
+            [at[0] - 1, sentence], change, "quote"), ([at[0], sentence], (1, "now", kept), "change")):
+        _eq(quotes(_touched_by((claim, line))), _refused(word, 1), "%s: %r" % (word, claim))
+
+
+def case_planted_label(tmp):
+    """A label that a step of a how-to names changed: touched."""
+    _planted_page(tmp, "U-001", "Click **Add item** to open the item panel.", "touched", 2, "      <h1>New order</h1>")
+
+
+def case_planted_setting(tmp):
+    """A setting was added to three that a page counts and lists: touched, by the added line."""
+    _planted_page(tmp, "U-002", "There are three settings: timeout, retries and region.", "touched", 1, '    "retries": 3,')
+
+
+def case_planted_refactor(tmp):
+    """The rule a page explains moved into helpers, and is the same rule, which both versions of the code are run to
+    show: not touched."""
+    line, code = collections.namedtuple("Line", "price quantity"), collections.namedtuple("Code", "percent")
+    then, change = PLANTED_CODE["src/orders/total.py"]
+    totals = []
+    for text in (then, then.replace(*change)):
+        held = {}
+        exec(text, held)
+        totals.append([held["order_total"]([line(price, 3)], c) for price in (1, 1666, 1667, 2000) for c in (
+            None, code(0), code(15))])
+    _eq(totals[1], totals[0], "the totals of the two")
+    _planted_page(tmp, "U-003", "An order's total is the price of its lines, less the percentage of its discount code.",
+                  "not-touched", 14, '    """What a customer pays for an order, in cents."""')
+
+
+def case_planted_comment(tmp):
+    """A comment beside what a page describes was reworded: not touched."""
+    _planted_page(tmp, "U-004", "`GET /refunds/{id}` returns the refund's `id`, `amount` and `status`.", "not-touched", 2,
+                  "        return 404, {}")
+
+
+def case_planted_report(tmp):
+    """The report of a run over the planted project, built by the docstring's own line, from the four right answers."""
+    line = next(line.strip() for line in __doc__.split("\n") if line.startswith("  python3 -I -B -c "))
+    here = os.path.join(tmp, "by the line")
+    words = [{"<drift-compare.py>": os.path.join(HERE, "drift-compare.py"), "<dir>": here}.get(w, w) for w in shlex.split(line)]
+    ran = subprocess.run([sys.executable, *words[1:]], stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+    _eq((ran.returncode, ran.stderr, sorted(os.listdir(here))), (0, b"", ["app", "app.git", "docs"]), "the docstring's line")
+    right, _, got, work = _planted_run(tmp)
+    _eq(json.loads(ran.stdout), right, "the answers it prints")
+    ids = {page_row["id"]: page_row["k"] for page_row in got["pages"]}
+    for uid, answer in right.items():
+        _put(work, "p%d.json" % ids[uid], json.dumps(answer))
+    then, today = _fx(os.path.join(tmp, "app"), "log", "--reverse", "--format=%H", "origin/main").split()
+    date = _fx(os.path.join(tmp, "app"), "log", "-1", "--format=%cs", "origin/main").strip()
+    _eq(_drawn(work), """\
+Documentation drift — 6 finished pages, backlog as on branch main
+  app  main, %s, fetched now
+
+  2 need a look · 2 read, the change does not touch the page · 1 not compared
+  1 unchanged
+
+Needs a look — a list to look at, not a verdict
+  U-001  docs/guides/start-an-order.md  priority 1, published, 1 image not checked
+    page, line 16:  Click **Add item** to open the item panel.
+    changed:        label "Add item" is now "Add a line"
+                    + <Button onClick={() => setOpen(true)}>Add a line</Button>
+                    app  src/orders/new.tsx  %s
+  U-002  docs/reference/settings.md     priority 2, published
+    page, line 13:  There are three settings: timeout, retries and region.
+    changed:        a fourth setting, proxy
+                    + "proxy": None,  # an address, or None for a direct connection
+                    app  src/settings.py  %s
+
+Read, the change does not touch the page
+  U-003  docs/explanation/order-totals.md  the rule moved into two helpers, and adds up as before
+  U-004  docs/reference/refunds.md         a comment was reworded; the call answers as before
+
+Not compared — this does not mean unchanged
+  U-006  docs/reference/invoices.md  app: the recorded commit is not in this clone
+
+Once a page is right, set the entry's ref to the commit it was read against, or it comes back on every run
+  app  %s""" % (date, *["%s..%s" % (then[:7], today[:7])] * 2, today), "the report")
+
+
+def case_agent_contract(tmp):
+    """The reader's prompt asks for what this program gives and takes: the keys of handoff.json, the answer's own, the
+    words an answer is refused by and the numbers behind them; and it holds, word for word, the three answers and the
+    five rules the design gives the reader."""
+    with open(AGENT_PATH, encoding="utf-8") as fh:
+        head, body = fh.read().split("\n---\n", 1)
+    keys = dict(line.split(": ", 1) for line in head.split("\n")[1:])
+    _eq((sorted(keys), keys["name"], keys["tools"]), (["description", "name", "tools"], "drift-reader",
+                                                      '["Read", "Grep", "Glob"]'), "its frontmatter")
+    text = json.loads(keys["description"])
+    _true(len(text) < 600 and text.endswith("The orchestrator pins it to the §2 Opus reasoning chain."), "its description")
+    sections = {part.split("\n", 1)[0]: part for part in body.split("\n## ")[1:]}
+    shown = {name: [json.loads(block) for block in re.findall(r"```json\n(.*?)\n```", part, re.S)] for name, part in
+             sections.items()}
+    argv, work, quotes = _asked(tmp, "one\n", "<Button onClick={add}>Add a line</Button>\n", body="\n" * 9 + (
+        "Click **Add item** to open the item panel.\n"))
+    with open(os.path.join(work, "p1", "handoff.json"), encoding="utf-8") as fh:
+        handed = json.load(fh)
+    given, = shown["Inputs"]
+    _eq([list(part) for part in (given, given["unit"], given["changed"][0])],
+        [list(part) for part in (handed, handed["unit"], handed["changed"][0])], "handoff.json's keys")
+    answer, blocked = shown["Output"]
+    _eq(answer["claims"][0][0], 22, "the line of its example")
+    _put(work, "p1/page.md", b"\n" * 21 + answer["claims"][0][1].encode() + b"\n")
+    with open(os.path.join(work, "compare.json"), encoding="utf-8") as fh:
+        got = json.load(fh)
+    got["pages"][0]["blob"] = _fx(argv[2], "hash-object", "--no-filters", os.path.join(work, "p1", "page.md")).strip()
+    _put(work, "compare.json", json.dumps(got))
+    _eq([quotes(answer), quotes(blocked)], [HELD, _refused("blocked")], "its two examples")
+    _eq(sorted(set(re.findall(r"\(`([a-z]+)`\)", sections["Output"]))), sorted(_doc_words(
+        "null for a word about the whole answer")), "the word beside each rule")
+    for rule in ("at most %d (`count`)" % CLAIMS, "at least %d characters, or the whole line" % SHORT,
+                 "above %d characters a part of at least %d will do" % (LONG, PART_OF_LONG),
+                 "1 to %d characters (`says`)" % WORDS, "1 to %d characters (`reason`)" % WORDS):
+        _true(rule in sections["Output"], "a number of its Output: " + rule)
+    _eq([word for word in ("touched", "not-touched", "cannot-tell") if "`%s`" % word not in sections["The three answers"]], [],
+        "the three answers")
+    for name, passage in READER.items():
+        _eq(body.count(passage), 1, name + ", the design's own words")
+        _true(passage in sections[name], name + ", in its section")
+
+
 def case_compare_writes_nothing(tmp):
     """Run as a command runs it, `compare` answers and writes nothing: nothing in the documentation repository, its
     index of stale times among it, in a source clone, one that lacks what the run reads and whose source is there to
@@ -4842,38 +5192,23 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,
          case_quotes_long_line, case_quotes_crlf_bom, case_quotes_after_settle, case_report_form, case_report_states,
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
-         case_report_review_dates, case_compare_json_form)
+         case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
+         case_planted_refactor, case_planted_comment, case_planted_report, case_agent_contract)
 
 
 def selftest():
-    # Each case has a directory of its own, which is its HOME and holds its git configuration; no git call of it asks
-    # anything, reads the machine's configuration or a credential helper, or finds a repository above that directory.
-    # The program's git drops every GIT_ variable of the environment, so these settings stand in BL._ENV.
-    saved = {k: os.environ.pop(k, None) for k in ("HOME", "XDG_CONFIG_HOME", "DISPLAY", "WAYLAND_DISPLAY",
-                                                  "SSH_ASKPASS")}
-    own, failed = dict(BL._ENV), []
-    try:
-        for fn in CASES:
-            name = fn.__name__[len("case_"):]
-            with tempfile.TemporaryDirectory() as tmp:
-                tmp = os.path.realpath(tmp)
-                os.environ["HOME"] = os.environ["XDG_CONFIG_HOME"] = tmp
-                BL._ENV.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.path.join(tmp, "gitconfig"),
-                               GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="credential.helper", GIT_CONFIG_VALUE_0="",
-                               GIT_CEILING_DIRECTORIES=tmp)
-                try:
+    failed = []
+    for fn in CASES:  # each in a directory of its own, and an environment
+        name = fn.__name__[len("case_"):]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            try:
+                with _alone(tmp):
                     fn(tmp)
-                    print("ok   " + name)
-                except (Exception, SystemExit) as e:  # an argparse exit too is that case failing, and it is named
-                    failed.append(name)
-                    print("FAIL %s: %s: %s" % (name, type(e).__name__, e))
-    finally:
-        BL._ENV.clear()
-        BL._ENV.update(own)
-        for k, v in saved.items():
-            os.environ.pop(k, None)
-            if v is not None:
-                os.environ[k] = v
+                print("ok   " + name)
+            except (Exception, SystemExit) as e:  # an argparse exit too is that case failing, and it is named
+                failed.append(name)
+                print("FAIL %s: %s: %s" % (name, type(e).__name__, e))
     if failed:
         print("selftest: FAIL, %d of %d cases, the first %s" % (len(failed), len(CASES), failed[0]))
         return 1
