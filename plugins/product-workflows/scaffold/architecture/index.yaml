@@ -1,0 +1,8 @@
+# Catalog of every artifact in this repository. Change it in the same pull request as the artifact: tests/ checks it.
+artifacts:
+  - id: ADR-0001
+    type: decision
+    title: "Keep the organisation's architecture in this repository"
+    status: accepted
+    path: decisions/ADR-0001-record-architecture-decisions.md
+    tags: [governance]
