@@ -2009,7 +2009,8 @@ def main(argv):
 # The one table from a word this program prints to the sentence it means.
 SAYS = {
     "page-missing": "no file stands at its page_path",
-    "page-unreadable": "the page could not be read, or git did not answer for it",
+    "page-unreadable": "the page could not be read, or git did not answer for it; where a filter such as "
+                       "git-lfs's covers it, run git status in this repository, then run again",
     "page-uncommitted": "the page is not committed as it stands",
     "page-id": "the page does not carry this unit's id",
     "entry-form": "evidence entry {entry} is not written in a form this command reads: write it on one line, such "
@@ -2497,7 +2498,8 @@ def case_page_states(tmp):
     read, or git does not answer for, is that page's own state: the run goes on, and the pages beside it are read."""
     _eq({word: text for word, text in SAYS.items() if word.startswith("page-")}, {
         "page-missing": "no file stands at its page_path",
-        "page-unreadable": "the page could not be read, or git did not answer for it",
+        "page-unreadable": "the page could not be read, or git did not answer for it; where a filter such as "
+                           "git-lfs's covers it, run git status in this repository, then run again",
         "page-uncommitted": "the page is not committed as it stands",
         "page-id": "the page does not carry this unit's id"}, "SAYS")
     top = _docs(tmp, dict({"docs/%s.md" % name: _page() for name in (
