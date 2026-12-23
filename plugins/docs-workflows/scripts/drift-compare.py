@@ -266,12 +266,14 @@ these that applies; a group or a count of none is left out:
   Read, ...          at read, and its reader's answer is not-touched
   the counts alone   unchanged, unchanged-last-fetched and no-evidence
 A page's line says what put it in its group, then what its reader said, then its other causes, each cause as says()
-gives it. A page read is thus never listed as untouched where a change of it was not shown. The first line says that no
-page could be compared in full where every page is at not-compared or no-evidence, or there is none. After the groups
-stand the pages past their review_by, or whose review_by is no date, wherever they are counted; and each repository that
-a row of changed, or a renamed cause, was found in, with today's commit, whole, since the entries of such pages need it.
-A change of kind gone says so beside its commits. The specs repository is called that where it has no name, and beside
-its name where a source has the same.
+gives it, a sentence that two share once. It names 3 of them at most, NAMED in the code, and "and <n> more" after the
+last one counts the others; the 3 are those whose sentence says what to do, in the order of the page's causes, and then
+those whose does not, but where causes put the page in its group, one of those is always named. A page read is never
+listed as untouched where a change of it was not shown. The first line says that no page could be compared in full where
+every page is at not-compared or no-evidence, or there is none. After the groups stand the pages past their review_by,
+or whose review_by is no date, wherever they are counted; and each repository that a row of changed, or a renamed cause,
+was found in, with today's commit, whole, since the entries of such pages need it. A change of kind gone says so beside
+its commits. The specs repository is called that where it has no name, and beside its name where a source has the same.
 A text of a page, the code, the backlog or the reader stands on one line of the report, cut after 200 characters with an
 ellipsis, and "> " before it where it opens as an agent's Untrusted-content notice does, blanks and what is not ASCII
 set aside. Each character of ODD_RE in it stands as its escape: a control character, U+2028, U+2029, a bidirectional
@@ -1760,14 +1762,40 @@ AGAIN = ("Once a page is right, set the entry's ref to the commit it was read ag
          "file is gone, or it comes back on every run")
 
 
+NAMED = 3  # the causes that a page's line names; the others are counted there
+# The words whose sentence says what to do; no-commit's does for some clones alone (_cured).
+CURED = ("entry-form", "form", "unlisted", "specs-unknown", "no-answer", "unreadable", "renamed", "contents", "past-twenty")
+
+
+def _cured(cause):
+    """Whether a cause's sentence says what to do about it."""
+    return cause["why"] in CURED or bool(cause.get("shallow") and cause["how"] != "no-origin")
+
+
+def _causes_named(causes, grouped):
+    """The sentences of a page's `causes` that its line names, in three lists: of the changes that are not shown, of
+    what is not compared, and of PART's. They are NAMED at most, those that say what to do before the others; where the
+    causes put the page in its group, `grouped`, the first of that group's is one of them. How many more there are
+    follows the last one named."""
+    kinds = {}  # {a sentence, once where two causes share it: (the list it stands in, whether it says nothing to do)}
+    for cause in sorted(causes, key=unread, reverse=True):
+        kinds.setdefault(says(cause, _shown), (0 if unread(cause) else 2 if cause["why"] in PART else 1, not _cured(cause)))
+    told = sorted(kinds, key=kinds.get)
+    first = told[:grouped]
+    kept = (first + sorted((text for text in told if text not in first), key=lambda text: kinds[text][1]))[:NAMED]
+    lists = [[text for text in told if text in kept and kinds[text][0] == n] for n in range(3)]
+    if len(told) > len(kept):
+        [texts for texts in lists if texts][-1].append("and %d more" % (len(told) - len(kept)))
+    return lists
+
+
 def _placed(row, heard):
     """(the state a page ends at, one of GROUPS or COUNTED, the first that applies; what its line says of it), `heard`
     _heard's of a page at read, None of any other. What put the page there comes first, then what the reader said, then
-    every other cause."""
-    hidden, rest, part = [], [], []
-    for cause in row["causes"]:
-        (hidden if unread(cause) else part if cause["why"] in PART else rest).append(says(cause, _shown))
+    the other causes, as _causes_named gives them."""
     said, text = heard or (None, None)
+    hidden, rest, part = _causes_named(row["causes"], said != "touched" and (
+        said not in ("cannot-tell", "lost") or any(map(unread, row["causes"]))))
     images = ["%d image%s not checked" % (row["images"], "s" * (row["images"] != 1))] if row["images"] else []
     if said == "touched":
         priority = "priority " + _shown(row["priority"]) if row["priority"] else "no priority"
@@ -1843,7 +1871,7 @@ def cmd_report(work):
     for row in got["pages"]:
         heard = _heard(work, got, row) if row["state"] == "read" else None
         state, texts = _placed(row, heard)
-        listed[state].append((row, heard, "; ".join(dict.fromkeys(texts))))  # a sentence that two causes share, once
+        listed[state].append((row, heard, "; ".join(texts)))
 
     def on(row, text):
         return _shown(row["id"]), "no page" if row["page"] is None else _shown(row["page"]), text
@@ -4407,6 +4435,46 @@ def case_report_states(tmp):
         "Compared in part": [("U-2", "; ".join((told[2], of_rest, "2 images not checked")))]}, "their images")
 
 
+def case_report_names_three(tmp):
+    """A page's line names three of the things that could not be shown or compared, and counts the others: those a person
+    can cure first, in the order of its causes otherwise, one of its own group's always, and a sentence that two causes
+    share once. A command among them is whole."""
+    top = _docs(tmp, {"then": "one\n", "now": "two\n"}, "api")
+    change = {"n": 1, "repo": "api", "clone": top, "path": SRC, "from": OID_A, "to": OID_B, "kind": "changed", "lines": 2,
+              **{k: _fx(top, "rev-parse", "HEAD:" + k).strip() for k in ("then", "now")}}
+    touched = _touched_by(([PAGE.split("\n").index("Text.") + 1, "Text."], (1, "now", "two")))
+    long, place = "p" * 250, {"clone": "/w/api", "how": "now"}
+    a, b, c, d, e = (_cause("not-text", path=path) for path in "abcde")
+    lost = _cause("contents", path=long, **place, **{"from": OID_A, "to": OID_B})
+    web, old, moved = _cause("no-clone", repo="web"), _cause("older", repo="old"), _cause(
+        "renamed", path="m", paths=["n"], clone=top, to=OID_B)
+    deep, cut = (_cause("no-commit", repo=how, shallow=True, clone="/w/api", how=how) for how in ("now", "no-origin"))
+    silent, form = _cause("no-answer"), _cause("form")
+    lacks = [_cause("no-evidence-for", None, repo, None) for repo in "wxyz"]
+    fine, of_rest = _untouched("same rules"), "the change that was read does not touch the page: same rules"
+    look, unread_, not_, part = "Needs a look", "Changed, not read", "Not compared", "Compared in part"
+    table = (
+        (None, "unread", (a, b, c), unread_, [a, b, c]), (None, "unread", (a, b, c, d), unread_, [a, b, c, "and 1 more"]),
+        (None, "unread", (a, b, c, d, lost), unread_, [lost, a, b, "and 2 more"]),
+        (fine, "read", (a, b, c, d, e), unread_, [a, b, c, "and 2 more", of_rest]),
+        (fine, "read", (a, b, web, silent, moved, form), unread_, [a, of_rest, silent, moved, "and 3 more"]),
+        (touched, "read", (a, web, old, moved, lacks[0]), look, ["priority 1, published", a, moved, web, "and 2 more"]),
+        (touched, "read", (a, moved, silent, form), look, ["priority 1, published", moved, silent, form, "and 1 more"]),
+        (None, "read", (web, old, lacks[0], moved), "Cannot tell", [UNANSWERED, moved, web, old, "and 1 more"]),
+        (None, "not-compared", (web, cut, old, deep, lacks[0]), not_, [deep, web, cut, "and 2 more"]),
+        (None, "unread", (silent, dict(silent, unread=True), a, b), unread_, [silent, a, b]),
+        (None, "not-compared", (web, web, web, web, old), not_, [web, old]), (None, "part", lacks, part, [*lacks[:3], "and 1 more"]),
+        (None, "unread", (a, a, b, c, d, d), unread_, [a, b, c, "and 1 more"]))
+    pages = [_run_row(k, state, causes, [change] * (state == "read")) for k, (_, state, causes, _, _) in enumerate(table, 1)]
+    work, want = _by_hand(tmp, pages, [_run_clone(clone=top)], {k: row[0] for k, row in enumerate(table, 1) if row[0]}), {}
+    for k, (_, _, _, head, told) in enumerate(table, 1):
+        want.setdefault(head, []).append(("U-%d" % k, "; ".join(one if isinstance(one, str) else says(one, _shown) for one in told)))
+    _eq(_shown_pages(work), want, "each page")
+    _true("-- ':(literal)%s', then run again" % long in _drawn(work), "a command, whole")
+    _eq(sorted(CURED), sorted(word for word, text in SAYS.items() if re.search(
+        r"run again|\{command\}|:docs-drift|: (?:write|correct|its path is) ", text)), "the sentences that say what to do")
+
+
 def case_report_counts(tmp):
     """Every page is counted once, and the counts add up to the finished pages: a page for every word of SAYS, taken
     from the table, in the state compare gives it, one for each state with no cause, and one for each thing its reader
@@ -5470,7 +5538,7 @@ CASES = (case_pages_finished_only, case_pages_stale_counted, case_pages_named, c
          case_two_repositories, case_source_once_per_commit, case_unanswered,
          case_compare_writes_nothing, case_copies_folder, case_copies_refused, case_quotes_held, case_quotes_words,
          case_quotes_long_line, case_quotes_spaces, case_quotes_crlf_bom, case_quotes_after_settle, case_report_form,
-         case_report_states,
+         case_report_states, case_report_names_three,
          case_report_counts, case_report_nothing_compared, case_report_header, case_report_hostile_text,
          case_report_review_dates, case_compare_json_form, case_planted_label, case_planted_setting,
          case_planted_refactor, case_planted_comment, case_planted_corrected, case_planted_permission, case_planted_left,
