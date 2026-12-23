@@ -131,6 +131,12 @@ def _full(default_ref):
     return "refs/remotes/" + default_ref
 
 
+# How every fetch here opens, each naming its own refspec. --refmap= empties the mapping the user configured: git
+# applies it beside a refspec of the command line's, and one onto refs/heads/ would force a local branch, unpushed
+# commits and all. Tags and submodules, which such a refspec does not bound, are left alone.
+FETCH = ("fetch", "--refmap=", "--no-tags", "--no-recurse-submodules")
+
+
 # ---- record ----
 
 def _origin_of(sg, repo):
@@ -313,7 +319,8 @@ def _check_all(sg, recs, capped):
             return said, pr
 
         try:
-            offline = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--prune", "origin"], {}).returncode != 0
+            offline = sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--prune", "origin",
+                                              "+refs/heads/*:refs/remotes/origin/*"], {}).returncode != 0
         except OSError:  # the call could not start
             offline = True
         try:
@@ -510,7 +517,7 @@ def _holds(sg, root, item):
     before its last commit was ever fetched. The fetch writes no ref, and what it brought counts only where it holds
     that very commit."""
     if not sg.sb.rev(root, item["head"]):
-        sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "--no-tags", "--no-write-fetch-head", "origin",
+        sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "--no-write-fetch-head", "origin",
                                 "refs/pull/%d/head" % item["pr"]], {})
     return sg.sb.rev(root, item["head"]) is not None
 
@@ -585,8 +592,8 @@ def _pull(sg, root, at, on):
         r = sg.sb.git(root, "-c", "branch.%s.mergeOptions=" % default, "-c", "pull.twohead=ort", "merge", "--ff-only",
                       "--no-squash", "--no-autostash", "--no-overwrite-ignore", new, check=False)
     else:
-        r = sg.sb.git(root, "fetch", "--no-tags", "--no-write-fetch-head", "--no-prune", "--no-recurse-submodules",
-                      "--no-auto-maintenance", ".", "%s:%s" % (theirs, ref), check=False)
+        r = sg.sb.git(root, *FETCH, "--no-write-fetch-head", "--no-prune", "--no-auto-maintenance", ".",
+                      "%s:%s" % (theirs, ref), check=False)
     if sg.sb.rev(root, ref) != new:
         return None, "%s was not moved: %s" % (default, _said(sg, r))
     if on:
@@ -617,7 +624,7 @@ def _move(sg, root, at, switch, unfetched, entry):
 def _fetch(sg, root, at):
     """Fetch the default branch into at's default_ref, capped: why that failed, or None."""
     try:
-        r = sg._run_capped(sg.CAP, ["git", "-C", root, "fetch", "origin",
+        r = sg._run_capped(sg.CAP, ["git", "-C", root, *FETCH, "origin",
                                     "+refs/heads/%s:%s" % (at["default"], _full(at["default_ref"]))], {})
     except OSError as e:  # the call could not start
         return _reason(e)
@@ -1668,6 +1675,51 @@ def group_settle(tmp):
           "a checkout spelled two ways is one repo, named as first spelled")
 
 
+def group_fetches(tmp):
+    """after-merge.py's fetches: a configured mapping moves no local ref, and pruning reaches origin's branches alone."""
+    _tools(tmp)
+    repo, head = _merged(tmp, "mapped")
+    bare = os.path.join(tmp, "remote", "acme", "mapped.git")
+    for branch, at in (("main", "main"), ("bystander", "main"), ("mine", FEAT), ("pr/7", "main")):
+        _git(tmp, repo, "update-ref", "refs/heads/" + branch,
+             _out(tmp, repo, "commit-tree", "-p", at, "-m", "unpushed", at + "^{tree}"))
+    _git(tmp, repo, "tag", "mine", "main")
+    _git(tmp, repo, "tag", "both", "main")
+    _git(tmp, bare, "tag", "both", "main")
+    _git(tmp, repo, "update-ref", "refs/remotes/origin/gone", "main")
+    for key, value in (("remote.origin.fetch", "+refs/heads/*:refs/heads/*"),
+                       ("remote.origin.fetch", "+refs/pull/*/head:refs/heads/pr/*"),
+                       ("remote...fetch", "+refs/remotes/origin/main:refs/heads/bystander"),
+                       ("remote.origin.tagOpt", "--tags"), ("fetch.prune", "true"), ("fetch.pruneTags", "true")):
+        _git(tmp, repo, "config", "--add", key, value)
+
+    def refs():
+        return set(_out(tmp, repo, "for-each-ref", "refs/heads", "refs/tags").splitlines())
+
+    before, item = refs(), _planning(repo, head)
+    _gh_says(tmp, _pr(7, FEAT, repo="mapped", headRefOid=head))
+    got = _check(tmp)["items"][0]
+    check((got["state"], got["offline"], refs()) == ("merged", False, before),
+          "check's fetch moves and prunes no local branch or tag, whatever mapping is configured")
+    there = set(_out(tmp, repo, "for-each-ref", "--format=%(refname)", "refs/remotes").splitlines())
+    check(there == {"refs/remotes/origin/" + x for x in ("HEAD", "main", FEAT)},
+          "and prunes the refs of branches origin deleted")
+
+    unread = _out(tmp, bare, "commit-tree", "-p", head, "-m", "theirs", head + "^{tree}")
+    _git(tmp, bare, "update-ref", "refs/pull/7/head", unread)
+    s = _settle(tmp, dict(item, head=unread))["repos"][0]
+    feat = "%s commit\trefs/heads/%s" % (head, FEAT)
+    check(("diverged" in (s["pull_error"] or ""), before - refs(), refs() - before) == (True, {feat}, set()),
+          "nor do settle's, which delete the merged branch alone")
+    _git(tmp, repo, "reset", "-q", "--hard", "refs/remotes/origin/main~1")
+    _git(tmp, repo, "checkout", "-qb", FEAT, head)
+    before = refs()
+    s = _settle(tmp, _planning(repo, head))["repos"][0]
+    moved = {line.split("\t")[1] for line in before ^ refs()}
+    check((s["switched"], s["pulled"], moved) == (True, True, {"refs/heads/main", "refs/heads/" + FEAT}),
+          "and bringing the default branch forward moves that branch alone")
+
+
 def group_settle_trouble(tmp):
     """after-merge.py settle: pulls that fail, git's word alone, what git refuses, and a plan not to be trusted."""
     _tools(tmp)
@@ -1931,7 +1983,7 @@ sb.commit = commit
 
 
 GROUPS = (group_records, group_record, group_check, group_check_trouble, group_check_records, group_check_fallback,
-          group_settle, group_settle_trouble, group_settle_specs)
+          group_settle, group_fetches, group_settle_trouble, group_settle_specs)
 
 
 def selftest():
