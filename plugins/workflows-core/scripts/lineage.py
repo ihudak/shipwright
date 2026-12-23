@@ -3964,7 +3964,8 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
         r.write(r.prd, old)
         got, now, out = call(r, doc, r.prd, dec)
         _check("a checkout behind the copy the ARD took in", got["behind"] == [r.prd] and got["changed"] == [] and out[0]["taken"] is True
-               and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}") and all(k in out[0] for k in ("at_ref", "ref_commit")), json.dumps([got, out]))
+               and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}") and [out[0][k] for k in ("at_ref", "ref_commit")] == [now[0][k] for k in ("at_ref", "ref_commit")]
+               and now[0]["ref_commit"] == r.run("rev-parse", "main"), json.dumps([got, out]))
         _check("which the later check does not name again", moved(r.root, "main", out)["moved"] == [])
         r.run("checkout", "-q", "--", r.prd)
         text = r.read(ard)
@@ -3975,6 +3976,66 @@ def test_a_refined_document_compares_with_the_versions_it_was_built_on():
         got, now, out = call(r, doc, r.prd, dec)
         _check("a blob that is no blob id has no items to list", [(c["path"], c["unavailable"]) for c in got["changed"]] == [(r.prd, True)], json.dumps(got))
     _with_repo(body)
+
+    def two(r):
+        """Two documents: the later one's record can put an input back to a newer copy, which the first is then compared with again."""
+        r.chain()
+        one, other = (os.path.join(r.root, r.dir, n) for n in ("ard-a.md", "ard-b.md"))
+        for doc in (one, other):
+            _write(doc, ARD)
+        old = r.read(r.prd)
+        stamp(r.root, "main", one, capture(r.root, "main", [], [r.prd]))
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        stamp(r.root, "main", other, capture(r.root, "main", [], [r.prd]))
+        r.write(r.prd, old)
+        x, y, z = (os.path.join(r.root, n) for n in ("x.json", "y.json", "z.json"))
+        got, now, _ = call(r, one, r.prd)
+        base = ("--specs", r.root, "--ref", "main")
+        _check("the first sees no change in the older copy", got["changed"] == [] and got["behind"] == [])
+        with open(x, "w", encoding="utf-8") as fh:
+            json.dump(now, fh)
+        p = _cli("resume", *base, "--built", other, "--capture", x, "--out", y)
+        _check("the second is ahead of it", p.returncode == 0 and json.loads(p.stdout)["behind"] == [r.prd], p.stderr + p.stdout)
+        p = _cli("resume", *base, "--built", one, "--capture", y, "--out", z)
+        got = json.loads(p.stdout)
+        _check("the first, made again, names the change", [(c["path"], c["changed"]) for c in got["changed"]] == [(r.prd, ["[AC#4]"])] and _load_json(z) == _load_json(y), p.stderr + p.stdout)
+        r.run("checkout", "-q", "--", r.prd)
+        r.write(r.prd, r.read(r.prd) + "\nnever committed\n")
+        stamp(r.root, "main", one, capture(r.root, "main", [], [r.prd]))
+        r.run("checkout", "-q", "--", r.prd)
+        got, _, _ = call(r, one, r.prd)
+        _check("a copy no commit held cannot be compared", [(c["path"], c["unavailable"]) for c in got["changed"]] == [(r.prd, True)], json.dumps(got))
+    _with_repo(two)
+
+    def partial(r):
+        """An older copy a partial clone never fetched is an error that names the command, never `unavailable`, and writes no file."""
+        import tempfile
+        r.chain()
+        ard = f"{r.dir}/ard.md"
+        r.write(ard, ARD)
+        stamp(r.root, "main", os.path.join(r.root, ard), capture(r.root, "main", [], [r.prd]))
+        r.commit()
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        with tempfile.TemporaryDirectory() as tmp:
+            specs, a, b = _partial(r, tmp, "clone", "blob:none"), os.path.join(tmp, "a.json"), os.path.join(tmp, "b.json")
+            base = ("--specs", specs, "--ref", "origin/main")
+            _check("capture", _cli("capture", *base, "--from-disk", r.prd, "--out", a).returncode == 0)
+            p = _cli("resume", *base, "--built", os.path.join(specs, ard), "--capture", a, "--out", b)
+            _check("the older copy was never fetched", p.returncode == 1 and "this clone has not fetched it; run this" in p.stderr and not os.path.exists(b), p.stderr)
+    _with_repo(partial)
+
+    def no_git(tmp):
+        """On a specs folder that is no git repository, an ARD's own record is still compared, though no items can be listed."""
+        prd, doc = os.path.join(tmp, "prd.md"), os.path.join(tmp, "ard.md")
+        _write(prd, PRD), _write(doc, ARD)
+        stamp(tmp, "HEAD", doc, capture(tmp, "HEAD", [], ["prd.md"]))
+        _check("as it was", resume(tmp, "HEAD", None, capture(tmp, "HEAD", [], ["prd.md"]), refined=doc)[0]["changed"] == [])
+        _write(prd, PRD.replace("one minute", "two minutes"))
+        got = resume(tmp, "HEAD", None, capture(tmp, "HEAD", [], ["prd.md"]), refined=doc)[0]["changed"]
+        _check("and changed", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        no_git(tmp)
 
     def empty(r):
         r.chain()

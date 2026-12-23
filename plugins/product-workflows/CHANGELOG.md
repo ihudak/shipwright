@@ -11,7 +11,7 @@ Install with `workflows-core` 1.130.0: beside an older one, refining an ARD stop
 
 ### Fixed
 
-- **`/create-ard` tells you what changed since the ARD you refine was written.** Until now a refine said nothing of a PRD that had moved on, kept decisions that rested on its older text, and then recorded the ARD as built on the new copy, so no later command asked either. It now lists each requirement, inherited decision and finding that was changed, added or withdrawn since, holds them against the ARD's decisions before it asks you anything else about them, and says in its report what followed from each. If you refined an ARD after its PRD changed with an earlier version, compare the two once by hand: the record no longer shows the difference.
+- **`/create-ard` tells you what changed since the ARD you refine was written.** Until now a refine said nothing of a PRD that had moved on, kept decisions that rested on its older text, and then recorded the ARD as built on the new copy, so no later command asked either. It now lists each requirement, inherited decision and finding that was changed, added or withdrawn since, holds them against the ARD before the interview goes on, asks you wherever a decision no longer fits, and says in its report what followed from each. Where it cannot compare, it stops with `CREATE_ARD_LINEAGE_FAILED` before writing anything. If you refined an ARD after its PRD changed with an earlier version, compare the two once by hand: the record no longer shows the difference.
 
 ## [3.104.4] — 2026-12-23
 
