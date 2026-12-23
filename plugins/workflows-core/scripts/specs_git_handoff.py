@@ -3372,11 +3372,12 @@ def _hr_pr(host, root, command, started, branch, mode, title, body_file, label, 
     if consent.get("forge") == "gitlab":  # §2.6.2: the server answered the push, and gh has nothing to say
         asked = entry.get("asked") if mode == "new" and isinstance(entry.get("asked"), dict) else {}
         got = asked.get("request")
-        if isinstance(got, dict) and not asked.get("note"):
+        if isinstance(got, dict) and got.get("open"):
             url = _hr_printable(lines, str(got["url"]))
             return _hr_out(row="pr-existed" if got["existed"] else "pr-opened", pr=got["number"], url=str(url),
                            print=[row("hand.pr.existed" if got["existed"] else "hand.pr.opened", {"<n>": got["number"], "<url>": url})]
-                           + _ha_beneath(lines, paths))
+                           + _ha_beneath(lines, paths)
+                           + ([lines.fill("hand.mr.note", {"<note>": _hr_printable(lines, asked["note"])})] if asked.get("note") else []))
         mod = host.forge()
         try:
             held = got if isinstance(got, dict) else mod.find(root, branch)

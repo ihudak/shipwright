@@ -2,7 +2,7 @@
 """forge.py — which forge a repository's origin is, and a GitLab merge request opened by the push itself.
 
   forge.py which --repo <path>
-  forge.py push  --repo <path> --branch <name> --target <name> --title <text> --body-file <file>
+  forge.py push  --repo <path> --branch <name> --target <name> --title <text> --body-file <file> [--draft]
   forge.py find  --repo <path> --branch <name>
   forge.py --selftest
 
@@ -14,10 +14,12 @@ which: {"forge": "github" | "gitlab" | "other", "host", "slug"}. gitlab only whe
   gitlab.com, or its ssh greeting opens "Welcome to GitLab", or origin holds a refs/merge-requests/ ref. A host's name proves
   nothing. Every probe is read-only and capped.
 push: pushes <branch> with a merge request asked for into <target>, for a gitlab origin alone:
-  {"pushed", "why", "request": {"number", "url", "existed"} | null, "note", "new": <url>}.
-  why: git's first error line where nothing was pushed. note: why no request came, in the server's words. new: the page that
-  opens one, its title filled in. The options are sent once; where the server takes none, the branch is pushed plainly.
-  A branch that already has an open request keeps it, and the push updates it. Nothing is pushed twice, forced or deleted.
+  {"pushed", "why", "request": {"number", "url", "existed", "open"} | null, "draft", "note", "new": <url>}.
+  why: git's first error line where nothing was pushed. note: why no request came, in the server's words, or what to know of
+  the one that did. new: the page that opens one, its title filled in. open: true, or null where git cannot tell. The options
+  are sent once; where the server takes none, the branch is pushed plainly. A branch that already has an open request keeps
+  it, with the title, text and target it has: the push only adds the commits, and under --draft marks it a draft. Nothing is
+  pushed twice, forced or deleted.
 find: {"number", "url"} of the request whose head is the commit origin holds <branch> at, or nulls. Whether it is open, merged
   or closed cannot be told from git.
 
@@ -154,7 +156,7 @@ def find(root, branch, at=None):
     return {"number": n, "url": _page(at, n) if n else None}
 
 
-def push_request(root, branch, target, title, body_file):
+def push_request(root, branch, target, title, body_file, draft=False):
     at = which(root)
     if at["forge"] != "gitlab":
         raise Stop("origin is no GitLab")
@@ -165,11 +167,13 @@ def push_request(root, branch, target, title, body_file):
         raise Stop("--body-file cannot be read")
     title = " ".join(title.split())
     before = heads(root).get(tip(root, branch))  # the request this branch had, open or not
-    out = {"pushed": False, "why": None, "request": None, "note": None, "new": None}
+    out = {"pushed": False, "why": None, "request": None, "draft": False, "note": None, "new": None}
     # a push option holds no line break: GitLab makes one of every \n, a text's own too, so an invisible word joiner keeps
     # that one apart; it leaves every other backslash alone (both read off a real server)
-    ask = ["merge_request.create", "merge_request.target=" + target, "merge_request.title=" + title,
+    ask = ["merge_request.create", "merge_request.target=" + target, "merge_request.title=" + ("Draft: " if draft else "") + title,
            "merge_request.description=" + body.replace("\r", "").replace("\\n", "\\\u2060n").replace("\n", "\\n")]
+    if before:  # it may be open, and an option would write over the title, the text or the target a person gave it
+        ask = ["merge_request.create"] + (["merge_request.draft"] if draft else [])
     plain = ["push", "-u", "origin", branch]
     r = git(root, *plain, *[x for o in ask for x in ("-o", o)], cap=PUSH_CAP)
     if r is not None and r.returncode and b"does not support push options" in r.stderr:
@@ -185,8 +189,9 @@ def push_request(root, branch, target, title, body_file):
     m = re.search(r"View merge request for \S+:\s+(https?://\S+/-/merge_requests/(\d+))(?=\s|$)", said)
     n = int(m.group(2)) if m else before if b"up-to-date" in r.stderr + r.stdout else None
     if n:
-        return dict(out, request={"number": n, "url": m.group(1) if m else _page(at, n), "existed": n == before},
-                    note=None if m else "nothing new was pushed, so GitLab did not say whether it is still open")
+        own = "an earlier merge request of this branch is closed, so this one carries GitLab's own title, text and target" if before and n != before else None
+        return dict(out, request={"number": n, "url": m.group(1) if m else _page(at, n), "existed": n == before, "open": True if m else None},
+                    draft=bool(draft and m and not out["note"]), note=own if m else "nothing new was pushed, so GitLab did not say whether it is still open")
     warned = re.search(r"WARNINGS:\s*(.*?)\s*={10,}", said)
     out["note"] = out["note"] or _line(warned.group(1) if warned else "", "\0") or "origin's answer named no merge request"
     out["new"] = _new(at, branch, target, title)
@@ -218,6 +223,11 @@ for line in sys.stdin:
         else:
             n = str(len(os.listdir(state)) + 1)
             open(os.path.join(state, n), "w").write("%s open\n%s\n%s\n%s" % (b, t, want.get("merge_request.title"), want.get("merge_request.description", "").replace("\\n", "\n")))
+    elif n and set(want) - {"merge_request.create"}:
+        old = open(os.path.join(state, n)).read().split("\n", 3)
+        name = want.get("merge_request.title", old[2])
+        name = "Draft: " + name if "merge_request.draft" in want and not name.startswith("Draft: ") else name
+        open(os.path.join(state, n), "w").write("\n".join([old[0], want.get("merge_request.target", old[1]), name, want.get("merge_request.description", old[3]).replace("\\n", "\n")]))
     if n:
         g("update-ref", "refs/merge-requests/%s/head" % n, new)
         say("View merge request for %s:" % b, "  " + base + n)
@@ -313,21 +323,32 @@ def selftest():
         push = lambda b, *more, **k: run("push", "--repo", w, "--branch", b, "--target", "main", "--title", title, "--body-file", body, *more, **k)
         got = push("design/ACME-1-x")
         url = "https://git.example.com/acme/shop/-/merge_requests/1"
-        check(got == {"pushed": True, "why": None, "request": {"number": 1, "url": url, "existed": False}, "note": None, "new": None}, "opened: %r" % got)
+        check(got == {"pushed": True, "why": None, "request": {"number": 1, "url": url, "existed": False, "open": True}, "draft": False, "note": None, "new": None}, "opened: %r" % got)
         said = open(os.path.join(bare, "requests", "1"), encoding="utf-8").read().split("\n", 3)
         check(said[:3] == ["design/ACME-1-x open", "main", title] and said[3] == text.rstrip("\n").replace("\\n", "\\\u2060n") and "\\new" not in said[3], "its target, title and text arrive whole: %r" % said)
         check(sh(w, "rev-parse", "--abbrev-ref", "design/ACME-1-x@{upstream}", env=env) == "origin/design/ACME-1-x", "the branch follows origin's")
         commit(w, "design/ACME-1-x")
-        check(push("design/ACME-1-x").get("request") == {"number": 1, "url": url, "existed": True}, "a second push updates it")
+        # a person has given it another title, text and target since
+        with open(os.path.join(bare, "requests", "1"), "w", encoding="utf-8") as fh:
+            fh.write("design/ACME-1-x open\nrelease\nA person's title\nA person's text")
+        check(push("design/ACME-1-x").get("request") == {"number": 1, "url": url, "existed": True, "open": True}, "a second push updates it")
+        check(open(os.path.join(bare, "requests", "1"), encoding="utf-8").read() == "design/ACME-1-x open\nrelease\nA person's title\nA person's text", "and changes nothing a person wrote")
+        commit(w, "design/ACME-1-x")
+        got = push("design/ACME-1-x", "--draft")
+        check(got.get("draft") is True and open(os.path.join(bare, "requests", "1"), encoding="utf-8").read() == "design/ACME-1-x open\nrelease\nDraft: A person's title\nA person's text", "marked a draft, its own words kept: %r" % got)
         check(run("find", "--repo", w, "--branch", "design/ACME-1-x") == {"number": 1, "url": url}, "found by its commit: %r" % run("find", "--repo", w, "--branch", "design/ACME-1-x"))
         got = push("design/ACME-1-x")
-        check(got.get("pushed") is True and got.get("request") == {"number": 1, "url": url, "existed": True} and "still open" in got.get("note", ""), "nothing new to push: what is there is found: %r" % got)
+        check(got.get("pushed") is True and got.get("request") == {"number": 1, "url": url, "existed": True, "open": None} and "still open" in got.get("note", ""), "nothing new to push: what is there is found: %r" % got)
         # one that was closed stays closed, and the next push opens another
         with open(os.path.join(bare, "requests", "1"), "r+", encoding="utf-8") as fh:
             old = fh.read()
             fh.seek(0), fh.write(old.replace(" open", " shut", 1))
         commit(w, "design/ACME-1-x")
-        check(push("design/ACME-1-x").get("request") == {"number": 2, "url": url[:-1] + "2", "existed": False}, "after a close")
+        got = push("design/ACME-1-x")
+        check(got.get("request") == {"number": 2, "url": url[:-1] + "2", "existed": False, "open": True} and "GitLab's own title" in (got.get("note") or ""), "after a close, another, said to carry GitLab's own words: %r" % got)
+        commit(w, "design/ACME-1-draft")
+        got = push("design/ACME-1-draft", "--draft")
+        check(got.get("draft") is True and open(os.path.join(bare, "requests", "3"), encoding="utf-8").read().split("\n")[2] == "Draft: " + title, "a new one, a draft: %r" % got)
         # no request came
         commit(w, "spec/ACME-2-x")
         got = run("push", "--repo", w, "--branch", "spec/ACME-2-x", "--target", "nope", "--title", "A & b", "--body-file", body)
@@ -367,6 +388,7 @@ def main():
     ap.add_argument("verb", nargs="?", choices=("which", "push", "find"))
     for name in ("repo", "branch", "target", "title", "body-file"):
         ap.add_argument("--" + name)
+    ap.add_argument("--draft", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -375,7 +397,7 @@ def main():
     try:
         if not need or not all(getattr(a, n) for n in need):
             raise Stop("usage: which --repo; find --repo --branch; push --repo --branch --target --title --body-file")
-        out = which(a.repo) if a.verb == "which" else find(a.repo, a.branch) if a.verb == "find" else push_request(a.repo, a.branch, a.target, a.title, a.body_file)
+        out = which(a.repo) if a.verb == "which" else find(a.repo, a.branch) if a.verb == "find" else push_request(a.repo, a.branch, a.target, a.title, a.body_file, a.draft)
     except Stop as e:
         print("forge: not run (%s)" % e, file=sys.stderr)
         return 2
