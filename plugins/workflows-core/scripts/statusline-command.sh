@@ -400,7 +400,7 @@ rate_bar_segment() {
     if [ "$diff" -gt 0 ]; then
       h=$(( diff / 3600 ))
       m=$(( (diff % 3600) / 60 ))
-      if [ "$h" -ge 48 ]; then
+      if [ "$h" -ge 24 ]; then
         reset_in=" $(dim)$(rgb 140 140 140)resets $(( h / 24 ))d$(( h % 24 ))h$(reset)"
       else
         reset_in=" $(dim)$(rgb 140 140 140)resets ${h}h${m}m$(reset)"
