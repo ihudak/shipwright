@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.126.0] — 2026-12-23
+
+For `dev-workflows` 4.75.0 and `product-workflows` 3.104.1.
+
+### Added
+
+- **On GitLab the push opens the merge request.** Every handoff in the specs repository, and `/promote-decisions`, `/apply-decisions` and `/init-architecture` in the architecture repository, now ask GitLab for the merge request in the push itself, with its title and text, and print its link. That needs no `gh`, no `glab` and no token: the right to push is enough. Until now the push landed, `gh` failed, and the outcome line said that no request was opened. Whether an origin is a GitLab is what its server says, never its name.
+- **`forge`**, a skill and a script, for a command that pushes a branch of its own.
+
+### Changed
+
+- **What a person wrote on an open merge request stays**: a later push of the branch adds its commits and sends no title, text or target.
+- **`/promote-decisions` asks on GitLab which waiting merge requests were closed**, since git does not show it, and a record whose request was closed can be proposed again.
+
 ## [1.125.0] — 2026-12-23
 
 For `/dev-workflows:design` 4.74.0 and `/product-workflows:specify` 3.104.0.
