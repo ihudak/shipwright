@@ -1,6 +1,6 @@
 # The small docs-workflows batch, the ungated reads — verification record
 
-**Design:** `docs/superpowers/specs/2026-12-15-docs-ungated-reads-design.md`, approved by the maintainer 2026-12-23, narrowed the same day by its revision 5 to L1 to L7, since other sessions had shipped the rest. **Plan:** `docs/superpowers/plans/2026-12-23-docs-ungated-reads.md`, revision 3. **Release:** `docs-workflows` 1.56.8, `workflows-core` 1.122.1, `dev-workflows` 4.73.14.
+**Design:** `docs/superpowers/specs/2026-12-15-docs-ungated-reads-design.md`, approved by the maintainer 2026-12-23, narrowed the same day by its revision 5 to L1 to L7, since other sessions had shipped the rest. **Plan:** `docs/superpowers/plans/2026-12-23-docs-ungated-reads.md`, revision 3. **Release:** `docs-workflows` 1.56.9, `workflows-core` 1.124.1, `dev-workflows` 4.73.15.
 
 **Measured at `a820319cf`**, the branch's head, against its merge base with `origin/main`, `9a0da2ddc`, on 2026-12-23, after the whole-branch review's fix wave and the check of that wave. Every value below was taken on that tree for this record, save where a line names another commit or a review. The workspace `.superpowers/sdd/2026-12-15-docs-ungated-reads/` is git-ignored; its files are cited by name.
 
@@ -61,3 +61,7 @@ Fixed strings, over `plugins/`, `.claude/rules/`, `docs/maintainers/`, `CLAUDE.m
 - **No command was run live.** The live checks are in `docs/superpowers/to-test-on-real-project.md`, *The small docs-workflows batch, the ungated reads*.
 - The mounts were a `.git` made unwritable, never a real read-only mount. No trace had a pull request open.
 - Twelve entries went to `docs/superpowers/to-fix.md`, two of them SECURITY: a failed git read outside these commands can still print `origin`'s credential.
+
+## 7. After this record was written
+
+`main` moved twice while the pull request's checks ran, and took this release's numbers: PR #289 (`b4e5005d5`: `workflows-core` 1.123.0, `product-workflows` 3.102.0), then PR #291 (`30c32d429`: `workflows-core` 1.124.0, `docs-workflows` 1.56.8, `dev-workflows` 4.73.14 and three more). The branch merged both. **The release is `docs-workflows` 1.56.9, `workflows-core` 1.124.1 and `dev-workflows` 4.73.15**; sections 1 to 6 were measured when it was 1.56.8, 1.122.1 and 4.73.14, and the name of the release at this record's head and in the registers was changed with it. The release files alone conflicted: the catalog, the plugins' `plugin.json` and CHANGELOGs, and the coupling file, whose oldest bullet (1.114.6) went at the first merge to keep it under 20,000 characters. Each CHANGELOG was rebuilt as this release's section above `main`'s file, byte for byte. No command or reference of this batch was changed by either pull request, save `specs-repo-git.md` outside §3.2, which `backlog-run.md` §8 restates. The eight gates and the self-tests of `backlog-lines.py`, `lineage.py` and `key-discovery.py` pass on the merged tree.

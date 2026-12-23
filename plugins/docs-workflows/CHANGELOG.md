@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.56.8] — 2026-12-23
+## [1.56.9] — 2026-12-23
 
-With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
+With `workflows-core` 1.124.1 and `dev-workflows` 4.73.15.
 
 ### Fixed
 
@@ -31,6 +31,12 @@ With `workflows-core` 1.122.1 and `dev-workflows` 4.73.14.
 - **A folder from before the `PRD-` prefix that holds an `idea.md` and no `prd.md`** is still answered with `/create-prd` where its PRD stands on another branch alone: look at the other branches first.
 - **On a read-only specs mount `/document` and `/release-notes` read the folder's own files** and look for the PRD in the folder alone.
 - **In a partial clone the lineage report can name a document git cannot read as missing or unrecorded**: `Lineage: current` is withheld, but the reason it gives is wrong.
+
+## [1.56.8] — 2026-12-23
+
+### Fixed
+
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
 
 ## [1.56.7] — 2026-12-23
 

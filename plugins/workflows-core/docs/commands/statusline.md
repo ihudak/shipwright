@@ -27,7 +27,7 @@ Installs the vendored script to a stable per-user path (`~/.claude/dev-workflows
 
 ## Updates
 
-The installed script is a copy, so a plugin update does not change it by itself. The plugin's [`statusline-refresh` hook](../reference/hooks.md) closes that gap: at every session start it compares the installed copy with the script the installed plugin version ships, and where they differ it puts the new one in place, keeping the old one as `statusline-command.sh.prev`. So after a `claude plugin update` of `workflows-core` and a restart, the new status line arrives with nothing to re-run.
+The installed script is a copy, so a plugin update does not change it by itself. The plugin's [`statusline-refresh` hook](../reference/hooks.md) closes that gap: at every session start it compares the installed copy with the script the installed plugin version ships, and where they differ, and nobody edited the installed one, it puts the new one in place, keeping the old one as `statusline-command.sh.prev`. So after a `claude plugin update` of `workflows-core` and a restart, the new status line arrives with nothing to re-run.
 
 **No restart is needed either.** No hook fires on `/reload-plugins` or on `claude plugin update`, so the status line checks for itself: on each render, where Claude Code's plugin registry, `installed_plugins.json` in its config directory, is newer than the identity record, it looks up `workflows-core`'s install path there, and where that is not the one the hook last ran from, it runs that install's own refresh hook. The new script and version take over from that render on. The check costs a file-date comparison on a render with nothing new, and needs `jq`. It finds the install only where one `workflows-core` entry in the registry is this one — the entry naming the folder the hook last ran from, else the only one; with two marketplaces shipping `workflows-core` and an update that moved this one, it does nothing, and the next session start brings the update as before.
 
@@ -35,7 +35,7 @@ The hook also writes the identity record at each session start, and on the statu
 
 **It replaces only a copy it can prove is unedited.** The install records the installed script's SHA-256 in `~/.claude/dev-workflows/statusline-command.sh.sha256`, and the hook replaces the script only while it still matches that record, then records the new one. A copy you edit by hand stops matching, and from then on the hook leaves it alone; run `/workflows-core:statusline` again to go back to the shipped script and to updates.
 
-**An install made before 1.89.0 has no record**, so the hook leaves it alone too, unless it already equals the shipped script, in which case the hook records it and updates follow from then on. Run `/workflows-core:statusline` once to start following updates. Without `shasum` or `sha256sum` the hook replaces nothing, and the status line stays at the version last installed.
+**An install made before 1.89.0 has no record.** The hook knows it all the same where nobody edited it: it carries the SHA-256 of every script shipped up to 1.121.0, replaces a copy that matches one, and records the new one, so updates follow from then on. With a record, only the record counts: an older script you put back by hand stays. A session started before an update still holds the older version's hook, and that hook puts nothing back over what a newer version wrote. Without `shasum` or `sha256sum` the hook replaces nothing, and the status line stays at the version last installed.
 
 ## Identity line
 

@@ -5,9 +5,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
-## [1.122.1] — 2026-12-23
+## [1.124.1] — 2026-12-23
 
-With `docs-workflows` 1.56.8 and `dev-workflows` 4.73.14.
+With `docs-workflows` 1.56.9 and `dev-workflows` 4.73.15.
 
 ### Fixed
 
@@ -19,6 +19,34 @@ With `docs-workflows` 1.56.8 and `dev-workflows` 4.73.14.
 ### Changed
 
 - The references page says what the lineage check of the two commands takes and notes, and the grounding page when `/release-notes` recommends the diffs.
+
+## [1.124.0] — 2026-12-23
+
+With `product-workflows` 3.103.0, `dev-workflows` 4.73.14, `docs-workflows` 1.56.8, `guideline-reviewers` 1.2.15 and `prose-style` 0.8.8.
+
+### Fixed
+
+- **The status line follows updates from any copy nobody edited**, one installed before 1.89.0 included: the refresh hook knows every script shipped before. It needed `/workflows-core:statusline` run once more in each home.
+- **A session older than an update no longer puts the older status line back**: its hook, from this version on, leaves alone what a newer version of the same edition wrote.
+- **A reset a day or more away is shown in days**, `4d2h`; it was 48 hours before.
+- **A model newer than the price table is reported as unpriced**, not priced as the older model its name begins with: `claude-opus-5-7` cost what Opus 5 does. An id ending in `-fast` is priced in fast mode.
+- **`architecture-chapters` §10, `chapter-planner` and `chapter-reviewer`**: a long document has a dispatch of its own, an unreadable one costs itself alone, one row can account for several headings, and what the architect left out is no finding.
+- **The agents that search find what stands behind a symbolic link**, and what a braces pattern or a path from the folder's top names: the search each does through Bash named the folder in a way neither `find` nor `grep` follows on macOS.
+
+## [1.123.0] — 2026-12-23
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.102.0).
+
+### Changed
+
+- **`architecture-chapters`**: a decision that waits for an ADR comes back when the wait is over; the architect sees what an edit takes out; a moved citation is recorded; a clone behind origin stops the run; and what to do after a stop once the branch is cut.
+- **`chapter-planner`** takes out no more than its new text replaces, names a bare anchor in one edit alone, and looks for the words of a decision that is gone in the chapters `applied.yaml` names. **`chapter-reviewer`** checks that a removed rule no longer holds, and reads what is recorded as one team's own.
+- **`architecture-promotion` §5, `promotion-scout` and `adr-drafter`**: a superseding request carries its whole text, from a review or any other decision, and the drafter reads the file it stands in. Where a request says only what it cannot follow, the draft marks what the architect has to decide, and the pull request names it.
+
+### Fixed
+
+- `specs-repo-git` §4 excepts three keyless commands from its recipe, not two.
+
 ## [1.122.0] — 2026-12-23
 
 Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.
