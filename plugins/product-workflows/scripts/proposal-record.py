@@ -850,7 +850,8 @@ def _commit(specs):
 
 def _commit_named(specs, rel, data):
     """Commit `specs` with `data` at `rel`, bytes under it. A file system may refuse a name that is not UTF-8, as macOS
-    does: the file is then staged into the index alone, so the commit holds the name on every system."""
+    does: the file is then staged into the index alone, so the commit holds the name on every system. Where it takes the
+    name, the file stays, for a read of the working tree to meet."""
     path, held = os.path.join(os.fsencode(specs), rel), True
     try:
         with open(path, "wb") as fh:
@@ -866,8 +867,6 @@ def _commit_named(specs, rel, data):
         subprocess.run(["git", "update-index", "-z", "--add", "--index-info"], cwd=specs, check=True,
                        input=b"100644 " + oid + b"\t" + rel + b"\0", capture_output=True)
     _git(specs, "commit", "-q", "-m", "c")
-    if held:
-        os.remove(path)
     return _git(specs, "rev-parse", "HEAD").strip()
 
 
@@ -1270,8 +1269,12 @@ def case_a_name_that_is_not_utf8_at_the_ref(tmp):
     os.remove(os.path.join(folder, "grounding", "link.md"))
     rel = os.fsencode(os.path.relpath(folder, specs))
     head = _commit_named(specs, rel + b"/notes-\xff.txt", b"not an input\n")
+    # both reads pass over it: the ref's, and the working tree's where the file system holds the name
     assert record(specs, folder, None, [], ref=head) == record(specs, folder, None, [])
-    head = _commit_named(specs, rel + b"/grounding/\xfe-grounding.md", b"an input\n")
+    named = rel + b"/grounding/\xfe-grounding.md"
+    head = _commit_named(specs, named, b"an input\n")
+    if os.path.lexists(os.path.join(os.fsencode(specs), named)):
+        os.remove(os.path.join(os.fsencode(specs), named))
     _refused(lambda: record(specs, folder, None, [], ref=head), "not UTF-8")
     _refused(lambda: land(specs, folder, None, [], head, os.path.join(tmp, "x")), "not UTF-8")
 

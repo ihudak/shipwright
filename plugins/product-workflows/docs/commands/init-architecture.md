@@ -52,7 +52,7 @@ flowchart TD
 - **`python3`** — the foundation, the inventory and the radar are the bundled script `scripts/architecture-init.py`'s. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
 - **`$REPOS_PATH`** (optional): the code clones the radar is read from, each at its default branch as last fetched.
 - **`$SPECS_PATH`** (optional): only the session's feedback goes there. A project may set this repository up before it has any specification.
-- **`gh`** (optional): it opens the pull request. On a host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch.
+- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself; with no remote, the result stays a local branch.
 
 It reads npm, Composer and Python package files, Dockerfiles and Compose files. Compose files are known by their content, whatever their name. Others, such as `go.mod`, `pom.xml` or Terraform files, and those in hidden folders, are named as not read, one line for each kind; a project with no file it reads gets no radar. Packages copied into a `vendor` folder are not the project's own and are left out. You can name a technology no file declares, such as a managed database. A package asked for by a URL is listed without the URL, which can hold a password. Documents are read as Markdown, plain text or PDF; for a Word file it asks for a PDF export.
 

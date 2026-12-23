@@ -87,7 +87,7 @@ The table abbreviates each file's `paths:` frontmatter, which is authoritative: 
 | `docs-grounding.md` | `workflows-core/`: `references/*-grounding.md`, `agents/*-grounder.md`; the architecture KB's and promotion's files; and 29 command files (the rules file's `paths:` names each) | docs/architecture grounding; the architecture KB and promotion authorities |
 | `workflows-core.md` | `workflows-core/**`, `*/commands/*.md`, `*/agents/*.md` | plugin facts, authorities, map |
 | `workflows-core-model-routing.md` | as `workflows-core.md` | the model-routing authority and its callers |
-| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py`, `tree-snapshot.py`, `run-folder.py`; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
+| `workflows-core-bounded-run.md` | `*/scripts/`: `bounded.py`, `tree-snapshot.py`, `run-folder.py`, `git-read.py`; `*/commands/*.md`, `*/agents/*.md`, `*/references/**`; `.github/workflows/validate-catalog.yml` (repo root) | the bounded-run authority and the copied-scripts rule |
 | `workflows-core-run-folder.md` | `*/scripts/run-folder.py`, `*/commands/*.md`, `*/agents/*.md`, `*/references/**` | the run-folder authority and its invariants |
 | `workflows-core-triage.md` | as `workflows-core.md` | the finding-triage authority |
 | `workflows-core-implementation-format.md` | as `workflows-core.md`, plus `*/references/**` | the implementation-format authority |
@@ -158,8 +158,9 @@ Each reference below is the **single source of truth** for what it owns; `<plugi
 - `workflows-core:finding-triage` — the orchestrator's step between a reviewer's findings and a fixer (keep, mark unverified or dismiss), its re-review rules, and the patch gate → `workflows-core-triage.md`
 - `workflows-core:specs-repo-git` — `specs-preflight`, `commit-artifacts`, the bounded write authority, the specs-repo git hard rules → `workflows-core-git.md`
 - `workflows-core:phase-handoff` — `handoff-to-main`, `require-on-main`, `branch-check`, the branch-prefix authority, the handoff consent choice → `workflows-core-handoff.md`
-- `workflows-core:document-lineage` — the lineage record, the moved rule, the kind table, `record`, `upstream-check` and `inputs-check` → `workflows-core.md`
-- `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the `prep` output contract → `workflows-core-read-only.md`
+- `workflows-core:document-lineage` — the lineage record, the moved rule, the kind table, `record`, `upstream-check`, `inputs-check` and `session-inputs` → `workflows-core.md`
+- `workflows-core:sibling-epics` — what a run on one Epic reads of the PRD's other Epics, and how each finding is asked about → `workflows-core.md`
+- `workflows-core:read-only-repos` — read-only mount detection, the clone test, write-free ref reading, the inert read, the `prep` output contract → `workflows-core-read-only.md`
 - `workflows-core:docs-grounding` — `$DOCS_PATH` grounding: the resolution gate, `resolve-docs-grounding`, grill-rank / writer-attach → `docs-grounding.md`
 - `dev-workflows:bug-diagnosis` — repro first, ranked hypotheses, tagged instrumentation, a regression test at a seam → `dev-workflows-authorities.md`
 - `dev-workflows:code-handoff` — the code repo's `finish-code-branch`: commit, consent-gated push and pull request; a unit's revert (§6) → `dev-workflows-authorities.md`

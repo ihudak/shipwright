@@ -42,7 +42,7 @@ both. It loads session-branch.py as a module, so the §2.1 classifier, the §4 s
   specs-git.py --specs "<value>" handoff act --command /<name> [--started <stamp>] --prefix <pfx>
                (--folder=<f> | --keyless harvest|promote) [--label=<the handoff>]
                [--recorded-branch <b>, with --effect-started] [--effect-started] [--path=<p>]... [--paths-from=<file>]...
-               [--inputs-from=<file>] --message-file=<file> [--misrooted-stdin] [--ended <stamp>]...
+               [--inputs-from=<file>] --message-file=<file> [--body-file=<file>] [--misrooted-stdin] [--ended <stamp>]...
   specs-git.py --specs "<value>" handoff pr --command /<name> [--started <stamp>] --branch <b>
                --mode new|earlier|reused --title <title> --body-file <file> [--label=<the handoff>] [--misrooted-stdin]
   specs-git.py --specs <root> replay --for start|end --command /<name> --branch <name> [--set-upstream] [--timed-out]
@@ -6376,7 +6376,8 @@ def _handoff_host():
     record of a branch left to merge, which phase-handoff §2.6 writes; handoff_diff, phase-handoff §2.2's
     three-dot test of the branch a cut leaves and §2.3's two tests that place a deliverable, handoff_stage and
     handoff_commit, §2.3's stage and §2.4's commit, and g0_block (_g0_block), the G0 block a handoff re-emits where HEAD
-    is one no command may name; and not_run (NotRun)."""
+    is one no command may name; forge, the module that tells a GitLab origin and opens its merge request by the push
+    (§2.6.2); and not_run (NotRun)."""
     state, lines = _flow()
     return types.SimpleNamespace(state=state, lines=lines, open_runs_of=open_runs_of, end_protection=end_protection,
                                  ask_runs=ask_runs, open_run=_open_run, head_branch=_head_branch, branch_key=branch_key,
@@ -6390,6 +6391,7 @@ def _handoff_host():
                                  reserved=lambda name: RESERVED.match(name) is not None, in_class=_in_class,
                                  key_re=KEY_RE, record_opened=_record_opened, handoff_diff=handoff_diff,
                                  handoff_stage=handoff_stage, handoff_commit=handoff_commit,
+                                 forge=lambda: _load_module("forge"),
                                  g0_block=lambda specs, default: _g0_block(lines, specs, default), not_run=NotRun)
 
 
@@ -6624,6 +6626,9 @@ def handoff_cli(a):
             if not os.path.isfile(a.message_file):
                 raise NotRun("usage: --message-file names no file: handoff act takes the file the run wrote its "
                              "commit message into")
+            if a.body_file is not None and not os.path.isfile(a.body_file):
+                raise NotRun("usage: --body-file names no file: handoff act takes the file the run wrote the merge "
+                             "request's body into (workflows-core:phase-handoff §2.6.2)")
             try:  # a file the call names that cannot be read is the call built wrong, never a by-hand handoff
                 declared = _declared(a.path, a.paths_from)
                 inputs = _declared([], [a.inputs_from]) if a.inputs_from else []
@@ -6683,7 +6688,8 @@ def handoff_cli(a):
     if a.handoff_cmd == "act":
         given = {"path": list(a.path), "paths_from": [os.path.abspath(f) for f in a.paths_from],
                  "inputs_from": os.path.abspath(a.inputs_from) if a.inputs_from else None,
-                 "message_file": os.path.abspath(a.message_file)}
+                 "message_file": os.path.abspath(a.message_file),
+                 "body_file": os.path.abspath(a.body_file) if a.body_file else None}
         return handoff.handoff_act(_handoff_host(), a.specs, a.command, a.started, a.prefix, folder, a.keyless,
                                    a.label, a.recorded_branch, a.effect_started, declared, inputs, given, notice,
                                    a.ended)
@@ -6874,6 +6880,7 @@ def main():
     q.add_argument("--paths-from", action="append", default=[])
     q.add_argument("--inputs-from")
     q.add_argument("--message-file", required=True)
+    q.add_argument("--body-file")
     q.add_argument("--misrooted-stdin", action="store_true")
     q.add_argument("--ended", action="append", default=[])
     q = hsub.add_parser("pr")

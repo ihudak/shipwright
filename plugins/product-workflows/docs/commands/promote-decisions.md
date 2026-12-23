@@ -49,7 +49,7 @@ flowchart TD
 - **A writable architecture repository**: the session's own project — one holding an ADR folder and a catalog or radar file — or `$ARCHITECTURE_REPO_PATH` where that clone is writable. Its checkout must be clean, on its default branch and not ahead of origin. A completed run returns it to that branch.
 - **`$SPECS_PATH`**, with `architecture/index.yaml` on its default branch, no uncommitted change under `architecture/`, and no unmerged `kb/` branch.
 - **`python3`** — the signals are product-workflows' bundled script `scripts/promotion-signals.py`, run with `--layout prd`. `uv` is optional: it runs the repository's decision tests from prebuilt wheels, which needs the network; without it the run says the tests did not run.
-- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed.
+- **`gh`** (optional): it opens both pull requests, and checks whether a pending promotion's pull request was closed. On GitLab it is not needed: the push opens the merge request, and the run asks you which pending ones were closed.
 - **Security findings registers** (optional): the registers `/security-workflows:scan` keeps under `$SPECS_PATH/security/`, read on the default branch for the weakness classes that recur across them. None is required, and none ever stops the run.
 
 ## What it produces

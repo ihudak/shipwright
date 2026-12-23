@@ -50,7 +50,7 @@ flowchart TD
 - **`$SPECS_PATH`**, read on its default branch. With no team knowledge base there, the run works from the ADRs and from the ARDs' statements and reviews, and names the ARD decisions it leaves out.
 - **`python3`** — what is waiting is found by the bundled script `scripts/architecture-apply.py`. `uv` is optional: it runs the repository's tests; without it the run says they did not run.
 - **`$REPOS_PATH`** (optional): code clones, to tell what is built from what is not.
-- **`gh`** (optional): it opens the pull request. On a host `gh` does not serve, the branch is pushed and you open the request yourself.
+- **`gh`** (optional): it opens the pull request. On GitLab the push opens the merge request itself; on another host `gh` does not serve, the branch is pushed and you open the request yourself.
 
 ## What it produces
 
