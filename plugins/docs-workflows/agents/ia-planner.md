@@ -17,7 +17,7 @@ It writes no file. `/docs-audit` assembles what this agent returns into `.dev-wo
 
 The caller passes the structured brief `${CLAUDE_PLUGIN_ROOT}/references/handoff/ia-planner.md` fixes:
 
-- **`surfaces[]`** — `docs-auditor`'s return, verbatim. This is what units are made from.
+- **`surfaces[]`** — `docs-auditor`'s return, verbatim, save an id the caller changed. This is what units are made from.
 - **`audiences[]`** — which audiences this run plans for; both where the caller names none.
 - **`unresolved[]`** — the themes `docs-auditor` could not settle. Context, and echoed back untouched.
 - **`existing_units[]`** and **`existing_tutorial_candidates[]`** — on a `--refresh` run, what the backlog already holds. Each existing unit carries its stored `priority` **and its stored `priority_reason`**, because the refresh comparison below is a comparison of both fields and a unit supplied without the reason cannot be compared at all.

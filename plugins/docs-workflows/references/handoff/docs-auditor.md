@@ -2,7 +2,7 @@
 
 **Core references.** A citation of the form `workflows-core:<name>` names a shared reference in the `workflows-core` plugin. Load it with `Skill(skill: "workflows-core:reference", args: "<name>")` — never by path: `${CLAUDE_PLUGIN_ROOT}` resolves to this plugin, which does not carry it.
 
-The input and output contract for `docs-auditor`, read by the agent itself. `ia-planner` consumes this block's `surfaces[]` and `unresolved[]` verbatim; `${CLAUDE_PLUGIN_ROOT}/references/handoff/ia-planner.md` is the other half of that pair and the two agree field for field. The field names of a surface are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/backlog-format.md` §1's and the surface kinds are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-model.md` §2's; neither is restated here.
+The input and output contract for `docs-auditor`, read by the agent itself. `ia-planner` consumes this block's `surfaces[]` and `unresolved[]` verbatim, save an id the caller changed because a surface it kept in the file holds that one; `${CLAUDE_PLUGIN_ROOT}/references/handoff/ia-planner.md` is the other half of that pair and the two agree field for field. The field names of a surface are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/backlog-format.md` §1's and the surface kinds are `${CLAUDE_PLUGIN_ROOT}/references/docs-audit/coverage-model.md` §2's; neither is restated here.
 
 ## Input
 
