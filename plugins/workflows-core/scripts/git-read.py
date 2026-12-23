@@ -36,34 +36,30 @@ Exit codes: git's own where the read is made; 125 where nothing is read, with a 
   git-read: not run (<reason>)
   git-read: unreadable (a filter driver applies): <path, as a JSON string>
 
-What an inert read answers otherwise than a plain one. Most of it comes with nothing on stderr:
-  - An object a partial clone has not fetched stays unfetched, and some reads then answer that it does not exist. For a
-    missing blob, cat-file -e exits 1; cat-file --batch, --batch-check and --batch-command print `<name> missing` and
-    exit 0; ls-tree -l prints BAD for its size and exits 0. In a clone without its trees, rev-parse --verify -q
-    HEAD:<path> exits 1, and cat-file -e HEAD:<path> exits 128 saying that the path does not exist. None of these tells
-    "not fetched" from "not in the repository", so in a partial clone no test of existence may rest on one. A read that
-    needs the content (cat-file -p, show, grep <rev>, diff --stat, log -p, log -S, blame) exits 128, and a git that
-    reads no GIT_NO_LAZY_FETCH may do so for the others too.
-  - A work-tree file is read without its filter, by status, diff, diff-files, diff-index, ls-files -m, blame and
-    hash-object: where the filter changes content, as git-lfs does, an unchanged file can read as changed, and the id is
-    not the one git records. cat-file --filters prints the stored form. filtered() says which paths a filter covers.
-  - A textconv and an external diff are not used: diff, log, show and blame show, and log -S and -G search, the content
-    itself.
-  - A path that a merge driver would have merged is a conflict: merge-tree exits 1, and --remerge-diff shows one.
-  - A submodule is listed by status, diff, diff-files and diff-index where it is at another commit, even one the
-    configuration ignores, and never for changes inside it. The caller's own --ignore-submodules=all still hides it.
-  - No signature is verified and none of gpg's text is shown. For a signed commit %G? is N, or B where the signature is
-    an SSH one, the exit code is 0, and stderr says that /dev/null could not be run.
-  - log and show start from the medium format, and a submodule's diff is the short one, whatever is configured.
-  - rev-parse --git-path hooks answers /dev/null, and hooks/<name> /dev/null/<name>, in every repository. Under run(),
-    `git config` likewise answers with the values set here.
-  - --alternate-refs adds nothing, and stderr says that /dev/null could not be run. The rest of the read is answered,
-    exit 0; rev-list with no other revision exits 129, or answers for none where --stdin gave the option.
-  - status and diff do not write a refreshed index back, so diff-files goes on listing a file touched and not changed.
-  - Nothing is paged; grep -O prints the matching lines.
-  - A bare repository found without GIT_DIR is no repository: exit 128. A read git also makes outside a repository
-    answers as it does there: diff takes its two arguments for files, so diff HEAD~1 HEAD exits 1, which under --quiet
-    would mean that they differ, and hash-object gives the file's id.
+What an inert read answers otherwise than a plain one, most of it without an error:
+  - An object a partial clone has not fetched stays unfetched, and a read can then answer as it does for one that does
+    not exist: cat-file -e fails; cat-file --batch, --batch-check and --batch-command print `missing` and exit 0;
+    ls-tree -l prints BAD for its size and exits 0; rev-parse --verify <rev>:<path> fails where a tree is missing; and
+    an error can say that the path does not exist. So in a partial clone a failed test of existence does not show that
+    something is absent from the repository.
+  - A work-tree file is read without its filter driver; end-of-line and ident conversions still apply. Where the driver
+    changes content, as git-lfs does, an unchanged file can read as changed (status, diff, diff-files, diff-index,
+    ls-files -m, blame), and hash-object and cat-file --filters answer without the driver's part. filtered() says which
+    paths a driver covers.
+  - No textconv and no external diff is used: diff, log, show and blame work on the content itself.
+  - A path that a configured merge driver would have merged is a conflict, in merge-tree and under --remerge-diff.
+  - A submodule at another commit shows as changed even where the configuration ignores it, and changes inside one never
+    show. The caller's own --ignore-submodules=all hides both.
+  - No signature is verified: what %G? and its like answer for a signed commit means nothing here.
+  - log and show use the medium format, and a submodule's diff the short one, unless the caller asks for another.
+  - rev-parse --git-path hooks names /dev/null, never the hooks directory, and under run() `git config` answers with the
+    values set here.
+  - --alternate-refs finds no ref.
+  - status leaves the index as it is. diff can write a refreshed one, as plain git's does, with every hook off; a caller
+    that must not write uses diff-files or diff-index, which can list a file that was touched and not changed.
+  - Nothing is paged.
+  - From git 2.38 on, a bare repository found without GIT_DIR is no repository: a read that needs one fails, and diff
+    takes its two arguments for files, so diff <a> <b> can exit 1 with nothing compared.
 
 What stays outside: a program the caller itself names (grep -O<pager>, a git on PATH), and git's own programs, which
 run under the same settings (git describe for %(describe), git submodule for status.submoduleSummary). A program git
@@ -105,9 +101,9 @@ FIXED: tuple[str, ...] = (
 )
 
 ENV: dict[str, str] = {
-    "GIT_OPTIONAL_LOCKS": "0",     # status and diff write no refreshed index
-    "GIT_NO_LAZY_FETCH": "1",      # a partial clone's missing object is an error, never a fetch ...
-    "GIT_ALLOW_PROTOCOL": "none",  # ... by a git that reads no GIT_NO_LAZY_FETCH either
+    "GIT_OPTIONAL_LOCKS": "0",     # status writes no refreshed index; diff writes one whatever this says
+    "GIT_NO_LAZY_FETCH": "1",      # an object a partial clone lacks is never fetched ...
+    "GIT_ALLOW_PROTOCOL": "none",  # ... nor by a git that reads no GIT_NO_LAZY_FETCH
     "GIT_TERMINAL_PROMPT": "0",
 }
 
@@ -556,6 +552,14 @@ class _Lab:
         except FileNotFoundError:
             return []
 
+    def index(self, repo):
+        with open(self.path(repo, ".git", "index"), "rb") as fh:
+            return fh.read()
+
+    def hooks(self):
+        """The hooks this git takes from the configuration of `r`: none before it had any such."""
+        return self.git("r", "hook", "list", "post-index-change", check=False).stdout.splitlines()
+
     def cli(self, *args, **kw):
         """The command, run as its callers run it."""
         return self.start([sys.executable, os.path.abspath(__file__), *args], **kw)
@@ -568,7 +572,7 @@ class _Lab:
         utf8 = {"LC_ALL": "C.UTF-8"}
         old = "" if self.version >= (2, 38) else "git before 2.38"
         loud = "" if self.version >= (2, 45) else "git before 2.45, which may exit 128 here"
-        hooks = self.git("r", "hook", "list", "post-index-change", check=False).stdout.splitlines()
+        hooks = self.hooks()
         no_hook = ["" if name in hooks else "git hook list names no such hook" for name in (b"evil", b"ev\xffil")]
 
         def refused(r):
@@ -685,15 +689,25 @@ def _other_cases(lab):
         return None
 
     def index_unwritten():
-        def index():
-            with open(lab.path("clean/.git/index"), "rb") as fh:
-                return fh.read()
         lab.before("clean")
-        before = index()
+        before = lab.index("clean")
         run(inert(clean, lab.env), "status", stdout=subprocess.DEVNULL)
-        after = index()
+        after = lab.index("clean")
         lab.git("clean", "status")
-        return _problem(after == before and index() != before, "inert wrote", after != before)
+        return _problem(after == before and lab.index("clean") != before, "inert wrote", after != before)
+
+    def index_written_by_diff():
+        """A diff does write the index, so there it is the hooks being off that keeps post-index-change from running."""
+        def made(read):
+            lab.before("r")
+            before = lab.index("r")
+            read()
+            return lab.index("r") != before, lab.marks()
+        plain = made(lambda: lab.git("r", "diff", "--quiet"))
+        got = [made(lambda: run(inert(r, lab.env), "diff", "--quiet", capture_output=True)),
+               made(lambda: lab.cli("-C", r, "diff", "--quiet"))]
+        ran = {"hook-dir"} | ({"hook-config"} if b"evil" in lab.hooks() else set())
+        return _problem(plain[0] and ran <= set(plain[1]) and got == [(True, [])] * 2, plain, got)
 
     def env_set():
         lab.put("empty", b"")
@@ -862,8 +876,8 @@ def _other_cases(lab):
                         and ended.returncode == -signal.SIGPIPE and not ended.stdout, absent, piped, ended)
 
     cases = {f.__name__: f for f in (
-        plain_answers, index_unwritten, env_set, caller_count_kept, caller_parameters_refused, odd_names, no_keys,
-        config_unreadable, git_not_answering, old_git_refused, old_git_runs, repo_held_absolute,
+        plain_answers, index_unwritten, index_written_by_diff, env_set, caller_count_kept, caller_parameters_refused,
+        odd_names, no_keys, config_unreadable, git_not_answering, old_git_refused, old_git_runs, repo_held_absolute,
         module_by_path, cli_hash_object, cli_refused, cli_accepted, cli_becomes_git)}
     cases["filtered"] = filtered_paths
     return cases
