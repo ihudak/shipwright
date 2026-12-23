@@ -55,13 +55,13 @@ items:
         source: "<the citation as written in new_text>"
         built: { state: built | not-built | unknown, evidence: "<file:line @ commit, or what was searched>" }   # null where it does not apply
 citations:
-  - { source: <as items_file gives it>, digest: <as items_file gives it>, path: <path>, line: <line>, id: <the dead id>, anchor: "<as above>", new_text: "<the replacement, or empty to remove>", reason: "<one line>" }
+  - { source: <as items_file gives it>, digest: <as items_file gives it>, path: <path>, line: <line>, id: <the dead id; for a moved statement, its `was`; for an orphan, its source>, anchor: "<as above, or none>", new_text: "<the replacement, or empty to remove>", reason: "<one line>" }
 suggestions: ["<one line>", …]
 notes: ["<one line the architect should know that belongs to no one edit, such as a clone too old to settle what is built>", …]
 error: <one line — ERROR only>
 ```
 
-**Where an edit goes.** A bare `anchor` is replaced by `new_text`: use it to change a line, or to add within one, quoting enough of the line to stand once. `after:` puts `new_text` on new lines below the line the text stands in. `end-of:` takes the heading's whole line, its `#`s included, and puts `new_text` at the end of that section, before the next heading as high; `new_text` may itself open a section. A line break at the end of `new_text` is dropped, and your caller adds what the place needs. Quote `anchor` as YAML needs: in single quotes where it holds a double one. Several edits may name one `after:` or `end-of:` place, and are made in the order given. A bare anchor is named by one edit alone, of all you return, since it is gone once replaced: where several items change one text, one edit carries them all, its `source` naming each, and the others' `reason` names that item.
+**Where an edit goes.** A bare `anchor` is replaced by `new_text`: use it to change a line, or to add within one, quoting enough of the line to stand once. `after:` puts `new_text` on new lines below the line the text stands in. `end-of:` takes the heading's whole line, its `#`s included, and puts `new_text` at the end of that section, before the next heading as high; `new_text` may itself open a section. A line break at the end of `new_text` is dropped, and your caller adds what the place needs. An anchor may span lines: where a line stands twice in its file, take in the line above or below it, until what you quote stands once. Quote `anchor` as YAML needs: in single quotes where it holds a double one. Several edits may name one `after:` or `end-of:` place, and are made in the order given. A bare anchor is named by one edit alone, of all you return, since it is gone once replaced: where several items change one text, one edit carries them all, its `source` naming each, and the others' `reason` names that item.
 
 One entry for every number asked for, in order. `edits` is `[]` for a `team` item, for one a chapter already states, for one another item carries, and for one that only conflicts.
 

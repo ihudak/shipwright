@@ -19,14 +19,14 @@ Corrects 3.100.0's `/apply-decisions`, which could lose a decision without sayin
 - **A new review is no longer paired with an older, granted one** of the same artifact, which put the first one's exception at risk.
 - **A run that only moves or removes a dead citation can finish**, and an unmerged run is noticed by any entry it wrote, reworded or took out.
 - **A slip in an ARD is never read as a decision taken back**: an ADR superseded in part stays live, and a heading or a code fence that hides a section takes nothing out of the chapters. *Nothing to apply* names every problem it met.
-- **An entry whose decision is gone is dropped**, so a request for an ADR ends with the decision that needed it, and a chapter that cites a statement by the section it has left is corrected.
-- A statement moved to another section of its ARD, or whose source only changed its line number, stays settled; text beside the governance baseline and an open review under a ticked one are read; an empty `applied.yaml` and one checked out with CRLF line endings are written, and its file mode is kept. A run over 140 ARDs takes 9 seconds rather than 66. Entries 3.100.0 wrote for a statement or a review that names a source line, `file.ts:42`, come back once.
+- **An entry whose decision is known to be gone is dropped**, and the report names it, so a request for an ADR ends with the decision that needed it. An entry of another team, whose specs repository shares the architecture repository, is left alone. A chapter that cites a statement by the section it has left is corrected.
+- A statement moved to another section of its ARD, or whose source only changed its line number, stays settled; text beside the governance baseline and an open review under a ticked one are read; an empty `applied.yaml` and one checked out with CRLF line endings are written, and its file mode is kept. A run over 140 ARDs takes 10 seconds rather than 66. Entries an earlier version wrote for a statement or a review that names a source line, `file.ts:42`, or stands in a nested or an indented list, come back once.
 - **`/create-ard`** ticks a refused review once its departure is corrected, and puts one back to you where the ADR it asked for was turned down.
 
 ### Changed
 
 - **You see the text an edit takes out**, and the reviewer checks that it no longer holds. The row of decisions that stay with their team names each team decision, `apply all` no longer includes it, and the reviewer reads it, on a run that changes the ledger alone too. An item that breaks an accepted ADR is asked about that ADR alone. A clone behind origin stops the run.
-- `architecture-apply.py --needs-adr` takes `--specs` and `--specs-ref`; `--collect` gives `waited_for` on an item, `changed` on an unharvested ARD, `lines` and `entries` on a stale citation, `why` on an orphan, and the lists `moved` and `over`.
+- `architecture-apply.py --needs-adr` takes `--specs` and `--specs-ref`; `--collect` gives `waited_for` on an item, `changed` on an unharvested ARD, `lines` and `entries` on a stale citation, `why` on an orphan, and the lists `moved`, `over`, `unbacked` and `unknown`.
 
 ## [3.101.1] — 2026-12-23
 
