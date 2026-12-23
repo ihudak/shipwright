@@ -62,8 +62,8 @@ DOCUMENTS = ("design.md", "specification.md")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 # a file: a word shaped like a path, anywhere; or, in backticks, a bare name of the kind a repository's top holds
-PART = r"(?:[\w@.{}*-]|\([\w.-]+\)|\[[\w.-]+\])"  # Next.js calls a folder `(shop)`, and a file `[...path].tsx`
-PATH_RE = re.compile(r"(?<![\w/:.@-])(?:\.{1,2}/)*((?:%s+/)+%s*\.[A-Za-z]\w{0,11})(?![\w/])" % (PART, PART))
+PART = r"(?:[\w@.{}-]|\([\w.-]+\)|\[[\w.-]+\])"  # Next.js calls a folder `(shop)`, and a file `[...path].tsx`
+PATH_RE = re.compile(r"(?<![A-Za-z0-9/:.@-])(?:__?(?=\w))?(?:\.{1,2}/)*((?:%s+/)+%s*\.[A-Za-z]\w{0,11})(?![\w/])" % (PART, PART))
 BARE_RE = re.compile(r"^(?:Dockerfile|Makefile|\.env)(?:\.[\w-]+)*$|^[\w.-]+\.(?:ya?ml|json|toml|xml|conf|ini|env|lock|sh|sql|tf|template|mjs|cjs|config\.[jt]s)$")
 OWN = ("design.md", "specification.md", "epic.md", "prd.md", "ard.md", "threat-model.md")  # the specs' own documents
 CHANGES = ("Architecture & components", "Interfaces / contracts", "Migration / rollout / backward-compatibility", "Pieces", "Data flow")
@@ -388,12 +388,17 @@ def selftest():
         # named in plain words, with a repository's name before it, and beside another file whose path ends alike
         for mine, theirs, want in (("changes proxy/nginx/a.conf:3-9 and nginx/a.conf", "in nginx/a.conf:1 alone", ["nginx/a.conf"]), ("changes shop-api/nginx/a.conf.", "(nginx/a.conf:1, 2)", ["shop-api/nginx/a.conf"]),
                                    ("changes nginx/a.conf", "changes proxy/nginx/a.conf, not nginx/a.conf", ["nginx/a.conf"]), ("changes a/b/nginx/a.conf", "nginx/a.conf", []), ("[x](https://h.example/o/r/blob/1/src/a.ts)", "src/a.ts", []),
-                                   ("changes src/pages/[...path].tsx", "`src/pages/[...path].tsx:4`", ["src/pages/[...path].tsx"]), ("app/(shop)/page.tsx", "(app/(shop)/page.tsx)", ["app/(shop)/page.tsx"]), ("either/or and 1/2.5 and EPIC-1/design.md", "either/or and 1/2.5 and EPIC-1/design.md", [])):
+                                   ("changes src/pages/[...path].tsx", "`src/pages/[...path].tsx:4`", ["src/pages/[...path].tsx"]), ("app/(shop)/page.tsx", "(app/(shop)/page.tsx)", ["app/(shop)/page.tsx"]), ("- **src/a/B.tsx** — drops it", "*src/a/B.tsx* and __src/a/B.tsx__", ["src/a/B.tsx"]), ("either/or and 1/2.5 and EPIC-1/design.md", "either/or and 1/2.5 and EPIC-1/design.md", [])):
             v = World(tmp, "p%d" % len(os.listdir(tmp)), {folder("01") + "/design.md": design("## Data flow\n\n" + theirs), folder("02") + "/epic.md": "x"})
             with open(draft + "2", "w", encoding="utf-8") as fh:
                 fh.write(design("## Data flow\n\n" + mine))
             got = [s["path"] for s in v.run("--draft", draft + "2")["shared"]]
             check(got == want, "%r beside %r: %r" % (mine, theirs, got))
+        # a file one of the two only cites, as evidence or in a test, is none they both change
+        v = World(tmp, "cited", {folder("01") + "/design.md": design("## Test strategy\n\nRuns src/a.ts."), folder("02") + "/epic.md": "x"})
+        with open(draft + "2", "w", encoding="utf-8") as fh:
+            fh.write(design("## Architecture & components\n\nChanges src/a.ts."))
+        check(v.run("--draft", draft + "2")["shared"] == [], "a file a sibling only tests")
         # a sibling on a branch, one that branch left alone, and one merged since
         w.git("switch", "-q", "-c", "design/ACME-1-03-x")
         w.commit({folder("03") + "/design.md": design("## Architecture & components\n\nChanges `docker-compose.yml`; ACME-1-02 waits for it.")})

@@ -10,7 +10,7 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 ## Inputs
 
 - `mode` — `before`: what siblings say about this Epic, before it is specified or designed; `draft`: this Epic's design against the siblings'.
-- `index` — absolute path of the script's `index.json`. It names the three lists (`files`) and, under `documents`, each sibling's document: its `key`, `name`, `state` (`merged`, or `branch` with the branch's name: not merged, and it may change), and `copy`, a file holding its whole text.
+- `index` — absolute path of the script's `index.json`. It names the lists (`files`; `threats.json` is your caller's, and you leave it) and, under `documents`, each sibling's document: its `key`, `name`, `state` (`merged`, or `branch` with the branch's name: not merged, and it may change), and `copy`, a file holding its whole text.
 - `epic` — this Epic's key.
 - `own` — absolute paths of this Epic's own documents; under `draft`, its `design.md` first.
 
@@ -20,14 +20,14 @@ Epics under one PRD are specified and designed in separate runs, and you are the
 
 1. **Read this Epic's own documents whole**: what it is to do, what it leaves out, and what it rests on that another Epic provides — a contract line, a stub, a table, a middleware, a deploy step.
 2. **`mode: before`** — read `names.json`. Each entry is a passage of a sibling's document that names this Epic; most say who does what and need nothing. Return:
-   - **`assigned`** — work the sibling gives this Epic, or leaves out as this Epic's, that `own` neither takes nor refuses. Open the sibling's `copy` round the line before you call it so: *"until ACME-1-02 lands"* is a wait, not work.
+   - **`assigned`** — work the sibling gives this Epic, or leaves out as this Epic's, that `own` neither takes nor refuses. Open the sibling's `copy` round the line before you call it so: *"until ACME-1-02 lands"* is a wait, not work. A rule a sibling cites by this Epic's own ID counts where `own` holds nothing of the kind, and so does a named place or test for a rule `own` states only broadly. Work several siblings name is one entry, `what` naming each of them; two siblings that give one thing to different Epics are a `claim`.
    - **`claims`** — each thing `own` rests on that a sibling is said to provide: look for it in that sibling's `copy`, its specification and its design, and return it where the document says otherwise, or, where the sibling has a design, holds no trace of it. Say what you searched for. A sibling with no document in the index settles nothing.
 3. **`mode: draft`** — read `shared.json`, then `names.json`. Each entry of the first is a file both designs say they change, with the places. Two designs may well change one file; what matters is **whether both take something only one can have, or each relies on what the other undoes**. Read both sides at the places given, and round them in the design and the `copy`, and ask of each file:
    - a thing there is one of: a default server or a listener on a port, a route or a name, a configuration or environment key, a migration's name or place in the order, a scheduled command, a component or a class both create, a version both pin;
    - a value both set, differently;
    - a step one removes, renames or moves that the other calls, reads or extends.
 
-   Each is a **`clash`**. Two additions side by side, or a file one of them only reads, are none. The designs' `repos` lines tell whether one path is one file: two repositories can hold the same path. Then report from `names.json` each passage that contradicts what the design settles, as a `claim`.
+   Each is a **`clash`**. Two additions side by side, or a file one of them only reads, are none. The designs' `repos` lines tell whether one path is one file: two repositories can hold the same path. The list is a start, not the whole: where a sibling shares several files with this design, read its `copy`'s architecture and interfaces for what else the two both settle, a file it names in another form among it. Then read `names.json` for each passage that contradicts what the design settles, a `claim`, or gives it work it does not hold, an `assigned`; your caller drops what it has asked about already.
 4. **Quote, and never infer.** Each finding carries both sides word for word, at most two sentences each, with the document and its line. Where the texts leave it open whether the two meet, say so in `what`, and return it only where a reader would have to ask.
 
 ## Output
@@ -36,13 +36,13 @@ Return exactly this YAML block and nothing after it:
 
 ```yaml
 status: OK | ERROR
-read: { documents: <n>, epics: <n>, not_merged: <n> }
+read: { documents: <n>, epics: <n>, not_merged: <n> }   # as the index lists them
 assigned:
   - { key: <sibling>, document: design.md | specification.md, state: merged | "<branch>", line: <n>, quote: "<its words>", what: "<the work, in one line>" }
 claims:
   - { own: { document: <name>, line: <n>, quote: "<…>" }, key: <sibling>, document: <name>, state: merged | "<branch>", line: <n> | null, quote: "<its words>" | null, what: "<what this Epic rests on, and what the sibling says instead, or what you searched for and did not find>" }
 clashes:
-  - { path: <file>, what: "<the one thing both take>", own: { line: <n>, quote: "<…>" }, key: <sibling>, state: merged | "<branch>", line: <n>, quote: "<…>" }
+  - { path: <file>, what: "<the one thing both take>", own: { line: <n>, quote: "<…>" }, key: <sibling>, document: design.md | specification.md, state: merged | "<branch>", line: <n>, quote: "<…>" }
 unread: [<copy>, …]
 error: <one line — ERROR only>
 ```

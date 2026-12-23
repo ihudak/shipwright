@@ -29,7 +29,7 @@ The run's feature folder is an `EPIC-` folder under a `PRD-` folder, and the spe
   > own:   [<absolute path of each of the Epic's epic.md, specification.md and design.md the run reads>]"
 ```
 
-3. Take each finding into the grill as a question of its own, before the scope is settled in `/specify` and as the first of the challenges in `/design`: §5.
+3. Take the findings into the grill, before the scope is settled in `/specify` and as the first of the challenges in `/design`: §5.
 4. **The threats are the threat review's.** `/design` reads `threats.json` only where that review runs, for the deferred threats it hands its agent.
 
 `status: ERROR`, or a failed dispatch: dispatch once more; where that fails too, the line says `not compared — <its error>` and the run goes on.
@@ -44,18 +44,18 @@ Run by `/design` once `design.md` holds the whole design, before the whole-artif
 
 ## 5. Asking, and the line
 
-**Each finding is one question**, its text quoting both sides with the document, the line and, for a `branch`, `not merged: <branch>`, fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say.
+**All `assigned` entries are one question together**, one line each — the work, who says so, and where; **each `claim` and each `clash` is one of its own**, its text quoting both sides with the document and the line. For a `branch`, each says `not merged: <branch>`. All are fitted by `workflows-core:escalation-rules` *A question's own text has a limit*. None has a recommended option: a sibling's document can be wrong, old or abandoned, and which of the two gives way is the user's to say.
 
 | Finding | Choices |
 |---|---|
-| `assigned` — a sibling gives this Epic work its own documents do not hold | `choices: ["Take it into this Epic", "It is not this Epic's (you'll be prompted)"]` |
+| `assigned` — work siblings give this Epic that its own documents do not hold | `choices: ["All of these are this Epic's", "Some are not (you'll be prompted)"]`, the second asking which, and whose each is |
 | `claim` — this Epic rests on something a sibling's document does not hold, or says otherwise | `choices: ["Rest nothing on it — settle it here (you'll be prompted)", "Keep it — the sibling still has to provide it"]` |
 | `clash` — both designs take one thing only one can have | `choices: ["Change this design (you'll be prompted)", "Keep this design — the sibling's has to change", "They do not clash (you'll be prompted)"]` |
 
 What the answer writes, in this Epic's documents alone:
 
-- *Take it into this Epic* → in `/specify`, a scope line and its criteria; in `/design`, a challenge to the specification, recorded as every other one is.
-- *It is not this Epic's* → a line under Out of scope naming whose it is, `[[<KEY>]]`, so that no reader takes it for forgotten.
+- Work that is this Epic's → in `/specify`, a scope line and its criteria; in `/design`, a challenge to the specification, recorded as every other one is.
+- Work that is not → a line under Out of scope naming whose it is, `[[<KEY>]]`, so that no reader takes it for forgotten.
 - *Keep it* and *Keep this design* → a line under the design's Risks & mitigations, or the specification's Scope, naming the sibling's document and what has to change there; the final report names it as work for that Epic.
 - Everything else is the change or the reason the user gives, recorded where the run records its decisions.
 
