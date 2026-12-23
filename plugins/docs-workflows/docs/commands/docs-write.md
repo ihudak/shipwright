@@ -207,7 +207,7 @@ Up to three actionable units, tutorials and how-tos left out, each placed and li
 - [The documentation route](../docs-workflow.md) — the whole procedure from an empty repository to a published portal, and what to do with a drafted page.
 - [`/docs-audit`](docs-audit.md) — writes the backlog this command reads, and its `--refresh` reconciles a page whose unit's move was lost in a merge.
 - [`/docs-capture`](docs-capture.md) — records a how-to or a tutorial as you perform it, with any screenshots, for this command to draft its page from.
-- [`/docs-verify`](docs-verify.md) — walks a drafted user page with you, or reads a drafted engineering page's claims in the code, and moves its unit to `verified` where they resolve.
+- [`/docs-verify`](docs-verify.md) — walks a user page with you, or reads an engineering page's claims in the code, whether the page was drafted or you marked it `stale`, and moves its unit to `verified` where they resolve.
 - [`/docs-init`](docs-init.md) — scaffolds a repository whose navigation this command regenerates.
 - [`/docs-profile`](docs-profile.md) — writes the profile this command reads.
 - [`/document`](document.md) — documents a feature from its PRD; it reads no backlog.
