@@ -582,6 +582,24 @@ def selftest():
         o = x.run()
         check([(e["state"], e["text"]) for e in o["names"]] == [("merged", "ACME-1-02 old."), ("branch", "ACME-1-02 new.")] and [(u["key"], u["branch"]) for u in o["unread"]] == [("ACME-1-10", "epics/x")], "a branch adds what it changed: %r %r" % (o["names"], o["unread"]))
         check([d["repos"] for d in o["documents"]] == ["shop-api"] * 2, "repos: %r" % o["documents"])
+        # a branch pushed since the last fetch, and an origin that cannot be reached
+        x = World(tmp, "fetch", ME)
+        far = os.path.join(tmp, "fetch-origin.git")
+        subprocess.run(["git", "clone", "-q", "--bare", x.root, far], check=True)
+        y = os.path.join(tmp, "fetch-other")
+        subprocess.run(["git", "clone", "-q", far, y], check=True)
+        x.git("remote", "add", "origin", far)
+        os.makedirs(os.path.join(y, folder("05")))
+        with open(os.path.join(y, folder("05"), "design.md"), "w", encoding="utf-8") as fh:
+            fh.write(design("## Data flow\n\nACME-1-02 new here."))
+        for c in (["switch", "-q", "-c", "design/ACME-1-05-x"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"], ["push", "-q", "origin", "HEAD"]):
+            subprocess.run(["git", "-C", y] + c, check=True)
+        o = x.run()
+        check(o["fetched"] is True and [(e["branch"], e["text"]) for e in o["names"]] == [("origin/design/ACME-1-05-x", "ACME-1-02 new here.")] and o["documents"][0]["local"] is False, "a branch pushed since the last fetch: %r" % o)
+        x.git("remote", "set-url", "origin", os.path.join(tmp, "nowhere"))
+        o = x.run()
+        check(o["fetched"] is False and len(o["names"]) == 1, "an origin out of reach: what was fetched before: %r" % o)
+        check(World(tmp, "no-origin", ME).run()["fetched"] is None, "no origin: nothing to fetch")
         # one long unbroken run costs no time
         x = World(tmp, "run", dict({folder("01") + "/design.md": design("## Data flow\n\n" + "_" * 60000 + "a/" * 20000 + " " + "a." * 20000)}, **ME))
         t0 = time.monotonic()

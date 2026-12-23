@@ -34,3 +34,11 @@ On 22 real designs and 61 Epics of one PRD (2026-12-23, read only): a design sha
 ## Not in it
 
 `/update-spec` and `/create-ard`; comparing two siblings neither of which is this run's; a design's interfaces matched by name rather than by file.
+
+## Changed after the independent review
+
+- The script fetches origin's `design/`, `spec/` and `epics/` branches first; without that, a design pushed since the user's last fetch was not seen.
+- Keys come from the caller and from each folder's carrier, never from a folder's name.
+- The agent reads wherever a sibling has a document, also where none names this Epic: a claim starts from this Epic's own text.
+- The comparison runs before the overlap read, so an edit it brings is read like any other; `--since` is passed only after a comparison that ended in an answer.
+- A sibling's threat answer counts only where its Where covers this Epic's component.
