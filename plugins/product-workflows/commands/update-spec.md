@@ -86,7 +86,7 @@ Build one list from three entries, each item carrying its **source**, then confi
    ```
    choices: ["Use this list (Recommended)", "Change the list (you'll be prompted)", "Cancel"]
    ```
-   *Change the list* takes, in plain text, items to drop and items to add, each added one resolved against the specification's IDs and headings as step 2 resolves a correction, and asks again until the list is used or the run cancelled. An empty confirmed list ends the run: nothing to revise, nothing written.
+   *Change the list* takes, in plain text, items to drop and items to add, each added one resolved against the specification's IDs and headings as step 2 resolves a correction, and asks again until the list is used or the run cancelled. An empty confirmed list ends the run: nothing to revise, nothing written. **This question settles which items change, never their kind**: Phase 4 asks that of each one, once its new text stands.
 
 ---
 
@@ -100,7 +100,16 @@ Ground only the themes the confirmed list touches, by `/specify`'s own steps for
 
 **Archive the base before the first write**, by `${CLAUDE_PLUGIN_ROOT}/references/specification-format.md` § Archiving before a rewrite — only `<default-ref>`'s copy exists, Phase 0 step 5 having made the checkout's identical — once per run, with its stop as `UPDATE_SPEC_ARCHIVE_FAILED`, `/update-spec` and `'/product-workflows:update-spec <ADDRESS>'` in it.
 
-Grill each confirmed item, one at a time, per `Skill(skill: "workflows-core:reference", args: "grilling-technique")` — relentlessly, recommending each answer, the rest of the specification read as context and never re-asked. **The first question about every item that changes is its kind**, and its answer is recorded on the item: `wording` (the meaning stands), `meaning`, `withdrawn` or `new`. Then apply `specification-format.md` § Identifier conventions — *Changing an item of a merged specification* — exactly:
+Grill each confirmed item, one at a time, per `Skill(skill: "workflows-core:reference", args: "grilling-technique")` — relentlessly, recommending each answer, the rest of the specification read as context and never re-asked. **Settle first what the item is to say, and write its new text; its kind is the last question about it**, since a kind given before both texts stand is a guess. The kind is recorded on the item: `wording` (the meaning stands), `meaning`, `withdrawn` or `new`. A removal is `withdrawn` and an item the base does not hold is `new`, with no question of their own.
+
+**The kind question**, for every other item: one item to a question, never inside Phase 2's list question or another item's. Hold the base's text and the new one to the test of `specification-format.md` § Identifier conventions, going through the item's conditions, exceptions, actors, values, limits, outcomes, lists and the IDs it cites. The question's own text (fitted by `workflows-core:escalation-rules` *A question's own text has a limit*) carries the base's text and the new text, one under the other; each case the two decide differently, or `every case is decided as before`; and each document Phase 6's searches find citing the ID, `cited by <path>, whose citation would take the new text with no mark on it`.
+
+- **The two decide a case differently** → `choices: ["A change of meaning — it takes the next free ID (Recommended)", "Wording — the ID stays, the text is rewritten"]`. On the second, say that `spec-reviewer` holds it to the same test, and record the operator's reason on the change list.
+- **They decide every case alike** → `choices: ["Wording — the ID stays, the text is rewritten (Recommended)", "A change of meaning — it takes the next free ID"]`.
+
+**Then look for the live items of the base nobody listed whose meaning the changes alter**: each one a new or changed item overrides, narrows or makes an exception to, and each one that cites an ID whose meaning changed. Each joins the change list with the source of the change that reaches it, its new text stating the exception or citing the new ID, and gets its kind question.
+
+Then apply `specification-format.md` § Identifier conventions — *Changing an item of a merged specification* — exactly:
 
 - `wording` → rewrite the item in place, its ID kept;
 - `meaning` → add the new item with the next free number in its scope, and mark the old item's heading ` — Superseded by [<new>], <YYYY-MM-DD>`, its text untouched;
@@ -131,7 +140,7 @@ Dispatch `spec-reviewer` as `/specify` Phase 6 step 1 does, its brief carrying t
   > Base: [absolute path to the archive Phase 4 wrote]
   > Change list: [each confirmed item — its ID before and after (one ID for `wording` and `withdrawn`, the old and the new for `meaning`, the new for `new`), its kind (wording | meaning | withdrawn | new) and its source (upstream <input> | correction | note | review)]"
 
-**Before a re-review, add every edit made after the first review to the change list** — the fix cycle's, any applied at the offer to apply what a review leaves open, and any a decision settled at its question made — each with its IDs, its kind and the source `review`, so the re-review reads it as intended, never as a change outside the list. Act on the verdict exactly as `/specify` Phase 6 step 2 and the paragraphs after it say — the fold-in question, the fix cycle and one re-review, the escalation, the offer to apply what a review leaves open, each decision a finding needs put to its own question, ending in *Leave it open*, and a finding left open that needs a decision recorded as a `- [ ]` open question — every fix applying this command's ID rules (Phase 4), never renumbering. Its read after the last review, which `/specify`'s cap paragraph cites, omits `session_path`, as its Phase 4 read does.
+**Before a re-review, add every edit made after the first review to the change list** — the fix cycle's, any applied at the offer to apply what a review leaves open, and any a decision settled at its question made — each with its IDs, its kind and the source `review`, so the re-review reads it as intended, never as a change outside the list. **An edit to an item whose ID the base holds gets Phase 4's kind question again, against the base's text and never the last draft's**, and the edits together its look at the live items nobody listed; so does each edit that settles a conflict Phase 4's overlap read found. An item that is `new`, or a `meaning` item's replacement, is this run's own and needs neither. Act on the verdict exactly as `/specify` Phase 6 step 2 and the paragraphs after it say — the fold-in question, the fix cycle and one re-review, the escalation, the offer to apply what a review leaves open, each decision a finding needs put to its own question, ending in *Leave it open*, and a finding left open that needs a decision recorded as a `- [ ]` open question — every fix applying this command's ID rules (Phase 4), never renumbering. Its read after the last review, which `/specify`'s cap paragraph cites, omits `session_path`, as its Phase 4 read does.
 
 ---
 

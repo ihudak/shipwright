@@ -74,7 +74,11 @@ The caller passes:
 - **Revision (conditional — only when `Base` and `Change list` are provided; otherwise skip silently):**
   read the base and compare. A difference between base and result outside the change list's items →
   `BLOCKER` where it changes a live item's meaning, else `MINOR`; an item the list calls `wording`
-  whose meaning changed → `BLOCKER` (a change of meaning takes a new ID and supersedes the old one); an
+  whose meaning changed → `BLOCKER` (a change of meaning takes a new ID and supersedes the old one), by
+  the test of `specification-format.md` § Identifier conventions: name the case the two texts decide
+  differently; a live item of the base that a new or changed item overrides, narrows or makes an
+  exception to, or that decides a case otherwise through an ID it cites whose meaning changed, still
+  live under its own ID → `BLOCKER`; an
   ID renumbered or reused, or a superseded or withdrawn item's text changed → `BLOCKER` — save its open-question lines, which an update ticks when it adopts or declines them (`specification-format.md` § Notes other commands write); `Version`
   not one above the base's, or `Created`, `Author` or `Published` changed → `MAJOR`.
 

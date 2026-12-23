@@ -151,7 +151,17 @@ already cite it, and `/update-spec` revises by the three rules below, never by r
 **Changing an item of a merged specification** — the rule `workflows-core:prd-format` § Changing a
 requirement applies to a PRD's requirements, applied here to `[Uxx]`, `[ACxx]` and `[TCxx]`:
 
-- **A wording fix that keeps the meaning keeps the ID**, its text rewritten in place.
+- **A wording fix that keeps the meaning keeps the ID**, its text rewritten in place. **The test is by
+  cases, the old text beside the new**: it is wording only where every case either text decides, the
+  other decides the same way, so that a test written for one passes and fails on the same
+  implementations as a test written for the other. A condition, exception, actor, value, limit or
+  outcome added, dropped or changed is a change of meaning, however close the words — an exception for
+  a case that "cannot happen", a limit that "was always meant" and an open list ("among them") closed
+  to the members it names included.
+- **Another item can change an item's meaning with its own text untouched**: one it cites by ID that
+  now decides one of its cases otherwise, and one that overrides it, narrows it or makes an exception to it. Saying
+  which of the two wins settles the conflict between them and keeps no ID: the item narrowed is
+  superseded by one that states its exception itself.
 - **A change of meaning gets a new ID**: the new item takes the next free number in its scope — after
   every number already used there, superseded and withdrawn ones included — and the old item stays
   where it is, its text unchanged, its heading marked superseded.

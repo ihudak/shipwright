@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.124.2] — 2026-12-23
+
+### Changed
+
+- **`prd-format` § Changing a requirement** says when wording leaves a requirement's meaning unchanged: only where every case the old text decides, the new one decides the same way.
+
 ## [1.124.1] — 2026-12-23
 
 With `docs-workflows` 1.56.9 and `dev-workflows` 4.73.15.
