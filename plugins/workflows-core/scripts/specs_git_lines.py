@@ -626,8 +626,8 @@ PH_T = {
     # I
     "rom.stop.i.rescue": "git -C \"$SPECS_PATH\" switch -c rescue/<YYYY-MM-DD>",
     # G: a read that failed in a partial clone; then each cause of a <default-ref> that does not exist.
-    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this reads every version of <path> on every branch, local and origin's, and on HEAD, so git fetches what it lacks:",
-    "rom.stop.g.read": "git -C \"$SPECS_PATH\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'",
+    "rom.stop.g.read.say": "This clone lacks what that read needs, and the gate fetches nothing; this has git fetch every version of every file under <folder>, on every branch, local and origin's, and on HEAD:",
+    "rom.stop.g.read": "python3 \"<script dir>/lineage.py\" fetch --specs \"$SPECS_PATH\" --folder '<folder>'",
     # row G's other unread form: a filter driver applies to the path, so the gate compared nothing
     "rom.stop.g.filter.say": "A filter driver applies to <path> (git-lfs, say), and the gate runs none; the command below runs it: where it lists <path>, the copy is changed or untracked, so commit it, restore it or move it out of the way first; where it lists nothing, the copy is unchanged and the re-run reads it:",
     "rom.stop.g.filter": "git -C \"$SPECS_PATH\" status --short --untracked-files=all --ignored -- ':(literal)./<path>'",
@@ -886,7 +886,7 @@ PH_T = {
     "loc.branch": "Not found here: <folder> is on <branch>[ (as far as this clone knows)][, with pull request #<n> open], which is not merged into <default>. Merge it, then re-run; do not author <folder> again.",
     "loc.none": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. A branch pushed from another clone and never fetched here cannot be seen, nor, where no fetch ran here, a folder merged on origin's <default> since this clone last fetched; where one may exist, fetch (git -C \"<SPECS_PATH>\" fetch origin) and re-run.",
     "loc.none.no-origin": "Not found on <default> or on any branch this clone holds: a folder for <K>[ of kind <kind>]. This specs repository has no origin, so no other clone's branch can hold it.",
-    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This reads every version of specifications/ on every branch, local and origin's, and on HEAD, so git fetches what the clone lacks: git -C \"<SPECS_PATH>\" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./specifications/'; then re-run.",
+    "loc.unread": "Not found here, and not on any ref this clone could read: it could not read <ref list> (<git's first line>), and its reads fetch nothing, so whether a folder for <K>[ of kind <kind>] is there cannot be told. This fetches every version of specifications/ on every branch, local and origin's, and on HEAD: python3 \"<script dir>/lineage.py\" fetch --specs \"<SPECS_PATH>\" --folder specifications; then re-run.",
 }
 
 # The rom.stop. templates whose command is a switch, a merge or a pull -- a git -C, its path quoted either way, then

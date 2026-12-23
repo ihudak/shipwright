@@ -59,6 +59,7 @@ import json
 import os
 import posixpath
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -404,6 +405,23 @@ def _command(root, args, env, settings):
     return ["git", "-C", root, *settings, *args], dict(os.environ, **env) if env else None
 
 
+def fetch_note(root, args, r):
+    """What a message about the failed git call `git <args>`, its CompletedProcess <r>, ends with in a partial clone:
+    where the call is a read (READS) that git ended with 128 or more, the command that fetches what the clone may lack,
+    since no read here fetches. git's words are not read. "" otherwise, and where the clone cannot be told partial:
+    partial() reads with `config`, a plain call, so this is never reached from it."""
+    if args[0] not in READS or r.returncode < 128:
+        return ""
+    try:
+        if not partial(root):
+            return ""
+    except NotRun:
+        return ""
+    return ('; this is a partial clone, and no read here fetches: where it lacks an object, python3 "%s" fetch '
+            "--specs %s --folder . fetches every version, and the command can be run again"
+            % (os.path.join(HERE, "lineage.py"), shlex.quote(root)))
+
+
 def git(root, *args, env=None, data=None, check=True, settings=()):
     """git <args> at <root> as _command builds it, git's own options <settings> ahead of the subcommand; its
     CompletedProcess. NotRun where <check> and it does not exit 0, carrying the CompletedProcess as `result`."""
@@ -415,7 +433,7 @@ def git(root, *args, env=None, data=None, check=True, settings=()):
         if _may_change(args, env):
             forget()
     if check and r.returncode != 0:
-        e = NotRun("git %s: %s" % (" ".join(args[:2]), quoted(r.stderr)))
+        e = NotRun("git %s: %s%s" % (" ".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))
         e.result = r
         raise e
     return r
@@ -721,7 +739,8 @@ def _stat_equal(root, paths):
     """Those of <paths>, each relative to <root>, whose file is as the index recorded it: one entry, at stage 0, whose
     ctime and mtime (seconds and nanoseconds), inode and size are the file's, the seconds, inode and size each modulo
     2**32 as the index holds them. A file so recorded has not changed since git last read it, so what git would store
-    for it is the index's blob. Anything that does not parse, and a file that cannot be stat'ed, is not equal."""
+    for it is the index's blob. Anything that does not parse, a file that cannot be stat'ed and one whose mtime holds
+    no fraction of a second (git-read's rule) is not equal."""
     out, seen = set(), {}
     paths = list(paths)
     for i in range(0, len(paths), 500):
@@ -744,7 +763,8 @@ def _stat_equal(root, paths):
             continue
         ctime_s, ctime_ns, mtime_s, mtime_ns, ino, size = (int(x) for x in entries[0].groups()[2:])
         wrap = 2 ** 32
-        if ((ctime_s, ctime_ns) == (st.st_ctime_ns // 10 ** 9 % wrap, st.st_ctime_ns % 10 ** 9)
+        # a time with no fraction of a second may be all the file system keeps, which could not tell a write in it
+        if (st.st_mtime_ns % 10 ** 9 and (ctime_s, ctime_ns) == (st.st_ctime_ns // 10 ** 9 % wrap, st.st_ctime_ns % 10 ** 9)
                 and (mtime_s, mtime_ns) == (st.st_mtime_ns // 10 ** 9 % wrap, st.st_mtime_ns % 10 ** 9)
                 and (ino, size) == (st.st_ino % wrap, st.st_size % wrap)):
             out.add(p)
@@ -764,10 +784,21 @@ Status = collections.namedtuple("Status", "raw xy path original bad unread")
 
 
 def status_records(root, *flags):
-    """git status --porcelain -z --untracked-files=all <flags> at <root>, one Status per record. A filter driver is not
-    run, so a file one applies to can read as modified in the working tree (column M) when it is not: where its recorded
-    stat equals the file's (_stat_equal) it loses that M, and its record is dropped where the index column is a space
-    too; any other such file is unread, whether or not it changed."""
+    """git status --porcelain -z --untracked-files=all at <root>, one Status per record. With no <flags> the answer is
+    git-read's changes(): what a plain status lists, a submodule changed inside and one its `ignore` setting hides
+    included, unread the paths it has in doubt -- a file a filter driver applies to that was written since git last
+    looked at it, or a submodule in which only such files changed. A filter driver is not run. With <flags>
+    (--ignored) it is this function's own parse of an inert status, whose M on a file a driver applies to may be
+    wrong; no caller of that form reads the column."""
+    if not flags:
+        read = _inert(root)
+        try:
+            listed, doubt = git_read.changes(read, untracked="all")
+        except git_read.NotRun as e:
+            raise NotRun(quoted(str(e))) from None
+        return [Status("%s %s" % (xy, paths[0]), xy, paths[0], paths[1] if len(paths) > 1 else None,
+                       not paths[0] or len(xy) != 2 or xy.strip(" ") == "" or any(c not in " MTADRCU?!" for c in xy),
+                       paths[0] in doubt) for xy, paths in listed]
     fields = git(root, "status", "--porcelain", "-z", "--untracked-files=all", *flags).stdout.decode(
         "utf-8", "surrogateescape").split("\0")
     records, i = [], 0
@@ -781,25 +812,7 @@ def status_records(root, *flags):
             original = fields[i] if i < len(fields) else ""
             i += 1  # the original path of a rename or copy rides in the next field
         records.append(Status(raw, raw[:2], raw[3:], original, bad, False))
-    modified = [r for r in records if not r.bad and r.xy[1] == "M"]
-    if not modified or not _inert(root).drivers:
-        return records
-    rel = _from_top(root)
-    names = {r.path: rel(r.path) for r in modified}
-    names = {p: q for p, q in names.items() if not os.path.isdir(os.path.join(root, q))}  # a submodule: no filter
-    filtered = set(filtered_paths(root, names.values()))
-    equal = _stat_equal(root, sorted(filtered))
-    out = []
-    for r in records:
-        q = None if r.bad or r.xy[1] != "M" else names.get(r.path)
-        if q in equal:
-            r = r._replace(xy=r.xy[0] + " ")
-            if r.xy == "  ":
-                continue
-        elif q in filtered:
-            r = r._replace(unread=True)
-        out.append(r)
-    return out
+    return records
 
 
 # A diff that compares contents and writes no refreshed index: a refresh made with a filter switched off would record a
@@ -1421,7 +1434,7 @@ def sync(root, branch, default_ref):
                 check=False)
         out = nul_list(r)
         if r.returncode not in (0, 1) or not out:
-            raise NotRun("merge-tree: %s" % quoted(r.stderr))
+            raise NotRun("merge-tree: %s%s" % (quoted(r.stderr), fetch_note(root, ("merge-tree",), r)))
         tree, refused = settle_merge(root, out[0], tip, c, out[1:] if r.returncode == 1 else [])
         if refused:  # no merge commit for this source; the next run tries again
             result["conflict"] = sorted(set(result["conflict"]) | set(refused))
@@ -1837,7 +1850,7 @@ def replay_commits(root, onto, commits, register_rebuild):
                     tip, c, check=False, settings=("-c", "core.attributesFile=" + block))
             out = nul_list(r)
             if r.returncode not in (0, 1) or not out:
-                raise NotRun("merge-tree: %s" % quoted(r.stderr))
+                raise NotRun("merge-tree: %s%s" % (quoted(r.stderr), fetch_note(root, ("merge-tree",), r)))
             tree, conflicted = out[0], set(out[1:]) if r.returncode == 1 else set()
             ours, theirs = changed(p, tip), changed(p, c)
             both = sorted(ours & theirs)

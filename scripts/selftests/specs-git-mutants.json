@@ -1843,8 +1843,8 @@
     "id": "rom_stop_rom_stop_g_partial_carrier",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_lines.py",
-    "old": "log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ':(literal)./<path>'\",",
-    "new": "log -p --format= --output=/dev/null <default-ref> HEAD -- ':(literal)./<path>'\",",
+    "old": "--folder '<folder>'\",",
+    "new": "--folder security\",",
     "fails": "rom_stop_g_partial_carrier:"
   },
   {
@@ -2195,8 +2195,8 @@
     "id": "rom_stop_rom_paste_quoting_switch_held",
     "group": "rom_stop",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
-    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\", \"<folder>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\", \"<folder>\"):",
     "fails": "rom_paste_quoting_switch_held:"
   },
   {
@@ -2235,8 +2235,8 @@
     "id": "bcheck_bc_paste_quoting_switch_held",
     "group": "bcheck",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
-    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\", \"<folder>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\", \"<folder>\"):",
     "fails": "bc_paste_quoting_switch_held:"
   },
   {
@@ -2251,8 +2251,8 @@
     "id": "locate_loc_paste_quoting_held",
     "group": "locate",
     "file": "plugins/workflows-core/scripts/specs_git_handoff.py",
-    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\"):",
-    "new": "    for span in (\"<path>\", \"<file>\"):",
+    "old": "    for span in (\"<path>\", \"<file>\", \"<worktree>\", \"<folder>\"):",
+    "new": "    for span in (\"<path>\", \"<file>\", \"<folder>\"):",
     "fails": "loc_paste_quoting_held:"
   },
   {
@@ -3528,19 +3528,19 @@
     "fails": "i_partial_write_tree:"
   },
   {
-    "id": "i_status_equality",
+    "id": "i_whole_second",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        if q in equal:",
-    "new": "        if False:",
-    "fails": "i_lfs_racy:"
+    "old": "        if (st.st_mtime_ns % 10 ** 9 and ",
+    "new": "        if (",
+    "fails": "i_lfs_whole_second:"
   },
   {
     "id": "i_status_unread",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "            r = r._replace(unread=True)",
-    "new": "            pass",
+    "old": "                       paths[0] in doubt) for xy, paths in listed]",
+    "new": "                       False) for xy, paths in listed]",
     "fails": "i_lfs_touched:"
   },
   {
@@ -3699,8 +3699,8 @@
     "id": "quote_git_unredacted",
     "group": "inert",
     "file": "plugins/workflows-core/scripts/session-branch.py",
-    "old": "        e = NotRun(\"git %s: %s\" % (\" \".join(args[:2]), quoted(r.stderr)))",
-    "new": "        e = NotRun(\"git %s: %s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300]))",
+    "old": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), quoted(r.stderr), fetch_note(root, args, r)))",
+    "new": "        e = NotRun(\"git %s: %s%s\" % (\" \".join(args[:2]), r.stderr.decode(\"utf-8\", \"replace\").strip()[:300], fetch_note(root, args, r)))",
     "fails": "i_quote_branch_merged_plain:"
   },
   {
@@ -3734,5 +3734,13 @@
     "old": "    unread = \"filtered\" if isinstance(e, _Filtered) else \"partial\"",
     "new": "    unread = \"partial\"",
     "fails": "rom_stop_g_filtered:"
+  },
+  {
+    "id": "partial_fetch_note",
+    "group": "inert",
+    "file": "plugins/workflows-core/scripts/session-branch.py",
+    "old": "        if not partial(root):",
+    "new": "        if True:",
+    "fails": "i_partial_note_land:"
   }
 ]

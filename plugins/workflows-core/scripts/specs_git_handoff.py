@@ -825,7 +825,7 @@ def _render(ctx, tid, extra=None, tree=None):
         t = t.replace('"<SPECS_PATH>"', "'<worktree>'")
         values["<worktree>"] = tree
     values["<SPECS_PATH>"] = WRITABLE if ctx.read_only else ctx.root
-    for span in ("<path>", "<file>", "<worktree>"):
+    for span in ("<path>", "<file>", "<worktree>", "<folder>"):
         if span in t and values.get(span) is not None:
             v = values[span]
             many = list(v) if isinstance(v, (list, tuple)) else [v]
@@ -1051,7 +1051,9 @@ def _form_g(ctx, unread=None):
     if unread == "filtered":
         return [_say(ctx, "rom.stop.g.filter.say"), _cmd(ctx, "rom.stop.g.filter")]
     if unread:
-        return [_say(ctx, "rom.stop.g.read.say"), _cmd(ctx, "rom.stop.g.read")]
+        folder = ctx.path.split("/")[0] if ctx.path.startswith("specifications/") else posixpath.dirname(ctx.path) or "."
+        extra = {"<folder>": folder, "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
+        return [_say(ctx, "rom.stop.g.read.say", extra), _cmd(ctx, "rom.stop.g.read", extra)]
     sb, root, origin = ctx.sb, ctx.root, ctx.remote == "origin"
     on = sb.git(root, "symbolic-ref", "--short", "-q", "HEAD", check=False)
     if (on.returncode == 0 and sb.text(on) == ctx.default
@@ -1996,7 +1998,8 @@ def _loc_none(ctx, out, unread):
     sentence and takes loc.misrooted in place of the rest; on a read-only mount, one that names a command stands under
     the read-only line."""
     lines = ctx.lines
-    v = {"<K>": ctx.key, "<kind>": ctx.kind}
+    v = {"<K>": ctx.key, "<kind>": ctx.kind,
+         "<script dir>": os.path.dirname(ctx.host.session_branch_script)}
     if unread:
         out["unread"] = [s for s, _ in unread]
         v.update({"<ref list>": lines.Shown(", ".join(lines.shown_path(s) for s, _ in unread)),

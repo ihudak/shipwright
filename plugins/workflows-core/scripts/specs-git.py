@@ -574,12 +574,12 @@ def handoff_diff(root, declared, base, fork=False):
             named, unread = sb.changed_paths(root, base, _literal(inside))
         except NotRun as e:
             r = getattr(e, "result", None)
-            raise NotRun("git diff: %s" % _first_line(r)) if r is not None else e
+            raise NotRun("git diff: %s%s" % (_first_line(r), sb.fetch_note(root, ("diff",), r))) if r is not None else e
         return {"differ": bool(named), "paths": named, "ignored": ignored, "unread": unread}
     rng = base + "...HEAD"
     r = sb.git(root, "diff", "--quiet", rng, "--", *_literal(inside), check=False)
     if r.returncode not in (0, 1):
-        raise NotRun("git diff: %s" % _first_line(r))
+        raise NotRun("git diff: %s%s" % (_first_line(r), sb.fetch_note(root, ("diff",), r)))
     named = sb.nul_list(sb.git(root, "diff", "--name-only", "-z", "--no-renames", rng, "--", *_literal(inside)))
     return {"differ": r.returncode == 1, "paths": named, "ignored": ignored, "unread": []}
 

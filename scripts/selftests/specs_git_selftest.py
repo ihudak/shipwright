@@ -16732,6 +16732,8 @@ def selftest(groups=None):
             return cli("--specs", env["SPECS_PATH"] if specs is None else specs, "require-on-main", "--command", command,
                        "--path=" + (PRD if path is None else path), *args, env=env)
 
+        FETCH = {"<folder>": "specifications", "<script dir>": HERE}
+
         def rworld(name, path=None):
             """world, and, where <path> is not the PRD, <path> committed on main beside it and pushed."""
             r, env = world(tmp, "rs-" + name)
@@ -17013,7 +17015,7 @@ def selftest(groups=None):
                 pc, env = partial(name, flt)
                 got = rom(env, "--prefix", "spec")
                 v = V(Repo(pc))
-                items = [S("rom.stop.g.read.say"), C("rom.stop.g.read")]
+                items = [S("rom.stop.g.read.say", **FETCH), C("rom.stop.g.read", **FETCH)]
                 ok, why = stop_ok(got, "G", got.get("finding") or "", items, v)
                 fixed = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], stdout=subprocess.DEVNULL,
                                        stderr=subprocess.DEVNULL).returncode == 0
@@ -17030,7 +17032,7 @@ def selftest(groups=None):
             r.git("add", "--renormalize", PRD)
             r.git("commit", "-q", "-m", "ACME-1 the PRD as the driver stores it")
             r.git("push", "-q", "origin", "main")
-            os.utime(os.path.join(r.path, PRD), ns=(10 ** 18, 10 ** 18))  # unchanged, and no longer as recorded
+            os.utime(os.path.join(r.path, PRD), ns=(10 ** 18 + 1, 10 ** 18 + 1))  # unchanged, and no longer as recorded
             got = rom(env, "--prefix", "spec")
             v = V(r)
             ok, why = stop_ok(got, "G", got.get("finding") or "",
@@ -17056,7 +17058,7 @@ def selftest(groups=None):
             env = dict(env, SPECS_PATH=tc)
             got = rom(env, "--prefix", "spec", path=EPIC)
             v = V(Repo(tc), EPIC)
-            ok, why = stop_ok(got, "G", got.get("finding") or "", [S("rom.stop.g.read.say"), C("rom.stop.g.read")], v)
+            ok, why = stop_ok(got, "G", got.get("finding") or "", [S("rom.stop.g.read.say", **FETCH), C("rom.stop.g.read", **FETCH)], v)
             fixed = subprocess.run(["bash", "-c", (got.get("remedy") or ["false"])[0]], cwd=tmp,
                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
             after = rom(env, "--prefix", "spec", path=EPIC)
@@ -17066,8 +17068,9 @@ def selftest(groups=None):
                  why or repr((fixed, after.get("row"), after.get("finding")))))
             pc, env = partial("g-blob-h", "blob:none", H)
             got = rom(env, "--prefix", "spec", path=H)
-            say("rom_paste_quoting_g_read: the read's path is one word", pasted(got, H, pc) if got.get("row") == "G"
-                else (False, repr(got.get("row"))))
+            say("rom_paste_quoting_g_read: the fetch names the folder, one word",
+                ((got.get("row") == "G" and shlex.split((got.get("remedy") or [""])[0])[-4:]
+                  == ["--specs", pc, "--folder", "specifications"]), repr((got.get("row"), got.get("remedy")))))
 
         case("rom_stop_g", g_rows)
 
@@ -20632,7 +20635,7 @@ def selftest(groups=None):
 
         def V(r, **more):
             v = {"<default>": "main", "<default-ref>": "origin/main", "<SPECS_PATH>": r.path,
-                 "<folder>": lines.Shown(PRD_DIR), "<K>": "ACME-1", "<kind>": None}
+                 "<folder>": lines.Shown(PRD_DIR), "<K>": "ACME-1", "<kind>": None, "<script dir>": HERE}
             v.update(more)
             return v
 
@@ -21244,8 +21247,7 @@ def selftest(groups=None):
                       and len(printed) == 1 and printed[0].startswith(head_.rstrip() + " (")
                       and printed[0].endswith(tail_))
                 good, why2, again = False, "", {}
-                read = 'git -C "%s" log -p --format= --output=/dev/null --branches --remotes=origin HEAD -- ' \
-                       "':(literal)./specifications/'" % pc
+                read = 'python3 "%s" fetch --specs "%s" --folder specifications' % (os.path.join(HERE, "lineage.py"), pc)
                 if ok:
                     done = subprocess.run(["bash", "-c", read], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
                     again = loc(penv, "--key", "ACME-1")
@@ -21253,7 +21255,8 @@ def selftest(groups=None):
                     why2 = "%r / again %r" % (done.stderr[-200:], {k: again.get(k) for k in ("where", "unread")})
                 say("loc_unread_%s: a %s clone lacking what the read needs: loc.unread naming %s, never none; its read "
                     "fetches it, and locate then finds the folder" % (name, flt, ref),
-                    (ok and good and split_ok(printed[0], [read], pc)[0], "%r / %s" % (got, why2)))
+                    (ok and good and read in printed[0] and shlex.split(read)[4:] == [pc, "--folder", "specifications"],
+                     "%r / %s" % (got, why2)))
 
         case("loc_unread", unread)
 
@@ -30422,7 +30425,8 @@ exit 3
         def touch(r, rel, step=[0]):
             # an mtime no index entry holds, so git reads the file again
             step[0] += 1
-            os.utime(os.path.join(r.path, rel), ns=(10 ** 18 + step[0] * 10 ** 9, 10 ** 18 + step[0] * 10 ** 9))
+            at = 10 ** 18 + step[0] * 10 ** 9 + 1  # with a fraction of a second, which a time must hold to settle
+            os.utime(os.path.join(r.path, rel), ns=(at, at))
 
         def raised(call):
             try:
@@ -30650,6 +30654,15 @@ exit 3
         got = status_now()
         check(got.get("other") == [] and got.get("unread") == [],
               "i_lfs_settled: a plain git status does not settle it (%r)" % got)
+        os.utime(os.path.join(root, "deck.bin"), ns=(10 ** 18, 10 ** 18))  # a time with no fraction of a second
+        r.git("status")
+        os.utime(os.path.join(root, ".git", "index"), ns=(10 ** 18 - 10 ** 9, 10 ** 18 - 10 ** 9))  # racily clean
+        got = status_now()
+        said = raised(lambda: sb.worktree_blob(root, "deck.bin"))
+        check(got.get("unread") == ["deck.bin"] and said is not None,
+              "i_lfs_whole_second: a time with no fraction settles the file (%r, %r)" % (got, said))
+        touch(r, "deck.bin")
+        r.git("status")
         # racily clean: the file's mtime is not older than the index's, so git reads it again, and without the driver
         # it reads as modified; what the index recorded of it says it is not
         at = os.stat(os.path.join(root, "deck.bin")).st_mtime_ns - 10 ** 9
@@ -30800,6 +30813,69 @@ exit 3
                 said = raised(lambda: sb.tree_with(path, up.git("rev-parse", "HEAD^{tree}"),
                                                    ["100644 %s\t%s" % (new, "specifications/PRD-A-1-x/new.md")]))
                 check(said is None, "i_partial_write_tree: a tree over blobs the clone lacks is not written (%r)" % said)
+
+        # --- a submodule, as a plain status lists it (git-read's changes) ---
+        inner = new_repo(base, "sm-inner")
+        r = new_repo(base, "sm-outer")
+        r.git("-c", "protocol.file.allow=always", "submodule", "add", "-q", inner.path, "sub")
+        r.git("config", "-f", ".gitmodules", "submodule.sub.ignore", "all")
+        r.commit_all("a submodule whose setting hides it")
+        sub = os.path.join(r.path, "sub")
+        for args in (("config", "user.email", "t@example.invalid"), ("config", "user.name", "t"),
+                     ("commit", "-q", "--allow-empty", "-m", "moved")):
+            subprocess.run(["git", "-C", sub, *args], check=True)
+        got = cli("--specs", r.path, "status")
+        check(r.git("status", "--porcelain") == "" and got.get("other") == [] and got.get("unread") == [],
+              "i_submodule_ignored: a submodule its setting hides, at another commit, is listed (%r)" % got)
+        r.git("config", "-f", ".gitmodules", "submodule.sub.ignore", "none")
+        r.commit_all("shown")
+        with open(os.path.join(sub, "README.md"), "a", encoding="utf-8") as fh:
+            fh.write("changed inside\n")
+        got = cli("--specs", r.path, "status")
+        check(r.git("status", "--porcelain") == "M sub" and got.get("other") == ["sub"],
+              "i_submodule_inside: a submodule changed inside is not listed (%r)" % got)
+
+        # --- a partial clone: a read that lacks an object says what fetches it, and then the call runs ---
+        for which in ("land", "replay"):
+            fb = "specifications/PRD-A-1-x/follow-ups.md"
+            up = new_repo(base, "note-%s-up" % which)
+            up.write(fb, "- [ ] one\n")
+            up.commit_all("one")
+            origin = os.path.join(base, "note-%s.git" % which)
+            subprocess.run(["git", "clone", "-q", "--bare", up.path, origin], check=True)
+            subprocess.run(["git", "-C", origin, "config", "uploadpack.allowFilter", "true"], check=True)
+            here = os.path.join(base, "note-%s" % which)
+            subprocess.run(["git", "clone", "-q", "--filter=blob:none", "file://" + origin, here], check=True)
+            c = Repo(here)
+            for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+                c.git("config", k, v)
+            up.write(fb, "- [ ] one\n- [ ] theirs\n")
+            up.commit_all("theirs")
+            up.git("push", "-q", origin, "main")
+            c.git("fetch", "-q", "origin")
+            if which == "land":
+                c.git("switch", "-q", "-c", "prd/A-1-x")
+                c.write(fb, "- [ ] one\n- [ ] ours\n")
+                args = (me, "--specs", here, "land", "--branch", "prd/A-1-x", "--default-ref", "origin/main",
+                        "--command", "/specify")
+            else:
+                c.write(fb, "- [ ] one\n- [ ] ours\n")
+                c.commit_all("ours")
+                args = (os.path.join(HERE, "session-branch.py"), "--specs", here, "replay", "--branch", "main")
+            def call():
+                return subprocess.run([sys.executable, *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      env=clean_env_inert("s-note-" + which, os.path.join(base, "home-" + which)))
+            first = call()
+            said = (first.stdout + first.stderr).decode("utf-8", "replace")
+            command = re.search(r"where it lacks an object, (python3 .*? --folder \.) fetches every version", said)
+            check(command is not None, "i_partial_note_%s: no line naming the fetch (%r)" % (which, said[:600]))
+            if command:
+                fetched = subprocess.run(["sh", "-c", command.group(1)], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                again = call()
+                out = (again.stdout + again.stderr).decode("utf-8", "replace")
+                check(fetched.returncode == 0 and again.returncode == 0 and "partial clone" not in out,
+                      "i_partial_note_%s_run: the call after the fetch does not succeed (%r, %r)"
+                      % (which, fetched.stderr[-300:], out[:600]))
 
         # --- what these scripts quote of git carries no credential: a stand-in prints one, since no read here fetches ---
         fake = os.path.join(base, "quote-bin")
