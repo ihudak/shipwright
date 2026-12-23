@@ -67,10 +67,10 @@ its own push alone, and settle keeps the branch for the commits that are on no d
   merge_commit  the commit the merge made on the default branch, as the hosting service names it: the squash, the merge
                 commit, or the last commit of a rebase. Null where it does not say, where the pull request merged into
                 another branch, and in any state but merged
-  loose         true on a GitLab where a commit's own name or exact content does not show it merged, and branch_merged
-                on that commit does: the default branch's history has the change, and its lines are other ones by now, as
-                after a later merge that touched them, or a revert. settle keeps such a branch whatever stands on it, and
-                its tracking ref
+  loose         true on a GitLab where neither the exact content of those commits nor that of the branch as it stands
+                shows it merged, and patch ids do: the default branch's history has the change, and its lines are other
+                ones by now, as after a later merge that touched them, or a revert. No merge driver of the repository's
+                has a say in it. settle keeps such a branch whatever stands on it, and its tracking ref
   replaced      true on a GitLab where the request merged with other commits than the recorded one, which is no later work
                 then. Where the hosting service named the merged head, settle sees that itself
   dropped       true on a GitLab where origin answered and no longer has the ref of the request pr names, as from 14 days
@@ -87,11 +87,12 @@ its own push alone, and settle keeps the branch for the commits that are on no d
                 that does has a name no command may hold, or is an Epic's under no other folder, or git failed there
 On a GitLab git alone answers, by the exact tests of a branch with no pull request, and one thing more: a server keeps a
 merge request's last commit at refs/merge-requests/<n>/head once its branch is gone, until 14 days after the merge (read
-off a real one on 2026-12-23, over about 5,000 requests), so within that time it is read there beside the recorded one, and shows a merge by the same tests, a tip on the default branch's own line aside. Where neither does,
-the looser tests of a silent service are made of those two commits: loose. pr is the number the record names, or else of
-the newest request on the recorded commit or on a tip of the branch, and url its address. What is not shown merged is
-none, never open or closed, since git has no word for either, save where nothing of the branch is left. Where a ref alone
-says that a host is a GitLab, over https, gh is asked first.
+off a real one on 2026-12-23, over about 5,000 requests), so within that time it is read there beside the recorded one,
+and shows a merge by the same tests, a tip on the default branch's own line aside. Where neither does, nor the branch as
+it stands, patch ids are asked of those two commits: loose. pr is the number the record names, or else of the newest
+request on the recorded commit or on a tip of the branch, and url its address. What is not shown merged is none, never
+open or closed, since git has no word for either, save where nothing of the branch is left. Where a ref alone says that a
+host is a GitLab, over https, gh is asked first.
 Beside the items: a record of another specs repository is none, and nothing is asked or fetched for it; it stays, and
 elsewhere names it, by specs, that repository's host/slug, or its path where it has no hosted origin, with its records,
 {"branch", "path"}; with --key, that unit's and those under it alone. Two names that differ in case alone are one
@@ -116,7 +117,10 @@ it for its commits. at is null, and so is command save in the code set. specs is
 
 looked holds what the merged units left open, read before anything is cleaned up, since settle uses up the records by
 which a later run would find them: their folders' open resume pointers, and which checks have not run on a unit's work in
-one repository. With nothing merged it is about the unit --key names. It writes nothing and fetches nothing, so an object a partial clone lacks can
+one repository. A pointer's request is the one its own run opened in the specs repository, which a condition behind its
+step can wait for, {"branch", "merged"}, and null unless something here shows which that is: that the default branch got
+the pointer together with work, or else the unit's records, the pointer's command and the times. Another request that
+merged is never taken for it. With nothing merged it is about the unit --key names. It writes nothing and fetches nothing, so an object a partial clone lacks can
 make an answer unknown. The records are read where a run can have left them: at the specs repository's default branch, at
 the local branch of that name, at every branch with a plugin prefix and, where session-branch mode is set, at the session
 branch, each here and on origin where origin still has it. They are the unit's implementation.md; the _conformance.md
@@ -163,7 +167,8 @@ branch origin/HEAD contradicts, is skipped. settled holds {"repos": [...], "skip
                 where git alone answered. It is 0 where those together change nothing that branch lacks, as after a
                 squash or for a merge commit of no work, and where check could not fetch that branch: kept says which.
                 session is true where those commits hold session files alone, replaced where the branch holds nothing but
-                what was pushed, and its request got other commits before it merged. command is the git branch -D to offer
+                what was pushed, and its request got other commits before it merged: ahead then counts its commits where
+                the default branch lacks any of their work as it was pushed. command is the git branch -D to offer
                 for a branch that is replaced, that stays in the first of these two, or that git shows merged and branch -d
                 refused; at is the
                 worktree it is checked out in; record is removed or kept, or null where there was none
@@ -445,6 +450,13 @@ def _git_test(sg, root, tip, default_ref):
         return None
 
 
+def _by_patch(sg, root, tip, onto):
+    """Whether <onto>'s history has <tip>'s changes by their patch ids, commit by commit or as one: what a later commit on the
+    same lines or a revert leaves standing. The family's last test, by a merge of the two, is left out: it obeys the
+    repository's merge drivers, and one can keep a side whatever the other says."""
+    return _git_test(sg, root, tip, onto) in (2, 3)
+
+
 def _gitlab(sg, root, origin):
     """What forge.py says of <root>'s origin, whose host and slug <origin> holds, where that is a GitLab: git alone is
     asked there. None on github.com, on a path, and on a host that is none or cannot be told. Its sure is false where a
@@ -586,17 +598,20 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
     if said == "answered" or said == "gitlab" and (rec["path"] or head):
         landed = next((c for c in (head, asked) if _landed(sg, root, c, onto)
                        and (c == head or not _on_line(sg, root, c, onto))), None)
-        if not landed and said == "gitlab":
+        # The branch as it stands now, rewritten since the push or gone on with.
+        stands = not landed and rec["path"] and tips and all(
+            tip != head and _holds_work(sg, root, onto, tip) and not _on_line(sg, root, tip, onto) for tip in tips)
+        if not landed and not stands and said == "gitlab":
             # No service can ever say it there, so the family's own tests may, as they do for one that is silent.
-            landed = next((c for c in (head, asked) if _git_test(sg, root, c, onto) and not _on_line(sg, root, c, onto)), None)
+            landed = next((c for c in (head, asked) if _by_patch(sg, root, c, onto) and not _on_line(sg, root, c, onto)), None)
             item["loose"] = landed is not None
+            tips = [tip for tip in tips if not (landed and _by_patch(sg, root, tip, onto))]
         if landed:
             if landed == asked and _replaced(sg, root, head, asked):
                 item["replaced"], tips = True, [tip for tip in tips if not sg.sb.is_ancestor(root, tip, head)]
             item.update(state="merged", evidence="git", merged_into=at["default"],
                         later=_later(sg, root, tips, onto, landed))
-        elif rec["path"] and tips and all(tip != head and _holds_work(sg, root, onto, tip)
-                                          and not _on_line(sg, root, tip, onto) for tip in tips):
+        elif stands:
             item.update(state="merged", evidence="git", merged_into=at["default"])
         elif not tips and not offline:  # nothing is left to check
             item["state"] = "closed"
@@ -604,6 +619,8 @@ def _item(sg, rec, at, offline, heads, ask, requests=None, link=None):
             item["later"] = _later(sg, root, tips, onto)
         return item
     test = _git_test(sg, root, tips[0] if tips else None, onto)
+    if test == 4 and said == "gitlab":  # it obeys the repository's merge drivers, as _by_patch does not
+        test = _holds_work(sg, root, onto, tips[0])
     if test == 1 and rec["path"] is None:  # ancestry, and no record that the branch was ever pushed
         raise ValueError("%s cannot tell a merged branch from one with no commit of its own" % (
             "git alone is asked on GitLab, and" if said == "gitlab" else "the hosting service did not answer, and git"))
@@ -1007,7 +1024,8 @@ def cmd_check(args):
         def look(some):
             return _check_all(sg, [r for r in some if (r["host"], r["slug"], r["branch"]) not in theirs], silent, specs)
 
-        silent, recs = {}, [r for r in recs if r not in others and (under(r) or above(r))]
+        silent, known = {}, [r for r in recs if r not in others]
+        recs = [r for r in known if under(r) or above(r)]
         items, more, offline, heads = look(recs)
         items = [dict(i, above=not under(i)) for i in items if under(i) or i["state"] == "open"]
         fallback = all(i["above"] for i in items)
@@ -1026,7 +1044,7 @@ def cmd_check(args):
                     specs={"path": specs, "why": why, "default": at and at["default"], "ref": at and at["default_ref"]},
                     session_pr=_session_pr(sg, specs, silent) if specs else None)
         if specs:
-            plan["looked"] = _looked(sg, specs, at, heads, items, key, folders.get(key))
+            plan["looked"] = _looked(sg, specs, at, heads, items, key, folders.get(key), known)
         fd, path = tempfile.mkstemp(prefix="after-merge-", suffix=".json")
         os.close(fd)
         _save_plan(path, plan)
@@ -1120,13 +1138,20 @@ def _new_work(sg, root, onto, tip):
     return not _holds_work(sg, root, onto, tip)
 
 
+def _unlike(sg, root, onto, tip):
+    """How many commits <onto>..<tip> holds, where <onto> lacks some of their work as it stands there, else 0."""
+    return _count(sg, root, [tip], onto) if _new_work(sg, root, onto, tip) else 0
+
+
 def _judge(sg, root, item, specs=False):
     """{tip, ahead, kept, command, over, session, replaced} for <item>'s local branch: its tip, None where it is not here;
     how many commits of unmerged work keep it; why it must stay, None where every commit of it is merged; the command to
     offer where it stays for commits of no work; whether it stays for commits made since the merge, which uses its record
     up; whether those hold session files alone, in the specs repository (<specs>); and whether it holds nothing but what
-    was pushed, which the request got other commits for before it merged. Where git alone answered, that is by
-    _holds_work: a yes of branch_merged can rest on patch ids, which skip blanks."""
+    was pushed, which the request got other commits for before it merged: ahead is then how many of its commits the default
+    branch lacks as they were pushed, an amended one looking no other than one that was dropped, and command is for after a
+    look at them. Where git alone answered, that is by _holds_work: a yes of branch_merged can rest on patch ids, which skip
+    blanks."""
     tip, ahead, kept, command, over, session, replaced = None, 0, None, None, False, False, False
     pushed = lambda: bool(item["head"] and sg.sb.rev(root, item["head"])) and sg.sb.is_ancestor(root, tip, item["head"])
     try:
@@ -1141,7 +1166,7 @@ def _judge(sg, root, item, specs=False):
                 over = n > 0 and item.get("offline") is False
                 replaced = over and pushed() and _replaced(sg, root, item["head"], item["merged_head"])
                 if replaced:
-                    command = _force(root, item["branch"])
+                    ahead, command = _unlike(sg, root, onto, tip), _force(root, item["branch"])
                 elif over and _new_work(sg, root, onto, tip):
                     ahead = n
                     paths = specs and sg.sb.nul_list(sg.sb.git(root, "log", "--format=", "--name-only", "-z",
@@ -1155,15 +1180,21 @@ def _judge(sg, root, item, specs=False):
                     else:
                         words += ", though together they change nothing that %s lacks" % default
                 kept = words if n else None
-        elif tip and item.get("loose"):
-            kept = "%s does not have its lines as they were pushed" % item["default"]
-        elif tip and item.get("replaced") and pushed():
-            replaced, command, kept = True, _force(root, item["branch"]), "the merge request got other commits before it merged"
-        elif tip and not sg.branch_merged(root, tip, _full(item["default_ref"]))["test"]:
-            ahead = _count(sg, root, [tip], _full(item["default_ref"]))
-            kept = "commits on it that %s lacks: %d" % (item["default"], ahead)
-        elif tip and not _holds_work(sg, root, _full(item["default_ref"]), tip):
-            kept = "git does not show its lines on %s as they stand on it" % item["default"]
+        elif tip:
+            onto, loose = _full(item["default_ref"]), item.get("loose")
+            shown = sg.branch_merged(root, tip, onto)["test"]
+            if not loose and shown and _holds_work(sg, root, onto, tip):
+                pass  # nothing keeps it
+            elif item.get("replaced") and pushed():
+                replaced, kept = True, "the merge request got other commits before it merged"
+                ahead, command = _unlike(sg, root, onto, tip), None if loose else _force(root, item["branch"])
+            elif loose:
+                kept = "%s does not have its lines as they were pushed" % item["default"]
+            elif not shown:
+                ahead = _count(sg, root, [tip], onto)
+                kept = "commits on it that %s lacks: %d" % (item["default"], ahead)
+            else:
+                kept = "git does not show its lines on %s as they stand on it" % item["default"]
     except Exception as e:
         kept = "it could not be compared with what was merged: %s" % _reason(e)
     return {"tip": tip, "ahead": ahead, "kept": kept, "command": command, "over": over, "session": session,
@@ -1209,8 +1240,9 @@ def _by_hand(sg, root, other, default, merged):
     own = next((x.splitlines() for x in listed if x.splitlines()[0] == "worktree " + os.path.realpath(root)), None)
     if not own:  # moved by hand
         return {"way": "run git -C %s worktree repair" % words.word(root)}
-    here, at, left = words.short(root), "git -C %s worktree " % words.word(other), _changes(sg, root, "normal")
-    first = []
+    here, at, left = words.short(root), "git -C %s worktree " % words.word(other), _changes(sg, root, "normal", "dirty")
+    first = ["commit what stands uncommitted in the submodule %s of %s (%s), or put it aside" % (name, here, _some(files))
+             for name, files in _in_submodules(sg, root)]
     if left:
         first.append("put the %s files of %s (%s) aside, or commit them on another branch" % (
             "untracked" if set(left.values()) == {"??"} else "uncommitted", here, _some(left)))
@@ -1218,21 +1250,36 @@ def _by_hand(sg, root, other, default, merged):
         first.append("unlock %s (%sunlock %s)" % (here, at, words.word(root)))
     if first:
         return {"way": ", and ".join(first)}
-    forced = os.path.isdir(os.path.join(git_dir, "modules"))
+    forced = os.path.isdir(os.path.join(git_dir, "modules"))  # by force git asks nothing, so all is asked above
     return {"submodules": forced, "way": None, "finish": [
         at + "remove " + "--force " * forced + words.word(root)] + [
         "git -C %s branch -D %s" % (words.word(other), item["branch"])
         for item, judged in merged if judged["tip"] and not judged["kept"]]}
 
 
-def _changes(sg, root, untracked):
+def _changes(sg, root, untracked, submodules=None):
     """{path: what git status says of it} for the uncommitted changes at <root>, staged or not, with <untracked> as git's
-    --untracked-files takes it."""
-    fields = iter(sg.sb.nul_list(sg.sb.git(root, "status", "--porcelain", "-z", "--untracked-files=" + untracked)))
+    --untracked-files takes it, and <submodules> as its --ignore-submodules, where it is not the repository's own setting
+    that says which changes of a submodule are shown."""
+    fields = iter(sg.sb.nul_list(sg.sb.git(root, "status", "--porcelain", "-z", "--untracked-files=" + untracked,
+                                           *(["--ignore-submodules=" + submodules] if submodules else []))))
     out = {}
     for field in fields:
         out.update(dict.fromkeys([field[3:]] + ([next(fields)] if set("RC") & set(field[:2]) else []), field[:2]))
     return dict(sorted(out.items()))
+
+
+def _in_submodules(sg, root, above=""):
+    """[(path, its uncommitted files)] for each submodule checked out at <root>, at any depth, that holds any, whatever its
+    repository's settings show of them."""
+    out = []
+    for entry in sg.sb.nul_list(sg.sb.git(root, "ls-files", "-s", "-z")):
+        about, path = entry.split("\t", 1)
+        inside = os.path.join(root, path)
+        if about.startswith("160000 ") and os.path.lexists(os.path.join(inside, ".git")):
+            files = _changes(sg, inside, "normal", "dirty")
+            out += [(above + path, files)] * bool(files) + _in_submodules(sg, inside, above + path + "/")
+    return out
 
 
 def _some(paths):
@@ -1314,8 +1361,11 @@ def _bring_back(sg, root, at, specs, merged, entry, fetch):
             entry["stayed"] = ("left as it is: HEAD is on no branch this command can name" if head is None
                                else "left on %s, which is %s" % (head, "not a merged branch" if own is None else "kept"))
             return True
-        # In the specs repository a session file is none.
-        dirty = [path for path in _changes(sg, root, "no") if not (specs and sg.sb.classify(path))]
+        # In the specs repository a session file is none. A submodule's own work is the repository's setting to show, since a
+        # switch leaves it alone; with submodule.recurse it moves the submodule, and takes the last name of a commit there.
+        moves = sg.sb.config(root, "submodule.recurse", as_bool=True) == "true"
+        dirty = [path for path in _changes(sg, root, "no", "dirty" if moves else None)
+                 if not (specs and sg.sb.classify(path))]
         if dirty:
             entry["stayed"] = "uncommitted changes on %s: %s" % (head, _some(dirty))
             entry["way"] = "put them aside, or commit them on another branch"
@@ -2074,12 +2124,59 @@ def _repos_of(sg, specs, commits, unit):
                               for entry in entries if _word(entry, "repo")))
 
 
-def _looked(sg, specs, at, heads, items, asked, own):
+def _brought(sg, specs, onto, path):
+    """Whether the commit by which <onto>, the default branch, got the resume pointer <path> as it stands brought work with
+    it. The pointer then came in on the branch its run handed off, and that run's own request has merged. A session
+    branch's brings session files alone, and so does the pointer's own commit where each came in as it was."""
+    commit = sg.sb.text(sg.sb.git(specs, "log", "-1", "--first-parent", "-m", "--format=%H", onto, "--", path))
+    if not commit or not sg.sb.rev(specs, commit + "^"):
+        return False
+    paths = sg.sb.nul_list(sg.sb.git(specs, "diff-tree", "-r", "-z", "--no-renames", "--name-only", commit + "^", commit))
+    return not all(map(sg.sb.classify, paths))
+
+
+def _merged_since(sg, item, onto, when):
+    """Whether <item>, which has merged, did so after the instant <when>: by the hosting service's time, or, where git alone
+    answers, since the default branch as it stood then, by its own commits' times, lacks the pushed commit's work that it
+    has now. False where neither says."""
+    if item["merged_at"]:
+        return item["merged_at"] > when
+    root, head = item["repo_path"], item["head"]
+    then = sg.sb.text(sg.sb.git(root, "rev-list", "-1", "--first-parent", "--before=" + when, onto))
+    return bool(then and _landed(sg, root, head, onto)) and not _landed(sg, root, head, then)
+
+
+def _request_of(sg, specs, onto, folder, pointer, items, known):
+    """{branch, merged} of the request that the run which wrote <pointer>, of <folder>, opened for its work in the specs
+    repository, the one a merge clause behind its step waits for; None where nothing here says which that is. It has merged,
+    with no branch to name, where the pointer reached <onto> with work (_brought). Else it is the newest of the unit's
+    records <known> from before the pointer was written, where the same command made it: open, or merged since. No record of
+    the unit, or of the key the step is on, may be left that this run does not know to have merged."""
+    keys = {pointer["key"], *(key for _, key in pointer["commands"][:1])}
+    end = pointer["at"] and (_utc(pointer["at"]) + CLOCKS).strftime("%Y-%m-%dT%H:%M:%SZ")
+    mine = sorted((r for r in known if r["kind"] == "specs" and r["key"] in keys and not (end and r["at"] > end)),
+                  key=lambda r: r["at"])
+    held = {i["path"]: i for i in items if i["path"]}
+    left = [r for r in mine if held.get(r["path"], {"state": None})["state"] != "merged"]
+    if not left and _brought(sg, specs, onto, "%s/dev-workflows/%s" % (folder, pointer["name"])):
+        return {"branch": None, "merged": True}
+    if not end or not mine or left not in ([], mine[-1:]):
+        return None
+    item = held.get(mine[-1]["path"])
+    if not item or item["key"] != pointer["key"] or item["command"].rpartition(":")[2] != pointer["last"]:
+        return None
+    if left:
+        return {"branch": item["branch"], "merged": False} if item["state"] not in ("closed", "merged") else None
+    return {"branch": item["branch"], "merged": True} if _merged_since(sg, item, _full(item["default_ref"]), pointer["at"]) \
+        else None
+
+
+def _looked(sg, specs, at, heads, items, asked, own, known=()):
     """What the units of <items>' merged ones left open, read in the specs repository <specs>, whose _default is <at> and
     origin's branches <heads>, or else in <own>, the {folder, unit_folder} of the key <asked> the run was given: {folders: {folder:
     _folder's}, repos: {key: the repositories its implementation.md names}, checks: {"<key> <slug>": _checks' answers for
-    its newest code item there}, failed: {the same: why there are none}}. It writes nothing and fetches nothing, so an
-    object a partial clone lacks can leave an answer unknown."""
+    its newest code item there}, failed: {the same: why there are none}}. <known> are this specs repository's records. It
+    writes nothing and fetches nothing, so an object a partial clone lacks can leave an answer unknown."""
     out = {"checks": {}, "failed": {}, "repos": {}, "folders": {}}
     units = {i["key"]: i for i in items if i["state"] == "merged" and i["folder"]} or ({asked: own} if own else {})
     blank = {"pointers": [], "built": False, "key": None}
@@ -2094,6 +2191,10 @@ def _looked(sg, specs, at, heads, items, asked, own):
                     else dict(blank, failed=trouble)
             except Exception as e:  # one folder's trouble is its own
                 out["folders"][folder] = dict(blank, failed=_reason(e))
+            for pointer in out["folders"][folder]["pointers"]:
+                pointer["request"] = None
+                with contextlib.suppress(Exception):  # not told is not known
+                    pointer["request"] = _request_of(sg, specs, commits[0], folder, pointer, items, known)
         for key, unit in units.items():
             for item in _ar().newest_code(items, key) if commits else []:
                 name, merged = "%s %s" % (key, item["slug"]), item["state"] == "merged" and item["merge_commit"]
@@ -2505,6 +2606,7 @@ def _tools(tmp):
     _write(os.path.join(tmp, "bin", "gh.py"), FAKE_GH)
     _write(os.path.join(tmp, "bin", "gh"), "#!/bin/sh\nexec '%s' \"$HOME/bin/gh.py\" \"$@\"\n" % sys.executable, 0o755)
     _write(os.path.join(tmp, "bin", "fake-ssh"), FAKE_SSH, 0o755)
+    _write(os.path.join(tmp, "bin", "glab"), "#!/bin/sh\necho \"$*\" >> \"$HOME/glab.log\"\nexit 1\n", 0o755)
     _gh_says(tmp)
 
 
@@ -3480,7 +3582,8 @@ m._pull_request = lambda sg, origin, branch, number=None, *a: ask(sg, origin, br
         b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
         return b["deleted"], b["replaced"], b["ahead"], b["command"] == "git -C %s branch -D %s" % (repo, name)
 
-    check(amended(pushed) == (False, True, 0, True), "commits the merged request has others for: no later work, and the command")
+    check(amended(pushed) == (False, True, 1, True), "a commit the merged request has another for: it is counted, since main "
+          "lacks it as it was pushed, and the command stands behind a look at it")
     _git(tmp, repo, "checkout", "-q", name)
     _commit(tmp, repo, "more")
     after = _out(tmp, repo, "rev-parse", "HEAD")
@@ -3492,6 +3595,12 @@ m._pull_request = lambda sg, origin, branch, number=None, *a: ask(sg, origin, br
     _git(tmp, repo, "checkout", "-q", "main")
     check(amended(after) == (False, False, 1, False), "and one pushed on top of what merged is later work, whatever the record "
           "says")
+    # The same words of a commit are the same work: nothing to look at.
+    _git(tmp, repo, "checkout", "-q", "--detach", merged)
+    _git(tmp, repo, "commit", "-q", "--amend", "-m", "other words")
+    after = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "checkout", "-q", "main")
+    check(amended(after) == (False, True, 0, True), "one whose work main holds is not counted")
 
 
 def group_gitlab(tmp):
@@ -3499,11 +3608,13 @@ def group_gitlab(tmp):
     _tools(tmp)
     op, home = _op(), "https://git.example.com/acme/%s/-/merge_requests/%d"
 
-    def world(name, how=None, gone=True, number=True, review=False, into="main", then=None, old=False):
+    def world(name, how=None, gone=True, number=True, review=False, into="main", then=None, old=False, hand=False,
+              known=True):
         """(the item check gives a branch pushed with a merge request, its checkout, the plan) of a new repository, the
         request merged into <into> by <how>, its source branch deleted there where <gone>; the record names the request
-        where <number>; with <review>, a reviewer added a commit to the request first, or amended it; <then> is what came after the
-        merge: edit, a commit on the same lines, or revert; <old>, that it is over 14 days ago."""
+        where <number>; with <review>, a reviewer added a commit to the request first, on the same file or beside it, or amended
+        it; <then> is what came after the merge: edit, a commit on the reviewer's lines, or revert; <old>, that it is over 14 days ago; <hand>, a second commit that
+        was pushed by hand, so that the record names the first; not <known>, a record without its commit."""
         repo, bare = _on_gitlab(tmp, name)
         _git(tmp, repo, "branch", "develop")
         _git(tmp, repo, "push", "-q", "origin", "develop")
@@ -3511,11 +3622,15 @@ def group_gitlab(tmp):
         _commit(tmp, repo, "a.txt", "one\n")
         _git(tmp, repo, "push", "-qu", "-o", "merge_request.create", "origin", FEAT)
         head = _out(tmp, repo, "rev-parse", "HEAD")
+        if hand:
+            _commit(tmp, repo, "a.txt", "one\ntwo\n")
+            _git(tmp, repo, "push", "-q", "origin", FEAT)
         there = os.path.join(tmp, name + "-there")
         _git(tmp, tmp, "clone", "-q", bare, there)
         _git(tmp, there, "checkout", "-q", FEAT)
         if review:
-            _write(os.path.join(there, "a.txt"), "two\n")
+            _write(os.path.join(there, "b.txt" if review == "beside" else "a.txt"), "two\n")
+            _git(tmp, there, "add", "-A")
             _git(tmp, there, "commit", "-qa", *(["--amend"] if review == "amend" else []), "-m", "review")
             _git(tmp, there, "push", "-qf", "origin", FEAT)
         _git(tmp, there, "checkout", "-q", into)
@@ -3523,11 +3638,17 @@ def group_gitlab(tmp):
             _commit(tmp, there, "news")
         if how == "rebase":
             _git(tmp, there, "cherry-pick", FEAT)
+        elif how == "server":  # its Rebase button, which rewrites the source branch, and then a fast-forward
+            _git(tmp, there, "checkout", "-q", FEAT)
+            _git(tmp, there, "rebase", "-q", into)
+            _git(tmp, there, "push", "-qf", "origin", FEAT)
+            _git(tmp, there, "checkout", "-q", into)
+            _git(tmp, there, "merge", "-q", "--ff-only", FEAT)
         elif how:
             _git(tmp, there, "merge", "-q", how, *(["-m", "merge"] if how == "--no-ff" else []), FEAT)
             _git(tmp, there, "commit", "-q", "--allow-empty", "-m", "take it") if how == "--squash" else None
         if then == "edit":
-            _commit(tmp, there, "a.txt", "one\nand more\n")
+            _commit(tmp, there, "b.txt" if review == "beside" else "a.txt", "one\nand more\n")
         elif then:
             _git(tmp, there, "revert", "--no-edit", *(["-m", "1"] if how == "--no-ff" else []), "HEAD")
         _git(tmp, there, "push", "-q", "origin", into)
@@ -3536,7 +3657,7 @@ def group_gitlab(tmp):
         if old:
             _fo().forget(bare, 1)
         _no_records()
-        op.write(_rec(repo_path=repo, host="git.example.com", slug="acme/" + name, branch=FEAT, head=head,
+        op.write(_rec(repo_path=repo, host="git.example.com", slug="acme/" + name, branch=FEAT, head=head if known else None,
                       pr=1 if number else None, url=None))
         plan = _check(tmp)
         return plan["items"][0], repo, plan
@@ -3579,7 +3700,10 @@ def group_gitlab(tmp):
               and "refs/remotes/origin/" + FEAT in heads and "refs/remotes/origin/" + FEAT in _out(tmp, repo, "for-each-ref"),
               "but nothing of it is deleted, and no command is offered: " + name)
         want = "  !1  merged, as git shows it \u2014 kept %s: main does not have its lines as they were pushed. Where %s shows " \
-            "it merged, delete %s here yourself" % (FEAT, home % (name, 1), FEAT)
+            "it merged, delete %s here yourself" % (FEAT, home % (name, 1), FEAT) if not review else (
+                "  !1  merged, as git shows it \u2014 kept %s: its pull request got other commits before it merged, and 1 commit here "
+                "is not on main as you pushed it. Look at it: git -C ~/%s log -p origin/main..%s \u2014 and if nothing of it is "
+                "missing on main, delete %s here yourself" % (FEAT, name, FEAT, FEAT))
         check(want in lines and not any("To stop" in line for line in lines), "the user is told what to look at: " + name
               + ("" if want in lines else "\n" + "\n".join(lines)))
     _git(tmp, repo, "checkout", "-q", "main")
@@ -3590,18 +3714,48 @@ def group_gitlab(tmp):
     b = _settle(tmp, _check(tmp)["items"][0])["repos"][0]["branches"][0]
     check((b["record"], "refs/remotes/origin/" + FEAT in _out(tmp, repo, "for-each-ref")) == ("removed", True),
           "once the user has deleted it the record goes, and no ref with it")
+    # Main holds what stands under the branch's name, whatever became of the commit that was recorded.
+    for name, how, kw in (("byhand", "server", dict(hand=True)), ("nohead", "--squash", dict(
+            known=False, review="beside", then="edit"))):
+        item = world(name, how, **kw)[0]
+        b = _settle(tmp, item)["repos"][0]["branches"][0]
+        check((item["state"], item["loose"], b["deleted"] or bool(b["command"])) == ("merged", False, True),
+              "a branch whose own lines main holds goes as it did before the looser test: " + name)
+    lines, item = [], world("byhandedited", "server", hand=True, then="edit")[0]
+    b = _settle(tmp, item, said=lines)["repos"][0]["branches"][0]
+    check((item["state"], item["loose"], item["later"], b["deleted"]) == ("merged", True, 0, False)
+          and not any("later commit" in line for line in lines), "a commit pushed by hand that merged with it is no later work")
     item, repo, _ = world("undone", "--no-ff", then="revert")
     check(said(item)[:4] + (item["loose"],) == ("merged", "git", "gitlab", 1, False)
           and _settle(tmp, item)["repos"][0]["branches"][0]["deleted"], "a merge commit that was reverted: main holds each "
           "commit by name, so the branch goes")
+    # A merge driver of the repository's keeps main's side, whatever the request says.
+    repo, bare = _on_gitlab(tmp, "driver")
+    _write(os.path.join(repo, ".gitattributes"), "a.txt merge=ours\n")
+    _commit(tmp, repo, "a.txt", "top\n")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    _git(tmp, repo, "config", "merge.ours.driver", "true")
+    _git(tmp, repo, "checkout", "-qb", FEAT)
+    _commit(tmp, repo, "a.txt", "mine\n")
+    _git(tmp, repo, "push", "-qu", "-o", "merge_request.create", "origin", FEAT)
+    head = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _commit(tmp, repo, "a.txt", "theirs\n")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    _no_records()
+    op.write(_rec(repo_path=repo, host="git.example.com", slug="acme/driver", branch=FEAT, head=head, pr=1, url=None))
+    check(_check(tmp)["items"][0]["state"] == "none", "an open request that a merge driver would drop is not shown merged")
+    _no_records()
+    _git(tmp, repo, "checkout", "-q", FEAT)
+    check(_check(tmp, DOCS_PATH=repo)["items"] == [], "nor is its branch where no record names it")
     item = world("found", "--squash", number=False)[0]
     check(said(item)[:4] == ("merged", "git", "gitlab", 1), "a record with no number finds the request by its commit")
     for review in ("more", "amend"):
         item = world(review, "--squash", review=review)[0]
         b = _settle(tmp, item)["repos"][0]["branches"][0]
-        check(said(item)[:4] + (item["later"], b["deleted"], b["replaced"], bool(b["command"])) == (
-            "merged", "git", "gitlab", 1, 0, False, True, True), "a request that was changed in review is read at its own last "
-              "commit, and what was pushed is no later work: " + review)
+        check(said(item)[:4] + (item["later"], b["deleted"], b["replaced"], b["ahead"], bool(b["command"])) == (
+            "merged", "git", "gitlab", 1, 0, False, True, 1, True), "a request that was changed in review is read at its own last "
+              "commit, and what was pushed is no later work, but is counted: " + review)
     repo = world("norecord", "--squash")[1]
     _no_records()
     got = _check(tmp, DOCS_PATH=repo)
@@ -3727,7 +3881,8 @@ plan = {"specs": {"path": %r}, "items": [{"state": "merged", "folder": m.PRD}]}"
           and len(os.listdir(os.path.join(bare, "requests"))) == was, "the branch is pushed all the same, and the page that opens "
           "its request is given: %r" % got)
     _git(tmp, bare, "config", "receive.advertisePushOptions", "true")
-    check(len(_lines(tmp, "gh.log")) == asked, "and gh was asked nothing of it")
+    check((len(_lines(tmp, "gh.log")), _lines(tmp, "glab.log")) == (asked, []), "and gh was asked nothing of it, nor glab of "
+          "anything")
 
 
 def group_check_fallback(tmp):
@@ -4039,16 +4194,72 @@ def group_settle(tmp):
     _same((s["finish"], s["way"]), ([], "run git -C ~/'it'\"'\"'s a tree moved' worktree repair"), "one moved by hand is "
           "still no main worktree")
     os.rename(moved, tree)
-    modules = os.path.join(repo, ".git", "worktrees", os.path.basename(_out(tmp, tree, "rev-parse", "--git-dir")), "modules")
-    os.makedirs(os.path.join(modules, "lib"))
-    s = settle(tree, head, **kw)[0]
-    check(s["submodules"] and s["finish"][0] == "git -C ~/linked worktree remove --force ~/'it'\"'\"'s a tree'",
-          "git removes one that holds submodules by force alone, and the entry says so")
-    shutil.rmtree(modules)
     for command in settle(tree, head, **kw)[0]["finish"]:
         subprocess.run(["sh", "-ec", command], check=True, capture_output=True, env=_env(tmp), cwd=tmp)
     check((os.path.exists(tree), _out(tmp, repo, "rev-parse", "-q", "--verify", "refs/heads/" + FEAT)) == (False, ""),
           "and the commands do what they say")
+
+    # A submodule in it: git removes the worktree by force alone, which asks nothing.
+    lib = _repo(tmp, "lib")
+    _git(tmp, lib, "checkout", "-qb", "main")
+    _commit(tmp, lib, "l.txt")
+    repo, _ = _merged(tmp, "holder")
+    _git(tmp, repo, "checkout", "-q", "main")
+    _git(tmp, repo, "pull", "-q", "--ff-only", "origin", "main")
+    _git(tmp, repo, "branch", "-qD", FEAT)
+    _git(tmp, repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", lib, "lib")
+    _git(tmp, repo, "config", "-f", ".gitmodules", "submodule.lib.ignore", "all")
+    _git(tmp, repo, "commit", "-qam", "lib")
+    _git(tmp, repo, "push", "-q", "origin", "main")
+    tree = os.path.join(tmp, "holder-e3")
+    _git(tmp, repo, "worktree", "add", "-qb", FEAT, tree, "main")
+    _commit(tmp, tree, "z.txt")
+    head = _out(tmp, tree, "rev-parse", "HEAD")
+    _git(tmp, tree, "push", "-q", "origin", "+" + FEAT, "+HEAD:refs/pull/7/head", "HEAD:main")
+    _git(tmp, tree, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q")
+    kw = {"slug": "acme/holder"}
+    s = settle(tree, head, **kw)[0]
+    check(s["submodules"] and s["finish"][0] == "git -C ~/holder worktree remove --force ~/holder-e3",
+          "with nothing uncommitted in it, the removal is given, and the entry says what else it takes")
+    _write(os.path.join(tree, "lib", "l.txt"), "mine\n")
+    _write(os.path.join(tree, "lib", "new.txt"), "mine\n")
+    s = settle(tree, head, **kw)[0]
+    _same((s["finish"], s["way"]), ([], "commit what stands uncommitted in the submodule lib of ~/holder-e3 (l.txt, new.txt), "
+                                        "or put it aside"),
+          "work in it that the repository's own setting hides from git status is named, and no removal is given")
+    _git(tmp, os.path.join(tree, "lib"), "add", "-A")
+    _git(tmp, os.path.join(tree, "lib"), "commit", "-qm", "mine")
+    s = settle(tree, head, **kw)[0]
+    _same((s["finish"], s["way"]), ([], "put the uncommitted files of ~/holder-e3 (lib) aside, or commit them on another branch"),
+          "nor with a commit of its own that this repository does not hold yet")
+    _git(tmp, tree, "worktree", "remove", "--force", tree)
+
+    # The ordinary clean-up obeys that setting, save where git would move the submodule along.
+    _git(tmp, repo, "-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q")
+    first = _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")
+    _commit(tmp, lib, "l2.txt")
+    _git(tmp, repo, "checkout", "-q", FEAT)
+    _git(tmp, os.path.join(repo, "lib"), "-c", "protocol.file.allow=always", "pull", "-q", lib, "main")
+    _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,lib" % _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD"))
+    _git(tmp, repo, "commit", "-qm", "lib moved")
+    head = _out(tmp, repo, "rev-parse", "HEAD")
+    _git(tmp, repo, "push", "-q", "origin", FEAT, "+HEAD:refs/pull/7/head", "HEAD:main")
+    _git(tmp, repo, "update-index", "--cacheinfo", "160000,%s,lib" % first)
+    _git(tmp, repo, "commit", "-qm", "lib back")
+    _git(tmp, repo, "push", "-q", "origin", "HEAD:main")
+    _git(tmp, repo, "update-ref", "refs/heads/" + FEAT, head)
+    _git(tmp, repo, "reset", "-q")
+    _commit(tmp, os.path.join(repo, "lib"), "own.txt")
+    own = _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")
+    _git(tmp, repo, "config", "submodule.recurse", "true")
+    s, b, on, tip, rec = settle(repo, head, **kw)
+    check((on, s["stayed"], _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == (
+        FEAT, "uncommitted changes on %s: lib" % FEAT, own), "with submodule.recurse on, a commit that stands in a submodule alone "
+          "stops the switch, which would take its last name")
+    _git(tmp, repo, "config", "submodule.recurse", "false")
+    s, b, on, tip, rec = settle(repo, head, **kw)
+    check((on, _out(tmp, os.path.join(repo, "lib"), "rev-parse", "HEAD")) == ("main", own), "without it the switch leaves the "
+          "submodule alone, and the setting is obeyed")
     repo, head = _merged(tmp, "mainaway")
     _git(tmp, repo, "worktree", "add", "-q", os.path.join(tmp, "mainaway-main"), "main")
     s = settle(repo, head)[0]
@@ -4785,6 +4996,10 @@ def group_pointers(tmp):
                         ("a decision above\n  - a\n  - b", 3)):
         got = _rp().about(held % items, set())["items"]
         check(got == want, "%r holds %d note(s)" % (items, want) + ("" if got == want else ", not %d" % got))
+    for last, want in (("/dev-workflows:design PRD-1-2 \u2014 done", "design"), ("`/design PRD-1-2` \u2014 done", "design"),
+                       ("the design \u2014 done", None)):
+        check(_rp().about(_pointer().replace("/specify PRD-1-2 (again) \u2014 command complete", last), set())["last"] == want,
+              "the command that wrote it: " + last)
     for ahead, want in (("/a:b PRD-1 (Dev), once merged", True), ("`/a:b PRD-1` (Dev)", True), ("merge, then /a:b PRD-1", False),
                         ("/c:d first, then /a:b PRD-1", False), ("PRD fully processed", False), ("/a:bc PRD-1", False)):
         check(_rp().about(_pointer().replace("/dev-workflows:design PRD-1-2", ahead), {"/a:b"})["opens"] is want,
@@ -5258,6 +5473,95 @@ def group_next(tmp):
           "that writes nothing and reaches no remote")
 
 
+def group_waits(tmp):
+    """What after-merge.py knows of the request that a pointer's step waits for: never another one's merge."""
+    _tools(tmp)
+    op, when, made = _op(), "2026-12-20T10:00:00Z", [0]
+    path = PRD + "/dev-workflows/resume/1.md"
+    text = _pointer(at=when).replace("/specify PRD-1-2 (again)", "/dev-workflows:design PRD-12-3").replace(
+        "# Resume \u2014 PRD-1 (pe)", "# Resume \u2014 PRD-12 / PRD-12-3 (dev)").replace(
+        "/dev-workflows:design PRD-1-2", "/dev-workflows:implement PRD-12-3 (once the pull request above is merged)")
+
+    def at(date, repo, *args):
+        subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, env=dict(
+            _env(tmp), GIT_COMMITTER_DATE=date, GIT_AUTHOR_DATE=date))
+
+    def request(gitlab=False, how="--squash", session=False, merged="2026-12-21T09:00:00Z", record=True, landed=True,
+                also=None, **kw):
+        """The request check names for the pointer: a design handed off at 09:50 on its branch, its run's pointer written at
+        <when> behind it, or with <session> on the session branch; merged by <how> at <merged>. <kw> goes into the record;
+        <also> is a second record; not <landed>, the session branch's own request has merged and the design's has not."""
+        made[0] += 1
+        name = "w%d" % made[0]
+        repo, bare = _on_gitlab(tmp, name) if gitlab else (_clone(tmp, name), os.path.join(tmp, "remote", "acme", name + ".git"))
+        _git(tmp, repo, "commit", "-q", "--amend", "--reset-author", "--allow-empty", "--date", "2026-12-01T10:00:00Z", "-m", "x")
+        for file, body in ((PRD + "/prd.md", "---\nkind: prd\nkey: PRD-12\n---\n"),
+                           (UNIT + "/epic.md", "---\nkind: epic\nkey: PRD-12-3\n---\n")):
+            _write(os.path.join(repo, file), body)
+        _git(tmp, repo, "add", "-A")
+        at("2026-12-01T10:00:00Z", repo, "commit", "-q", "--amend", "-m", "first")
+        _git(tmp, repo, "push", "-qf", "origin", "main")
+        branch = "design/PRD-12-3-x"
+        _git(tmp, repo, "checkout", "-qb", branch)
+        _write(os.path.join(repo, UNIT, "design.md"), "design\n")
+        _git(tmp, repo, "add", "-A")
+        at("2026-12-20T09:50:00Z", repo, "commit", "-qm", "design")
+        head = _out(tmp, repo, "rev-parse", "HEAD")
+        _git(tmp, repo, "push", "-qu", *(["-o", "merge_request.create"] if gitlab else []), "origin", branch)
+        if session:
+            _git(tmp, repo, "config", "workflows.sessionBranch", "true")
+            _git(tmp, repo, "config", "user.initials", "tt")
+            _git(tmp, repo, "checkout", "-qb", "session/tt", "main")
+        _write(os.path.join(repo, path), text)
+        _git(tmp, repo, "add", "-A")
+        at(when, repo, "commit", "-qm", "pointer")
+        _git(tmp, repo, "push", "-q", "origin", "HEAD")
+        last = _out(tmp, repo, "rev-parse", branch)
+        there = os.path.join(tmp, name + "-there")
+        _git(tmp, tmp, "clone", "-q", bare, there)
+        for merging in ([branch] if landed else []) + (["session/tt"] if not landed else []):
+            if how == "--ff-only":
+                _git(tmp, there, "merge", "-q", how, "origin/" + merging)
+            else:
+                at(merged, there, "merge", "-q", how, *(["-m", "merge"] if how == "--no-ff" else []), "origin/" + merging)
+            at(merged, there, "commit", "-qm", "squash") if how == "--squash" else None
+        _git(tmp, there, "push", "-q", "origin", "main")
+        host = "git.example.com" if gitlab else "github.com"
+        _git(tmp, repo, "checkout", "-q", "main")
+        _no_records()
+        for rec in ([dict(dict(head=head, at="2026-12-20T09:50:00Z", pr=1), **kw)] if record else []) + ([also] if also else []):
+            op.write(_rec(**dict(dict(repo_path=repo, host=host, slug="acme/" + name, branch=branch, kind="specs", url=None,
+                                      key="PRD-12-3", specs="%s/acme/%s" % (host, name), command="/dev-workflows:design"), **rec)))
+        _gh_says(tmp, *([] if gitlab else [_pr(1, branch, "MERGED" if landed else "OPEN", repo=name, headRefOid=last,
+                                               closedAt=merged if landed else None)]))
+        plan = _check(tmp, "--key", "PRD-12-3", SPECS_PATH=repo)
+        pointers = plan["looked"]["folders"].get(PRD, {"pointers": []})["pointers"]
+        return pointers[0]["request"] if pointers else "no pointer"
+
+    byway, own = {"branch": None, "merged": True}, {"branch": "design/PRD-12-3-x", "merged": True}
+    for gitlab in (False, True):
+        for how in ("--squash", "--no-ff"):
+            check(request(gitlab, how) == byway, "the merge that brought the pointer brought its run's work: that is the request "
+                  "(%s, %s)" % ("GitLab" if gitlab else "GitHub", how))
+        check(request(gitlab, record=False) == byway, "with no record as well")
+    check(request(how="--ff-only") == own, "commit by commit it is not to be seen there: the record and the times say it")
+    check(request(True, "--ff-only") is None, "and on a GitLab nothing does")
+    check(request(session=True) == request(True, session=True) == own, "a pointer of the session branch: the record, and the "
+          "merge that came after it")
+    early = dict(merged="2026-12-20T09:55:00Z")
+    check(request(session=True, **early) is None and request(True, session=True, **early) is None,
+          "one that merged before the pointer was written is not the one it waits for")
+    check(request(session=True, command="/product-workflows:specify") is None, "nor one that another command opened")
+    check(request(session=True, at="2026-12-20T12:00:00Z") is None, "nor one opened since")
+    newer = dict(branch="design/PRD-12-3-refine", pr=490, head=OID, at="2026-12-20T09:58:00Z", repo_path="/elsewhere/specs")
+    check(request(session=True, also=newer) is None and request(also=newer) is None, "nor where another of the unit's is recorded "
+          "that this run does not know to have merged")
+    check(request(session=True, landed=False) == dict(own, merged=False), "one that is still open is told from one that merged, "
+          "though the default branch has the pointer by the session branch")
+    check(request(session=True, landed=False, record=False) is None, "and with no record nothing says so: a session branch's own "
+          "request brings no work")
+
+
 def group_next_merges(tmp):
     """What a unit left open: which commits hold its work, by how it was merged."""
     t = _Next(tmp)
@@ -5451,6 +5755,20 @@ def group_report_items(tmp):
         replaced=True, at=home + "/api", **kept)
     one("!97  merged, as git shows it \u2014 kept feat/x: its pull request got other commits before it merged \u2014 to delete it: "
         + delete, i(evidence="git", host_answer="gitlab"), "on a GitLab too", command="y", replaced=True, record="kept", **kept)
+    look = "git -C ~/api log -p origin/main..feat/x"
+    one("#97  merged \u2014 kept feat/x: its pull request got other commits before it merged, and 2 commits here are not on main as "
+        "you pushed them (not named again). Look at them: %s \u2014 and if nothing of them is missing on main: %s" % (look, delete),
+        i(), "commits that main lacks as they were pushed: how many, what to read, and only then the delete", command="y",
+        replaced=True, ahead=2, **kept)
+    one("!97  merged, as git shows it \u2014 kept feat/x: its pull request got other commits before it merged, and 1 commit here is "
+        "not on main as you pushed it. Look at it: %s \u2014 and if nothing of it is missing on main: git -C ~/api switch main "
+        "&& %s" % (look, delete), i(evidence="git", host_answer="gitlab"), "one of them, and leaving the branch first",
+        command="y", replaced=True, ahead=1, record="kept", at=home + "/api", **kept)
+    for kw, tail in ((dict(at=home + "/b", command="y"), "; it is checked out at ~/b"), ({}, "")):
+        one("#97  merged \u2014 kept feat/x: its pull request got other commits before it merged, and 1 commit here is not on main "
+            "as you pushed it. Look at it: %s \u2014 and if nothing of it is missing on main, delete feat/x here yourself%s" % (
+                look, tail), i(), "with no command where another worktree has it, or none is offered", replaced=True, ahead=1,
+            record="kept", **dict(kept, **kw))
     one("#97  merged \u2014 kept feat/x: its later commits change nothing that main lacks; it is checked out at ~/b", i(),
         "and is none where another worktree does", command="y", at=home + "/b", **kept)
     one("#97  merged \u2014 kept feat/x: it is checked out at ~/b", i(), "any other reason as settle gives it", deleted=False,
@@ -5537,8 +5855,8 @@ def group_report_items(tmp):
            stayed="main is checked out in another worktree, %s/api-main" % home, stopped=True,
            finish=["git -C ~/a worktree remove ~/api", "git -C ~/a branch -D feat/x"])
     header("nothing cleaned up: x", "with submodules, what else goes", [
-        "  To finish by hand, once nothing in its submodules is left to push, any file git ignores there going with the "
-        "worktree:", "    a"], stayed="x", stopped=True, finish=["a"], submodules=True)
+        "  To finish by hand, once nothing in its submodules is uncommitted or left to push, any file git ignores there going "
+        "with the worktree:", "    a"], stayed="x", stopped=True, finish=["a"], submodules=True)
     header("on main, up to date", "a note stands under its repository", ["  the local main was created all the same"],
            notes=["the local main was created all the same"])
     two = said(_worded_plan(i(), i(branch="feat/y", pr=98), i("open", repo_path=home + "/web", slug="acme/web"), repo={}))
@@ -5751,10 +6069,10 @@ def group_report_next(tmp):
         "/security-workflows:scan", "/workflows-core:after-merge", "/docs-workflows:release-notes"}
 
     def pointer(title="PRD-12 / PRD-12-3 (dev)", ahead="/dev-workflows:implement PRD-12-4 (Dev)", at="2026-12-20", items="none",
-                name="resume/2.md"):
+                name="resume/2.md", request=None):
         text = "# Resume \u2014 %s\n\n- **Last completed:** /x \u2014 command complete (%sT10:00:00Z)\n- **Next step:** %s\n" \
             "- **Carry-forward decisions:** %s\n- **Read:** none\n" % (title, at, ahead, items)
-        return dict(_rp().about(text, commands), name=name)
+        return dict(_rp().about(text, commands), name=name, request=request)
 
     def plan(*items, pointers=(), said=("run", "run"), repo=None, **kw):
         got = _worded_plan(*items, **dict({"repo": repo or {}}, **kw))
@@ -5791,6 +6109,8 @@ def group_report_next(tmp):
     _same(end(plan(i(), pointers=[pointer("PRD-12 (pm)", cut, items="a note")]))[0].partition("next step: ")[2],
           "decide, " * 74 + "decide,\u2026 (the rest is in the file); 1 note: read it before you act on it",
           "a step is whole up to 600 characters, and cut at a word")
+    _same(end(plan(i(), pointers=[pointer("PRD-12 (pm)", "x" * 700)]))[0].partition("next step: ")[2],
+          "x" * 600 + "\u2026 (the rest is in the file)", "one with no space to cut at too")
     _same(end(plan(i(), pointers=[pointer(ahead="/dev-workflows:implement PRD-12-4, " + cut)]))[-1].split("\n")[0][-66:],
           "decide,\u2026 (the rest is in the file) \u2014 from the resume pointer of 2026-12-20"[-66:], "after Next: too")
     _same(end(plan(i("open", kind="specs", pr=51), i(), pointers=[pointer(ahead="/dev-workflows:design PRD-12-3")]))[-1],
@@ -5854,13 +6174,27 @@ def group_report_next(tmp):
     done, clause = i(pr=481, merged_at="2026-12-21T09:00:00Z", **handed), "(once the pull request above is merged)"
     behind, named = "written before #481 merged", "(once you open the pull request for %s and it is merged)"
 
-    def after(ahead, *items, **kw):
-        return end(plan(*items or (done,), pointers=[pointer(ahead=ahead, **kw)]))[-1].split("\n")[0]
+    own = {"branch": "design/PRD-12-3-x", "merged": True}
+
+    def after(ahead, *items, request=own, **kw):
+        return end(plan(*items or (done,), pointers=[pointer(ahead=ahead, request=request, **kw)]))[-1].split("\n")[0]
 
     _same(after("`%s` %s" % (build, clause)), "Next: " + build + day, "a clause that waits for the pull request this run "
           "found merged is left out")
     _same(after("%s %s" % (build, clause), dict(done, merged_at=None, evidence="git", host_answer="gitlab")), "Next: " + build
           + day, "on git's word too")
+    _same(after("%s %s" % (build, clause), request=None), "Next: %s %s%s, %s" % (build, clause, day, behind),
+          "not where nothing says that the one that merged is the one it waits for")
+    _same(after("%s %s, then /dev-workflows:implement PRD-12-4 %s" % (build, clause, clause)),
+          "Next: %s %s, then /dev-workflows:implement PRD-12-4 %s%s, %s" % (build, clause, clause, day, behind),
+          "nor where it stands twice, once for each of two requests")
+    byway = {"branch": None, "merged": True}  # the default branch got the pointer with its run's work
+    _same(after("%s %s" % (build, clause), i(at="2026-12-19T10:00:00Z", merged_at="2026-12-21T10:00:00Z"), request=byway),
+          "Next: " + build + day, "one that is known without a request of this run")
+    _same(after("%s %s" % (build, named % "design/PRD-12-3-x"), request=byway), "Next: " + build + day, "by the branch this run "
+          "found merged")
+    _same(after("%s %s" % (build, named % "design/PRD-12-3-z"), request=byway), "Next: %s %s%s, %s" % (
+        build, named % "design/PRD-12-3-z", day, behind), "and by no other")
     _same(after("%s %s" % (build, named % "design/PRD-12-3-x")), "Next: " + build + day, "one that names the branch, by it")
     _same(after("%s %s" % (build, named % "spec/PRD-12-3-x")), "Next: %s %s%s, %s" % (
         build, named % "spec/PRD-12-3-x", day, behind), "but not another branch's")
@@ -5874,15 +6208,13 @@ def group_report_next(tmp):
           "Next: /dev-workflows:design PRD-12-4, or /product-workflows:epics PRD-12" + day, "behind the second of two steps")
     code = i(at="2026-12-19T10:00:00Z", merged_at="2026-12-21T10:00:00Z")
     still = dict(done, state="open", merged_at=None)
-    _same(after("%s %s" % (build, clause), still, code), "Next: merge #481, then " + build + day, "one whose pull request is "
-          "still to merge: that stands in front")
-    _same(after("/dev-workflows:design PRD-12-4 " + clause, still, code), "Next: /dev-workflows:design PRD-12-4 %s%s, written "
-          "before #97 merged" % (clause, day), "and where it does not, the clause stays")
-    _same(after("%s %s" % (build, clause), code), "Next: %s %s%s, written before #97 merged" % (build, clause, day),
-          "as it does where the run holds no such pull request")
-    _same(after("%s %s" % (build, clause), dict(done, pr=29, branch="spec/PRD-12-3-x"), dict(done, state="closed", merged_at=None)),
-          "Next: %s %s%s, written before #29 merged" % (build, clause, day), "or where the newest one was closed, whatever "
-          "merged before it")
+    waiting = dict(own, merged=False)
+    _same(after("%s %s" % (build, clause), still, code, request=waiting), "Next: merge #481, then " + build + day, "one whose pull "
+          "request is still to merge: that stands in front")
+    _same(after("%s %s" % (build, clause), still, code, request=None), "Next: merge #481, then %s %s%s, written before #97 "
+          "merged" % (build, clause, day), "but not one that another waits for")
+    _same(after("/dev-workflows:design PRD-12-4 " + clause, still, code, request=waiting), "Next: /dev-workflows:design PRD-12-4 "
+          "%s%s, written before #97 merged" % (clause, day), "and where it does not stand in front, the clause stays")
     away = "(once this run's artifacts reach the default branch \u2014 they are written but not there)"
     _same(after("%s %s" % (build, away)), "Next: %s %s%s, %s" % (build, away, day, behind), "one that waits for more than a "
           "pull request stays")
@@ -5941,6 +6273,9 @@ def group_report_next(tmp):
             "Next: %s \u2014 from the resume pointer of 2026-12-20" % fix, int("not-run" in said)),
             "a fix the unit's own pointer names comes before the merge of its code, which nothing but a check names: %r" % (
                 said,))
+    p = plan(found, i("open", command="/dev-workflows:fix", at="2026-12-21T10:00:00Z"), pointers=[
+        pointer(ahead="/dev-workflows:implement PRD-12-3 (Dev)")])
+    _same(end(p)[-1], "Next: merge #97", "a branch's record holds its newest push, so /fix on it says that /implement ran")
     for ahead, since in (("/dev-workflows:conformance PRD-12-3 (Dev)", ()), ("/dev-workflows:implement PRD-12-4 (Dev)", ()), (
             "`/workflows-core:after-merge` PRD-12-3", ()), ("fix the window, then /dev-workflows:fix PRD-12-3", ()), (
             fix, [i("open", command="/dev-workflows:fix", at="2026-12-21T10:00:00Z")])):
@@ -6017,7 +6352,7 @@ GROUPS = (group_report_items, group_report_rest, group_report_next, group_record
           group_check_folders, group_check_specs, group_check_unhosted, group_check_reached, group_check_no_pull_request,
           group_check_reused_name, group_check_replaced, group_gitlab, group_check_fallback, group_settle, group_settle_held,
           group_fetches, group_foreign_refs, group_settle_trouble, group_settle_specs, group_pointers,
-          group_prune, group_next, group_next_merges)
+          group_prune, group_next, group_waits, group_next_merges)
 
 
 def selftest():

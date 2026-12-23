@@ -16,7 +16,7 @@ is the first of these there is:
     belongs before that merge, or else what that pull request needs. Not where the unit's own pointer, below, opens with
     other work on its key, such as the fix a conformance run asked for: that code is not ready to merge;
   - its own newest open resume pointer's, the one whose title ends on its key. A Next step line that opens with a command
-    is the step, as it is written there, without a clause of CLAUSES that this run settles. Where that command is a check
+    is the step, as it is written there, without a clause of CLAUSES known to be settled. Where that command is a check
     of work that has merged, the first that has not run stands for it, in the form that still works. Not where it has run
     since, a check or by a branch this run holds for it on that key and later than the pointer; nor where it is this
     command. Any other line can ask for the very merge this run found, so it stands in the pointer's own line, and the
@@ -62,7 +62,7 @@ CLAUSES = {
     "(once <branch> is pushed \u2014 this identity may not push to origin \u2014 its pull request opened, and merged)": True,
     "(once <branch> is merged into the default branch \u2014 this specs repo has no remote, so no pull request will do it)": True,
     "(once origin can be reached and <branch> is pushed, its pull request opened, and merged)": True,
-    "(once the deliverable staged on <branch> is committed, pushed and its pull request merged)": True,
+    "(once the deliverable staged on <branch> is committed, pushed and its pull request merged)": False,
     "(its inputs sit on <current>, unmerged \u2014 it waits until <current> reaches the default branch)": True,
     "(the default branch changed its inputs after <current> was cut \u2014 merge the default branch into <current>, or run it "
     "from the default branch)": True,
@@ -108,7 +108,7 @@ def _shown(text):
     """A pointer's next step: whole up to SHOWN characters, and without the backticks a fenced block would show."""
     text = text.replace("`", "")
     if len(text) > SHOWN:
-        text = text[:SHOWN + 1].rpartition(" ")[0].rstrip() + "\u2026 (the rest is in the file)"
+        text = (text[:SHOWN + 1].rpartition(" ")[0].rstrip() or text[:SHOWN]) + "\u2026 (the rest is in the file)"
     return text
 
 
@@ -190,6 +190,30 @@ def _state(item, got=None):
             "wanted")
 
 
+def _delete(item, got):
+    """The command that deletes the branch of <item>, which leaves it first where the checkout stands on it; None where
+    another worktree has it, or settle offers none."""
+    if not got["command"] or got["at"] not in (None, item["repo_path"]):
+        return None
+    root = word(item["repo_path"])
+    away = "git -C %s switch %s && " % (root, item["default"]) if got["at"] else ""
+    return "%sgit -C %s branch -D %s" % (away, root, item["branch"])
+
+
+def _unlike(item, got, gone):
+    """Why the branch stays that holds only what was pushed, where the request got other commits before it merged and the
+    default branch lacks some of these as they were. Git cannot tell one that was amended from one that was dropped, so the
+    user reads them before the branch goes."""
+    n, default = got["ahead"], item["default"]
+    it, delete = "it" if n == 1 else "them", _delete(item, got)
+    return ("its pull request got other commits before it merged, and %d commit%s here %s not on %s as you pushed %s%s. Look at "
+            "%s: git -C %s log -p %s..%s \u2014 and if nothing of %s is missing on %s%s%s" % (
+                n, *(("", "is") if n == 1 else ("s", "are")), default, it, gone, it, word(item["repo_path"]),
+                item["default_ref"], item["branch"], it, default,
+                ": " + delete if delete else ", delete %s here yourself" % item["branch"],
+                "" if got["at"] in (None, item["repo_path"]) else "; it is checked out at " + short(got["at"])))
+
+
 def _done(item, got):
     """What settle did with the branch of the merged <item>; <got> is that branch's entry."""
     branch, origin = item["branch"], item["evidence"] == "host"
@@ -202,6 +226,8 @@ def _done(item, got):
         said = "%s is gone here already" % it if item["pr"] else "gone here already"
         return said + ("; %s, on origin, not merged: open a pull request for them%s" % (later, gone) if item["later"]
                        else "")
+    if got["replaced"] and got["ahead"]:
+        return "kept %s: %s" % (it, _unlike(item, got, gone))
     if item["later"] or got["ahead"] and origin:
         return "kept %s: %s, %s \u2014 push it and open a pull request %s%s" % (
             it, later, *(("session files only", "to keep them") if got["session"] else ("not merged", "for them")), gone)
@@ -209,11 +235,9 @@ def _done(item, got):
         why = ("its pull request got other commits before it merged" if got["replaced"] else
                "its later commits change nothing that %s lacks" % item["default"] if origin else
                "git shows it merged but would not delete it")
-        if got["at"] not in (None, item["repo_path"]):
-            return "kept %s: %s; it is checked out at %s" % (it, why, short(got["at"]))
-        root = word(item["repo_path"])
-        away = "git -C %s switch %s && " % (root, item["default"]) if got["at"] else ""
-        return "kept %s: %s \u2014 to delete it: %sgit -C %s branch -D %s" % (it, why, away, root, branch)
+        delete = _delete(item, got)
+        return "kept %s: %s" % (it, why) + (
+            " \u2014 to delete it: " + delete if delete else "; it is checked out at " + short(got["at"]))
     look = ". Where %s shows it merged, delete %s here yourself" % (item["url"], branch) if item["loose"] and item["url"] else ""
     return "kept %s: %s%s" % (it, _tilde(got["kept"]), look)
 
@@ -276,7 +300,8 @@ def _repositories(plan):
         if entry:
             lines += ["  " + _tilde(note) for note in entry["notes"]]
             lines += ["  To finish by hand, %sany file git ignores there going with the worktree:" % (
-                "once nothing in its submodules is left to push, " if entry["submodules"] else "")] * bool(entry["finish"])
+                "once nothing in its submodules is uncommitted or left to push, " if entry["submodules"] else "")] * bool(
+                    entry["finish"])
             lines += ["    " + line for line in entry["finish"]]
     return lines
 
@@ -581,8 +606,10 @@ def _first(plan):
 
 
 def _ran(plan, command, key, since):
-    """Whether an item of this run says that <command> ran on <key> after the instant <since>."""
-    return any(i["command"] == command and i["key"] == key and i["state"] != "closed"
+    """Whether an item of this run says that <command> ran on <key> after the instant <since>. A record holds a branch's
+    newest push alone, so /fix's says that /implement ran."""
+    names = BUILT_BY if command == BUILT_BY[0] else (command,)
+    return any(i["command"] in names and i["key"] == key and i["state"] != "closed"
                and (not i["at"] or not since or i["at"] > since) for i in plan["items"])
 
 
@@ -620,19 +647,22 @@ def _clause(value):
 
 def _stands(plan, key, pointer, lead):
     """The step of <pointer>, the unit <key>'s, which opens with <lead>, as it stands now: without a merge clause that waits
-    for a pull request which has merged, or which _with_merge puts in front. That is the unit's newest in the specs
-    repository, whose run wrote the pointer, or the one whose branch the clause names."""
+    for the very request which check knows to be the pointer's own (request), where that has merged or _with_merge puts it in
+    front. A clause that names a branch goes by that too. One that stands twice waits for two requests, and nothing says
+    which of them it knows."""
     own = [i for i in plan["items"] if i["kind"] == "specs" and i["key"] == key]
     front = next((i for i in own if i["state"] not in ("merged", "closed") and not _nothing_left(i)), None)
-    done = [i for i in own if i["state"] == "merged" or i is front and lead[1] == key]
+    text, request = pointer["next"].replace("`", ""), pointer.get("request")
+    if not request or not request["merged"] and not (front and front["branch"] == request["branch"] and lead[1] == key):
+        return _shown(text)
+    branches = [request["branch"]] if request["branch"] else [i["branch"] for i in own if i["state"] == "merged"]
 
     def told(match):
         branch = next(filter(None, map(match.groupdict().get, ("branch", "current"))), None)
-        return "" if any(i["branch"] == branch if branch else i is own[-1] for i in done) else match.group(0)
+        return "" if not branch or branch in branches else match.group(0)
 
-    text = pointer["next"].replace("`", "")
-    for value in [value for value, alone in CLAUSES.items() if alone]:
-        text = re.sub(_clause(value), told, text)
+    for pattern in [_clause(value) for value, alone in CLAUSES.items() if alone]:
+        text = re.sub(pattern, told, text) if len(re.findall(pattern, text)) == 1 else text
     return _shown(text)
 
 
