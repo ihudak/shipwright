@@ -489,15 +489,18 @@ def _write_record(doc, upstreams=None, accepted=None):
 # --------------------------------------------------------------------------- subcommands
 
 def capture(specs, ref, from_ref, from_disk):
-    """Each input's path, blob id, Version, and at_ref, the blob ref holds at that path now or None (moved): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
+    """Each input's path, blob id, Version, at_ref, the blob ref holds at that path now or None (moved), and ref_commit, the
+    commit ref stands at now or None (_landed): from_ref, marked `taken`, read at ref; from_disk as the working tree holds it, its blob
     the one `git add` would store for it (_Adder), or, where git cannot add the path, its bytes hashed with the path."""
     out = []
+    rc, head = _git(specs, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
+    ref_commit = head.decode().strip() if rc == 0 else None
     for path in from_ref:
         blob = _blob_at(specs, ref, path)
         if blob is None:
             raise LineageError(f"{path} is not on {ref}")
         text = _cat_blob(specs, blob) or ""
-        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "taken": True})
+        out.append({"path": path, "blob": blob, "version": _version_any(path, text), "at_ref": blob, "ref_commit": ref_commit, "taken": True})
     with _Adder(specs) as adder:
         for path in from_disk:
             data = _read_input(specs, path)
@@ -505,7 +508,7 @@ def capture(specs, ref, from_ref, from_disk):
             if _read_input(specs, path) != data:
                 raise LineageError(f"{path} changed while it was captured; capture it again")
             out.append({"path": path, "blob": blob, "version": _version_any(path, data.decode("utf-8", "replace")),
-                        "at_ref": _blob_at(specs, ref, path)})
+                        "at_ref": _blob_at(specs, ref, path), "ref_commit": ref_commit})
     return out
 
 
@@ -560,7 +563,8 @@ def _need_ref(specs, ref):
 def check(specs, ref, docs, output=None, accepted_from=()):
     """Walk from docs (paths relative to specs) up recorded upstreams through covered kinds. A link
     counts as accepted where output, or a document in accepted_from built on the link's downstream (_above),
-    records it accepted — read from disk, or at ref where it is not on disk. A ref that does not resolve is an error. walked lists
+    records it accepted — read from disk, or at ref where it is not on disk — and one whose upstream moved again since is
+    judged by what moved after the newest copy accepted (_since). A ref that does not resolve is an error. walked lists
     every document the walk reached: each of docs, and each upstream a record it read names, wherever
     the ref holds that upstream. Each stale link carries `touches` and `unsure` (_judge). recommend is "stop" where any
     link's touches is not empty or cannot be told (None), else "neither" where any's unsure is not empty, else "proceed",
@@ -580,8 +584,17 @@ def check(specs, ref, docs, output=None, accepted_from=()):
         about = None if src == output or _is_impl(src) else _above(specs, ref, text)
         acc += [(about, a["path"], a["blob"]) for a in _accepted_of_text(rel, text) if a.get("path") and a.get("blob")]
 
-    def accepted(downstream, path, blob):
-        return any((p, b) == (path, blob) and (about is None or downstream in about) for about, p, b in acc)
+    def accepted(downstream, path, blob, recorded=None):
+        """The copy of path accepted for downstream: blob where it is one, else the newest of those that first stood on ref after
+        recorded, the copy downstream was built from -- an older one was accepted for an earlier text of downstream, and says
+        nothing of this one -- or None. The order is ref's own line of commits, its first parents: a pull request's copy stands
+        where it was merged, by a merge commit, a squash or a rebase, not where its commits were written."""
+        blobs = {b for about, p, b in acc if p == path and (about is None or downstream in about)}
+        if not blobs or blob in blobs:
+            return blob if blobs else None
+        held = _held(specs, ref, path, "--first-parent")
+        since = {b: n for n, b in enumerate(dict.fromkeys(reversed(held)))}  # by first appearance
+        return next((b for b in held if b in blobs and recorded in since and since[b] > since[recorded]), None)
 
     res = {"stale": [], "missing": [], "absent": [], "accepted": [], "highest": None, "top_missing": None,
            "recommend": None}
@@ -603,7 +616,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             return
         found, has = read_record(_cat_blob(specs, blob) or "")
         if not has:
-            if accepted(doc, doc, blob):
+            if accepted(doc, doc, blob) == blob:
                 res["accepted"].append({"missing": doc, "blob": blob})
             else:
                 res["missing"].append({"doc": doc, "blob": blob})
@@ -615,7 +628,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
             if not _path_in_class(up):  # never read, walked or printed: not checkable, by its place (§6 step 3)
                 res["stale"].append({"downstream": doc, "upstream": None, "entry": n, "unchecked": "path",
                                      "recorded": {"blob": e.get("blob"), "version": e.get("version")}, "current": None,
-                                     "added": [], "changed": [], "withdrawn": [], "unavailable": True})
+                                     "added": [], "changed": [], "withdrawn": [], "unavailable": True, "accepted_copy": None})
                 at.append(depth)
                 continue
             cur = _blob_at(specs, ref, up)
@@ -623,9 +636,10 @@ def check(specs, ref, docs, output=None, accepted_from=()):
                 res["absent"].append({"downstream": doc, "upstream": up})
                 continue
             if cur != e["blob"]:
-                link = _link(specs, doc, e, up, cur, kinds()[kind].get("altitude"), _skip_set(specs, ref, up))
+                how = kinds()[kind].get("altitude"), _skip_set(specs, ref, up)
+                link = _link(specs, doc, e, up, cur, *how)
                 if link is not None:
-                    if accepted(doc, up, cur):
+                    if not _since(specs, link, accepted(doc, up, cur, e["blob"]), *how):
                         res["accepted"].append({"downstream": doc, "upstream": up, "blob": cur})
                     else:
                         res["stale"].append(link)
@@ -635,7 +649,7 @@ def check(specs, ref, docs, output=None, accepted_from=()):
     for d in docs:
         walk(d, 0)
     res["walked"] = sorted(seen)
-    _judge(specs, ref, res)
+    _judge(specs, ref, res, os.path.relpath(output, specs).replace(os.sep, "/") if output else None)
     if res["stale"]:
         matter = [i for i, s in enumerate(res["stale"]) if s["touches"] != []]
         res["recommend"] = "stop" if matter else "neither" if any(s["unsure"] for s in res["stale"]) else "proceed"
@@ -663,9 +677,9 @@ def _skip_set(specs, ref, up):
     return frozenset(f"[{m}]" for m in rx.findall(text))
 
 
-def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
+def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset(), cur_text=None):
     kind = kind_of(up)
-    cur_text = _cat_blob(specs, cur) or ""
+    cur_text = _cat_blob(specs, cur) or "" if cur_text is None else cur_text
     old_text = _cat_blob(specs, entry["blob"])
     link = {"downstream": doc, "upstream": up,
             "recorded": {"blob": entry["blob"], "version": entry.get("version")},
@@ -680,6 +694,24 @@ def _link(specs, doc, entry, up, cur, altitude=None, skip=frozenset()):
     return link
 
 
+def _since(specs, link, base, altitude, skip):
+    """Narrow a stale link to what moved after base, the copy of its upstream an acceptance names, and whether anything did.
+    An item is left out where that copy and the current one agree on it, and one put back as the recorded copy held it is
+    none of the link's to begin with. With no base, or a copy the clone does not hold, the link stands as it is."""
+    link["accepted_copy"] = None
+    up, cur = link["upstream"], link["current"]["blob"]
+    if base == cur:
+        return False
+    since = _link(specs, link["downstream"], {"blob": base}, up, cur, altitude, skip) if base else None
+    if link["unavailable"] or base is None or since and since["unavailable"]:
+        return True
+    after = {key for how in ("added", "changed", "withdrawn") for key in since[how]} if since else set()
+    for how in ("added", "changed", "withdrawn"):
+        link[how] = [key for key in link[how] if key in after]
+    link["accepted_copy"] = {"blob": base, "version": _version_any(up, _cat_blob(specs, base) or "")}
+    return any(link[how] for how in ("added", "changed", "withdrawn"))
+
+
 _CITED = re.compile(r"\[[A-Z]+#?\d+(?:/[A-Z]+\d+)*\](?:/\[[A-Z]+\d+(?:/[A-Z]+\d+)*\])*")
 _DASH = "-‐‑‒–—―−~→⇒"
 _RANGE = re.compile(r"(?:^|[\s)])(?:[%s]|->|to|through|thru|until|till)\s*$|^\s*[%s]\s*$" % (_DASH, _DASH))
@@ -691,6 +723,22 @@ _OPEN_LAST = re.compile(r"^[\s,;(—–-]*(?:through\b|to the\b|up to\b|until\b|
 _BETWEEN = re.compile(r"\b(?:between|from)\s*$", re.I)
 _BARE_LIST = re.compile(r"^(?:\s*(?:[-*+]|\d+[.)])\s)?(?:[\s,;:/&|()*_`.+—–-]|and\b)*$")  # a line with its ids taken out
 _WIDE = re.compile(r"\b(?:all|whole|entire|every\w*|each|rest|remain\w*|other\w*|story|stories)\b", re.I)
+# What a Covers line says where it takes a whole set of what a PRD holds (_takes_a_set): a quantifier with a noun for such a set
+# at most three words on, the last it reaches there, or the PRD itself; a pronoun for whatever the line does not name; and one
+# set right against an id, or against the list a line opens
+_SET = re.compile(r"\b(?:(?P<many>all|every|each|any|both|whole|entire|full|complete|remaining|remainder|other|(?-i:the rest))|everything|anything)"
+                  r"(?:\s+(?!its\b|their\b)[\w-]+){0,3}\s+(?P<noun>PRD(?!-?\d)|requirements?|criteri(?:a|on)|stories|story)\b"
+                  r"|\b(?:(?<!of )(?<!in )(?<!from )the\s+PRD(?!-?\d)|PRD\s+scope)\b", re.I)
+_ELSE = re.compile(r"\b(?:everything|anything|all)\s+else\b|\ball\s+(?:of\s+)?(?:the\s+)?(?:rest|others)\b|\bthe\s+others\b"
+                   r"|(?-i:\bthe rest\b)(?=\s*(?:[(,;:.\u2014\u2013]|$))|^[\s,(+&]*(?:and|among)\s+others\b", re.I)
+# and where the words after the set say whose it is: `of [US#1]`, or `: [US#1], [US#2]`, the ids it is made of
+_WHOSE = r"\s+(?:of|in|for|from|under|on)(?:\s+(?:the|this|user))*(?:\s+(?:stor(?:y|ies)|requirements?|criteri(?:a|on)))?\s*[:(*_`]*$"
+_AGAINST = re.compile(r"\ball(?:\s+of\s+(?:it|them))?\s+(?:but|except|save|bar|minus|without|not|that)\b|\b(?:everything|anything|whatever)(?!%s)"
+                      r"(?:(?:\s+(?:but|except|save|bar|not|for|the|these|those|this|following))*\s*[,;:(]|(?:\s+[\w.'-]+){1,3}\s*$|(?P<next>\s*$))" % _WHOSE, re.I)
+_ITS = re.compile(_WHOSE, re.I)
+# the words by which a line that opens a list says that the list is what it leaves out
+_OPENS_LESS = re.compile(r"\b(?:but|except\w*|excluding|excluded|exclusions?|other than|apart from|aside from|without|minus|save|besides|not)\b", re.I)
+_LISTED = re.compile(r"^\s*(?::|[\u2014\u2013]|-\s)?\s*[(*_`]*$")
 _HASH_ID = re.compile(r"\b[A-Z]+#\d+")
 _LEVELS = {"U": 0, "AC": 1, "TC": 2}
 
@@ -736,9 +784,35 @@ def _line_ids(line, covers=False):
     return [p for ids in found for p in ids]
 
 
-_Epic = collections.namedtuple("_Epic", "ids covers out loose wide", defaults=(frozenset(), frozenset()))
+def _takes_a_set(line):
+    """Before which of its ids, by number, a line of Covers takes a whole set of what the PRD holds: `all stories, [US#1]
+    deferred`, `[US#1] and the rest of the PRD`, `everything except [US#1]`; None where it takes none, or says whose set it is:
+    `all criteria of [US#1]`, `all stories: [US#1], [US#2]`, and what is said of the story just named, `[US#1] (all criteria)`.
+    How it words what it leaves out is not read, save beside a bare `all`, `everything` or the like, which name no set, and on a
+    line with no id, which opens a list: `Every story except:` takes a set, and `All stories below:` means the list."""
+    gaps, ids = _CITED.split(line), _CITED.findall(line)
+    if not ids and not _OPENS_LESS.search(line):
+        return None
+    for n, gap in enumerate(gaps):
+        alone = n < len(ids) and all(_BARE_LIST.match(g) for g in gaps[n + 1:])  # ids and separators to the end of the line
+        for m in _SET.finditer(gap):
+            if n and m.group("noun") is None:
+                continue  # `[US#1] (see the PRD)`: after an id, the PRD alone is where the reader is sent
+            many, noun, tail = m.group("many"), (m.group("noun") or "PRD").lower(), gap[m.end():]
+            of_a_story = n and (noun.startswith("criteri") or noun == "story" and not re.match("every|each|any|other", many or "", re.I))
+            listed = many and noun != "prd" and _LISTED.match(tail) and (":" in tail or alone)
+            if not of_a_story and not listed and not _ITS.match(tail):
+                return n
+        m = _AGAINST.search(gap) if not n or n < len(ids) and re.match(r"\[(?:US#|U)\d+\]$", ids[n]) else None
+        if _ELSE.search(gap) or m and not (alone and m.group("next") is not None):
+            return n
+    return None
+
+
+_Epic = collections.namedtuple("_Epic", "ids covers out loose wide beside wider", defaults=(frozenset(), frozenset(), frozenset(), False))
 _Epic.__doc__ = """The id paths an Epic cites outside its Out of scope, those its Covers cites, and those its Out of scope names; of its
-Covers', those on a line that says anything beside its ids (loose), and those beside a word such as `all` or `rest` (wide)."""
+Covers', those on a line that says anything beside its ids (loose), those beside a word such as `all` or `rest` (wide), and those
+after a whole set its line takes, or in the list such a line opens (beside); and whether any line of it takes one (wider)."""
 
 
 def _epic_ids(text):
@@ -758,6 +832,7 @@ def _epic_ids(text):
             if depth <= 2:
                 section = name.rstrip(":").lower()
             if not _CITED.search(name):
+                lines.append(["head", ""])  # it ends the list a line above it opened
                 continue
         elif not line.strip():
             continue
@@ -766,8 +841,11 @@ def _epic_ids(text):
             lines[-1][1] += " " + line.strip()
         else:
             lines.append([where, line])
-    ids = {"out": set(), "covers": set(), "text": set()}
+    ids, beside, opened, wider = {"out": set(), "covers": set(), "text": set()}, set(), False, False
     for where, line in lines:
+        if where == "head":
+            opened = False
+            continue
         got = _line_ids(line, where == "covers")
         if where == "out":  # what it names in a form that cannot be read is no evidence either way
             ids["out"].update(got or ())
@@ -775,6 +853,12 @@ def _epic_ids(text):
         if got is None or where == "covers" and not got and not line.rstrip().endswith(":"):
             return None
         ids[where].update(got)
+        if where == "covers":
+            at = _takes_a_set(line)
+            wider = wider or at is not None
+            opened = opened and bool(got) or not got and at is not None  # "Every story except:", and the list under it
+            if opened or at is not None:
+                beside.update(p for c in _CITED.findall(line)[at or 0:] for p in _id_paths(c))
         said = _CITED.sub(" ", line)
         if where == "covers" and not _BARE_LIST.match(said):
             loose.update(got)
@@ -783,7 +867,7 @@ def _epic_ids(text):
     cited = ids["covers"] | ids["text"]
     if not ids["covers"] or any("#" not in i[0] and not i[0].startswith("U") or len(i) == 2 and i[1].startswith("TC") for i in cited):
         return None
-    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide))
+    return _Epic(frozenset(cited), frozenset(ids["covers"]), frozenset(ids["out"]), frozenset(loose), frozenset(wide), frozenset(beside), wider)
 
 
 def epic_cites(text):
@@ -842,8 +926,9 @@ class _Up:
 
 
 def _whole(epic, stories):
-    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria."""
-    heads = {i[0] for i in epic.covers}
+    """The PRD stories an Epic covers whole: its Covers cites them beside none of their own criteria, and not after a set its line takes,
+    where the line may leave them out."""
+    heads = {i[0] for i in epic.covers - epic.beside}
     return {h for h in heads if h.startswith("US#") and not any(h in stories.get(x, ()) for x in heads)}
 
 
@@ -859,7 +944,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     specification items the Epic cites, name the item, one above it or one beneath it -- a PRD story being above each of
     its criteria -- or where the Epic covers its story whole; "no" where something written shows it is another's: the Epic's
     Out of scope, its Covers taking the item's story in part or not at all, a specification story it does not cite; else
-    "unsure", an item in no story that names none among them."""
+    "unsure", an item in no story that names none among them, and every other item where its Covers takes a whole set."""
     path = _id_path(key)
     head = path[0]
     cited = epic.ids | {(x,) for x in up.linked} | {(_part(x),) for x in also}
@@ -879,7 +964,7 @@ def _bears(key, added, epic, up, also=frozenset()):
     if head.startswith("AD#"):
         return "unsure"  # a decision binds a requirement that does not name it
     if "#" not in head:
-        if not both or added and head in heads:
+        if not both or epic.wider or added and head in heads:
             return "unsure"
         # a specification names the criteria and requirements it serves, and has no reason to name a use case or a metric
         takes = {h for h in prd if h.startswith(("AC#", "FR#"))} | {c for c, its in stories.items() if its & whole}
@@ -900,7 +985,7 @@ def _bears(key, added, epic, up, also=frozenset()):
         return "unsure"
     if mine and not mine & above and all((m,) in epic.out for m in mine):
         return "no"
-    if serves:
+    if serves or epic.wider:
         return "unsure"
     if not both:
         return "no" if mine or of or head.startswith("US#") else "unsure"
@@ -985,18 +1070,18 @@ def _same_folder(a, b):
     return a == b
 
 
-def _judge(specs, ref, res):
+def _judge(specs, ref, res, output=None):
     """Give each stale link `touches` and `unsure` (document-lineage §6 step 3), read by the ids of the Epic it bears on:
     its own downstream where that is an epic.md, else the one Epic the walk reached, a document of whose own folder adds
-    the PRD and ARD ids its text cites. touches: the moved items _bears says yes to; unsure: those it cannot say, and text
-    moved outside every item. Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
+    the PRD and ARD ids its text cites, or, where the walk reached none, output, the epic.md the run rewrites. touches: the
+    moved items _bears says yes to; unsure: those it cannot say, and text moved outside every item. Both are None where no Epic's ids can be read against the link: no Epic or several, an Epic
     whose ids _epic_ids cannot tell, a copy not comparable, an upstream whose kind row has no `epic_ids`, or one in the
     Epic's own folder, whose ids are its own series, which the Epic does not name."""
     def text_of(path):
         blob = _blob_at(specs, ref, path)
         return (_cat_blob(specs, blob) if blob else None) or ""
 
-    epics = [d for d in res["walked"] if kind_of(d) == "epic"]
+    epics = [d for d in res["walked"] if kind_of(d) == "epic"] or [d for d in [output] if d and kind_of(d) == "epic"]
     cites = {}
     for link in res["stale"]:
         link["touches"] = link["unsure"] = None
@@ -1121,24 +1206,63 @@ def _at_ref(entry):
     return entry.get("at_ref", entry["blob"])
 
 
+def _held(specs, ref, path, *flags):
+    """The blobs ref's history holds at <path>, newest first, one put back standing at each of its places, on whichever side of a
+    merge: git leaves out by default the side a merge did not take, and what a merge commit alone wrote. -m shows the second
+    and, on git 2.54, the first too, so no test fails there without --full-history; it stays because it is the flag git
+    documents for the first, and an older git was not tried."""
+    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "-m", "--full-history", *flags, "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
+    lines = [line.split() for line in out.decode("utf-8", "replace").splitlines() if line.startswith(":")] if rc == 0 else []
+    return [blob for line in lines for blob in (line[3], line[2])]
+
+
 def _was_at(specs, ref, path, blob):
     """Whether ref held <blob> at <path> in an earlier commit: a copy read from a checkout behind it, never an edit."""
-    rc, out = _git(specs, "-c", "core.precomposeunicode=false", "log", "--format=", "--raw", "--no-abbrev", "--no-renames", ref, "--", *_forms(path))
-    return rc == 0 and any(blob in line.split() for line in out.decode("utf-8", "replace").splitlines())
+    return blob in _held(specs, ref, path)
+
+
+def _landed(specs, ref, captured, doc):
+    """The documents ref gained since the capture that <doc> would have been built from: of a kind its kind takes, in a folder
+    the run reads an input in, its own, the PRD folder above it where its own is an Epic's, or one's grounding/, and none the
+    run read. One of doc's own kind beside it is none. Where the clone lacks the capture's commit, nothing can be told."""
+    import unicodedata
+    takes = kinds()[kind_of(doc)].get("takes") if doc and kind_of(doc) else None
+    then = next((e["ref_commit"] for e in captured if e.get("ref_commit")), None)
+    if not takes or then is None or _git(specs, "cat-file", "-e", then + "^{commit}")[0] != 0:
+        return []
+    doc = os.path.relpath(os.path.join(specs, doc), specs).replace(os.sep, "/")
+    own = posixpath.dirname(doc)
+    epics = posixpath.basename(own).startswith("EPIC-") or _blob_at(specs, ref, own + "/epic.md")
+    read = {unicodedata.normalize("NFC", p) for p in [doc] + [e["path"] for e in captured]}
+    folders = {posixpath.dirname(p).removesuffix("/grounding") for p in read | ({own} if epics else set())} - {""}
+    out = []
+
+    def names(at, folder):
+        tree = _blob_at(specs, at, folder)
+        rc, text = _git(specs, "ls-tree", "-z", "--name-only", tree) if tree else (1, b"")
+        return {unicodedata.normalize("NFC", n) for n in text.decode("utf-8", "replace").split("\0") if n}
+
+    for folder in folders | {f + "/grounding" for f in folders}:
+        for name in names(ref, folder) - names(then, folder):
+            path = f"{folder}/{name}"
+            if kind_of(name) in takes and path not in read and (kind_of(name), folder) != (kind_of(doc), own):
+                out.append(path)
+    return sorted(out)
 
 
 def moved(specs, ref, captured, doc=None):
-    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone}. An
+    """The captured inputs the default branch has moved since the run read them (document-lineage §8): {moved, gone, landed}. An
     input is moved where ref's blob is not the copy the run read and either is not the one it held at the capture or that
     copy is an older one of ref's own, read from a checkout behind it; and a live item differs between that copy -- or,
     where the clone holds no such blob, the capture's default-branch copy -- and ref's. A copy that carried edits of its own
     branch, or that ref did not hold at all, is marked `amended`, and its items are those the default branch changed since
     the capture: read against that copy, its own edits would show as the branch's withdrawals. Where ref held none then, it
-    is marked `new_there` too, and no item is listed. gone lists each the branch held then and holds no longer.
+    is marked `new_there` too, and no item is listed. gone lists each the branch held then and holds no longer; landed, each
+    document it gained that the run would have read (_landed).
     With doc, the document the run writes, records at an altitude its kind does not consume are left out, as check does."""
     _need_ref(specs, ref)
     altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
-    out = {"moved": [], "gone": []}
+    out = {"moved": [], "gone": [], "landed": _landed(specs, ref, captured, doc)}
     for e in captured:
         cur, was = _blob_at(specs, ref, e["path"]), _at_ref(e)
         if cur == e["blob"]:
@@ -1173,8 +1297,78 @@ def recapture(specs, captured, shown, paths):
     for path in paths:
         if _cat_blob(specs, now[path]["blob"]) is None:
             raise LineageError(f"{path}: this clone does not hold the copy that was listed")
-    return [dict(path=e["path"], blob=now[e["path"]]["blob"], version=now[e["path"]].get("version"), at_ref=now[e["path"]]["blob"], taken=True)
+    return [dict(e, blob=now[e["path"]]["blob"], version=now[e["path"]].get("version"), at_ref=now[e["path"]]["blob"], taken=True)
             if e["path"] in paths else e for e in captured]
+
+
+# the block keep writes and kept reads: its heading, a sentence, and the capture's entries in a fence
+_KEPT = re.compile(r"^## Inputs read[ \t]*\r?\n(?:(?!#|```).*\n)*?```json\r?\n(?P<json>(?s:.*?))\r?\n```[ \t]*\r?$", re.M)
+_KEPT_NOTE = "The version of each input this session's settled stages were built on. Written by lineage.py, never by hand."
+
+
+def kept(session):
+    """The capture entries a session file keeps (keep), or None where it keeps none. They are committed data: an entry whose
+    path or blob is outside its class (document-lineage §1) is an error, and only the fields a capture has are read."""
+    m = _KEPT.search(_read(session))
+    if m is None:
+        return None
+    try:
+        entries = json.loads(m.group("json"))
+    except ValueError:
+        entries = None
+    ids = ("blob", "at_ref", "ref_commit")
+    if not isinstance(entries, list) or not all(
+            isinstance(e, dict) and _path_in_class(e.get("path")) and isinstance(e.get("blob"), str)
+            and all(e.get(k) is None or isinstance(e[k], str) and _BLOB.match(e[k]) for k in ids) for e in entries):
+        raise LineageError(f"{session}: its Inputs read section holds no capture")
+    return [{k: e[k] for k in ("path", "blob", "version", "at_ref", "ref_commit", "taken") if k in e} for e in entries]
+
+
+def keep(session, captured):
+    """Write a capture into a session file, over the one it keeps, else at its end; every other byte is kept."""
+    text = _read(session)
+    eol = _eol_of(text)
+    block = ["## Inputs read", "", _KEPT_NOTE, "", "```json", "[", *("  " + json.dumps(e) + "," * (n < len(captured)) for n, e in enumerate(captured, 1)), "]", "```"]
+    m = _KEPT.search(text)
+    if m:
+        end = m.end() - (m.group(0)[-1:] == "\r")
+        text = text[:m.start()] + eol.join(block) + text[end:]
+    else:
+        text += ("" if text.endswith("\n") or not text else eol) + eol + eol.join(block) + eol
+    _write(session, text)
+    return {"kept": session, "inputs": len(captured)}
+
+
+def resume(specs, ref, session, captured, doc=None):
+    """What differs between the inputs a session file keeps and captured, those the session that goes on from it reads, and the
+    capture that session goes on with (document-lineage §9). changed: each input read in another copy than the kept one, with
+    the items that differ, by the altitude of doc's kind; new and gone: each only captured, or only the file, names; behind:
+    each this checkout holds in an older copy of ref's than the kept one, whose kept entry stands, `taken`, to be read by its
+    blob. recorded is false where the file keeps none."""
+    was = kept(session)
+    res = {"recorded": was is not None, "changed": [], "new": [], "gone": [], "behind": []}
+    if was is None:
+        return res, captured
+    was, out = {e["path"]: e for e in was}, []
+    altitude = kinds()[kind_of(doc)].get("altitude") if doc and kind_of(doc) else None
+    for e in captured:
+        path, old = e["path"], was.pop(e["path"], None)
+        out.append(e)
+        if old is None:
+            res["new"].append(path)
+        elif old["blob"] != e["blob"]:
+            held = _held(specs, ref, path)
+            if e["blob"] in held and old["blob"] in held[:held.index(e["blob"])]:
+                res["behind"].append(path)
+                out[-1] = dict(old, taken=True)
+                continue
+            text = _cat_blob(specs, e["blob"])
+            link = _link(specs, doc, old, path, e["blob"], altitude, _skip_set(specs, ref, path),
+                         _read_input(specs, path).decode("utf-8", "replace") if text is None else text)
+            if link is not None:
+                res["changed"].append(dict({k: link[k] for k in ("current", "added", "changed", "withdrawn", "unavailable")}, path=path, read=link["recorded"]))
+    res["gone"] = list(was)
+    return res, out
 
 
 # --------------------------------------------------------------------------- selftest
@@ -2106,6 +2300,28 @@ def test_highest_is_a_link_that_matters():
     _with_repo(body)
 
 
+def test_the_epic_a_run_rewrites_is_the_epic_it_is_read_for():
+    """`/epics <EPIC>` checks what stands above the Epic and passes the Epic as its output: the links are read by that
+    Epic's ids, so where the run that sent the user there to revise the Epic did not recommend revising what stands above it, this one does not."""
+    def body(r):
+        epic, _ = _epic_chain(r)
+        _edit(r, r.prd, "within one minute", "within two minutes")   # the specification's link: nothing the Epic cites
+        _edit(r, r.spec, "shall record the payment.", "shall log the payment.")  # the Epic's: cited
+        sent, out = check(r.root, "main", [epic]), os.path.join(r.root, epic)
+        _check("sent to the Epic", (sent["recommend"], sent["highest"]["downstream"]) == ("stop", epic), json.dumps(sent))
+        got = check(r.root, "main", [r.prd, r.spec], output=out)
+        _check("and not sent back", [(s["downstream"], s["touches"], s["unsure"]) for s in got["stale"]] == [(r.spec, [], [])]
+               and got["recommend"] == "proceed", json.dumps(got))
+        _check("no Epic, nothing told", check(r.root, "main", [r.prd, r.spec])["recommend"] == "stop")
+        _edit(r, r.prd, "### [US#1]: Pay by card", "### [US#1]: Pay by any card")  # now the Epic cites what the specification lags behind
+        sent, got = check(r.root, "main", [epic]), check(r.root, "main", [r.prd, r.spec], output=out)
+        _check("both send to the specification", [(c["recommend"], c["highest"]["downstream"]) for c in (sent, got)] == [("stop", r.spec)] * 2, json.dumps(got))
+        r.write(f"{os.path.dirname(epic)}/ard.md", ARD)
+        got = check(r.root, "main", [r.prd, r.spec], output=os.path.join(r.root, os.path.dirname(epic), "ard.md"))
+        _check("an output that is no Epic names none", got["stale"][0]["touches"] is None, json.dumps(got))
+    _with_repo(body)
+
+
 def test_cited_story_and_series():
     """A story cited with none of its criteria covers them all; an Epic that cites no id of an upstream's series cannot
     say what of it moved bears on it; and two ids are one only where they are."""
@@ -2369,6 +2585,105 @@ def test_a_story_taken_in_part_is_read_from_a_plain_list_alone():
         _check(f"no list, a neighbour's: {covers!r}", _reads(covers, "[AC#3]") == "no", str(_reads(covers, "[AC#3]")))
 
 
+# What people write beside an id in a Covers line: words that take a whole set of the PRD, whatever is said of the id; words that
+# speak of more than the id and name no such set, which are read as the id alone; and titles
+TAKE_A_SET = (
+    "- all except [US#1]", "- everything bar [US#1]", "- all of the PRD minus [US#1]", "- all stories save [US#1]", "- The whole PRD except card payments ([US#1])",
+    "- The whole PRD except for card payments, which is [US#1]", "- Entire PRD, excluding the card flow: [US#1]", "- all stories but not [US#1]",
+    "- everything not covered by [US#1]", "- everything in the PRD not listed in [[PRD-1-02]], i.e. not [US#1]", "- all requirements ([US#1] belongs to [[PRD-1-02]])",
+    "- all stories; [US#1] is delivered by [[PRD-1-02]]", "- all stories; [US#1] is another Epic's", "- all stories; [US#1] goes to [[PRD-1-02]]",
+    "- all stories ([US#1] is covered by [[PRD-1-02]])", "- the whole PRD ([US#1] deferred)", "- the whole PRD, [US#1] deferred", "- All PRD requirements; not [US#1]",
+    "- All PRD requirements. Not [US#1].", "- Full PRD except [US#1]", "- Full PRD scope, minus [US#1]", "- PRD scope without [US#1]", "- PRD scope less [US#1]",
+    "- Complete PRD (not [US#1])", "- Complete PRD ([US#1] excluded)", "- The PRD, [US#1] excluded", "- The PRD ([US#1] is out of scope)",
+    "- The PRD in full, [US#1] apart", "- The PRD in full. [US#1] is not included.", "- Both PRD halves; [US#1] is not part of this Epic",
+    "- All stories; [US#1] is not part of this Epic", "- All stories. [US#1] is not in this Epic", "- All stories. [US#1] is handled in [[PRD-1-02]].",
+    "- All stories. [US#1]: see [[PRD-1-02]].", "- All stories (see [[PRD-1-02]] for [US#1])", "- All stories, [US#1] being [[PRD-1-02]]'s",
+    "- All stories, with [US#1] left to [[PRD-1-02]]", "- All stories, with the exception of [US#1]", "- All stories, omitting [US#1]",
+    "- All stories, leaving out [US#1]", "- All stories, skipping [US#1]", "- All stories, ignoring [US#1]", "- All stories, dropping [US#1]",
+    "- All stories, no [US#1]", "- All stories (no [US#1])", "- All stories, never [US#1]", "- All the stories not in [[PRD-1-02]] ([US#1])",
+    "- All stories after [US#1]", "- All stories beyond [US#1]", "- All stories following [US#1]", "- Everything after [US#1]",
+    "- Everything that [US#1] does not cover", "- Everything [US#1] does not cover", "- All that is not [US#1]", "- Anything but [US#1]",
+    "- Every story except [US#1] and [AC#1]", "- All stories unless listed in [[PRD-1-02]]: [US#1]", "- All remaining requirements ([US#1] done already)",
+    "- remaining requirements after [US#1]", "- [US#1] excluded, everything else included", "- [US#1] excluded; all other stories",
+    "- [US#1] is not covered; all other stories are", "- Not [US#1]; all the others", "- Not covered: [US#1]. Everything else is.", "- all but ~~[US#1]~~",
+    "- All stories -[US#1]", "- All stories != [US#1]", "- all PRD ids ≠ [US#1]", "- [US#1] \u2014 and everything else", "- [US#1] and all other stories",
+    "- [US#1] and the rest of the PRD", "- [US#1], plus every other story", "- [US#1] (and all the other stories)", "- [US#1] + all of the rest", "- [US#1] and others",
+    "- [US#1] among others", "- all stories, including [US#1]", "- all stories (including [US#1])", "- the whole PRD, [US#1] included",
+    "- the whole PRD, starting with [US#1]", "- the whole PRD, first [US#1]", "- all requirements, notably [US#1]", "- All stories incl. [US#1]",
+    "- everything, e.g. [US#1]", "- the entire PRD: [US#1] first", "- everything except [US#1] and its criteria", "- all but [AC#1]", "- all but [AC#1] of [US#1]",
+    "- everything but the card story ([US#1])", "- [FR#4], and every other story but [US#1]", "- every requirement not in [US#1]",
+    "- the rest of the PRD ([US#1] is [[PRD-1-02]]'s)", "- everything else ([US#1] goes elsewhere)", "- all functional requirements ([US#1] deferred)",
+    "- [US#1]; the others follow", "- both stories ([US#1] partially)", "- the PRD without [US#1]", "Every story except:\n- [US#1]",
+    "Everything but these:\n\n- [AC#1]\n- [US#1]", "The whole PRD, without:\n- [US#1]", "### All but [US#1]",
+    "- [US#1] and the remainder of the PRD", "Any requirement not listed here:\n- [US#1]", "All PRD requirements other than:\n- [US#1]",
+)
+NAME_NO_SET = (
+    "- What [US#1] leaves open", "- Non-[US#1] requirements", "- Excludes [US#1]", "- Exclusions: [US#1]", "- Exceptions: [US#1]", "- Exception: [US#1]",
+    "- Exempt: [US#1]", "- **Except:** [US#1]", "- All \\ [US#1]", "- Alle Anforderungen außer [US#1]", "- alles ausser [US#1]", "- Todas las historias salvo [US#1]",
+    "- все истории, кроме [US#1]", "- [US#1], and more", "- [US#1], for example", "- e.g. [US#1]", "- such as [US#1]", "- including [US#1]",
+    "- [[PRD-1]] apart from paying by card, [US#1]",
+)
+TITLES = (
+    "- [US#1] \u2014 Pay by card", "- [US#1]: Pay for all items", "- REST API ([US#1])", "- REST endpoint for card payments ([US#1])", "- REST API \u2014 [US#1]",
+    "- REST API: [US#1]", "- **REST API** [US#1]", "- The payment API over REST ([US#1])", "- Data at rest is encrypted ([US#1])",
+    "- Everything a buyer needs to pay ([US#1])", "- Pay without an account ([US#1])", "- Pay without registering \u2014 [US#1]",
+    "- Checkout without signing in ([US#1])", "- All payments except by invoice: [US#1]", "- Every page less than 2 s ([US#1])", "- Less typing at checkout ([US#1])",
+    "- Anything but slow: [US#1]", "- Save for later ([US#1])", "- Save [US#1]", "- User story [US#1]", "- User stories [US#1], [US#2]", "- Story [US#1]",
+    "- Stories: [US#1]", "- All of [US#1]", "- all criteria under [US#1]", "- everything under [US#1]", "- everything in [US#1] and [AC#1]", "- Everything [US#1]",
+    "- All [US#1]", "- Whole story [US#1]", "- The whole of story [US#1]", "- Remaining card work ([US#1])", "- Remaining card work \u2014 [US#1]",
+    "- remaining criteria: [US#1]", "- The remainder of [US#1]", "- Notify others ([US#1])", "- Share with others \u2014 [US#1]", "- Sharing with others [US#1]",
+    "- Card payment, everything on one page ([US#1])", "- Whatever the card brand ([US#1])", "- Outside opening hours ([US#1])", "- Payments under [US#1]",
+    "- criteria not in [US#1]", "- The part of checkout in [US#1]", "- Payment beyond borders ([US#1])", "- Pay other than by card ([US#2])",
+    "- Payment apart from shipping ([US#1])", "- [US#1], [US#2] (all but the footer)", "- [US#1] \u2014 all orders but drafts, [US#2]",
+    "- [US#1] every order except drafts; [US#2] numbering", "- [US#1] Pay for all but gift items\n- [US#2]", "- [US#1] \u2014 Hide every price but the total, [AC#1]",
+    "- [US#1] \u2014 Hide every price but the total, [US#2] \u2014 Print", "- [US#1] \u2014 Lock all accounts except admins; [US#2] \u2014 Unlock",
+    "- For all buyers except guests ([US#1])", "- [[PRD-1]] \u2014 [US#1]", "- Not in scope of others ([US#1])", "- Exclude refunds ([US#1])",
+    "- Excluding refunds: [US#1]", "- Exceptional payments ([US#1])", "- Exceptions are logged ([US#1])", "- Exclusive offers ([US#1])",
+    "- Error handling and exceptions: [US#1]", "- Handle card exceptions ([US#1])", "- Exclude expired cards \u2014 [US#1]",
+    "- [US#1] \u2014 List every invoice, [AC#1]", "- PRD: [US#1]", "- REST API requirements, [US#1]", "- PRD requirements: [US#1], [AC#1]", "- [US#1] from the PRD", "- All stories: [US#1], [AC#1]",
+    "- All the card stories: [US#1]", "- [US#1] with all its acceptance criteria", "- [US#1], everything but the footer", "- Everything about cards: [US#1]",
+    "All of it:\n- [US#1]", "This Epic covers all criteria of:\n- [US#1]",
+    "- [US#1] (see the PRD)", "- [US#1] \u2014 as the PRD says", "- [US#1] \u2014 Pay by card (the PRD's first story)", "- [US#1] \u2014 Meet the PRD deadline",
+    # a line that opens the list its ids stand in: the list is the set it speaks of
+    "PRD requirements this Epic satisfies:\n- [US#1]", "The PRD requirements this Epic satisfies:\n- [US#1]", "The PRD stories this Epic delivers:\n- [US#1]",
+    "PRD requirement IDs this Epic satisfies:\n- [US#1]", "All PRD requirements this Epic satisfies:\n- [US#1]",
+    "This Epic covers all of the following requirements:\n- [US#1]", "Every requirement below:\n- [US#1]", "All requirements listed below:\n- [US#1]",
+    "All stories this Epic delivers:\n- [US#1]", "This Epic delivers all criteria of these stories:\n- [US#1]", "This Epic covers these stories in full:\n- [US#1]",
+    "This Epic takes these stories whole:\n- [US#1]", "The following stories, with all their criteria:\n- [US#1]", "Each story below, in full:\n- [US#1]",
+    "Stories (each with all of its acceptance criteria):\n- [US#1]", "From the PRD:\n- [US#1]", "The PRD's stories for this Epic:\n- [US#1]",
+    "Stories of the PRD covered here:\n- [US#1]", "Requirements (see the PRD for the full text):\n- [US#1]", "Requirements \u2014 full text in the PRD:\n- [US#1]",
+    "Everything below:\n- [US#1]", "Everything listed here:\n- [US#1]", "Whole stories:\n- [US#1]", "Complete stories:\n- [US#1]", "Entire stories:\n- [US#1]",
+    "This Epic covers both stories:\n- [US#1]", "Requirements not listed here belong to other stories:\n- [US#1]", "Covers the PRD requirements:\n- [US#1]",
+    "This Epic implements the PRD requirements below:\n- [US#1]",
+)
+
+
+def test_a_line_that_takes_a_whole_set():
+    """A Covers line that takes a whole set of the PRD says nothing of whose any other item is, however it words what it leaves
+    out: an item no id names is undecided, and a criterion of a story named after the set too, which may be left out or
+    singled out; only an Out of scope that names the item gives it away. A title changes nothing the ids say."""
+    for covers in TAKE_A_SET:
+        for key in ("[US#2]", "[AC#3]", "[FR#2]", "[SM#1]"):
+            _check(f"a set, not named: {covers!r} {key}", _reads(covers, key) == "unsure", str(_reads(covers, key)))
+        out = _epic_ids(_epic2(covers).replace("- Refunds.", "- Invoices ([AC#3])."))
+        _check(f"a set, given away: {covers!r}", _bears("[AC#3]", False, out, _says("prd", (PRD2, PRD2), PRD2, "", out)) == "no")
+    for covers in NAME_NO_SET + TITLES:
+        got = _epic_ids(_epic2(covers))
+        _check(f"no set: {covers!r}", not got.wider and not got.beside, str(got))
+    for covers, want in (("- all but [US#1]", "unsure"), ("- all stories, [US#1] deferred", "unsure"), ("- all stories, including [US#1]", "unsure"), ("Every story except:\n- [US#1]", "unsure"),
+                         ("Every story except:\n- [US#2]\n### Also\n- [US#1]", "yes"),
+                         ("- [US#1] and all other stories", "yes"), ("- REST API ([US#1])", "yes"), ("The PRD requirements this Epic satisfies:\n- [US#1]", "yes"), ("- Handle card exceptions ([US#1])", "yes"),
+                         ("- [US#1] \u2014 Hide every price but the total, [US#2] \u2014 Print", "yes")):
+        _check(f"a criterion of the story named: {covers!r}", _reads(covers, "[AC#2]") == want, str(_reads(covers, "[AC#2]")))
+    _check("a set, of the specification", _reads("- [US#1], [AC#1]\n- all stories but [U01]", "[U02]/[AC01]", kind="specification", spec=SPEC2) == "unsure")
+    for covers, edit, want in (
+            ("- All stories ([US#1] is covered by [[PRD-1-02]])", ("within one minute", "within two minutes"), ([], ["[AC#3]"], "neither")),
+            ("- [US#1] and the rest of the PRD", ("within one minute", "within two minutes"), ([], ["[AC#3]"], "neither")),
+            ("- REST API ([US#1])", ("shows the reason", "shows nothing"), (["[AC#2]"], [], "stop"))):
+        got = _advice(_epic2(covers), "prd", edit)
+        _check(f"the advice: {covers!r}", got == want, str(got))
+
+
 def test_prose_beside_an_id_is_no_list():
     """What another line of an Epic says beside an id names no more than the id: only Covers is a list."""
     for line in ("[[PRD-1-02]] delivers [US#2] and its API.", "The gateway interface from [AD#1] and [AD#2].", "Needs [AD#1] plus the sandbox account.",
@@ -2499,6 +2814,176 @@ def test_accepted_from_covers_only_what_it_was_built_on():
     _with_repo(body)
 
 
+def test_a_change_after_an_accepted_one_is_judged_alone():
+    """A link whose upstream moved again after an acceptance lists what the accepted copy did not hold yet, and is judged by
+    that: the change accepted already asks for nothing, and one accepted and then changed again is reported like any other."""
+    MINUTE, HOUR, DAY = "within one minute", "within one hour", "within one day"
+    CARD = ("charged once", "charged twice")
+
+    def world(covers, *steps):
+        """(changed, added, withdrawn, touches, unsure, recommend, whether an accepted copy is named) of the Epic's link to the
+        PRD after each step: an (old, new) edit of the PRD, or "accept", by the Epic's own specification."""
+        out = []
+
+        def body(r):
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, own = f"{folder}/epic.md", f"{folder}/specification.md"
+            os.makedirs(os.path.join(r.root, folder))
+            r.write(r.prd, PRD2)
+            r.commit()
+            r.write(epic, _epic2(covers))
+            stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd], []))
+            r.commit()
+            r.write(own, SPEC)
+            stamp(r.root, "main", os.path.join(r.root, own), capture(r.root, "main", [epic], []))
+            for step in steps:
+                if step == "accept":
+                    accept(os.path.join(r.root, own), check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)]))
+                    continue
+                if step == "forget":  # the accepted blob is one the clone does not hold
+                    r.write(own, re.sub(r"(accepted:\n  - path: .*\n    blob: ).*", r"\g<1>" + "e" * 40, r.read(own)))
+                    continue
+                if step == "lose":  # its history names the accepted blob, and the clone does not hold it
+                    blob = r.run("rev-parse", f"main:{r.prd}")
+                    os.unlink(os.path.join(r.root, ".git", "objects", blob[:2], blob[2:]))
+                    continue
+                if step == "strange":  # the Epic was built from a copy that no commit of the default branch held
+                    blob = r.sp.run(["git", "-C", r.root, "hash-object", "-w", "--stdin"], input=(PRD2 + "\n").encode(), capture_output=True).stdout.decode().strip()
+                    r.write(epic, re.sub(r"(    blob: ).*", r"\g<1>" + blob, r.read(epic)))
+                    r.commit()
+                    continue
+                if step == "restamp":  # the Epic is revised against the PRD as it now stands
+                    stamp(r.root, "main", os.path.join(r.root, epic), capture(r.root, "main", [r.prd], []))
+                    r.commit()
+                    continue
+                _edit(r, r.prd, *step)
+            res = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, own)])
+            for s in res["stale"]:
+                out.append((s["changed"], s["added"], s["withdrawn"], s["touches"], s["unsure"], res["recommend"], bool(s["accepted_copy"])))
+            out.append(len(res["accepted"]))
+        _with_repo(body)
+        return out
+    two, one = "- [US#2], [AC#3], [AC#4]", "- [US#1], [AC#1], [AC#2]"
+    AC5 = ("shows the reason.\n", "shows the reason.\n- [AC#5] It is logged.\n")
+    for name, covers, steps, want in (
+            ("accepted", two, [(MINUTE, HOUR), "accept"], [1]),
+            ("another Epic's criterion after it", two, [(MINUTE, HOUR), "accept", CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
+            ("the accepted one, changed again", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), CARD],
+             [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", True), 0]),
+            ("the accepted one, put back", two, [(MINUTE, HOUR), "accept", (HOUR, MINUTE), CARD], [(["[AC#1]"], [], [], [], [], "proceed", True), 0]),
+            ("one of two accepted ones, put back", two, [(MINUTE, HOUR), CARD, "accept", (HOUR, MINUTE)], [1]),
+            ("a note after it", two, [(MINUTE, HOUR), "accept", ("## Use cases", "## Engineering review\n\n- [ ] a note\n\n## Use cases")], [1]),
+            ("a criterion accepted as new, then changed", one, [AC5, "accept", ("It is logged.", "It is logged twice.")],
+             [([], ["[AC#5]"], [], [], ["[AC#5]"], "neither", True), 0]),
+            ("two acceptances, the later one counts", two, [(MINUTE, HOUR), "accept", CARD, "accept", ("in euro", "in dollars")], [(["[FR#1]"], [], [], [], [], "proceed", True), 0]),
+            ("an accepted copy the clone lacks", two, [(MINUTE, HOUR), "accept", "forget", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            ("an accepted copy lost from the clone", two, [(MINUTE, HOUR), "accept", "lose", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            # an acceptance of a copy older than the one the Epic was then revised at says nothing of what moved since
+            ("an acceptance the Epic outran", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", CARD], [(["[AC#1]"], [], [], [], [], "proceed", False), 0]),
+            ("an acceptance the Epic outran, its text put back", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", (DAY, HOUR), CARD],
+             [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            # accepted whatever its age: a second acceptance of one copy leaves the record as it stands, and no run could tell it
+            ("the PRD back at the outrun acceptance's very copy", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", (DAY, HOUR)], [1]),
+            ("and accepted anew", two, [(MINUTE, HOUR), "accept", (HOUR, DAY), "restamp", CARD, "accept", ("in euro", "in dollars")],
+             [(["[FR#1]"], [], [], [], [], "proceed", True), 0]),
+            ("a recorded copy its history does not show", two, [(MINUTE, HOUR), "accept", "strange", CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0]),
+            ("nothing accepted", two, [(MINUTE, HOUR), CARD], [(["[AC#1]", "[AC#3]"], [], [], ["[AC#3]"], [], "stop", False), 0])):
+        got = world(covers, *steps)
+        _check(f"since an acceptance: {name}", got == want, f"{got} != {want}")
+
+
+def test_the_newest_of_several_acceptances():
+    """Two documents of the unit accepted two copies: the newer one is the base, in whichever order they are given; and an
+    acceptance by a document not built on the stale one is no base."""
+    def body(r):
+        epic, _ = _epic_chain(r, _epic2("- [US#2], [AC#4]"))
+        folder = os.path.dirname(epic)
+        docs = [f"{folder}/specification.md", f"{folder}/design.md"]
+        for n, doc in enumerate(docs):
+            r.write(doc, "---\nkind: x\n---\n# X\n")
+            stamp(r.root, "main", os.path.join(r.root, doc), capture(r.root, "main", [epic], []))
+            _edit(r, r.prd, "within one minute" if not n else "within 2 minutes", f"within {n + 2} minutes")
+            accept(os.path.join(r.root, doc), check(r.root, "main", [epic]))
+            r.commit()
+        _edit(r, r.prd, "to pay by card, so", "to use a card, so")
+        for given in (docs, docs[::-1]):
+            res = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, d) for d in given])
+            link = next(s for s in res["stale"] if s["downstream"] == epic)
+            _check(f"the newer acceptance, given {given[0][-9:]} first", (link["changed"], res["recommend"]) == (["[US#1]"], "proceed"), json.dumps(res))
+        other = f"{r.dir}/other.md"
+        r.write(other, r.read(docs[1]))
+        stamp(r.root, "main", os.path.join(r.root, other), capture(r.root, "main", [r.prd], []))
+        accept(os.path.join(r.root, other), {"stale": [{"upstream": r.prd, "current": {"blob": r.run("rev-parse", f"main~1:{r.prd}")}}]})
+        link = check(r.root, "main", [epic], accepted_from=[os.path.join(r.root, other)])["stale"][0]
+        _check("not built on it", link["accepted_copy"] is None and "[AC#4]" in link["changed"], json.dumps(link))
+    _with_repo(body)
+
+
+def test_the_order_in_which_copies_stood_on_the_default_branch():
+    """Two pull requests change one criterion; the one written first merges last, as a merge commit, a squash or a rebase. The
+    order that counts is the one the default branch took them in, never the one their commits were written in: a copy
+    accepted before the Epic was revised at the other is spent, and one accepted after it counts."""
+    ONE, TWO, THREE = "within one minute", "within two minutes", "within three minutes"
+    ways = {"merge": [("merge", "-q", "--no-ff", "-X", "theirs", "-m", "B", "B")],
+            "squash": [("merge", "-q", "--squash", "-X", "theirs", "B"), ("commit", "-q", "-m", "B")],
+            "rebase": [("cherry-pick", "-X", "theirs", "B")]}
+
+    def world(way, accepted_first):
+        out = {}
+
+        def body(r):
+            def at(day):
+                os.environ["GIT_COMMITTER_DATE"] = os.environ["GIT_AUTHOR_DATE"] = f"2026-01-{day:02d}T00:00:00Z"
+            folder = f"{r.dir}/EPIC-PRD-1-01-payments"
+            epic, own = f"{folder}/epic.md", f"{folder}/specification.md"
+            here = {doc: os.path.join(r.root, doc) for doc in (epic, own)}
+            os.makedirs(os.path.join(r.root, folder))
+
+            def revised():
+                stamp(r.root, "main", here[epic], capture(r.root, "main", [r.prd], []))
+                r.commit()
+
+            def accepted():
+                accept(here[own], check(r.root, "main", [epic], accepted_from=[here[own]]))
+                r.commit()
+            at(1)
+            r.write(r.prd, PRD2)
+            r.commit()
+            r.write(epic, _epic2("- [US#2], [AC#3], [AC#4]"))
+            revised()
+            r.write(own, SPEC)
+            stamp(r.root, "main", here[own], capture(r.root, "main", [epic], []))
+            r.commit()
+            for day, name, text in ((5, "B", THREE), (10, "A", TWO)):
+                at(day)
+                r.run("switch", "-q", "-c", name, "main")
+                _edit(r, r.prd, ONE, text)
+                r.run("switch", "-q", "main")
+            at(12)
+            r.run("merge", "-q", "--no-ff", "-m", "A", "A")
+            (accepted if accepted_first else revised)()
+            at(20)
+            for step in ways[way]:
+                r.run(*step)
+            (revised if accepted_first else accepted)()
+            at(25)
+            if accepted_first:  # the Epic holds B's text: put back to A's, once accepted, it is behind again
+                _edit(r, r.prd, THREE, TWO)
+            _edit(r, r.prd, "charged once", "charged twice")
+            res = check(r.root, "main", [epic], accepted_from=[here[own]])
+            out.update(res["stale"][0], recommend=res["recommend"])
+        was = {k: os.environ.get(k) for k in ("GIT_COMMITTER_DATE", "GIT_AUTHOR_DATE")}
+        try:
+            _with_repo(body)
+        finally:
+            for k, v in was.items():
+                os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+        return out["changed"], out["recommend"], bool(out["accepted_copy"])
+    for way in ways:
+        _check(f"{way}: accepted, then outrun", world(way, True) == (["[AC#1]", "[AC#3]"], "stop", False), str(world(way, True)))
+        _check(f"{way}: accepted after the Epic was revised", world(way, False) == (["[AC#1]"], "proceed", True), str(world(way, False)))
+
+
 def test_specification_behind_a_decision():
     """The PRD-level specification behind the ARD, under an Epic: a decision binds a criterion whether the Epic cites it
     or not, so an uncited one leaves the recommendation open and a cited one keeps Stop."""
@@ -2555,7 +3040,7 @@ def test_moved_since_the_capture():
         r.write(ard, ARD)
         r.commit()
         cap = capture(r.root, "main", [r.prd], [r.spec, ard])
-        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _check("nothing moved", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
         _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
         _edit(r, ard, "**Rule:** one gateway.", "**Rule:** two gateways.")
         got = moved(r.root, "main", cap)
@@ -2566,7 +3051,7 @@ def test_moved_since_the_capture():
         r.run("rm", "-q", ard)
         r.commit()
         got = moved(r.root, "main", cap)
-        _check("an input gone from the branch", got == {"moved": [], "gone": [ard]}, json.dumps(got))
+        _check("an input gone from the branch", got == {"moved": [], "gone": [ard], "landed": []}, json.dumps(got))
     _with_repo(body)
 
     def local(r):
@@ -2575,10 +3060,10 @@ def test_moved_since_the_capture():
         new = f"{r.dir}/epic.md"
         r.write(new, EPIC)                                                      # a file no commit holds
         cap = capture(r.root, "main", [], [r.prd, new])
-        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": []},
+        _check("a working copy that differed when read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []},
                str(moved(r.root, "main", cap)))
         r.commit()
-        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": []}, str(moved(r.root, "main", cap)))
+        _check("landed as read", moved(r.root, "main", cap) == {"moved": [], "gone": [], "landed": []}, str(moved(r.root, "main", cap)))
         _edit(r, r.prd, "within two minutes", "within three minutes")
         got = moved(r.root, "main", cap)
         _check("then moved on", [(m["path"], m["changed"]) for m in got["moved"]] == [(r.prd, ["[AC#4]"])], json.dumps(got))
@@ -2597,6 +3082,120 @@ def test_moved_since_the_capture():
         again = recapture(r.root, cap, got, [r.prd])
         _check("taken in is marked, for a later session", again[0].get("taken") is True and "taken" not in cap[0], str(again))
     _with_repo(behind)
+
+
+def test_an_older_copy_behind_a_merge():
+    """A copy the default branch held is its own older copy whichever side a merge then took: one it dropped for the
+    branch's whole, and one only a merge commit ever wrote."""
+    def side(r, text, merged):
+        """A branch cut here holds <text>, the default branch is edited twice meanwhile, and their merge holds <merged>: the
+        copy between the two edits, which no diff against the merge shows."""
+        r.run("switch", "-q", "-c", "side")
+        r.write(r.prd, text)
+        r.commit()
+        r.run("switch", "-q", "main")
+        _edit(r, r.prd, "within one minute", "within an hour")
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within an hour", "within a day")
+        r.sp.run(["git", "-C", r.root, "merge", "-q", "side"], capture_output=True)
+        r.write(r.prd, merged)
+        r.commit("m")
+        return old
+
+    def told(name, r, old):
+        r.write(r.prd, old)
+        got = moved(r.root, "main", capture(r.root, "main", [], [r.prd]))["moved"]
+        _check(name, [(m["changed"], m.get("amended")) for m in got] == [(["[AC#4]"], None)], json.dumps(got))
+
+    def dropped(r):
+        r.chain()
+        new = PRD.replace("within one minute", "within two minutes")
+        told("the side a merge dropped", r, side(r, new, new))
+    _with_repo(dropped)
+
+    def written(r):
+        r.chain()
+        mine = PRD.replace("within one minute", "within three minutes")
+        side(r, PRD.replace("within one minute", "within two minutes"), mine)
+        r.run("switch", "-q", "-c", "late", "main^1")
+        r.write(r.prd, PRD.replace("within one minute", "within four minutes"))
+        r.commit()
+        r.run("switch", "-q", "main")
+        r.run("merge", "-q", "-s", "ours", "-m", "m", "late")
+        r.run("read-tree", "-u", "--reset", "late")
+        r.run("commit", "-q", "--amend", "-m", "m")
+        told("one a merge alone wrote", r, mine)
+    _with_repo(written)
+
+
+def test_a_document_that_lands_while_the_run_works():
+    """moved names each document of a kind the run's own is built from that the default branch gained since the capture in a
+    folder the run reads: not one that stood then unread, one the run read from its own branch, one below or beside the
+    run's document, nor another Epic's; and, of a capture an earlier release took, none."""
+    def land(r, *names):
+        for name in names:
+            _write_bytes(r, f"{r.dir}/{name}", ARD.encode())
+        r.commit()
+
+    def body(r):
+        r.chain()
+        land(r, "ard-old.md")
+        r.write(f"{r.dir}/ard-mine.md", ARD)
+        cap = capture(r.root, "main", [], [r.prd, f"{r.dir}/ard-mine.md"])
+        own, epics = os.path.join(r.root, r.spec), f"{r.dir}/EPIC-PRD-1-01-cards"
+        _check("nothing landed", moved(r.root, "main", cap, own)["landed"] == [])
+        land(r, "ard.md", "grounding/code-grounding.md", "threat-model.md", "notes.md", "EPIC-PRD-1-01-cards/ard.md", "EPIC-PRD-1-01-cards/ard-mail.md", "EPIC-PRD-1-01-cards/epic.md")
+        got = moved(r.root, "main", cap, own)
+        _check("for the PRD's specification", got == {"moved": [], "gone": [], "landed": [f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"]}, json.dumps(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, epics, "specification.md"))["landed"]
+        _check("for an Epic's, its own folder too", got == [f"{epics}/ard-mail.md", f"{epics}/ard.md", f"{epics}/epic.md", f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], str(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, epics, "ard.md"))["landed"]
+        _check("for an Epic's ARD, the PRD's and none beside it", got == [f"{epics}/epic.md", f"{r.dir}/ard.md", f"{r.dir}/grounding/code-grounding.md"], str(got))
+        got = moved(r.root, "main", cap, os.path.join(r.root, r.design))["landed"]
+        _check("for a design", got == [f"{r.dir}/ard.md", f"{r.dir}/threat-model.md"], str(got))
+        _check("with no document", moved(r.root, "main", cap)["landed"] == [])
+        _check("an earlier release's capture", moved(r.root, "main", [{k: v for k, v in e.items() if k != "ref_commit"} for e in cap], own)["landed"] == [])
+        lost = [dict(e, ref_commit="e" * 40) for e in cap]
+        _check("a commit the clone does not hold", moved(r.root, "main", lost, own)["landed"] == [])
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        again = recapture(r.root, cap, moved(r.root, "main", cap, own), [r.prd])
+        _check("still named after a change is taken in", len(moved(r.root, "main", again, own)["landed"]) == 2, str(again))
+    _with_repo(body)
+
+
+def test_a_document_that_lands_above_the_epic():
+    """A design of an Epic reads nothing in the PRD folder until that holds an ARD: the first one that lands there is named all
+    the same, and no document of a sibling Epic, nor of the BRD a PRD folder stands in."""
+    def body(r):
+        r.chain()
+        mine, other = f"{r.dir}/EPIC-PRD-1-01-cards", f"{r.dir}/EPIC-PRD-1-02-refunds"
+        for name, text in (("epic.md", _epic2("- [US#1]")), ("specification.md", SPEC)):
+            _write_bytes(r, f"{mine}/{name}", text.encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"{mine}/specification.md", f"{mine}/epic.md"])
+        for name in ("ard.md", "threat-model.md", "decisions.md", f"{os.path.basename(other)}/ard.md", f"{os.path.basename(other)}/epic.md"):
+            _write_bytes(r, f"{r.dir}/{name}", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, mine, "design.md"))["landed"]
+        _check("the PRD folder's first ARD and threat model", got == [f"{r.dir}/ard.md", f"{r.dir}/threat-model.md"], str(got))
+        old = "specifications/OLD-1-01-legacy"  # an Epic folder of an earlier release: no prefix, its epic.md says what it is
+        _write_bytes(r, f"specifications/OLD-1-x/{os.path.basename(old)}/epic.md", _epic2("- [US#1]").encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"specifications/OLD-1-x/{os.path.basename(old)}/epic.md"])
+        _write_bytes(r, "specifications/OLD-1-x/ard.md", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, "specifications/OLD-1-x", os.path.basename(old), "design.md"))["landed"]
+        _check("above an Epic folder with no prefix", got == ["specifications/OLD-1-x/ard.md"], str(got))
+        brd = "specifications/BRD-2-shop"
+        _write_bytes(r, f"{brd}/PRD-2-01-pay/prd.md", PRD.encode())
+        r.commit()
+        cap = capture(r.root, "main", [], [f"{brd}/PRD-2-01-pay/prd.md"])
+        for name in ("decisions.md", "ard.md"):
+            _write_bytes(r, f"{brd}/{name}", ARD.encode())
+        r.commit()
+        got = moved(r.root, "main", cap, os.path.join(r.root, brd, "PRD-2-01-pay/specification.md"))["landed"]
+        _check("none of the BRD above a slice", got == [], str(got))
+    _with_repo(body)
 
 
 def test_moved_reads_at_the_documents_altitude():
@@ -2756,6 +3355,164 @@ def test_moved_and_recapture_command_line():
         ups = read_record(r.read(r.design))[0]["upstreams"]
         _check("one entry stamped", code == 0 and [e["path"] for e in ups] == [r.prd], str(ups))
     _with_repo(body)
+
+
+SESSION = "# Session\n\n## Run environment\n\n- specs_path: /specs\n\n## Decisions\n\n- Stage 1 settled.\n"
+
+
+def test_a_session_file_keeps_the_versions_it_was_built_on():
+    """keep writes the capture into the session file, in place where it stands already, and every other byte is kept: what is
+    appended after it, a CRLF file's line ends, and a heading of the same name that holds no such block."""
+    def body(r):
+        r.chain()
+        name = f"{r.dir}/_session.md"
+        doc, one = os.path.join(r.root, name), capture(r.root, "main", [r.spec], [r.prd])
+        for text in (SESSION, SESSION.replace("\n", "\r\n"), SESSION.rstrip("\n"), "## Inputs read\n\nBy hand.\n"):
+            _write_bytes(r, name, text.encode())
+            _check("nothing kept", kept(doc) is None)
+            keep(doc, one)
+            held = _read(doc)
+            _check("the capture, whole", kept(doc) == one, held)
+            _check("the rest as it was", held.startswith(text) and (("\r\n" in text) == ("\n" not in held.replace("\r\n", ""))), repr(held))
+            _write(doc, held + "- Stage 2 settled.\n")
+            two = [dict(one[0], blob="b" * 40, taken=True)]
+            keep(doc, two)
+            _check("written over in place", kept(doc) == two and _read(doc).startswith(text) and _read(doc).endswith("```" + _eol_of(text) + "- Stage 2 settled.\n")
+                   and _read(doc).count("```json") == 1, _read(doc))
+        for bad in ("not json", "{}", '[{"path": "../x", "blob": "%s"}]' % ("a" * 40), '[{"path": "a/prd.md", "blob": "main:x"}]', '[{"path": "a/prd.md", "blob": "%s", "at_ref": "--all"}]' % ("a" * 40)):
+            _write(doc, SESSION)
+            keep(doc, one)
+            _write(doc, re.sub(r"(```json\n).*?(\n```)", lambda m: m.group(1) + bad + m.group(2), _read(doc), flags=re.S))
+            try:
+                kept(doc)
+            except LineageError:
+                continue
+            raise AssertionError(f"an unreadable record was read: {bad}")
+    _with_repo(body)
+
+
+def test_a_resumed_session_compares_with_the_versions_its_stages_were_built_on():
+    """resume names each input this session reads in another copy than the kept one, with its items, whoever changed it; each
+    it reads and the kept capture lacks, each the other way round; and keeps to the kept copy where this checkout is behind it."""
+    def body(r):
+        r.chain()
+        ard, name = f"{r.dir}/ard.md", f"{r.dir}/_session.md"
+        r.write(ard, ARD)
+        r.commit()
+        r.write(name, SESSION)
+        doc, first = os.path.join(r.root, name), capture(r.root, "main", [], [r.prd, ard])
+
+        def again(*paths):
+            now = capture(r.root, "main", [], list(paths))
+            got, out = resume(r.root, "main", doc, now, "specification.md")
+            return now, got, out
+        now, got, out = again(r.prd, ard)
+        _check("an older session file", got == {"recorded": False, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
+        keep(doc, first)
+        now, got, out = again(r.prd, ard)
+        _check("nothing changed", got == {"recorded": True, "changed": [], "new": [], "gone": [], "behind": []} and out == now, json.dumps(got))
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        now, got, out = again(r.prd, ard)
+        _check("changed on the default branch, and pulled", [(c["path"], c["changed"], c["unavailable"]) for c in got["changed"]] == [(r.prd, ["[AC#4]"], False)]
+               and out == now and got["behind"] == [], json.dumps(got))
+        _check("the inputs-check that follows has nothing to add", moved(r.root, "main", out)["moved"] == [])
+        r.write(r.prd, r.read(r.prd).replace("Pay by invoice", "Pay later"))
+        now, got, out = again(r.prd, ard)
+        _check("and an edit no commit holds", [c["changed"] for c in got["changed"]] == [["[AC#4]", "[US#2]"]] and out == now, json.dumps(got))
+        keep(doc, capture(r.root, "main", [r.prd], [ard]))
+        r.write(r.prd, old)
+        now, got, out = again(r.prd, ard)
+        _check("a checkout behind the kept copy", got["behind"] == [r.prd] and got["changed"] == [] and out[0]["blob"] == r.run("rev-parse", f"main:{r.prd}")
+               and out[0]["taken"] is True and out[1] == now[1], json.dumps([got, out]))
+        r.run("checkout", "-q", "--", r.prd)
+        now, got, out = again(r.prd, r.spec)
+        _check("one new, one gone", (got["new"], got["gone"], got["changed"]) == ([r.spec], [ard], []) and [e["path"] for e in out] == [r.prd, r.spec], json.dumps(got))
+        _edit(r, r.prd, "## Acceptance Criteria\n", "## Acceptance Criteria\n\n## Engineering review\n\n- [ ] a note\n\n## Acceptance criteria\n")
+        r.write(r.prd, r.read(r.prd).replace("\n\n## Acceptance criteria\n", ""))
+        kept_now = [dict(e, blob="d" * 40) if e["path"] == ard else e for e in first]
+        keep(doc, kept_now)
+        now, got, out = again(r.prd, ard)
+        _check("a kept copy the clone lacks", [(c["path"], c["unavailable"]) for c in got["changed"] if c["path"] == ard] == [(ard, True)] and out == now, json.dumps(got))
+    _with_repo(body)
+
+    def note(r):
+        r.chain()
+        doc = os.path.join(r.root, r.dir, "_session.md")
+        _write(doc, SESSION)
+        keep(doc, capture(r.root, "main", [], [r.spec]))
+        _edit(r, r.spec, "- **Open questions**: 0", "- **Open questions**: 1")
+        _check("a note is no change", resume(r.root, "main", doc, capture(r.root, "main", [], [r.spec]), None)[0]["changed"] == [])
+    _with_repo(note)
+
+    def altitude(r):
+        r.chain()
+        dec, doc = f"{r.dir}/decisions.md", os.path.join(r.root, r.dir, "_session.md")
+        text = "- id: [VD#1]\n  altitude: product\n  text: a\n- id: [VD#2]\n  altitude: implementation\n  text: b\n"
+        r.write(dec, text)
+        r.commit()
+        _write(doc, SESSION)
+        keep(doc, capture(r.root, "main", [], [dec]))
+        _edit(r, dec, "text: a", "text: c")
+        got = [[c["changed"] for c in resume(r.root, "main", doc, capture(r.root, "main", [], [dec]), d)[0]["changed"]] for d in (os.path.join(r.root, r.spec), None)]
+        _check("a product decision is no change for a specification", got == [[], [["[VD#1]"]]], str(got))
+        _edit(r, dec, "text: b", "text: d")
+        got = resume(r.root, "main", doc, capture(r.root, "main", [], [dec]), os.path.join(r.root, r.spec))[0]["changed"]
+        _check("an implementation decision is", [c["changed"] for c in got] == [["[VD#2]"]], str(got))
+    _with_repo(altitude)
+
+
+def test_session_command_line():
+    """Both as a command calls them, on a specs folder that is no git repository too, where a changed input's items cannot be listed."""
+    import tempfile
+
+    def body(root, rel, edit):
+        doc, a, b = (os.path.join(root, n) for n in ("_session.md", "a.json", "b.json"))
+        _write(doc, SESSION)
+        base = ("--specs", root, "--ref", "HEAD")
+        p = _cli("capture", *base, "--from-disk", rel, "--out", a)
+        _check("capture", p.returncode == 0, p.stderr)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
+        _check("nothing recorded", p.returncode == 0 and json.loads(p.stdout)["recorded"] is False and _load_json(b) == _load_json(a), p.stderr)
+        p = _cli("keep", "--session", doc, "--capture", a)
+        _check("keep", p.returncode == 0 and kept(doc) == _load_json(a), p.stderr)
+        edit()
+        _cli("capture", *base, "--from-disk", rel, "--out", a)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--doc", os.path.join(root, "specification.md"), "--out", b)
+        _write(doc, _read(doc).replace("```json", "```json\nx"))
+        bad = _cli("resume", *base, "--session", doc, "--capture", a, "--out", b)
+        _check("an unreadable record fails", bad.returncode == 1 and bad.stderr.startswith("lineage.py resume: "), bad.stderr)
+        return json.loads(p.stdout)["changed"]
+
+    def repo(r):
+        r.chain()
+        got = body(r.root, r.prd, lambda: _edit(r, r.prd, "within one minute", "within two minutes"))
+        _check("changed", [(c["path"], c["changed"]) for c in got] == [(r.prd, ["[AC#4]"])], json.dumps(got))
+    _with_repo(repo)
+
+    def files(r):
+        """A run that keeps one input in a capture file of its own, as /design keeps a threat model, gets each file back on its own."""
+        r.chain()
+        doc, a, b, x, y = (os.path.join(r.root, n) for n in ("_design-session.md", "a.json", "b.json", "x.json", "y.json"))
+        _write(doc, SESSION)
+        old = r.read(r.prd)
+        _edit(r, r.prd, "within one minute", "within two minutes")
+        base = ("--specs", r.root, "--ref", "main")
+        for path, out in ((r.spec, a), (r.prd, b)):
+            _cli("capture", *base, "--from-disk", path, "--out", out)
+        _check("both kept", _cli("keep", "--session", doc, "--capture", a, "--capture", b).returncode == 0 and [e["path"] for e in kept(doc)] == [r.spec, r.prd])
+        r.write(r.prd, old)  # a checkout behind the kept copy
+        _cli("capture", *base, "--from-disk", r.prd, "--out", b)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--out", x, "--capture", b, "--out", y)
+        _check("one file back for each given", p.returncode == 0 and json.loads(p.stdout)["behind"] == [r.prd] and _load_json(x) == _load_json(a)
+               and [(e["path"], e["blob"], e.get("taken")) for e in _load_json(y)] == [(r.prd, r.run("rev-parse", f"main:{r.prd}"), True)], p.stderr + p.stdout)
+        p = _cli("resume", *base, "--session", doc, "--capture", a, "--capture", b, "--out", x)
+        _check("one --out for two captures", p.returncode == 1 and "one --out for each --capture" in p.stderr, p.stderr)
+    _with_repo(files)
+    with tempfile.TemporaryDirectory() as tmp:
+        _write(os.path.join(tmp, "prd.md"), PRD)
+        got = body(tmp, "prd.md", lambda: _write(os.path.join(tmp, "prd.md"), PRD.replace("one minute", "two minutes")))
+        _check("no repository", [(c["path"], c["unavailable"]) for c in got] == [("prd.md", True)], json.dumps(got))
 
 
 def test_flow_empty_spaced_and_commented():
@@ -3425,6 +4182,16 @@ def main(argv):
     n.add_argument("--moved", required=True)
     n.add_argument("--path", required=True, action="append")
     n.add_argument("--out", required=True)
+    w = sub.add_parser("keep")
+    w.add_argument("--session", required=True)
+    w.add_argument("--capture", required=True, action="append")
+    g = sub.add_parser("resume")
+    g.add_argument("--specs", required=True)
+    g.add_argument("--ref", required=True)
+    g.add_argument("--session", required=True)
+    g.add_argument("--capture", required=True, action="append")
+    g.add_argument("--doc")
+    g.add_argument("--out", required=True, action="append")
     a = sub.add_parser("accept")
     a.add_argument("--doc", required=True)
     a.add_argument("--check", required=True)
@@ -3445,6 +4212,16 @@ def main(argv):
             result = recapture(args.specs, _load_json(args.capture), _load_json(args.moved), args.path)
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(result, fh, indent=2)
+        elif args.cmd == "keep":
+            result = keep(args.session, _captures(args.capture))
+        elif args.cmd == "resume":
+            if len(args.out) != len(args.capture):
+                raise LineageError("one --out for each --capture, in the same order")
+            result, out = resume(args.specs, args.ref, args.session, _captures(args.capture), args.doc)
+            now, files = {e["path"]: e for e in out}, [[e["path"] for e in _load_json(f)] for f in args.capture]
+            for name, paths in zip(args.out, files):
+                with open(name, "w", encoding="utf-8") as fh:
+                    json.dump([now[p] for p in paths], fh, indent=2)
         elif args.cmd == "check":
             result = check(args.specs, args.ref, args.docs, output=args.output,
                            accepted_from=args.accepted_from)
