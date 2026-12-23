@@ -7777,8 +7777,8 @@ def selftest(groups=None):
         # end_not_acted_line .. end_declined_no_line [M4]: where the record holds the first option as a handoff's answer
         # and no handoff act acted on it, end prints PH §4.1's Stopped before the handoff ran line before its Specs repo:
         # line, <artifacts> the paths that answer recorded; an answer act acted on prints none, whatever row act reached,
-        # and so does a decline. The consent step, the answer and act run as the run makes them, through the CLI; the
-        # expected line is read out of phase-handoff.md, never rendered by the code under test.
+        # and so does a decline handoff answer printed. The consent step, the answer and act run as the run makes them,
+        # through the CLI; the expected line is read out of phase-handoff.md, never rendered by the code under test.
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         m = re.search(r"^\| Stopped before the handoff ran \| `([^`]+)`", ph, re.M)
@@ -7806,11 +7806,11 @@ def selftest(groups=None):
             return cli("--specs", env["SPECS_PATH"], "handoff", sub, "--command", "/create-prd", "--started", s, *args,
                        env=env)
 
-        def consented(env, s, option, *prepare, label=None):
+        def consented(env, s, option, *prepare, label=None, cls="gated-stopping", later=False, path=HNEW):
             lab = ["--label=" + label] if label is not None else []
-            p = hcall(env, s, "prepare", "--class", "gated-stopping", "--prefix", "prd", "--folder=" + HD, *lab,
-                      *prepare)
-            a = hcall(env, s, "answer", "--option", str(option), "--path=" + HNEW, *lab)
+            p = hcall(env, s, "prepare", "--class", cls, "--prefix", "prd", "--folder=" + HD, *lab, *prepare)
+            a = hcall(env, s, "answer", "--option", str(option), "--path=" + path, *lab,
+                      *(["--later"] if later else []))
             return p, a
 
         def hand_act(env, s):
@@ -7900,7 +7900,7 @@ def selftest(groups=None):
         def end_not_acted_after_wait():
             r, env, s = hand_world("e-hand-wait")
             seed(env, "/feedback", branch="main", keys=[])
-            consented(env, s, 1, "--later")
+            consented(env, s, 1)
             act = hand_act(env, s)
             entry = ((record(env, "/create-prd") or {}).get("handoff_consent") or {}).get("") or {}
             got = run_end(env, "/create-prd", "--started", s)
@@ -7929,7 +7929,7 @@ def selftest(groups=None):
 
         # end_not_acted_no_preflight, end_not_acted_not_script (Task 6's deferred minors): an end run --no-preflight
         # prints no Stopped before the handoff ran line, whatever the record holds (SRG §6, PH §4.1, end's docstring);
-        # nor does an end that meets a record no start of the script made (started_by_script false), which _not_acted
+        # nor does an end that meets a record no start of the script made (started_by_script false), which _owed_lines
         # passes over, though it holds an answer 1 no handoff act acted on
         def end_not_acted_no_preflight():
             r, env, s = hand_world("e-hand-no-preflight")
@@ -7955,6 +7955,133 @@ def selftest(groups=None):
 
         for name, fn in (("end_not_acted_no_preflight", end_not_acted_no_preflight),
                          ("end_not_acted_not_script", end_not_acted_not_script)):
+            case(name, fn)
+
+        # end_later_declined_line .. end_later_declined_unrenderable (2b follow-ups, LATER-DECLINE-STOP): where the
+        # record holds option 2 or 3 as an answer handoff answer recorded with --later, and no call recorded it again
+        # without it, end prints PH §4.1's Declined by the user line for it, first, in the record's order beside [M4]'s,
+        # <artifacts> the paths that call recorded, and adds those paths to the declined list its Specs repo: line's
+        # append names (PH §4.3's *Where the script records the answer*); an answer recorded again without --later
+        # printed its own line, and end prints none; an entry end cannot render is skipped, never raised. Every expected
+        # line is read out of phase-handoff.md.
+        drow = re.search(r"^\| Declined by the user \| `([^`]+)`", ph, re.M)
+        DECLINED = drow.group(1) if drow else "<no Declined by the user row in PH>"
+        CLAUSE = dict(re.findall(r"^- \*\*(gated — stopping|gated — falling back)\*\*[^\n]*?→ `([^`]+)`", ph, re.M))
+        BULLET = {"gated-stopping": "gated — stopping", "gated-fallback": "gated — falling back"}
+
+        def declined_line(paths, cls="gated-stopping", label=None):
+            line = (DECLINED.replace("<artifacts>", ", ".join(paths)).replace("<default>", "main")
+                    .replace("<next-phase-clause>", CLAUSE.get(BULLET[cls], "<no §4.1 bullet for %s>" % cls)))
+            return line if label is None else LABELLED[0] + label + LABELLED[1] + line[len("Phase handoff: "):]
+
+        def specs_line(got):
+            return next((x for x in got.get("print") or [] if x.startswith("Specs repo:")), "")
+
+        def end_later_declined_line():
+            for cls, option in (("gated-stopping", 2), ("gated-fallback", 3)):
+                r, env, s = hand_world("e-later-declined-" + cls)
+                p, a = consented(env, s, option, cls=cls, later=True)
+                got = run_end(env, "/create-prd", "--started", s)
+                ok, why = first_before_specs(got, declined_line([HNEW], cls))
+                check(ok and p.get("_rc") == 0 and a.get("_rc") == 0 and a.get("print") == [],
+                      "end_later_declined_line: --class %s, option %d recorded with --later, the run stopped before "
+                      "the call again without it: PH's Declined by the user line, naming the path that call recorded, "
+                      "precedes the Specs repo: line (%s)" % (cls, option, why))
+                check(specs_line(got).endswith(appended(HNEW)),
+                      "end_later_declined_line: the Specs repo: line ends with the declined append naming the path the "
+                      "--later call recorded (--class %s: %r)" % (cls, specs_line(got)))
+
+        def end_later_reanswered_no_line():
+            r, env, s = hand_world("e-later-reanswered")
+            consented(env, s, 2, later=True)
+            again = hcall(env, s, "answer", "--option", "2", "--path=" + HNEW)
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and again.get("print") == [declined_line([HNEW])] and handed(got) == []
+                  and got.get("print") == [NOTHING + appended(HNEW)],
+                  "end_later_reanswered_no_line: a --later decline recorded again without --later, which printed its "
+                  "Declined by the user line: no Phase handoff line from end, whose Specs repo: line names the path "
+                  "once (%r)" % ((again.get("print"), got.get("print")),))
+
+        def end_later_declined_labelled():
+            r, env, s = hand_world("e-later-labelled")
+            hb = HD + "/prd.md"
+            r.write(hb, "this run's PRD\n")
+            consented(env, s, 3, label="a", later=True)
+            consented(env, s, 1, label="b", path=hb)
+            got = run_end(env, "/create-prd", "--started", s)
+            want = [declined_line([HNEW], label="a"), stopped([hb], label="b")]
+            check(got.get("_rc") == 0 and (got.get("print") or [])[:2] == want and handed(got) == want
+                  and specs_line(got).endswith(appended(HNEW)),
+                  "end_later_declined_labelled: a's --later decline and b's answer 1 never acted on: end's print opens "
+                  "with a's Declined by the user line, then b's Stopped before the handoff ran line, each labelled, "
+                  "and its declined append names a's path alone (%r)" % got.get("print"))
+            r, env, s = hand_world("e-later-labelled-twin")  # the twin: the answer 1's handoff prepared first
+            r.write(hb, "this run's PRD\n")
+            consented(env, s, 1, label="b", path=hb)
+            consented(env, s, 3, label="a", later=True)
+            got = run_end(env, "/create-prd", "--started", s)
+            want = [stopped([hb], label="b"), declined_line([HNEW], label="a")]
+            check(got.get("_rc") == 0 and (got.get("print") or [])[:2] == want and handed(got) == want
+                  and specs_line(got).endswith(appended(HNEW)),
+                  "end_later_declined_labelled: b's answer 1 prepared before a's --later decline: end's print opens "
+                  "with b's Stopped before the handoff ran line, then a's Declined by the user line -- the record's "
+                  "order, never every decline first (%r)" % got.get("print"))
+
+        def end_later_declined_silent():
+            r, env, s = hand_world("e-later-silent")
+            consented(env, s, 2, later=True)
+            empty = os.path.join(tmp, "e-later-not-a-repo")
+            os.makedirs(empty)
+            with in_env(env):
+                session = env["CLAUDE_CODE_SESSION_ID"]
+                at, rec = state.find(session, "/create-prd", s)
+                rec["env_line"] = None  # no comparison to make: end's gate fails, flagging nothing -- the silent no-op
+                state.save(session, "/create-prd", rec, at=at)
+            got = run_end(dict(env, SPECS_PATH=empty), "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and got.get("row") == "silent" and got.get("print") == [declined_line([HNEW])],
+                  "end_later_declined_silent: end's silent no-op, which prints no Specs repo: line, prints the "
+                  "Declined by the user line of a --later decline all the same (%r)" % got)
+
+        def end_later_declined_unrenderable():
+            r, env, s = hand_world("e-later-unrenderable", handoff_consent={
+                "": {"class": "no-such-class", "remote": "origin", "noted": None, "answer": 2, "later": True,
+                     "acted": False, "at": None, "paths": [HNEW], "declined": []},
+                "a string": {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 3, "later": True,
+                             "acted": False, "at": None, "paths": HNEW, "declined": []},
+                "a short string": {"class": "gated-stopping", "remote": "origin", "noted": None, "answer": 2,
+                                   "later": True, "acted": False, "at": None, "paths": "x", "declined": []}})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [] and specs_line(got) != "",
+                  "end_later_declined_unrenderable: --later declines end cannot render -- a class with no hand.next. "
+                  "template, paths that are no list -- print no Phase handoff line, the Specs repo: line all the same "
+                  "(%r)" % ((got.get("_rc"), got.get("_err"), got.get("print")),))
+
+        def end_later_declined_old_record():
+            # a record an earlier release wrote, its entries holding no later field: one whose decline that release's
+            # handoff answer printed and recorded, one it recorded under --later, which recorded no decline; end reads
+            # the absent field as false (R3) -- no Phase handoff line for either, and the declined append names only
+            # what the record's own declined list holds
+            hb = HD + "/prd.md"
+            r, env, s = hand_world("e-later-old-record", setup=lambda r: r.write(hb, "this run's PRD\n"),
+                                   declined=[HNEW], handoff_consent={
+                                       "printed": {"class": "gated-stopping", "remote": "origin", "noted": None,
+                                                   "answer": 2, "acted": False, "at": None, "paths": [HNEW],
+                                                   "declined": [HNEW]},
+                                       "deferred": {"class": "gated-stopping", "remote": "origin", "noted": None,
+                                                    "answer": 3, "acted": False, "at": None, "paths": [hb],
+                                                    "declined": []}})
+            got = run_end(env, "/create-prd", "--started", s)
+            check(got.get("_rc") == 0 and handed(got) == [] and got.get("print") == [NOTHING + appended(HNEW)],
+                  "end_later_declined_old_record: an earlier release's answer-2 and answer-3 entries, with paths and no "
+                  "later field: no Phase handoff line from end, whose declined append names the record's own declined "
+                  "path alone (%r)" % got.get("print"))
+
+        for name, fn in (("end_later_declined_line", end_later_declined_line),
+                         ("end_later_reanswered_no_line", end_later_reanswered_no_line),
+                         ("end_later_declined_labelled", end_later_declined_labelled),
+                         ("end_later_declined_silent", end_later_declined_silent),
+                         ("end_later_declined_unrenderable", end_later_declined_unrenderable),
+                         ("end_later_declined_old_record", end_later_declined_old_record)):
             case(name, fn)
 
     def scenarios_land(tmp):
@@ -10205,6 +10332,40 @@ def selftest(groups=None):
                   "the replay --for end none (%r, %r)" % (first.get("print"), got.get("print")))
         except Exception as e:  # a crash here must not hide the checks above
             check(False, "r_not_acted_once crashed: %s: %s" % (type(e).__name__, str(e).strip()[:400]))
+
+        # r_later_declined_once (2b follow-ups, LATER-DECLINE-STOP): an end whose push origin rejects prints the
+        # Declined by the user line of a decline handoff answer recorded with --later and no call recorded again, once;
+        # the replay --for end its next names prints none, as r_not_acted_once shows for [M4]'s line, and the replay's
+        # Specs repo: line carries the declined append naming that decline's path, which end added to the record's
+        # declined list (PH §4.3's *Where the script records the answer*). The expected line is read out of PH.
+        try:
+            with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
+                ph = fh.read()
+            drow = re.search(r"^\| Declined by the user \| `([^`]+)`", ph, re.M)
+            crow = re.search(r"^- \*\*gated — stopping\*\*[^\n]*?→ `([^`]+)`", ph, re.M)
+            dp = "specifications/PRD-ACME-1-x/ard.md"
+            want = ((drow.group(1) if drow else "<no Declined by the user row in PH>").replace("<artifacts>", dp)
+                    .replace("<default>", "main").replace("<next-phase-clause>",
+                                                          crow.group(1) if crow else "<no gated — stopping bullet>"))
+            r, env = world(tmp, "r-later-declined")
+            seed(env, "/create-ard", handoff_consent={"": {"class": "gated-stopping", "answer": 2, "later": True,
+                                                          "acted": False, "paths": [dp], "declined": []}})
+            other_pushes(r, "r-later-declined-other", FEED + "y.md")
+            r.write(FEED + "x.md", "x\n")
+            r.write(dp, "the ARD\n")
+            first = run_end(env, "/create-ard")
+            nxt = (first.get("next") or {}).get("run") or "false"
+            got = shell(nxt, env)
+            said = [x for x in first.get("print") or [] if x.startswith("Phase handoff")]
+            line = next((x for x in got.get("print") or [] if x.startswith("Specs repo:")), "")
+            check(said == [want] and " replay --for end " in nxt and got.get("row") == "replayed"
+                  and not [x for x in got.get("print") or [] if x.startswith("Phase handoff")]
+                  and line.endswith("; the deliverable at %s remains uncommitted, as you asked" % dp),
+                  "r_later_declined_once: the end that hands out the replay prints the --later decline's Declined by "
+                  "the user line, the replay --for end none, its Specs repo: line naming the declined path (%r, %r)"
+                  % (first.get("print"), got.get("print")))
+        except Exception as e:  # a crash here must not hide the checks above
+            check(False, "r_later_declined_once crashed: %s: %s" % (type(e).__name__, str(e).strip()[:400]))
 
     def scenarios_start(tmp):
         state, lines = _flow()
@@ -21275,12 +21436,13 @@ def selftest(groups=None):
         each --class names, verbatim as PH §4.3 writes it; the flag line on a run carrying blocked or misrooted -- from
         the record, from --misrooted-stdin, or from the environment comparison -- and no fetch; else §2.1's probe and the
         one no-remote line PH §4.3 builds from what it found, its notices in their order and joined by a space; no
-        origin URL in any line or field; the question before a move under another open run, kind moving, before the
-        consent array, where the branch §2.2 would settle is not HEAD's and the call is not --later, its answer ending
-        that run's protection; §4.1's Not offered row [M5]; the handoff_consent entry and the answer recorded there, a
-        second answer replacing the first; on option 2 or 3 §4.1's Declined by the user line, its clause the class's,
-        and the paths recorded as declined, which an answer recorded again, or the choice asked again, takes off; --later
-        deferring both; no repository read, so no misrooted flag taken (Task 6's hdec_ checks); exit 2 with no session
+        origin URL in any line or field; no question about another open run of the session, the consent array returned
+        and the entry written while one is open on HEAD's branch, that run's record untouched, the moving question
+        left to handoff act's move (PH §4.3's *The consent step asks no question about another open run*); --later and
+        --ended no flags of prepare, each a usage error; §4.1's Not offered row [M5]; the handoff_consent entry and the
+        answer recorded there, a second answer replacing the first; on option 2 or 3 §4.1's Declined by the user line,
+        its clause the class's, and the paths recorded as declined, which an answer recorded again, or the choice asked
+        again, takes off; answer's --later deferring both; no repository read, so no misrooted flag taken (Task 6's hdec_ checks); exit 2 with no session
         id or no record of the run (R-C), a usage error with
         no --started where the session holds a record. resolve_branch: rule 1's ls-remote confirmation, none where origin
         is unreachable; rule 3's reuse; rule 4's suffix, its walk reusing the run's own unmerged suffixed branch (R-P);
@@ -21292,7 +21454,7 @@ def selftest(groups=None):
         T = lines.T
         D = "specifications/PRD-ACME-1-x"
         OWN = "prd/ACME-1-x"
-        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "label", "branch", "error"}
+        FIELDS_OUT = {"print", "ask", "offered", "remote", "noted", "label", "error"}
         with open(os.path.join(HERE, "..", "references", "phase-handoff.md"), encoding="utf-8") as fh:
             ph = fh.read()
         with open(SPECS_REPO_GIT, encoding="utf-8") as fh:
@@ -21397,7 +21559,7 @@ def selftest(groups=None):
             return cli("--specs", env["SPECS_PATH"], "handoff", "answer", "--command", "/create-prd",
                        "--started", started, "--option", str(option), *["--path=" + p for p in paths], *args, env=env)
 
-        def consent_ok(got, cls, printed, remote="origin", noted=None, branch=OWN, label=None):
+        def consent_ok(got, cls, printed, remote="origin", noted=None, label=None):
             """(ok, why): a prepare JSON returning the consent question of <cls>, <printed> above its array."""
             ask = got.get("ask") or {}
             ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
@@ -21405,21 +21567,11 @@ def selftest(groups=None):
                   and ask.get("kind") == "consent" and ARRAYS.get(cls) is not None
                   and ask.get("choices") == ARRAYS[cls] and ask.get("print") == list(printed)
                   and ask.get("on") == {"1": {"act": True}, "2": {"declined": True}, "3": {"declined": True}}
-                  and got.get("remote") == remote and got.get("noted") == noted and got.get("branch") == branch
-                  and got.get("label") == label)
+                  and got.get("remote") == remote and got.get("noted") == noted and got.get("label") == label)
             return ok, repr({k: v for k, v in got.items() if k != "_raw"})
 
         def consent(env, label=""):
             return ((record(env, "/create-prd") or {}).get("handoff_consent") or {}).get(label)
-
-        def session_files(env):
-            with in_env(env):
-                d = os.path.join(state.root(), env["CLAUDE_CODE_SESSION_ID"])
-            out = {}
-            for n in (sorted(os.listdir(d)) if os.path.isdir(d) else []):
-                with open(os.path.join(d, n), "rb") as fh:
-                    out[n] = fh.read()
-            return out
 
         GITHUB = "git@github.com:acme/specs.git"
 
@@ -21449,8 +21601,8 @@ def selftest(groups=None):
                 r, env, s = hp_world("flags-" + name, nowhere, offline=True, **fields)
                 env, log = gitlog(name, env)
                 got = prep(env, s, *args, stdin=stdin)
-                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, k)], branch=None)
-                say("%s: the flag line (%s) above the array, no fetch and no ls-remote, no branch read" % (
+                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, k)])
+                say("%s: the flag line (%s) above the array, no fetch and no ls-remote" % (
                     label, "blocked" if k == 0 else "misrooted"), (ok and not network(log), why + repr(network(log))))
 
         case("hprep_flags", flags)
@@ -21508,59 +21660,18 @@ def selftest(groups=None):
 
         case("hprep_no_url_printed", no_url)
 
-        # hprep_other_open, hprep_later_not_asked, hprep_head_branch_not_asked: another run of the session open on
-        # HEAD's branch -- the question before the move, kind moving, before the consent array, nothing written; its
-        # answer ends that run's protection and returns the consent array; none with --later, nor where the branch
-        # §2.2 settles is HEAD's
-        def other_open():
-            r, env, s = hp_world("open", GITHUB)
-            seed(env, "/feedback", branch="main", keys=[])
-            fb = (record(env, "/feedback") or {}).get("started")
-            first = session_files(env)
-            got = prep(env, s)
-            ask = got.get("ask") or {}
-            runs = "/feedback, started %s" % fb
-            wait = lines.fill("ask.wait", {"<runs>": runs, "<branch>": "main",
-                                           "<the move>": THE_MOVE.replace("<branch>", OWN)})
-            one = (ask.get("on") or {}).get("1") or {}
-            base = ["python3", os.path.abspath(__file__).replace(os.path.join("scripts", "selftests",
-                                                                              "specs_git_selftest.py"), "")]
-            words = shlex.split(one.get("run") or "")
-            ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
-                  and got.get("print") == [] and got.get("branch") == OWN and ask.get("kind") == "moving"
-                  and MOVING is not None and ask.get("choices") == MOVING
-                  and ask.get("runs") == [{"command": "/feedback", "started": fb, "keys": [], "branch": "main"}]
-                  and ask.get("print") == [lines.fill("ask.open-run.moving", {
-                      "<branch>": "main", "<runs>": runs, "<this command>": "/create-prd"})]
-                  and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
-                  and words[-2:] == ["--ended", fb] and "--folder=" + D in words and "prepare" in words
-                  and one.get("timeout_ms") == 600000 and session_files(env) == first
-                  and consent(env) is None)
-            say("hprep_other_open: a /feedback run open on main, the handoff's branch not HEAD's: the moving question "
-                "before the consent array, the wait line naming the handoff's switch to the branch, nothing written",
-                (ok, repr((got, base))))
-            done = shell(one.get("run") or "false", env)
-            fb_rec = record(env, "/feedback") or {}
-            ok2, why2 = consent_ok(done, "gated-stopping", [])
-            say("hprep_other_open: its answer, Finished or abandoned: /feedback's protection ended by /create-prd, then "
-                "the consent array, the handoff recorded",
-                (ok2 and fb_rec.get("protects") is False
-                 and (fb_rec.get("ask_ended_by") or {}).get("command") == "/create-prd" and consent(env) is not None,
-                 why2 + repr(fb_rec.get("ask_ended_by"))))
-            r, env, s = hp_world("later", GITHUB)
-            seed(env, "/feedback", branch="main", keys=[])
-            say("hprep_later_not_asked: --later, another run open: no question here, the consent array",
-                consent_ok(prep(env, s, "--later"), "gated-stopping", []))
-            r, env, s = hp_world("head", GITHUB, branch=OWN)
-            r.git("switch", "-q", "-c", OWN)
-            r.write(D + "/notes/own.md", "the branch's own\n")
-            r.commit_all("ACME-1 own work")
-            seed(env, "/feedback", branch=OWN, keys=[])
-            say("hprep_head_branch_not_asked: HEAD on the run's own unmerged branch, which rule 3 reuses, another run "
-                "open there: no question, the consent array",
-                consent_ok(prep(env, s), "gated-stopping", []))
+        # hprep_usage_later_ended (2b follow-ups, R2): --later and --ended are no flags of prepare, which asks no
+        # question an answer call would carry --ended stamps back to, and defers nothing for --later to mark: each a
+        # usage error on one line, nothing recorded
+        def usage_later_ended():
+            r, env, s = hp_world("usage-later", GITHUB)
+            bad = [prep(env, s, "--later"), prep(env, s, "--ended", s)]
+            say("hprep_usage_later_ended: prepare with --later, or with --ended <stamp>: exit 2 on one usage line each, "
+                "nothing recorded",
+                (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: ") for g in bad)
+                 and consent(env) is None, repr([g.get("_err") for g in bad])))
 
-        case("hprep_other_open", other_open)
+        case("hprep_usage_later_ended", usage_later_ended)
 
         # hprep_two_labels, hprep_records_consent: each handoff's entry under its label, written by prepare
         def records():
@@ -21609,7 +21720,7 @@ def selftest(groups=None):
             got = prep(env, s, "--not-offered=" + reason, cls="advisory")
             ok = (got.get("_rc") == 0 and {k for k in got if not k.startswith("_")} == FIELDS_OUT
                   and got.get("print") == [NOT_OFFERED.replace("<reason>", reason)] and got.get("ask") is None
-                  and got.get("offered") is False and got.get("remote") is None and got.get("branch") is None
+                  and got.get("offered") is False and got.get("remote") is None
                   and consent(env) is None and logged(log) == [])
             say("hprep_not_offered: --not-offered prints PH §4.1's Not offered row with its reason, asks nothing, and "
                 "runs no git and records nothing", (ok, repr((got, logged(log)))))
@@ -21687,11 +21798,10 @@ def selftest(groups=None):
 
             r, env, s = hp_world("rb-own-suffix", GITHUB, setup=own_suffix)
             got = resolve(r)
-            via = prep(env, s)
             say("hprep_rule4_reuses_own_suffix: the intended name merged, -2 the run's own and unmerged: rule 4's walk "
-                "reuses -2, never cutting -3 (R-P), and prepare reads that branch",
+                "reuses -2, never cutting -3 (R-P)",
                 (got == {"name": OWN + "-2", "how": "reuse", "ref": "refs/remotes/origin/" + OWN + "-2",
-                         "substituted": True} and via.get("branch") == OWN + "-2", repr((got, via.get("branch")))))
+                         "substituted": True}, repr(got)))
             r, env, s = hp_world("rb-pass-over")
             r.git("branch", "-q", OWN, "main")
             r.git("branch", "-q", OWN + "-2", "main")  # merged too
@@ -21742,7 +21852,7 @@ def selftest(groups=None):
 
         # hprep_flags_not_a_repo (fix round 1): a run whose SPECS_PATH became unset, or a directory that is no
         # repository, since its start -- the environment comparison flags it -- gets the flag line above the array, as
-        # PH §4.3's *Before anything else* says of any run carrying a flag; remote none, no branch read
+        # PH §4.3's *Before anything else* says of any run carrying a flag; remote none
         def flags_not_a_repo():
             r, env, s = hp_world("flags-norepo", GITHUB)
             empty = os.path.join(tmp, "hp-not-a-repo")
@@ -21751,63 +21861,30 @@ def selftest(groups=None):
                 got = cli("--specs", specs, "handoff", "prepare", "--command", "/create-prd", "--started", s,
                           "--class", "gated-stopping", "--prefix", "prd", "--folder=" + D,
                           env=dict(env, SPECS_PATH=specs))
-                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, 1)], remote="none", branch=None)
+                ok, why = consent_ok(got, "gated-stopping", [pick(FLAG, 1)], remote="none")
                 say("hprep_flags_not_a_repo: %s since the run's start, which the environment comparison flags: the "
-                    "misrooted flag line above the array, remote none, no branch read" % label, (ok, why))
+                    "misrooted flag line above the array, remote none" % label, (ok, why))
 
         case("hprep_flags_not_a_repo", flags_not_a_repo)
 
-        # hprep_recorded_branch (fix round 1, R-X): --recorded-branch, the branch an earlier session of the run settled,
-        # is tested first, as act will test it (R1): recorded -3 and HEAD on -3, another run open there -- no question,
-        # though the walk alone would settle -2; recorded -3 and HEAD on main, another run open there -- the question,
-        # its wait line naming the handoff's switch to -3, its answer call carrying --recorded-branch
+        # hprep_recorded_branch (fix round 1, R-X; 2b follow-ups, R1): prepare takes --recorded-branch and reads nothing
+        # with it, but refuses one built wrong as act does -- outside specs-repo-git §3.2's safe class, or outside the
+        # eleven prefixes -- so a call built wrong fails at the consent step, before the user is asked
         def recorded_branch():
-            def elsewhere(r, name, files):
-                """<name> cut from origin's main in another clone, <files> committed and pushed; here fetched and made
-                a local branch with no checkout, so HEAD's reflog shows no move that would end an open run's
-                protection."""
-                o = clone(r, "hp-o-" + name.replace("/", "-") + "-" + os.path.basename(r.path))
-                o.git("switch", "-q", "-c", name, "origin/main")
-                for f, body in files.items():
-                    o.write(f, body)
-                o.commit_all("%s work" % name)
-                o.git("push", "-q", "origin", name)
-                r.git("fetch", "-q", "origin")
-                r.git("branch", "-q", "--no-track", name, "origin/" + name)
-
-            def setup(r):
-                r.git("branch", "-q", OWN, "main")
-                elsewhere(r, OWN + "-2", {D + "/notes/second.md": "another run's open update\n"})
-                elsewhere(r, OWN + "-3", {D + "/notes/third.md": "the earlier session's push\n"})
-
-            r, env, s = hp_world("rec-head", GITHUB, setup=setup)
-            r.git("switch", "-q", OWN + "-3")
-            seed(env, "/feedback", branch=OWN + "-3", keys=[])
-            got = prep(env, s, "--recorded-branch", OWN + "-3")
-            bare = prep(env, s)
-            ok, why = consent_ok(got, "gated-stopping", [], branch=OWN + "-3")
-            say("hprep_recorded_branch: the recorded branch is HEAD, another run open there: no question, the consent "
-                "array; without it the walk settles -2 and asks",
-                (ok and (bare.get("ask") or {}).get("kind") == "moving" and bare.get("branch") == OWN + "-2",
-                 why + repr((bare.get("branch"), (bare.get("ask") or {}).get("kind")))))
-            r, env, s = hp_world("rec-main", GITHUB, setup=setup)
-            seed(env, "/feedback", branch="main", keys=[])
-            fb = (record(env, "/feedback") or {}).get("started")
-            got = prep(env, s, "--recorded-branch", OWN + "-3")
-            ask = got.get("ask") or {}
-            wait = lines.fill("ask.wait", {"<runs>": "/feedback, started %s" % fb, "<branch>": "main",
-                                           "<the move>": THE_MOVE.replace("<branch>", OWN + "-3")})
-            words = shlex.split(((ask.get("on") or {}).get("1") or {}).get("run") or "")
-            say("hprep_recorded_branch: the recorded branch not HEAD, another run open on HEAD's: the question, its wait "
-                "line naming the handoff's switch to the recorded branch, its answer call carrying --recorded-branch",
-                (ask.get("kind") == "moving" and got.get("branch") == OWN + "-3"
-                 and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
-                 and "--recorded-branch" in words and words[words.index("--recorded-branch") + 1] == OWN + "-3",
-                 repr((got.get("branch"), ask))))
-            got = prep(env, s, "--recorded-branch", "not a branch")
-            say("hprep_recorded_branch: a --recorded-branch outside the safe class is a usage error",
-                (one_not_run_line(got) and got["_err"].startswith("specs-git: not run (usage: --recorded-branch"),
-                 repr(got)))
+            r, env, s = hp_world("rec-usage", GITHUB)
+            msg = os.path.join(tmp, "hp-rec-usage-msg")
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("ACME-1 the PRD\n")
+            bad = []
+            for value in ("not a branch", "feature/ACME-1-x"):
+                bad.append(prep(env, s, "--recorded-branch", value))
+                bad.append(cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s,
+                               "--prefix", "prd", "--folder=" + D, "--recorded-branch", value, "--effect-started",
+                               "--path=" + D + "/prd.md", "--message-file=" + msg, env=env))
+            say("hprep_recorded_branch: a --recorded-branch outside the safe class or the eleven prefixes is a usage "
+                "error on prepare as on act, nothing recorded",
+                (all(one_not_run_line(g) and g["_err"].startswith("specs-git: not run (usage: --recorded-branch")
+                     for g in bad) and consent(env) is None, repr([g.get("_err") for g in bad])))
 
         case("hprep_recorded_branch", recorded_branch)
 
@@ -21911,7 +21988,7 @@ def selftest(groups=None):
 
         def dec_later():
             r, env, s = hp_world("dec-later", GITHUB)
-            prep(env, s, "--later")
+            prep(env, s)
             first = answer(env, s, 2, "--later", paths=(P1,))
             e1, d1 = consent(env) or {}, declined_of(env)
             second = answer(env, s, 2, paths=(P1, P2))
@@ -21920,14 +21997,72 @@ def selftest(groups=None):
                 (answer_ok(first, 2, [], []) and d1 == [] and e1.get("answer") == 2 and e1.get("paths") == [P1]
                  and answer_ok(second, 2, [declined_line(P1 + ", " + P2)], [P1, P2], replaced=2)
                  and declined_of(env) == [P1, P2], repr((first, e1, d1, second, declined_of(env)))))
+            e2 = consent(env) or {}
+            say("hdec_later: the entry's later field: true after the answer with --later, false after the same label "
+                "is answered again without it (PH §4.3's *Where the script records the answer*)",
+                (e1.get("later") is True and e2.get("later") is False, repr((e1.get("later"), e2.get("later")))))
             r, env, s = hp_world("dec-later-1", GITHUB)
-            prep(env, s, "--later")
+            prep(env, s)
             got = answer(env, s, 1, "--later", paths=(P1,))
             e = consent(env) or {}
             say("hdec_later: --later on option 1: the answer and the paths recorded, nothing printed",
                 (answer_ok(got, 1, [], []) and e.get("answer") == 1 and e.get("paths") == [P1], repr((got, e))))
 
         case("hdec_later", dec_later)
+
+        # hprep_other_open_not_asked (2b follow-ups, PREPARE-ASKS-BEFORE-CONSENT): another run of the session open on
+        # HEAD's branch, the handoff's branch not HEAD's -- prepare asks nothing about it: the consent array, the entry
+        # written, that run's record byte for byte as it was (no protection ended, no ask_ended_by); option 2 then
+        # prints its Declined by the user line, no question at any step; on option 1, handoff act asks the moving
+        # question before its move (PH §4.3's *The consent step asks no question about another open run*, §2.2's *The
+        # move asks first*)
+        def other_open_not_asked():
+            def opened(name):
+                r, env, s = hp_world(name, GITHUB)
+                seed(env, "/feedback", branch="main", keys=[])
+                with in_env(env):
+                    fb_path = state.path(env["CLAUDE_CODE_SESSION_ID"], "/feedback")
+                return r, env, s, fb_path, (record(env, "/feedback") or {}).get("started")
+
+            def raw(path):
+                with open(path, "rb") as fh:
+                    return fh.read()
+
+            r, env, s, fb_path, fb = opened("open-2")
+            first = raw(fb_path)
+            got = prep(env, s)
+            e, fb_rec = consent(env) or {}, record(env, "/feedback") or {}
+            ok, why = consent_ok(got, "gated-stopping", [])
+            say("hprep_other_open_not_asked: a /feedback run open on main, the handoff's branch not HEAD's: no question, "
+                "the consent array, the entry written, /feedback's record untouched",
+                (ok and e.get("class") == "gated-stopping" and e.get("answer") is None and raw(fb_path) == first
+                 and fb_rec.get("protects") is True and fb_rec.get("ask_ended_by") is None, why + repr((e, fb_rec))))
+            dec = answer(env, s, 2)
+            say("hprep_other_open_not_asked: option 2 under that open run: the Declined by the user line, no question, "
+                "/feedback's record untouched",
+                (dec.get("_rc") == 0 and {k for k in dec if not k.startswith("_")} == ANSWER_OUT
+                 and dec.get("print") == [declined_line(P1)] and raw(fb_path) == first, repr(dec)))
+            r, env, s, fb_path, fb = opened("open-1")
+            msg = os.path.join(tmp, "hp-open-1-msg")
+            with open(msg, "w", encoding="utf-8") as fh:
+                fh.write("ACME-1 the PRD\n")
+            first = raw(fb_path)
+            prep(env, s)
+            one = answer(env, s, 1)
+            got = cli("--specs", env["SPECS_PATH"], "handoff", "act", "--command", "/create-prd", "--started", s,
+                      "--prefix", "prd", "--folder=" + D, "--path=" + P1, "--message-file=" + msg, env=env)
+            ask = got.get("ask") or {}
+            wait = lines.fill("ask.wait", {"<runs>": "/feedback, started %s" % fb, "<branch>": "main",
+                                           "<the move>": THE_MOVE.replace("<branch>", OWN)})
+            say("hprep_other_open_not_asked: option 1 under that open run: handoff act asks the moving question before "
+                "its move, naming /feedback, its wait line the handoff's switch to the branch; nothing moved",
+                (one.get("_rc") == 0 and one.get("print") == [] and got.get("_rc") == 0 and ask.get("kind") == "moving"
+                 and MOVING is not None and ask.get("choices") == MOVING
+                 and ask.get("runs") == [{"command": "/feedback", "started": fb, "keys": [], "branch": "main"}]
+                 and (ask.get("on") or {}).get("2") == {"print": [wait], "wait": True}
+                 and got.get("moved") is False and raw(fb_path) == first, repr(got)))
+
+        case("hprep_other_open_not_asked", other_open_not_asked)
 
         def dec_misrooted_exempt():
             r, env, s = hp_world("dec-mis", GITHUB, specs_git="misrooted", misrooted_notice=["⚠ notice"],

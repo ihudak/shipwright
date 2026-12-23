@@ -31,7 +31,7 @@ Read whichever of these exist at `arch_root`:
 | Decisions | Markdown under `decisions/`, `adr/`, `adrs/`, `docs/adr/`, `docs/adrs/`, `docs/decisions/` or `docs/architecture/decisions/` |
 | Standards, principles, patterns, reference architectures | Markdown under `standards/`, `principles/`, `patterns/` and `reference-architectures/`, at any depth |
 
-An artifact's **id** is its frontmatter `id:`, else the file stem; a radar entry's id and title are its name. Its **status** is its frontmatter `status:`, else the first word under its `## Status` heading (Nygard, MADR 3) or after a `Status:` line near its top (MADR 2's `* Status: …` bullet), else `unknown`. A folder's `README.md` or `index.md` is not an artifact.
+An artifact's **id** is its frontmatter `id:`, else the file stem; a radar entry's id and title are its name. Its **status** is its frontmatter `status:`, else the first word under its `## Status` heading (Nygard, MADR 3) or after a `Status:` line near its top (MADR 2's `* Status: …` bullet), else `unknown`. A folder's `README.md` or `index.md` is not an artifact, and nor is `applied.yaml`, the ledger `/product-workflows:apply-decisions` keeps at the root (`workflows-core:architecture-chapters` §2): never read it.
 
 `team_root` always has the catalog-and-decisions layout: an `index.yaml` and `decisions/<id>.md` records whose frontmatter carries `id`, `status` (`accepted`, `superseded` or `withdrawn`), `tags`, `prd:` and `source:` — and `promotion:` and, except on `declined`, `promoted_to:` once `/product-workflows:promote-decisions` has marked it — and whose body carries the decision's **Binds**, **Prevents**, **Rule** and **Alternatives**.
 

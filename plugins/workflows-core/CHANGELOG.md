@@ -5,6 +5,84 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.122.0] — 2026-12-23
+
+Corrects 1.119.0's advice on a stale link and what a run does with an input that changes while it works. With `dev-workflows` 4.73.13, `product-workflows` 3.101.1 and `docs-workflows` 1.56.7.
+
+### Fixed
+
+- **The advice could say *proceed* where something the Epic covers had moved.** A criterion of a story covered whole was missed once the Epic named any other of that story's criteria in its text; so were a requirement that implements a covered story, a metric or a requirement that belongs to no story, and a PRD item an Epic covers only through the specification. It now recommends proceeding only where the documents show that what moved belongs to other Epics, and names what they do not settle.
+- **The advice could say *stop* for a neighbour's change.** A story label or a rule between two stories was read as the text of the criterion above it, so a story added after it read as a change of that criterion. A criterion moved to another story now reads as changed.
+- **An `epic.md` is read in the forms people write**: ids in headings and on wrapped lines, `[US#01]`, `[U01]/[U02]`, and none from an HTML comment. A range, a Covers line that ends in *etc.* or the like, and an id in a `[[link]]` are reported as not readable. Anything else a line says beside its ids leaves them readable; what a Covers line says leaves the rest of a story it takes in part undecided, so `[US#1], all but [AC#2]` is no longer read as `[AC#2]` alone.
+- **A change taken in while a run works is the change that was shown.** The run captured the input again after reading it, so a second change that landed in between was recorded as read. It now captures first, at the copy it listed, and reads that copy from then on. `lineage.py recapture` takes `--moved`, the list `moved --out` wrote, and no `--ref`.
+- **An input that carries this branch's own edits is no longer offered for replacement** by the default branch's copy, which would have dropped them; nor is a document the default branch did not hold when the run read it.
+- **A specs folder that is no git repository** no longer stops a run at the lineage check: `Lineage: not checked — no specs repository`.
+- A path git holds decomposed, as a Mac can store an accented name, is found; a document under a byte-order mark keeps its record; a record entry without a blob is reported as not checkable, and stops no `accept` or `stamp`.
+
+### Changed
+
+- **A caller that never asks tells a note from a finding**: a stale link where everything that moved belongs to other Epics is a note.
+
+## [1.121.0] — 2026-12-23
+
+For `/product-workflows:init-architecture` (`product-workflows` 3.101.0; `dev-workflows` 4.73.12, whose pages change).
+
+### Added
+
+- **`architecture-chapters` §10**: standards drafted from documents — both agents' dispatches, the check that no section is passed over, the architect's approval.
+
+### Changed
+
+- **`chapter-planner` and `chapter-reviewer` take documents** in place of decided items: the first drafts one standard per area and returns every section's fate, the second holds the standards to the documents and looks for a rule no standard says.
+- `finish-architecture-branch` (`architecture-promotion` §11.1) takes a third caller, which commits part by part, and a repository with no remote.
+- The stops for a missing architecture repository name the command, `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name it where they list their callers, and the family map draws it.
+
+## [1.120.1] — 2026-12-23
+
+GIT-G1 Part 3 batch 2b's follow-ups (`docs/superpowers/plans/2026-12-22-git-g1-2b-followups.md`; `product-workflows` 3.100.1), the three items the maintainer decided at batch 2b's landing, two of them in this plugin: a handoff's consent step no longer asks about another open run, and a run that declined a handoff it executes phases later, then stopped first, names that decline at its end. It closes `docs/superpowers/to-fix.md`'s PREPARE-ASKS-BEFORE-CONSENT and LATER-DECLINE-STOP (M4-ENDING-EARLY, narrowed in `product-workflows` 3.100.1, is that plugin's), and re-measures RO-SIZE's and LB18's figures, which stay open. **What changes for you.**
+
+- **`handoff prepare` refuses `--later` and `--ended`.** Each is a usage error on `prepare` now, `specs-git: not run (usage: unrecognized arguments: --later)`, exit 2, which the skill has the run correct and make again; `--later` stays on `handoff answer`, whose meaning it carries. `prepare` asks no question about another open run, reads no branch and returns no `branch`: its JSON is `print`, `ask`, `offered`, `remote`, `noted`, `label` and `error`. It still takes `--prefix`, `--folder=` or `--keyless` and `--recorded-branch`, and refuses one built wrong as `handoff act` does, so a call built wrong fails before you are asked; it reads nothing with them.
+- **The consent step asks nothing about another open run; the move asks (PREPARE-ASKS-BEFORE-CONSENT, closed).** Where another run of this session was open on HEAD's branch, a handoff asked `Another run of this session is still open on <branch>: …` before its consent array, so a user who wanted *Just write the files*, which moves nothing, had to answer it first. The array now comes first and alone. Option 2 or 3 prints its *Declined by the user* line, asks nothing and leaves the other run's protection standing; option 1's `handoff act` asks the question before its switch or its cut, of every run of the session open on HEAD's branch when that move comes, whenever it started — before the choice or after it, `/product-workflows:brd-package`'s phases-later execution included. A handoff run by hand asks it before the move alone. The maintainer's decision of 2026-12-22 supersedes the place the batch's design gave the question (`docs/superpowers/specs/2026-11-13-git-g1-part3-design.md` §4.4, *Where the question stands*); the design is history and is not edited.
+- **A decline recorded for later, then a stop, is named at the end (LATER-DECLINE-STOP, closed).** Where a run answered a handoff's consent with its second or third option through `handoff answer --later` (`/product-workflows:brd-package`, at its Phase 7) and stopped before it made that call again, no `Phase handoff:` line was printed for the offer and no decline was recorded. `specs-git.py end` now prints `phase-handoff` §4.1's *Declined by the user* line for it, `Phase handoff: skipped at your request — this run's deliverable (<artifacts>) is written but not on <default>. <next-phase-clause>`, before the `Specs repo:` line, `<artifacts>` the paths that call recorded, labelled where the run's handoffs carry labels, in the record's order beside `[M4]`'s *Stopped before the handoff ran* line; those paths join the `Specs repo:` line's declined append and the record's `declined` list. It prints on the conditions `[M4]`'s line prints on — from a record a start of the script made, never on an end with `--no-preflight` — on the silent no-op end too, and once where an end hands out a replay. A decline answered again without `--later` has printed its own line, so the end prints no second one; an entry the end cannot render is passed over, never an error ahead of the `Specs repo:` line.
+- **The bytes a handoff reads, re-measured** by batch 2b's recipe (its verification record's section 5) on this release: `/create-prd`'s handoff **79,710** bytes and `/specify`'s **79,774** (70,498 and 70,562 with the loader counted once per section); `/specify`'s gates and handoff **124,290**; the gate path alone 54,711 (`/vuln`), 80,436 (`/create-prd` from an idea) and 89,873 (`/specify`). `prepare`'s JSON is 521 bytes for both commands, 28 and 32 fewer without its `branch`; the skill is 39,981 bytes, 9 fewer; `handoff-to-main.md` is 158,463 and the whole `phase-handoff` 464,272. `act`'s JSON measured 956 and 989 bytes, 4 more than batch 2b's measurement only because this one's scratch folder and script path were longer: the call's content did not change.
+
+### Changed
+
+- **`phase-handoff`**: §2's opening says one step of the handoff runs before the choice, §2.1's probe, and that §2.2's rules are not read before it; §2.2's *The move asks first* names the move as the one place a handoff asks about another open run, and tests each run open on HEAD's branch when the move comes; §4.3's *Then, the question before the move* is replaced by *The consent step asks no question about another open run*, §4.3 counts three steps before the array, *Where the script runs the consent step* says `prepare` moves nothing, asks nothing about another open run and reads nothing with the inputs it checks, and *Where the script records the answer* marks the entry `later` and gains *Where the run stops before making that call again*; §4.1's per-offer sentence, its *Three states*, its *Declined by the user* and *Stopped before the handoff ran* rows and *The Declined by the user row names the whole declared set* name the line `end` prints. `reference-parts/phase-handoff/handoff-to-main.md` is regenerated by `scripts/reference-parts.py generate`, never by hand.
+- **`specs-repo-git`**: §3.5's *A pipeline command asks first* and *The open run's protection ends*, and §7's `protects` field, no longer name a handoff's consent step among the questions that end a protection; §6's paragraph, now *A handoff the run consented to that never ran, and a decline no call printed*, states the end's decline line, and §4 step 1's silent no-op bullet and the gate table's environment row cite it for both lines; §7's `handoff_consent` entry gains `later` (false where the answer was made without `--later`; an entry an earlier release wrote holds none, read as false).
+- **The `specs-git` skill**: `handoff prepare` takes no `--later` or `--ended` and returns no `branch`; *The question at the start* names `handoff act` among the calls that return the moving question; *Declined* and `handoff answer` say that the call made again, or the end where the run stops first, prints and records a decline a `--later` call left.
+- **`specs-git.py` and its modules**: `handoff prepare` drops the question, its `resolve_branch` read and `branch`; `handoff answer` writes `later` into the entry on every option; `end` returns `[M4]`'s lines and the decline lines from one helper, `_owed_lines`, in the record's order, with the paths to decline. Their docstrings say the same.
+- **`docs/reference/references.md`**: the `specs-repo-git.md` bullet says a handoff's switch is asked about just before it moves and never at its consent choice.
+
+### Changed — the repository's instruction files (not shipped in any plugin)
+
+- **`scripts/selftests/specs_git_selftest.py`** checks the consent step's silence (`hprep_other_open_not_asked`, `hprep_usage_later_ended`) and the end's decline line (`end_later_declined_line`, `end_later_reanswered_no_line`, `end_later_declined_labelled`, `end_later_declined_silent`, `end_later_declined_unrenderable`, `end_later_declined_old_record`, `r_later_declined_once`, and `hdec_later`'s `later` field), and retires `prepare`'s question checks: 3,041 checks on this release, from 3,019 at batch 2b's landing — 3,029 before this batch merged `workflows-core` 1.118.0, whose `tail_resume` checks bring four more, 1.118.1, whose `status`, `tail` and `tail_resume` checks bring six, and 1.119.0, whose `hact` checks bring two; **`scripts/selftests/specs-git-mutants.json`** retires `hprep_hprep_other_open` and `hprep_hprep_recorded_branch` and adds seven, 436 mutants on this release (from 422) — 427 before 1.118.0's `tail_resume_create_only`, 1.118.1's seven and 1.119.0's `hact_push_fetch_dropped`.
+- **`docs/maintainers/rationale.md`**'s *The handoff's question* records the maintainer's decision and the end's decline line; **`docs/superpowers/to-fix.md`** closes the two entries above, files OWED-LINES-UNGUARDED (below) and re-measures RO-SIZE and LB18.
+
+### Known limits
+
+- **RO-SIZE and LB18**: open, with the figures above. A citation the skill does not serve still reads `require-on-main.md` (251,102 bytes), `branch-check.md` (77,982) or `handoff-to-main.md` (158,463), and ten sentences load the whole `phase-handoff`; `/product-workflows:brd-package`'s Phase 7 now reads `handoff-to-main.md` for its §2.1 citation, its §2.2 one gone with `--later`.
+- **OWED-LINES-UNGUARDED**: `end`'s *Stopped before the handoff ran* line is rendered unguarded, as in 1.116.0, so a record the script did not write, or an answer whose four or more declared paths mix absolute and relative, can stop `end` before its `Specs repo:` line; filed by the follow-ups' final review.
+- **CREATE-BEFORE-FETCH**, **RERUN-CONTINUATION** and **TU-LINK** are as in 1.116.0.
+
+Released with `product-workflows` 3.100.1, whose `/brd-package` makes its `prepare` call without `--later` and names the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [1.120.0] — 2026-12-22
+
+For `/product-workflows:apply-decisions` (`product-workflows` 3.100.0; `dev-workflows` 4.73.11, whose pages change).
+
+### Added
+
+- **`architecture-chapters`**, the authority for carrying accepted decisions into an architecture repository's chapters: what counts as a decision to apply, the ledger `applied.yaml` and its four outcomes, the guards, both agents' dispatches, the choices a conflict or an architecture review takes, and the approval of every edit before it is written.
+- **`chapter-planner`** (Opus chain, read-only): proposes, for each accepted decision, the exact edits the repository's chapters need, or says why none, and returns a conflict with a standard, an ADR or the radar for the architect to settle.
+- **`chapter-reviewer`** (Opus chain, read-only): holds the edits to their decisions — faithful, sourced, consistent across chapters, and approved.
+
+### Changed
+
+- **`architecture-promotion` offers an ADR a review asked to have superseded**, whatever the friction against it (§5 *Asked for by a review*; `promotion-scout`'s `requested_superseding`). `finish-architecture-branch` (§11.1) takes a second caller's slug, paths, subject and body; `/product-workflows:promote-decisions` runs it as before.
+- `architecture-grounder` does not read `applied.yaml`.
+- `branch-naming`, `cost-emission`, `escalation-rules`, `feedback-emission`, `specs-repo-git` and `model-routing/classification` name the command where they list their callers, and the family map draws it.
+
 ## [1.119.0] — 2026-12-22
 
 From the feedback of a live specs repository: with `dev-workflows` 4.73.10 and `product-workflows` 3.99.19, whose commands run the new `inputs-check`.
@@ -1006,7 +1084,6 @@ Fix batch B51. **What changes for you.** A handoff stages, accounts for, commits
 
 - **`scripts/specs_git_lines.py`'s `fill()`** writes every value of a path placeholder — `<path>`, `<path list>`, `<file>` — as `shown_path` writes it, each character that keeps it from being a printable value as its JSON escape, so a path holding a line feed or a U+202E neither breaks nor spoofs any notice or outcome line; G1's *Found* line printed `<path list>` raw, and so did every other line naming a held, swept, kept or conflicting path. G1's *Fix* line writes such a path with the new `shell_path`, in the `$'…'` quoting bash and zsh read, so the command still names the user's own file; a printable path is shell-quoted as before. `references/specs-repo-git.md` §5 states both.
 - Selftest case `l_unprintable_paths` (the `lines` group), written first and seen to fail: G1's plain and merged landing forms with a line feed, a U+202E and a byte that is not UTF-8 in their paths, each *Fix* part run through bash and zsh against a git that logs its arguments, and five other path-naming lines.
-
 
 ## [1.101.2] — 2026-11-27
 

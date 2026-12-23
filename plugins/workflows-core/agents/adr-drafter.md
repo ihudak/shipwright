@@ -13,7 +13,7 @@ Write the body of one proposed organisation ADR from the team decisions it promo
 - `records` — absolute paths of the team records. A promotion has the records it promotes (one, or a cluster); a superseding proposal has the conflicting records, and any records a merged pick added.
 - `sources` — absolute paths of each record's source ARD, read for context only.
 - `supersedes` — `{ id, title, path, rule }` of the accepted ADR a superseding draft would replace, or `none`.
-- `evidence` — `file:line` entries of the departures from that ADR, or `none`.
+- `evidence` — `file:line` entries of the departures from that ADR, and, where an architecture review asked for this ADR, that review as `<source>: <text>`; or `none`.
 - `specs_name` — the specs repository's name, for the Origin line.
 - `signals` — one line per record: how many designs apply it, how many other folders cite it, and how often it was departed from elsewhere.
 

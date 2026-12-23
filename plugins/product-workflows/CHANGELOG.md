@@ -5,6 +5,64 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [3.101.1] — 2026-12-23
+
+With `workflows-core` 1.122.0.
+
+### Fixed
+
+- **`/specify`**, where the next Epic of its loop cannot start on the previous Epic's branch, says to switch to the default branch and start that Epic afresh, rather than to merge into a branch under review.
+- The pages of `/create-ard`, `/specify` and `/update-spec` say what the check for changed inputs does not see: a document that did not exist when the run began.
+
+## [3.101.0] — 2026-12-23
+
+With `workflows-core` 1.121.0.
+
+### Added
+
+- **`/init-architecture`** sets up an architecture repository for a project that has none, in one run and one pull request. A foundation: guides, a catalog, a glossary, templates, ADR-0001 and the tests that hold them to one another. A radar, from the npm, Composer, Python and container files of the project's code. And standards, drafted only from the documents the architect names, each rule citing its section, each `active`, `draft` or left out as the architect decides. Every section of every document is accounted for. Patterns and principles are suggested, never written.
+- `scripts/architecture-init.py`, with its self-test, reads the repository's state and the package files, and writes the foundation and the radar. The foundation's files are in `scaffold/architecture/`.
+
+### Changed
+
+- `/apply-decisions` and `/promote-decisions` name `/init-architecture` where they find no architecture repository.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
+## [3.100.1] — 2026-12-23
+
+GIT-G1 Part 3 batch 2b's follow-ups, their share in this plugin (`docs/superpowers/plans/2026-12-22-git-g1-2b-followups.md`; `workflows-core` 1.120.1): `/brd-package`'s consent at Phase 7 no longer asks about another open run, and a run that stops after declining there names the decline at its end. It narrows `docs/superpowers/to-fix.md`'s M4-ENDING-EARLY to the eight other commands TAIL-G1's batch 2 owns (PREPARE-ASKS-BEFORE-CONSENT and LATER-DECLINE-STOP, closed in `workflows-core` 1.120.1, are that plugin's). **What changes for you.**
+
+- **`/brd-package`'s Phase 7 consent asks the consent question alone.** Its `handoff prepare` call takes no `--later`, which `workflows-core` 1.120.1 refuses on `prepare`. Where another run of this session is open on HEAD's branch, the question about it comes at Phase 9, from `handoff act`, before the move and only on the first option; Phase 9's opening says it is a question no consent step asks.
+- **A decline at Phase 7, then a stop in Phase 8, is named.** Where you chose *Just write the files* or *Cancel* at the delivery note and the run stopped before its handoff phase, the run's end prints `Phase handoff: skipped at your request — …`, naming the files the decline recorded, before the `Specs repo:` line, which says they stay uncommitted as you asked. Phase 7 step 1 and the command's page say so.
+- **`/brd-package`'s *Ending early* names the lines that end a stopped run (M4-ENDING-EARLY, narrowed).** The stop message, then the cost line, then the `Specs repo:` line end the run — with one line between those two where the run stops after Phase 7 recorded the handoff answer and before Phase 9 acts on it or records it again: the one `Phase handoff:` line the end prints for it, `Phase handoff: NOT handed off — the run stopped before its handoff ran; …` after the first option, `Phase handoff: skipped at your request — …` after the second or third. The sentence it replaces, unchanged from 3.99.14 to 3.100.0, named one line fewer. The same sentence in eight other commands — `dev-workflows`' `/conformance` and `/ready`, and this plugin's `/brd-intake`, `/brd-interview`, `/brd-reconcile`, `/brd-split`, `/prd-ground` and `/prd-proposal` — is left to TAIL-G1's batch 2, by the maintainer's decision of 2026-12-22.
+
+### Changed
+
+- **`commands/brd-package.md`**: Phase 7 step 1 (its `prepare` call; the decline's line where the run stops first), Phase 9's opening and *Ending early*. **`docs/commands/brd-package.md`**: the stopped-run paragraph names the decline's line beside the *NOT handed off* one.
+
+### Known limits
+
+- **M4-ENDING-EARLY, the eight**: the commands named above still name the lines of a stopped run one short where `workflows-core`'s `[M4]` line prints, which only a stop between a recorded answer 1 and its `act` reaches.
+- **RO-SIZE**: `/brd-package`'s Phase 7 no longer cites `phase-handoff` §2.2, but its citation of §2.1's gate conditions still makes the loader read `handoff-to-main.md` there; the other commands 3.99.14 named are as they were. `workflows-core`'s RO-SIZE entry owns it.
+
+Released with `workflows-core` 1.120.1, which refuses `--later` on `handoff prepare` and prints the end's decline line; see `.claude/rules/plugin-updates-coupling.md`.
+
+## [3.100.0] — 2026-12-22
+
+With `workflows-core` 1.120.0.
+
+### Added
+
+- **`/apply-decisions`** carries accepted decisions into the chapters of an architecture repository: its standards, patterns, principles, reference architectures, radar and glossary, and its templates, tests and contribution rules where a decision bears on them. It finds what they do not say yet — accepted ADRs, live team decisions, ARD statements, and the architecture reviews ARDs have left open — proposes the exact edits, writes the ones the architect approves, runs the repository's tests, has the result reviewed against the decisions, and opens one pull request. `--list` shows what is waiting and writes nothing.
+- **`applied.yaml`**, in the architecture repository, remembers each outcome — applied, not needed, refused, or waiting for an ADR — so a decision is asked about once. ARD text is tracked statement by statement: one that only moved or was re-wrapped does not come back.
+- `scripts/architecture-apply.py`, with its self-test, finds what is waiting and is the only writer of that file.
+
+### Changed
+
+- **`/create-ard` closes the architecture reviews the organisation has settled.** On a refine it ticks an entry whose departure was allowed, puts a refused one back to the architect, and leaves one that waits for an ADR as it stands. Until now no command closed such an entry.
+- **`/promote-decisions` offers to supersede an ADR a review asked to**, where it waited for departures from two folders. Its closing step, and `/harvest-decisions`' where `ARCHITECTURE_REPO_PATH` is set, name `/apply-decisions`.
+- The workflow diagrams, the roles page and the reference pages show the command.
+
 ## [3.99.19] — 2026-12-22
 
 With `workflows-core` 1.119.0.
@@ -2390,7 +2448,6 @@ Needs `workflows-core` 1.36.6, whose `key-summary` the three missing-key stops b
 
 ### Changed
 - **The model-routing reference names Claude Haiku 5.5 as the newest Haiku** — `claude-haiku-5-5`, so `haiku5.5` is the version-specific Haiku form a family-only harness accepts (`workflows-core` 1.34.0).
-
 
 ## [3.28.0] — 2026-10-07
 

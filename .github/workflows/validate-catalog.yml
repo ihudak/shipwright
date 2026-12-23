@@ -210,6 +210,23 @@ jobs:
         # --mark that moves a byte makes the next harvest rewrite every marked record.
         run: python3 plugins/product-workflows/scripts/promotion-signals.py --selftest
 
+      - name: Self-test the applied-decisions script
+        # /product-workflows:apply-decisions finds with it what the architecture repository's chapters do not
+        # carry, and records what each decision changed. Its failure modes are silent: a missed item leaves a
+        # chapter wrong with nobody told, and a ledger misread proposes every settled decision again.
+        run: python3 plugins/product-workflows/scripts/architecture-apply.py --selftest
+
+      - name: Self-test the architecture set-up script
+        # /product-workflows:init-architecture writes an architecture repository's foundation with it. A wrong file, or
+        # one written over the user's own, would land in a repository every later design is checked against.
+        run: python3 plugins/product-workflows/scripts/architecture-init.py --selftest
+
+      - name: Check the tests an architecture repository is set up with
+        # They need pytest and PyYAML, which no script a plugin ships does, so they are run here and not by the step above.
+        run: |
+          python3 -m pip install --quiet pytest==9.2.0 pyyaml==6.0.5
+          python3 scripts/selftests/architecture_scaffold_selftest.py
+
       - name: Self-test the proposal record
         # /product-workflows:prd-proposal and /brd-proposal record, stamp and compare with it which
         # version of each input a proposal priced. Its failure modes are silent: a missed input reads a

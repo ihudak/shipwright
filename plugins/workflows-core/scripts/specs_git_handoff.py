@@ -3,16 +3,17 @@ the specs checkout.
 
 It holds others_open, the open-run test a call makes before it moves the checkout, and the question that test returns
 (workflows-core:specs-repo-git §3.5's *A re-run asks before it moves*, phase-handoff §3.3's *Row C's repair*, §6.2's
-*Switch*, §4.3's *Then, the question before the move* and §2.2's *The move asks first*); require_on_main, phase-handoff §3's gate, which reads the checkout and writes nothing, save its --repair
+*Switch* and §2.2's *The move asks first*); require_on_main, phase-handoff §3's gate, which reads the checkout and writes nothing, save its --repair
 call, row C's repair, which moves the checkout and records the path in the run's record (_repair); branch_check,
 phase-handoff §6's check, which writes nothing, and branch_switch, its --switch call, §6.2's switch; ignored, the one
 read of a copy an ignore rule hides (§4.4's *An ignored copy before a switch, a merge or a pull*); and locate,
 workflows-core:addressing §3's *A not-found stop looks on the refs first*, which writes nothing but its fetch of the
 default branch; resolve_branch, phase-handoff §2.2's branch read without a move, which branch-check's reuse and the
-handoff's consent step share; handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
-which move nothing -- the answer, on a decline, §4.1's Declined by the user line and the paths recorded for the run's
+handoff's act call share; handoff_prepare and handoff_answer, §4.3's consent step and its recorded answer,
+which move nothing and ask nothing about another open run -- the answer, on a decline, §4.1's Declined by the user line and the paths recorded for the run's
 terminal commit, which an answer recorded again, or the choice asked again, takes off (§4.1's *A consent choice asked
-again*); and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
+again*), save under --later, which marks the entry later and leaves both to the call made again without it, or, where
+the run stops first, to specs-git.py end; and handoff_act, §2's handoff-to-main on that answer -- §2.1's gate, §2.2's branch and the move
 onto it, asking first where another run of the session is open on HEAD's branch (§2.2's *The move asks first*), and
 the branch recorded in the run's record; then §2.3's stage (an ignored declared path staged with add -f [M7]), §2.4's
 commit and §2.5's push, or §2.3's *Nothing staged*, and §4.1's line of the row it ends on, naming handoff pr in its
@@ -42,8 +43,8 @@ VERSION = 1
 def others_open(host, specs, session, own_started, ended, move):
     """specs-repo-git §3.5's *A re-run asks before it moves*, made before one move of the checkout -- a re-run's, row
     C's repair (phase-handoff §3.3's *Row C's repair*), branch-check's switch (§6.2's *Switch*), or the handoff's switch
-    or cut -- at its consent step, before its array (§4.3's *Then, the question before the move*), and in its act call,
-    before the move itself (§2.2's *The move asks first*): the open-run
+    or cut -- in its act call, before the move itself (§2.2's *The move asks first*), its consent step asking nothing
+    (§4.3's *The consent step asks no question about another open run*): the open-run
     test (host.open_runs_of) on HEAD's branch in the repository whose top level is <specs>, over every record of the
     session <session> but the run's own -- the one state.find names by <own_started> for move["command"], none where
     <own_started> is None, a run with no record -- whichever run started first. Where every run it finds is named by a
@@ -2117,8 +2118,8 @@ def locate(host, root, command, key, kind=None, fetch=True, started=None, misroo
     return out
 
 
-# --- phase-handoff §2.2's branch, read without a move, and §4.3's consent step: resolve_branch, handoff_prepare and
-# handoff_answer ------------------------------------------------------------------------------------------------------
+# --- phase-handoff §2.2's branch, read without a move, and §4.3's consent step: resolve_branch (read by handoff act and
+# branch-check, never by the consent step), handoff_prepare and handoff_answer -----------------------------------------
 
 HANDOFF_CLASSES = ("gated-stopping", "gated-fallback", "advisory", "unread")  # §4.3's four arrays, by --class
 KEYLESS = ("harvest", "promote")  # §2.2's keyless form: kb/harvest-<YYYY-MM-DD> and kb/promote-<YYYY-MM-DD>
@@ -2229,27 +2230,10 @@ def resolve_branch(host, root, prefix, folder=None, keyless=None, keys=(), recor
 
 
 def _hp_out(**kw):
-    """handoff prepare's JSON: print, ask, offered, remote, noted, label, branch and error."""
-    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "label": None, "branch": None,
-           "error": None}
+    """handoff prepare's JSON: print, ask, offered, remote, noted, label and error."""
+    out = {"print": [], "ask": None, "offered": True, "remote": None, "noted": None, "label": None, "error": None}
     out.update(kw)
     return out
-
-
-def _hp_call(host, root, command, started, cls, prefix, folder, keyless, label, stamps, recorded=None):
-    """The handoff prepare call the moving question's first option runs: the asking call's --specs, --command,
-    --started, --class, --prefix, --folder= or --keyless, --label= and --recorded-branch, and the --ended stamps
-    <stamps>, every value quoted, as the skill runs it. Its --misrooted-stdin, --later and --not-offered never reach a
-    call that asks."""
-    parts = ["--specs", root, "handoff", "prepare", "--command", command]
-    parts += ["--started", started] if started else []
-    parts += ["--class", cls, "--prefix", prefix]
-    parts += ["--folder=" + folder] if folder is not None else ["--keyless", keyless]
-    parts += ["--label=" + label] if label is not None else []
-    parts += ["--recorded-branch", recorded] if recorded else []
-    for s in stamps:
-        parts += ["--ended", s]
-    return " ".join(["python3", shlex.quote(host.script)] + [shlex.quote(p) for p in parts])
 
 
 def _hp_probe(host, root, rec, default, flagged):
@@ -2310,26 +2294,24 @@ def _hp_ask(lines, cls, line):
             "on": {"1": {"act": True}, "2": {"declined": True}, "3": {"declined": True}}}
 
 
-def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyless=None, label=None, later=False,
-                    not_offered=None, misrooted_notice=None, ended=(), recorded=None):
+def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyless=None, label=None, not_offered=None,
+                    misrooted_notice=None, recorded=None):
     """phase-handoff §4.3's consent step for a handoff of the run of this session and <command> whose record <started>
-    names, on the specs tree at <root> (SPECS_PATH as set, "" meaning unset): the four steps above the array, in order,
-    then the array of class <cls>. Where <not_offered> is given -- a reason the producer's text names to make no offer
-    -- only §4.1's Not offered line, its prefix naming <label> where it is set (lines.labelled), nothing probed,
+    names, on the specs tree at <root> (SPECS_PATH as set, "" meaning unset): the three steps above the array, in
+    order, then the array of class <cls>. Where <not_offered> is given -- a reason the producer's text names to make no
+    offer -- only §4.1's Not offered line, its prefix naming <label> where it is set (lines.labelled), nothing probed,
     resolved or recorded, offered false. Otherwise the run's flags
     first, on any tree -- the record's specs_git blocked, or misrooted from the record, <misrooted_notice> or the
     environment comparison (_misrooted) -- the flag line (hand.flags) and nothing of the probe past its get-url read,
     none on a tree that is no repository (remote none there); else, on a tree that is no repository, nothing probed
-    and no line (remote none); else §2.1's probe (_hp_probe) and the no-remote line (_hp_line), then §2.2's branch
-    (resolve_branch, the record's keys and <recorded>, the branch an earlier session of the run settled, tested first;
-    read without a move; where a read fails, none), and, where it is not HEAD's branch, the call is not <later>, and
-    §2.1's gate would not fail for want of a writable .git, others_open (kind moving, <the move> hand.switch.move),
-    returned before the consent array, nothing recorded -- its first option this call again with cumulative --ended
-    stamps, whose answer ends each named run's protection. Then the handoff's entry in the record's handoff_consent
-    under <label> ("" where none) -- {class, remote, noted, answer: null, acted: false, at}, written afresh -- and the
-    consent question (_hp_ask). Returns _hp_out's fields; error where the record could not be saved, the question
-    returned all the same. It moves nothing; its writes are the repeated fetch's remote-tracking ref, the protection a
-    moving answer ends, and the record."""
+    and no line (remote none); else §2.1's probe (_hp_probe) and the no-remote line (_hp_line). Then the handoff's
+    entry in the record's handoff_consent under <label> ("" where none) -- {class, remote, noted, answer: null, acted:
+    false, at}, written afresh -- and the consent question (_hp_ask). It asks no question about another open run of
+    the session and reads none of §2.2's rules: handoff act asks before its move (§4.3's *The consent step asks no
+    question about another open run*). <prefix>, <folder>, <keyless> and <recorded> -- the handoff's --prefix,
+    --folder= or --keyless and --recorded-branch, which handoff_cli refuses built wrong, as on act -- are taken and not
+    read. Returns _hp_out's fields; error where the record could not be saved, the question returned all the same. It
+    moves nothing; its writes are the repeated fetch's remote-tracking ref and the record."""
     lines, state = host.lines, host.state
     if not_offered is not None:  # its line names a labelled handoff in its prefix, as every handoff line does (§4.1)
         return _hp_out(print=[lines.labelled(lines.fill("hand.not-offered", {"<reason>": not_offered}), label)],
@@ -2343,36 +2325,20 @@ def handoff_prepare(host, root, command, started, cls, prefix, folder=None, keyl
     misrooted = None if blocked else _misrooted(host, root, rec, misrooted_notice)
     flagged = blocked or misrooted is not None
     if not repo and not flagged:  # PH §4.3: no repository to probe, and no flag to name
-        return _finish_prepare(host, session, command, started, cls, label, "none", None, None, None)
+        return _finish_prepare(host, session, command, started, cls, label, "none", None, None)
     if flagged:  # PH §4.3's *Before anything else*: the flag line, whatever the tree
         remote = _hp_probe(host, root, rec, None, True)[0] if repo else "none"
         which = 0 if blocked else 1
         flag = lines.fill("hand.flags", {lines.placeholder("hand.flags", "<blocked"): which,
                                          lines.placeholder("hand.flags", "<a detached"): which})
-        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag, None)
-    d = ({k: rec.get(k) for k in ("default", "default_ref")} if rec.get("default")
-         else host.resolve_default(root, False))
-    remote, noted = _hp_probe(host, root, rec, d["default"], False)
-    line = _hp_line(host, root, remote, noted, d["default"])
-    keys = [k for k in rec.get("keys") or [] if k]
-    try:
-        branch = resolve_branch(host, root, prefix, folder, keyless, keys, recorded=recorded, remote=remote,
-                                default_ref=d["default_ref"])["name"]
-    except host.not_run:
-        branch = None  # no branch read: no question here
-    head = host.head_branch(root)
-    if branch is not None and head is not None and branch != head and not later and g["state"] == "pass":
-        move = {"command": command, "the move": lines.fill("hand.switch.move", {"<branch>": branch}),
-                "call": lambda stamps: _hp_call(host, root, command, started, cls, prefix, folder, keyless, label,
-                                                stamps, recorded),
-                "timeout_ms": GATE_TIMEOUT_MS}
-        ask = others_open(host, g["top"], session, started, list(ended), move)[0]
-        if ask is not None:
-            return _hp_out(ask=ask, remote=remote, noted=noted, label=label, branch=branch)
-    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line, branch)
+        return _finish_prepare(host, session, command, started, cls, label, remote, None, flag)
+    default = rec.get("default") or host.resolve_default(root, False)["default"]
+    remote, noted = _hp_probe(host, root, rec, default, False)
+    line = _hp_line(host, root, remote, noted, default)
+    return _finish_prepare(host, session, command, started, cls, label, remote, noted, line)
 
 
-def _finish_prepare(host, session, command, started, cls, label, remote, noted, line, branch):
+def _finish_prepare(host, session, command, started, cls, label, remote, noted, line):
     """The end of handoff_prepare: the handoff's handoff_consent entry under <label> written afresh in the record
     <started> names -- the choice asked again, so the decline an earlier answer for the label recorded is taken off
     first (_hd_undecline) -- then the consent question (_hp_ask) with <line> above it. A record the disk will not take
@@ -2390,8 +2356,7 @@ def _finish_prepare(host, session, command, started, cls, label, remote, noted, 
             state.save(session, command, rec, at=path)
         except OSError as e:
             error = "the run's record could not be saved: %s" % (e.strerror or type(e).__name__)
-    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, label=label, branch=branch,
-                   error=error)
+    return _hp_out(ask=_hp_ask(host.lines, cls, line), remote=remote, noted=noted, label=label, error=error)
 
 
 def _hd_undecline(rec, key):
@@ -2424,13 +2389,15 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     """phase-handoff §4.3's answer to a handoff's consent choice (*Where the script records the answer*), for the run of
     this session and <command> whose record <started> names: <option> (1, 2 or 3), the stamp of this call and the
     handoff's declared paths <declared> written into that record's handoff_consent entry under <label> ("" where none)
-    as answer, at and paths, an answer given again for the label replacing the earlier one -- whose decline, where it
-    recorded one, is taken off first (_hd_undecline, §4.1's *A consent choice asked again*). On option 2 or 3, save
-    with <later> (a handoff whose execution comes phases after its consent, which makes the call again there), §4.1's
-    Declined by the user line -- <artifacts> the declared paths (lines.artifacts), <default> the record's default, or
-    main where the run's start resolved none, <next-phase-clause> the hand.next. value of the class the prepare call
-    recorded, the prefix naming <label> where it is set (lines.labelled) -- and the declared paths added to the
-    record's declined list as specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
+    as answer, at, paths and later (whether the call was given <later>, true or false on every option), an answer
+    given again for the label replacing the earlier one -- whose decline, where it recorded one, is taken off first
+    (_hd_undecline, §4.1's *A consent choice asked again*). On option 2 or 3, save with <later> (a handoff whose
+    execution comes phases after its consent, which makes the call again there; where the run stops before that call,
+    end prints the line and records the paths, specs-git.py _owed_lines), §4.1's Declined by the user line --
+    <artifacts> the declared paths (lines.artifacts), <default> the record's default, or main where the run's start
+    resolved none, <next-phase-clause> the hand.next. value of the class the prepare call recorded, the prefix naming
+    <label> where it is set (lines.labelled) -- and the declared paths added to the record's declined list as
+    specs-git.py's declined adds them (state.add_declined), the entry's declined naming them.
     With <not_run> (option 1 only, the CLI holds it so) -- a reason the run's text names to close an answer 1 it will
     not act on (§4.3's *Where the script records the answer*) -- §4.1's Gate failed line, <reason> <not_run>, labelled
     as above, and the entry marked acted and closed, so end prints no Stopped before the handoff ran line for it [M4];
@@ -2464,7 +2431,8 @@ def handoff_answer(host, root, command, started, label, option, declared=(), lat
     added = state.add_declined(rec, paths) if declining else []
     undeclined = [p for p in off if p not in added]
     consent = dict(rec.get("handoff_consent") or {})
-    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added)
+    entry.update(answer=int(option), at=time.strftime(state.STAMP, time.gmtime()), paths=paths, declined=added,
+                 later=bool(later))
     if not_run is not None:
         entry.update(acted=True)  # closed: no handoff act will act on it, and end prints no [M4] line for it
         entry.update(closed=True)
@@ -2548,7 +2516,7 @@ def _ha_acted(ctx):
     """The handoff's handoff_consent entry under its label marked acted, its at the stamp of this call: the mark every
     outcome of handoff act's own follows, so the run's end prints its Stopped before the handoff ran line only for an
     answer 1 -- an answer the run did not close with --not-run -- that no act call acted on [M4] (specs-git.py
-    _not_acted)."""
+    _owed_lines)."""
     def mark(rec):
         consent = dict(rec.get("handoff_consent") or {})
         entry = dict(consent.get(ctx.label or "") or {})
