@@ -120,8 +120,8 @@ CATEGORIES = ("missing-capability", "wrong-output", "ambiguous-prompt", "missing
               "manual-workaround", "false-positive", "docs-ux", "environment-defect", "unfollowed-rule", "other")
 IMPACTS = ("blocker", "friction", "polish")
 # feedback-emission §2 tier 2's documentation branch: the runs it names.
-DOCS_COMMANDS = ("/docs-init", "/docs-audit", "/docs-write", "/docs-verify", "/docs-capture", "/docs-brand",
-                 "/document")
+DOCS_COMMANDS = ("/docs-init", "/docs-audit", "/docs-write", "/docs-verify", "/docs-capture", "/docs-drift",
+                 "/docs-brand", "/document")
 SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")  # kebab-case: an entry's short slug (§1.1) and its category
 SEGMENT_RE = re.compile(r"[A-Za-z0-9._-]+")  # docs_repo_slug and repo_slug: one path segment
 ENTRY_HEAD_RE = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} — ")  # feedback-emission §1's entry header

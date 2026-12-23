@@ -14,11 +14,11 @@ The backlog sits at **the git top level of your docs repository**, in `.dev-work
 
 ## If your repository formats YAML
 
-Three commands — `/docs-capture`, `/docs-write` and `/docs-verify` — read this file line by line, one whole item to a line. A formatter such as Prettier, run by a commit hook or by hand, spreads a long item over several lines, and those commands then stop on the file.
+Four commands — `/docs-capture`, `/docs-write`, `/docs-verify` and [`/docs-drift`](../commands/docs-drift.md) — read this file line by line, one whole item to a line. A formatter such as Prettier, run by a commit hook or by hand, spreads a long item over several lines, and those commands then stop on the file.
 
 **The audit writes the backlog so that Prettier leaves it alone.** Each block, and the threshold, stands directly under a comment line, `# prettier-ignore`. Keep each comment where it is, with nothing between it and the key below it, and Prettier changes nothing in that block but, at most, its line endings, whatever its settings.
 
-**A backlog without those comments** — one an older release wrote, or one that lost them in an edit — gets them from the first of the three commands that changes a unit in it. Beside the change to the unit, that command's commit then shows a new `# prettier-ignore` line above each block, and above the threshold, where one was missing. That happens once.
+**A backlog without those comments** — one an older release wrote, or one that lost them in an edit — gets them from the first run of `/docs-capture`, `/docs-write` or `/docs-verify` that changes a unit in it. Beside the change to the unit, that command's commit then shows a new `# prettier-ignore` line above each block, and above the threshold, where one was missing. That happens once.
 
 **A commit that takes such a backlog through Prettier before that reformats it.** The commands' stop then says that a formatter has probably rewritten the file. Run `/docs-audit --refresh` once and commit what it writes: it reads the reformatted file, keeps everything you own in it, and writes it back in shape with the comments. Mending the one line the stop names is not enough: a formatter leaves many such lines, and does it again at the next commit. Where the refresh cannot read the file either, a line was left unfinished by hand: mend the line the refresh names, then refresh.
 

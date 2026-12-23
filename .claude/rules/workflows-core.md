@@ -61,7 +61,7 @@ The `workflows-core` command's line of the family workflow map, the logging comm
                       └── chapter-planner, chapter-reviewer (workflows-core) (used by /apply-decisions, /init-architecture)
                       └── question-planner (workflows-core)     (used by /brd-intake in mode intake, and /brd-interview in modes merge, plan and strategic)
                       └── answer-applier (workflows-core)       (used by /brd-interview)
-                      └── impl-maintenance (workflows-core)     (used by 35 of the 44 commands — `grep -l 'workflows-core:impl-maintenance' plugins/*/commands/*.md | wc -l` against `find plugins/dev-workflows/commands plugins/product-workflows/commands plugins/docs-workflows/commands plugins/workflows-core/commands plugins/security-workflows/commands -maxdepth 1 -name '*.md' | wc -l` — all but /docs-profile, /docs-serve, /harvest-decisions, /statusline, /feedback, /prompt, /prompt-brainstorm, /prompt-grill-me and /diagnose-session — replaced by defect-reporter under --skip-feedback)
+                      └── impl-maintenance (workflows-core)     (used by 36 of the 45 commands — `grep -l 'workflows-core:impl-maintenance' plugins/*/commands/*.md | wc -l` against `find plugins/dev-workflows/commands plugins/product-workflows/commands plugins/docs-workflows/commands plugins/workflows-core/commands plugins/security-workflows/commands -maxdepth 1 -name '*.md' | wc -l` — all but /docs-profile, /docs-serve, /harvest-decisions, /statusline, /feedback, /prompt, /prompt-brainstorm, /prompt-grill-me and /diagnose-session — replaced by defect-reporter under --skip-feedback)
                       └── defect-reporter (workflows-core)      (used under --skip-feedback by the same commands as impl-maintenance)
 ```
 

@@ -16,7 +16,7 @@ Split out to keep this file under 20,000 characters: `/docs-serve`'s map line an
 
 `/document`, `/docs-profile` and `/release-notes` all assume documentation already exists and work against a delta. The cold-start trio is `/docs-init` (scaffold a docs repository for a project that has none), `/docs-brand` (logo and colours out of the product's own code, contrast-checked) and `/docs-serve` (run the site's dev server). `/docs-audit` enumerates the documentation surfaces a product's own code and the specs tree imply, crosses each with the page types it earns, and writes a prioritised backlog and a coverage grid — it writes no documentation content.
 
-The subagents are the fifteen files `ls plugins/docs-workflows/agents` lists. The reference files are twenty-four markdown pages (`find plugins/docs-workflows/references -name '*.md' | wc -l`) plus `default-owners.txt` and `docs-profile.default.yml`, both read as data.
+The subagents are the sixteen files `ls plugins/docs-workflows/agents` lists. The reference files are twenty-four markdown pages (`find plugins/docs-workflows/references -name '*.md' | wc -l`) plus `default-owners.txt` and `docs-profile.default.yml`, both read as data.
 
 `docs-workflows` declares `workflows-core` and `prose-style` as dependencies, both by bare name, as `workflows-core:dependencies` requires — `/release-notes` hands `prose-style-checker` the `repo_root` input 0.4.0 added and checks the checker's echo of it, so an older `prose-style` gives a stated `DEGRADED` style check rather than a silent one.
 
@@ -24,7 +24,7 @@ The subagents are the fifteen files `ls plugins/docs-workflows/agents` lists. Th
 
 ## Docs tree
 
-`docs-workflows` carries 27 pages (`find plugins/docs-workflows/docs -name '*.md' | wc -l`) — `README.md`, `getting-started.md`, `workflow.md`, `roles-and-phases.md` and `docs-workflow.md` (the route page: the whole procedure from an empty repository to a populated portal, manual steps written out), 10 command pages (`ls plugins/docs-workflows/docs/commands | wc -l`) and 12 reference pages (`ls plugins/docs-workflows/docs/reference | wc -l`). Every command page but `docs-serve.md` draws its command's phase flow; `/docs-serve`, a dev-server and site-build utility with no phase flow, has a prose-only page.
+`docs-workflows` carries 28 pages (`find plugins/docs-workflows/docs -name '*.md' | wc -l`) — `README.md`, `getting-started.md`, `workflow.md`, `roles-and-phases.md` and `docs-workflow.md` (the route page: the whole procedure from an empty repository to a populated portal, manual steps written out), 11 command pages (`ls plugins/docs-workflows/docs/commands | wc -l`) and 12 reference pages (`ls plugins/docs-workflows/docs/reference | wc -l`). Every command page but `docs-serve.md` draws its command's phase flow; `/docs-serve`, a dev-server and site-build utility with no phase flow, has a prose-only page.
 
 ## Invariants
 
