@@ -11,9 +11,11 @@ The module. Nothing runs at import; a script loads it by path (importlib.util.sp
   inert(repo, env=None, timeout=None) -> Inert
       One repository's inert read under `env` (os.environ by default), built once and used for each read there while
       its configuration stands. It lists the configuration, sets off each filter, merge driver and hook it names
-      through GIT_CONFIG_COUNT, numbered after the caller's own entries, and reads the settings back. Every variable of
-      `env` is kept, GIT_INDEX_FILE among them, but GIT_EXTERNAL_DIFF and GIT_CONFIG. Raises NotRun.
-  Inert: repo, env, drivers (the filter drivers the configuration gives a clean, a smudge or a process)
+      through GIT_CONFIG_COUNT, and reads the settings back. Of the variables in `env`, GIT_EXTERNAL_DIFF and GIT_CONFIG
+      are dropped, ENV's four are set over the caller's, and GIT_CONFIG_COUNT grows by the entries numbered after the
+      caller's own; every other one is kept, GIT_INDEX_FILE among them. Raises NotRun.
+  Inert: repo (an absolute path, a relative one being taken from the working directory at that moment), env, drivers
+      (the filter drivers the configuration gives a clean, a smudge or a process)
   run(read, sub, *args, **kw)          subprocess.run of the read, its stdin empty unless `kw` gives one
   argv(read, sub, *args), flags(sub)   the same read's command line, to run under read.env; what it adds after `sub`
   filtered(read, paths, timeout=None)  those of the paths a driver in read.drivers applies to. Raises NotRun.
@@ -24,25 +26,44 @@ A script's own arguments are not checked: --ext-diff, --textconv and the others 
 The command makes one of the reads in _READS and becomes git, so its output, exit code and signals are git's own. It
 refuses an argument that would switch a program back on, wherever it stands: --help, --ext-diff, --textconv, --filters,
 --submodule=diff, --ignore-submodules=<other than all or dirty>, --no-ignore-submodules and, on status, -v, each by any
-abbreviation. A path so named is written ./--textconv. hash-object takes -t, -w, --stdin, --path, --no-filters and
---literally, and no other option; where a filter applies to the path it is not run, since the id without the filter is
-not the one git records.
+abbreviation. A path so named is written ./--textconv, and a value to search for is attached to its option: grep
+-e--help, log -S--textconv, log --grep=--help. hash-object takes -t, -w, --stdin, --path, --no-filters and --literally,
+and no other option; where a filter applies to the path it is not run, since the id without the filter is not the one
+git records.
 
 Exit codes: git's own where the read is made; 125 where nothing is read, with a line on stderr for each reason:
   git-read: usage: <why>
   git-read: not run (<reason>)
   git-read: unreadable (a filter driver applies): <path, as a JSON string>
 
-What an inert read answers otherwise than a plain one:
-  - a file is compared, and cat-file --filters prints it, without its filter: where the filter changes content, as
-    git-lfs does, an unchanged file can read as changed. filtered() says which paths a filter covers;
-  - merge-tree reports a path routed to a merge driver as a conflict;
-  - a submodule is listed where it is at another commit, even one set `ignore = all`, never for changes inside it;
-  - a missing object of a partial clone is an error (exit 128), not a fetch;
-  - no signature is verified: %G? is N, or B for an SSH one, and git says on stderr that it could not run /dev/null;
-  - log and show start from the medium format, and a submodule's diff is the short one, whatever is configured;
-  - status and diff do not write a refreshed index back;
-  - a bare repository found without GIT_DIR is refused (exit 128).
+What an inert read answers otherwise than a plain one. Most of it comes with nothing on stderr:
+  - An object a partial clone has not fetched stays unfetched, and some reads then answer that it does not exist. For a
+    missing blob, cat-file -e exits 1; cat-file --batch, --batch-check and --batch-command print `<name> missing` and
+    exit 0; ls-tree -l prints BAD for its size and exits 0. In a clone without its trees, rev-parse --verify -q
+    HEAD:<path> exits 1, and cat-file -e HEAD:<path> exits 128 saying that the path does not exist. None of these tells
+    "not fetched" from "not in the repository", so in a partial clone no test of existence may rest on one. A read that
+    needs the content (cat-file -p, show, grep <rev>, diff --stat, log -p, log -S, blame) exits 128, and a git that
+    reads no GIT_NO_LAZY_FETCH may do so for the others too.
+  - A work-tree file is read without its filter, by status, diff, diff-files, diff-index, ls-files -m, blame and
+    hash-object: where the filter changes content, as git-lfs does, an unchanged file can read as changed, and the id is
+    not the one git records. cat-file --filters prints the stored form. filtered() says which paths a filter covers.
+  - A textconv and an external diff are not used: diff, log, show and blame show, and log -S and -G search, the content
+    itself.
+  - A path that a merge driver would have merged is a conflict: merge-tree exits 1, and --remerge-diff shows one.
+  - A submodule is listed by status, diff, diff-files and diff-index where it is at another commit, even one the
+    configuration ignores, and never for changes inside it. The caller's own --ignore-submodules=all still hides it.
+  - No signature is verified and none of gpg's text is shown. For a signed commit %G? is N, or B where the signature is
+    an SSH one, the exit code is 0, and stderr says that /dev/null could not be run.
+  - log and show start from the medium format, and a submodule's diff is the short one, whatever is configured.
+  - rev-parse --git-path hooks answers /dev/null, and hooks/<name> /dev/null/<name>, in every repository. Under run(),
+    `git config` likewise answers with the values set here.
+  - --alternate-refs adds nothing, and stderr says that /dev/null could not be run. The rest of the read is answered,
+    exit 0; rev-list with no other revision exits 129, or answers for none where --stdin gave the option.
+  - status and diff do not write a refreshed index back, so diff-files goes on listing a file touched and not changed.
+  - Nothing is paged; grep -O prints the matching lines.
+  - A bare repository found without GIT_DIR is no repository: exit 128. A read git also makes outside a repository
+    answers as it does there: diff takes its two arguments for files, so diff HEAD~1 HEAD exits 1, which under --quiet
+    would mean that they differ, and hash-object gives the file's id.
 
 What stays outside: a program the caller itself names (grep -O<pager>, a git on PATH), and git's own programs, which
 run under the same settings (git describe for %(describe), git submodule for status.submoduleSummary). A program git
@@ -51,6 +72,7 @@ learns to run later is added here, with its row in _Lab.vectors().
 Standard library only, Python 3.11 or newer. `python3 git-read.py --selftest` builds hostile repositories in a temporary
 directory and checks that each program runs under plain git and not under the inert read.
 """
+import contextlib
 import json
 import os
 import pty
@@ -123,7 +145,7 @@ class NotRun(Exception):
 @dataclass(frozen=True)
 class Inert:
     """What makes a read of one repository inert, built by inert()."""
-    repo: str
+    repo: str                # absolute
     env: dict[str, str]
     drivers: frozenset[str]  # the filter drivers the configuration gives a clean, a smudge or a process
 
@@ -131,6 +153,13 @@ class Inert:
 def inert(repo: str, env: Mapping[str, str] | None = None, timeout: float | None = None) -> Inert:
     """The inert read of `repo` under `env` (the process's own by default); NotRun where git does not list the
     configuration, or does not take an override. `timeout` caps each git call this makes, in seconds."""
+    if not os.path.isabs(repo):
+        # Held absolute, so a read made after a change of directory is still of this repository. Joined, not
+        # os.path.abspath, which folds `link/..` by its spelling where git follows the link.
+        try:
+            repo = os.path.join(os.getcwd(), repo)
+        except OSError as e:
+            raise NotRun(_line("the working directory cannot be read: %s" % (e.strerror or e))) from None
     base = dict(os.environ if env is None else env)
     for name in _DROPPED:
         base.pop(name, None)
@@ -393,8 +422,10 @@ class _Lab:
 
     def __init__(self, tmp):
         self.tmp, self.marker, self.clock = tmp, os.path.join(tmp, "marks"), 1_000_000_000
-        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        # Nothing of the operator's own: git reads an ignore and an attributes file under XDG_CONFIG_HOME or HOME.
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "XDG_CONFIG_HOME"}
         self.env.update(HOME=tmp, TERM="xterm", GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
+                        GIT_ATTR_NOSYSTEM="1",
                         PATH=os.path.join(tmp, "bin") + os.pathsep + self.env.get("PATH", os.defpath),
                         GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t")
         for tag in ("clean", "smudge", "sub-clean", "odd-clean", "pager"):
@@ -536,6 +567,7 @@ class _Lab:
         refresh, status = ("update-index", "-q", "--refresh"), ("status", "--porcelain")
         utf8 = {"LC_ALL": "C.UTF-8"}
         old = "" if self.version >= (2, 38) else "git before 2.38"
+        loud = "" if self.version >= (2, 45) else "git before 2.45, which may exit 128 here"
         hooks = self.git("r", "hook", "list", "post-index-change", check=False).stdout.splitlines()
         no_hook = ["" if name in hooks else "git hook list names no such hook" for name in (b"evil", b"ev\xffil")]
 
@@ -568,6 +600,11 @@ class _Lab:
             _Vector("t7_config_hook", "r", refresh, "hook-config", cli=False, skip=no_hook[0]),
             _Vector("t8_ext", "ext", ("cat-file", "-p", blob), "ext", refused),
             _Vector("t8_uploadpack", "uploadpack", ("cat-file", "-p", blob), "uploadpack", refused),
+            # The reads that answer "absent" for an object that is only not here.
+            _Vector("t8_exists", "ext", ("cat-file", "-e", blob), "ext", skip=loud,
+                    also=lambda r: (r.returncode, r.stdout) == (1, b"")),
+            _Vector("t8_batch", "ext", ("cat-file", "--batch-check"), "ext", input=blob.encode(), skip=loud,
+                    also=lambda r: (r.returncode, r.stdout) == (0, b"%s missing\n" % blob.encode())),
             _Vector("t9_merge", "r", merge, "merge", conflict, skip=old),
             _Vector("sub_status", "sup", status, "sub-clean"),
             _Vector("sub_diff", "sup", ("diff",), "sub-clean"),
@@ -636,7 +673,7 @@ def _other_cases(lab):
     def quiet(env):
         """t2_clean's read, made under a caller's environment."""
         lab.before("r")
-        run(inert(r, env), "diff", "--quiet")
+        run(inert(r, env), "diff", "--quiet", capture_output=True)
         return not lab.marks()
 
     def plain_answers():
@@ -661,7 +698,8 @@ def _other_cases(lab):
     def env_set():
         lab.put("empty", b"")
         kept = {"GIT_INDEX_FILE": lab.path("r/.git/index")}
-        caller = {**lab.env, **kept, "GIT_EXTERNAL_DIFF": "mark-external", "GIT_CONFIG": lab.path("empty")}
+        caller = {**lab.env, **kept, "GIT_EXTERNAL_DIFF": "mark-external", "GIT_CONFIG": lab.path("empty"),
+                  "GIT_ALLOW_PROTOCOL": "ext", "GIT_NO_LAZY_FETCH": "0", "GIT_OPTIONAL_LOCKS": "1"}
         env = inert(r, caller).env
         want = {"GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none",
                 "GIT_TERMINAL_PROMPT": "0", **kept}
@@ -729,6 +767,27 @@ def _other_cases(lab):
                 pass
         return _problem(got == ["process.txt", covered] and none == answered == [], got, none, answered)
 
+    def repo_held_absolute():
+        """A read made from another directory, where the relative name it was built with leads to the hostile clone; and
+        a name that goes through a link's `..`, which git follows and a path folded by its spelling does not."""
+        os.makedirs(lab.path("elsewhere/deep"))
+        os.symlink(r, lab.path("elsewhere/clean"))
+        os.symlink(lab.path("elsewhere/deep"), lab.path("way"))
+        with contextlib.chdir(lab.tmp):
+            reads = inert("clean", lab.env), inert("way/../clean", lab.env)
+        lab.before("r")
+        tops = []
+        for read in reads:
+            run(read, "diff", "--quiet", cwd=lab.path("elsewhere"), capture_output=True)
+            top = run(read, "rev-parse", "--show-toplevel", cwd=lab.path("elsewhere"), capture_output=True)
+            tops.append(os.fsdecode(top.stdout).strip())
+        os.mkdir(lab.path("gone"))
+        with contextlib.chdir(lab.path("gone")):
+            os.rmdir(lab.path("gone"))
+            reasons = _raises("clean", lab.env), _raises(clean, lab.env)
+        return _problem(tops == [clean, r] and not lab.marks() and reasons[0] and reasons[1] is None,
+                        tops, lab.marks(), reasons)
+
     def module_by_path():
         """Loaded as a script under `python3 -I` loads it; a read then takes nothing of that script's stdin."""
         script = ("import importlib.util as u, sys; s = u.spec_from_file_location('git_read', sys.argv[1]);"
@@ -784,9 +843,10 @@ def _other_cases(lab):
         lab.put("order", b"plain.txt\n")
         for args in (("ls-files", "--", "./--textconv"), ("grep", "%GOPATH%"), ("diff", "--text"),
                      ("rev-list", "--objects", "--filter=blob:none", "HEAD"), ("status", "--ignore-submodules=all"),
-                     ("grep", "-v", "x"), ("log", "-p", "-O" + lab.path("order"))):
+                     ("grep", "-v", "x"), ("log", "-p", "-O" + lab.path("order")),
+                     ("grep", "-e--help"), ("log", "-S--textconv"), ("log", "--grep=--help")):  # a value, attached
             got, plain = lab.cli("-C", clean, *args), lab.git("clean", *args, check=False)
-            if got.returncode == 125 or got.returncode != plain.returncode:
+            if got.returncode == 125 or (got.returncode, got.stdout) != (plain.returncode, plain.stdout):
                 return _problem(False, args, got, plain)
         return None
 
@@ -803,8 +863,8 @@ def _other_cases(lab):
 
     cases = {f.__name__: f for f in (
         plain_answers, index_unwritten, env_set, caller_count_kept, caller_parameters_refused, odd_names, no_keys,
-        config_unreadable, git_not_answering, old_git_refused, old_git_runs, module_by_path, cli_hash_object,
-        cli_refused, cli_accepted, cli_becomes_git)}
+        config_unreadable, git_not_answering, old_git_refused, old_git_runs, repo_held_absolute,
+        module_by_path, cli_hash_object, cli_refused, cli_accepted, cli_becomes_git)}
     cases["filtered"] = filtered_paths
     return cases
 
