@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Versions follow semver at the plugin level.
 A section headed `— Unreleased` has not been published yet; where more than one of them stands, they all ship together in the next release.
 
+## [1.132.2] — 2026-12-24
+
+### Fixed
+
+- **On Linux, a branch move that git could not finish names the right reason.** Where a git filter such as Git LFS applies to files of the specs repository, the files the run had just put back could be reported as changed files in the way of the move. Nothing was lost: the move had been undone as it should be, and only the message was wrong.
+
 ## [1.132.1] — 2026-12-23
 
 With `product-workflows` 3.106.2, `dev-workflows` 4.76.2 and `security-workflows` 0.13.27; nothing breaks where one side lags.
